@@ -12,6 +12,7 @@ import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { Subscription } from 'rxjs';
 import { A11yModule } from '@angular/cdk/a11y';
 import { CadastroColaborador } from './cadastro-colaborador/cadastro-colaborador';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 
 @Component({
   selector: 'colaboradores',
@@ -28,6 +29,7 @@ export class Colaboradores implements OnInit, OnDestroy {
   private readonly toast     = inject(HotToastService);
   private readonly service   = inject(FuncionarioService);
   private readonly storage = inject(LocalStorageService);
+  private readonly confirmation = inject(ConfirmationService);
 
 
   // As colunas e sua ordem são uma preferência visual local, isolada por empresa.
@@ -288,10 +290,21 @@ export class Colaboradores implements OnInit, OnDestroy {
   }
 
   excluir(id: number) {
-    if (!confirm('Deseja excluir permanentemente este colaborador? Os registros operacionais serão preservados sem o vínculo com o funcionário.')) return;
-    this.service.delete(id).subscribe({
-      next: () => { this.toast.success('Colaborador excluído com sucesso.'); this.loadData(); },
-      error: (error) => this.toast.error(error?.status === 409 ? 'Não foi possível excluir: existem vínculos que precisam ser resolvidos.' : 'Erro ao excluir colaborador.'),
+    const colaborador = this.colaboradores.find(linha => linha.id === id);
+    const nome = colaborador?.nomeCompleto || 'este colaborador';
+    this.confirmation.confirm({
+      title: 'Excluir funcionário',
+      message: `Deseja excluir permanentemente ${nome}? Os registros operacionais serão preservados sem o vínculo com o funcionário.`,
+      confirmText: 'Excluir',
+      cancelText: 'Cancelar',
+      type: 'danger',
+      icon: 'delete'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.service.delete(id).subscribe({
+        next: () => { this.toast.success('Colaborador excluído com sucesso.'); this.loadData(); },
+        error: (error) => this.toast.error(error?.status === 409 ? 'Não foi possível excluir: existem vínculos que precisam ser resolvidos.' : 'Erro ao excluir colaborador.'),
+      });
     });
   }
 

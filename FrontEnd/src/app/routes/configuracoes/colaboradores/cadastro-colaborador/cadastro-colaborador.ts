@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { MatIconModule } from '@angular/material/icon';
 import { HotToastService } from '@ngxpert/hot-toast';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 import { LocalStorageService } from '@shared/services/storage.service';
 import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { FuncionarioRequest, FuncionarioResponse, FuncionarioService } from '../funcionario.service';
@@ -40,6 +41,7 @@ export class CadastroColaborador implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly toast = inject(HotToastService);
+  private readonly confirmation = inject(ConfirmationService);
 
   funcionarioId?: number;
   usuarioId?: number;
@@ -239,16 +241,25 @@ export class CadastroColaborador implements OnInit {
   excluirFuncionario(): void {
     if (!this.funcionarioId) return;
     const nome = this.formulario.nomeCompleto || 'este funcionário';
-    if (!confirm(`Excluir permanentemente ${nome}? Os registros operacionais serão preservados sem o vínculo com o funcionário.`)) return;
-    this.funcionarios.delete(this.funcionarioId).subscribe({
-      next: () => {
-        this.toast.success('Funcionário excluído com sucesso.');
-        if (this.drawerMode) this.encerrar(true);
-        else this.router.navigate(['/configuracoes/colaboradores']);
-      },
-      error: falha => this.toast.error(falha.status === 409
-        ? 'Não foi possível excluir: existem vínculos que precisam ser resolvidos.'
-        : 'Não foi possível excluir este funcionário.')
+    this.confirmation.confirm({
+      title: 'Excluir funcionário',
+      message: `Deseja excluir permanentemente ${nome}? Os registros operacionais serão preservados sem o vínculo com o funcionário.`,
+      confirmText: 'Excluir',
+      cancelText: 'Cancelar',
+      type: 'danger',
+      icon: 'delete'
+    }).subscribe(confirmado => {
+      if (!confirmado || !this.funcionarioId) return;
+      this.funcionarios.delete(this.funcionarioId).subscribe({
+        next: () => {
+          this.toast.success('Funcionário excluído com sucesso.');
+          if (this.drawerMode) this.encerrar(true);
+          else this.router.navigate(['/configuracoes/colaboradores']);
+        },
+        error: falha => this.toast.error(falha.status === 409
+          ? 'Não foi possível excluir: existem vínculos que precisam ser resolvidos.'
+          : 'Não foi possível excluir este funcionário.')
+      });
     });
   }
 
