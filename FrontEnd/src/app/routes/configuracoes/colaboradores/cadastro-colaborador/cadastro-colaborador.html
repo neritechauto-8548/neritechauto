@@ -1,6 +1,6 @@
 <div class="flex h-full min-h-0 flex-col bg-[#f7f8fa]" [class.min-h-screen]="!drawerMode">
   <header *ngIf="drawerMode" class="flex shrink-0 items-center justify-between border-b border-[#e3e7ed] bg-white px-5 py-4">
-    <div><h1 class="text-[17px] font-semibold text-[#101828]">{{ edicao ? 'Editar funcionário' : 'Cadastro de funcionário' }}</h1>
+    <div><h1 id="cadastro-funcionario-titulo" class="text-[17px] font-semibold text-[#101828]">{{ edicao ? 'Editar funcionário' : 'Cadastro de funcionário' }}</h1>
       <p class="text-[13px] text-[#8996a6]">Preencha as informações para {{ edicao ? 'atualizar' : 'registrar' }} um funcionário</p></div>
     <button type="button" aria-label="Fechar cadastro" (click)="encerrar(false)" class="rounded-md p-2 text-slate-600 hover:bg-slate-100">✕</button>
   </header>
