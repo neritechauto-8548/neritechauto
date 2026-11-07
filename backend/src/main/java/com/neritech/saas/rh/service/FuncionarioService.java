@@ -218,12 +218,38 @@ public class FuncionarioService {
     @Transactional
     public void delete(Long id) {
         Funcionario entity = findOwned(id);
-        if (entity.getStatus() == com.neritech.saas.rh.domain.enums.StatusFuncionario.INATIVO
-                || entity.getStatus() == com.neritech.saas.rh.domain.enums.StatusFuncionario.DEMITIDO) return;
-        entity.setStatus(com.neritech.saas.rh.domain.enums.StatusFuncionario.INATIVO);
-        entity.setMotivoInativacao("Inativado pela administração");
-        repository.save(entity);
-        audit(entity, "UPDATE", java.util.Map.of("status", "INATIVO"));
+        java.util.Map<String, Object> dadosExclusao = new java.util.LinkedHashMap<>(auditFields(entity));
+        dadosExclusao.put("excluidoPermanentemente", true);
+        audit(entity, "DELETE", dadosExclusao);
+
+        // Mantém os registros operacionais e históricos; remove apenas a referência ao cadastro.
+        jdbc.update("update avaliacoes_funcionarios set nome_avaliador=?, avaliador_id=null where avaliador_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update ferias_funcionarios set nome_substituto=?, substituido_por=null where substituido_por=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update fin_comissoes_funcionarios set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update gar_reclamacoes_garantia set nome_tecnico_responsavel=?, tecnico_responsavel_id=null where tecnico_responsavel_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update gar_resolucoes_garantia set nome_funcionario_executor=?, funcionario_executor_id=null where funcionario_executor_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update logs_sistema set nome_responsavel_resolucao=?, responsavel_resolucao=null where responsavel_resolucao=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update treinamentos set nome_instrutor_funcionario=?, instrutor_interno_id=null where instrutor_interno_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update rh_epi_entregas set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update tempos_execucao set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update fin_fluxo_caixa set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update agd_disponibilidade_agenda set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
+                entity.getNomeCompleto(), id);
+        jdbc.update("update agd_bloqueios_agenda set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
+                entity.getNomeCompleto(), id);
+
+        repository.delete(entity);
+        repository.flush();
     }
 
     private java.util.Map<String, Object> auditFields(Funcionario f) {

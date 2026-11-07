@@ -78,9 +78,10 @@ public class FuncionarioController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Inativar funcionário")
+    @Operation(summary = "Excluir funcionário permanentemente")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
+        fotoStorageService.excluir(id);
         return ResponseEntity.noContent().build();
     }
 

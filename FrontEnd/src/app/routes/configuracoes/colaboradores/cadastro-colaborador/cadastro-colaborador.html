@@ -20,7 +20,7 @@
               <button type="button" (click)="alternarSituacao()" class="px-3 py-2 text-slate-700">{{ formulario.status === 'ATIVO' ? 'Desativar' : 'Ativar' }}</button></div>
             <button type="button" *ngIf="!usuarioId" (click)="criarUsuario()" class="inline-flex items-center gap-2 rounded-md bg-[#d9e7ff] px-4 py-2 text-[12px] font-semibold text-[#18328A]"><mat-icon class="!h-4 !w-4 !text-[16px]">person_add</mat-icon> Criar usuário</button>
             <span *ngIf="usuarioId" class="rounded-md bg-blue-50 px-3 py-2 text-[12px] text-[#18328A]">Usuário vinculado</span>
-            <button type="button" *ngIf="formulario.status === 'ATIVO'" (click)="alternarSituacao()" class="inline-flex items-center gap-2 rounded-md bg-[#ffe2e4] px-4 py-2 text-[12px] text-[#e1283b]"><mat-icon class="!h-4 !w-4 !text-[16px]">delete_outline</mat-icon> Remover</button>
+            <button type="button" (click)="excluirFuncionario()" class="inline-flex items-center gap-2 rounded-md bg-[#ffe2e4] px-4 py-2 text-[12px] text-[#e1283b]"><mat-icon class="!h-4 !w-4 !text-[16px]">delete_outline</mat-icon> Remover</button>
           </div>
         </header>
         <nav class="mb-4 flex flex-wrap gap-1 rounded-lg border border-[#e1e5eb] bg-white p-1" aria-label="Abas do funcionário">

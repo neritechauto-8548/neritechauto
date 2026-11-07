@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.DirectoryStream;
 
 @Service
 public class FuncionarioFotoStorageService {
@@ -37,6 +38,22 @@ public class FuncionarioFotoStorageService {
         Path p = Paths.get(absolutePath);
         if (!Files.exists(p)) throw new IllegalArgumentException("Arquivo não encontrado");
         return new FileSystemResource(p.toFile());
+    }
+
+    public void excluir(Long funcionarioId) {
+        String nomeBase = "foto_" + funcionarioId;
+        try (DirectoryStream<Path> arquivos = Files.newDirectoryStream(baseDir)) {
+            for (Path arquivo : arquivos) {
+                Path normalizado = arquivo.toAbsolutePath().normalize();
+                String nomeArquivo = normalizado.getFileName().toString();
+                if (normalizado.startsWith(baseDir) && (nomeArquivo.equals(nomeBase) || nomeArquivo.startsWith(nomeBase + "."))) {
+                    Files.deleteIfExists(normalizado);
+                }
+            }
+        } catch (IOException falha) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn(
+                    "Não foi possível remover a foto do funcionário {} após sua exclusão", funcionarioId, falha);
+        }
     }
 
     private String getFileExtension(String filename) {

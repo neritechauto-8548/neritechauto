@@ -230,9 +230,25 @@ export class CadastroColaborador implements OnInit {
       this.formulario.status = 'ATIVO'; this.salvar(); return;
     }
     if (!confirm('Inativar este funcionário? O histórico permanecerá preservado.')) return;
-    this.funcionarios.delete(this.funcionarioId).subscribe({
-      next: () => { this.toast.success('Funcionário inativado'); this.carregar(); },
+    this.funcionarios.update(this.funcionarioId, { ...this.formulario, empresaId: this.empresaId, status: 'INATIVO' }).subscribe({
+      next: dados => { this.formulario = { ...dados }; this.toast.success('Funcionário inativado'); this.carregar(); },
       error: () => this.toast.error('Não foi possível inativar este funcionário.')
+    });
+  }
+
+  excluirFuncionario(): void {
+    if (!this.funcionarioId) return;
+    const nome = this.formulario.nomeCompleto || 'este funcionário';
+    if (!confirm(`Excluir permanentemente ${nome}? Os registros operacionais serão preservados sem o vínculo com o funcionário.`)) return;
+    this.funcionarios.delete(this.funcionarioId).subscribe({
+      next: () => {
+        this.toast.success('Funcionário excluído com sucesso.');
+        if (this.drawerMode) this.encerrar(true);
+        else this.router.navigate(['/configuracoes/colaboradores']);
+      },
+      error: falha => this.toast.error(falha.status === 409
+        ? 'Não foi possível excluir: existem vínculos que precisam ser resolvidos.'
+        : 'Não foi possível excluir este funcionário.')
     });
   }
 

@@ -288,10 +288,10 @@ export class Colaboradores implements OnInit, OnDestroy {
   }
 
   excluir(id: number) {
-    if (!confirm('Deseja inativar este colaborador? Os históricos de OS, agenda e comissões serão preservados.')) return;
+    if (!confirm('Deseja excluir permanentemente este colaborador? Os registros operacionais serão preservados sem o vínculo com o funcionário.')) return;
     this.service.delete(id).subscribe({
-      next: () => { this.toast.success('Colaborador inativado'); this.loadData(); },
-      error: (error) => this.toast.error(error?.status === 409 ? 'Conflito ao inativar colaborador' : 'Erro ao inativar colaborador'),
+      next: () => { this.toast.success('Colaborador excluído com sucesso.'); this.loadData(); },
+      error: (error) => this.toast.error(error?.status === 409 ? 'Não foi possível excluir: existem vínculos que precisam ser resolvidos.' : 'Erro ao excluir colaborador.'),
     });
   }
 
