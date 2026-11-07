@@ -36,8 +36,6 @@
       </ng-container>
 
       <div *ngIf="carregando" role="status" class="rounded-lg bg-white p-10 text-center text-sm text-slate-500">Carregando funcionário...</div>
-      <p *ngIf="erro" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-[13px] text-red-700">{{ erro }}</p>
-
       <form *ngIf="!carregando && (aba === 'geral' || drawerMode)" id="form-funcionario" (ngSubmit)="salvar()" class="space-y-4">
         <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white" aria-labelledby="dados-gerais">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-4 py-3">
@@ -261,7 +259,6 @@
         <div *ngIf="!carregandoEpi && !entregas.length" class="m-4 flex min-h-[120px] flex-col items-center justify-center rounded-lg border border-[#e1e5eb] bg-[#f4f5f7] p-6 text-center text-[13px] text-[#8a96a6]">
           <span class="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#eef0f2] text-[#252a30]"><mat-icon class="!h-7 !w-7 !text-[27px]">shield</mat-icon></span><p>Nenhum EPI vinculado encontrado</p>
         </div>
-        <p *ngIf="erroEpi" role="alert" class="p-4 text-[13px] text-red-700">{{ erroEpi }}</p>
       </section>
 
       <section *ngIf="!drawerMode && aba === 'contatos' && edicao" class="space-y-4">
@@ -287,7 +284,6 @@
           <div *ngIf="!carregandoContato && contatos.length===0" class="m-4 flex min-h-[120px] flex-col items-center justify-center rounded-lg border border-[#e1e5eb] bg-[#f4f5f7] p-6 text-center text-[13px] text-[#8a96a6]">
             <span class="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#eef0f2] text-[#252a30]"><mat-icon class="!h-7 !w-7 !text-[27px]">call</mat-icon></span><p>Funcionário não tem nenhum contato cadastrado</p>
           </div>
-          <p *ngIf="erroContato" role="alert" class="p-4 text-[13px] text-red-700">{{ erroContato }}</p>
         </div>
         <div class="rounded-lg border border-[#e1e5eb] bg-white p-4"><button type="button" (click)="encerrar(false)" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button></div>
       </section>
@@ -323,7 +319,6 @@
           </div>
         </div>
         <button type="button" (click)="adicionarOutroEpi()" class="w-full rounded-lg bg-[#d8e7ff] py-3 text-[13px] font-semibold text-[#18328A]">＋ Adicionar outro EPI</button>
-        <p *ngIf="erroEpi" role="alert" class="text-[13px] text-red-700">{{ erroEpi }}</p>
       </div>
       <footer class="flex justify-end gap-3 border-t border-[#e1e5eb] p-4">
         <button type="button" (click)="epiAberto=false" [disabled]="salvandoEpi" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>
@@ -360,7 +355,6 @@
           <button type="button" (click)="excluirMeio(i)" class="px-2 text-red-600" aria-label="Remover meio de contato">✕</button>
         </div>
         <button type="button" (click)="novoMeio()" class="w-full rounded-lg border border-[#cbd3df] bg-white p-3 text-[13px] font-medium">＋ Adicionar contato</button>
-        <p *ngIf="erroContato" role="alert" class="text-[13px] text-red-700">{{ erroContato }}</p>
       </form>
       <footer class="flex justify-end gap-3 border-t border-[#e1e5eb] p-4">
         <button type="button" (click)="contatoAberto=false" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>
@@ -401,7 +395,6 @@
             <input disabled [value]="formulario.nomeCompleto" class="h-11 rounded-lg border border-[#cbd3df] bg-[#f3f5f7] px-3 font-normal text-slate-500" />
             <span class="text-[11px] font-normal text-slate-500">Funcionário definido pela tela de origem</span></label>
         </fieldset>
-        <p *ngIf="usuarioErro" role="alert" class="text-[13px] text-red-700">{{ usuarioErro }}</p>
       </form>
       <footer class="flex justify-end gap-3 p-5">
         <button type="button" (click)="usuarioAberto=false" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>

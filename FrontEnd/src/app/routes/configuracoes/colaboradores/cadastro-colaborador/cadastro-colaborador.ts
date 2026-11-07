@@ -46,7 +46,6 @@ export class CadastroColaborador implements OnInit {
   aba: AbaFuncionario = 'geral';
   formulario: FuncionarioRequest = { empresaId: 0, nomeCompleto: '', cpf: '', status: 'ATIVO' };
   salvando = false;
-  erro = '';
   carregando = false;
   cargos: CargoResponse[] = [];
   listaCargosAberta = false;
@@ -81,7 +80,6 @@ export class CadastroColaborador implements OnInit {
   entregas: EpiEntrega[] = [];
   epiAberto = false;
   epiItens = [{ epiId: null as number | null, dataEntrega: '', dataValidade: '' }];
-  erroEpi = '';
   salvandoEpi = false;
   carregandoEpi = false;
 
@@ -89,13 +87,11 @@ export class CadastroColaborador implements OnInit {
   contatoAberto = false;
   contatoId: number | null = null;
   contato: ContatoPayload = { nome: '', sexo: '', principal: false, meios: [] };
-  erroContato = '';
   salvandoContato = false;
   carregandoContato = false;
 
   usuarioAberto = false;
   usuarioSalvando = false;
-  usuarioErro = '';
   usuarioFormulario = { login: '', email: '', senha: '', confirmar: '', grupoId: null as number | null };
   funcoes: FuncaoResponse[] = [];
   mostrarSenha = false;
@@ -127,7 +123,7 @@ export class CadastroColaborador implements OnInit {
   }
   carregar(): void {
     if (!this.funcionarioId) return;
-    this.carregando = true; this.erro = '';
+    this.carregando = true;
     this.funcionarios.getById(this.funcionarioId).subscribe({
       next: dados => {
         this.formulario = { ...dados, empresaId: this.empresaId };
@@ -137,7 +133,7 @@ export class CadastroColaborador implements OnInit {
         if (this.aba === 'epis') this.carregarEpis();
         if (this.aba === 'contatos') this.carregarContatos();
       },
-      error: () => { this.carregando = false; this.erro = 'Não foi possível carregar o cadastro de funcionário.'; }
+      error: () => { this.carregando = false; this.toast.error('Não foi possível carregar o cadastro de funcionário.'); }
     });
   }
   fotoUrl(id: number): string { return '/api/v1/rh/funcionarios/' + id + '/foto'; }
@@ -145,7 +141,7 @@ export class CadastroColaborador implements OnInit {
     const arquivo = (evento.target as HTMLInputElement).files?.[0];
     if (!arquivo) return;
     if (!['image/png', 'image/jpeg'].includes(arquivo.type) || arquivo.size > 3 * 1024 * 1024) {
-      this.erro = 'A foto deve ser PNG ou JPG e ter no máximo 3 MB.'; return;
+      this.toast.error('A foto deve ser PNG ou JPG e ter no máximo 3 MB.'); return;
     }
     this.fotoSelecionada = arquivo;
     if (this.urlFoto?.startsWith('blob:')) URL.revokeObjectURL(this.urlFoto);
@@ -153,13 +149,13 @@ export class CadastroColaborador implements OnInit {
   }
   salvar(): void {
     if (this.salvando) return;
-    if (!this.formularioValido) { this.erro = 'Informe o nome completo e os 11 dígitos do CPF.'; return; }
-    if (!this.cpfValido(this.formulario.cpf)) { this.erro = 'Informe um CPF válido.'; return; }
-    if (!this.empresaId) { this.erro = 'Empresa não identificada na sessão.'; return; }
+    if (!this.formularioValido) { this.toast.error('Informe o nome completo e os 11 dígitos do CPF.'); return; }
+    if (!this.cpfValido(this.formulario.cpf)) { this.toast.error('Informe um CPF válido.'); return; }
+    if (!this.empresaId) { this.toast.error('Empresa não identificada na sessão.'); return; }
     if (this.formulario.dataNascimento && this.formulario.dataNascimento > new Date().toISOString().slice(0, 10)) {
-      this.erro = 'Data de nascimento não pode ser futura.'; return;
+      this.toast.error('Data de nascimento não pode ser futura.'); return;
     }
-    this.erro = ''; this.salvando = true;
+    this.salvando = true;
     const payload = { ...this.formulario, empresaId: this.empresaId };
     const requisicao = this.funcionarioId
       ? this.funcionarios.update(this.funcionarioId, payload)
@@ -175,14 +171,14 @@ export class CadastroColaborador implements OnInit {
         if (!this.fotoSelecionada) { finalizar(); return; }
         this.funcionarios.uploadFoto(salvo.id, this.fotoSelecionada).subscribe({
           next: () => finalizar(),
-          error: () => { this.salvando = false; this.erro = 'Cadastro salvo, mas a foto não foi enviada. Tente novamente.'; }
+          error: () => { this.salvando = false; this.toast.error('Cadastro salvo, mas a foto não foi enviada. Tente novamente.'); }
         });
       },
       error: falha => {
         this.salvando = false;
-        this.erro = falha.status === 409 ? 'Cadastro alterado em outra sessão ou CPF duplicado.'
+        this.toast.error(falha.status === 409 ? 'Cadastro alterado em outra sessão ou CPF duplicado.'
           : falha.status === 403 ? 'Sem permissão para salvar este funcionário.'
-          : 'Não foi possível salvar. Confira os campos e tente novamente.';
+          : 'Não foi possível salvar. Confira os campos e tente novamente.');
       }
     });
   }
@@ -224,7 +220,7 @@ export class CadastroColaborador implements OnInit {
       },
       error: falha => {
         this.salvandoCargoNovo = false;
-        this.erro = falha.status === 409 ? 'Já existe um cargo com esse nome.' : 'Não foi possível cadastrar o cargo.';
+        this.toast.error(falha.status === 409 ? 'Já existe um cargo com esse nome.' : 'Não foi possível cadastrar o cargo.');
       }
     });
   }
@@ -236,7 +232,7 @@ export class CadastroColaborador implements OnInit {
     if (!confirm('Inativar este funcionário? O histórico permanecerá preservado.')) return;
     this.funcionarios.delete(this.funcionarioId).subscribe({
       next: () => { this.toast.success('Funcionário inativado'); this.carregar(); },
-      error: () => this.erro = 'Não foi possível inativar este funcionário.'
+      error: () => this.toast.error('Não foi possível inativar este funcionário.')
     });
   }
 
@@ -245,22 +241,22 @@ export class CadastroColaborador implements OnInit {
     this.carregandoEpi = true;
     this.episService.entregas(this.funcionarioId).subscribe({
       next: itens => { this.entregas = itens; this.carregandoEpi = false; },
-      error: () => { this.erroEpi = 'Não foi possível consultar as entregas.'; this.carregandoEpi = false; }
+      error: () => { this.toast.error('Não foi possível consultar as entregas.'); this.carregandoEpi = false; }
     });
     this.episService.listar('', 0, 100).subscribe({
       next: pagina => this.epis = pagina.content || [],
-      error: () => this.erroEpi = 'Não foi possível consultar o catálogo de EPIs.'
+      error: () => this.toast.error('Não foi possível consultar o catálogo de EPIs.')
     });
   }
-  abrirEpi(): void { this.epiItens = [{ epiId: null, dataEntrega: '', dataValidade: '' }]; this.erroEpi = ''; this.epiAberto = true; }
+  abrirEpi(): void { this.epiItens = [{ epiId: null, dataEntrega: '', dataValidade: '' }]; this.epiAberto = true; }
   adicionarOutroEpi(): void { this.epiItens.push({ epiId: null, dataEntrega: '', dataValidade: '' }); }
   removerEpi(indice: number): void { if (this.epiItens.length > 1) this.epiItens.splice(indice, 1); }
   registrarEpis(): void {
     if (!this.funcionarioId || this.salvandoEpi) return;
     if (this.epiItens.some(x => !x.epiId || !x.dataEntrega || (x.dataValidade && x.dataValidade < x.dataEntrega))) {
-      this.erroEpi = 'Informe EPI, entrega e validade coerentes.'; return;
+      this.toast.error('Informe EPI, entrega e validade coerentes.'); return;
     }
-    this.salvandoEpi = true; this.erroEpi = '';
+    this.salvandoEpi = true;
     // A API persiste cada entrega. Falhas parciais são explicitadas; o botão não simula lote atômico.
     const itens = [...this.epiItens];
     const proximo = (indice: number) => {
@@ -270,7 +266,7 @@ export class CadastroColaborador implements OnInit {
       const item = itens[indice];
       this.episService.entregar(this.funcionarioId!, { epiId: item.epiId!, dataEntrega: item.dataEntrega, dataValidade: item.dataValidade || undefined }).subscribe({
         next: () => proximo(indice + 1),
-        error: () => { this.salvandoEpi = false; this.erroEpi = 'Falha no item ' + (indice + 1) + '. Entregas anteriores foram gravadas. Confira o histórico.'; this.carregarEpis(); }
+        error: () => { this.salvandoEpi = false; this.toast.error('Falha no item ' + (indice + 1) + '. Entregas anteriores foram gravadas. Confira o histórico.'); this.carregarEpis(); }
       });
     };
     proximo(0);
@@ -280,11 +276,11 @@ export class CadastroColaborador implements OnInit {
     this.carregandoContato = true;
     this.contatosService.listar(this.funcionarioId).subscribe({
       next: dados => { this.contatos = dados; this.carregandoContato = false; },
-      error: () => { this.carregandoContato = false; this.erroContato = 'Falha ao consultar contatos.'; }
+      error: () => { this.carregandoContato = false; this.toast.error('Falha ao consultar contatos.'); }
     });
   }
   abrirContato(contato?: ContatoFuncionario): void {
-    this.contatoAberto = true; this.erroContato = ''; this.contatoId = contato?.id || null;
+    this.contatoAberto = true; this.contatoId = contato?.id || null;
     this.contato = contato ? { nome: contato.nome, sexo: contato.sexo, dataNascimento: contato.dataNascimento,
       principal: contato.principal, meios: contato.meios.map(m => ({ tipo: m.tipo, valor: m.valor })) }
       : { nome: '', sexo: '', principal: false, meios: [] };
@@ -296,29 +292,28 @@ export class CadastroColaborador implements OnInit {
   }
   salvarContato(): void {
     if (!this.funcionarioId || this.salvandoContato) return;
-    if (this.contato.nome.trim().length < 2) { this.erroContato = 'Nome é obrigatório.'; return; }
-    this.salvandoContato = true; this.erroContato = '';
+    if (this.contato.nome.trim().length < 2) { this.toast.error('Nome é obrigatório.'); return; }
+    this.salvandoContato = true;
     const req = this.contatoId
       ? this.contatosService.atualizar(this.funcionarioId, this.contatoId, this.contato)
       : this.contatosService.criar(this.funcionarioId, this.contato);
     req.subscribe({
       next: () => { this.salvandoContato = false; this.contatoAberto = false; this.toast.success('Contato salvo.'); this.carregarContatos(); },
-      error: erro => { this.salvandoContato = false; this.erroContato = erro.status === 409 ? 'Contato já alterado.' : 'Não foi possível salvar o contato.'; }
+      error: erro => { this.salvandoContato = false; this.toast.error(erro.status === 409 ? 'Contato já alterado.' : 'Não foi possível salvar o contato.'); }
     });
   }
   excluirContato(contato: ContatoFuncionario): void {
     if (!this.funcionarioId || !confirm('Excluir este contato?')) return;
     this.contatosService.excluir(this.funcionarioId, contato.id).subscribe({
-      next: () => this.carregarContatos(), error: () => this.erroContato = 'Não foi possível excluir o contato.'
+      next: () => this.carregarContatos(), error: () => this.toast.error('Não foi possível excluir o contato.')
     });
   }
   criarUsuario(): void {
     if (!this.funcionarioId || this.usuarioId) return;
-    this.usuarioErro = '';
     this.usuarioFormulario = { login: '', email: '', senha: '', confirmar: '', grupoId: null };
     this.permissoes.listFuncoes().subscribe({
       next: grupos => this.funcoes = grupos.filter(g => g.ativo),
-      error: () => this.usuarioErro = 'Não foi possível consultar os grupos.'
+      error: () => this.toast.error('Não foi possível consultar os grupos.')
     });
     this.usuarioAberto = true;
   }
@@ -326,23 +321,23 @@ export class CadastroColaborador implements OnInit {
     if (!this.funcionarioId || this.usuarioSalvando || this.usuarioId) return;
     const u = this.usuarioFormulario;
     if (!u.login.trim() || !u.email.includes('@') || u.senha.length < 8 || u.senha !== u.confirmar || !u.grupoId) {
-      this.usuarioErro = 'Informe login, e-mail, senha forte (mínimo 8 caracteres), confirmação e grupo.'; return;
+      this.toast.error('Informe login, e-mail, senha forte (mínimo 8 caracteres), confirmação e grupo.'); return;
     }
     // O login da autenticação atual é o e-mail. Não armazenar segundo identificador sem contrato de autenticação.
     if (u.login.trim().toLowerCase() !== u.email.trim().toLowerCase()) {
-      this.usuarioErro = 'No sistema atual, o login deve ser o próprio e-mail de acesso.'; return;
+      this.toast.error('No sistema atual, o login deve ser o próprio e-mail de acesso.'); return;
     }
-    this.usuarioSalvando = true; this.usuarioErro = '';
+    this.usuarioSalvando = true;
     this.usuarios.create({ nomeCompleto: this.formulario.nomeCompleto, email: u.email.trim(),
       senha: u.senha, ativo: true, bloqueado: false, funcoesIds: [u.grupoId] }).subscribe({
       next: usuario => {
         this.usuarioId = usuario.id;
         this.funcionarios.update(this.funcionarioId!, { ...this.formulario, usuarioId: usuario.id }).subscribe({
           next: () => { this.usuarioSalvando = false; this.usuarioAberto = false; this.toast.success('Usuário criado e vinculado.'); this.carregar(); },
-          error: () => { this.usuarioSalvando = false; this.usuarioErro = 'Usuário criado, mas o vínculo falhou. O administrador deve revisar o cadastro; não tente criar outro.'; }
+          error: () => { this.usuarioSalvando = false; this.toast.error('Usuário criado, mas o vínculo falhou. O administrador deve revisar o cadastro; não tente criar outro.'); }
         });
       },
-      error: () => { this.usuarioSalvando = false; this.usuarioErro = 'Não foi possível criar o usuário.'; }
+      error: () => { this.usuarioSalvando = false; this.toast.error('Não foi possível criar o usuário.'); }
     });
   }
 }
