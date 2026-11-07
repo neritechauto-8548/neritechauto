@@ -7,7 +7,7 @@ import { HotToastService } from '@ngxpert/hot-toast';
 import { LocalStorageService } from '@shared/services/storage.service';
 import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { FuncionarioRequest, FuncionarioResponse, FuncionarioService } from '../funcionario.service';
-import { CargoResponse, CargoService } from '../../cargos/cargo.service';
+import { CargoRequest, CargoResponse, CargoService } from '../../cargos/cargo.service';
 import { Epi, EpiEntrega, EpiService } from '../../epis/epi.service';
 import { ContatoFuncionario, ContatoFuncionarioService, ContatoPayload, MeioContato, TipoMeio } from '../contato-funcionario.service';
 import { PermissaoService, FuncaoResponse } from '../../permissoes/permissao.service';
@@ -48,6 +48,11 @@ export class CadastroColaborador implements OnInit {
   erro = '';
   carregando = false;
   cargos: CargoResponse[] = [];
+  listaCargosAberta = false;
+  buscaCargo = '';
+  cadastroCargoAberto = false;
+  nomeCargoNovo = '';
+  salvandoCargoNovo = false;
   empresaNome = '';
   empresaCnpj = '';
   fotoSelecionada: File | null = null;
@@ -55,6 +60,13 @@ export class CadastroColaborador implements OnInit {
   get empresaId(): number { return Number(empresaIdAtual(this.storage) ?? 0); }
   get edicao(): boolean { return !!this.funcionarioId; }
   get formularioValido(): boolean { return this.formulario.nomeCompleto.trim().length >= 2 && this.cpfValido(this.formulario.cpf); }
+  get cargosFiltrados(): CargoResponse[] {
+    const termo = this.buscaCargo.trim().toLocaleLowerCase('pt-BR');
+    return this.cargos.filter(cargo => cargo.ativo !== false && (!termo || cargo.nome.toLocaleLowerCase('pt-BR').includes(termo)));
+  }
+  get nomeCargoSelecionado(): string {
+    return this.cargos.find(cargo => cargo.id === this.formulario.cargoId)?.nome || '';
+  }
 
   epis: Epi[] = [];
   entregas: EpiEntrega[] = [];
@@ -169,6 +181,38 @@ export class CadastroColaborador implements OnInit {
     this.aba = aba;
     if (aba === 'epis') this.carregarEpis();
     if (aba === 'contatos') this.carregarContatos();
+  }
+  alternarListaCargos(): void {
+    this.listaCargosAberta = !this.listaCargosAberta;
+    this.buscaCargo = '';
+  }
+  selecionarCargo(cargo: CargoResponse): void {
+    this.formulario.cargoId = cargo.id;
+    this.listaCargosAberta = false;
+  }
+  abrirCadastroCargo(): void {
+    this.nomeCargoNovo = '';
+    this.cadastroCargoAberto = true;
+  }
+  salvarCargoNovo(): void {
+    const nome = this.nomeCargoNovo.trim();
+    if (!nome || this.salvandoCargoNovo) return;
+    const pedido: CargoRequest = { nome, temComissao: false, ativo: true };
+    this.salvandoCargoNovo = true;
+    this.cargosService.criar(pedido).subscribe({
+      next: cargo => {
+        this.cargos = [...this.cargos, cargo];
+        this.formulario.cargoId = cargo.id;
+        this.listaCargosAberta = false;
+        this.cadastroCargoAberto = false;
+        this.salvandoCargoNovo = false;
+        this.toast.success('Cargo cadastrado.');
+      },
+      error: falha => {
+        this.salvandoCargoNovo = false;
+        this.erro = falha.status === 409 ? 'Já existe um cargo com esse nome.' : 'Não foi possível cadastrar o cargo.';
+      }
+    });
   }
   alternarSituacao(): void {
     if (!this.funcionarioId) return;

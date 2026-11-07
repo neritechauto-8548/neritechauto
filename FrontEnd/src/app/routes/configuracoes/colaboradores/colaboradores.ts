@@ -43,9 +43,20 @@ export class Colaboradores implements OnInit, OnDestroy {
   ];
   selectedColumnKeys: string[] = ['sexo', 'matricula', 'cargo'];
   draftColumnKeys: string[] = [];
+  buscaOpcoesColunas = '';
+  buscaColunasSelecionadas = '';
   get selectedColumns() {
     return this.selectedColumnKeys.map(key => this.columnOptions.find(option => option.key === key))
       .filter((option): option is { key: string; label: string } => !!option);
+  }
+  get opcoesColunasFiltradas() {
+    const termo = this.buscaOpcoesColunas.trim().toLocaleLowerCase('pt-BR');
+    return this.columnOptions.filter(option => !termo || option.label.toLocaleLowerCase('pt-BR').includes(termo));
+  }
+  get colunasSelecionadasFiltradas() {
+    const termo = this.buscaColunasSelecionadas.trim().toLocaleLowerCase('pt-BR');
+    return this.draftColumnKeys.map(key => this.columnOptions.find(option => option.key === key))
+      .filter((option): option is { key: string; label: string } => !!option && (!termo || option.label.toLocaleLowerCase('pt-BR').includes(termo)));
   }
   get visibleColumnCount() { return this.selectedColumnKeys.length + 2; }
 
@@ -72,6 +83,8 @@ export class Colaboradores implements OnInit, OnDestroy {
 
   openColumnPanel(): void {
     this.draftColumnKeys = [...this.selectedColumnKeys];
+    this.buscaOpcoesColunas = '';
+    this.buscaColunasSelecionadas = '';
     this.columnPanelOpen = true;
   }
 
@@ -143,9 +156,13 @@ export class Colaboradores implements OnInit, OnDestroy {
   sortField = 'nomeCompleto';
   sortDirection: 'asc' | 'desc' = 'asc';
   private listSubscription?: Subscription;
+  private temporizadorBusca?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void { this.restoreColumns(); this.loadData(); }
-  ngOnDestroy(): void { this.listSubscription?.unsubscribe(); }
+  ngOnDestroy(): void {
+    this.listSubscription?.unsubscribe();
+    if (this.temporizadorBusca) clearTimeout(this.temporizadorBusca);
+  }
 
   loadData(): void {
     this.listSubscription?.unsubscribe();
@@ -179,7 +196,16 @@ export class Colaboradores implements OnInit, OnDestroy {
     });
   }
 
-  onSearch(): void { this.first = 0; this.loadData(); }
+  onSearch(): void {
+    if (this.temporizadorBusca) clearTimeout(this.temporizadorBusca);
+    this.first = 0;
+    this.temporizadorBusca = setTimeout(() => this.loadData(), 250);
+  }
+  buscarAgora(): void {
+    if (this.temporizadorBusca) clearTimeout(this.temporizadorBusca);
+    this.first = 0;
+    this.loadData();
+  }
   openFilters(): void {
     this.draftFilters = { ...this.filters };
     this.filterDrawerOpen = true;

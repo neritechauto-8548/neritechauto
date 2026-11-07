@@ -159,10 +159,20 @@
             <label class="flex flex-col gap-2 text-[13px] font-medium">Área de atuação
               <input name="areaAtuacao" [(ngModel)]="formulario.areaAtuacao" placeholder="Selecione a área" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Função / cargo
-              <select name="cargoId" [(ngModel)]="formulario.cargoId" class="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
-                <option [ngValue]="undefined">Selecione uma função</option>
-                <option *ngFor="let cargo of cargos" [ngValue]="cargo.id">{{ cargo.nome }}</option>
-              </select></label>
+              <div class="relative">
+                <button type="button" name="cargoId" [attr.aria-expanded]="listaCargosAberta" (click)="alternarListaCargos()" class="flex h-10 w-full items-center justify-between rounded-lg border border-[#cbd3df] bg-white px-3 text-left font-normal">
+                  <span [class.text-slate-400]="!formulario.cargoId">{{ nomeCargoSelecionado || 'Selecione a função' }}</span><span aria-hidden="true">⌄</span>
+                </button>
+                <div *ngIf="listaCargosAberta" class="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-[#cbd3df] bg-white shadow-lg">
+                  <label class="block border-b border-[#e1e5eb] p-2"><span class="sr-only">Pesquisar cargos</span><input name="buscaCargo" [(ngModel)]="buscaCargo" placeholder="Pesquisar" class="h-8 w-full rounded px-2 text-[13px] font-normal outline-none" /></label>
+                  <button type="button" (click)="abrirCadastroCargo()" class="w-full border-b border-[#e1e5eb] px-3 py-2.5 text-center text-[13px] text-[#18328A] hover:bg-slate-50">＋ Novo cargo</button>
+                  <div class="max-h-56 overflow-y-auto py-1">
+                    <button *ngFor="let cargo of cargosFiltrados" type="button" (click)="selecionarCargo(cargo)" class="block w-full px-3 py-2 text-left text-[13px] hover:bg-slate-100">{{ cargo.nome }}</button>
+                    <p *ngIf="!cargosFiltrados.length" class="px-3 py-3 text-[12px] text-slate-500">Nenhum cargo encontrado.</p>
+                  </div>
+                </div>
+              </div>
+            </label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Nível acadêmico
               <select name="escolaridade" [(ngModel)]="formulario.escolaridade" class="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
                 <option [ngValue]="undefined">Selecione o nível</option>
@@ -216,6 +226,16 @@
           <button type="submit" [disabled]="salvando" class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvando ? 'Salvando...' : 'Salvar alterações' }}</button>
         </footer>
       </form>
+
+      <div *ngIf="cadastroCargoAberto" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/35 p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="cargo-rapido-titulo" class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+          <header class="mb-4 flex items-center justify-between"><h2 id="cargo-rapido-titulo" class="text-[16px] font-semibold">Novo cargo</h2><button type="button" (click)="cadastroCargoAberto=false" aria-label="Fechar cadastro de cargo">✕</button></header>
+          <label class="flex flex-col gap-2 text-[13px] font-medium">Nome do cargo
+            <input name="nomeCargoNovo" [(ngModel)]="nomeCargoNovo" maxlength="100" required placeholder="Informe o nome do cargo" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+          </label>
+          <footer class="mt-5 flex justify-end gap-2"><button type="button" (click)="cadastroCargoAberto=false" class="rounded-lg border border-[#cbd3df] px-4 py-2 text-[13px]">Cancelar</button><button type="button" (click)="salvarCargoNovo()" [disabled]="!nomeCargoNovo.trim() || salvandoCargoNovo" class="rounded-lg bg-[#84ef48] px-4 py-2 text-[13px] disabled:opacity-50">{{ salvandoCargoNovo ? 'Salvando...' : 'Salvar cargo' }}</button></footer>
+        </section>
+      </div>
 
       <section *ngIf="!drawerMode && aba === 'epis' && edicao" class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
         <header class="flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e5eb] p-4">
