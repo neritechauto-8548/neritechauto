@@ -128,10 +128,11 @@ export class Colaboradores implements OnInit, OnDestroy {
   }
 
   closeEmployeeDrawer(saved: boolean): void {
+    const estavaEditando = this.drawerEmployeeId != null;
     this.employeeDrawerOpen = false;
     this.drawerEmployeeId = undefined;
     if (saved) {
-      this.toast.success('Funcionário atualizado com sucesso');
+      this.toast.success(estavaEditando ? 'Funcionário atualizado com sucesso' : 'Funcionário salvo com sucesso.');
       this.loadData();
     }
   }

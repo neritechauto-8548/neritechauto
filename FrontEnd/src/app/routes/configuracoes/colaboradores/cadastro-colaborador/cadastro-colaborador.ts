@@ -167,7 +167,11 @@ export class CadastroColaborador implements OnInit {
     requisicao.subscribe({
       next: salvo => {
         this.funcionarioId = salvo.id; this.formulario = { ...salvo };
-        const finalizar = () => { this.salvando = false; this.toast.success('Funcionário salvo com sucesso.'); this.encerrar(true); };
+        const finalizar = () => {
+          this.salvando = false;
+          if (!this.drawerMode) this.toast.success('Funcionário salvo com sucesso.');
+          this.encerrar(true);
+        };
         if (!this.fotoSelecionada) { finalizar(); return; }
         this.funcionarios.uploadFoto(salvo.id, this.fotoSelecionada).subscribe({
           next: () => finalizar(),
