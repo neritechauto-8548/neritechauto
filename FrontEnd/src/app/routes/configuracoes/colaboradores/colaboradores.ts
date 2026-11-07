@@ -120,9 +120,8 @@ export class Colaboradores implements OnInit, OnDestroy {
     }
   }
 
-  openEmployeeDrawer(employeeId?: number): void {
-    this.drawerEmployeeId = employeeId;
-    this.employeeDrawerOpen = true;
+  abrirCadastroFuncionario(): void {
+    this.router.navigate(['/configuracoes/colaboradores/cadastro']);
   }
 
   abrirDetalheFuncionario(funcionarioId: number): void {
