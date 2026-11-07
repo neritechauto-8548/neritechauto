@@ -3,6 +3,7 @@ import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
+import { MatIconModule } from '@angular/material/icon';
 import { HotToastService } from '@ngxpert/hot-toast';
 import { LocalStorageService } from '@shared/services/storage.service';
 import { empresaIdAtual } from '@shared/utils/empresa-context';
@@ -19,7 +20,7 @@ type AbaFuncionario = 'geral' | 'profissional' | 'epis' | 'contatos';
 @Component({
   selector: 'cadastro-colaborador',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, A11yModule],
+  imports: [CommonModule, FormsModule, RouterModule, A11yModule, MatIconModule],
   templateUrl: './cadastro-colaborador.html',
   styleUrls: ['./cadastro-colaborador.scss']
 })
@@ -55,11 +56,19 @@ export class CadastroColaborador implements OnInit {
   salvandoCargoNovo = false;
   empresaNome = '';
   empresaCnpj = '';
+  buscaEmpresa = '';
   fotoSelecionada: File | null = null;
   urlFoto: string | null = null;
   get empresaId(): number { return Number(empresaIdAtual(this.storage) ?? 0); }
   get edicao(): boolean { return !!this.funcionarioId; }
-  get formularioValido(): boolean { return this.formulario.nomeCompleto.trim().length >= 2 && this.cpfValido(this.formulario.cpf); }
+  get formularioValido(): boolean {
+    return this.formulario.nomeCompleto.trim().length >= 2
+      && (this.formulario.cpf || '').replace(/\D/g, '').length === 11;
+  }
+  get empresaAtualCorrespondente(): boolean {
+    const termo = this.buscaEmpresa.trim().toLocaleLowerCase('pt-BR');
+    return !termo || `${this.empresaNome} ${this.empresaCnpj}`.toLocaleLowerCase('pt-BR').includes(termo);
+  }
   get cargosFiltrados(): CargoResponse[] {
     const termo = this.buscaCargo.trim().toLocaleLowerCase('pt-BR');
     return this.cargos.filter(cargo => cargo.ativo !== false && (!termo || cargo.nome.toLocaleLowerCase('pt-BR').includes(termo)));
@@ -144,7 +153,8 @@ export class CadastroColaborador implements OnInit {
   }
   salvar(): void {
     if (this.salvando) return;
-    if (!this.formularioValido) { this.erro = 'Informe nome completo e CPF válido.'; return; }
+    if (!this.formularioValido) { this.erro = 'Informe o nome completo e os 11 dígitos do CPF.'; return; }
+    if (!this.cpfValido(this.formulario.cpf)) { this.erro = 'Informe um CPF válido.'; return; }
     if (!this.empresaId) { this.erro = 'Empresa não identificada na sessão.'; return; }
     if (this.formulario.dataNascimento && this.formulario.dataNascimento > new Date().toISOString().slice(0, 10)) {
       this.erro = 'Data de nascimento não pode ser futura.'; return;
