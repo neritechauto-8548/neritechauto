@@ -18,3 +18,12 @@
   max-width: none !important;
   max-height: none !important;
 }
+
+/* A confirmação global precisa ficar acima dos painéis de recursos (z-index 21000). */
+body:has(.nt-confirmacao-global) .p-dialog-mask {
+  z-index: 22000 !important;
+}
+
+body:has(.nt-confirmacao-global) .p-dialog {
+  z-index: 22001 !important;
+}

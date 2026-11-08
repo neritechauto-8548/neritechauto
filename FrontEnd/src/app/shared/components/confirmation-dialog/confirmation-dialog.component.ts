@@ -19,7 +19,7 @@ import { NeriTechIcon, NeriTechIconName } from '../neritech-icon/neritech-icon';
       (onHide)="onDialogHide()"
       [draggable]="false"
       [resizable]="false"
-      styleClass="!p-0 !border-0 !shadow-2xl !rounded-lg !max-w-sm"
+      styleClass="nt-confirmacao-global !p-0 !border-0 !shadow-2xl !rounded-lg !max-w-sm"
       contentStyleClass="!p-0"
       appendTo="body"
     >
