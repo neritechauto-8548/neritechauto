@@ -340,13 +340,13 @@ export class RecursosComponent implements OnInit, OnDestroy {
   }
   excluirServico(servico: ServicoRecurso) {
     this.confirmacoes.confirm({
-      title: 'Desativar serviço',
-      message: `Deseja desativar o serviço “${servico.descricao}”? O histórico será preservado.`,
-      confirmText: 'Sim, desativar', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
+      title: 'Excluir serviço',
+      message: `Deseja excluir o serviço “${servico.descricao}”? Esta ação é definitiva.`,
+      confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
     }).subscribe(confirmado => {
       if (!confirmado) return;
       this.api.excluirServico(servico.id).subscribe({
-        next: () => this.sucesso('Serviço desativado.'),
+        next: () => this.sucesso('Serviço excluído.'),
         error: err => this.erroSalvar(err)
       });
     });

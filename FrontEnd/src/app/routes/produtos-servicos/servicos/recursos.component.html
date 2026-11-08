@@ -86,7 +86,7 @@
                   </div>
                 </ng-container>
               </td>
-              <td class="action-cell"><button class="delete-icon" title="Desativar serviço" [disabled]="!row.ativo" (click)="excluirServico(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
+              <td class="action-cell"><button type="button" class="delete-icon" title="Excluir serviço" [attr.aria-label]="'Excluir serviço ' + row.descricao" (click)="excluirServico(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
             </tr>
             <tr *ngIf="!servicos.length && !carregando"><td [attr.colspan]="colunas.length+1" class="empty-row">Nenhum serviço encontrado.</td></tr>
           </tbody>

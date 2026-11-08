@@ -331,10 +331,27 @@ public class RecursosReferenciaController {
     @DeleteMapping("/servicos/{id}")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EXC_SERV')")
-    public void desativarServico(@PathVariable Long id) {
+    public void excluirServico(@PathVariable Long id) {
         assertServico(id);
-        servicos.delete(id);
-        audit("servicos", id, "UPDATE", Map.of("ativo", false));
+        Long empresaId = TenantAccess.requireCurrent();
+        String descricao = jdbc.queryForObject("select nome from servicos where id=? and empresa_id=?", String.class, id, empresaId);
+        int referenciasHistoricas = jdbc.queryForObject("""
+            select (select count(*) from itens_os_servicos where servico_id=?)
+                 + (select count(*) from tempos_execucao where servico_id=?)
+                 + (select count(*) from itens_cotacao where servico_id=?)
+                 + (select count(*) from gar_itens_garantia where servico_id=?)
+            """, Integer.class, id, id, id, id);
+        if (referenciasHistoricas > 0)
+            conflict("Não é possível excluir este serviço porque ele está vinculado a registros históricos.");
+        try {
+            jdbc.update("delete from aplicacoes_servico_modelo where servico_id=? and empresa_id=?", id, empresaId);
+            jdbc.update("delete from precos_servico_empresa where servico_id=? and empresa_id=?", id, empresaId);
+            int removido = jdbc.update("delete from servicos where id=? and empresa_id=?", id, empresaId);
+            if (removido != 1) missing("Serviço não encontrado.");
+        } catch (DataIntegrityViolationException e) {
+            conflict("Não é possível excluir este serviço porque existem registros vinculados a ele.");
+        }
+        audit("servicos", id, "DELETE", Map.of("descricao", descricao));
     }
 
     public record EntradaPrecosLote(String operacao, BigDecimal valor, Long areaId, List<Long> empresasIds) {}

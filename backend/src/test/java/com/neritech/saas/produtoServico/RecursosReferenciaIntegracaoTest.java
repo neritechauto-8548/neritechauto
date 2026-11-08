@@ -86,8 +86,8 @@ class RecursosReferenciaIntegracaoTest extends AbstractIntegrationTest {
         mvc.perform(delete("/v1/recursos/servicos/{id}", servicoId)
                 .header("Authorization", "Bearer " + administradorA))
             .andExpect(status().isOk());
-        assertThat(jdbc.queryForObject("select ativo from servicos where id=? and empresa_id=?", Boolean.class,
-                servicoId, empresaA)).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from servicos where id=? and empresa_id=?", Integer.class,
+                servicoId, empresaA)).isZero();
     }
 
     private Map<String,Object> dadosServico(String descricao, String codigo, long areaId, String preco, boolean ativo) {
