@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { AfterViewChecked, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, firstValueFrom, finalize } from 'rxjs';
@@ -21,7 +21,8 @@ type TipoPessoa = 'FISICA' | 'JURIDICA';
   templateUrl: './fornecedor-referencia.html',
   styleUrls: ['./fornecedor-referencia.scss']
 })
-export class FornecedorReferenciaComponent implements OnInit {
+export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
+  @ViewChild('fornecedorDialog') private fornecedorDialog?: ElementRef<HTMLDialogElement>;
   private readonly api = inject(FornecedorService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -73,6 +74,14 @@ export class FornecedorReferenciaComponent implements OnInit {
     } else this.listar();
     this.api.planosContas().subscribe({ next: p => this.planos=p,
       error: e => this.erro=this.descreverErro(e) });
+  }
+  ngAfterViewChecked(): void {
+    const dialogo = this.fornecedorDialog?.nativeElement;
+    if (dialogo && this.drawer && !dialogo.open) dialogo.showModal();
+  }
+  cancelarDialogo(evento: Event): void {
+    evento.preventDefault();
+    this.drawer = null;
   }
   formVazio(): FornecedorRequest {
     return {

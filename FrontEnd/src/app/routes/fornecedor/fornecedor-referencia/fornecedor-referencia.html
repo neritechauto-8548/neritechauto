@@ -41,7 +41,9 @@
                 <td class="optional-data">{{row.emailPrincipal||'Não informado'}}</td>
                 <td class="optional-data">{{row.telefonePrincipal||'Não informado'}}</td>
                 <td class="delete-col">
-                  <button type="button" class="danger-icon" [disabled]="!row.ativo" (click)="removerLista(row)" title="Desativar fornecedor">♧</button>
+                  <button type="button" class="danger-icon" [disabled]="!row.ativo" (click)="removerLista(row)" title="Desativar fornecedor" aria-label="Remover fornecedor">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+                  </button>
                 </td>
               </tr>
             }
@@ -68,14 +70,14 @@
           <button type="button" [class.chosen]="form.ativo" (click)="alterarSituacao(true)">Ativado</button>
           <button type="button" [class.chosen]="form.ativo===false" (click)="alterarSituacao(false)">Desativado</button>
         </div>
-        <button class="btn remove" type="button" [disabled]="!form.ativo" (click)="excluir()">♧ &nbsp; Remover</button>
+        <button class="btn remove" type="button" [disabled]="!form.ativo" (click)="excluir()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg> Remover</button>
       </div>
     </header>
     <nav class="tabs" aria-label="Informações de fornecedor">
-      <button [class.active]="aba==='geral'" (click)="abrirAba('geral')">▤ &nbsp; Geral</button>
-      <button [class.active]="aba==='contato'" (click)="abrirAba('contato')">♧ &nbsp; Contato</button>
-      <button [class.active]="aba==='devolvidos'" (click)="abrirAba('devolvidos')">◈ &nbsp; Itens devolvidos</button>
-      <button [class.active]="aba==='credito'" (click)="abrirAba('credito')">ⓢ &nbsp; Detalhamento de crédito</button>
+      <button [class.active]="aba==='geral'" (click)="abrirAba('geral')"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg> Geral</button>
+      <button [class.active]="aba==='contato'" (click)="abrirAba('contato')"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="10" cy="10" r="2"/><path d="M7 16c.8-2 5.2-2 6 0m2-6h2m-2 4h2"/></svg> Contato</button>
+      <button [class.active]="aba==='devolvidos'" (click)="abrirAba('devolvidos')"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v9l9 5 9-5V8M12 13v9"/></svg> Itens devolvidos</button>
+      <button [class.active]="aba==='credito'" (click)="abrirAba('credito')"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.6-1-1.6-1.5-3-1.5-1.6 0-2.5.8-2.5 1.8 0 2.8 5.5 1.2 5.5 4.2 0 1.4-1.2 2.5-3 2.5-1.4 0-2.7-.6-3.5-1.8M12 5v14"/></svg> Detalhamento de crédito</button>
     </nav>
 
     @if(aba==='geral'){
@@ -150,17 +152,17 @@
   <section class="form-panel">
     <h2>Dados gerais</h2>
     <div class="segment pessoa" role="group" aria-label="Tipo de pessoa">
-      <button [class.chosen]="!pessoaJuridica" (click)="selecionarTipo('FISICA')" type="button">♙ &nbsp; Pessoa física</button>
-      <button [class.chosen]="pessoaJuridica" (click)="selecionarTipo('JURIDICA')" type="button">♧ &nbsp; Pessoa jurídica</button>
+      <button [class.chosen]="!pessoaJuridica" (click)="selecionarTipo('FISICA')" type="button"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6"/></svg> Pessoa física</button>
+      <button [class.chosen]="pessoaJuridica" (click)="selecionarTipo('JURIDICA')" type="button"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5h6v3m-11 4h16m-10 0v2h4v-2"/></svg> Pessoa jurídica</button>
     </div>
     <div class="fields">
       @if(!pessoaJuridica){
         <label class="field">CPF<input [(ngModel)]="form.cpf" (ngModelChange)="form.cpf=formatarDocumento($event,'FISICA')" placeholder="Informe um CPF" maxlength="14" inputmode="numeric"/></label>
-        <label class="field">Nome completo <b>*</b><input [(ngModel)]="form.razaoSocial" placeholder="Informe um nome completo" maxlength="255"/></label>
+        <label class="field"><span>Nome completo <b>*</b></span><input [(ngModel)]="form.razaoSocial" placeholder="Informe um nome completo" maxlength="255"/></label>
         <label class="field">Email<input [(ngModel)]="form.emailPrincipal" type="email" placeholder="Informe um email" maxlength="255"/></label>
       } @else {
         <label class="field">CNPJ<input [(ngModel)]="form.cnpj" (ngModelChange)="form.cnpj=formatarDocumento($event,'JURIDICA')" placeholder="Informe um CNPJ" maxlength="18" inputmode="numeric"/></label>
-        <label class="field">Razão social <b>*</b><input [(ngModel)]="form.razaoSocial" placeholder="Informe a razão social" maxlength="255"/></label>
+        <label class="field"><span>Razão social <b>*</b></span><input [(ngModel)]="form.razaoSocial" placeholder="Informe a razão social" maxlength="255"/></label>
         <label class="field">Nome fantasia<input [(ngModel)]="form.nomeFantasia" placeholder="Informe um nome fantasia" maxlength="255"/></label>
         <label class="field">Inscrição estadual<input [(ngModel)]="form.inscricaoEstadual" placeholder="Informe uma inscrição estadual" maxlength="20"/></label>
         <label class="field">Inscrição municipal<input [(ngModel)]="form.inscricaoMunicipal" placeholder="Informe uma inscrição municipal" maxlength="20"/></label>
@@ -184,7 +186,7 @@
   <section class="form-panel">
     <h2>Informações complementares</h2>
     <div class="fields">
-      <label class="field">Classificação <b>*</b><select [(ngModel)]="form.classificacao"><option value="OUTROS">Outros</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></label>
+      <label class="field"><span>Classificação <b>*</b></span><select [(ngModel)]="form.classificacao"><option value="OUTROS">Outros</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></label>
       <label class="field">Plano de contas
         <select [(ngModel)]="form.planoContasId"><option [ngValue]="null">Informe um plano de contas</option>
         @for(p of planos;track p.id){<option [ngValue]="p.id">{{p.codigo}} - {{p.nome}}</option>}</select>
@@ -196,9 +198,10 @@
 </ng-template>
 
 @if(drawer){
+  <dialog #fornecedorDialog class="supplier-dialog" (cancel)="cancelarDialogo($event)" aria-label="Painel de fornecedores">
   <div class="backdrop" (click)="drawer=null" aria-hidden="true"></div>
   <aside class="drawer" [class.wide]="drawer==='novo'" [class.import-drawer]="drawer==='importar'"
-    role="dialog" aria-modal="true" aria-label="Painel de fornecedores" (keydown.escape)="drawer=null">
+    (keydown.escape)="drawer=null">
     @if(drawer==='novo'){
       <header class="drawer-head"><div><h2>Cadastro de fornecedor</h2><p>Preencha as informações para registrar um novo fornecedor</p></div><button (click)="drawer=null" aria-label="Fechar">×</button></header>
       <div class="drawer-scroll"><ng-container *ngTemplateOutlet="dadosFornecedor"></ng-container></div>
@@ -260,4 +263,5 @@
       </footer>
     }
   </aside>
+  </dialog>
 }

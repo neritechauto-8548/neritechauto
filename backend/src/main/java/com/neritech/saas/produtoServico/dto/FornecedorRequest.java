@@ -16,7 +16,8 @@ public record FornecedorRequest(
 
                 @Size(max = 255, message = "O nome fantasia deve ter no mÃ¡ximo 255 caracteres") String nomeFantasia,
 
-                @Size(max = 255, message = "A razÃ£o social deve ter no mÃ¡ximo 255 caracteres") String razaoSocial,
+                @NotBlank(message = "Informe o nome completo ou a razão social")
+                @Size(max = 255, message = "A razão social deve ter no máximo 255 caracteres") String razaoSocial,
 
                 @Size(max = 14, message = "O CPF deve ter no mÃ¡ximo 14 caracteres") String cpf,
 

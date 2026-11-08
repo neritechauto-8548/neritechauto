@@ -1,6 +1,7 @@
 :host{display:block;min-height:100%;width:100%;font-family:inherit;font-size:14px;color:#111827}
 *{box-sizing:border-box}
 .supplier-page{--accent:#8cf047;--line:#d8e0e9;--muted:#8995a6;padding:18px 30px 32px;min-height:100%;background:#f8f9fb}
+.line-icon{display:inline-block;width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 button:disabled{opacity:.48;cursor:not-allowed}
@@ -63,16 +64,16 @@ input::placeholder,textarea::placeholder{color:#a4b1c3}
 .tabs button:hover:not(.active){background:#f5f8fa}
 .form-panel{background:white;border:1px solid #dbe1e8;border-radius:9px;padding:18px 20px;margin-bottom:18px}
 .form-panel h2{margin:0 0 18px;color:#8692a1;font-size:15px;font-weight:550}
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:16px;align-items:start}
-.field{font-weight:550;color:#111827;display:flex;flex-direction:column;gap:7px;min-width:0}
+.fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:16px;row-gap:16px;align-items:start}
+.field{grid-column:span 3;font-weight:550;color:#111827;display:flex;flex-direction:column;gap:7px;min-width:0}
 .field b{color:#f13b4c;font-weight:600}
 .field input,.field textarea,.field select,.related-filter select,.contact-row input,.contact-row select{color:#172033;background:white;border:1px solid #cbd5e1;border-radius:8px;padding:10px 13px;min-height:41px;font-weight:400;outline:0;width:100%;min-width:0}
 .field input:focus,.field textarea:focus,.field select:focus,.related-filter select:focus,.contact-row input:focus,.contact-row select:focus{border-color:#183a96;box-shadow:0 0 0 1px #183a96}
 .field input:disabled{background:#f1f3f5;color:#a2acbb;cursor:not-allowed}
 .field textarea{resize:vertical;min-height:64px}
 .field.full{grid-column:1/-1}
-.field.one-third{grid-column:span 1}
-.field.two-thirds{grid-column:span 1}
+.field.one-third{grid-column:span 2}
+.field.two-thirds{grid-column:span 4}
 .bottom-actions{display:flex;justify-content:space-between;align-items:center;gap:15px;background:white;border:1px solid #e1e5ed;padding:17px 20px;border-radius:9px;margin-top:18px}
 .related-card{padding:12px}
 .related-card .card-toolbar{padding:0 0 12px}
@@ -89,8 +90,11 @@ input::placeholder,textarea::placeholder{color:#a4b1c3}
 .notice.success{background:#e4f9ed;border-color:#b2ebc7;color:#027a48}
 .notice.error,.form-error{background:#fff1f1;border:1px solid #ffc5c5;color:#b42318}
 .notice button{background:none;border:0;color:inherit;font-size:20px}
-.backdrop{position:fixed;inset:0;background:#11182727;z-index:1300}
-.drawer{position:fixed;inset:0 0 0 auto;z-index:1301;background:white;width:min(620px,100vw);height:100%;box-shadow:-3px 0 20px #10182825;display:flex;flex-direction:column}
+.supplier-dialog{position:fixed;inset:0;display:block;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;background:transparent;color:inherit}
+.supplier-dialog:not([open]){display:none}
+.supplier-dialog::backdrop{background:transparent}
+.backdrop{position:absolute;inset:0;background:#11182727;z-index:0}
+.drawer{position:absolute;inset:0 0 0 auto;z-index:1;background:white;width:min(620px,100vw);height:100%;max-height:100dvh;box-shadow:-3px 0 20px #10182825;display:flex;flex-direction:column}
 .drawer.wide{width:min(780px,100vw)}
 .drawer.import-drawer{width:min(760px,100vw)}
 .drawer-head{border-bottom:1px solid #ccd5e0;padding:13px 18px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-height:70px}
@@ -136,8 +140,9 @@ input::placeholder,textarea::placeholder{color:#a4b1c3}
   .search-field{flex-basis:100%}
   .toolbar-buttons{gap:5px}
   .toolbar-buttons .btn{padding:8px}
-  .fields{grid-template-columns:1fr}
-  .field.full,.field.one-third,.field.two-thirds{grid-column:1}
+  .fields{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .field{grid-column:1/-1}
+  .field.full,.field.one-third,.field.two-thirds{grid-column:1/-1}
   .form-panel{padding:14px}
   .drawer-scroll{padding:14px}
   .drawer-scroll .form-panel{padding:12px}

@@ -2,6 +2,7 @@ package com.neritech.saas.produtoServico.service;
 
 import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.produtoServico.domain.Fornecedor;
+import com.neritech.saas.produtoServico.domain.enums.ClassificacaoFornecedor;
 import com.neritech.saas.produtoServico.domain.enums.TipoPessoa;
 import com.neritech.saas.produtoServico.dto.FornecedorRequest;
 import com.neritech.saas.produtoServico.dto.FornecedorResponse;
@@ -46,6 +47,7 @@ public class FornecedorService {
         if (entity.getNomeFantasia() == null || entity.getNomeFantasia().isBlank()) entity.setNomeFantasia(request.razaoSocial());
         entity.setCpf(documento(request.cpf()));
         entity.setCnpj(documento(request.cnpj()));
+        if (entity.getClassificacao() == null) entity.setClassificacao(ClassificacaoFornecedor.OUTROS);
         if (entity.getAtivo() == null) entity.setAtivo(true);
         Fornecedor saved;
         try {
