@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -192,11 +193,17 @@ public class RecursosReferenciaController {
     @DeleteMapping("/areas/{id}")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
-    public void desativarArea(@PathVariable Long id) {
+    public void excluirArea(@PathVariable Long id) {
         assertArea(id);
-        jdbc.update("update departamentos_contabio set ativo=false, versao=versao+1 where id=? and empresa_id=?",
-                id, TenantAccess.requireCurrent());
-        audit("departamentos_contabio", id, "UPDATE", Map.of("ativo", false));
+        Long empresaId = TenantAccess.requireCurrent();
+        String descricao = jdbc.queryForObject(
+                "select descricao from departamentos_contabio where id=? and empresa_id=?", String.class, id, empresaId);
+        try {
+            jdbc.update("delete from departamentos_contabio where id=? and empresa_id=?", id, empresaId);
+        } catch (DataIntegrityViolationException e) {
+            conflict("Não é possível excluir esta área porque existem registros vinculados a ela.");
+        }
+        audit("departamentos_contabio", id, "DELETE", Map.of("descricao", descricao));
     }
 
     // ----- Serviços, preços e aplicação -----------------------------------

@@ -69,6 +69,20 @@ class RecursosReferenciaIntegracaoTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from logs_alteracoes where empresa_id=? and tabela_afetada='servicos'",
                 Integer.class, empresaA)).isGreaterThanOrEqualTo(2);
 
+        mvc.perform(delete("/v1/recursos/areas/{id}", areaA)
+                .header("Authorization", "Bearer " + administradorA))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("Não é possível excluir esta área porque existem registros vinculados a ela."));
+        assertThat(jdbc.queryForObject("select count(*) from departamentos_contabio where id=? and empresa_id=?",
+                Integer.class, areaA, empresaA)).isEqualTo(1);
+
+        long areaSemVinculos = criarArea(empresaA, "Área sem vínculos");
+        mvc.perform(delete("/v1/recursos/areas/{id}", areaSemVinculos)
+                .header("Authorization", "Bearer " + administradorA))
+            .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select count(*) from departamentos_contabio where id=? and empresa_id=?",
+                Integer.class, areaSemVinculos, empresaA)).isZero();
+
         mvc.perform(delete("/v1/recursos/servicos/{id}", servicoId)
                 .header("Authorization", "Bearer " + administradorA))
             .andExpect(status().isOk());

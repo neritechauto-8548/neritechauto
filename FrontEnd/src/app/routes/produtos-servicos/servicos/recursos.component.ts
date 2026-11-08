@@ -258,13 +258,13 @@ export class RecursosComponent implements OnInit, OnDestroy {
   }
   excluirArea(area: AreaRecurso) {
     this.confirmacoes.confirm({
-      title: 'Desativar área',
-      message: `Deseja desativar a área “${area.descricao}”? Os vínculos históricos serão preservados.`,
-      confirmText: 'Sim, desativar', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
+      title: 'Excluir área',
+      message: `Deseja excluir a área “${area.descricao}”? Esta ação é definitiva.`,
+      confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
     }).subscribe(confirmado => {
       if (!confirmado) return;
       this.api.excluirArea(area.id).subscribe({
-        next: () => this.sucesso('Área desativada.'), error: err => this.erroSalvar(err)
+        next: () => this.sucesso('Área excluída.'), error: err => this.erroSalvar(err)
       });
     });
   }
