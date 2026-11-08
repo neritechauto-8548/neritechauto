@@ -154,4 +154,29 @@ class RecursosReferenciaControllerTest {
         verify(jdbc).update(contains("delete from acessorios_veiculo"), any(Object[].class));
         verify(jdbc).update(contains("insert into logs_alteracoes"), any(Object[].class));
     }
+
+    @Test void exclusaoDeServicoConsultaSomenteTabelasHistoricasAtuais() {
+        TenantContext.setCurrentTenant(7L);
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken("teste@empresa.com", "senha"));
+        Usuario usuario = mock(Usuario.class);
+        when(usuario.getId()).thenReturn(3L);
+        when(usuarios.findByEmailIgnoreCaseAndEmpresaId("teste@empresa.com", 7L))
+            .thenReturn(java.util.Optional.of(usuario));
+        when(jdbc.queryForObject(contains("from servicos where id=? and empresa_id=?"),
+            eq(Integer.class), eq(5L), eq(7L))).thenReturn(1);
+        when(jdbc.queryForObject(contains("select nome from servicos where id=? and empresa_id=?"),
+            eq(String.class), eq(5L), eq(7L))).thenReturn("Revisão");
+        when(jdbc.queryForObject(startsWith("select (select count(*) from itens_os_servicos"),
+            eq(Integer.class), eq(5L), eq(5L), eq(5L))).thenReturn(0);
+        when(jdbc.update(startsWith("delete from servicos where id=? and empresa_id=?"),
+            any(Object[].class))).thenReturn(1);
+
+        assertDoesNotThrow(() -> controller.excluirServico(5L));
+
+        org.mockito.ArgumentCaptor<String> consulta = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).queryForObject(consulta.capture(), eq(Integer.class), eq(5L), eq(5L), eq(5L));
+        assertFalse(consulta.getValue().contains("itens_cotacao"));
+        verify(jdbc).update(startsWith("delete from servicos where id=? and empresa_id=?"), any(Object[].class));
+    }
 }

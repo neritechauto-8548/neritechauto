@@ -339,9 +339,8 @@ public class RecursosReferenciaController {
         int referenciasHistoricas = jdbc.queryForObject("""
             select (select count(*) from itens_os_servicos where servico_id=?)
                  + (select count(*) from tempos_execucao where servico_id=?)
-                 + (select count(*) from itens_cotacao where servico_id=?)
                  + (select count(*) from gar_itens_garantia where servico_id=?)
-            """, Integer.class, id, id, id, id);
+            """, Integer.class, id, id, id);
         if (referenciasHistoricas > 0)
             conflict("Não é possível excluir este serviço porque ele está vinculado a registros históricos.");
         try {
