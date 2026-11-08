@@ -36,6 +36,13 @@ describe('ADM-009 — SeguradoraService', () => {
     req.flush({ id: 10, versao: 9 });
   });
 
+  it('normalizes CNPJ punctuation before requesting advanced filters', () => {
+    service.listar(0, 20, '', undefined, { cnpj: '11.222.333/0001-81' }).subscribe();
+    const req = http.expectOne(r => r.url === base);
+    expect(req.request.params.get('cnpj')).toBe('11222333000181');
+    req.flush({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 });
+  });
+
   it('does not report success for conflicts and forbidden operations', () => {
     let code = 0;
     service.criar({ nomeFantasia: 'Teste', ativo: true } as any).subscribe({

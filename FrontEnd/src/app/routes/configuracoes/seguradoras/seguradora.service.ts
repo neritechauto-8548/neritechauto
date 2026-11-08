@@ -64,7 +64,7 @@ export class SeguradoraService {
       .set('sort', 'id,desc');
     if (busca.trim()) params = params.set('busca', busca.trim());
     if (ativo !== undefined) params = params.set('ativo', String(ativo));
-    if (filtros.cnpj?.trim()) params = params.set('cnpj', filtros.cnpj.replace(/\\D/g, ''));
+    if (filtros.cnpj?.trim()) params = params.set('cnpj', filtros.cnpj.replace(/\D/g, ''));
     if (filtros.nome?.trim()) params = params.set('nome', filtros.nome.trim());
     if (filtros.nomeFantasia?.trim()) params = params.set('nomeFantasia', filtros.nomeFantasia.trim());
     return this.http.get<Pagina<Seguradora>>(this.base, { params });

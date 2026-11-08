@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, ViewChild, inject, OnInit } from '@a
 import { FormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, finalize, firstValueFrom, Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MessageService } from 'primeng/api';
 import {
   FiltrosSeguradoras, Seguradora, SeguradoraForm, SeguradoraService
 } from './seguradora.service';
@@ -19,6 +20,7 @@ type Situacao = '' | 'ativo' | 'inativo';
 })
 export class SeguradorasComponent implements OnInit {
   private readonly api = inject(SeguradoraService);
+  private readonly notificacoes = inject(MessageService);
   private readonly destroyed = inject(DestroyRef);
   private readonly buscaAlterada = new Subject<string>();
   @ViewChild('cnpjInput') cnpjInput?: ElementRef<HTMLInputElement>;
@@ -33,7 +35,6 @@ export class SeguradorasComponent implements OnInit {
   exporting = false;
   error = '';
   formError = '';
-  notice = '';
   drawer: Drawer = null;
   selected: Seguradora | null = null;
   form: SeguradoraForm = this.vazio();
@@ -132,7 +133,7 @@ export class SeguradorasComponent implements OnInit {
 
   novo(): void {
     this.selected = null; this.form = this.vazio();
-    this.formError = ''; this.notice = ''; this.drawer = 'cadastro';
+    this.formError = ''; this.drawer = 'cadastro';
     queueMicrotask(() => this.cnpjInput?.nativeElement.focus());
   }
 
@@ -170,7 +171,7 @@ export class SeguradorasComponent implements OnInit {
   salvar(): void {
     if (this.saving) return;
     if (!this.formularioValido) { this.formError = 'Revise CNPJ, razão social, e-mail, site e margem.'; return; }
-    this.saving = true; this.formError = ''; this.notice = '';
+    this.saving = true; this.formError = '';
     const payload: SeguradoraForm = {
       ...this.form,
       cnpj: this.form.cnpj.replace(/\D/g, ''),
@@ -185,7 +186,7 @@ export class SeguradorasComponent implements OnInit {
     req.pipe(finalize(() => this.saving = false)).subscribe({
       next: () => {
         this.drawer = null; this.selected = null;
-        this.notice = 'Seguradora salva com sucesso.';
+        this.notificacoes.add({ severity: 'success', summary: 'Sucesso', detail: 'Seguradora salva com sucesso.' });
         this.listar(true);
       },
       error: err => this.formError = this.descreverErro(err)
