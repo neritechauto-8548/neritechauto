@@ -6,6 +6,11 @@
 
 .nt-recursos-painel-lateral,
 .nt-recursos-painel-modal {
+  --line: #d9dfe6;
+  --soft: #f6f8fa;
+  --blue: #162f91;
+  --accent: #8af047;
+
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
