@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, firstValueFrom, finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HotToastService } from '@ngxpert/hot-toast';
 import {
   FornecedorService, ContatoFornecedor, CanalFornecedor, CreditoFornecedor,
   DevolucaoFornecedor, LinhaImportacaoFornecedor
@@ -27,6 +28,7 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(HotToastService);
   private readonly searchInput = new Subject<string>();
   id: number | null = null;
   detalhe = false;
@@ -36,7 +38,6 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
   saving = false;
   exporting = false;
   erro = '';
-  aviso = '';
   busca = '';
   filtroSituacao: '' | 'true' | 'false' = '';
   filtroDocumento = '';
@@ -200,7 +201,7 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
       ?this.api.update(this.selecionado.id,{...payload,versao:this.selecionado.versao})
       :this.api.create(payload);
     obs.pipe(finalize(()=>this.saving=false)).subscribe({
-      next:r=>{this.aviso='Fornecedor salvo com sucesso.';this.drawer=null;this.abrirFornecedor(r.id);this.listar();},
+      next:r=>{this.toast.success('Fornecedor salvo com sucesso.');this.drawer=null;this.abrirFornecedor(r.id);this.listar();},
       error:e=>this.erro=this.descreverErro(e)
     });
   }
@@ -212,7 +213,7 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     if(this.saving||!item.ativo||!window.confirm('Desativar '+this.labelLinha(item)+'? Pedidos e documentos serão preservados.'))return;
     this.saving=true;
     this.api.delete(item.id).pipe(finalize(()=>this.saving=false)).subscribe({
-      next:()=>{this.aviso='Fornecedor desativado.';this.listar();},
+      next:()=>{this.toast.success('Fornecedor desativado.');this.listar();},
       error:e=>this.erro=this.descreverErro(e)
     });
   }
@@ -221,7 +222,7 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     if(!window.confirm('Desativar fornecedor? Compras, pedidos e vínculos históricos serão preservados.'))return;
     this.saving=true;
     this.api.delete(this.selecionado.id).pipe(finalize(()=>this.saving=false)).subscribe({
-      next:()=>{this.aviso='Fornecedor desativado.';this.voltar();},
+      next:()=>{this.toast.success('Fornecedor desativado.');this.voltar();},
       error:e=>this.erro=this.descreverErro(e)
     });
   }
@@ -249,14 +250,14 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
       ?this.api.editarContato(this.id,this.contatoForm.id,this.contatoForm)
       :this.api.criarContato(this.id,this.contatoForm);
     obs.pipe(finalize(()=>this.saving=false)).subscribe({
-      next:()=>{this.drawer=null;this.aviso='Contato salvo.';this.carregarContatos();},
+      next:()=>{this.drawer=null;this.toast.success('Contato salvo.');this.carregarContatos();},
       error:e=>this.erro=this.descreverErro(e)
     });
   }
   excluirContato(item:ContatoFornecedor):void{
     if(!this.id||!item.id||!window.confirm('Remover contato?'))return;
     this.api.excluirContato(this.id,item.id).subscribe({
-      next:()=>{this.aviso='Contato desativado.';this.carregarContatos();},
+      next:()=>{this.toast.success('Contato desativado.');this.carregarContatos();},
       error:e=>this.erro=this.descreverErro(e)
     });
   }
@@ -307,6 +308,7 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
         ...lista.map(f=>this.csvLine([this.labelLinha(f),this.documentoLinha(f),
           f.emailPrincipal,f.telefonePrincipal]))
       ].join('\r\n'));
+      this.toast.success('Relatório de fornecedores exportado.');
     } catch(e){this.erro=this.descreverErro(e);}
     finally{this.exporting=false;}
   }
@@ -356,7 +358,7 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     if(!this.importarLinhas.length||this.saving)return;
     this.saving=true;
     this.api.importar(this.importarLinhas).pipe(finalize(()=>this.saving=false)).subscribe({
-      next:r=>{this.importarEtapa=3;this.aviso=r.importados+' fornecedores importados.';this.listar(true);},
+      next:r=>{this.importarEtapa=3;this.toast.success(r.importados+' fornecedores importados.');this.listar(true);},
       error:e=>this.importarErro=this.descreverErro(e)
     });
   }

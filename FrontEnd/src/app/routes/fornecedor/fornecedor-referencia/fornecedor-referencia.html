@@ -5,7 +5,6 @@
     @if (detalhe) { <b>›</b><span class="crumb-muted">{{ titulo }}</span><b>›</b><span class="crumb-muted">{{aba === 'geral'?'Geral':aba==='contato'?'Contato':aba==='devolvidos'?'Itens devolvidos':'Detalhamento de crédito'}}</span> }
   </nav>
 
-  @if (aviso) {<p class="notice success" role="status">{{aviso}} <button type="button" (click)="aviso=''">×</button></p>}
   @if (erro && !drawer){<p role="alert" class="notice error">{{erro}} <button type="button" (click)="erro=''">×</button></p>}
 
   @if (!detalhe) {
