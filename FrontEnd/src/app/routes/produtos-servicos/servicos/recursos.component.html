@@ -1,9 +1,6 @@
 <main class="recursos-page" aria-label="Gestão de recursos">
   <div class="breadcrumb">Sistema Ultracar <span>›</span> Gestão de recursos <span>›</span> {{ servicoDetalhe ? 'Serviços › ' + (servicoDraft.id ? 'Detalhe' : 'Criação') : (aba === 'areas' ? 'Áreas' : aba === 'servicos' ? 'Serviços' : 'Acessórios') }}</div>
 
-  <div *ngIf="mensagem" class="notice success" role="status">{{ mensagem }} <button aria-label="Fechar aviso" (click)="mensagem=''">×</button></div>
-  <div *ngIf="erro" class="notice error" role="alert">{{ erro }} <button aria-label="Fechar erro" (click)="erro=''">×</button></div>
-
   <ng-container *ngIf="!servicoDetalhe; else detalheServico">
     <nav class="tabs recursos-tabs" aria-label="Categorias de recursos">
       <button [class.active]="aba==='areas'" (click)="trocarAba('areas')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Áreas</button>

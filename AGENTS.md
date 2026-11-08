@@ -27,6 +27,7 @@ Atualizado em 02/11/2026. Este arquivo substitui as instruções anteriores para
 - Banco de dados: tabelas e colunas de negócio em português; backend com nomenclatura de domínio em português, respeitando integrações e APIs compatíveis onde necessário.
 - Mudanças de schema por migração Flyway aditiva e revisável; não apagar dados, migrations aplicadas, FKs ou colunas sem analisar impacto e ter autorização para ação destrutiva.
 - Funcionalidade de verdade: frontend integrado ao backend e persistência, validações, permissões, rastreabilidade e auditoria. Mock apenas identificado como demonstração e isolado de produção.
+- Padrão de notificações: reutilizar o `MessageService` global do PrimeNG e o `<p-toast>` raiz com a classe `nt-toast-config` para confirmações e avisos; não criar alertas globais inline nem instâncias locais de toast. Erros de validação podem permanecer junto ao campo, e mensagens contextuais de importação podem permanecer no próprio diálogo.
 - Segurança obrigatória: autenticação, controle de acesso no servidor, isolamento multiempresa/empresa_id, impedimento de acesso cruzado, tratamento correto de exceções e logs sem exposição de segredos.
 - Durante desenvolvimento, apresentar mensagens de erro acionáveis e identificação diagnóstica segura sem mascarar falhas; nunca expor credenciais, tokens ou dados sensíveis na interface.
 

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { of } from 'rxjs';
 import { RecursosApi } from './recursos-api.service';
 import { RecursosComponent } from './recursos.component';
@@ -7,20 +8,23 @@ import { RecursosComponent } from './recursos.component';
 describe('Gestão de recursos — navegação de Cadastros', () => {
   function montar(path: 'recursos' | 'servicos') {
     const api = jasmine.createSpyObj<RecursosApi>('RecursosApi',
-      ['areas', 'servicos', 'acessorios']);
+      ['areas', 'servicos', 'acessorios', 'criarArea']);
+    const notificacoes = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
     api.areas.and.returnValue(of([]));
     api.servicos.and.returnValue(of([]));
     api.acessorios.and.returnValue(of([]));
+    api.criarArea.and.returnValue(of({ id: 1, descricao: 'Pintura', ativo: true, versao: 0, subareas: [] }));
     TestBed.configureTestingModule({
       imports: [RecursosComponent],
       providers: [
         { provide: RecursosApi, useValue: api },
+        { provide: MessageService, useValue: notificacoes },
         { provide: ActivatedRoute, useValue: { snapshot: { routeConfig: { path } } } },
       ]
     });
     const fixture = TestBed.createComponent(RecursosComponent);
     fixture.detectChanges();
-    return { fixture, api };
+    return { fixture, api, notificacoes };
   }
 
   it('abre Áreas e mostra as três abas quando o usuário entra em Gestão de recursos > Cadastros', () => {
@@ -47,5 +51,20 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
     const componente = fixture.componentInstance;
     expect(componente.filtroSituacao).toBe('true');
     expect(api.areas).toHaveBeenCalledWith({ busca: '', ativo: 'true' });
+  });
+
+  it('notifica sucesso pelo toast global ao salvar área', () => {
+    const { fixture, api, notificacoes } = montar('recursos');
+    fixture.componentInstance.areaDraft.descricao = 'Pintura';
+
+    fixture.componentInstance.salvarArea();
+
+    expect(api.criarArea).toHaveBeenCalled();
+    expect(notificacoes.add).toHaveBeenCalledWith({
+      severity: 'success',
+      summary: 'Sucesso',
+      detail: 'Área salva com sucesso.',
+    });
+    expect(fixture.nativeElement.querySelector('.notice.success')).toBeNull();
   });
 });
