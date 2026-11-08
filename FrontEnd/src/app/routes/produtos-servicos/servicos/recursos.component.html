@@ -126,25 +126,25 @@
       <section class="form-card">
         <h2 class="muted">Dados gerais</h2>
         <div class="form-grid">
-          <label class="field span-2">Descrição <em>*</em>
+          <label class="field span-2"><span class="rotulo-campo">Descrição <em>*</em></span>
             <input [(ngModel)]="servicoDraft.descricao" maxlength="200" placeholder="Descrição do serviço" required/>
           </label>
           <label class="field">Código tempário
             <input [(ngModel)]="servicoDraft.codigoTempario" maxlength="50" placeholder="ACB000"/>
           </label>
-          <label class="field">Área <em>*</em>
+          <label class="field"><span class="rotulo-campo">Área <em>*</em></span>
             <select [(ngModel)]="servicoDraft.areaId" required>
               <option [ngValue]="undefined">Selecione uma área</option>
               <option *ngFor="let a of areas" [ngValue]="a.id">{{ a.descricao }}</option>
             </select>
           </label>
-          <label class="field">Unidade <em>*</em>
+          <label class="field"><span class="rotulo-campo">Unidade <em>*</em></span>
             <select [(ngModel)]="servicoDraft.unidade" required>
               <option value="">Horas, minutos...</option>
               <option *ngFor="let u of unidades" [value]="u.valor">{{ u.nome }}</option>
             </select>
           </label>
-          <label class="field">Tempo <em>*</em>
+          <label class="field"><span class="rotulo-campo">Tempo <em>*</em></span>
             <input type="number" [(ngModel)]="servicoDraft.tempo" step="0.01" min="0.01" required/>
           </label>
           <label class="field">Vida útil (dias)
@@ -211,7 +211,7 @@
         <ng-container *ngSwitchCase="'area'">
           <header class="drawer-header"><div><h2>{{ areaDraft.id?'Edição da área':'Criação da área' }}</h2><p *ngIf="!areaDraft.id">Preencha as informações para registrar uma nova área</p></div><button class="close" (click)="fecharDrawer()" aria-label="Fechar">×</button></header>
           <div class="drawer-body">
-            <label class="field">Descrição <em>*</em><input [(ngModel)]="areaDraft.descricao" maxlength="200" required/></label>
+            <label class="field"><span class="rotulo-campo">Descrição <em>*</em></span><input [(ngModel)]="areaDraft.descricao" maxlength="200" required/></label>
             <div class="field-status" *ngIf="areaDraft.id"><span>Status</span><div class="segment"><button [class.selected]="areaDraft.ativo" (click)="areaDraft.ativo=true">Ativo</button><button [class.selected]="!areaDraft.ativo" (click)="areaDraft.ativo=false">Desativado</button></div></div>
             <section class="nested-table">
               <h3>Subáreas</h3>
@@ -232,7 +232,7 @@
           <div class="drawer-body accessory-form">
             <section class="nested-table padded">
               <div class="subheading"><span class="soft-icon">◇</span><div><h3>Identificação</h3><p>Nome que aparece na listagem e na conferência do veículo</p></div></div>
-              <label class="field">Descrição <em>*</em><input [(ngModel)]="acessorioDraft.descricao" maxlength="200" placeholder="Ex.: Estepe, macaco, triângulo, chave de roda" required/></label>
+              <label class="field"><span class="rotulo-campo">Descrição <em>*</em></span><input [(ngModel)]="acessorioDraft.descricao" maxlength="200" placeholder="Ex.: Estepe, macaco, triângulo, chave de roda" required/></label>
               <div class="count">{{acessorioDraft.descricao.length}}/200</div>
               <div *ngIf="!acessorioDraft.descricao" class="suggestions"><span>Sugestões: </span><button *ngFor="let s of sugeridos" (click)="escolherSugestao(s)">{{s}}</button></div>
               <div *ngIf="duplicado" class="duplicate-warning" role="alert"><strong>⚠ &nbsp; Descrição já cadastrada</strong><p>"{{acessorioDraft.descricao}}" já está na lista de acessórios. Cadastrar de novo deixa o checklist com itens repetidos.</p></div>
@@ -291,12 +291,12 @@
         <ng-container *ngSwitchCase="'precos'">
           <header class="modal-header"><div><h2>Alteração de preços</h2></div><button class="close" (click)="fecharModal()">×</button></header>
           <div class="modal-body">
-            <label class="field">Empresas <em>*</em><input disabled value="Empresa atual (contexto autenticado)"/></label>
+            <label class="field"><span class="rotulo-campo">Empresas <em>*</em></span><input disabled value="Empresa atual (contexto autenticado)"/></label>
             <label class="field">Área<select [(ngModel)]="filtroAreaId"><option [ngValue]="null">Selecionar área</option><option *ngFor="let a of areas" [ngValue]="a.id">{{a.descricao}}</option></select></label>
             <p class="muted small">Sem área, a alteração vale para os serviços de todas as áreas da empresa selecionada.</p>
             <div class="segment spread"><button [class.selected]="operacaoLote==='SOMAR_VALOR'" (click)="operacaoLote='SOMAR_VALOR'">Somar valor</button><button [class.selected]="operacaoLote==='SUBSTITUIR_VALOR'" (click)="operacaoLote='SUBSTITUIR_VALOR'">Substituir valor</button><button [class.selected]="operacaoLote==='SOMAR_PERCENTUAL'" (click)="operacaoLote='SOMAR_PERCENTUAL'">Somar percentual</button></div>
             <p class="muted small">{{operacaoLote==='SOMAR_VALOR'?'Soma o valor informado ao preço atual do serviço.':operacaoLote==='SUBSTITUIR_VALOR'?'Substitui os preços pelo valor informado.':'Acrescenta o percentual informado ao preço atual.'}}</p>
-            <label class="field">{{operacaoLote==='SOMAR_PERCENTUAL'?'Percentual':'Preço'}} <em>*</em><input type="number" step="0.01" min="0" [(ngModel)]="valorLote"/></label>
+            <label class="field"><span class="rotulo-campo">{{operacaoLote==='SOMAR_PERCENTUAL'?'Percentual':'Preço'}} <em>*</em></span><input type="number" step="0.01" min="0" [(ngModel)]="valorLote"/></label>
           </div>
           <footer class="modal-footer right"><button class="btn secondary" (click)="fecharModal()">Cancelar</button><button class="btn primary" [disabled]="salvando" (click)="aplicarPrecos()">Alterar preços</button></footer>
         </ng-container>

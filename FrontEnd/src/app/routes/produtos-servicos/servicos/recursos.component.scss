@@ -8,6 +8,8 @@
 .tabs button:hover{background:#f3f6ff}
 .tabs button.active{background:#dbe8ff;color:#052b85}
 .tabs button .icone-aba{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.recursos-tabs{flex-wrap:nowrap;overflow-x:auto}
+.recursos-tabs button{display:inline-flex;flex:0 0 auto;flex-direction:row;align-items:center;gap:8px;white-space:nowrap}
 .section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0 18px}
 .section-heading h1{margin:0;font-weight:650;color:#101828;font-size:24px;line-height:1.35}
 .help-icon{display:inline-flex;align-items:center;justify-content:center;border:2px solid #122d8a;border-radius:10px;font-size:11px;width:17px;height:17px;color:#122d8a;vertical-align:middle}
@@ -76,6 +78,7 @@ input:disabled{background:#f1f3f5;color:#98a2b3}
 .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 16px}
 .field{display:flex;flex-direction:column;gap:7px;font-weight:500;color:#101828}
 .field em{color:#f04452;font-style:normal}
+.rotulo-campo{display:inline-flex;align-items:center;gap:4px}
 .field input,.field select,.field textarea{font-weight:400}
 .field.span-2{grid-column:span 2}
 .field.span-3{grid-column:span 3}
@@ -177,6 +180,9 @@ input:disabled{background:#f1f3f5;color:#98a2b3}
   .section-heading h1{font-size:20px}
   .tabs{overflow-x:auto}
   .tabs button{white-space:nowrap;padding:9px}
+  .recursos-tabs{gap:0}
+  .recursos-tabs button{gap:4px;padding:9px 4px;font-size:13px}
+  .recursos-tabs button .icone-aba{width:14px;height:14px}
   .search-row{gap:6px;flex-wrap:wrap}
   .search-box{flex-basis:100%}
   .toolbar-actions{gap:6px}
