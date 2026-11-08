@@ -14,6 +14,7 @@ export interface ServicoRecurso {
   area: string; unidade: string; tempo: number; vidaUtilDias: number | null;
   kmManutencao: number | null; nbs: string | null; observacao: string | null;
   preco: number; custoFixo: number; comissao: number; ativo: boolean;
+  empresaId: number; empresaNome: string; versao?: number;
 }
 export interface AcessorioRecurso {
   id: number; descricao: string; checklist: boolean; padrao: boolean;
@@ -24,6 +25,13 @@ export interface AplicacaoRecurso {
   modelo: string; tempo: number;
 }
 export interface OpcaoRecurso { id: number; nome: string; }
+export interface EmpresaPrecoRecurso { id: number; nome: string; }
+export interface LinhaServicoImportacao {
+  codigo: string; descricao: string; area: string; subarea: string; unidade: string; tempo: number;
+}
+export interface LinhaPrecoServicoImportacao {
+  codigo: string; preco: number; custoFixo: number; comissao: number;
+}
 
 @Injectable({ providedIn: 'root' })
 export class RecursosApi {
@@ -77,6 +85,9 @@ export class RecursosApi {
   servico(id: number) {
     return this.http.get<ServicoRecurso>(`${this.url}/servicos/${id}`, this.options);
   }
+  empresasPreco() {
+    return this.http.get<EmpresaPrecoRecurso[]>(`${this.url}/servicos/empresas`, this.options);
+  }
   criarServico(data: Partial<ServicoRecurso>) {
     return this.http.post<ServicoRecurso>(`${this.url}/servicos`, this.prepararServico(data), this.options);
   }
@@ -102,11 +113,11 @@ export class RecursosApi {
       ativo: dados.ativo,
     };
   }
-  alterarPrecos(data: { operacao: string; valor: number; areaId: number | null }) {
+  alterarPrecos(data: { operacao: string; valor: number; areaId: number | null; empresasIds: number[] }) {
     return this.http.post<{ alterados: number }>(`${this.url}/servicos/precos-lote`, data, this.options);
   }
-  importarServicos(linhas: unknown[]) {
-    return this.http.post<{ importados: number }>(`${this.url}/servicos/importar`, linhas, this.options);
+  importarServicos(dados: { servicos: LinhaServicoImportacao[]; precos: LinhaPrecoServicoImportacao[] }) {
+    return this.http.post<{ importados: number }>(`${this.url}/servicos/importar`, dados, this.options);
   }
   marcas() { return this.http.get<OpcaoRecurso[]>(`${this.url}/marcas`, this.options); }
   modelos(marcaId: number) {

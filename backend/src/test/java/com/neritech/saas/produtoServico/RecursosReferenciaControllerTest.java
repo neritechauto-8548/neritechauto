@@ -9,10 +9,13 @@ import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.produtoServico.controller.RecursosReferenciaController;
 import com.neritech.saas.produtoServico.service.ServicoService;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -58,19 +61,45 @@ class RecursosReferenciaControllerTest {
     @Test void precosEmLoteNaoPodemExecutarSemTenant() {
         TenantContext.clear();
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> controller.precosEmLote(new RecursosReferenciaController.PrecosLote(
-                "SOMAR_VALOR", new BigDecimal("10.00"), null)));
+            () -> controller.precosEmLote(new RecursosReferenciaController.EntradaPrecosLote(
+                "SOMAR_VALOR", new BigDecimal("10.00"), null, null)));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
         verifyNoInteractions(jdbc);
+    }
+
+    @Test void empresasDePrecoFicamLimitadasAoTenantAutenticado() {
+        TenantContext.setCurrentTenant(7L);
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(7L)))
+            .thenReturn(List.of(new RecursosReferenciaController.EmpresaPreco(7L, "NERITECH AUTO")));
+
+        var empresas = controller.listarEmpresasPreco();
+
+        assertEquals(List.of(new RecursosReferenciaController.EmpresaPreco(7L, "NERITECH AUTO")), empresas);
+        verify(jdbc).query(contains("from empresa where id=?"), any(RowMapper.class), eq(7L));
     }
 
     @Test void operacaoDeLoteDesconhecidaRejeitada() {
         TenantContext.setCurrentTenant(7L);
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> controller.precosEmLote(new RecursosReferenciaController.PrecosLote(
-                "MULTIPLICAR", BigDecimal.ONE, null)));
+            () -> controller.precosEmLote(new RecursosReferenciaController.EntradaPrecosLote(
+                "MULTIPLICAR", BigDecimal.ONE, null, java.util.List.of(7L))));
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
         verifyNoInteractions(jdbc);
+    }
+
+    @Test void importacaoRecusaAreaQueExisteSomenteDesativada() {
+        TenantContext.setCurrentTenant(7L);
+        when(jdbc.queryForList(anyString(), eq(7L), eq("Oficina")))
+            .thenReturn(List.of(Map.of("id", 14L, "ativo", false)));
+        var entrada = new RecursosReferenciaController.EntradaImportacaoServicos(
+            List.of(new RecursosReferenciaController.LinhaImportacaoServico(
+                "SRV001", "Revisão", "Oficina", "", "Hr", BigDecimal.ONE)), List.of());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> controller.importarServicos(entrada));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
+        verify(jdbc, never()).update(anyString(), any(Object[].class));
     }
 
     @Test void nomeDeAcessorioVazioRejeitado() {

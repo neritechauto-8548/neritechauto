@@ -54,14 +54,14 @@
           </tbody>
         </table>
 
-        <table *ngIf="aba==='servicos'" class="resource-table">
+        <table *ngIf="aba==='servicos'" class="resource-table service-table">
           <thead><tr>
-            <th *ngFor="let c of colunas">{{ rotulos[c] }}</th>
+            <th *ngFor="let c of colunas" [attr.data-col]="c">{{ rotulos[c] }}</th>
             <th><span class="sr-only">Ações</span></th>
           </tr></thead>
           <tbody>
             <tr *ngFor="let row of servicos">
-              <td *ngFor="let c of colunas">
+              <td *ngFor="let c of colunas" [attr.data-col]="c">
                 <ng-container [ngSwitch]="c">
                   <button *ngSwitchCase="'descricao'" class="text-link" (click)="editarServico(row)">{{ row.descricao }}</button>
                   <span *ngSwitchCase="'codigoTempario'">{{ row.codigoTempario || '—' }}</span>
@@ -70,7 +70,7 @@
                     <button class="text-link price-link" (click)="precoVisualizado=precoVisualizado===row.id?null:row.id">$ &nbsp; Visualizar</button>
                     <div *ngIf="precoVisualizado===row.id" class="price-popover">
                       <strong>Preços por empresa</strong><p class="muted small">Valores configurados para este serviço</p>
-                      <div class="price-preview"><strong>Empresa atual</strong><div class="price-grid">
+                      <div class="price-preview"><strong>{{ row.empresaNome || nomeEmpresaAtual }}</strong><div class="price-grid">
                         <div><small>Preço</small><b>{{ moeda(row.preco) }}</b></div>
                         <div><small>Custo fixo</small><b>{{ moeda(row.custoFixo) }}</b></div>
                         <div><small>Comissão</small><b>{{ row.comissao | number:'1.2-2' }}%</b></div>
@@ -112,9 +112,12 @@
   <ng-template #detalheServico>
     <div class="section-heading service-heading">
       <h1>{{ tituloServico }}</h1>
-      <div class="segment" *ngIf="servicoDraft.id">
-        <button [class.selected]="servicoDraft.ativo!==false" (click)="servicoDraft.ativo=true;salvarServico()">Ativado</button>
-        <button [class.selected]="servicoDraft.ativo===false" (click)="servicoDraft.ativo=false;salvarServico()">Desativado</button>
+      <div class="service-actions" *ngIf="servicoDraft.id">
+        <div class="segment">
+          <button [class.selected]="servicoDraft.ativo!==false" (click)="servicoDraft.ativo=true;salvarServico()">Ativado</button>
+          <button [class.selected]="servicoDraft.ativo===false" (click)="servicoDraft.ativo=false;salvarServico()">Desativado</button>
+        </div>
+        <button class="btn danger-light" type="button" (click)="removerServicoAtual()">▢ &nbsp; Remover</button>
       </div>
     </div>
     <nav class="tabs" *ngIf="servicoDraft.id">
@@ -154,7 +157,11 @@
             <input type="number" [(ngModel)]="servicoDraft.kmManutencao" min="0" step="1"/>
           </label>
           <label class="field">NBS
-            <input [(ngModel)]="servicoDraft.nbs" maxlength="30" placeholder="Selecionar NBS"/>
+            <select [(ngModel)]="servicoDraft.nbs">
+              <option [ngValue]="null">Selecionar NBS</option>
+              <option *ngFor="let opcao of opcoesNbsDisponiveis" [ngValue]="opcao.codigo">{{ opcao.codigo }}</option>
+            </select>
+            <span *ngIf="servicoDraft.nbs" class="nbs-descricao">{{ descricaoNbsAtual }}</span>
           </label>
           <label class="field span-3">Observação
             <textarea [(ngModel)]="servicoDraft.observacao" rows="2" placeholder="Informe uma observação"></textarea>
@@ -165,10 +172,10 @@
         <h2 class="muted">Preços por empresa</h2>
         <div class="price-table-grid price-head"><span>Empresa</span><span>Preço $</span><span>Custo fixo $</span><span>(%) Comissão</span></div>
         <div class="price-table-grid">
-          <span>Empresa atual</span>
+          <span>{{ nomeEmpresaAtual }}</span>
           <input type="number" min="0" step="0.01" aria-label="Preço" [(ngModel)]="servicoDraft.preco"/>
           <input type="number" min="0" step="0.01" aria-label="Custo fixo" [(ngModel)]="servicoDraft.custoFixo"/>
-          <input type="number" min="0" max="100" step="0.01" aria-label="Comissão percentual" [(ngModel)]="servicoDraft.comissao"/>
+          <div class="commission-input"><span aria-hidden="true">%</span><input type="number" min="0" max="100" step="0.01" aria-label="Comissão percentual" [(ngModel)]="servicoDraft.comissao"/><button type="button" title="Percentual de comissão aplicado ao serviço" aria-label="Informação sobre comissão">ⓘ</button></div>
         </div>
       </section>
       <footer class="form-footer">
@@ -251,7 +258,6 @@
             <label class="field">Descrição<input [(ngModel)]="filtroDescricao" placeholder="Informe uma descrição"/></label>
             <label class="field">Código tempário<input [(ngModel)]="filtroCodigo" placeholder="Informe um código tempário"/></label>
             <label class="field">Situação<select [(ngModel)]="filtroSituacao"><option value="">Selecionar situação</option><option value="true">Ativado</option><option value="false">Desativado</option></select></label>
-            <label class="field">Área<select [(ngModel)]="filtroAreaId"><option [ngValue]="null">Todas as áreas</option><option *ngFor="let a of areas" [ngValue]="a.id">{{a.descricao}}</option></select></label>
           </div></div>
           <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn danger-light" (click)="resetarFiltros();fecharDrawer()">⌫ &nbsp; Resetar</button><button class="btn primary" (click)="filtrar()">⚲ &nbsp; Filtrar</button></footer>
         </ng-container>
@@ -277,12 +283,12 @@
           <header class="modal-header"><div><h2>▥ &nbsp; Colunas de {{aba}}</h2><p>Selecione e ordene as colunas que deseja exibir nesta tabela.</p></div><button class="close" (click)="fecharModal()">×</button></header>
           <div class="information">ⓘ &nbsp; Personalize e salve para criar sua configuração.</div>
           <div class="columns-grid">
-            <div><h3>Opções de colunas</h3><div class="column-options"><label *ngFor="let c of colunasDisponiveis">
+            <div><h3>Opções de colunas</h3><input class="column-search" [(ngModel)]="buscaColunasDisponiveis" placeholder="Buscar coluna..." aria-label="Buscar opções de colunas"/><div class="column-options"><label *ngFor="let c of colunasDisponiveisFiltradas">
               <input type="checkbox" [checked]="possuiColuna(c)" [disabled]="c==='descricao'" (change)="alternarColuna(c)"/> {{rotulos[c]}}
             </label></div></div>
-            <div><h3>Colunas selecionadas <span class="pill muted-pill">{{colunas.length}}</span></h3>
-              <div class="chosen-col" *ngFor="let c of colunas"><span>⠿ &nbsp; {{rotulos[c]}}</span>
-                <span *ngIf="c!=='descricao'"><button title="Mover para cima" (click)="moverColuna(c,-1)">↑</button><button title="Mover para baixo" (click)="moverColuna(c,1)">↓</button><button (click)="alternarColuna(c)" title="Remover">×</button></span><span *ngIf="c==='descricao'">♙</span>
+            <div><h3>Colunas selecionadas <span class="pill muted-pill">{{colunas.length}}</span></h3><input class="column-search" [(ngModel)]="buscaColunasSelecionadas" placeholder="Buscar coluna..." aria-label="Buscar colunas selecionadas"/>
+              <div class="chosen-col" *ngFor="let c of colunasSelecionadasFiltradas" [draggable]="c!=='descricao'" (dragstart)="iniciarArrasteColuna(c)" (dragover)="$event.preventDefault()" (drop)="soltarColuna(c)"><span><span class="drag-handle" aria-hidden="true">⠿</span> &nbsp; {{rotulos[c]}}</span>
+                <span *ngIf="c!=='descricao'"><button (click)="alternarColuna(c)" title="Remover">×</button></span><span *ngIf="c==='descricao'">♙</span>
               </div>
             </div>
           </div>
@@ -291,9 +297,15 @@
         <ng-container *ngSwitchCase="'precos'">
           <header class="modal-header"><div><h2>Alteração de preços</h2></div><button class="close" (click)="fecharModal()">×</button></header>
           <div class="modal-body">
-            <label class="field"><span class="rotulo-campo">Empresas <em>*</em></span><input disabled value="Empresa atual (contexto autenticado)"/></label>
-            <label class="field">Área<select [(ngModel)]="filtroAreaId"><option [ngValue]="null">Selecionar área</option><option *ngFor="let a of areas" [ngValue]="a.id">{{a.descricao}}</option></select></label>
-            <p class="muted small">Sem área, a alteração vale para os serviços de todas as áreas da empresa selecionada.</p>
+            <label class="field"><span class="rotulo-campo">Empresas <em>*</em></span>
+              <button type="button" class="company-picker" [attr.aria-expanded]="listaEmpresasAberta" (click)="listaEmpresasAberta=!listaEmpresasAberta">{{ rotuloEmpresasSelecionadas }} <span aria-hidden="true">⌄</span></button>
+              <div *ngIf="listaEmpresasAberta" class="company-options">
+                <label *ngFor="let empresa of empresasPreco"><input type="checkbox" [checked]="empresasSelecionadas.includes(empresa.id)" (change)="alternarEmpresaPreco(empresa.id)"/> {{ empresa.nome }}</label>
+                <p *ngIf="!empresasPreco.length" class="muted small">Nenhuma empresa disponível para seu perfil.</p>
+              </div>
+            </label>
+            <label class="field">Área<select [(ngModel)]="areaPrecoId"><option [ngValue]="null">Selecionar área</option><option *ngFor="let a of areas" [ngValue]="a.id">{{a.descricao}}</option></select></label>
+            <p class="muted small">Sem área, a alteração vale para os serviços de todas as áreas das empresas selecionadas.</p>
             <div class="segment spread"><button [class.selected]="operacaoLote==='SOMAR_VALOR'" (click)="operacaoLote='SOMAR_VALOR'">Somar valor</button><button [class.selected]="operacaoLote==='SUBSTITUIR_VALOR'" (click)="operacaoLote='SUBSTITUIR_VALOR'">Substituir valor</button><button [class.selected]="operacaoLote==='SOMAR_PERCENTUAL'" (click)="operacaoLote='SOMAR_PERCENTUAL'">Somar percentual</button></div>
             <p class="muted small">{{operacaoLote==='SOMAR_VALOR'?'Soma o valor informado ao preço atual do serviço.':operacaoLote==='SUBSTITUIR_VALOR'?'Substitui os preços pelo valor informado.':'Acrescenta o percentual informado ao preço atual.'}}</p>
             <label class="field"><span class="rotulo-campo">{{operacaoLote==='SOMAR_PERCENTUAL'?'Percentual':'Preço'}} <em>*</em></span><input type="number" step="0.01" min="0" [(ngModel)]="valorLote"/></label>
@@ -303,36 +315,49 @@
         <ng-container *ngSwitchCase="'importacao'">
           <header class="modal-header"><div><h2>⇧ &nbsp; Importações</h2><p>Envie, valide e confirme cadastros em poucos passos</p></div><button class="close" (click)="fecharModal()">×</button></header>
           <div class="import-layout">
-            <aside><strong>Tipos de importação</strong><span class="import-selected">⚒ &nbsp; Serviços</span></aside>
+            <aside><strong>Tipos de importação</strong>
+              <span>♧ &nbsp; Clientes</span><span>♙ &nbsp; Fornecedores</span><span>▣ &nbsp; Veículos</span>
+              <span class="import-selected">⚒ &nbsp; Serviços</span><span>◇ &nbsp; Peças</span><span>123 &nbsp; NCM</span>
+              <span>☷ &nbsp; Plano de contas</span><span>$ &nbsp; Financeiro</span><span>▤ &nbsp; Ordens de serviço</span><span>◷ &nbsp; Histórico</span>
+            </aside>
             <div class="import-content">
               <h3>Serviços</h3><p class="muted small">Importe o catálogo de serviços em massa.</p>
-              <div class="steps"><span [class.active]="csvEtapa===1">① Arquivo</span><span [class.active]="csvEtapa===2">② Validação / Revisão</span><span [class.active]="csvEtapa===3">③ Conclusão</span></div>
+              <div class="steps"><span [class.active]="csvEtapa===1">① Arquivo<br/><small>Selecionar CSV</small></span><span [class.active]="csvEtapa===2">② Validação<br/><small>Conferir dados</small></span><span [class.active]="csvEtapa===3">③ Revisão<br/><small>Confirmar alterações</small></span><span [class.active]="csvEtapa===4">④ Conclusão<br/><small>Gravar cadastros</small></span></div>
               <div *ngIf="csvEtapa===1">
                 <h3>Prepare o arquivo</h3><p class="muted">Use o modelo para manter os cabeçalhos e formatos esperados.</p>
                 <div class="information">ⓘ &nbsp; Seus cadastros só serão gravados depois da validação e da sua confirmação.</div>
                 <div class="import-instructions">
-                  <p>• Código do Serviço, Descrição, Área e Unidade são obrigatórios.</p>
-                  <p>• Unidade aceita até 5 caracteres (Hr, Mi, D, Sm, Me).</p>
-                  <p>• Área precisa corresponder a uma área já cadastrada.</p>
-                  <p>• Tempo é informado em horas decimais e pode ser omitido (padrão 1).</p>
-                  <p>• Não são importadas configurações fictícias de preços ou dados pessoais.</p>
+                  <p>• Código do Serviço, Descrição e Unidade são obrigatórios.</p>
+                  <p>• O Código do Serviço identifica o registro no sistema de origem; códigos já importados e ativos são recusados.</p>
+                  <p>• Unidade aceita até 5 caracteres: Hr, Mi, D, Sm ou Me.</p>
+                  <p>• Área e Subárea são nomes criados quando não existem; Subárea em branco usa o nome da Área. Se ambas ficarem em branco, as duas recebem “PADRÃO”. Nomes existentes apenas como inativos são recusados.</p>
+                  <p>• Tempo é opcional e informado em horas decimais, com até 2 casas (1,5 = uma hora e meia).</p>
+                  <p>• Vida útil e Km de manutenção ficam em branco.</p>
+                  <p>• Para importar preços junto, valide os serviços e envie o arquivo de preços na etapa Revisão antes de confirmar.</p>
                 </div>
-                <label class="upload">Selecionar arquivo CSV<input type="file" accept=".csv,text/csv" (change)="arquivoCsv($event)"/></label>
+                <label class="upload">{{ csvNome || 'Selecionar arquivo CSV' }}<input type="file" accept=".csv,text/csv" (change)="arquivoCsv($event)"/></label>
               </div>
               <div *ngIf="csvEtapa===2">
-                <div class="information">Arquivo: {{csvNome}} — {{csvLinhas.length}} serviço(s) validado(s) localmente.</div>
-                <p>Revise o arquivo antes de gravar. O servidor repetirá as validações dentro de uma transação.</p>
-                <div class="preview-import" *ngFor="let l of csvLinhas.slice(0,10)">{{l.codigo}} &nbsp; {{l.descricao}} &nbsp; {{moeda(l.preco)}}</div>
-                <p class="muted" *ngIf="csvLinhas.length>10">Exibindo as primeiras 10 linhas.</p>
+                <div class="information">✓ &nbsp; Arquivo {{csvNome}} validado: {{csvLinhas.length}} serviço(s) podem ser importados.</div>
+                <p>O servidor repetirá as validações antes de gravar os registros.</p>
               </div>
-              <div *ngIf="csvEtapa===3" class="import-done">✓ &nbsp; Importação concluída. {{csvLinhas.length}} serviço(s) recebido(s) pelo servidor.</div>
+              <div *ngIf="csvEtapa===3">
+                <div class="information">Revise os dados abaixo. Nenhum registro foi gravado ainda.</div>
+                <div class="preview-import" *ngFor="let l of csvLinhas.slice(0,10)"><strong>{{l.codigo}}</strong> &nbsp; {{l.descricao}} &nbsp; {{l.area || 'PADRÃO'}} / {{l.subarea || l.area || 'PADRÃO'}} &nbsp; {{l.unidade}}</div>
+                <p class="muted" *ngIf="csvLinhas.length>10">Exibindo as primeiras 10 de {{csvLinhas.length}} linhas.</p>
+                <label class="upload">{{ csvPrecoNome || 'Selecionar arquivo de preços CSV (opcional)' }}<input type="file" accept=".csv,text/csv" (change)="arquivoPrecosCsv($event)"/></label>
+                <p class="muted small" *ngIf="csvPrecos.length">{{csvPrecos.length}} preço(s) correspondem aos serviços do arquivo.</p>
+              </div>
+              <div *ngIf="csvEtapa===4" class="import-done">✓ &nbsp; Importação concluída. {{csvLinhas.length}} serviço(s) recebido(s) pelo servidor.</div>
               <div *ngIf="csvErro" class="notice error" role="alert">{{csvErro}}</div>
             </div>
           </div>
           <footer class="modal-footer right">
             <button class="btn secondary" (click)="baixarModelo()">⇩ &nbsp; Baixar modelo CSV</button>
-            <button *ngIf="csvEtapa===2" class="btn primary" [disabled]="salvando" (click)="confirmarImportacao()">Confirmar importação</button>
-            <button *ngIf="csvEtapa===3" class="btn primary" (click)="fecharModal()">Concluir</button>
+            <button *ngIf="csvEtapa===1" class="btn primary" [disabled]="!csvArquivoCarregado || salvando" (click)="avancarValidacaoImportacao()">▷ &nbsp; Validar arquivo</button>
+            <button *ngIf="csvEtapa===2" class="btn primary" (click)="avancarRevisaoImportacao()">Conferir alterações</button>
+            <button *ngIf="csvEtapa===3" class="btn primary" [disabled]="salvando || !!csvErro" (click)="confirmarImportacao()">{{ salvando ? 'Gravando…' : 'Confirmar importação' }}</button>
+            <button *ngIf="csvEtapa===4" class="btn primary" (click)="fecharModal()">Concluir</button>
           </footer>
         </ng-container>
       </ng-container>

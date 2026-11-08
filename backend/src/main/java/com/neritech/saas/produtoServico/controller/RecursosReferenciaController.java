@@ -200,9 +200,21 @@ public class RecursosReferenciaController {
     }
 
     // ----- Serviços, preços e aplicação -----------------------------------
-    public record ServicoInput(String descricao, String codigoTempario, Long areaId, String unidade,
+    public record EntradaServico(String descricao, String codigoTempario, Long areaId, String unidade,
             BigDecimal tempo, Integer vidaUtilDias, Integer kmManutencao, String nbs, String observacao,
             BigDecimal preco, BigDecimal custoFixo, BigDecimal comissao, Boolean ativo) {}
+
+    public record EmpresaPreco(Long id, String nome) {}
+
+    @GetMapping("/servicos/empresas")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_LISTAR_SERV') or hasAuthority('PS_EDIT_SERV')")
+    public List<EmpresaPreco> listarEmpresasPreco() {
+        Long empresaId = TenantAccess.requireCurrent();
+        return jdbc.query("""
+            select id, coalesce(nullif(nome_fantasia, ''), razao_social, 'Empresa atual') as nome
+            from empresa where id=? order by id
+            """, (resultado, indice) -> new EmpresaPreco(resultado.getLong("id"), resultado.getString("nome")), empresaId);
+    }
 
     @GetMapping("/servicos")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_LISTAR_SERV')")
@@ -211,6 +223,7 @@ public class RecursosReferenciaController {
             @RequestParam(required = false) Long areaId, @RequestParam(required = false) Boolean ativo) {
         return jdbc.queryForList("""
             select s.id, s.nome as descricao, s.codigo as "codigoTempario",
+                s.empresa_id as "empresaId", coalesce(nullif(e.nome_fantasia, ''), e.razao_social, 'Empresa atual') as "empresaNome",
                 s.area_id as "areaId", coalesce(a.descricao,'Outros') as area,
                 s.unidade, s.tempo_previsto_horas as tempo,
                 s.vida_util_dias as "vidaUtilDias", s.km_manutencao as "kmManutencao",
@@ -220,6 +233,7 @@ public class RecursosReferenciaController {
                 coalesce(p.custo_fixo, s.custo, 0) as "custoFixo",
                 coalesce(p.comissao_percentual, 0) as comissao
             from servicos s
+            join empresa e on e.id=s.empresa_id
             left join departamentos_contabio a on a.id=s.area_id and a.empresa_id=s.empresa_id
             left join precos_servico_empresa p on p.servico_id=s.id and p.empresa_id=s.empresa_id
             where s.empresa_id=?
@@ -237,6 +251,7 @@ public class RecursosReferenciaController {
         assertServico(id);
         return jdbc.queryForMap("""
             select s.id, s.nome as descricao, s.codigo as "codigoTempario",
+                s.empresa_id as "empresaId", coalesce(nullif(e.nome_fantasia, ''), e.razao_social, 'Empresa atual') as "empresaNome",
                 s.area_id as "areaId", coalesce(a.descricao,'Outros') as area,
                 s.unidade, s.tempo_previsto_horas as tempo,
                 s.vida_util_dias as "vidaUtilDias", s.km_manutencao as "kmManutencao",
@@ -245,13 +260,14 @@ public class RecursosReferenciaController {
                 coalesce(p.custo_fixo,s.custo,0) as "custoFixo",
                 coalesce(p.comissao_percentual,0) as comissao
             from servicos s
+            join empresa e on e.id=s.empresa_id
             left join departamentos_contabio a on a.id=s.area_id and a.empresa_id=s.empresa_id
             left join precos_servico_empresa p on p.servico_id=s.id and p.empresa_id=s.empresa_id
             where s.id=? and s.empresa_id=?
             """, id, TenantAccess.requireCurrent());
     }
 
-    private ServicoRequest toRequest(ServicoInput input) {
+    private ServicoRequest toRequest(EntradaServico input) {
         if (input == null) invalid("Dados de serviço obrigatórios.");
         String desc = description(input.descricao());
         assertArea(input.areaId());
@@ -263,7 +279,7 @@ public class RecursosReferenciaController {
                 input.tempo(), nonnegative(input.preco(), "Preço"), nonnegative(input.custoFixo(), "Custo fixo"),
                 null, null, input.observacao(), !Boolean.FALSE.equals(input.ativo()));
     }
-    private void complementosServico(Long id, ServicoInput input) {
+    private void complementosServico(Long id, EntradaServico input) {
         if (input.vidaUtilDias()!=null) checkedNonnegative(input.vidaUtilDias(),"Vida útil");
         if (input.kmManutencao()!=null) checkedNonnegative(input.kmManutencao(),"Km manutenção");
         if (input.nbs()!=null && input.nbs().length()>30) invalid("NBS deve ter até 30 caracteres.");
@@ -285,7 +301,7 @@ public class RecursosReferenciaController {
     @PostMapping("/servicos")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_INC_SERV')")
-    public Map<String,Object> criarServico(@RequestBody ServicoInput input) {
+    public Map<String,Object> criarServico(@RequestBody EntradaServico input) {
         ServicoRequest req=toRequest(input);
         Long id=servicos.create(req).id();
         complementosServico(id,input);
@@ -296,7 +312,7 @@ public class RecursosReferenciaController {
     @PutMapping("/servicos/{id}")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_SERV')")
-    public Map<String,Object> atualizarServico(@PathVariable Long id,@RequestBody ServicoInput input) {
+    public Map<String,Object> atualizarServico(@PathVariable Long id,@RequestBody EntradaServico input) {
         assertServico(id);
         ServicoRequest req=toRequest(input);
         servicos.update(id,req);
@@ -314,62 +330,152 @@ public class RecursosReferenciaController {
         audit("servicos", id, "UPDATE", Map.of("ativo", false));
     }
 
-    public record PrecosLote(String operacao, BigDecimal valor, Long areaId) {}
+    public record EntradaPrecosLote(String operacao, BigDecimal valor, Long areaId, List<Long> empresasIds) {}
     @PostMapping("/servicos/precos-lote")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_SERV')")
-    public Map<String,Integer> precosEmLote(@RequestBody PrecosLote input) {
+    public Map<String,Integer> precosEmLote(@RequestBody EntradaPrecosLote input) {
+        TenantAccess.requireCurrent();
+        if (input == null || input.empresasIds() == null || input.empresasIds().isEmpty())
+            invalid("Selecione ao menos uma empresa.");
         BigDecimal valor=nonnegative(input.valor(),"Valor");
         if (!List.of("SOMAR_VALOR","SUBSTITUIR_VALOR","SOMAR_PERCENTUAL").contains(input.operacao()))
             invalid("Operação de preços inválida.");
         if (input.areaId()!=null) assertArea(input.areaId());
-        Long tenant=TenantAccess.requireCurrent();
-        var rows=jdbc.queryForList("""
-            select s.id, coalesce(p.preco,s.preco_base,0) as preco
-            from servicos s left join precos_servico_empresa p
-            on p.servico_id=s.id and p.empresa_id=s.empresa_id
-            where s.empresa_id=? and s.ativo=true and (cast(? as bigint) is null or s.area_id=?)
-            """,tenant,input.areaId(),input.areaId());
-        for (var row:rows) {
-            Long id=((Number)row.get("id")).longValue();
-            BigDecimal atual=(BigDecimal)row.get("preco");
-            BigDecimal novo=switch(input.operacao()) {
-                case "SUBSTITUIR_VALOR" -> valor;
-                case "SOMAR_PERCENTUAL" -> atual.multiply(BigDecimal.ONE.add(valor.divide(new BigDecimal("100"),8,RoundingMode.HALF_UP)));
-                default -> atual.add(valor);
-            };
-            novo=novo.setScale(2,RoundingMode.HALF_UP);
-            jdbc.update("update servicos set preco_base=? where id=? and empresa_id=?",novo,id,tenant);
-            jdbc.update("""
-                insert into precos_servico_empresa (empresa_id,servico_id,preco,custo_fixo,comissao_percentual)
-                values (?,?,?,0,0) on conflict (empresa_id,servico_id) do update
-                set preco=excluded.preco, data_atualizacao=current_timestamp, versao=precos_servico_empresa.versao+1
-                """,tenant,id,novo);
-            audit("precos_servico_empresa",id,"UPDATE",Map.of("preco",novo));
+        int totalAlterados = 0;
+        for (Long empresaSelecionada : new LinkedHashSet<>(input.empresasIds())) {
+            Long empresaId = TenantAccess.require(empresaSelecionada);
+            var linhas = jdbc.queryForList("""
+                select s.id, coalesce(p.preco,s.preco_base,0) as preco
+                from servicos s left join precos_servico_empresa p
+                on p.servico_id=s.id and p.empresa_id=s.empresa_id
+                where s.empresa_id=? and s.ativo=true and (cast(? as bigint) is null or s.area_id=?)
+                """, empresaId, input.areaId(), input.areaId());
+            for (var linha : linhas) {
+                Long servicoId=((Number)linha.get("id")).longValue();
+                BigDecimal precoAtual=(BigDecimal)linha.get("preco");
+                BigDecimal novoPreco=switch(input.operacao()) {
+                    case "SUBSTITUIR_VALOR" -> valor;
+                    case "SOMAR_PERCENTUAL" -> precoAtual.multiply(BigDecimal.ONE.add(valor.divide(new BigDecimal("100"),8,RoundingMode.HALF_UP)));
+                    default -> precoAtual.add(valor);
+                };
+                novoPreco=novoPreco.setScale(2,RoundingMode.HALF_UP);
+                jdbc.update("update servicos set preco_base=? where id=? and empresa_id=?",novoPreco,servicoId,empresaId);
+                jdbc.update("""
+                    insert into precos_servico_empresa (empresa_id,servico_id,preco,custo_fixo,comissao_percentual)
+                    values (?,?,?,0,0) on conflict (empresa_id,servico_id) do update
+                    set preco=excluded.preco, data_atualizacao=current_timestamp, versao=precos_servico_empresa.versao+1
+                    """,empresaId,servicoId,novoPreco);
+                audit("precos_servico_empresa",servicoId,"UPDATE",Map.of("preco",novoPreco));
+            }
+            totalAlterados += linhas.size();
         }
-        return Map.of("alterados",rows.size());
+        return Map.of("alterados",totalAlterados);
     }
 
-    public record ImportacaoLinha(String codigo, String descricao, Long areaId,
-                                  String unidade, BigDecimal tempo, BigDecimal preco) {}
+    public record LinhaImportacaoServico(String codigo, String descricao, String area, String subarea,
+                                  String unidade, BigDecimal tempo) {}
+    public record LinhaPrecoServicoImportacao(String codigo, BigDecimal preco, BigDecimal custoFixo,
+                                  BigDecimal comissao) {}
+    public record EntradaImportacaoServicos(List<LinhaImportacaoServico> servicos,
+                                  List<LinhaPrecoServicoImportacao> precos) {}
+
     @PostMapping("/servicos/importar")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_INC_SERV')")
-    public Map<String,Integer> importarServicos(@RequestBody List<ImportacaoLinha> linhas) {
-        if (linhas==null || linhas.isEmpty() || linhas.size()>1000) invalid("Informe de 1 a 1000 serviços.");
+    public Map<String,Integer> importarServicos(@RequestBody EntradaImportacaoServicos entrada) {
+        if (entrada == null || entrada.servicos() == null || entrada.servicos().isEmpty()
+                || entrada.servicos().size() > 1000) invalid("Informe de 1 a 1000 serviços.");
+        List<LinhaImportacaoServico> linhas = entrada.servicos();
         Set<String> codigos=new HashSet<>();
+        Map<String,Long> servicosImportados = new LinkedHashMap<>();
         int total=0;
         for (var l:linhas) {
             String codigo=l.codigo()==null?"":l.codigo().trim();
             if (codigo.isBlank() || codigo.length()>50 || !codigos.add(codigo.toLowerCase(Locale.ROOT)))
                 invalid("Código de serviço obrigatório e único no arquivo.");
             if (l.unidade()==null || l.unidade().length()>5) invalid("Unidade inválida (até 5 caracteres).");
-            criarServico(new ServicoInput(l.descricao(),codigo,l.areaId(),l.unidade(),
+            if (l.tempo()!=null && l.tempo().stripTrailingZeros().scale()>2)
+                invalid("Tempo deve usar horas decimais com até duas casas.");
+            Long areaId = obterOuCriarAreaImportada(l.area(), l.subarea());
+            Map<String,Object> servico = criarServico(new EntradaServico(l.descricao(),codigo,areaId,l.unidade(),
                     l.tempo()==null ? BigDecimal.ONE:l.tempo(),null,null,null,null,
-                    l.preco()==null ? BigDecimal.ZERO:l.preco(),BigDecimal.ZERO,BigDecimal.ZERO,true));
+                    BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,true));
+            servicosImportados.put(codigo.toLowerCase(Locale.ROOT), ((Number) servico.get("id")).longValue());
             total++;
         }
+
+        Set<String> codigosPreco = new HashSet<>();
+        if (entrada.precos() != null) {
+            if (entrada.precos().size() > 1000) invalid("Informe até 1000 linhas no arquivo de preços.");
+            for (var preco : entrada.precos()) {
+                String codigo = preco.codigo() == null ? "" : preco.codigo().trim();
+                String chave = codigo.toLowerCase(Locale.ROOT);
+                if (codigo.isBlank() || !codigosPreco.add(chave)) invalid("Código de serviço repetido no arquivo de preços.");
+                Long servicoId = servicosImportados.get(chave);
+                if (servicoId == null) {
+                    List<Long> encontrados = jdbc.query("""
+                        select id from servicos where empresa_id=? and lower(codigo)=lower(?) and ativo=true
+                        """, (resultado, indice) -> resultado.getLong("id"), TenantAccess.requireCurrent(), codigo);
+                    if (encontrados.isEmpty()) invalid("O código " + codigo + " não corresponde a um serviço ativo.");
+                    servicoId = encontrados.getFirst();
+                }
+                BigDecimal valor = nonnegative(preco.preco(), "Preço");
+                BigDecimal custo = nonnegative(preco.custoFixo() == null ? BigDecimal.ZERO : preco.custoFixo(), "Custo fixo");
+                BigDecimal comissao = nonnegative(preco.comissao() == null ? BigDecimal.ZERO : preco.comissao(), "Comissão");
+                if (comissao.compareTo(new BigDecimal("100")) > 0) invalid("Comissão deve estar entre 0 e 100%.");
+                jdbc.update("update servicos set preco_base=? where id=? and empresa_id=?", valor, servicoId, TenantAccess.requireCurrent());
+                jdbc.update("""
+                    insert into precos_servico_empresa (empresa_id,servico_id,preco,custo_fixo,comissao_percentual)
+                    values (?,?,?,?,?) on conflict (empresa_id,servico_id) do update
+                    set preco=excluded.preco,custo_fixo=excluded.custo_fixo,comissao_percentual=excluded.comissao_percentual,
+                        data_atualizacao=current_timestamp,versao=precos_servico_empresa.versao+1
+                    """, TenantAccess.requireCurrent(), servicoId, valor, custo, comissao);
+                audit("precos_servico_empresa", servicoId, "UPDATE", Map.of("preco", valor, "custoFixo", custo, "comissao", comissao));
+            }
+        }
         return Map.of("importados",total);
+    }
+
+    private Long obterOuCriarAreaImportada(String areaInformada, String subareaInformada) {
+        Long empresaId = TenantAccess.requireCurrent();
+        String nomeArea = areaInformada == null || areaInformada.isBlank() ? "PADRÃO" : description(areaInformada);
+        String nomeSubarea = subareaInformada == null || subareaInformada.isBlank() ? nomeArea : description(subareaInformada);
+        List<Map<String,Object>> areasEncontradas = jdbc.queryForList("""
+            select id, ativo from departamentos_contabio
+            where empresa_id=? and lower(descricao)=lower(?) order by ativo desc, id
+            """, empresaId, nomeArea);
+        Long areaId;
+        if (!areasEncontradas.isEmpty()) {
+            Map<String,Object> ativa = areasEncontradas.stream()
+                .filter(linha -> Boolean.TRUE.equals(linha.get("ativo"))).findFirst().orElse(null);
+            if (ativa == null) invalid("A área " + nomeArea + " existe apenas desativada.");
+            areaId = ((Number) ativa.get("id")).longValue();
+        } else {
+            String codigo = "IMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 26);
+            areaId = jdbc.queryForObject("""
+                insert into departamentos_contabio (empresa_id,codigo,descricao,ativo,ordem,versao,data_cadastro)
+                values (?,?,?,true,0,0,current_timestamp) returning id
+                """, Long.class, empresaId, codigo, nomeArea);
+            audit("departamentos_contabio", areaId, "INSERT", Map.of("descricao", nomeArea, "origem", "importacao_servicos"));
+        }
+
+        List<Map<String,Object>> subareasEncontradas = jdbc.queryForList("""
+            select id, ativo from subareas_oficina
+            where empresa_id=? and area_id=? and lower(descricao)=lower(?) order by ativo desc, id
+            """, empresaId, areaId, nomeSubarea);
+        if (!subareasEncontradas.isEmpty()) {
+            boolean possuiAtiva = subareasEncontradas.stream().anyMatch(linha -> Boolean.TRUE.equals(linha.get("ativo")));
+            if (!possuiAtiva) invalid("A subárea " + nomeSubarea + " existe apenas desativada.");
+        } else {
+            Long subareaId = jdbc.queryForObject("""
+                insert into subareas_oficina (empresa_id,area_id,descricao,ativo)
+                values (?,?,?,true) returning id
+                """, Long.class, empresaId, areaId, nomeSubarea);
+            audit("subareas_oficina", subareaId, "INSERT", Map.of("descricao", nomeSubarea, "areaId", areaId,
+                    "origem", "importacao_servicos"));
+        }
+        return areaId;
     }
 
     @GetMapping("/marcas")
@@ -404,11 +510,11 @@ public class RecursosReferenciaController {
             where a.empresa_id=? and a.servico_id=? order by m.nome,mo.nome
             """,TenantAccess.requireCurrent(),id);
     }
-    public record AplicacaoInput(Long marcaId, Long modeloId, BigDecimal tempo) {}
+    public record EntradaAplicacaoServico(Long marcaId, Long modeloId, BigDecimal tempo) {}
     @PostMapping("/servicos/{id}/aplicacoes")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_SERV')")
-    public void adicionarAplicacao(@PathVariable Long id,@RequestBody AplicacaoInput in) {
+    public void adicionarAplicacao(@PathVariable Long id,@RequestBody EntradaAplicacaoServico in) {
         assertServico(id);
         if(in.tempo()==null || in.tempo().compareTo(BigDecimal.ZERO)<=0) invalid("Tempo inválido.");
         if(jdbc.queryForObject("""
@@ -426,7 +532,7 @@ public class RecursosReferenciaController {
     @PutMapping("/servicos/{id}/aplicacoes/{aplicacaoId}")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_SERV')")
-    public void atualizarAplicacao(@PathVariable Long id,@PathVariable Long aplicacaoId,@RequestBody AplicacaoInput in) {
+    public void atualizarAplicacao(@PathVariable Long id,@PathVariable Long aplicacaoId,@RequestBody EntradaAplicacaoServico in) {
         assertServico(id);
         if(in.tempo()==null || in.tempo().compareTo(BigDecimal.ZERO)<=0) invalid("Tempo inválido.");
         if(jdbc.update("""
