@@ -315,7 +315,14 @@
             <p class="muted small">Sem área, a alteração vale para os serviços de todas as áreas das empresas selecionadas.</p>
             <div class="segment spread"><button [class.selected]="operacaoLote==='SOMAR_VALOR'" (click)="operacaoLote='SOMAR_VALOR'">Somar valor</button><button [class.selected]="operacaoLote==='SUBSTITUIR_VALOR'" (click)="operacaoLote='SUBSTITUIR_VALOR'">Substituir valor</button><button [class.selected]="operacaoLote==='SOMAR_PERCENTUAL'" (click)="operacaoLote='SOMAR_PERCENTUAL'">Somar percentual</button></div>
             <p class="muted small">{{operacaoLote==='SOMAR_VALOR'?'Soma o valor informado ao preço atual do serviço.':operacaoLote==='SUBSTITUIR_VALOR'?'Substitui os preços pelo valor informado.':'Acrescenta o percentual informado ao preço atual.'}}</p>
-            <label class="field"><span class="rotulo-campo">{{operacaoLote==='SOMAR_PERCENTUAL'?'Percentual':'Preço'}} <em>*</em></span><input type="number" step="0.01" min="0" [(ngModel)]="valorLote"/></label>
+            <label class="field"><span class="rotulo-campo">{{operacaoLote==='SOMAR_PERCENTUAL'?'Percentual':'Preço'}} <em>*</em></span>
+              <p-inputnumber [(ngModel)]="valorLote" [ngModelOptions]="{standalone:true}"
+                [mode]="operacaoLote==='SOMAR_PERCENTUAL'?'decimal':'currency'" currency="BRL" locale="pt-BR"
+                [suffix]="operacaoLote==='SOMAR_PERCENTUAL'?'%':''"
+                [placeholder]="operacaoLote==='SOMAR_PERCENTUAL'?'0,00%':'R$ 0,00'"
+                [min]="0" [minFractionDigits]="2" [maxFractionDigits]="2"
+                styleClass="w-full" inputStyleClass="w-full" />
+            </label>
           </div>
           <footer class="modal-footer right"><button class="btn secondary" (click)="fecharModal()">Cancelar</button><button class="btn primary" [disabled]="salvando" (click)="aplicarPrecos()">Alterar preços</button></footer>
         </ng-container>

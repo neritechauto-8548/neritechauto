@@ -7,6 +7,7 @@ import { TemplatePortal } from '@angular/cdk/portal';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import {
   RecursosApi, AreaRecurso, SubareaRecurso, ServicoRecurso,
@@ -22,7 +23,7 @@ type ChaveColuna = 'descricao' | 'codigoTempario' | 'area' | 'preco' | 'checklis
 @Component({
   selector: 'app-recursos',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, OverlayModule],
+  imports: [CommonModule, FormsModule, A11yModule, OverlayModule, InputNumberModule],
   templateUrl: './recursos.component.html',
   styleUrls: ['./recursos.component.scss']
 })
