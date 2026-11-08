@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { AfterViewChecked, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, finalize, Subject } from 'rxjs';
@@ -13,7 +13,8 @@ import { Transportadora, TransportadoraForm, TransportadoraService, TipoPessoa }
   templateUrl: './transportadoras.html',
   styleUrls: ['./transportadoras.scss']
 })
-export class TransportadorasComponent implements OnInit {
+export class TransportadorasComponent implements OnInit, AfterViewChecked {
+  @ViewChild('transportadoraDialog') private transportadoraDialog?: ElementRef<HTMLDialogElement>;
   private readonly api = inject(TransportadoraService);
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
@@ -54,6 +55,16 @@ export class TransportadorasComponent implements OnInit {
     this.searchChanged.pipe(debounceTime(280), distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef)).subscribe(() => this.filtrar());
     this.listar();
+  }
+
+  ngAfterViewChecked(): void {
+    const dialogo = this.transportadoraDialog?.nativeElement;
+    if (dialogo && this.drawer && !dialogo.open) dialogo.showModal();
+  }
+
+  cancelarDialogo(evento: Event): void {
+    evento.preventDefault();
+    this.fechar();
   }
 
   private blank(): TransportadoraForm {

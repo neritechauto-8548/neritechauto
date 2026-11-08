@@ -50,8 +50,11 @@ th:nth-child(4),td:nth-child(4){width:5%}
 .feedback button:not(.btn){border:0;background:transparent;font-size:21px;color:inherit}
 .feedback.success{background:#e4f9eb;color:#057a48;border:1px solid #bcefd0}
 .feedback.error,.form-error{background:#fff1f1;color:#b42318;border:1px solid #fecaca}
-.drawer-backdrop{position:fixed;inset:0;z-index:1400;background:#11182726}
-.drawer{position:fixed;inset:0 0 0 auto;z-index:1401;background:#fff;width:min(780px,100vw);display:flex;flex-direction:column;height:100dvh;box-shadow:-4px 0 18px #11182719;color:#111827}
+.transportadora-dialog{position:fixed;inset:0;display:block;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;background:transparent;color:inherit}
+.transportadora-dialog:not([open]){display:none}
+.transportadora-dialog::backdrop{background:transparent}
+.drawer-backdrop{position:absolute;inset:0;z-index:0;background:#11182726}
+.drawer{position:absolute;inset:0 0 0 auto;z-index:1;background:#fff;width:min(780px,100vw);display:flex;flex-direction:column;height:100%;max-height:100dvh;box-shadow:-4px 0 18px #11182719;color:#111827}
 .drawer-header{flex:0 0 auto;min-height:75px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:14px 18px;border-bottom:1px solid #cfd7e2}
 .drawer-header h2{font-weight:650;font-size:19px;line-height:1.3;margin:0 0 3px;color:#090e18}
 .drawer-header p{color:#8695a7;font-size:15px;margin:0;line-height:1.4}
