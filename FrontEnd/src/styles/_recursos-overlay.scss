@@ -1,0 +1,15 @@
+/* Painéis de recursos usam o overlay global para cobrir o cabeçalho e ocupar a viewport. */
+.cdk-overlay-container:has(.nt-recursos-painel-lateral),
+.cdk-overlay-container:has(.nt-recursos-painel-modal) {
+  z-index: 21000 !important;
+}
+
+.nt-recursos-painel-lateral,
+.nt-recursos-painel-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+}

@@ -7,6 +7,7 @@
 .tabs button{font:inherit;border:0;background:transparent;border-radius:8px;color:#344054;padding:9px 16px;cursor:pointer}
 .tabs button:hover{background:#f3f6ff}
 .tabs button.active{background:#dbe8ff;color:#052b85}
+.tabs button .icone-aba{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0 18px}
 .section-heading h1{margin:0;font-weight:650;color:#101828;font-size:24px;line-height:1.35}
 .help-icon{display:inline-flex;align-items:center;justify-content:center;border:2px solid #122d8a;border-radius:10px;font-size:11px;width:17px;height:17px;color:#122d8a;vertical-align:middle}

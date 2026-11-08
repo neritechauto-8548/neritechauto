@@ -1,6 +1,9 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, TemplateRef, ViewChild, ViewContainerRef, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -16,14 +19,20 @@ type ChaveColuna = 'descricao' | 'codigoTempario' | 'area' | 'preco' | 'checklis
 @Component({
   selector: 'app-recursos',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, A11yModule, OverlayModule],
   templateUrl: './recursos.component.html',
   styleUrls: ['./recursos.component.scss']
 })
-export class RecursosComponent implements OnInit {
+export class RecursosComponent implements OnInit, OnDestroy {
+  @ViewChild('painelDrawer') private readonly painelDrawer?: TemplateRef<unknown>;
+  @ViewChild('painelModal') private readonly painelModal?: TemplateRef<unknown>;
   private readonly api = inject(RecursosApi);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly overlay = inject(Overlay);
+  private readonly viewContainer = inject(ViewContainerRef);
+  private referenciaDrawer?: OverlayRef;
+  private referenciaModal?: OverlayRef;
   aba: AbaRecurso = 'servicos';
   drawer: DrawerRecurso = null;
   modal: ModalRecurso = null;
@@ -32,7 +41,7 @@ export class RecursosComponent implements OnInit {
   erro = '';
   mensagem = '';
   pesquisa = '';
-  filtroSituacao: '' | 'true' | 'false' = '';
+  filtroSituacao: '' | 'true' | 'false' = 'true';
   filtroCodigo = '';
   filtroDescricao = '';
   filtroAreaId: number | null = null;
@@ -76,6 +85,7 @@ export class RecursosComponent implements OnInit {
     this.carregarAreas();
     this.carregar();
   }
+  ngOnDestroy(): void { this.referenciaDrawer?.dispose(); this.referenciaModal?.dispose(); }
   novaArea(): AreaRecurso { return { id: 0, descricao: '', ativo: true, versao: 0, subareas: [] }; }
   novoAcessorio(): AcessorioRecurso {
     return { id: 0, descricao: '', checklist: false, padrao: false, ativo: true, versao: 0 };
@@ -97,8 +107,8 @@ export class RecursosComponent implements OnInit {
     return this.servicoDraft.id ? 'Serviço - ' + this.servicoDraft.descricao : 'Criação do serviço';
   }
   trocarAba(aba: AbaRecurso) {
-    this.aba = aba; this.servicoDetalhe = false; this.drawer = null; this.modal = null;
-    this.pesquisa = ''; this.filtroSituacao = ''; this.filtroCodigo = ''; this.filtroDescricao = '';
+    this.aba = aba; this.servicoDetalhe = false; this.fecharDrawer(); this.fecharModal();
+    this.pesquisa = ''; this.filtroSituacao = aba === 'areas' ? 'true' : ''; this.filtroCodigo = ''; this.filtroDescricao = '';
     this.filtroAreaId = null; this.filtroChecklist = false; this.precoVisualizado = null;
     this.recuperarColunas(); this.carregar();
   }
@@ -141,17 +151,39 @@ export class RecursosComponent implements OnInit {
     this.cdr.detectChanges();
   }
   private sucesso(message: string) {
-    this.salvando = false; this.drawer = null; this.modal = null;
+    this.salvando = false; this.fecharDrawer(); this.fecharModal();
     this.mensagem = message; this.erro = ''; this.carregar(); this.carregarAreas();
   }
   private erroSalvar(err: unknown) {
     this.salvando = false; this.erro = this.tratarErro(err,'Não foi possível salvar.'); this.cdr.detectChanges();
   }
 
-  abrirNovaArea() { this.areaDraft = this.novaArea(); this.drawer = 'area'; this.erro = ''; }
+  private abrirPainelDrawer(tipo: DrawerRecurso): void {
+    this.drawer = tipo;
+    if (!tipo || !this.painelDrawer || this.referenciaDrawer?.hasAttached()) return;
+    this.referenciaDrawer ??= this.overlay.create({
+      hasBackdrop: false, panelClass: 'nt-recursos-painel-lateral',
+      positionStrategy: this.overlay.position().global().top('0').left('0'),
+      scrollStrategy: this.overlay.scrollStrategies.block()
+    });
+    this.referenciaDrawer.attach(new TemplatePortal(this.painelDrawer, this.viewContainer));
+  }
+  fecharDrawer(): void { this.drawer = null; this.referenciaDrawer?.detach(); }
+  private abrirPainelModal(tipo: ModalRecurso): void {
+    this.modal = tipo;
+    if (!tipo || !this.painelModal || this.referenciaModal?.hasAttached()) return;
+    this.referenciaModal ??= this.overlay.create({
+      hasBackdrop: false, panelClass: 'nt-recursos-painel-modal',
+      positionStrategy: this.overlay.position().global().top('0').left('0'),
+      scrollStrategy: this.overlay.scrollStrategies.block()
+    });
+    this.referenciaModal.attach(new TemplatePortal(this.painelModal, this.viewContainer));
+  }
+  fecharModal(): void { this.modal = null; this.referenciaModal?.detach(); }
+  abrirNovaArea() { this.areaDraft = this.novaArea(); this.abrirPainelDrawer('area'); this.erro = ''; }
   editarArea(area: AreaRecurso) {
     this.api.area(area.id).subscribe({
-      next: dado => { this.areaDraft = structuredClone(dado); this.drawer = 'area'; this.cdr.detectChanges(); },
+      next: dado => { this.areaDraft = structuredClone(dado); this.abrirPainelDrawer('area'); this.cdr.detectChanges(); },
       error: err => this.erroSalvar(err)
     });
   }
@@ -178,9 +210,9 @@ export class RecursosComponent implements OnInit {
     });
   }
 
-  abrirNovoAcessorio() { this.acessorioDraft = this.novoAcessorio(); this.drawer = 'acessorio'; this.erro = ''; }
+  abrirNovoAcessorio() { this.acessorioDraft = this.novoAcessorio(); this.abrirPainelDrawer('acessorio'); this.erro = ''; }
   editarAcessorio(item: AcessorioRecurso) {
-    this.acessorioDraft = { ...item }; this.drawer = 'acessorio'; this.erro = '';
+    this.acessorioDraft = { ...item }; this.abrirPainelDrawer('acessorio'); this.erro = '';
   }
   escolherSugestao(nome: string) { this.acessorioDraft.descricao = nome; }
   salvarAcessorio() {
@@ -289,7 +321,7 @@ export class RecursosComponent implements OnInit {
     });
   }
 
-  abrirColunas() { this.modal = 'colunas'; this.erro=''; }
+  abrirColunas() { this.abrirPainelModal('colunas'); this.erro=''; }
   possuiColuna(col: ChaveColuna) { return this.colunas.includes(col); }
   alternarColuna(col: ChaveColuna) {
     if (col==='descricao') return;
@@ -304,7 +336,7 @@ export class RecursosComponent implements OnInit {
   restaurarColunas() { this.colunas = [...this.colunasDisponiveis]; }
   salvarColunas() {
     window.localStorage.setItem('neritech-recursos-colunas-'+this.aba,JSON.stringify(this.colunas));
-    this.modal=null;
+    this.fecharModal();
   }
   recuperarColunas() {
     const defaultCols = this.aba==='acessorios'?this.colunasAcessorios:this.colunasServicos;
@@ -313,13 +345,13 @@ export class RecursosComponent implements OnInit {
       this.colunas = Array.isArray(saved) ? [...new Set<ChaveColuna>(['descricao',...saved.filter((c:ChaveColuna)=>defaultCols.includes(c))])] : [...defaultCols];
     } catch { this.colunas=[...defaultCols]; }
   }
-  abrirFiltro() {this.drawer=this.aba==='servicos'?'filtro-servicos':'filtro-acessorios';}
-  filtrar() {this.drawer=null;this.carregar();}
+  abrirFiltro() {this.abrirPainelDrawer(this.aba==='servicos'?'filtro-servicos':'filtro-acessorios');}
+  filtrar() {this.fecharDrawer();this.carregar();}
   resetarFiltros() {
     this.filtroCodigo='';this.filtroDescricao='';this.filtroAreaId=null;this.filtroSituacao='';this.filtroChecklist=false;
     this.carregar();
   }
-  abrirPrecos() {this.modal='precos';this.valorLote=null;this.operacaoLote='SOMAR_VALOR';this.filtroAreaId=null;}
+  abrirPrecos() {this.abrirPainelModal('precos');this.valorLote=null;this.operacaoLote='SOMAR_VALOR';this.filtroAreaId=null;}
   aplicarPrecos() {
     if (this.valorLote == null || this.valorLote<0) {this.erro='Informe o valor.';return;}
     if (!window.confirm('Alterar preços dos serviços ativos selecionados?')) return;
@@ -329,7 +361,7 @@ export class RecursosComponent implements OnInit {
       error: err => this.erroSalvar(err)
     });
   }
-  abrirImportacao() {this.modal='importacao';this.csvEtapa=1;this.csvLinhas=[];this.csvErro='';this.csvNome='';}
+  abrirImportacao() {this.abrirPainelModal('importacao');this.csvEtapa=1;this.csvLinhas=[];this.csvErro='';this.csvNome='';}
   baixarModelo() {
     const modelo='Código do Serviço;Descrição;Área;Unidade;Tempo;Preço\nSRV001;Revisão geral;OFICINA;Hr;1,50;150,00\n';
     this.baixarArquivo('modelo-servicos.csv',modelo);

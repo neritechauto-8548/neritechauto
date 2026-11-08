@@ -41,4 +41,11 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
     expect(abas[1].classList.contains('active')).toBeTrue();
     expect(api.servicos).toHaveBeenCalled();
   });
+
+  it('consulta somente áreas ativadas ao abrir Cadastros', () => {
+    const { fixture, api } = montar('recursos');
+    const componente = fixture.componentInstance;
+    expect(componente.filtroSituacao).toBe('true');
+    expect(api.areas).toHaveBeenCalledWith({ busca: '', ativo: 'true' });
+  });
 });
