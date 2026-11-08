@@ -70,7 +70,7 @@ input:disabled{background:#f1f3f5;color:#98a2b3}
 .table-footer{padding:12px 16px;border-top:1px solid var(--line);color:#98a2b3;font-size:11px}
 .loading{padding:16px;text-align:center;color:#667085}
 .price-cell{position:relative}
-.price-popover{position:absolute;top:42px;right:10px;min-width:350px;z-index:5;border-radius:8px;border:1px solid #e3e7ef;background:white;box-shadow:0 5px 20px #3440542e;padding:16px}
+.price-popover{position:relative;width:min(400px,calc(100vw - 32px));border-radius:8px;border:1px solid #e3e7ef;background:white;box-shadow:0 5px 20px #3440542e;padding:16px}
 .price-popover p{margin:3px 0 9px}
 .price-preview{border:1px solid #e0e5ec;border-radius:8px;padding:12px;font-size:12px}
 .price-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:13px}

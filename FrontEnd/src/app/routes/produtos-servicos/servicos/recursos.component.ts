@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit, TemplateRef, ViewChild
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
-import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { ConnectedPosition, Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -63,6 +63,10 @@ export class RecursosComponent implements OnInit, OnDestroy {
   modeloId: number | null = null;
   tempoAplicacao: number | null = null;
   precoVisualizado: number | null = null;
+  readonly posicoesPreco: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 8 },
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -8 }
+  ];
   valorLote: number | null = null;
   operacaoLote: 'SOMAR_VALOR' | 'SUBSTITUIR_VALOR' | 'SOMAR_PERCENTUAL' = 'SOMAR_VALOR';
   empresaAtualSelecionada = true;
@@ -314,6 +318,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
     });
   }
   voltarServicos() { this.servicoDetalhe = false; this.servicoAba = 'geral'; this.carregar(); }
+  alternarPreco(id: number): void { this.precoVisualizado = this.precoVisualizado === id ? null : id; }
   salvarServico() {
     const f = this.servicoDraft;
     if (!f.descricao?.trim() || !f.areaId || !f.unidade || f.tempo == null || f.tempo <= 0) {

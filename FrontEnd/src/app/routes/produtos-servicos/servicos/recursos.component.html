@@ -67,15 +67,22 @@
                   <span *ngSwitchCase="'codigoTempario'">{{ row.codigoTempario || '—' }}</span>
                   <span *ngSwitchCase="'area'">{{ row.area }}</span>
                   <div *ngSwitchCase="'preco'" class="price-cell">
-                    <button class="text-link price-link" (click)="precoVisualizado=precoVisualizado===row.id?null:row.id">$ &nbsp; Visualizar</button>
-                    <div *ngIf="precoVisualizado===row.id" class="price-popover">
-                      <strong>Preços por empresa</strong><p class="muted small">Valores configurados para este serviço</p>
-                      <div class="price-preview"><strong>{{ row.empresaNome || nomeEmpresaAtual }}</strong><div class="price-grid">
-                        <div><small>Preço</small><b>{{ moeda(row.preco) }}</b></div>
-                        <div><small>Custo fixo</small><b>{{ moeda(row.custoFixo) }}</b></div>
-                        <div><small>Comissão</small><b>{{ row.comissao | number:'1.2-2' }}%</b></div>
-                      </div></div>
-                    </div>
+                    <button class="text-link price-link" cdkOverlayOrigin #origemPreco="cdkOverlayOrigin"
+                      [attr.aria-expanded]="precoVisualizado===row.id" aria-haspopup="dialog"
+                      (click)="alternarPreco(row.id)">$ &nbsp; Visualizar</button>
+                    <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origemPreco"
+                      [cdkConnectedOverlayOpen]="precoVisualizado===row.id"
+                      [cdkConnectedOverlayPositions]="posicoesPreco" [cdkConnectedOverlayPush]="true"
+                      (overlayOutsideClick)="precoVisualizado=null">
+                      <section class="price-popover" role="dialog" aria-label="Preços por empresa">
+                        <strong>Preços por empresa</strong><p class="muted small">Valores configurados para este serviço</p>
+                        <div class="price-preview"><strong>{{ row.empresaNome || nomeEmpresaAtual }}</strong><div class="price-grid">
+                          <div><small>Preço</small><b>{{ moeda(row.preco) }}</b></div>
+                          <div><small>Custo fixo</small><b>{{ moeda(row.custoFixo) }}</b></div>
+                          <div><small>Comissão</small><b>{{ row.comissao | number:'1.2-2' }}%</b></div>
+                        </div></div>
+                      </section>
+                    </ng-template>
                   </div>
                 </ng-container>
               </td>
