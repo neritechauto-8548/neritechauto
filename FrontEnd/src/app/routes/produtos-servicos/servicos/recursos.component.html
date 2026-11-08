@@ -117,12 +117,12 @@
           <button [class.selected]="servicoDraft.ativo!==false" (click)="servicoDraft.ativo=true;salvarServico()">Ativado</button>
           <button [class.selected]="servicoDraft.ativo===false" (click)="servicoDraft.ativo=false;salvarServico()">Desativado</button>
         </div>
-        <button class="btn danger-light" type="button" (click)="removerServicoAtual()">▢ &nbsp; Remover</button>
+        <button class="btn danger-light" type="button" (click)="removerServicoAtual()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg><span>Remover</span></button>
       </div>
     </div>
-    <nav class="tabs" *ngIf="servicoDraft.id">
-      <button [class.active]="servicoAba==='geral'" (click)="selecionarAbaServico('geral')">▤ &nbsp; Geral</button>
-      <button [class.active]="servicoAba==='aplicacoes'" (click)="selecionarAbaServico('aplicacoes')">▥ &nbsp; Aplicações</button>
+    <nav class="tabs abas-servico" *ngIf="servicoDraft.id">
+      <button [class.active]="servicoAba==='geral'" (click)="selecionarAbaServico('geral')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12M6 9h12M6 13h12M6 17h12"/><path d="M4 3h16v18H4z"/></svg><span>Geral</span></button>
+      <button [class.active]="servicoAba==='aplicacoes'" (click)="selecionarAbaServico('aplicacoes')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 9h6M9 13h6M9 17h4"/></svg><span>Aplicações</span></button>
     </nav>
 
     <ng-container *ngIf="servicoAba==='geral'">
