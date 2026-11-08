@@ -15,6 +15,7 @@ import java.math.RoundingMode;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -629,10 +630,22 @@ public class RecursosReferenciaController {
     @DeleteMapping("/acessorios/{id}")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
-    public void desativarAcessorio(@PathVariable Long id) {
-        if(jdbc.update("""
-            update acessorios_veiculo set ativo=false,versao=versao+1 where id=? and empresa_id=?
-            """,id,TenantAccess.requireCurrent())!=1) missing("Acessório não encontrado.");
-        audit("acessorios_veiculo",id,"UPDATE",Map.of("ativo",false));
+    public void excluirAcessorio(@PathVariable Long id) {
+        Long empresaId = TenantAccess.requireCurrent();
+        String descricao;
+        try {
+            descricao = jdbc.queryForObject("select descricao from acessorios_veiculo where id=? and empresa_id=?",
+                    String.class,id,empresaId);
+        } catch (EmptyResultDataAccessException e) {
+            missing("Acessório não encontrado.");
+            return;
+        }
+        try {
+            if (jdbc.update("delete from acessorios_veiculo where id=? and empresa_id=?",id,empresaId) != 1)
+                missing("Acessório não encontrado.");
+        } catch (DataIntegrityViolationException e) {
+            conflict("Não é possível excluir este acessório porque existem registros vinculados a ele.");
+        }
+        audit("acessorios_veiculo",id,"DELETE",Map.of("descricao",descricao));
     }
 }

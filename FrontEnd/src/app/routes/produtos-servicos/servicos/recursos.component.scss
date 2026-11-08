@@ -66,6 +66,8 @@ input:disabled{background:#f1f3f5;color:#98a2b3}
 .pill.off{color:#667085;background:#eaedf0}
 .delete-icon{border:0;color:#fa394e;background:none;cursor:pointer;font-size:17px;padding:5px 10px;line-height:1}
 .delete-icon:hover{background:#fff0f0;border-radius:6px}
+.delete-icon.accessory-delete{width:34px;height:34px;padding:7px;color:#aeb8c2;background:#eaedf0;border-radius:9px}
+.delete-icon.accessory-delete:hover{color:#667085;background:#dce1e6}
 .empty-row{text-align:center;color:#8994a6!important;padding:60px!important}
 .table-footer{padding:12px 16px;border-top:1px solid var(--line);color:#98a2b3;font-size:11px}
 .loading{padding:16px;text-align:center;color:#667085}

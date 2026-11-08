@@ -106,7 +106,7 @@
                   <span *ngSwitchCase="'ativo'" class="pill" [class.off]="!row.ativo">{{ row.ativo?'Sim':'Não' }}</span>
                 </ng-container>
               </td>
-              <td class="action-cell"><button class="delete-icon" title="Desativar acessório" [disabled]="!row.ativo" (click)="excluirAcessorio(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
+              <td class="action-cell"><button class="delete-icon accessory-delete" title="Excluir acessório" [attr.aria-label]="'Excluir acessório ' + row.descricao" (click)="excluirAcessorio(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
             </tr>
             <tr *ngIf="!acessorios.length && !carregando"><td [attr.colspan]="colunas.length+1" class="empty-row">Nenhum acessório encontrado.</td></tr>
           </tbody>
@@ -257,7 +257,7 @@
               <div *ngIf="acessorioDraft.checklist" class="check-preview"><p>Prévia na conferência do veículo</p><div><input type="checkbox" checked disabled/> {{acessorioDraft.descricao||'Nome do acessório'}} <input placeholder="Comentário (opcional)" disabled/></div></div>
             </section>
           </div>
-          <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn primary" [disabled]="salvando || duplicado" (click)="salvarAcessorio()">＋ &nbsp; {{acessorioDraft.id?'Salvar acessório':'Cadastrar acessório'}}</button></footer>
+          <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn primary" [disabled]="salvando" (click)="salvarAcessorio()">＋ &nbsp; {{acessorioDraft.id?'Salvar acessório':'Cadastrar acessório'}}</button></footer>
         </ng-container>
         <ng-container *ngSwitchCase="'filtro-servicos'">
           <header class="drawer-header"><div><h2>Filtro avançado de serviços</h2><p>Filtro de listagem avançado</p></div><button class="close" (click)="fecharDrawer()" aria-label="Fechar">×</button></header>
@@ -287,8 +287,8 @@
     <section class="resource-modal" role="dialog" aria-modal="true" [class.wide]="modal==='importacao'||modal==='colunas'" (click)="$event.stopPropagation()">
       <ng-container [ngSwitch]="modal">
         <ng-container *ngSwitchCase="'colunas'">
-          <header class="modal-header"><div><h2>▥ &nbsp; Colunas de {{aba}}</h2><p>Selecione e ordene as colunas que deseja exibir nesta tabela.</p></div><button class="close" (click)="fecharModal()">×</button></header>
-          <div class="information">ⓘ &nbsp; Personalize e salve para criar sua configuração.</div>
+          <header class="modal-header"><div><h2>▥ &nbsp; Colunas de {{aba==='acessorios'?'acessórios':'serviços'}}</h2><p>Selecione e ordene as colunas que deseja exibir nesta tabela.</p></div><button class="close" (click)="fecharModal()">×</button></header>
+          <div class="information">ⓘ &nbsp; Exibindo todas as colunas (padrão). Personalize e salve para criar sua configuração.</div>
           <div class="columns-grid">
             <div><h3>Opções de colunas</h3><input class="column-search" [(ngModel)]="buscaColunasDisponiveis" placeholder="Buscar coluna..." aria-label="Buscar opções de colunas"/><div class="column-options"><label *ngFor="let c of colunasDisponiveisFiltradas">
               <input type="checkbox" [checked]="possuiColuna(c)" [disabled]="c==='descricao'" (change)="alternarColuna(c)"/> {{rotulos[c]}}

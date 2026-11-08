@@ -293,13 +293,13 @@ export class RecursosComponent implements OnInit, OnDestroy {
   }
   excluirAcessorio(item: AcessorioRecurso) {
     this.confirmacoes.confirm({
-      title: 'Desativar acessório',
-      message: `Deseja desativar o acessório “${item.descricao}”?`,
-      confirmText: 'Sim, desativar', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
+      title: 'Excluir acessório',
+      message: `Deseja excluir o acessório “${item.descricao}”? Esta ação é definitiva.`,
+      confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
     }).subscribe(confirmado => {
       if (!confirmado) return;
       this.api.excluirAcessorio(item.id).subscribe({
-        next: () => this.sucesso('Acessório desativado.'),
+        next: () => this.sucesso('Acessório excluído.'),
         error: err => this.erroSalvar(err)
       });
     });

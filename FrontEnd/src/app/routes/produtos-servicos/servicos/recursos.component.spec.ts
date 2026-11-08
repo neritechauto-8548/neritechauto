@@ -8,12 +8,14 @@ import { RecursosComponent } from './recursos.component';
 describe('Gestão de recursos — navegação de Cadastros', () => {
   function montar(path: 'recursos' | 'servicos') {
     const api = jasmine.createSpyObj<RecursosApi>('RecursosApi',
-      ['areas', 'servicos', 'acessorios', 'criarArea']);
+      ['areas', 'servicos', 'acessorios', 'empresasPreco', 'criarArea', 'criarAcessorio']);
     const notificacoes = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
     api.areas.and.returnValue(of([]));
     api.servicos.and.returnValue(of([]));
     api.acessorios.and.returnValue(of([]));
+    api.empresasPreco.and.returnValue(of([]));
     api.criarArea.and.returnValue(of({ id: 1, descricao: 'Pintura', ativo: true, versao: 0, subareas: [] }));
+    api.criarAcessorio.and.returnValue(of({ id: 1, descricao: 'Estepe', checklist: true, padrao: false, ativo: true, versao: 0 }));
     TestBed.configureTestingModule({
       imports: [RecursosComponent],
       providers: [
@@ -66,5 +68,14 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
       detail: 'Área salva com sucesso.',
     });
     expect(fixture.nativeElement.querySelector('.notice.success')).toBeNull();
+  });
+
+  it('carrega a listagem real ao abrir a aba de acessórios', () => {
+    const { fixture, api } = montar('recursos');
+
+    fixture.componentInstance.trocarAba('acessorios');
+
+    expect(api.acessorios).toHaveBeenCalledWith({ busca: '', ativo: null, checklist: null });
+    expect(fixture.componentInstance.aba).toBe('acessorios');
   });
 });
