@@ -1,7 +1,9 @@
 package com.neritech.saas.produtoServico;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.neritech.saas.common.tenancy.TenantContext;
+import com.neritech.saas.config.JacksonConfig;
 import com.neritech.saas.empresa.service.DepartamentoContabioService;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.produtoServico.controller.RecursosReferenciaController;
@@ -41,6 +43,16 @@ class RecursosReferenciaControllerTest {
             () -> controller.listarAreas(null, null));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
         verifyNoInteractions(jdbc);
+    }
+
+    @Test void desserializadorDaAplicacaoRejeitaIdNaoDeclaradoNoDtoDeCriacao() {
+        ObjectMapper desserializador = new JacksonConfig().objectMapper();
+        String corpo = """
+            {"id":0,"descricao":"dfdsfsdsd","ativo":true,"versao":0,"subareas":[]}
+            """;
+
+        assertThrows(UnrecognizedPropertyException.class,
+            () -> desserializador.readValue(corpo, RecursosReferenciaController.AreaInput.class));
     }
 
     @Test void precosEmLoteNaoPodemExecutarSemTenant() {

@@ -51,12 +51,25 @@ export class RecursosApi {
     return this.http.get<AreaRecurso>(`${this.url}/areas/${id}`, this.options);
   }
   criarArea(data: Partial<AreaRecurso>) {
-    return this.http.post<AreaRecurso>(`${this.url}/areas`, data, this.options);
+    return this.http.post<AreaRecurso>(`${this.url}/areas`, this.prepararArea(data), this.options);
   }
   atualizarArea(id: number, data: Partial<AreaRecurso>) {
-    return this.http.put<AreaRecurso>(`${this.url}/areas/${id}`, data, this.options);
+    return this.http.put<AreaRecurso>(`${this.url}/areas/${id}`, this.prepararArea(data), this.options);
   }
   excluirArea(id: number) { return this.http.delete<void>(`${this.url}/areas/${id}`, this.options); }
+
+  private prepararArea(dados: Partial<AreaRecurso>) {
+    return {
+      descricao: dados.descricao,
+      ativo: dados.ativo,
+      versao: dados.versao,
+      subareas: dados.subareas?.map(subarea => ({
+        ...(subarea.id == null ? {} : { id: subarea.id }),
+        descricao: subarea.descricao,
+        ativo: subarea.ativo,
+      })),
+    };
+  }
 
   servicos(args: Record<string, unknown> = {}): Observable<ServicoRecurso[]> {
     return this.http.get<ServicoRecurso[]>(`${this.url}/servicos`, { ...this.options, params: this.params(args) });
@@ -65,12 +78,30 @@ export class RecursosApi {
     return this.http.get<ServicoRecurso>(`${this.url}/servicos/${id}`, this.options);
   }
   criarServico(data: Partial<ServicoRecurso>) {
-    return this.http.post<ServicoRecurso>(`${this.url}/servicos`, data, this.options);
+    return this.http.post<ServicoRecurso>(`${this.url}/servicos`, this.prepararServico(data), this.options);
   }
   atualizarServico(id: number, data: Partial<ServicoRecurso>) {
-    return this.http.put<ServicoRecurso>(`${this.url}/servicos/${id}`, data, this.options);
+    return this.http.put<ServicoRecurso>(`${this.url}/servicos/${id}`, this.prepararServico(data), this.options);
   }
   excluirServico(id: number) { return this.http.delete<void>(`${this.url}/servicos/${id}`, this.options); }
+
+  private prepararServico(dados: Partial<ServicoRecurso>) {
+    return {
+      descricao: dados.descricao,
+      codigoTempario: dados.codigoTempario,
+      areaId: dados.areaId,
+      unidade: dados.unidade,
+      tempo: dados.tempo,
+      vidaUtilDias: dados.vidaUtilDias,
+      kmManutencao: dados.kmManutencao,
+      nbs: dados.nbs,
+      observacao: dados.observacao,
+      preco: dados.preco,
+      custoFixo: dados.custoFixo,
+      comissao: dados.comissao,
+      ativo: dados.ativo,
+    };
+  }
   alterarPrecos(data: { operacao: string; valor: number; areaId: number | null }) {
     return this.http.post<{ alterados: number }>(`${this.url}/servicos/precos-lote`, data, this.options);
   }
@@ -98,10 +129,19 @@ export class RecursosApi {
     return this.http.get<AcessorioRecurso[]>(`${this.url}/acessorios`, { ...this.options, params: this.params(args) });
   }
   criarAcessorio(data: Partial<AcessorioRecurso>) {
-    return this.http.post<AcessorioRecurso>(`${this.url}/acessorios`, data, this.options);
+    return this.http.post<AcessorioRecurso>(`${this.url}/acessorios`, this.prepararAcessorio(data), this.options);
   }
   atualizarAcessorio(id: number, data: Partial<AcessorioRecurso>) {
-    return this.http.put<AcessorioRecurso>(`${this.url}/acessorios/${id}`, data, this.options);
+    return this.http.put<AcessorioRecurso>(`${this.url}/acessorios/${id}`, this.prepararAcessorio(data), this.options);
   }
   excluirAcessorio(id: number) { return this.http.delete<void>(`${this.url}/acessorios/${id}`, this.options); }
+
+  private prepararAcessorio(dados: Partial<AcessorioRecurso>) {
+    return {
+      descricao: dados.descricao,
+      checklist: dados.checklist,
+      padrao: dados.padrao,
+      ativo: dados.ativo,
+    };
+  }
 }
