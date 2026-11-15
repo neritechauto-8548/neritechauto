@@ -3,6 +3,7 @@ package com.neritech.saas.financeiro.service;
 import com.neritech.saas.financeiro.domain.*;
 import com.neritech.saas.financeiro.dto.FluxoCaixaRequest;
 import com.neritech.saas.financeiro.dto.FluxoCaixaResponse;
+import com.neritech.saas.financeiro.dto.EstornoFluxoCaixaRequest;
 import com.neritech.saas.financeiro.mapper.FluxoCaixaMapper;
 import com.neritech.saas.financeiro.repository.*;
 import com.neritech.saas.empresa.repository.DepartamentoContabioRepository;
@@ -25,6 +26,8 @@ public class FluxoCaixaService {
     private final ContasPagarRepository contasPagarRepository;
     private final ContasReceberRepository contasReceberRepository;
     private final FechamentoCaixaService fechamentoCaixaService;
+    private final PlanoContaRepository planoContaRepository;
+    private final TipoDocumentoFinanceiroRepository tipoDocumentoRepository;
 
     private FluxoCaixaResponse toResponseWithDates(FluxoCaixa entity) {
         return toResponseWithDates(entity, java.util.Collections.emptyMap(), java.util.Collections.emptyMap());
@@ -80,13 +83,23 @@ public class FluxoCaixaService {
                 dto.updatedAt(),
                 dataVenc,
                 dataPag,
-                dto.formaPagamentoNome());
+                dto.formaPagamentoNome(),
+                dto.tipoDocumentoId(), dto.tipoDocumentoNome(),
+                dto.documentoNumero(), dto.tarifa(), dto.contaDestinoId(), dto.contaDestinoNome(), dto.estornoDeId(),
+                dto.estornado(), dto.transferenciaId(), dto.funcionarioId(), dto.clienteId(), dto.fornecedorId(), dto.dataConciliacao());
     }
 
     @Transactional(readOnly = true)
     public Page<FluxoCaixaResponse> findAll(Long empresaId, Long contaBancariaId, Long centroCustoId,
             java.time.LocalDate dataInicio, java.time.LocalDate dataFim, Boolean includeClosed,
             Pageable pageable) {
+        return findAll(empresaId, contaBancariaId, centroCustoId, dataInicio, dataFim, includeClosed, null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<FluxoCaixaResponse> findAll(Long empresaId, Long contaBancariaId, Long centroCustoId,
+            java.time.LocalDate dataInicio, java.time.LocalDate dataFim, Boolean includeClosed,
+            String termo, com.neritech.saas.financeiro.domain.enums.TipoMovimentacao tipo, Pageable pageable) {
         org.springframework.data.jpa.domain.Specification<FluxoCaixa> spec = (root, query, cb) -> {
             if (query.getResultType() != Long.class && query.getResultType() != long.class) {
                 root.fetch("contaBancaria", jakarta.persistence.criteria.JoinType.LEFT);
@@ -95,6 +108,15 @@ public class FluxoCaixaService {
             }
             return cb.equal(root.get("empresaId"), empresaId);
         };
+
+        if (termo != null && !termo.isBlank()) {
+            String filtro = "%" + termo.trim().toLowerCase() + "%";
+            spec = spec.and((root, query, cb) -> cb.or(
+                    cb.like(cb.lower(root.get("descricao")), filtro),
+                    cb.like(cb.lower(root.get("documentoNumero")), filtro),
+                    cb.like(cb.lower(root.get("categoria")), filtro)));
+        }
+        if (tipo != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("tipoMovimentacao"), tipo));
 
         if (Boolean.TRUE.equals(includeClosed)) {
             // Se deseja incluir fechados (ex: buscando detalhamento de um caixa fechado
@@ -184,6 +206,11 @@ public class FluxoCaixaService {
 
     @Transactional
     public FluxoCaixaResponse create(Long empresaId, FluxoCaixaRequest request) {
+        return create(empresaId, 1L, request);
+    }
+
+    @Transactional
+    public FluxoCaixaResponse create(Long empresaId, Long usuarioId, FluxoCaixaRequest request) {
         java.time.LocalDate dataMov = request.dataMovimento() != null
                 ? request.dataMovimento()
                 : java.time.LocalDate.now();
@@ -191,14 +218,78 @@ public class FluxoCaixaService {
 
         FluxoCaixa entity = mapper.toEntity(request);
         entity.setEmpresaId(empresaId);
-        entity.setCriadoPor(1L); // TODO: Get from security context
-        entity.setUsuarioResponsavel(1L);
+        entity.setCriadoPor(usuarioId);
+        entity.setUsuarioResponsavel(usuarioId);
 
         applyDefaults(entity, request);
 
         setRelationships(entity, request);
 
+        if (request.tarifa() != null && request.tarifa().signum() < 0) {
+            throw new IllegalArgumentException("A tarifa não pode ser negativa.");
+        }
+
+        if (request.contaDestinoId() != null) {
+            if (request.contaBancariaId() == null || request.contaBancariaId().equals(request.contaDestinoId())) {
+                throw new IllegalArgumentException("Selecione contas bancárias de origem e destino diferentes.");
+            }
+            if (request.valor().signum() <= 0) throw new IllegalArgumentException("O valor da transferência deve ser maior que zero.");
+            entity.setCategoria("TRANSFERENCIA");
+            entity.setTipoMovimentacao(com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.SAIDA);
+            entity = repository.save(entity);
+            entity.setTransferenciaId(entity.getId());
+            entity = repository.save(entity);
+
+            FluxoCaixa entrada = new FluxoCaixa();
+            entrada.setEmpresaId(empresaId); entrada.setCriadoPor(usuarioId); entrada.setUsuarioResponsavel(usuarioId);
+            entrada.setTipoMovimentacao(com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.ENTRADA);
+            entrada.setCategoria("TRANSFERENCIA"); entrada.setDescricao(entity.getDescricao()); entrada.setValor(entity.getValor());
+            entrada.setDataMovimentacao(entity.getDataMovimentacao()); entrada.setDataCompetencia(entity.getDataCompetencia());
+            entrada.setDataConciliacao(entity.getDataConciliacao());
+            entrada.setDocumentoTipo(entity.getDocumentoTipo()); entrada.setDocumentoNumero(entity.getDocumentoNumero());
+            entrada.setContaBancaria(entity.getContaDestino()); entrada.setContaDestino(entity.getContaBancaria());
+            entrada.setCentroCusto(entity.getCentroCusto()); entrada.setPlanoContas(entity.getPlanoContas());
+            entrada.setTipoDocumento(entity.getTipoDocumento()); entrada.setTarifa(entity.getTarifa());
+            entrada.setObservacoes(entity.getObservacoes()); entrada.setTransferenciaId(entity.getId());
+            repository.save(entrada);
+            return toResponseWithDates(entity);
+        }
+
         return toResponseWithDates(repository.save(entity));
+    }
+
+    @Transactional
+    public FluxoCaixaResponse estornar(Long id, Long empresaId, Long usuarioId, EstornoFluxoCaixaRequest request) {
+        FluxoCaixa original = repository.findByIdAndEmpresaIdAndEstornadoFalse(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Lançamento não encontrado ou já estornado."));
+        fechamentoCaixaService.validarCaixaAberto(empresaId, request.dataEstorno());
+        PlanoConta plano = planoContaRepository.findByIdAndEmpresaId(request.planoContasId(), empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Plano de contas não encontrado para esta empresa."));
+        java.util.List<FluxoCaixa> origem = original.getTransferenciaId() == null
+                ? java.util.List.of(original)
+                : repository.findByEmpresaIdAndTransferenciaId(empresaId, original.getTransferenciaId());
+        if (origem.isEmpty()) origem = java.util.List.of(original);
+        FluxoCaixa resposta = null;
+        for (FluxoCaixa movimento : origem) {
+            if (Boolean.TRUE.equals(movimento.getEstornado())) continue;
+            FluxoCaixa reversao = new FluxoCaixa();
+            reversao.setEmpresaId(empresaId); reversao.setCriadoPor(usuarioId); reversao.setUsuarioResponsavel(usuarioId);
+            reversao.setEstornoDe(movimento); reversao.setCategoria("ESTORNO"); reversao.setSubcategoria(movimento.getCategoria());
+            reversao.setDescricao("Estorno: " + movimento.getDescricao()); reversao.setValor(movimento.getValor());
+            reversao.setDataMovimentacao(request.dataEstorno()); reversao.setDataCompetencia(request.dataEstorno());
+            reversao.setDocumentoTipo(movimento.getDocumentoTipo()); reversao.setDocumentoNumero(movimento.getDocumentoNumero());
+            reversao.setContaBancaria(movimento.getContaBancaria()); reversao.setContaDestino(movimento.getContaDestino()); reversao.setPlanoContas(plano);
+            reversao.setTipoDocumento(movimento.getTipoDocumento()); reversao.setCentroCusto(movimento.getCentroCusto());
+            reversao.setTarifa(movimento.getTarifa()); reversao.setTransferenciaId(movimento.getTransferenciaId());
+            reversao.setTipoMovimentacao(movimento.getTipoMovimentacao() == com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.ENTRADA
+                    ? com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.SAIDA
+                    : com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.ENTRADA);
+            FluxoCaixa salva = repository.save(reversao);
+            movimento.setEstornado(true); repository.save(movimento);
+            if (movimento.getId().equals(original.getId())) resposta = salva;
+        }
+        if (resposta == null) throw new IllegalArgumentException("A transferência já foi estornada.");
+        return toResponseWithDates(resposta);
     }
 
     @Transactional
@@ -228,17 +319,38 @@ public class FluxoCaixaService {
 
     private void setRelationships(FluxoCaixa entity, FluxoCaixaRequest request) {
         if (request.contaBancariaId() != null) {
-            ContaBancaria contaBancaria = contaBancariaRepository.findById(request.contaBancariaId())
-                    .orElseThrow(() -> new RuntimeException("Conta bancÃ¡ria nÃ£o encontrada"));
+            ContaBancaria contaBancaria = contaBancariaRepository.findByIdAndEmpresaId(request.contaBancariaId(), entity.getEmpresaId())
+                    .orElseThrow(() -> new EntityNotFoundException("Conta bancária não encontrada para esta empresa."));
             entity.setContaBancaria(contaBancaria);
+        }
+
+        if (request.contaDestinoId() != null) {
+            entity.setContaDestino(contaBancariaRepository.findByIdAndEmpresaId(request.contaDestinoId(), entity.getEmpresaId())
+                    .orElseThrow(() -> new EntityNotFoundException("Conta de destino não encontrada para esta empresa.")));
         }
 
         if (request.centroCustoId() != null) {
             com.neritech.saas.empresa.domain.DepartamentoContabio depto = departamentoContabioRepository
-                    .findById(request.centroCustoId())
-                    .orElseThrow(() -> new RuntimeException("Departamento não encontrado"));
+                    .findByIdAndEmpresaId(request.centroCustoId(), entity.getEmpresaId())
+                    .orElseThrow(() -> new EntityNotFoundException("Departamento não encontrado para esta empresa."));
             entity.setCentroCusto(depto);
         }
+
+        if (request.planoContasId() != null) {
+            entity.setPlanoContas(planoContaRepository.findByIdAndEmpresaId(request.planoContasId(), entity.getEmpresaId())
+                    .orElseThrow(() -> new EntityNotFoundException("Plano de contas não encontrado para esta empresa.")));
+        }
+        if (request.tipoDocumentoId() != null) {
+            entity.setTipoDocumento(tipoDocumentoRepository.findByIdAndEmpresaId(request.tipoDocumentoId(), entity.getEmpresaId())
+                    .orElseThrow(() -> new EntityNotFoundException("Tipo de documento não encontrado para esta empresa.")));
+        }
+        if (request.tarifa() != null) entity.setTarifa(request.tarifa());
+        if (request.dataConciliacao() != null) entity.setDataConciliacao(request.dataConciliacao().atStartOfDay());
+        if (request.documentoTipo() != null) entity.setDocumentoTipo(request.documentoTipo());
+        if (request.documentoNumero() != null) entity.setDocumentoNumero(request.documentoNumero());
+        if (request.funcionarioId() != null) entity.setFuncionarioId(request.funcionarioId());
+        if (request.clienteId() != null) entity.setClienteId(request.clienteId());
+        if (request.fornecedorId() != null) entity.setFornecedorId(request.fornecedorId());
 
         // Note: pagamentoId and recebimentoId are stored as documentoId in FluxoCaixa
         // The service layer handles the logic to determine which ID to use

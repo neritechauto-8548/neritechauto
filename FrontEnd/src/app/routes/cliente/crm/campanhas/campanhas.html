@@ -1,0 +1,163 @@
+<main class="crm-campaign-page" aria-labelledby="campaign-title">
+  @if (modo === 'lista') {
+    <div class="campaign-breadcrumb"><span>CRM</span><span>›</span><span>Campanhas</span></div>
+    <header class="campaign-page-heading"><h1 id="campaign-title">Campanhas</h1></header>
+
+    <form class="campaign-filter-panel" (ngSubmit)="aplicarFiltros()">
+      <label><span class="sr-only">Público</span>
+        <select name="publicoFiltro" [(ngModel)]="publicoFiltro" (ngModelChange)="aplicarFiltros()" aria-label="Filtrar por público">
+          <option value="">Público</option>
+          <option value="ANIVERSARIANTES">Aniversariantes</option>
+          <option value="VENDAS_SEM_MOVIMENTO">Vendas sem movimento</option>
+          <option value="OS_SEM_MOVIMENTO">O.S. sem movimento</option>
+          <option value="PROXIMAS_REVISOES">Próximas revisões</option>
+          <option value="SERVICOS_FUTUROS">Serviços futuros</option>
+        </select>
+      </label>
+      <label><span class="sr-only">Template</span>
+        <select name="templateFiltro" [(ngModel)]="templateFiltro" (ngModelChange)="aplicarFiltros()" aria-label="Filtrar por template">
+          <option [ngValue]="null">Template</option>
+          @for (template of templates; track template.id) { <option [ngValue]="template.id">{{ template.assunto }}</option> }
+        </select>
+      </label>
+      <button type="submit" class="sr-only">Aplicar filtros</button>
+    </form>
+
+    <section class="campaign-list-card" aria-labelledby="campaign-list-heading">
+      <header class="campaign-list-card-heading">
+        <div><h2 id="campaign-list-heading">Listagem de campanhas</h2><p>Consulte e crie as campanhas de comunicação do CRM.</p></div>
+        <div class="campaign-list-actions">
+          <div class="campaign-columns-anchor">
+            <button class="campaign-button-secondary" type="button" [attr.aria-expanded]="colunasAbertas" (click)="colunasAbertas = !colunasAbertas"><nt-icon name="settings" [size]="17" /> Colunas</button>
+            @if (colunasAbertas) {
+              <div class="campaign-columns-menu" role="group" aria-label="Colunas visíveis">
+                @for (coluna of colunas; track coluna.id) { <label><input type="checkbox" [checked]="coluna.visivel" (change)="alternarColuna(coluna.id)" /> {{ coluna.nome }}</label> }
+              </div>
+            }
+          </div>
+          <button class="campaign-button-primary" type="button" (click)="criarNova()"><nt-icon name="plus" [size]="17" /> Criar campanha</button>
+        </div>
+      </header>
+
+      <div class="campaign-table-scroll">
+      <div class="campaign-table-head" [style.--campaign-columns]="'repeat(' + quantidadeColunasVisiveis + ', minmax(90px, 1fr)) 48px'">
+        @for (coluna of colunas; track coluna.id) { @if (coluna.visivel) { <span>{{ coluna.nome }}</span> } }
+        <span aria-label="Ações"></span>
+      </div>
+      @if (carregando) {
+        <div class="campaign-empty" role="status">Carregando campanhas…</div>
+      } @else if (erro) {
+        <div class="campaign-empty campaign-error" role="alert">{{ erro }} <button type="button" (click)="carregarLista()">Tentar novamente</button></div>
+      } @else if (!campanhas.length) {
+        <div class="campaign-empty"><strong>Nenhuma campanha ainda</strong><span>Crie a primeira campanha de comunicação do CRM.</span>
+          <button class="campaign-button-primary" type="button" (click)="criarNova()"><nt-icon name="plus" [size]="16" /> Criar campanha</button>
+        </div>
+      } @else {
+        <div class="campaign-rows">
+          @for (campanha of campanhas; track campanha.id) {
+            <div class="campaign-row" [style.--campaign-columns]="'repeat(' + quantidadeColunasVisiveis + ', minmax(90px, 1fr)) 48px'">
+              <button class="campaign-row-main" type="button" [style.--campaign-columns]="'repeat(' + quantidadeColunasVisiveis + ', minmax(90px, 1fr))'" (click)="abrirEditar(campanha)" [attr.aria-label]="'Editar campanha ' + campanha.assunto">
+                @for (coluna of colunas; track coluna.id) { @if (coluna.visivel) {
+                  @switch (coluna.id) {
+                    @case ('numero') { <span>{{ campanha.id }}</span> }
+                    @case ('assunto') { <span class="campaign-row-subject">{{ campanha.assunto }}</span> }
+                    @case ('publico') { <span>{{ nomePublico(campanha.publico) }}</span> }
+                    @case ('canal') { <span>E-mail</span> }
+                    @case ('status') { <span><span class="campaign-status" [class.is-done]="campanha.status === 'CONCLUIDA'">{{ statusLabel(campanha.status) }}</span></span> }
+                    @case ('destinatarios') { <span>{{ campanha.destinatarios }}</span> }
+                    @case ('criadaEm') { <span>{{ dataLabel(campanha.criadaEm) }}</span> }
+                    @case ('criadaPor') { <span>{{ campanha.criadaPor }}</span> }
+                  }
+                } }
+              </button>
+              <button class="campaign-row-delete" type="button" [disabled]="campanha.status !== 'RASCUNHO'" [attr.aria-label]="'Excluir campanha ' + campanha.assunto" title="Excluir campanha" (click)="excluir(campanha); $event.stopPropagation()"><nt-icon name="trash" [size]="18" /></button>
+            </div>
+          }
+        </div>
+        @if (totalPages > 1) {
+          <nav class="campaign-pagination" aria-label="Paginação das campanhas"><span>Página {{ page + 1 }} de {{ totalPages }} · {{ total }} campanhas</span><div><button type="button" [disabled]="page === 0" (click)="irParaPagina(page - 1)">Anterior</button><button type="button" [disabled]="page + 1 >= totalPages" (click)="irParaPagina(page + 1)">Próxima</button></div></nav>
+        }
+      }
+      </div>
+    </section>
+  } @else {
+    <div class="campaign-breadcrumb"><span>CRM</span><span>›</span><button type="button" (click)="voltarLista()">Campanhas</button><span>›</span><span>{{ campanha ? 'Editar campanha' : 'Nova campanha' }}</span></div>
+    <header class="campaign-page-heading"><h1 id="campaign-title">{{ campanha ? 'Editar campanha' : 'Nova campanha' }}</h1></header>
+    @if (carregandoDetalhe) { <div class="campaign-empty" role="status">Carregando campanha…</div> }
+    @if (detalheInvalido) { <div class="campaign-empty campaign-error" role="alert">{{ erroFormulario }}<button type="button" class="campaign-button-secondary" (click)="voltarLista()">Voltar às campanhas</button></div> }
+    @if (!carregandoDetalhe && !detalheInvalido) {
+      <div class="campaign-form-layout">
+        <form class="campaign-form-card" (ngSubmit)="salvar()">
+          <section class="campaign-form-section">
+            <div class="campaign-section-heading"><h2>1 · Público</h2><p>Escolha a empresa e o tipo de público. O número de destinatários é calculado automaticamente.</p></div>
+            <label class="campaign-field"><span>Empresa <b>*</b></span>
+              <select name="empresa" [ngModel]="empresaNome" disabled aria-label="Empresa ativa"><option [ngValue]="empresaNome">{{ empresaNome }}</option></select>
+            </label>
+            <div class="campaign-audience-card">
+              <span class="campaign-audience-icon"><nt-icon name="users" [size]="21" /></span>
+              <span class="campaign-audience-name"><strong>{{ publicoLabel }}</strong><span><b>{{ quantidadeDestinatarios }}</b> {{ quantidadeDestinatarios === 1 ? 'destinatário' : 'destinatários' }}</span></span>
+              <button class="campaign-button-secondary" type="button" (click)="trocarPublico()">{{ publicoAberto ? 'Fechar' : 'Trocar' }}</button>
+            </div>
+            @if (publicoAberto) {
+              <div class="campaign-audience-picker" role="group" aria-label="Selecionar público">
+                <button type="button" [class.selected]="publico === 'ANIVERSARIANTES'" (click)="selecionarPublico('ANIVERSARIANTES')"><span><strong>Aniversariantes</strong><small>Clientes ativos com aniversário neste mês e e-mail cadastrado</small></span>@if (publico === 'ANIVERSARIANTES') { <nt-icon name="check" [size]="18" /> }</button>
+                <button type="button" [class.selected]="publico === 'VENDAS_SEM_MOVIMENTO'" (click)="selecionarPublico('VENDAS_SEM_MOVIMENTO')"><span><strong>Vendas sem movimento</strong><small>Clientes sem venda nos últimos 180 dias</small></span>@if (publico === 'VENDAS_SEM_MOVIMENTO') { <nt-icon name="check" [size]="18" /> }</button>
+                <button type="button" [class.selected]="publico === 'OS_SEM_MOVIMENTO'" (click)="selecionarPublico('OS_SEM_MOVIMENTO')"><span><strong>O.S. sem movimento</strong><small>Clientes sem ordem de serviço nos últimos 180 dias</small></span>@if (publico === 'OS_SEM_MOVIMENTO') { <nt-icon name="check" [size]="18" /> }</button>
+                <button type="button" [class.selected]="publico === 'PROXIMAS_REVISOES'" (click)="selecionarPublico('PROXIMAS_REVISOES')"><span><strong>Próximas revisões</strong><small>Veículos com revisão por data ou quilometragem</small></span>@if (publico === 'PROXIMAS_REVISOES') { <nt-icon name="check" [size]="18" /> }</button>
+                <button type="button" [class.selected]="publico === 'SERVICOS_FUTUROS'" (click)="selecionarPublico('SERVICOS_FUTUROS')"><span><strong>Serviços futuros</strong><small>Agendamentos futuros confirmados ou agendados</small></span>@if (publico === 'SERVICOS_FUTUROS') { <nt-icon name="check" [size]="18" /> }</button>
+              </div>
+            }
+          </section>
+
+          <section class="campaign-form-section">
+            <div class="campaign-section-heading"><h2>2 · Canal</h2><p>Por onde a campanha será enviada.</p></div>
+            <div class="campaign-choice-grid">
+              <div class="campaign-choice is-selected"><span><nt-icon name="mail" [size]="20" /></span><strong>E-mail</strong></div>
+              <div class="campaign-choice is-disabled" aria-disabled="true"><span><nt-icon name="message-circle" [size]="20" /></span><strong>WhatsApp</strong><small>Em breve</small></div>
+            </div>
+          </section>
+
+          <section class="campaign-form-section">
+            <div class="campaign-section-heading"><h2>3 · Mensagem</h2><p>Selecione o template de e-mail que será enviado.</p></div>
+            <label class="campaign-field"><span>Template de e-mail <b>*</b></span>
+              <select name="templateEmailId" [(ngModel)]="templateEmailId" (ngModelChange)="aoSelecionarTemplate()" required>
+                <option [ngValue]="null">Selecione o template</option>
+                @for (template of templatesDoPublico; track template.id) { <option [ngValue]="template.id">{{ template.assunto }}</option> }
+              </select>
+            </label>
+            @if (carregandoTemplates) { <p class="campaign-inline-note" role="status">Carregando templates…</p> }
+            @if (!carregandoTemplates && !templatesErro && !templatesDoPublico.length) { <p class="campaign-inline-note">Nenhum template ativo de {{ publicoLabel.toLowerCase() }} foi encontrado. Cadastre um em <a routerLink="/cliente/crm/templates-email">Templates de e-mail</a>.</p> }
+            @if (templatesErro) { <p class="campaign-inline-error" role="alert">{{ templatesErro }}</p> }
+          </section>
+
+          <section class="campaign-form-section campaign-last-section">
+            <div class="campaign-section-heading"><h2>4 · Envio</h2><p>Defina quando a campanha será disparada. O envio só acontece depois de publicar.</p></div>
+            <div class="campaign-choice-grid">
+              <div class="campaign-choice is-selected"><span><nt-icon name="send" [size]="20" /></span><div><strong>Enviar ao publicar</strong><small>Dispara assim que você publicar a campanha</small></div></div>
+              <div class="campaign-choice is-disabled" aria-disabled="true"><span><nt-icon name="clock" [size]="20" /></span><div><strong>Agendar envio</strong><small>Escolha a data e a hora do disparo</small></div><small class="campaign-coming-soon">Em breve</small></div>
+            </div>
+          </section>
+
+          @if (erroFormulario) { <p class="campaign-form-error" role="alert">{{ erroFormulario }}</p> }
+          <footer class="campaign-form-footer">
+            <button type="button" class="campaign-button-secondary" (click)="voltarLista()">Cancelar</button>
+            <div>
+              @if (campanha?.status === 'RASCUNHO') { <button type="button" class="campaign-button-danger" (click)="excluir(campanha!)"><nt-icon name="trash" [size]="16" /> Excluir rascunho</button> }
+              @if (campanha?.status === 'RASCUNHO' && quantidadeDestinatarios > 0) { <button type="button" class="campaign-button-publish" [disabled]="publicando" (click)="publicar()"><nt-icon name="send" [size]="16" /> {{ publicando ? 'Enviando…' : 'Publicar e enviar' }}</button> }
+              @if (!campanha || campanha.status === 'RASCUNHO') { <button type="submit" class="campaign-button-primary" [disabled]="salvando"><nt-icon name="plus" [size]="16" /> {{ salvando ? 'Salvando…' : (campanha ? 'Salvar alterações' : 'Criar campanha') }}</button> }
+            </div>
+          </footer>
+        </form>
+
+        <aside class="campaign-preview-card" aria-labelledby="campaign-preview-title">
+          <header><div><h2 id="campaign-preview-title">Prévia do e-mail</h2><p>Para: {{ quantidadeDestinatarios }} {{ quantidadeDestinatarios === 1 ? 'destinatário' : 'destinatários' }}</p></div><button type="button" class="campaign-edit-template" disabled><nt-icon name="edit" [size]="14" /> Editar template</button></header>
+          @if (templateSelecionado) {
+            <div class="campaign-preview"><div class="campaign-preview-subject"><small>Assunto</small><strong>{{ templateSelecionado.assunto }}</strong></div><div class="campaign-preview-content" [innerHTML]="templateSelecionado.conteudo"></div></div>
+          } @else {
+            <div class="campaign-preview-empty"><nt-icon name="mail" [size]="22" /><span>Selecione um template para visualizar como o e-mail será recebido.</span></div>
+          }
+        </aside>
+      </div>
+    }
+  }
+</main>

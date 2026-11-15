@@ -46,6 +46,8 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/public/ordem-servico/**", "/api/public/ordem-servico/**").authenticated()
+                .requestMatchers("/v1/checklists/inspecoes/publico/**").permitAll()
+                .requestMatchers("/v1/propostas-orcamento/publico/**").permitAll()
                 .requestMatchers(
                     "/auth/login",
                     "/auth/refresh",

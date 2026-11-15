@@ -1,15 +1,21 @@
-<div class="flex flex-col h-full bg-slate-50 relative min-h-screen">
-  <p-toast [style]="{top: '90px'}" [baseZIndex]="99999" />
+<div class="flex flex-col h-full min-h-0 bg-slate-50 relative" [ngClass]="modalMode ? 'nt-produto-formulario h-full' : 'min-h-screen'">
+  <header *ngIf="modalMode" class="shrink-0 h-[74px] border-b border-slate-300 bg-white px-4 flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-semibold text-slate-950">{{ tipoProduto === 'INSUMO' ? (editingId ? 'Edição de insumo' : 'Cadastro de insumo') : (editingId ? 'Edição de peça' : 'Cadastro de peça') }}</h1>
+      <p class="text-sm text-slate-500">{{ tipoProduto === 'INSUMO' ? 'Preencha as informações para registrar um novo insumo' : 'Organize os dados comerciais, fiscais, de estoque e manutenção da peça' }}</p>
+    </div>
+    <button type="button" aria-label="Fechar cadastro" (click)="cancelar()" class="h-9 w-9 grid place-items-center text-slate-600 hover:bg-slate-100 rounded-md"><i class="pi pi-times"></i></button>
+  </header>
 
   <!-- Action Bar (Sticky Top) -->
-  <div class="bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-sm">
+  <div *ngIf="!modalMode" class="bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-sm">
       <div class="flex items-center gap-4">
           <button (click)="cancelar()" class="w-8 h-8 rounded-md hover:bg-slate-100 flex items-center justify-center transition-colors text-slate-600">
               <i class="pi pi-arrow-left text-sm"></i>
           </button>
           <div>
               <h1 class="text-base font-semibold text-slate-900 leading-tight">
-                  {{ editingId ? 'Editar Produto' : 'Novo Produto' }}
+                  {{ editingId ? (tipoProduto === 'INSUMO' ? 'Editar insumo' : 'Editar Produto') : (tipoProduto === 'INSUMO' ? 'Novo insumo' : 'Nova peça') }}
               </h1>
               <span class="text-xs text-slate-500 font-normal">
                   {{ editingId ? 'Editando registro #' + editingId : 'Preencha os dados abaixo' }}
@@ -28,12 +34,12 @@
           <button (click)="salvar()" [disabled]="loading" class="px-3.5 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 shadow-sm transition-colors text-sm flex items-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed">
               <i class="pi pi-check text-xs" *ngIf="!loading"></i>
               <i class="pi pi-spin pi-spinner text-xs" *ngIf="loading"></i>
-              {{ loading ? 'Salvando...' : 'Salvar Produto' }}
+              {{ loading ? 'Salvando...' : (tipoProduto === 'INSUMO' ? 'Salvar insumo' : 'Salvar Produto') }}
           </button>
       </div>
   </div>
 
-  <div class="p-6 w-full space-y-8" [ngClass]="{'w-full': !modalMode}">
+  <div class="p-6 w-full space-y-5" [ngClass]="modalMode ? 'flex-1 min-h-0 overflow-y-auto' : 'min-h-screen'">
 
     <!-- Loading State -->
     <div *ngIf="loading && !form.value.nome" class="flex flex-col items-center justify-center py-12">
@@ -45,7 +51,75 @@
         <!-- Content Area -->
         <div class="animate-fade-in-up" [formGroup]="form">
 
-            <p-tabs [value]="0">
+            <section *ngIf="tipoProduto === 'INSUMO'" class="insumo-formulario">
+              <div class="insumo-foto" (click)="fotoInput.click()" (keydown.enter)="fotoInput.click()" role="button" tabindex="0" aria-label="Selecionar foto do insumo">
+                <img *ngIf="fotoPreview || fotoUrl" [src]="fotoPreview || fotoUrl" alt="Foto do insumo" />
+                <ng-container *ngIf="!fotoPreview && !fotoUrl"><mat-icon>image</mat-icon><span>Foto do insumo</span><small>.png, .jpg</small></ng-container>
+                <input #fotoInput hidden type="file" accept="image/png,image/jpeg" (change)="onFotoSelected($event)" />
+              </div>
+              <div class="insumo-grade">
+                <label class="insumo-campo campo-largo"><span>Nome <b>*</b></span><input pInputText formControlName="nome" placeholder="Informe o nome do insumo" maxlength="255" /></label>
+                <label class="insumo-campo"><span>Fabricante <b>*</b></span><p-select formControlName="marca" [options]="fabricanteOptions" optionLabel="label" optionValue="value" placeholder="Informe o fabricante" class="w-full" /></label>
+                <div class="insumo-campos-fiscais" formGroupName="dadosFiscais">
+                  <label class="insumo-campo"><span>CFOP</span><input pInputText formControlName="cfop" placeholder="Informe um cfop" /></label>
+                  <label class="insumo-campo"><span>NCM</span><input pInputText formControlName="ncm" placeholder="Informe um ncm" /></label>
+                </div>
+                <label class="insumo-campo"><span>Grupo <b>*</b></span><p-select formControlName="categoriaId" [options]="categoriaOptions" optionLabel="label" optionValue="value" placeholder="Informe um grupo" class="w-full" /></label>
+                <label class="insumo-campo"><span>Cód. fabricante</span><input pInputText formControlName="codigoFabricante" placeholder="Informe o cód. fabricante" maxlength="50" /></label>
+                <label class="insumo-campo"><span>Cód. barras</span><input pInputText formControlName="codigoBarras" placeholder="Informe um cód. barras" maxlength="50" /></label>
+                <label class="insumo-campo"><span>Unidade <b>*</b></span><p-select formControlName="unidadeMedidaId" [options]="unidadeOptions" optionLabel="label" optionValue="value" placeholder="Informe uma unidade" class="w-full" /></label>
+                <label class="insumo-campo"><span>Vida útil (dias)</span><p-inputnumber formControlName="diasValidade" [min]="0" [useGrouping]="false" [showButtons]="true" buttonLayout="stacked" placeholder="Informe uma vida útil" class="w-full" /></label>
+                <label class="insumo-campo campo-largo"><span>Observações</span><textarea pTextarea formControlName="observacoes" rows="4" placeholder="Informações adicionais relevantes..."></textarea></label>
+              </div>
+              <footer class="insumo-formulario-acoes"><button type="button" (click)="cancelar()">Cancelar</button><button type="button" class="salvar" [disabled]="loading || form.invalid" (click)="salvar()"><mat-icon>save</mat-icon>Salvar insumo</button></footer>
+            </section>
+
+            <section *ngIf="tipoProduto === 'PECA'" class="peca-cadastro" aria-label="Cadastro de peça">
+              <section class="peca-secao">
+                <header><strong>Identificação e organização</strong><span>Dados usados para localizar, categorizar e reconhecer a peça no dia a dia.</span></header>
+                <div class="peca-grade">
+                  <label class="campo span-todo"><span>Nome da peça <b>*</b></span><input pInputText formControlName="nome" placeholder="Ex.: Filtro de óleo" maxlength="255" /></label>
+                  <label class="campo"><span>Fabricante <b>*</b></span><p-select formControlName="marca" [options]="fabricanteOptions" optionLabel="label" optionValue="value" placeholder="Selecione o fabricante" class="w-full" appendTo="body" /></label>
+                  <label class="campo"><span>Grupo <b>*</b></span><p-select formControlName="categoriaId" [options]="categoriaOptions" optionLabel="label" optionValue="value" placeholder="Selecione o grupo" class="w-full" appendTo="body" (onChange)="sincronizarSelectObrigatorio('categoriaId', $event.value)" /></label>
+                  <label class="campo codigo-curto"><span>Código interno</span><input pInputText formControlName="codigoInterno" readonly placeholder="Código interno de estoque" /></label>
+                  <label class="campo codigo-curto"><span>Código do fabricante</span><input pInputText formControlName="codigoFabricante" placeholder="Referência do fabricante" maxlength="50" /></label>
+                  <label class="campo codigo-curto"><span>Código de barras <b>*</b></span><input pInputText formControlName="codigoBarras" placeholder="EAN, GTIN ou código equivalente" maxlength="50" /></label>
+                  <label class="campo"><span>Código da empresa</span><input pInputText formControlName="codigoEmpresa" placeholder="Referência própria da empresa" maxlength="50" /></label>
+                  <label class="campo span-2"><span>Código Localiza</span><input pInputText formControlName="codigoLocaliza" placeholder="Referência usada na integração Localiza" maxlength="50" /></label>
+                  <label class="campo"><span>Quilometragem para manutenção</span><p-inputnumber formControlName="quilometragemManutencao" [min]="0" [useGrouping]="false" placeholder="Intervalo em km" class="w-full" /></label>
+                  <label class="campo"><span>Vida útil</span><p-inputnumber formControlName="diasValidade" [min]="0" [useGrouping]="false" placeholder="Intervalo em dias" class="w-full" /></label>
+                  <label class="peca-diagnostico span-todo"><p-checkbox formControlName="disponivelDiagnostico" [binary]="true" inputId="disponivelDiagnostico" /><span><label for="disponivelDiagnostico">Disponível para inclusão em diagnóstico</label><small>Permite sugerir esta peça durante o diagnóstico do veículo.</small></span></label>
+                  <div class="peca-foto" (click)="fotoInputPeca.click()" (keydown.enter)="fotoInputPeca.click()" role="button" tabindex="0" aria-label="Selecionar foto da peça">
+                    <img *ngIf="fotoPreview || fotoUrl" [src]="fotoPreview || fotoUrl" alt="Foto da peça" />
+                    <ng-container *ngIf="!fotoPreview && !fotoUrl"><mat-icon>image</mat-icon><span>Foto da peça</span><small>.png, .jpg</small></ng-container>
+                    <input #fotoInputPeca hidden type="file" accept="image/png,image/jpeg" (change)="onFotoSelected($event)" />
+                  </div>
+                  <label class="campo span-todo"><span>Observações</span><textarea pTextarea formControlName="observacoes" rows="4" placeholder="Inclua informações relevantes para compras, estoque ou atendimento."></textarea></label>
+                </div>
+              </section>
+              <section class="peca-secao" formGroupName="dadosFiscais">
+                <header><strong>Dados fiscais, unidades e peso</strong><span>Classificação fiscal e medidas utilizadas em compras, vendas e documentos.</span></header>
+                <div class="peca-grade">
+                  <label class="campo"><span>CFOP</span><input pInputText formControlName="cfop" placeholder="Selecione o CFOP" maxlength="4" /></label>
+                  <label class="campo"><span>NCM</span><input pInputText formControlName="ncm" placeholder="Selecione o NCM" maxlength="8" /></label>
+                  <label class="campo span-todo"><span>Origem do ICMS</span><p-select formControlName="icmsOrigem" [options]="origemOptions" optionLabel="label" optionValue="value" placeholder="Selecione a origem do ICMS" class="w-full" appendTo="body" /></label>
+                  <label class="campo"><span>Código ANP</span><input pInputText formControlName="combCodAnp" placeholder="Código do produto na ANP" /></label>
+                  <label class="campo span-2"><span>Descrição ANP</span><input pInputText formControlName="combDescAnp" placeholder="Descrição conforme a ANP" /></label>
+                  <label class="campo"><span>Unidade principal <b>*</b></span><p-select formControlName="unidadeMedidaId" [options]="unidadeOptions" optionLabel="label" optionValue="value" placeholder="Ex.: UN" class="w-full" appendTo="body" (onChange)="sincronizarSelectObrigatorio('unidadeMedidaId', $event.value)" /></label>
+                  <label class="campo"><span>Unidade alternativa</span><input pInputText formControlName="unidadeAlternativa" placeholder="Ex.: CX" maxlength="10" /></label>
+                  <label class="campo"><span>Fator de conversão</span><p-inputnumber formControlName="fatorConversao" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="4" placeholder="Ex.: 12" class="w-full" /></label>
+                  <label class="campo"><span>Peso bruto</span><p-inputnumber formControlName="pesoBruto" [min]="0" [maxFractionDigits]="3" placeholder="Peso em kg" class="w-full" /></label>
+                  <label class="campo"><span>Peso líquido</span><p-inputnumber formControlName="pesoLiquido" [min]="0" [maxFractionDigits]="3" placeholder="Peso em kg" class="w-full" /></label>
+                </div>
+              </section>
+              <section class="peca-secao peca-estoque-inicial">
+                <header><strong>Estoque inicial por empresa</strong><span>Informe somente o saldo disponível no momento do cadastro.</span></header>
+                <div class="peca-estoque-cabecalho"><span>Empresa</span><span>Qtde.</span></div>
+                <div class="peca-estoque-linha"><span><b>Co</b><span><strong>Comercial Ultracar</strong><small>Empresa atual</small></span></span><p-inputnumber formControlName="quantidadeEstoque" [min]="0" [maxFractionDigits]="2" class="w-full" /></div>
+              </section>
+            </section>
+
+            <p-tabs *ngIf="false" [value]="0">
                 <p-tablist>
                     <p-tab [value]="0"><i class="pi pi-box mr-2"></i> Dados Básicos</p-tab>
                     <p-tab [value]="1"><i class="pi pi-calculator mr-2"></i> Dados Fiscais</p-tab>
@@ -60,42 +134,50 @@
                             <!-- Section: Dados Gerais -->
                             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
                                 <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100">
-                                    <h3 class="font-bold text-slate-800 text-sm">Identificação e Detalhes</h3>
+                                    <h3 class="font-bold text-slate-800 text-sm">Identificação e organização</h3>
+                                    <p class="text-sm text-slate-500">Dados usados para localizar, categorizar e reconhecer a peça no dia a dia.</p>
                                 </div>
                                 <div class="p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
                                      <!-- Linha 1 -->
                                      <div class="space-y-1">
-                                         <label class="text-xs font-bold text-slate-700">Código Interno *</label>
+                                         <label class="text-xs font-bold text-slate-700">Código interno</label>
                                          <input pInputText formControlName="codigoInterno" class="w-full modern-input" maxlength="50" placeholder="Ex: PRD-001"
                                              pTooltip="Código único de identificação interno do produto no sistema" tooltipPosition="top" />
                                      </div>
                                      <div class="space-y-1">
-                                         <label class="text-xs font-bold text-slate-700">Código de Barras (EAN)</label>
+                                         <label class="text-xs font-bold text-slate-700">Código de barras *</label>
                                          <input pInputText formControlName="codigoBarras" class="w-full modern-input" maxlength="14" placeholder="Apenas dígitos..."
                                              (input)="formatarEan($event)"
                                              pTooltip="EAN-8, EAN-13 ou EAN-14. Somente números (máx. 14 dígitos)" tooltipPosition="top" />
                                      </div>
                                      <div class="space-y-1">
-                                         <label class="text-xs font-bold text-slate-700">Cód. Fabricante (Referência)</label>
+                                         <label class="text-xs font-bold text-slate-700">Código do fabricante</label>
                                          <input pInputText formControlName="codigoFabricante" class="w-full modern-input" maxlength="50"
                                              pTooltip="Código de referência do fabricante (OEM, cross reference, número da peça)" tooltipPosition="top" />
                                      </div>
+                                     <div class="space-y-1" *ngIf="tipoProduto !== 'INSUMO'">
+                                         <label class="text-xs font-bold text-slate-700">Código da empresa</label>
+                                         <input pInputText formControlName="codigoEmpresa" class="w-full modern-input" maxlength="50" placeholder="Referência própria da empresa" />
+                                     </div>
+                                     <div class="space-y-1" *ngIf="tipoProduto !== 'INSUMO'">
+                                         <label class="text-xs font-bold text-slate-700">Código Localiza</label>
+                                         <input pInputText formControlName="codigoLocaliza" class="w-full modern-input" maxlength="50" placeholder="Referência usada na integração Localiza" />
+                                     </div>
                                      <div class="space-y-1">
-                                         <label class="text-xs font-bold text-slate-700">Marca</label>
-                                         <input pInputText formControlName="marca" class="w-full modern-input" maxlength="100"
-                                             pTooltip="Marca/fabricante do produto" tooltipPosition="top" />
+                                         <label class="text-xs font-bold text-slate-700">Fabricante <b class="text-red-500">*</b></label>
+                                         <p-select formControlName="marca" [options]="fabricanteOptions" optionLabel="label" optionValue="value" placeholder="Selecione o fabricante" class="w-full" />
                                      </div>
 
                                      <!-- Linha 2 -->
                                      <div class="md:col-span-4 space-y-1">
-                                         <label class="text-xs font-bold text-slate-700">Nome do Produto *</label>
-                                         <input pInputText formControlName="nome" class="w-full modern-input text-base font-medium" maxlength="255" placeholder="Nome principal do produto"
+                                         <label class="text-xs font-bold text-slate-700">Nome da peça *</label>
+                                         <input pInputText formControlName="nome" class="w-full modern-input text-base font-medium" maxlength="255" placeholder="Ex.: Filtro de óleo"
                                              pTooltip="Nome completo do produto como será exibido em notas fiscais e relatórios" tooltipPosition="top" />
                                      </div>
 
                                      <!-- Linha 3 -->
                                      <div class="space-y-1">
-                                         <label class="text-xs font-bold text-slate-700">Categoria</label>
+                                         <label class="text-xs font-bold text-slate-700">{{ tipoProduto === 'INSUMO' ? 'Categoria' : 'Grupo' }} <b *ngIf="tipoProduto !== 'INSUMO'" class="text-red-500">*</b></label>
                                          <p-select formControlName="categoriaId" [options]="categoriaOptions"
                                              optionLabel="label" optionValue="value"
                                              placeholder="Selecione..." styleClass="w-full modern-select" appendTo="body"
@@ -1108,5 +1190,16 @@
       </ng-template>
   </p-dialog>
 
-  <p-confirmDialog [style]="{width: '450px'}" />
+  <footer *ngIf="modalMode" class="shrink-0 bg-white border-t border-slate-300 px-6 py-3">
+    <div *ngIf="tipoProduto === 'PECA' && mostrarErrosValidacaoPeca && errosValidacaoPeca.length" class="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert" aria-live="polite">
+      <strong>Revise os campos da peça:</strong> {{ errosValidacaoPeca.join(' · ') }}
+    </div>
+    <div class="flex items-center justify-end gap-3">
+      <button type="button" (click)="cancelar()" class="h-11 px-5 rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50">Cancelar</button>
+      <button *ngIf="tipoProduto === 'PECA'" type="button" (click)="abrirImportacaoFraga()" class="h-11 px-5 rounded-lg bg-blue-100 text-blue-950 font-medium flex items-center gap-2"><i class="pi pi-asterisk text-pink-600"></i>Importar da Fraga</button>
+      <button type="button" (click)="salvar()" [disabled]="loading" class="h-11 px-5 rounded-lg bg-[#8af047] text-slate-950 font-medium hover:bg-[#7de23c] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-2">
+        <i class="pi pi-save"></i>{{ loading ? 'Salvando...' : (tipoProduto === 'PECA' ? 'Salvar' : 'Salvar insumo') }}
+      </button>
+    </div>
+  </footer>
 </div>

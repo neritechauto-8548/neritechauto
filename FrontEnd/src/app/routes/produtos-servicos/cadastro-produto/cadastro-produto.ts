@@ -4,6 +4,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { ProdutoService } from '../produto.service';
 import { ProdutoRequest, OrigemProduto } from '../models/produto.models';
+import { FabricantesPecasService } from '../fabricantes-pecas.service';
 import { SetorService } from '../../configuracoes/setores/setor.service';
 import { FornecedorService } from '../../fornecedor/fornecedor.service';
 import { InputTextModule } from 'primeng/inputtext';
@@ -14,15 +15,14 @@ import { TooltipModule } from 'primeng/tooltip';
 import { TabsModule } from 'primeng/tabs';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { CheckboxModule } from 'primeng/checkbox';
-import { MessageService, ConfirmationService } from 'primeng/api';
-import { ToastModule } from 'primeng/toast';
+import { MessageService } from 'primeng/api';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MatIconModule } from '@angular/material/icon';
 import { TableModule } from 'primeng/table';
 import { FileUploadModule } from 'primeng/fileupload';
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { forkJoin, of, finalize, catchError } from 'rxjs';
 
 @Component({
@@ -40,22 +40,21 @@ import { forkJoin, of, finalize, catchError } from 'rxjs';
     TooltipModule,
     DatePickerModule,
     DialogModule,
-    ConfirmDialogModule,
     AutoCompleteModule,
     CheckboxModule,
-    ToastModule,
     InputNumberModule,
     MatIconModule,
     TabsModule,
     TableModule,
     FileUploadModule
   ],
-  providers: [MessageService, ConfirmationService],
   templateUrl: './cadastro-produto.html',
   styleUrls: ['./cadastro-produto.scss'],
 })
 export class CadastroProduto implements OnInit {
   @Input() modalMode = false;
+  @Input() produtoId: number | null = null;
+  @Input() tipoProduto: 'PECA' | 'INSUMO' = 'PECA';
   @Output() saved = new EventEmitter<any>();
   @Output() canceled = new EventEmitter<void>();
 
@@ -64,17 +63,20 @@ export class CadastroProduto implements OnInit {
   editingId?: number;
   loading = false;
   quantidadeEstoqueOriginal = 0;
+  mostrarErrosValidacaoPeca = false;
 
   // Foto / Upload
   fotoUrl: string = '';
   fotoPreview: string = '';
   uploadingFoto = false;
+  private arquivoFotoPendente: File | null = null;
 
   // Dropdown Options
   categoriaOptions: any[] = [];
   unidadeOptions: any[] = [];
   setorOptions: any[] = [];
   fornecedorOptions: any[] = [];
+  fabricanteOptions: Array<{label: string; value: string}> = [];
 
   // Cotações / Fornecedores do Produto
   cotacoes: any[] = [];
@@ -84,12 +86,56 @@ export class CadastroProduto implements OnInit {
   savingCotacao = false;
 
   origemOptions = [
-    { label: '0 - Nacional', value: OrigemProduto.NACIONAL },
-    { label: '1 - Estrangeira (Imp. Direta)', value: OrigemProduto.ESTRANGEIRA_IMPORTACAO_DIRETA },
-    { label: '2 - Estrangeira (Merc. Interno)', value: OrigemProduto.ESTRANGEIRA_ADQUIRIDA_NO_MERCADO_INTERNO }
+    { label: '0 - Nacional, exceto as indicadas nos códigos 3, 4, 5 e 8', value: OrigemProduto.NACIONAL },
+    { label: '1 - Estrangeira: importação direta, exceto a indicada no código 6', value: OrigemProduto.ESTRANGEIRA_IMPORTACAO_DIRETA },
+    { label: '2 - Estrangeira: adquirida no mercado interno, exceto a indicada no código 7', value: OrigemProduto.ESTRANGEIRA_ADQUIRIDA_NO_MERCADO_INTERNO },
+    { label: '3 - Nacional, mercadoria ou bem com Conteúdo de Importação superior a 40%', value: '3' },
+    { label: '4 - Nacional, cuja produção tenha sido feita em conformidade com os processos produtivos básicos', value: '4' },
+    { label: '5 - Nacional, mercadoria ou bem com Conteúdo de Importação inferior ou igual a 40%', value: '5' },
+    { label: '6 - Estrangeira, importação direta, sem similar nacional', value: '6' },
+    { label: '7 - Estrangeira, adquirida no mercado interno, sem similar nacional', value: '7' },
+    { label: '8 - Nacional, mercadoria ou bem com Conteúdo de Importação superior a 70%', value: '8' }
   ];
 
+  get camposObrigatoriosPecaValidos(): boolean {
+    if (this.loading) return false;
+    const obrigatorios = ['codigoInterno', 'nome', 'marca', 'categoriaId', 'codigoBarras', 'unidadeMedidaId'];
+    return obrigatorios.every(nome => this.form.get(nome)?.valid === true);
+  }
+
+  get errosValidacaoPeca(): string[] {
+    const campos: Array<[string, string]> = [
+      ['codigoInterno', 'Código interno'],
+      ['nome', 'Nome da peça'],
+      ['marca', 'Fabricante'],
+      ['categoriaId', 'Grupo'],
+      ['codigoBarras', 'Código de barras'],
+      ['unidadeMedidaId', 'Unidade principal'],
+    ];
+    return campos
+      .filter(([nome]) => this.form.get(nome)?.invalid)
+      .map(([nome, rotulo]) => {
+        const erros = this.form.get(nome)?.errors;
+        if (erros?.['required']) return `${rotulo}: preenchimento obrigatório`;
+        if (erros?.['maxlength']) return `${rotulo}: excede o limite de caracteres`;
+        return `${rotulo}: valor inválido`;
+      });
+  }
+
+  sincronizarSelectObrigatorio(campo: 'categoriaId' | 'unidadeMedidaId', valorSelecionado: unknown): void {
+    const valor = valorSelecionado === '' || valorSelecionado === undefined ? null : valorSelecionado;
+    const id = valor === null ? null : Number(valor);
+    const valorFormulario = id !== null && Number.isFinite(id) ? id : valor;
+    const controle = this.form.get(campo);
+    controle?.setValue(valorFormulario);
+    controle?.markAsDirty();
+    controle?.markAsTouched();
+    controle?.updateValueAndValidity();
+    this.cdr.markForCheck();
+  }
+
   private readonly produtoService = inject(ProdutoService);
+  private readonly fabricantesService = inject(FabricantesPecasService);
   private readonly setorService = inject(SetorService);
   private readonly fornecedorService = inject(FornecedorService);
   private readonly route = inject(ActivatedRoute);
@@ -115,6 +161,14 @@ export class CadastroProduto implements OnInit {
       codigoInterno: ['', [Validators.required, Validators.maxLength(50)]],
       codigoBarras: ['', [Validators.maxLength(50)]],
       codigoFabricante: ['', [Validators.maxLength(50)]],
+      codigoEmpresa: ['', [Validators.maxLength(50)]],
+      codigoLocaliza: ['', [Validators.maxLength(50)]],
+      quilometragemManutencao: [null],
+      unidadeAlternativa: ['', [Validators.maxLength(10)]],
+      fatorConversao: [null],
+      disponivelDiagnostico: [false],
+      pesoBruto: [null],
+      pesoLiquido: [null],
       nome: ['', [Validators.required, Validators.maxLength(255)]],
       descricao: [''],
       marca: [''],
@@ -136,6 +190,7 @@ export class CadastroProduto implements OnInit {
       estoqueMaximo: [0],
       controlaLote: [false],
       controlaValidade: [false],
+      diasValidade: [null],
 
       // Outros
       observacoes: [''],
@@ -339,9 +394,36 @@ export class CadastroProduto implements OnInit {
   }
 
   ngOnInit(): void {
+    this.fabricantesService.listar('', true).subscribe({
+      next: lista => { this.fabricanteOptions = lista.map(item => ({ label: item.descricao, value: item.descricao })); this.cdr.markForCheck(); },
+      error: () => this.messageService.add({severity:'error', summary:'Fabricantes indisponíveis', detail:'Não foi possível carregar a lista de fabricantes.'})
+    });
+    if (this.tipoProduto !== 'INSUMO') {
+      this.form.get('marca')?.setValidators([Validators.required, Validators.maxLength(100)]);
+      this.form.get('categoriaId')?.setValidators([Validators.required]);
+      this.form.get('codigoBarras')?.setValidators([Validators.required, Validators.maxLength(50)]);
+      this.form.get('marca')?.updateValueAndValidity();
+      this.form.get('categoriaId')?.updateValueAndValidity();
+      this.form.get('codigoBarras')?.updateValueAndValidity();
+      this.form.get('unidadeMedidaId')?.setValidators([Validators.required]);
+      this.form.get('unidadeMedidaId')?.updateValueAndValidity();
+      if (!this.produtoId && !this.route.snapshot.paramMap.get('id')) {
+        this.form.patchValue({ codigoInterno: `PEC-${Date.now()}` });
+      }
+    }
+    if (this.tipoProduto === 'INSUMO') {
+      this.form.get('codigoInterno')?.setValidators([Validators.maxLength(50)]);
+      this.form.get('codigoInterno')?.updateValueAndValidity();
+      this.form.get('marca')?.setValidators([Validators.required]);
+      this.form.get('categoriaId')?.setValidators([Validators.required]);
+      this.form.get('unidadeMedidaId')?.setValidators([Validators.required]);
+      this.form.get('marca')?.updateValueAndValidity();
+      this.form.get('categoriaId')?.updateValueAndValidity();
+      this.form.get('unidadeMedidaId')?.updateValueAndValidity();
+    }
     this.route.paramMap.subscribe(pm => {
       const idParam = pm.get('id');
-      const id = idParam ? Number(idParam) : null;
+      const id = this.produtoId ?? (idParam ? Number(idParam) : null);
       if (id && !Number.isNaN(id)) {
         this.editingId = id;
       }
@@ -383,6 +465,7 @@ export class CadastroProduto implements OnInit {
       cotacoes: this.produtoService.listProdutoFornecedores(id).pipe(catchError(() => of({ content: [] })))
     }).subscribe({
       next: ({ produto, cotacoes }) => {
+        this.tipoProduto = produto.tipoProduto === 'INSUMO' ? 'INSUMO' : 'PECA';
         this.form.patchValue(produto, { emitEvent: false });
         this.quantidadeEstoqueOriginal = produto.quantidadeEstoque || 0;
         if ((produto as any).fotoPrincipalUrl) {
@@ -483,7 +566,12 @@ export class CadastroProduto implements OnInit {
     reader.onload = (e: any) => { this.fotoPreview = e.target.result; };
     reader.readAsDataURL(file);
 
-    if (!this.editingId) return;
+    if (!this.editingId) {
+      this.arquivoFotoPendente = file;
+      return;
+    }
+
+    this.arquivoFotoPendente = null;
 
     this.uploadingFoto = true;
     this.produtoService.uploadFoto(this.editingId, file)
@@ -491,6 +579,7 @@ export class CadastroProduto implements OnInit {
       .subscribe({
         next: () => {
           this.fotoUrl = this.produtoService.getFotoUrl(this.editingId!);
+          this.arquivoFotoPendente = null;
           this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Imagem do produto atualizada!' });
         },
         error: () => {
@@ -617,13 +706,8 @@ export class CadastroProduto implements OnInit {
   }
 
   excluirCotacao(id: number) {
-    this.confirmationService.confirm({
-      message: 'Tem certeza que deseja excluir esta cotação?',
-      header: 'Confirmar Exclusão',
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Sim, Excluir',
-      rejectLabel: 'Cancelar',
-      accept: () => {
+    this.confirmationService.confirm({ title: 'Excluir cotação', message: 'Deseja excluir esta cotação?', confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'danger', icon: 'delete' }).subscribe(confirmado => {
+      if (confirmado) {
         this.produtoService.deleteProdutoFornecedor(id).subscribe({
           next: () => {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Cotação excluída com sucesso!' });
@@ -651,21 +735,15 @@ export class CadastroProduto implements OnInit {
     if (this.modalMode) {
       this.canceled.emit();
     } else {
-      this.router.navigate(['/produtos-servicos/estoque']);
+      this.router.navigate([this.tipoProduto === 'INSUMO' ? '/produtos-servicos/insumos' : '/produtos-servicos/estoque']);
     }
   }
 
   excluirProduto() {
     if (!this.editingId) return;
 
-    this.confirmationService.confirm({
-      message: 'Tem certeza que deseja excluir este produto? Esta ação não pode ser desfeita e pode afetar o histórico de estoque.',
-      header: 'Confirmar Exclusão',
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Sim, excluir',
-      rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: () => {
+    this.confirmationService.confirm({ title: 'Excluir peça', message: 'Deseja excluir esta peça? Esta ação não pode ser desfeita.', confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'danger', icon: 'delete' }).subscribe(confirmado => {
+      if (confirmado) {
         this.loading = true;
         this.produtoService.delete(this.editingId!).subscribe({
           next: () => {
@@ -673,7 +751,7 @@ export class CadastroProduto implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Produto excluído com sucesso!' });
             setTimeout(() => {
               if (this.modalMode) this.saved.emit();
-              else this.router.navigate(['/produtos-servicos/estoque']);
+              else this.router.navigate([this.tipoProduto === 'INSUMO' ? '/produtos-servicos/insumos' : '/produtos-servicos/estoque']);
             }, 1000);
           },
           error: () => {
@@ -686,18 +764,42 @@ export class CadastroProduto implements OnInit {
   }
 
   salvar() {
-    if (this.form.invalid) {
-      this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Preencha os campos obrigatórios' });
+    const cadastroPeca = this.tipoProduto === 'PECA';
+    const errosPeca = cadastroPeca ? this.errosValidacaoPeca : [];
+    const valido = cadastroPeca ? this.camposObrigatoriosPecaValidos : this.form.valid;
+    if (!valido) {
+      if (cadastroPeca) {
+        ['codigoInterno', 'nome', 'marca', 'categoriaId', 'codigoBarras', 'unidadeMedidaId']
+          .forEach(nome => this.form.get(nome)?.markAsTouched());
+        this.mostrarErrosValidacaoPeca = true;
+        this.cdr.markForCheck();
+      } else {
+        this.form.markAllAsTouched();
+      }
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Campos obrigatórios',
+        detail: cadastroPeca ? errosPeca.join('; ') : 'Preencha os campos obrigatórios.'
+      });
       return;
     }
 
-    const formVal = this.form.value;
+    const formVal = this.form.getRawValue();
 
     const payload: ProdutoRequest = {
       empresaId: 0,
-      codigoInterno: formVal.codigoInterno,
+      tipoProduto: this.tipoProduto,
+      codigoInterno: formVal.codigoInterno || (this.tipoProduto === 'INSUMO' ? `INS-${Date.now()}` : ''),
       codigoBarras: formVal.codigoBarras,
       codigoFabricante: formVal.codigoFabricante,
+      codigoEmpresa: formVal.codigoEmpresa,
+      codigoLocaliza: formVal.codigoLocaliza,
+      quilometragemManutencao: formVal.quilometragemManutencao,
+      unidadeAlternativa: formVal.unidadeAlternativa,
+      fatorConversao: formVal.fatorConversao,
+      disponivelDiagnostico: formVal.disponivelDiagnostico,
+      pesoBruto: formVal.pesoBruto,
+      pesoLiquido: formVal.pesoLiquido,
       nome: formVal.nome,
       descricao: formVal.descricao,
       marca: formVal.marca,
@@ -709,11 +811,12 @@ export class CadastroProduto implements OnInit {
       precoVenda: formVal.precoVenda,
       margemLucroPercentual: formVal.margemLucroPercentual,
       quantidadeEstoque: formVal.quantidadeEstoque,
+      diasValidade: formVal.diasValidade,
       estoqueMinimo: formVal.estoqueMinimo,
       estoqueMaximo: formVal.estoqueMaximo,
       controlaLote: formVal.controlaLote,
       controlaValidade: formVal.controlaValidade,
-      ncm: formVal.ncm,
+      ncm: formVal.ncm || formVal.dadosFiscais?.ncm,
       cest: formVal.cest,
       origemProduto: formVal.origemProduto,
       observacoes: formVal.observacoes,
@@ -728,27 +831,74 @@ export class CadastroProduto implements OnInit {
     };
 
     this.loading = true;
+    const produtoNovo = !this.editingId;
     const obs = this.editingId
       ? this.produtoService.update(this.editingId, payload)
       : this.produtoService.create(payload);
 
     obs.subscribe({
       next: (res) => {
-        this.loading = false;
         if (!this.editingId && res?.id) {
           this.editingId = res.id;
         }
-        this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Produto salvo com sucesso!' });
-        setTimeout(() => {
-          if (this.modalMode) this.saved.emit(res);
-          else this.router.navigate(['/produtos-servicos/estoque']);
-        }, 1000);
+        const arquivoFoto = produtoNovo ? this.arquivoFotoPendente : null;
+        if (res?.id && arquivoFoto) {
+          this.uploadingFoto = true;
+          this.produtoService.uploadFoto(res.id, arquivoFoto)
+            .pipe(finalize(() => {
+              this.uploadingFoto = false;
+              this.cdr.markForCheck();
+            }))
+            .subscribe({
+              next: () => {
+                this.fotoUrl = this.produtoService.getFotoUrl(res.id);
+                this.arquivoFotoPendente = null;
+                this.finalizarSalvamento(res);
+              },
+              error: () => {
+                this.arquivoFotoPendente = null;
+                this.messageService.add({ severity: 'warn', summary: 'Produto cadastrado', detail: 'A foto não foi enviada. Você pode adicioná-la ao editar o produto.' });
+                this.finalizarSalvamento(res, false);
+              }
+            });
+          return;
+        }
+        this.finalizarSalvamento(res);
       },
       error: (err) => {
         this.loading = false;
-        this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao salvar produto.' });
+        const corpo = err?.error;
+        const mensagensCampos = corpo?.errors && typeof corpo.errors === 'object'
+          ? Object.entries(corpo.errors).map(([campo, mensagem]) => `${campo}: ${mensagem}`).join('; ')
+          : '';
+        const detalhe = mensagensCampos || corpo?.message || corpo?.detail || corpo?.title
+          || (err?.status === 0
+            ? 'Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.'
+            : `O servidor recusou o cadastro (HTTP ${err?.status || 'desconhecido'}).`);
+        this.messageService.add({ severity: 'error', summary: 'Não foi possível salvar a peça', detail: detalhe, life: 8000 });
+        this.cdr.markForCheck();
         console.error(err);
       }
     });
+  }
+
+  abrirImportacaoFraga(): void {
+    this.messageService.add({
+      severity: 'warn',
+      summary: 'Integração Fraga indisponível',
+      detail: 'O catálogo Fraga não está configurado neste ambiente. Configure o provedor e as credenciais para importar peças.',
+      life: 6000
+    });
+  }
+
+  private finalizarSalvamento(res: any, exibirSucesso = true): void {
+    this.loading = false;
+    if (exibirSucesso) {
+      this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Produto salvo com sucesso!' });
+    }
+    setTimeout(() => {
+      if (this.modalMode) this.saved.emit(res);
+      else this.router.navigate([this.tipoProduto === 'INSUMO' ? '/produtos-servicos/insumos' : '/produtos-servicos/estoque']);
+    }, 1000);
   }
 }

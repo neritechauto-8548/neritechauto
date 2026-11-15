@@ -20,7 +20,8 @@ class ComunicacaoEnviadaServiceStatusTest {
     private final ComunicacaoEnviadaRepository repository = mock(ComunicacaoEnviadaRepository.class);
     private final ComunicacaoEnviadaMapper mapper = mock(ComunicacaoEnviadaMapper.class);
     private final EmailSenderService email = mock(EmailSenderService.class);
-    private final ComunicacaoEnviadaService service = new ComunicacaoEnviadaService(repository, mapper, email);
+    private final ComunicacaoEnviadaService service = new ComunicacaoEnviadaService(repository, mapper, email,
+            mock(com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository.class));
 
     @AfterEach void clear() { TenantContext.clear(); }
 

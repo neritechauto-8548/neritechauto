@@ -18,7 +18,7 @@ export interface ServicoRecurso {
 }
 export interface AcessorioRecurso {
   id: number; descricao: string; checklist: boolean; padrao: boolean;
-  ativo: boolean; versao: number;
+  ativo: boolean; comentario: string | null; versao: number;
 }
 export interface AplicacaoRecurso {
   id: number; marcaId: number; marca: string; modeloId: number;
@@ -153,6 +153,7 @@ export class RecursosApi {
       checklist: dados.checklist,
       padrao: dados.padrao,
       ativo: dados.ativo,
+      comentario: dados.comentario,
     };
   }
 }

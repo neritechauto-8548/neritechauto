@@ -124,6 +124,11 @@ export class ClientesService {
     return this.http.put<ClienteResponse>(url, dto);
   }
 
+  atualizarCategoria(id: number | string, categoria: string | null): Observable<ClienteResponse> {
+    if (environment.uxPreview) return this.update(id, { categoria: categoria ?? '' });
+    return this.http.patch<ClienteResponse>(`${this.base}/v1/clientes/${id}/categoria`, { categoria });
+  }
+
   delete(id: number | string): Observable<void> {
     if (environment.uxPreview) {
       const numericId = Number(id);

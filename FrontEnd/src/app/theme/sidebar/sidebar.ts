@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { Sidemenu } from '../sidemenu/sidemenu';
-import { Branding } from '../widgets/branding';
 import { SettingsService } from '@core';
 
 @Component({
@@ -11,7 +10,7 @@ import { SettingsService } from '@core';
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
   encapsulation: ViewEncapsulation.None,
-  imports: [CommonModule, MatTooltipModule, Branding, Sidemenu],
+  imports: [CommonModule, MatTooltipModule, Sidemenu],
 })
 export class Sidebar {
   public readonly settings = inject(SettingsService);

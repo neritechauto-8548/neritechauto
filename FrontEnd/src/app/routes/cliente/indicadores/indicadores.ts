@@ -32,9 +32,13 @@ export class ClientesIndicadores implements OnInit {
   error = '';
   total: number | null = null;
   male = 0; female = 0; unknown = 0;
+  totalMale = 0; totalFemale = 0; totalUnknown = 0;
   avgMale: number | null = null; avgFemale: number | null = null;
   avgUnknown: number | null = null; avgOverall: number | null = null;
+  totalAvgMale: number | null = null; totalAvgFemale: number | null = null;
+  totalAvgUnknown: number | null = null;
   bars: Array<{label:string;count:number;height:number}> = [];
+  escalaGrafico = 1;
   points: Array<{label:string;total:number;male:number;female:number;unknown:number;x:number;maleY:number;femaleY:number;unknownY:number;totalY:number}> = [];
   series: {male:string;female:string;unknown:string;total:string} = {male:'',female:'',unknown:'',total:''};
   percent(kind:'male'|'female'|'unknown'):number {
@@ -69,14 +73,14 @@ export class ClientesIndicadores implements OnInit {
     }
     const current = ++this.fetchVersion;
     this.loading = true; this.error = ''; this.total = null; this.bars = []; this.points=[];
-    const filters = { dataInicio:this.from, dataFim:this.to, page:0, size:100, sort:'dataCadastro,asc' };
+    const filters = { page:0, size:100, sort:'dataCadastro,asc' };
     this.clientService.list(filters).subscribe({
       next: first => {
         if (this.fetchVersion !== current) return;
         this.total = first.totalElements;
         const pages = first.totalPages;
         if (pages > 10) {
-          this.error = 'A base possui mais de 1.000 registros no período. Para indicadores exatos, é necessária uma API de agregação no servidor.';
+          this.error = 'A base possui mais de 1.000 clientes. Para indicadores exatos, é necessária uma API de agregação no servidor.';
           this.loading = false;
           return;
         }
@@ -127,16 +131,22 @@ export class ClientesIndicadores implements OnInit {
     return this.dateToInput(weekStart);
   }
   private calculate(rows: ClienteResponse[]):void {
-    // Both totals and cards use only clients with birth date, per reference note.
     const eligible = rows.filter(row=>this.age(row.dataNascimento)!==null);
-    const maleRows = eligible.filter(row=>row.sexo==='M');
-    const femaleRows = eligible.filter(row=>row.sexo==='F');
-    const unknownRows = eligible.filter(row=>row.sexo!=='M'&&row.sexo!=='F');
+    const totalMaleRows = eligible.filter(row=>row.sexo==='M');
+    const totalFemaleRows = eligible.filter(row=>row.sexo==='F');
+    const totalUnknownRows = eligible.filter(row=>row.sexo!=='M'&&row.sexo!=='F');
+    this.totalMale=totalMaleRows.length;this.totalFemale=totalFemaleRows.length;this.totalUnknown=totalUnknownRows.length;
+    this.totalAvgMale=this.average(totalMaleRows);this.totalAvgFemale=this.average(totalFemaleRows);
+    this.totalAvgUnknown=this.average(totalUnknownRows);
+    const periodRows=eligible.filter(row=>!!row.dataCadastro && row.dataCadastro.slice(0,10)>=this.from && row.dataCadastro.slice(0,10)<=this.to);
+    const maleRows = periodRows.filter(row=>row.sexo==='M');
+    const femaleRows = periodRows.filter(row=>row.sexo==='F');
+    const unknownRows = periodRows.filter(row=>row.sexo!=='M'&&row.sexo!=='F');
     this.male=maleRows.length;this.female=femaleRows.length;this.unknown=unknownRows.length;
     this.avgMale=this.average(maleRows);this.avgFemale=this.average(femaleRows);
-    this.avgUnknown=this.average(unknownRows);this.avgOverall=this.average(eligible);
+    this.avgUnknown=this.average(unknownRows);this.avgOverall=this.average(periodRows);
     const grouped=new Map<string,{male:number;female:number;unknown:number;total:number}>();
-    for (const item of eligible) {
+    for (const item of periodRows) {
       const key=item.dataCadastro?this.periodKey(item.dataCadastro):'';
       if(!key)continue;
       const counts=grouped.get(key)||{male:0,female:0,unknown:0,total:0};
@@ -148,6 +158,7 @@ export class ClientesIndicadores implements OnInit {
     }
     const ordered=[...grouped].sort(([a],[b])=>a.localeCompare(b));
     const max=Math.max(1,...ordered.map(([,value])=>value.total));
+    this.escalaGrafico=max;
     this.bars=ordered.map(([label,counts])=>({label,count:counts.total,height:Math.round(counts.total/max*100)}));
     this.points=ordered.map(([label,counts],i)=>{
       const x=ordered.length===1?500:45+(i*910/(ordered.length-1));

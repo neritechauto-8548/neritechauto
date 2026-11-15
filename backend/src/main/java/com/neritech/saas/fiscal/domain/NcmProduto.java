@@ -19,12 +19,13 @@ import lombok.experimental.SuperBuilder;
 @Table(name = "ncm_produtos")
 public class NcmProduto extends BaseEntity {
 
-    @Column(nullable = false, unique = true)
+    @Column(name = "codigo_ncm", nullable = false, unique = true)
     private String codigo;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String descricao;
 
+    @Column(name = "aliquota_ipi_nacional")
     private Double aliquotaIpi;
 
     private boolean ativo = true;

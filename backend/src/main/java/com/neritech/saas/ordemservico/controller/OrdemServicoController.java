@@ -40,6 +40,25 @@ public class OrdemServicoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @PutMapping("/venda-balcao/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PDV_REALIZAR_VENDAS')")
+    public ResponseEntity<OrdemServicoResponse> atualizarVendaBalcao(@PathVariable Long id,
+            @Valid @RequestBody com.neritech.saas.ordemservico.dto.VendaBalcaoRequest request) {
+        return ResponseEntity.ok(service.atualizarVendaBalcao(id, request));
+    }
+
+    @PostMapping("/venda-balcao/{id}/autorizar")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PDV_REALIZAR_VENDAS')")
+    public ResponseEntity<OrdemServicoResponse> autorizarVendaBalcao(@PathVariable Long id) {
+        return ResponseEntity.ok(service.autorizarVendaBalcao(id));
+    }
+
+    @PostMapping("/venda-balcao/{id}/cancelar")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PDV_REALIZAR_VENDAS')")
+    public ResponseEntity<OrdemServicoResponse> cancelarVendaBalcao(@PathVariable Long id) {
+        return ResponseEntity.ok(service.cancelarVendaBalcao(id));
+    }
+
 
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
@@ -56,8 +75,9 @@ public class OrdemServicoController {
             @PathVariable Long empresaId,
             @RequestParam(required = false, defaultValue = "SERVICO") String tipo,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) String status,
             Pageable pageable) {
-        Page<OrdemServicoResponse> response = service.findByEmpresaId(empresaId, tipo, search, pageable);
+        Page<OrdemServicoResponse> response = service.findByEmpresaId(empresaId, tipo, search, status, pageable);
         return ResponseEntity.ok(response);
     }
 

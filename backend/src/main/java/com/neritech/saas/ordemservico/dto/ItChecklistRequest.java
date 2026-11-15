@@ -6,6 +6,9 @@ import jakarta.validation.constraints.Size;
 
 public record ItChecklistRequest(
         @NotNull Long checkListId,
-        @NotBlank @Size(max = 255) String dsItChecklist
+        @NotBlank @Size(max = 255) String dsItChecklist,
+        String prioridade,
+        Long produtoId,
+        Long servicoId
 ) {}
 

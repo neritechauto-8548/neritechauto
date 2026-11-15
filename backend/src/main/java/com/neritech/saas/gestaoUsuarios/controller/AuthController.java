@@ -35,7 +35,8 @@ public class AuthController {
         request.setIpAddress(servletRequest.getRemoteAddr());
         request.setUserAgent(servletRequest.getHeader("User-Agent"));
         if (request.getEmail() != null) {
-            usuarioRepository.findByEmailIgnoreCase(request.getEmail()).ifPresent(u -> TenantContext.setCurrentTenant(u.getEmpresaId()));
+            usuarioRepository.findByEmailIgnoreCaseOrLoginIgnoreCase(request.getEmail(), request.getEmail())
+                    .ifPresent(u -> TenantContext.setCurrentTenant(u.getEmpresaId()));
         }
         try {
             return ResponseEntity.ok(authService.login(request));

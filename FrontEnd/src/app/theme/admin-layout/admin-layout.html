@@ -66,7 +66,7 @@
         <app-topmenu />
       }
 
-      @if (!isHomeRoute && !isCrmRoute) {
+      @if (!isHomeRoute && !isCrmRoute && !isComprasRoute && !isSolicitacoesRoute) {
         <app-breadcrumb />
       }
 
@@ -77,10 +77,10 @@
             <nav aria-label="Navegação CRM">
               <span class="nt-crm-disabled" aria-disabled="true">▦ &nbsp; Visão geral <small>Em breve</small></span>
               <a routerLink="/cliente/crm" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">♧ &nbsp; Oportunidades</a>
-              <span class="nt-crm-disabled" aria-disabled="true">▤ &nbsp; Campanhas</span>
+              <a routerLink="/cliente/crm/campanhas" routerLinkActive="active">▤ &nbsp; Campanhas</a>
               <a routerLink="/cliente/crm/pesquisa" routerLinkActive="active">◇ &nbsp; Pesquisas</a>
-              <a routerLink="/cliente/crm/comunicacao" routerLinkActive="active">✉ &nbsp; E-mails e comunicação</a>
-              <span class="nt-crm-disabled" aria-disabled="true">☷ &nbsp; Templates de e-mail</span>
+              <a routerLink="/cliente/crm/comunicacao" routerLinkActive="active">✉ &nbsp; E-mails</a>
+              <a routerLink="/cliente/crm/templates-email" routerLinkActive="active">☷ &nbsp; Templates de e-mail</a>
               <span class="nt-crm-disabled" aria-disabled="true">☷ &nbsp; Configurar menu</span>
             </nav>
           </aside>

@@ -40,6 +40,9 @@ public class EnderecoClienteService {
     @Transactional
     public EnderecoCliente create(Long clienteId, EnderecoClienteRequest request) {
         Cliente cliente = clienteService.findById(clienteId);
+        if (Boolean.TRUE.equals(request.getPrincipal())) {
+            repository.limparPrincipalPorCliente(clienteId);
+        }
         EnderecoCliente e = EnderecoClienteMapper.toEntity(request);
         e.setCliente(cliente);
 
@@ -55,6 +58,10 @@ public class EnderecoClienteService {
             throw new ResourceNotFoundException("EnderecoCliente", "ID", id);
         }
 
+        if (Boolean.TRUE.equals(request.getPrincipal())) {
+            repository.limparPrincipalPorCliente(clienteId);
+        }
+
         EnderecoClienteMapper.updateEntity(current, request);
 
         return repository.save(current);
@@ -68,9 +75,16 @@ public class EnderecoClienteService {
         if (current.getCliente() == null || !current.getCliente().getId().equals(clienteId)) {
             throw new ResourceNotFoundException("EnderecoCliente", "ID", id);
         }
+        boolean eraPrincipal = Boolean.TRUE.equals(current.getPrincipal());
         int affected = repository.deleteByIdScoped(id);
         if (affected == 0) {
             throw new ResourceNotFoundException("EnderecoCliente", "ID", id);
+        }
+        if (eraPrincipal) {
+            repository.buscarDemaisPorCliente(clienteId, id).stream().findFirst().ifPresent(proximo -> {
+                proximo.setPrincipal(true);
+                repository.save(proximo);
+            });
         }
     }
 }

@@ -4,6 +4,7 @@ import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.domain.Permissao;
 import com.neritech.saas.gestaoUsuarios.service.PermissaoService;
 import com.neritech.saas.security.JwtService;
+import com.neritech.saas.empresa.repository.AssinaturaEmpresaRepository;
 import com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,23 +40,22 @@ class PermissaoControllerTest {
     @MockBean
     private JwtService jwtService;
 
-    private Permissao permissao;
-
-    @BeforeEach
-    void setUp() {
-        permissao = TestDataBuilder.umaPermissao().build();
-    }
+    @MockBean
+    private AssinaturaEmpresaRepository assinaturaEmpresaRepository;
 
     @Test
     @DisplayName("GET /permissoes - Deve listar permissões")
     void deveListarPermissoes() throws Exception {
         // Arrange
-        when(permissaoService.findAll()).thenReturn(List.of(permissao));
+        when(permissaoService.listarCatalogoDeGrupos())
+                .thenReturn(com.neritech.saas.gestaoUsuarios.domain.CatalogoPermissoesGrupo.PERMISSOES);
 
         // Act & Assert
         mockMvc.perform(get("/v1/permissoes")
                 .header("X-Tenant-Id", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].chave").value("USUARIO.READ"));
+                .andExpect(jsonPath("$.data[0].chave").value("Nota Fiscal"))
+                .andExpect(jsonPath("$.data[?(@.valor == 'perm_usuario_adicionar_usuarios')].descricao")
+                        .value(org.hamcrest.Matchers.contains("Adicionar Usuários")));
     }
 }

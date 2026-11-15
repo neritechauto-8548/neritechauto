@@ -20,7 +20,8 @@ class QuestionarioCicloVidaTest {
     private final ItQuestionarioRepository itens = mock(ItQuestionarioRepository.class);
     private final QuestionarioMapper mapper = mock(QuestionarioMapper.class);
     private final PesquisaRespostaRepository respostas = mock(PesquisaRespostaRepository.class);
-    private final QuestionarioService service = new QuestionarioService(repo, itens, mapper, respostas);
+    private final QuestionarioService service = new QuestionarioService(repo, itens, mapper, respostas,
+            mock(ItQuestionarioOpcaoRepository.class));
     @AfterEach void cleanup() { TenantContext.clear(); }
 
     private Questionario survey(StatusPesquisa status) {

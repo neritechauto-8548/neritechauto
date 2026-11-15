@@ -9,6 +9,10 @@ import java.time.LocalDateTime;
 public record DiagnosticoResponse(
         Long id,
         Long ordemServicoId,
+        Long veiculoId,
+        Long clienteId,
+        LocalDateTime dataEntrada,
+        String relatoCliente,
         SistemaVeiculo sistemaVeiculo,
         String componenteEspecifico,
         String problemaIdentificado,

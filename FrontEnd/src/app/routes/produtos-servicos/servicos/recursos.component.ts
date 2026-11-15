@@ -129,7 +129,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void { this.referenciaDrawer?.dispose(); this.referenciaModal?.dispose(); }
   novaArea(): AreaRecurso { return { id: 0, descricao: '', ativo: true, versao: 0, subareas: [] }; }
   novoAcessorio(): AcessorioRecurso {
-    return { id: 0, descricao: '', checklist: false, padrao: false, ativo: true, versao: 0 };
+    return { id: 0, descricao: '', checklist: false, padrao: true, ativo: false, comentario: '', versao: 0 };
   }
   novoServico(): Partial<ServicoRecurso> {
     return { descricao:'',codigoTempario:'',areaId:undefined, unidade:'',tempo:undefined,

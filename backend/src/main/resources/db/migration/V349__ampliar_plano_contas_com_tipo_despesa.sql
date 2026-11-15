@@ -1,0 +1,3 @@
+ALTER TABLE fin_plano_contas
+    ADD COLUMN tipo VARCHAR(30) NOT NULL DEFAULT 'GERAL',
+    ADD COLUMN tipo_despesa VARCHAR(20);

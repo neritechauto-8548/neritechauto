@@ -12,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,6 +25,7 @@ public class ContaBancariaController {
     private final UsuarioService usuarioService;
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_conta_bancaria_visualizar_contas_bancarias')")
     @Operation(summary = "Listar contas bancÃ¡rias")
     public ResponseEntity<Page<ContaBancariaResponse>> findAll(
             @RequestParam(required = false) Long empresaId,
@@ -33,6 +35,7 @@ public class ContaBancariaController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_conta_bancaria_visualizar_contas_bancarias')")
     @Operation(summary = "Buscar conta bancÃ¡ria por ID")
     public ResponseEntity<ContaBancariaResponse> findById(
             @PathVariable Long id,
@@ -42,6 +45,7 @@ public class ContaBancariaController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('perm_conta_bancaria_adicionar_contas_bancarias','perm_conta_bancaria_cadastro_contas_bancarias')")
     @Operation(summary = "Criar conta bancÃ¡ria")
     public ResponseEntity<ContaBancariaResponse> create(
             @RequestParam(required = false) Long empresaId,
@@ -51,6 +55,7 @@ public class ContaBancariaController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_conta_bancaria_editar_contas_bancarias')")
     @Operation(summary = "Atualizar conta bancÃ¡ria")
     public ResponseEntity<ContaBancariaResponse> update(
             @PathVariable Long id,
@@ -61,6 +66,7 @@ public class ContaBancariaController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_conta_bancaria_excluir_contas_bancarias')")
     @Operation(summary = "Excluir conta bancÃ¡ria")
     public ResponseEntity<Void> delete(
             @PathVariable Long id,

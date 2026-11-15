@@ -25,6 +25,24 @@ public class ContasPagar extends TenantEntity {
     @Column(name = "fornecedor_id")
     private Long fornecedorId;
 
+    @Column(name = "funcionario_id")
+    private Long funcionarioId;
+
+    @Column(name = "tipo_favorecido", nullable = false, length = 20)
+    private String tipoFavorecido = "FORNECEDOR";
+
+    @Column(name = "tipo_documento_id")
+    private Long tipoDocumentoId;
+
+    @Column(name = "valor_acrescimo_desconto", nullable = false)
+    private BigDecimal valorAcrescimoDesconto = BigDecimal.ZERO;
+
+    @Column(name = "grupo_id")
+    private Long grupoId;
+
+    @Column(name = "etiqueta_id")
+    private Long etiquetaId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_titulo", length = 30)
     private TipoTitulo tipoTitulo;

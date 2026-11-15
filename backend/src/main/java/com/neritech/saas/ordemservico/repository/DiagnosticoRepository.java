@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface DiagnosticoRepository extends JpaRepository<Diagnostico, Long> {
+    Page<Diagnostico> findByEmpresaId(Long empresaId, Pageable pageable);
+    java.util.Optional<Diagnostico> findByIdAndEmpresaId(Long id, Long empresaId);
     List<Diagnostico> findByOrdemServicoId(Long ordemServicoId);
 
     Page<Diagnostico> findByOrdemServicoId(Long ordemServicoId, Pageable pageable);

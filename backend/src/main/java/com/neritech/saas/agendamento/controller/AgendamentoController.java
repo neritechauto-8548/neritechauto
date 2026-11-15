@@ -2,6 +2,7 @@ package com.neritech.saas.agendamento.controller;
 
 import com.neritech.saas.agendamento.dto.AgendamentoRequest;
 import com.neritech.saas.agendamento.dto.AgendamentoResponse;
+import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.service.AgendamentoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * Controller REST para Agendamento
@@ -20,7 +22,22 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AgendamentoController {
 
+    public record AtualizarStatusSolicitacao(@NotNull StatusAgendamento status) {}
+
     private final AgendamentoService service;
+
+    @GetMapping("/solicitacoes")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_VISUALIZAR')")
+    public ResponseEntity<List<AgendamentoResponse>> listarSolicitacoes() {
+        return ResponseEntity.ok(service.listarSolicitacoes());
+    }
+
+    @PatchMapping("/solicitacoes/{id}/status")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_EDITAR')")
+    public ResponseEntity<AgendamentoResponse> atualizarStatusSolicitacao(
+            @PathVariable Long id, @Valid @RequestBody AtualizarStatusSolicitacao request) {
+        return ResponseEntity.ok(service.atualizarStatusSolicitacao(id, request.status()));
+    }
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_EDITAR')")

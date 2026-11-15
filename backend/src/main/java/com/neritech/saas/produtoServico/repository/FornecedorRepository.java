@@ -9,6 +9,7 @@ import com.neritech.saas.produtoServico.domain.Fornecedor;
 
 @Repository
 public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
+    java.util.Optional<Fornecedor> findByIdAndEmpresaId(Long id, Long empresaId);
     Page<Fornecedor> findByEmpresaId(Long empresaId, Pageable pageable);
     @org.springframework.data.jpa.repository.Query("""
       SELECT (COUNT(f) > 0) FROM Fornecedor f

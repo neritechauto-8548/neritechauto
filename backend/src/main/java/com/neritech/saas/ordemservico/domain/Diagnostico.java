@@ -13,8 +13,23 @@ import java.time.LocalDateTime;
 @Table(name = "diagnosticos")
 public class Diagnostico extends BaseEntity {
 
+    @Column(name = "empresa_id")
+    private Long empresaId;
+
+    @Column(name = "cliente_id")
+    private Long clienteId;
+
+    @Column(name = "veiculo_id")
+    private Long veiculoId;
+
+    @Column(name = "data_entrada", nullable = false)
+    private LocalDateTime dataEntrada;
+
+    @Column(name = "relato_cliente", columnDefinition = "TEXT")
+    private String relatoCliente;
+
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "ordem_servico_id", nullable = false)
+    @JoinColumn(name = "ordem_servico_id")
     private OrdemServico ordemServico;
 
     @Enumerated(EnumType.STRING)
@@ -24,7 +39,7 @@ public class Diagnostico extends BaseEntity {
     @Column(name = "componente_especifico")
     private String componenteEspecifico;
 
-    @Column(name = "problema_identificado", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "problema_identificado", columnDefinition = "TEXT")
     private String problemaIdentificado;
 
     @Column(name = "causa_provavel", columnDefinition = "TEXT")
@@ -89,6 +104,16 @@ public class Diagnostico extends BaseEntity {
     private String observacoes;
 
     // Getters and Setters
+    public Long getEmpresaId() { return empresaId; }
+    public void setEmpresaId(Long empresaId) { this.empresaId = empresaId; }
+    public Long getClienteId() { return clienteId; }
+    public void setClienteId(Long clienteId) { this.clienteId = clienteId; }
+    public Long getVeiculoId() { return veiculoId; }
+    public void setVeiculoId(Long veiculoId) { this.veiculoId = veiculoId; }
+    public LocalDateTime getDataEntrada() { return dataEntrada; }
+    public void setDataEntrada(LocalDateTime dataEntrada) { this.dataEntrada = dataEntrada; }
+    public String getRelatoCliente() { return relatoCliente; }
+    public void setRelatoCliente(String relatoCliente) { this.relatoCliente = relatoCliente; }
     public OrdemServico getOrdemServico() {
         return ordemServico;
     }

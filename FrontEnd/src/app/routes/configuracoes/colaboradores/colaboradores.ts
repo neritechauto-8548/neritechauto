@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -6,11 +6,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { HotToastService } from '@ngxpert/hot-toast';
+import { MessageService } from 'primeng/api';
 import { FuncionarioService, FuncionarioResponse } from './funcionario.service';
 import { LocalStorageService } from '@shared/services/storage.service';
 import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { Subscription } from 'rxjs';
 import { A11yModule } from '@angular/cdk/a11y';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
 import { CadastroColaborador } from './cadastro-colaborador/cadastro-colaborador';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 
@@ -27,9 +30,15 @@ import { ConfirmationService } from '@shared/services/confirmation.service';
 export class Colaboradores implements OnInit, OnDestroy {
   private readonly router    = inject(Router);
   private readonly toast     = inject(HotToastService);
+  private readonly mensagens = inject(MessageService);
   private readonly service   = inject(FuncionarioService);
   private readonly storage = inject(LocalStorageService);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly sobreposicao = inject(Overlay);
+  private readonly localVisualizacao = inject(ViewContainerRef);
+  private painelCadastroFuncionario?: OverlayRef;
+
+  @ViewChild('painelCadastroFuncionarioPortal') private painelCadastroFuncionarioPortal?: TemplateRef<unknown>;
 
 
   // As colunas e sua ordem são uma preferência visual local, isolada por empresa.
@@ -121,21 +130,39 @@ export class Colaboradores implements OnInit, OnDestroy {
   }
 
   abrirCadastroFuncionario(): void {
-    this.router.navigate(['/configuracoes/colaboradores/cadastro']);
+    this.abrirPainelCadastroFuncionario();
   }
 
   abrirDetalheFuncionario(funcionarioId: number): void {
     this.router.navigate(['/configuracoes/colaboradores/cadastro', funcionarioId]);
   }
 
+  abrirPainelCadastroFuncionario(funcionarioId?: number): void {
+    this.drawerEmployeeId = funcionarioId;
+    this.employeeDrawerOpen = true;
+    this.montarPainelCadastroFuncionario();
+  }
+
   closeEmployeeDrawer(saved: boolean): void {
     const estavaEditando = this.drawerEmployeeId != null;
     this.employeeDrawerOpen = false;
+    this.painelCadastroFuncionario?.detach();
     this.drawerEmployeeId = undefined;
     if (saved) {
-      this.toast.success(estavaEditando ? 'Funcionário atualizado com sucesso' : 'Funcionário salvo com sucesso.');
+      this.mensagens.add({ severity: 'success', summary: estavaEditando ? 'Funcionário atualizado' : 'Funcionário salvo', detail: estavaEditando ? 'Funcionário atualizado com sucesso.' : 'Funcionário salvo com sucesso.' });
       this.loadData();
     }
+  }
+
+  montarPainelCadastroFuncionario(): void {
+    if (!this.employeeDrawerOpen || !this.painelCadastroFuncionarioPortal || this.painelCadastroFuncionario?.hasAttached()) return;
+    this.painelCadastroFuncionario ??= this.sobreposicao.create({
+      hasBackdrop: false,
+      panelClass: 'nt-funcionarios-modal-painel',
+      positionStrategy: this.sobreposicao.position().global().top('0').left('0'),
+      scrollStrategy: this.sobreposicao.scrollStrategies.block()
+    });
+    this.painelCadastroFuncionario.attach(new TemplatePortal(this.painelCadastroFuncionarioPortal, this.localVisualizacao));
   }
 
   searchTerm = '';
@@ -168,6 +195,7 @@ export class Colaboradores implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.listSubscription?.unsubscribe();
     if (this.temporizadorBusca) clearTimeout(this.temporizadorBusca);
+    this.painelCadastroFuncionario?.dispose();
   }
 
   loadData(): void {

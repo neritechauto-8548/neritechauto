@@ -1,126 +1,225 @@
-<p-toast [style]="{top: '90px'}" [baseZIndex]="99999" />
 <app-confirmation-dialog />
 
-<div class="flex flex-col h-full gap-4">
+<main class="bank-page" *ngIf="visualizacao === 'LISTA'">
+  <nav class="finance-tabs" aria-label="Configurações financeiras">
+    <a class="active" [routerLink]="['/financeiro/contas-bancarias']">Contas bancárias</a>
+    <a [routerLink]="['/financeiro/plano-contas']">Plano de contas</a>
+    <a [routerLink]="['/financeiro/tipos-documentos']">Tipos de documentos</a>
+    <a [routerLink]="['/financeiro/condicoes-pagamento']">Condições de pagamentos</a>
+    <a [routerLink]="['/financeiro/centros-custo']">Centro de custo</a>
+  </nav>
 
-   <!-- Actions Bar -->
-  <div class="flex flex-row gap-4 justify-between items-center bg-white p-2 rounded-xl mb-4 border border-slate-200 shadow-sm transition-all focus-within:ring-2 focus-within:ring-blue-100">
-     <!-- Search -->
-     <div class="relative w-full sm:max-w-md group">
-          <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-600 transition-colors !text-[18px] !w-[18px] !h-[18px] pointer-events-none">search</mat-icon>
-          <input
-              pInputText
-              [(ngModel)]="searchTerm"
-              (ngModelChange)="onSearch()"
-              placeholder="Buscar contas..."
-              class="w-full !pl-12 pr-4 py-2 bg-transparent border-0 ring-0 focus:ring-0 text-sm text-slate-800 placeholder:text-slate-400 outline-none"
-          />
-     </div>
+  <header class="page-heading">
+    <div>
+      <h1>Contas bancárias</h1>
+      <p>Cadastre e organize as contas utilizadas nas movimentações financeiras.</p>
+    </div>
+    <button class="primary-button" type="button" (click)="incluir()">
+      <span aria-hidden="true">＋</span> Nova conta bancária
+    </button>
+  </header>
 
-     <button (click)="incluir()" class="bg-[#635bff] hover:bg-[#5851eb] text-white font-medium py-2 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2 text-sm whitespace-nowrap active:scale-95">
-       <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
-       <span>Nova Conta</span>
-     </button>
-  </div>
+  <section class="list-card" aria-label="Lista de contas bancárias">
+    <div class="toolbar">
+      <label class="search-box">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="search" [(ngModel)]="busca" placeholder="Buscar contas bancárias" aria-label="Buscar contas bancárias" />
+      </label>
+      <div class="toolbar-actions">
+        <button class="secondary-button" type="button" (click)="abrirFiltros()"><span aria-hidden="true">☷</span> Filtrar</button>
+        <div class="column-control">
+          <button class="secondary-button" type="button" (click)="mostrarColunas = !mostrarColunas" [attr.aria-expanded]="mostrarColunas">Colunas</button>
+          <div class="column-menu" *ngIf="mostrarColunas">
+            <label *ngFor="let coluna of opcoesColunas"><input type="checkbox" [checked]="colunas[coluna.key]" (change)="alternarColuna(coluna.key)" /> {{ coluna.nome }}</label>
+          </div>
+        </div>
+      </div>
+    </div>
 
-  <!-- Data Table -->
-  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col h-full ring-1 ring-slate-100">
-    <div class="overflow-x-auto flex-1">
-      <table class="w-full text-left border-collapse">
-        <thead class="bg-gray-50/80 border-b border-gray-200">
-          <tr>
-            <th class="py-2.5 px-6 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[30%] align-middle">Banco / Titular</th>
-            <th class="py-2.5 px-6 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[20%] align-middle">Agência / Conta</th>
-            <th class="py-2.5 px-6 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[20%] align-middle">Saldo</th>
-            <th class="py-2.5 px-6 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[15%] align-middle">Status</th>
-            <th class="py-2.5 px-6 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[15%] align-middle text-right"></th>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th *ngIf="colunas.banco">Banco</th>
+          <th *ngIf="colunas.codigo">Código banco</th>
+          <th *ngIf="colunas.agencia">Agência</th>
+          <th *ngIf="colunas.conta">Conta</th>
+          <th class="actions-column"><span class="visually-hidden">Ações</span></th>
+        </tr></thead>
+        <tbody>
+          <tr *ngIf="carregando"><td [attr.colspan]="visibleColumnCount()" class="table-message">Carregando contas bancárias…</td></tr>
+          <tr *ngFor="let conta of contasFiltradas">
+            <td *ngIf="colunas.banco"><button class="text-action" type="button" (click)="abrirDetalhe(conta)">{{ conta.bancoNome || '—' }}</button><small *ngIf="conta.descricao">{{ conta.descricao }}</small></td>
+            <td *ngIf="colunas.codigo">{{ conta.bancoCodigo || '—' }}</td>
+            <td *ngIf="colunas.agencia">{{ conta.agencia || '—' }}</td>
+            <td *ngIf="colunas.conta">{{ conta.conta }}<span *ngIf="conta.digitoConta">-{{ conta.digitoConta }}</span></td>
+            <td class="row-actions"><button type="button" aria-label="Abrir conta bancária" title="Abrir" (click)="abrirDetalhe(conta)">›</button><button type="button" class="delete-action" aria-label="Excluir conta bancária" title="Excluir" (click)="remover(conta)">⌫</button></td>
           </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100 bg-white">
-          <tr *ngFor="let c of pagedContas" class="group hover:bg-slate-50/50 transition-colors duration-200">
-            <td class="py-2 px-6 align-middle">
-              <div class="flex items-center gap-4">
-                <div class="w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shadow-sm group-hover:bg-slate-200 group-hover:text-slate-900 transition-all duration-300">
-                  <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">account_balance</mat-icon>
-                </div>
-                <div class="flex flex-col">
-                  <span class="font-semibold text-slate-800 text-sm group-hover:text-blue-600 transition-colors cursor-pointer" (click)="editar(c)">
-                    {{ c.bancoNome }} <span class="text-slate-400 font-normal">({{ c.bancoCodigo }})</span>
-                  </span>
-                  <span class="text-[10px] text-slate-500 font-medium">{{ c.titularConta }}</span>
-                </div>
-              </div>
-            </td>
-            <td class="py-2 px-6 align-middle">
-              <div class="flex flex-col">
-                <span class="font-semibold text-slate-800 text-xs">{{ c.agencia }} / {{ c.conta }}<span *ngIf="c.digitoConta">-{{ c.digitoConta }}</span></span>
-                <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">{{ c.tipoConta }}</span>
-              </div>
-            </td>
-            <td class="py-2 px-6 align-middle">
-              <div class="flex flex-col">
-                <span class="font-semibold text-slate-800 text-xs">{{ c.saldoAtual | currency:'BRL' }}</span>
-              </div>
-            </td>
-            <td class="py-2 px-6 align-middle">
-              <div class="flex flex-col gap-1 items-start">
-                <span *ngIf="c.ativo !== false" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 uppercase tracking-tight">
-                  <span class="w-1 h-1 rounded-full bg-emerald-500 animate-pulse"></span>Ativo
-                </span>
-                <span *ngIf="c.ativo === false" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200 uppercase tracking-tight">
-                  <span class="w-1 h-1 rounded-full bg-slate-400"></span>Inativo
-                </span>
-              </div>
-            </td>
-            <td class="py-2 px-6 align-middle text-right">
-              <div class="flex items-center justify-end gap-1 transition-opacity duration-300">
-                <button (click)="editar(c)" title="Editar" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-blue-600 hover:bg-white hover:border-slate-200 shadow-sm transition-all active:scale-90 border border-transparent">
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">edit</mat-icon>
-                </button>
-                <button (click)="remover(c)" title="Excluir" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-white hover:border-slate-200 shadow-sm transition-all active:scale-90 border border-transparent">
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">delete_outline</mat-icon>
-                </button>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Empty State -->
-          <tr *ngIf="pagedContas.length === 0">
-            <td colspan="5" class="py-16 text-center">
-              <div class="flex flex-col items-center gap-3">
-                <div class="w-14 h-14 rounded-2xl bg-slate-50 flex items-center justify-center border border-slate-100 shadow-inner">
-                  <mat-icon class="text-3xl text-slate-300">account_balance</mat-icon>
-                </div>
-                <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Nenhuma conta encontrada</p>
-                <button (click)="incluir()" class="text-xs text-blue-600 font-bold hover:text-blue-800 transition-colors uppercase tracking-tight">Começar cadastrando uma agora</button>
-              </div>
-            </td>
-          </tr>
+          <tr *ngIf="!carregando && contasFiltradas.length === 0"><td [attr.colspan]="visibleColumnCount()" class="table-message">{{ erro || 'Nenhuma conta bancária encontrada.' }}</td></tr>
         </tbody>
       </table>
     </div>
+    <footer class="list-footer">{{ contasFiltradas.length }} conta(s)</footer>
+  </section>
+</main>
 
-    <!-- Pagination Footer -->
-    <div class="border-t border-slate-200 px-6 py-4 flex items-center justify-between bg-white text-slate-500 sticky bottom-0 z-10" *ngIf="catTotalRecords > 0">
-      <div class="text-[11px] font-medium tracking-tight">
-        Mostrando <span class="text-slate-900 font-bold">{{ catRangeStart }}</span> a <span class="text-slate-900 font-bold">{{ catRangeEnd }}</span> de <span class="text-slate-900 font-bold">{{ catTotalRecords }}</span> resultados
-      </div>
-      <div class="flex gap-2">
-        <button
-          [disabled]="catFirst === 0"
-          (click)="goCatPrev()"
-          class="px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm flex items-center gap-2 active:scale-95"
-        >
-          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">chevron_left</mat-icon> Anterior
-        </button>
-        <button
-          [disabled]="catFirst + catRows >= catTotalRecords"
-          (click)="goCatNext()"
-          class="px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm flex items-center gap-2 active:scale-95"
-        >
-          Próximo <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">chevron_right</mat-icon>
-        </button>
-      </div>
+<main class="bank-page detail-page" *ngIf="visualizacao === 'DETALHE' && contaSelecionada">
+  <div class="breadcrumbs"><button type="button" (click)="voltarLista()">Sistema Ultracar</button><span>›</span><button type="button" (click)="voltarLista()">Financeiro</button><span>›</span><button type="button" (click)="voltarLista()">Contas bancárias</button></div>
+  <header class="detail-heading">
+    <h1>Conta bancária - {{ form.bancoNome }}</h1>
+    <div class="status-toggle" aria-label="Situação da conta"><button type="button" [class.selected-active]="form.ativo !== false" (click)="definirSituacao(true)">Ativa</button><button type="button" [class.selected-disabled]="form.ativo === false" (click)="definirSituacao(false)">Desativada</button></div>
+  </header>
+  <nav class="detail-tabs" aria-label="Seções da conta bancária">
+    <button type="button" [class.active]="abaDetalhe === 'GERAL'" (click)="selecionarAba('GERAL')">▤ <span>Geral</span></button>
+    <button type="button" [class.active]="abaDetalhe === 'CONTATOS'" (click)="selecionarAba('CONTATOS')">▧ <span>Contatos</span></button>
+    <button type="button" [class.active]="abaDetalhe === 'BOLETO'" (click)="selecionarAba('BOLETO')">⚙ <span>Configuração de boleto</span></button>
+  </nav>
+
+  <form *ngIf="abaDetalhe === 'GERAL'" class="detail-form" (ngSubmit)="salvarDetalhe()">
+    <section class="detail-card"><h2>Dados do banco</h2><div class="form-grid">
+      <label class="field field-wide">Banco <span class="required">*</span><select [(ngModel)]="bancoSelecionado" name="detalheBanco" (ngModelChange)="onBancoChange($event)"><option *ngFor="let banco of bancos" [value]="banco.codigo">{{ banco.nome }}</option><option value="__novo__">Outro banco…</option></select><input *ngIf="bancoManual" class="mt-2" [(ngModel)]="form.bancoNome" name="detalheBancoNome" placeholder="Nome do banco" /></label>
+      <label class="field">Código banco<input *ngIf="bancoManual" [(ngModel)]="form.bancoCodigo" name="detalheBancoCodigoManual" maxlength="5" /><input *ngIf="!bancoManual" [ngModel]="form.bancoCodigo" name="detalheBancoCodigo" readonly /></label>
+      <label class="field">Código beneficiário <span class="required">*</span><input [(ngModel)]="form.codigoBeneficiario" name="detalheBeneficiario" maxlength="30" required /></label>
+    </div></section>
+    <section class="detail-card"><h2>Dados da conta</h2><div class="form-grid">
+      <label class="field field-wide">Cedente<select [(ngModel)]="form.cedenteId" name="detalheCedente" (ngModelChange)="onCedenteChange()"><option [ngValue]="null">Selecione</option><option *ngFor="let empresa of empresas" [ngValue]="empresa.id">{{ legendaEmpresa(empresa) }}</option></select></label>
+      <label class="field">Agência <span class="required">*</span><input [(ngModel)]="form.agencia" name="detalheAgencia" maxlength="10" required /></label>
+      <label class="field">Conta <span class="required">*</span><input [(ngModel)]="form.conta" name="detalheConta" maxlength="20" required /></label>
+      <label class="field">Conta DV <span class="required">*</span><input [(ngModel)]="form.digitoConta" name="detalheDigito" maxlength="2" required /></label>
+      <label class="field">Operação<input [(ngModel)]="form.operacao" name="detalheOperacao" maxlength="20" /></label>
+      <label class="field field-wide">Descrição<textarea [(ngModel)]="form.descricao" name="detalheDescricao" rows="2" maxlength="255"></textarea></label>
+    </div></section>
+    <section class="detail-card"><h2>Endereço</h2><div class="form-grid address-grid">
+      <label class="field">CEP<input [(ngModel)]="form.cep" name="detalheCep" maxlength="9" /></label>
+      <label class="field field-wide">Logradouro<input [(ngModel)]="form.logradouro" name="detalheLogradouro" maxlength="255" /></label>
+      <label class="field">Número<input [(ngModel)]="form.numero" name="detalheNumero" maxlength="20" /></label>
+      <label class="field">Bairro<input [(ngModel)]="form.bairro" name="detalheBairro" maxlength="100" /></label>
+      <label class="field">Estado<select [(ngModel)]="form.estado" name="detalheEstado" (ngModelChange)="onEstadoChange()"><option value="">Selecionar estado</option><option *ngFor="let estado of estados" [value]="estado[0]">{{ estado[1] }}</option></select></label>
+      <label class="field">Cidade<select [(ngModel)]="form.cidade" name="detalheCidade" [disabled]="carregandoCidades"><option value="">{{ carregandoCidades ? 'Carregando cidades…' : 'Selecionar cidade' }}</option><option *ngFor="let cidade of cidades" [value]="cidade">{{ cidade }}</option></select></label>
+      <label class="field field-wide">Complemento<textarea [(ngModel)]="form.complemento" name="detalheComplemento" rows="2" maxlength="255"></textarea></label>
+    </div></section>
+    <p class="form-error" role="alert" *ngIf="erro">{{ erro }}</p>
+    <footer class="detail-footer"><button type="button" class="secondary-button" (click)="voltarLista()">Voltar</button><button type="submit" class="primary-button" [disabled]="salvando">{{ salvando ? 'Salvando…' : 'Salvar alterações' }}</button></footer>
+  </form>
+
+  <section *ngIf="abaDetalhe === 'CONTATOS'" class="detail-card contacts-card">
+    <header class="contacts-heading"><h2>Listagem de contatos</h2><button type="button" class="primary-button green-button" (click)="novoContato()">＋ Novo contato</button></header>
+    <div class="table-scroll"><table><thead><tr><th>Nome</th><th>Email</th><th>Telefone</th><th class="actions-column"></th></tr></thead><tbody>
+      <tr *ngFor="let contato of contatos"><td>{{ contato.nome }}</td><td>{{ contato.email || '—' }}</td><td>{{ contato.telefone || '—' }}</td><td class="row-actions"><button type="button" aria-label="Editar contato" (click)="editarContato(contato)">✎</button><button type="button" class="delete-action" aria-label="Excluir contato" (click)="removerContato(contato)">⌫</button></td></tr>
+      <tr *ngIf="contatos.length === 0"><td colspan="4" class="table-message">▣ &nbsp; Não há dados</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section *ngIf="abaDetalhe === 'BOLETO'" class="boleto-page">
+    <div class="boleto-bank"><span class="bank-mark">✳</span><div><strong>{{ contaSelecionada.bancoNome }}</strong><small>Não informado</small></div></div>
+    <div class="guided-link" *ngIf="modoBoleto === 'ABAS'"><span></span><button type="button" (click)="iniciarConfiguracaoGuiada()">Configuração guiada</button></div>
+    <ng-container *ngIf="modoBoleto === 'ABAS'; else guidedBoleto">
+      <nav class="boleto-tabs"><button *ngFor="let aba of ['GERAL','DESCONTOS','JUROS','MULTA','PROTESTO','MENSAGENS']" type="button" [class.active]="abaBoleto === aba" (click)="abaBoleto = $any(aba)">{{ aba === 'GERAL' ? 'Geral' : aba === 'DESCONTOS' ? 'Descontos' : aba === 'JUROS' ? 'Juros' : aba === 'MULTA' ? 'Multa' : aba === 'PROTESTO' ? 'Protesto' : 'Mensagens' }}</button></nav>
+      <form class="detail-card boleto-form" (ngSubmit)="salvarBoleto()">
+        <ng-container *ngIf="abaBoleto === 'GERAL'"><h2>Dados do convênio</h2><div class="boleto-grid">
+          <label class="field">Nº convênio <span class="required">*</span><input [(ngModel)]="boleto.numeroConvenio" name="numeroConvenio" required /></label>
+          <label class="field">Descrição convênio <span class="required">*</span><input [(ngModel)]="boleto.descricaoConvenio" name="descricaoConvenio" required /></label>
+          <label class="field">Carteira <span class="required">*</span><input [(ngModel)]="boleto.carteira" name="carteira" required /></label>
+          <label class="field">Variação carteira<input [(ngModel)]="boleto.variacaoCarteira" name="variacaoCarteira" /></label>
+          <label class="field">Espécie<input value="R$" name="especie" disabled /></label>
+          <label class="field">Padrão CNAB <span class="required">*</span><input [(ngModel)]="boleto.padraoCnab" name="padraoCnab" required /></label>
+          <label class="field">Reiniciar número da remessa<input [(ngModel)]="boleto.reiniciarNumeroRemessa" name="reiniciarRemessa" /></label>
+          <label class="field">Número atual da remessa <span class="required">*</span><input [(ngModel)]="boleto.numeroAtualRemessa" name="numeroAtualRemessa" required /></label>
+          <label class="field">Número controlado pelo banco <span class="required">*</span><input [(ngModel)]="boleto.numeroControladoBanco" name="numeroControladoBanco" required /></label>
+          <label class="field">Numeração atual do boleto <span class="required">*</span><input [(ngModel)]="boleto.numeracaoAtualBoleto" name="numeracaoAtualBoleto" required /></label>
+          <label class="field">Convênio consulta ws<input value="Sim" name="convenioConsultaWs" disabled /></label>
+          <label class="field">Documento espécies<input [(ngModel)]="boleto.documentoEspecies" name="documentoEspecies" /></label>
+          <label class="field">Título Aceite<input [(ngModel)]="boleto.tituloAceite" name="tituloAceite" /></label>
+          <label class="field">Registro Instantâneo <span class="required">*</span><select [(ngModel)]="boleto.registroInstantaneo" name="registroInstantaneo" required><option value="">Selecione</option><option value="SIM">Sim</option><option value="NAO">Não</option></select></label>
+        </div>
+        <div class="boleto-subsection"><h2>Taxa para emissão de boletos</h2><p>Caso a sua instituição bancária cobre alguma taxa pela emissão de boletos, informe o valor abaixo. Assim, quando o boleto for liquidado, o sistema gerará automaticamente um lançamento bancário correspondente ao valor informado da taxa.</p><label class="check-field"><input type="checkbox" [(ngModel)]="boleto.taxaBancariaAtiva" name="taxaBancariaAtiva" /> Taxa bancária</label><label *ngIf="boleto.taxaBancariaAtiva" class="field fee-field">Valor da taxa<input type="number" min="0" step="0.01" [(ngModel)]="boleto.taxaBancaria" name="taxaBancaria" /></label></div>
+        <div class="boleto-subsection"><h2>Data de pagamento dos lançamentos</h2><label class="field payment-date">Data de pagamento determinada por:<select [(ngModel)]="boleto.dataPagamentoLancamentos" name="dataPagamentoLancamentos"><option value="PAGADOR">Pagador pagar o boleto</option><option value="LIQUIDACAO">Liquidação do boleto</option></select></label></div></ng-container>
+        <ng-container *ngIf="abaBoleto === 'DESCONTOS'"><h2>Dados de desconto</h2><div class="discount-block"><h3>1º Desconto</h3><div class="discount-grid"><label class="field">Código desconto<input [(ngModel)]="boleto.codigoDesconto1" name="codigoDesconto1" /></label><label class="field">Dias desconto antes do venc.<input type="number" min="0" [(ngModel)]="boleto.diasDesconto1" name="diasDesconto1" /></label><label class="field">Valor desconto taxa<input type="number" min="0" step="0.0001" [(ngModel)]="boleto.percentualTaxaDesconto1" name="percentualDesconto1" /></label><label class="field">Valor desconto<input type="number" min="0" step="0.01" [(ngModel)]="boleto.valorDesconto1" name="valorDesconto1" /></label></div></div><div class="discount-block"><h3>2º Desconto</h3><div class="discount-grid"><label class="field">Código desconto<input [(ngModel)]="boleto.codigoDesconto2" name="codigoDesconto2" /></label><label class="field">Dias desconto antes do venc.<input type="number" min="0" [(ngModel)]="boleto.diasDesconto2" name="diasDesconto2" /></label><label class="field">Valor desconto taxa<input type="number" min="0" step="0.0001" [(ngModel)]="boleto.percentualTaxaDesconto2" name="percentualDesconto2" /></label></div></div></ng-container>
+        <ng-container *ngIf="abaBoleto === 'JUROS'"><h2>Dados de juros</h2><div class="discount-grid interest-grid"><label class="field">Código juros<input [(ngModel)]="boleto.codigoJuros" name="codigoJuros" /></label><label class="field">Dias de juros após o venc.<input type="number" min="0" [(ngModel)]="boleto.diasJuros" name="diasJuros" /></label><label class="field">Valor juros<input type="number" min="0" step="0.01" [(ngModel)]="boleto.valorJuros" name="valorJuros" /></label></div></ng-container>
+        <ng-container *ngIf="abaBoleto === 'MULTA'"><h2>Dados de multa</h2><div class="discount-grid interest-grid"><label class="field">Código multa<input [(ngModel)]="boleto.codigoMulta" name="codigoMulta" /></label><label class="field">Dias de multa após o venc.<input type="number" min="0" [(ngModel)]="boleto.diasMulta" name="diasMulta" /></label><label class="field">Valor multa taxa<input type="number" min="0" step="0.0001" [(ngModel)]="boleto.percentualTaxaMulta" name="percentualTaxaMulta" /></label></div></ng-container>
+        <ng-container *ngIf="abaBoleto === 'PROTESTO'"><h2>Dados de protesto</h2><div class="boleto-grid"><label class="field">Código protesto<input [(ngModel)]="boleto.codigoProtesto" name="codigoProtesto" /></label><label class="field">Cód. Baixa/Devolução<input [(ngModel)]="boleto.codigoBaixaDevolucao" name="codigoBaixaDevolucao" /></label><label class="field">Prazo protesto<input type="number" min="0" [(ngModel)]="boleto.prazoProtesto" name="prazoProtesto" /></label><label class="field">Dias para baixa automática<input type="number" min="0" [(ngModel)]="boleto.diasBaixaAutomatica" name="diasBaixaAutomatica" /></label></div></ng-container>
+        <ng-container *ngIf="abaBoleto === 'MENSAGENS'"><h2>Dados das mensagens</h2><div class="message-list"><label class="field" *ngFor="let mensagem of boleto.mensagens; let i = index">Mensagem {{ i + 1 }}<div class="message-input"><textarea [(ngModel)]="boleto.mensagens[i]" [name]="'mensagem' + i" rows="2" maxlength="500"></textarea><button type="button" aria-label="Remover mensagem" (click)="removerMensagem(i)">♜</button></div></label></div><button type="button" class="primary-button green-button" (click)="adicionarMensagem()">＋ Adicionar mensagem</button></ng-container>
+        <footer class="tab-form-footer"><button type="button" class="secondary-button" (click)="voltarLista()">Cancelar</button><button type="submit" class="primary-button" [disabled]="salvandoBoleto">{{ salvandoBoleto ? 'Salvando…' : 'Salvar' }}</button></footer>
+      </form>
+    </ng-container>
+    <ng-template #guidedBoleto><div class="wizard-summary"><div><strong>{{ etapaBoleto === 1 ? 'Convênio e carteira' : etapaBoleto === 2 ? 'Descontos' : etapaBoleto === 3 ? 'Juros e multa' : etapaBoleto === 4 ? 'Protesto' : 'Mensagens' }}</strong><p>Dados de configuração de cobrança bancária.</p></div><span>Etapa {{ etapaBoleto }} de 5</span><button type="button" (click)="verTodasAbasBoleto()">Ver todas as abas</button><div class="progress"><span [style.width.%]="etapaBoleto * 20"></span></div></div><form class="detail-card boleto-form" (ngSubmit)="avancarBoleto()"><div *ngIf="etapaBoleto === 1" class="boleto-grid">
+      <label class="field">Nº convênio <span class="required">*</span><input [(ngModel)]="boleto.numeroConvenio" name="guiaNumeroConvenio" required /></label><label class="field">Descrição convênio <span class="required">*</span><input [(ngModel)]="boleto.descricaoConvenio" name="guiaDescricaoConvenio" required /></label><label class="field">Carteira <span class="required">*</span><input [(ngModel)]="boleto.carteira" name="guiaCarteira" required /></label><label class="field">Variação carteira<input [(ngModel)]="boleto.variacaoCarteira" name="guiaVariacaoCarteira" /></label><label class="field">Espécie<input value="R$" name="guiaEspecie" disabled /></label><label class="field">Padrão CNAB <span class="required">*</span><input [(ngModel)]="boleto.padraoCnab" name="guiaPadraoCnab" required /></label><label class="field">Reiniciar número da remessa<input [(ngModel)]="boleto.reiniciarNumeroRemessa" name="guiaReiniciarRemessa" /></label><label class="field">Número atual da remessa <span class="required">*</span><input [(ngModel)]="boleto.numeroAtualRemessa" name="guiaNumeroRemessa" required /></label><label class="field">Número controlado pelo banco <span class="required">*</span><input [(ngModel)]="boleto.numeroControladoBanco" name="guiaNumeroControlado" required /></label><label class="field">Numeração atual do boleto <span class="required">*</span><input [(ngModel)]="boleto.numeracaoAtualBoleto" name="guiaNumeracaoBoleto" required /></label><label class="field">Convênio consulta ws<input value="Sim" name="guiaConsultaWs" disabled /></label><label class="field">Documento espécies<input [(ngModel)]="boleto.documentoEspecies" name="guiaDocumentoEspecies" /></label><label class="field">Título Aceite<input [(ngModel)]="boleto.tituloAceite" name="guiaTituloAceite" /></label>
     </div>
-  </div>
-</div>
+      <div *ngIf="etapaBoleto === 2" class="discount-block"><h3>1º Desconto</h3><div class="discount-grid"><label class="field">Código desconto<input [(ngModel)]="boleto.codigoDesconto1" name="guiaCodigoDesconto1" /></label><label class="field">Dias desconto antes do venc.<input type="number" [(ngModel)]="boleto.diasDesconto1" name="guiaDiasDesconto1" /></label><label class="field">Valor desconto taxa<input type="number" step="0.0001" [(ngModel)]="boleto.percentualTaxaDesconto1" name="guiaTaxaDesconto1" /></label><label class="field">Valor desconto<input type="number" step="0.01" [(ngModel)]="boleto.valorDesconto1" name="guiaValorDesconto1" /></label></div><h3>2º Desconto</h3><div class="discount-grid"><label class="field">Código desconto<input [(ngModel)]="boleto.codigoDesconto2" name="guiaCodigoDesconto2" /></label><label class="field">Dias desconto antes do venc.<input type="number" [(ngModel)]="boleto.diasDesconto2" name="guiaDiasDesconto2" /></label><label class="field">Valor desconto taxa<input type="number" step="0.0001" [(ngModel)]="boleto.percentualTaxaDesconto2" name="guiaTaxaDesconto2" /></label></div></div>
+      <div *ngIf="etapaBoleto === 3" class="discount-grid"><label class="field">Código juros<input [(ngModel)]="boleto.codigoJuros" name="guiaCodigoJuros" /></label><label class="field">Dias de juros após o venc.<input type="number" [(ngModel)]="boleto.diasJuros" name="guiaDiasJuros" /></label><label class="field">Valor juros<input type="number" step="0.01" [(ngModel)]="boleto.valorJuros" name="guiaValorJuros" /></label><label class="field">Código multa<input [(ngModel)]="boleto.codigoMulta" name="guiaCodigoMulta" /></label><label class="field">Dias de multa após o venc.<input type="number" [(ngModel)]="boleto.diasMulta" name="guiaDiasMulta" /></label><label class="field">Valor multa taxa<input type="number" step="0.0001" [(ngModel)]="boleto.percentualTaxaMulta" name="guiaTaxaMulta" /></label></div>
+      <div *ngIf="etapaBoleto === 4" class="boleto-grid"><label class="field">Código protesto<input [(ngModel)]="boleto.codigoProtesto" name="guiaCodigoProtesto" /></label><label class="field">Cód. Baixa/Devolução<input [(ngModel)]="boleto.codigoBaixaDevolucao" name="guiaCodigoBaixa" /></label><label class="field">Prazo protesto<input type="number" [(ngModel)]="boleto.prazoProtesto" name="guiaPrazoProtesto" /></label><label class="field">Dias para baixa automática<input type="number" [(ngModel)]="boleto.diasBaixaAutomatica" name="guiaDiasBaixa" /></label></div>
+      <div *ngIf="etapaBoleto === 5" class="message-list"><label class="field" *ngFor="let mensagem of boleto.mensagens; let i = index">Mensagem {{ i + 1 }}<div class="message-input"><textarea [(ngModel)]="boleto.mensagens[i]" [name]="'guiaMensagem' + i" rows="2" maxlength="500"></textarea><button type="button" aria-label="Remover mensagem" (click)="removerMensagem(i)">♜</button></div></label><button type="button" class="primary-button green-button" (click)="adicionarMensagem()">＋ Adicionar mensagem</button></div>
+      <footer class="detail-footer"><button type="button" class="secondary-button" (click)="voltarBoleto()" [disabled]="etapaBoleto === 1">← Voltar</button><button class="primary-button green-button" type="submit">{{ etapaBoleto === 5 ? 'Salvar' : 'Continuar →' }}</button></footer></form></ng-template>
+  </section>
+</main>
+
+<ng-template #drawerTemplate>
+  <section class="drawer" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" [attr.aria-label]="drawer === 'CADASTRO' ? 'Conta bancária' : 'Filtrar contas bancárias'">
+    <header class="drawer-header">
+      <div><h2>{{ drawer === 'FILTRO' ? 'Filtrar contas bancárias' : drawer === 'CONTATO' ? (contatoEmEdicao ? 'Editar contato' : 'Novo contato') : (modo === 'CRIAR' ? 'Nova conta bancária' : 'Editar conta bancária') }}</h2><p>{{ drawer === 'FILTRO' ? 'Refine os resultados da lista.' : drawer === 'CONTATO' ? 'Informe os dados do contato.' : 'Informe os dados da conta bancária.' }}</p></div>
+      <button type="button" class="close-button" aria-label="Fechar painel" (click)="closeDrawer()">×</button>
+    </header>
+
+    <form *ngIf="drawer === 'CADASTRO'" class="drawer-body" (ngSubmit)="salvar()">
+      <div class="form-section">
+        <h3>Dados bancários</h3>
+        <div class="form-grid">
+          <label class="field field-wide">Banco <span class="required">*</span>
+            <select [(ngModel)]="bancoSelecionado" name="bancoCodigo" (ngModelChange)="onBancoChange($event)" required>
+              <option value="">Selecione</option>
+              <option *ngFor="let banco of bancos" [value]="banco.codigo">{{ banco.nome }}</option>
+              <option value="__novo__">Outro banco…</option>
+            </select>
+          </label>
+          <label class="field">Código banco <span class="required">*</span><input *ngIf="bancoManual" [(ngModel)]="form.bancoCodigo" name="bancoCodigoManual" maxlength="5" required /><input *ngIf="!bancoManual" [ngModel]="form.bancoCodigo" name="bancoCodigoExibicao" readonly /></label>
+          <label *ngIf="bancoManual" class="field field-wide">Nome do banco <span class="required">*</span><input [(ngModel)]="form.bancoNome" name="bancoNomeManual" maxlength="100" required /></label>
+          <label class="field">Código beneficiário <span class="required">*</span><input [(ngModel)]="form.codigoBeneficiario" name="codigoBeneficiario" maxlength="30" required /></label>
+          <label class="field field-wide">Cedente <span class="required">*</span>
+            <select [(ngModel)]="form.cedenteId" name="cedenteId" (ngModelChange)="onCedenteChange()" required>
+              <option [ngValue]="null">Selecione</option>
+              <option *ngFor="let empresa of empresas" [ngValue]="empresa.id">{{ legendaEmpresa(empresa) }}</option>
+            </select>
+          </label>
+          <label class="field">Agência <span class="required">*</span><input [(ngModel)]="form.agencia" name="agencia" maxlength="10" required /></label>
+          <label class="field">Conta <span class="required">*</span><input [(ngModel)]="form.conta" name="conta" maxlength="20" required /></label>
+          <label class="field">Conta DV <span class="required">*</span><input [(ngModel)]="form.digitoConta" name="digitoConta" maxlength="2" required /></label>
+          <label class="field">Operação<input [(ngModel)]="form.operacao" name="operacao" maxlength="20" /></label>
+          <label class="field field-wide">Descrição<input [(ngModel)]="form.descricao" name="descricao" maxlength="255" /></label>
+        </div>
+      </div>
+      <div class="form-section">
+        <h3>Endereço</h3>
+        <div class="form-grid">
+          <label class="field">CEP<input [(ngModel)]="form.cep" name="cep" maxlength="9" autocomplete="postal-code" /></label>
+          <label class="field field-wide">Logradouro<input [(ngModel)]="form.logradouro" name="logradouro" maxlength="255" autocomplete="street-address" /></label>
+          <label class="field">Número<input [(ngModel)]="form.numero" name="numero" maxlength="20" /></label>
+          <label class="field">Bairro<input [(ngModel)]="form.bairro" name="bairro" maxlength="100" /></label>
+          <label class="field">Estado<select [(ngModel)]="form.estado" name="estado" (ngModelChange)="onEstadoChange()"><option value="">Selecionar estado</option><option *ngFor="let estado of estados" [value]="estado[0]">{{ estado[1] }}</option></select></label>
+          <label class="field">Cidade<select [(ngModel)]="form.cidade" name="cidade" [disabled]="carregandoCidades"><option value="">{{ carregandoCidades ? 'Carregando cidades…' : 'Selecionar cidade' }}</option><option *ngFor="let cidade of cidades" [value]="cidade">{{ cidade }}</option></select></label>
+          <label class="field field-wide">Complemento<textarea [(ngModel)]="form.complemento" name="complemento" rows="2" maxlength="255"></textarea></label>
+        </div>
+      </div>
+      <p class="form-error" role="alert" *ngIf="erro">{{ erro }}</p>
+      <footer class="drawer-footer"><button class="secondary-button" type="button" (click)="closeDrawer()">Cancelar</button><button class="primary-button" type="submit" [disabled]="salvando">{{ salvando ? 'Salvando…' : 'Salvar' }}</button></footer>
+    </form>
+
+    <form *ngIf="drawer === 'CONTATO'" class="drawer-body" (ngSubmit)="salvarContato()">
+      <div class="form-section"><h3>Dados do contato</h3><div class="form-grid">
+        <label class="field field-wide">Nome <span class="required">*</span><input [(ngModel)]="formContato.nome" name="contatoNome" maxlength="160" required /></label>
+        <label class="field field-wide">Email<input [(ngModel)]="formContato.email" name="contatoEmail" type="email" maxlength="160" /></label>
+        <label class="field field-wide">Telefone<input [(ngModel)]="formContato.telefone" name="contatoTelefone" type="tel" maxlength="30" /></label>
+      </div></div>
+      <footer class="drawer-footer"><button class="secondary-button" type="button" (click)="closeDrawer()">Cancelar</button><button class="primary-button" type="submit">Salvar</button></footer>
+    </form>
+
+    <form *ngIf="drawer === 'FILTRO'" class="drawer-body" (ngSubmit)="aplicarFiltros()">
+      <div class="form-section"><h3>Filtros</h3><div class="form-grid">
+        <label class="field field-wide">Descrição<input [(ngModel)]="filtros.descricao" name="filtroDescricao" /></label>
+        <label class="field field-wide">Banco<select [(ngModel)]="filtros.bancoCodigo" name="filtroBanco"><option value="">Todos</option><option *ngFor="let banco of bancos" [value]="banco.codigo">{{ banco.nome }}</option></select></label>
+        <label class="field">Agência<input [(ngModel)]="filtros.agencia" name="filtroAgencia" /></label>
+        <label class="field">Conta<input [(ngModel)]="filtros.conta" name="filtroConta" /></label>
+        <label class="field field-wide">Situação<select [(ngModel)]="filtros.situacao" name="filtroSituacao"><option value="">Todas</option><option value="ATIVA">Ativa</option><option value="INATIVA">Inativa</option></select></label>
+      </div></div>
+      <footer class="drawer-footer"><button class="secondary-button" type="button" (click)="limparFiltros()">Resetar</button><button class="primary-button" type="submit">Filtrar</button></footer>
+    </form>
+  </section>
+</ng-template>

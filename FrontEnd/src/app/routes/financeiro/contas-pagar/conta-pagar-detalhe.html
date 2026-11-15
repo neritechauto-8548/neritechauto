@@ -1,0 +1,77 @@
+<p-toast position="top-right" />
+<app-confirmation-dialog />
+<main class="min-h-screen bg-slate-50 px-10 pb-10 pt-5 max-[767px]:px-3 max-[767px]:pt-4">
+  <nav class="mb-5 flex items-center gap-2 text-xs text-slate-500"><a routerLink="/" class="hover:text-blue-800">Sistema Ultracar</a><span>›</span><span>Financeiro</span><span>›</span><a routerLink="/financeiro/pagar" class="hover:text-blue-800">Contas a pagar</a><span>›</span><span>Detalhes</span></nav>
+  @if (carregando) { <div class="rounded-lg border bg-white p-12 text-center text-slate-500">Carregando conta...</div> }
+  @else if (erro) { <div role="alert" class="rounded-lg border border-red-200 bg-white p-6 text-red-700">{{ erro }}</div> }
+  @else if (conta) {
+    <header class="mb-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <a routerLink="/financeiro/pagar" aria-label="Voltar para contas a pagar" class="rounded-md border bg-white px-3 py-2 text-slate-700">‹</a>
+        <strong class="text-xl">{{ parcelaLabel() }}</strong>
+        <span class="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm text-blue-800">{{ status() }}</span>
+        <p-select [options]="etiquetas" optionLabel="descricao" optionValue="id" [ngModel]="conta.etiquetaId ?? null" (ngModelChange)="salvarEtiqueta($event)" placeholder="Selecionar etiqueta" styleClass="min-w-36" appendTo="body" />
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button pButton type="button" label="Liquidar" icon="pi pi-check" (click)="liquidar()" [disabled]="conta.status==='PAGO'||conta.status==='CANCELADO'" class="p-button-emerald"></button>
+        <details class="relative">
+          <summary class="cursor-pointer list-none rounded-md border bg-white px-4 py-2 text-sm">⋮</summary>
+          <div class="absolute right-0 top-full z-20 mt-1 grid min-w-52 rounded-lg border bg-white p-2 shadow-xl">
+            @if (conta.grupoId) { <a [routerLink]="['/financeiro/pagar', parcelas[0]?.id]" class="rounded px-3 py-2 text-sm hover:bg-slate-100">Contas agrupadas</a> }
+            <span class="rounded px-3 py-2 text-sm text-slate-400">Parcelamento</span>
+            <span class="rounded px-3 py-2 text-sm text-slate-400">Renegociação</span>
+            <button type="button" (click)="comprovante()" class="rounded px-3 py-2 text-left text-sm hover:bg-slate-100">Comprovante (PDF)</button>
+            <button type="button" (click)="baixarCsv()" class="rounded px-3 py-2 text-left text-sm hover:bg-slate-100">Comprovante (CSV)</button>
+            <button type="button" (click)="remover()" class="rounded px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">Remover</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <section class="mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="mb-3 flex items-center justify-between"><h2 class="font-semibold">Dados da conta</h2><span class="text-sm text-blue-800">{{ nomeFavorecido() }}</span></div>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <label class="block text-xs font-semibold text-slate-600">{{ conta.tipoFavorecido==='FUNCIONARIO' ? 'Funcionário' : 'Fornecedor' }} <span class="mt-1 block rounded-md border bg-slate-50 px-3 py-3 text-sm font-normal text-slate-800">{{ nomeFavorecido() }}</span></label>
+        <label class="block text-xs font-semibold text-slate-600">Empresa <span class="mt-1 block rounded-md border bg-slate-50 px-3 py-3 text-sm font-normal text-slate-800">Empresa ativa</span></label>
+        <label class="block text-xs font-semibold text-slate-600">Plano de contas <span class="mt-1 block rounded-md border bg-slate-50 px-3 py-3 text-sm font-normal text-slate-800">{{ conta.planoContasNome || '—' }}</span></label>
+        <label class="block text-xs font-semibold text-slate-600">Centro de custo <span class="mt-1 block rounded-md border bg-slate-50 px-3 py-3 text-sm font-normal text-slate-800">{{ conta.centroCustoNome || '—' }}</span></label>
+      </div>
+    </section>
+
+    <nav class="mb-4 flex gap-2 rounded-lg border border-slate-200 bg-white p-1" aria-label="Dados da parcela">
+      <button type="button" (click)="aba='GERAL'" [class.bg-blue-100]="aba==='GERAL'" class="rounded-md px-4 py-2 text-sm">▤ Geral</button>
+      <button type="button" (click)="aba='OBSERVACOES'" [class.bg-blue-100]="aba==='OBSERVACOES'" class="rounded-md px-4 py-2 text-sm">▧ Observações</button>
+    </nav>
+
+    @if (aba==='GERAL') {
+      <section class="mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <h2 class="mb-4 font-semibold">Dados da parcela</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <label class="block text-xs font-semibold text-slate-600">Descrição <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ conta.descricao }}</span></label>
+          <label class="block text-xs font-semibold text-slate-600">Nº documento <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ conta.numeroDocumento || '—' }}</span></label>
+          <label class="block text-xs font-semibold text-slate-600">Conta bancária <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ conta.contaBancariaNome || '—' }}</span></label>
+          <label class="block text-xs font-semibold text-slate-600">Tipo de documento <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ nomeTipoDocumento() }}</span></label>
+        </div>
+      </section>
+      <section class="mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <h2 class="mb-4 font-semibold">Datas da parcela</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <label class="block text-xs font-semibold text-slate-600">Data de emissão <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ data(conta.dataEmissao) }}</span></label>
+          <label class="block text-xs font-semibold text-slate-600">Data de vencimento <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ data(conta.dataVencimento) }}</span></label>
+          <label class="block text-xs font-semibold text-slate-600">Data de pagamento <span class="mt-1 block rounded-md border bg-slate-50 px-3 py-3 text-sm font-normal text-slate-500">{{ data(conta.dataPagamento) }}</span></label>
+        </div>
+      </section>
+      <section class="mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <h2 class="mb-4 font-semibold">Valores da parcela</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2"><label class="block text-xs font-semibold text-slate-600">Valor <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ moeda(conta.valorOriginal) }}</span></label><label class="block text-xs font-semibold text-slate-600">Acrés./Desc. <span class="mt-1 block rounded-md border px-3 py-3 text-sm font-normal text-slate-800">{{ moeda(conta.valorAcrescimoDesconto) }}</span></label></div>
+      </section>
+      @if (parcelas.length > 1) {
+        <section class="mb-4 overflow-hidden rounded-lg border border-slate-200 bg-white"><h2 class="border-b px-4 py-3 font-semibold">Parcelas do agrupamento</h2><table class="w-full text-sm"><thead class="bg-slate-50 text-left text-slate-500"><tr><th class="px-4 py-3">Parcela</th><th class="px-4 py-3">Data de venc.</th><th class="px-4 py-3">Situação</th><th class="px-4 py-3 text-right">Valor bruto</th></tr></thead><tbody><tr *ngFor="let parcela of parcelas" class="border-t"><td class="px-4 py-3">{{ parcela.numeroTitulo || parcela.id }}</td><td class="px-4 py-3">{{ data(parcela.dataVencimento) }}</td><td class="px-4 py-3">{{ getStatusLabel(parcela.status, parcela.dataVencimento) }}</td><td class="px-4 py-3 text-right">{{ moeda(parcela.valorOriginal) }}</td></tr></tbody></table></section>
+      }
+    } @else {
+      <section class="min-h-40 rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="mb-4 font-semibold">Observações</h2><p class="whitespace-pre-wrap text-sm text-slate-700">{{ conta.observacoes || 'Nenhuma observação registrada.' }}</p></section>
+    }
+
+    <div class="pb-4 text-right text-sm text-slate-500">$ &nbsp; Valor líquido <strong class="ml-2 text-lg text-red-500">{{ moeda(liquido()) }}</strong></div>
+  }
+</main>

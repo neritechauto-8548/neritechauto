@@ -7,6 +7,8 @@ public record ChecklistResponse(
         Long empresaId,
         String dsChecklist,
         String urlImagem,
+        String tipoVeiculo,
+        boolean exibirValoresCompartilhamento,
         LocalDateTime dataCadastro,
         LocalDateTime dataAtualizacao
 ) {}

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="recibo_movimento_em_branco" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="5ab1a6d8-bb13-4c56-8100-000000000003">
+    <parameter name="EMPRESA_NOME" class="java.lang.String"/><parameter name="EMPRESA_DOCUMENTO" class="java.lang.String"/><parameter name="EMITIDO_EM" class="java.lang.String"/><parameter name="NUMERO_RECIBO" class="java.lang.String"/><parameter name="DATA_PAGAMENTO" class="java.lang.String"/><parameter name="PAGADOR" class="java.lang.String"/><parameter name="DOCUMENTO_PAGADOR" class="java.lang.String"/><parameter name="RECEBEDOR" class="java.lang.String"/><parameter name="DOCUMENTO_RECEBEDOR" class="java.lang.String"/><parameter name="VALOR_BRUTO" class="java.lang.String"/><parameter name="AJUSTE_LABEL" class="java.lang.String"/><parameter name="AJUSTE_VALOR" class="java.lang.String"/><parameter name="TOTAL_RECEBIDO" class="java.lang.String"/><parameter name="REFERENTE" class="java.lang.String"/><parameter name="IDENTIFICADO_POR" class="java.lang.String"/><parameter name="PLANO_CONTAS" class="java.lang.String"/><parameter name="NATUREZA" class="java.lang.String"/><parameter name="TIPO_DOCUMENTO" class="java.lang.String"/><parameter name="CONTA" class="java.lang.String"/><parameter name="ASSINATURA" class="java.lang.String"/>
+    <field name="VIA" class="java.lang.String"/>
+    <detail><band height="390" splitType="Prevent">
+        <textField><reportElement x="0" y="0" width="555" height="24"/><textElement><font fontName="DejaVu Sans" size="16" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{EMPRESA_NOME}]]></textFieldExpression></textField>
+        <textField><reportElement x="0" y="25" width="355" height="16"/><textElement><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA["CNPJ " + $P{EMPRESA_DOCUMENTO}]]></textFieldExpression></textField>
+        <textField><reportElement x="355" y="0" width="200" height="20"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="13" isBold="true"/></textElement><textFieldExpression><![CDATA["Recibo em branco" ]]></textFieldExpression></textField>
+        <textField><reportElement x="355" y="22" width="200" height="17"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA["Emitido em " + $P{EMITIDO_EM}]]></textFieldExpression></textField>
+        <line><reportElement x="0" y="48" width="555" height="1" forecolor="#0F172A"/></line>
+        <textField><reportElement x="10" y="57" width="140" height="18" forecolor="#64748B" backcolor="#F1F5F9" mode="Opaque"/><textElement verticalAlignment="Middle"><font fontName="DejaVu Sans" size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{VIA}]]></textFieldExpression></textField>
+        <rectangle><reportElement x="10" y="82" width="535" height="238" forecolor="#CBD5E1"/></rectangle>
+        <line><reportElement x="22" y="118" width="270" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="22" y="120" width="270" height="18"/><textFieldExpression><![CDATA[$P{PAGADOR}]]></textFieldExpression></textField>
+        <staticText><reportElement x="22" y="138" width="270" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[PAGO POR]]></text></staticText>
+        <line><reportElement x="312" y="118" width="120" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="312" y="120" width="120" height="18"/><textFieldExpression><![CDATA[$P{DOCUMENTO_PAGADOR}]]></textFieldExpression></textField>
+        <staticText><reportElement x="312" y="138" width="120" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[CPF/CNPJ]]></text></staticText>
+        <line><reportElement x="445" y="118" width="88" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="445" y="120" width="88" height="18"/><textFieldExpression><![CDATA[$P{NUMERO_RECIBO}]]></textFieldExpression></textField>
+        <staticText><reportElement x="445" y="138" width="88" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[Nº DO RECIBO]]></text></staticText>
+        <line><reportElement x="22" y="160" width="270" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="22" y="162" width="270" height="18"/><textFieldExpression><![CDATA[$P{RECEBEDOR}]]></textFieldExpression></textField>
+        <staticText><reportElement x="22" y="180" width="270" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[RECEBIDO POR]]></text></staticText>
+        <line><reportElement x="312" y="160" width="120" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="312" y="162" width="120" height="18"/><textFieldExpression><![CDATA[$P{DOCUMENTO_RECEBEDOR}]]></textFieldExpression></textField>
+        <staticText><reportElement x="312" y="180" width="120" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[CPF/CNPJ]]></text></staticText>
+        <line><reportElement x="445" y="160" width="88" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="445" y="162" width="88" height="18"/><textFieldExpression><![CDATA[$P{DATA_PAGAMENTO}]]></textFieldExpression></textField>
+        <staticText><reportElement x="445" y="180" width="88" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[PAGO EM]]></text></staticText>
+        <line><reportElement x="22" y="202" width="160" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="22" y="204" width="160" height="18"/><textFieldExpression><![CDATA[$P{VALOR_BRUTO}]]></textFieldExpression></textField>
+        <staticText><reportElement x="22" y="222" width="160" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[VALOR BRUTO DE]]></text></staticText>
+        <line><reportElement x="195" y="202" width="160" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="195" y="204" width="160" height="18"/><textFieldExpression><![CDATA[$P{AJUSTE_VALOR}]]></textFieldExpression></textField>
+        <textField><reportElement x="195" y="222" width="160" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><textFieldExpression><![CDATA[$P{AJUSTE_LABEL}]]></textFieldExpression></textField>
+        <line><reportElement x="368" y="202" width="165" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="368" y="204" width="165" height="18"/><textFieldExpression><![CDATA[$P{TOTAL_RECEBIDO}]]></textFieldExpression></textField>
+        <staticText><reportElement x="368" y="222" width="165" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[TOTAL RECEBIDO]]></text></staticText>
+        <line><reportElement x="22" y="244" width="330" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="22" y="246" width="330" height="18"/><textFieldExpression><![CDATA[$P{REFERENTE}]]></textFieldExpression></textField>
+        <staticText><reportElement x="22" y="264" width="330" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[REFERENTE A(AO)]]></text></staticText>
+        <line><reportElement x="368" y="244" width="165" height="1" forecolor="#94A3B8"/></line>
+        <textField><reportElement x="368" y="246" width="165" height="18"/><textFieldExpression><![CDATA[$P{IDENTIFICADO_POR}]]></textFieldExpression></textField>
+        <staticText><reportElement x="368" y="264" width="165" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[IDENTIFICADO POR]]></text></staticText>
+        <line><reportElement x="22" y="292" width="330" height="1" forecolor="#94A3B8"/></line>
+        <staticText><reportElement x="22" y="294" width="330" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[ASSINATURA DE QUEM RECEBEU]]></text></staticText>
+        <line><reportElement x="368" y="292" width="165" height="1" forecolor="#94A3B8"/></line>
+        <staticText><reportElement x="368" y="294" width="165" height="13"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><text><![CDATA[DATA]]></text></staticText>
+        <line><reportElement x="10" y="344" width="535" height="1" forecolor="#CBD5E1"/></line>
+        <textField><reportElement x="12" y="350" width="125" height="16"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><textFieldExpression><![CDATA[$P{PLANO_CONTAS}]]></textFieldExpression></textField>
+        <textField><reportElement x="148" y="350" width="100" height="16"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><textFieldExpression><![CDATA[$P{NATUREZA}]]></textFieldExpression></textField>
+        <textField><reportElement x="259" y="350" width="130" height="16"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><textFieldExpression><![CDATA[$P{TIPO_DOCUMENTO}]]></textFieldExpression></textField>
+        <textField><reportElement x="401" y="350" width="135" height="16"/><textElement><font fontName="DejaVu Sans" size="7"/></textElement><textFieldExpression><![CDATA[$P{CONTA}]]></textFieldExpression></textField>
+        <line><reportElement x="0" y="382" width="555" height="1" forecolor="#CBD5E1"/></line>
+    </band></detail>
+</jasperReport>

@@ -16,5 +16,8 @@ public interface MovimentacaoEstoqueRepository extends JpaRepository<Movimentaca
 
     Page<MovimentacaoEstoque> findByEmpresaIdAndTipoMovimentacao(Long empresaId, TipoMovimentacao tipo,
             Pageable pageable);
+
+    java.util.List<MovimentacaoEstoque> findByEmpresaIdAndDocumentoTipoAndDocumentoIdAndTipoMovimentacao(
+            Long empresaId, String documentoTipo, Long documentoId, TipoMovimentacao tipoMovimentacao);
 }
 

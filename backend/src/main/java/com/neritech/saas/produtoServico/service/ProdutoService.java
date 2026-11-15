@@ -80,6 +80,7 @@ public class ProdutoService {
         entity.setCategoria(categoria);
         entity.setUnidadeMedida(unidadeMedida);
         entity.setAtivo(true);
+        entity.setTipoProduto("INSUMO".equalsIgnoreCase(request.tipoProduto()) ? "INSUMO" : "PECA");
 
         Produto saved = repository.save(entity);
 
@@ -109,17 +110,35 @@ public class ProdutoService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ProdutoResponse> findAll(Long empresaId, Pageable pageable) {
+    public Page<ProdutoResponse> findAll(Long empresaId, String tipoProduto, Pageable pageable) {
         TenantAccess.require(empresaId);
-        return repository.findByEmpresaId(empresaId, pageable)
+        return repository.findByEmpresaIdAndTipoProduto(empresaId, tipoProduto, pageable)
                 .map(mapper::toResponse);
     }
 
     @Transactional(readOnly = true)
-    public Page<ProdutoResponse> search(Long empresaId, String query, Pageable pageable) {
+    public Page<ProdutoResponse> search(Long empresaId, String query, String tipoProduto, Pageable pageable) {
         TenantAccess.require(empresaId);
-        return repository.search(empresaId, query, pageable)
+        return repository.search(empresaId, query, tipoProduto, pageable)
                 .map(mapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProdutoResponse> filtrar(Long empresaId, String busca, String descricao, String observacoes, String codigoBarras,
+            String codigoInterno, String codigoFabricante, String codigoEmpresa, String fabricante, String grupo, String localizacao,
+            Boolean ativo, Boolean comEstoque, Boolean somenteSubstitutas, String tipoProduto, Pageable pageable) {
+        TenantAccess.require(empresaId);
+        return repository.filtrar(empresaId, limparFiltro(busca), limparFiltro(descricao), limparFiltro(observacoes),
+                limparFiltro(codigoBarras), limparFiltro(codigoInterno), limparFiltro(codigoFabricante), limparFiltro(codigoEmpresa),
+                limparFiltro(fabricante), limparFiltro(grupo), limparFiltro(localizacao), ativo,
+                Boolean.TRUE.equals(comEstoque), Boolean.TRUE.equals(somenteSubstitutas), tipoProduto, pageable).map(mapper::toResponse);
+    }
+
+    private String limparFiltro(String valor) {
+        // Evita parâmetros String nulos em expressões JPQL `:param IS NULL OR ...`.
+        // No PostgreSQL, o Hibernate pode tipar o NULL como bytea e gerar lower(bytea).
+        // A string vazia mantém o filtro opcional (LIKE '%%') sem perder o tipo VARCHAR.
+        return valor == null || valor.isBlank() ? "" : valor.trim();
     }
 
     @Transactional
@@ -241,8 +260,18 @@ public class ProdutoService {
 
     @Transactional
     public ProdutoResponse duplicar(Long id) {
+        return duplicar(id, null);
+    }
+
+    @Transactional
+    public ProdutoResponse duplicar(Long id, com.neritech.saas.produtoServico.dto.ReplicacaoProdutoRequest dadosReplicacao) {
         Produto original = repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado com ID: " + id));
+
+        if (dadosReplicacao != null && repository.existsByEmpresaIdAndCodigoBarras(original.getEmpresaId(), dadosReplicacao.codigoBarras())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "Já existe uma peça cadastrada com o código de barras informado, por favor, informe um código diferente para continuar.");
+        }
 
         Produto copia = new Produto();
         copia.setEmpresaId(original.getEmpresaId());
@@ -261,7 +290,15 @@ public class ProdutoService {
         // Código de barras deve ser nulo para evitar colisão de códigos exclusivos
         copia.setCodigoBarras(null);
         copia.setCodigoFabricante(original.getCodigoFabricante());
+        copia.setCodigoEmpresa(original.getCodigoEmpresa());
+        copia.setCodigoLocaliza(original.getCodigoLocaliza());
         copia.setNome(original.getNome() + " (Cópia)");
+        if (dadosReplicacao != null) {
+            copia.setNome(dadosReplicacao.nome().trim());
+            copia.setMarca(dadosReplicacao.marca().trim());
+            copia.setCodigoFabricante(dadosReplicacao.codigoFabricante() == null ? null : dadosReplicacao.codigoFabricante().trim());
+            copia.setCodigoBarras(dadosReplicacao.codigoBarras().trim());
+        }
         copia.setDescricao(original.getDescricao());
         copia.setDescricaoDetalhada(original.getDescricaoDetalhada());
         copia.setMarca(original.getMarca());

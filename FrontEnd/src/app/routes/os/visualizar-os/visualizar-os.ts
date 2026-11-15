@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -38,6 +38,10 @@ import { FuncionarioService } from '../../configuracoes/colaboradores/funcionari
 import { SituacaoService } from '../../configuracoes/situacao/situacao.service';
 import { LocalizacaoService } from '../../configuracoes/localizacao/localizacao.service';
 import { InputNumberModule } from 'primeng/inputnumber';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
+import { take } from 'rxjs';
 import { OrdemServicoResponse, OrdemServicoRequest, ItemOSProdutoRequest, ItemOSServicoRequest, DiagnosticoRequest, TipoOS, StatusOSResponse } from '../models/os.models';
 
 interface ViewItem {
@@ -88,10 +92,12 @@ interface ViewItem {
     MenuModule,
     FileUploadModule,
     InputNumberModule,
+    OverlayModule,
+    CdkTrapFocus,
   ],
   providers: [MessageService, ConfirmationService]
 })
-export class VisualizarOS implements OnInit {
+export class VisualizarOS implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly osService = inject(OrdemServicoService);
@@ -102,6 +108,11 @@ export class VisualizarOS implements OnInit {
   private readonly funcionarioService = inject(FuncionarioService);
   private readonly situacaoOficinaService = inject(SituacaoService);
   private readonly localizacaoPatioService = inject(LocalizacaoService);
+  private readonly overlay = inject(Overlay);
+  private readonly viewContainer = inject(ViewContainerRef);
+  @ViewChild('checkOutDialog') private checkOutDialog?: TemplateRef<unknown>;
+  private checkOutOverlay?: OverlayRef;
+  private focoAnterior?: HTMLElement;
 
   orcamentoNumero = 0;
   currentOS?: OrdemServicoResponse;
@@ -198,7 +209,7 @@ export class VisualizarOS implements OnInit {
     });
 
     // Carrega lista de funcionários
-    this.funcionarioService.list({ size: 1000 }).subscribe({
+    this.funcionarioService.list({ size: 100 }).subscribe({
       next: (resp) => {
         const list = resp?.content || [];
         if (list.length > 0) {
@@ -264,6 +275,43 @@ export class VisualizarOS implements OnInit {
         this.localizacaoOptions = [{ label: 'ALINHAMENTO', value: 'ALINHAMENTO' }];
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.checkOutOverlay?.dispose();
+  }
+
+  abrirCheckOut(): void {
+    if (this.checkOutOverlay || !this.checkOutDialog) return;
+    if (document.activeElement instanceof HTMLElement) this.focoAnterior = document.activeElement;
+    const position = this.overlay.position().global().centerHorizontally().centerVertically();
+    this.checkOutOverlay = this.overlay.create({
+      hasBackdrop: true,
+      backdropClass: 'nt-checkout-backdrop',
+      panelClass: 'nt-checkout-dialog-panel',
+      width: 'min(496px, calc(100vw - 24px))',
+      maxHeight: 'calc(100dvh - 8px)',
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+      positionStrategy: position,
+    });
+    this.checkOutOverlay.backdropClick().pipe(take(1)).subscribe(() => this.fecharCheckOut());
+    this.checkOutOverlay.keydownEvents().subscribe(event => {
+      if (event.key === 'Escape') this.fecharCheckOut();
+    });
+    this.checkOutOverlay.attach(new TemplatePortal(this.checkOutDialog, this.viewContainer));
+  }
+
+  fecharCheckOut(): void {
+    this.checkOutOverlay?.dispose();
+    this.checkOutOverlay = undefined;
+    this.focoAnterior?.focus();
+    this.focoAnterior = undefined;
+  }
+
+  selecionarCheckOut(acao: 'financeiro' | 'nota-fiscal'): void {
+    this.fecharCheckOut();
+    if (acao === 'financeiro') this.onAction('pagamento');
+    else this.onAction('emitir-nfe');
   }
 
   carregarOS(id: number) {
@@ -1209,12 +1257,15 @@ export class VisualizarOS implements OnInit {
           this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Converta o orçamento para OS antes de emitir NFe' });
           return;
         }
-        this.osService.emitirNFePdf(this.orcamentoNumero).subscribe({
-          next: (blob) => {
-            const url = window.URL.createObjectURL(blob);
-            window.open(url);
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Nota Fiscal gerada' });
-          },
+        this.osService.criarNotaFiscal(this.orcamentoNumero).subscribe({
+          next: () => this.osService.emitirNFePdf(this.orcamentoNumero).subscribe({
+            next: (blob) => {
+              const url = window.URL.createObjectURL(blob);
+              window.open(url, '_blank', 'noopener');
+              this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Nota Fiscal gerada' });
+            },
+            error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Nota criada, mas o PDF não pôde ser gerado.' })
+          }),
           error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao emitir Nota Fiscal' })
         });
         break;

@@ -74,4 +74,11 @@ describe('ADM-009 — SeguradoraService', () => {
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
   });
+
+  it('deletes an insurer through the dedicated exclusion endpoint', () => {
+    service.excluir(14).subscribe();
+    const req = http.expectOne(`${base}/14/excluir`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+  });
 });

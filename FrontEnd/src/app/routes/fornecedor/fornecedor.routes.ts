@@ -22,6 +22,8 @@ export const routes: Routes = [
   },
   {
       path: 'compras',
+      canActivate: [permissionGuard],
+      data: { title: 'Compras', requiredPermissions: ['perm_compra_visualizar_compras','perm_compra_adicionar_compras','GERAL_CONFIG_SISTEMA','ADMIN'], permissionMode: 'any' },
       loadComponent: () => import('./pedido-compra/pedido-compra').then(m => m.PedidoCompraComponent)
   },
   {

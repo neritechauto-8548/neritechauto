@@ -1,0 +1,44 @@
+<main class="rk-page">
+  <header class="rk-title">
+    <h1>Kits</h1>
+    <p>Listagem dos kits cadastrados e dos itens que compõem cada um.</p>
+  </header>
+
+  <section class="rk-card" aria-labelledby="kits-relatorio-heading">
+    <header class="rk-card-heading">
+      <span class="rk-icon" aria-hidden="true">▤</span>
+      <div>
+        <h2 id="kits-relatorio-heading">Conteúdo do relatório</h2>
+        <p>Listagem completa dos kits cadastrados e dos itens que compõem cada um</p>
+      </div>
+    </header>
+    <div class="rk-info"><span aria-hidden="true">ⓘ</span><p>Este relatório não possui filtros: ele sai sempre com todos os kits da matriz. Use Visualizar para conferir antes de baixar.</p></div>
+  </section>
+
+  @if (erro) { <p class="rk-error" role="alert">{{ erro }}</p> }
+
+  @if (consultado) {
+    <section class="rk-card rk-result" aria-label="Pré-visualização dos kits">
+      <header class="rk-result-heading"><div><h2>Pré-visualização</h2><p>{{ totalKits() }} kit(s) · {{ totalItens() }} item(ns)</p></div></header>
+      @if (linhas.length) {
+        <div class="rk-table-wrap"><table>
+          <thead><tr><th>Kit</th><th>Tipo</th><th>Código</th><th>Descrição do item</th><th>Quantidade</th><th>Acréscimo (%)</th></tr></thead>
+          <tbody>@for (linha of linhas; track $index) {
+            <tr [class.kit-start]="$index === 0 || linhas[$index - 1].kitId !== linha.kitId">
+              <td>{{ linha.kit }}</td><td>{{ linha.tipoItem || '—' }}</td><td>{{ linha.codigoItem || '—' }}</td>
+              <td>{{ linha.descricaoItem || 'Kit sem itens cadastrados' }}</td>
+              <td>{{ linha.tipoItem ? (linha.quantidade | number:'1.0-3') : '—' }}</td>
+              <td>{{ linha.tipoItem ? (linha.acrescimoItem | number:'1.2-2') : (linha.acrescimoKit | number:'1.2-2') }}</td>
+            </tr>
+          }</tbody>
+        </table></div>
+      } @else { <p class="rk-empty">Nenhum kit cadastrado para a empresa atual.</p> }
+    </section>
+  }
+
+  <footer class="rk-actions">
+    <span></span>
+    <button type="button" class="rk-preview" (click)="visualizar()" [disabled]="carregando">◉ &nbsp; {{ carregando ? 'Carregando…' : 'Visualizar' }}</button>
+    <button type="button" class="rk-pdf" (click)="baixarPdf()" [disabled]="!consultado || carregando">▧ &nbsp; Baixar PDF</button>
+  </footer>
+</main>

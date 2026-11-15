@@ -124,19 +124,31 @@ public class FornecedorService {
         return mapper.toResponse(saved);
     }
 
-    /** O DELETE legado apenas inativa: vínculos fiscais, pedidos e cotações são preservados. */
+    /** Exclui fisicamente somente quando não há lançamentos financeiros legados sem chave estrangeira. */
     @Transactional
     public void delete(Long id) {
         Fornecedor entity = findEntity(id);
-        Map<String, Object> anterior = FornecedorHistoricoService.campos(entity);
-        entity.setAtivo(false);
-        Fornecedor saved;
-        try {
-            saved = repository.saveAndFlush(entity);
-        } catch (DataIntegrityViolationException duplicate) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Documento duplicado ou vínculo em conflito", duplicate);
+        Long tenant = TenantAccess.require(entity.getEmpresaId());
+        Long referenciasFinanceiras = jdbc.queryForObject("""
+            SELECT
+              (SELECT COUNT(*) FROM fin_contas_pagar WHERE empresa_id = ? AND fornecedor_id = ?) +
+              (SELECT COUNT(*) FROM fin_fluxo_caixa WHERE empresa_id = ? AND fornecedor_id = ?)
+            """, Long.class, tenant, id, tenant, id);
+        if (referenciasFinanceiras != null && referenciasFinanceiras > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Não é possível excluir: existem lançamentos financeiros vinculados a este fornecedor");
         }
-        auditoria.registrar(saved, anterior);
+
+        auditoria.registrarExclusao(entity);
+        try {
+            // Contatos pertencem ao cadastro; os meios são removidos pela FK com ON DELETE CASCADE.
+            jdbc.update("DELETE FROM contatos_fornecedor WHERE empresa_id = ? AND fornecedor_id = ?", tenant, id);
+            repository.delete(entity);
+            repository.flush();
+        } catch (DataIntegrityViolationException vinculoExistente) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Não é possível excluir: existem compras, cotações, devoluções, itens ou outros registros vinculados", vinculoExistente);
+        }
     }
 
     @Transactional(readOnly = true)

@@ -11,24 +11,24 @@ export class ProdutoService {
   private readonly storage = inject(LocalStorageService);
   private readonly base = `${environment.baseUrl}/v1/produtos`;
 
-  private getHeaders(): HttpHeaders {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') {
-      tenantId = '1';
+  private getTenantId(): string {
+    const tenantId = this.storage.has('tenantId') ? this.storage.get('tenantId') : null;
+    if (!tenantId || typeof tenantId === 'object' || !/^\d+$/.test(String(tenantId))) {
+      throw new Error('Contexto da empresa não encontrado.');
     }
+    return String(tenantId);
+  }
+
+  private getHeaders(): HttpHeaders {
     return new HttpHeaders({
-      'X-Tenant-Id': String(tenantId),
+      'X-Tenant-Id': this.getTenantId(),
       'Accept': 'application/json',
     });
   }
 
   private getEmpresaIdParam(params?: Record<string, any>): HttpParams {
     let httpParams = new HttpParams();
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') {
-      tenantId = '1';
-    }
-    httpParams = httpParams.set('empresaId', String(tenantId));
+    httpParams = httpParams.set('empresaId', this.getTenantId());
     Object.entries(params || {}).forEach(([k, v]) => {
       if (v !== undefined && v !== null && `${v}` !== '') {
         httpParams = httpParams.set(k, String(v));
@@ -51,22 +51,14 @@ export class ProdutoService {
   }
 
   create(dto: Omit<ProdutoRequest, 'empresaId'>): Observable<ProdutoResponse> {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') {
-      tenantId = '1';
-    }
-    const body: ProdutoRequest = { ...dto, empresaId: Number(tenantId) };
+    const body: ProdutoRequest = { ...dto, empresaId: Number(this.getTenantId()) };
     return this.http.post<ProdutoResponse>(this.base, body, {
       headers: this.getHeaders(),
     });
   }
 
   update(id: number | string, dto: Omit<ProdutoRequest, 'empresaId'>): Observable<ProdutoResponse> {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') {
-      tenantId = '1';
-    }
-    const body: ProdutoRequest = { ...dto, empresaId: Number(tenantId) };
+    const body: ProdutoRequest = { ...dto, empresaId: Number(this.getTenantId()) };
     return this.http.put<ProdutoResponse>(`${this.base}/${id}`, body, {
       headers: this.getHeaders(),
       params: this.getEmpresaIdParam(),
@@ -80,8 +72,8 @@ export class ProdutoService {
     });
   }
 
-  duplicate(id: number | string): Observable<ProdutoResponse> {
-    return this.http.post<ProdutoResponse>(`${this.base}/${id}/duplicar`, null, {
+  duplicate(id: number | string, dados?: { nome: string; marca: string; codigoFabricante: string; codigoBarras: string }): Observable<ProdutoResponse> {
+    return this.http.post<ProdutoResponse>(`${this.base}/${id}/duplicar`, dados ?? null, {
       headers: this.getHeaders(),
     });
   }

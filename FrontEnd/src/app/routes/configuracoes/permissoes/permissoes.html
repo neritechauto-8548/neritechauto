@@ -1,92 +1,37 @@
-<div class="min-h-screen bg-slate-50">
+<main class="pagina-grupos">
+  <div class="caminho-grupos"><span>Comercial Ultracar</span><i class="pi pi-angle-right"></i><span>Usuários &amp; Grupos</span></div>
 
-  <!-- Sticky top bar -->
-  <div class="sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
-    <div class="flex items-center justify-between px-6 py-3">
-      <div>
-        <h1 class="text-base font-bold text-slate-900">Permissões & Funções</h1>
-        <p class="text-xs text-slate-500">Gerencie as funções (roles) e suas permissões de acesso</p>
-      </div>
-      <button (click)="abrirCadastro()"
-        class="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-lg hover:bg-emerald-700 transition-colors">
-        <i class="ti ti-plus" aria-hidden="true"></i>
-        Novo Perfil
-      </button>
-    </div>
-  </div>
+  <nav class="abas-grupos" aria-label="Gerenciamento de usuários e grupos">
+    <button *ngIf="podeAbrirUsuarios" type="button" (click)="abrirUsuarios()"><i class="pi pi-users"></i> Usuários</button>
+    <button type="button" class="aba-selecionada" aria-current="page"><i class="pi pi-sitemap"></i> Grupos de usuários</button>
+  </nav>
 
-  <div class="px-6 py-6 space-y-6">
-    <div class="flex flex-wrap gap-3 items-center">
-      <label for="perfil-busca" class="text-sm font-medium">Buscar</label>
-      <input id="perfil-busca" [(ngModel)]="busca" (keyup.enter)="filtrar()" class="border rounded-lg px-3 py-2" placeholder="Nome ou descrição" />
-      <select [(ngModel)]="filtroAtivo" (change)="filtrar()" aria-label="Filtrar situação" class="border rounded-lg px-3 py-2"><option value="">Todos</option><option value="true">Ativos</option><option value="false">Inativos</option></select>
-      <button type="button" (click)="filtrar()" class="border rounded-lg px-3 py-2">Buscar</button>
-    </div>
+  <header class="titulo-grupos">
+    <h1>Grupos de usuários</h1>
+    <button *ngIf="podeAdicionar" type="button" class="botao-novo-grupo" (click)="abrirCadastro()"><i class="pi pi-plus"></i> Novo grupo</button>
+  </header>
 
-    <!-- Funcoes list -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100">
-        <h3 class="font-bold text-slate-800 text-sm">Funções Cadastradas</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Cada função agrupa um conjunto de permissões atribuídas aos usuários</p>
-      </div>
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="border-b border-slate-100">
-            <th class="text-left px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wide">Função</th>
-            <th class="text-left px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wide">Descrição</th>
-
-            <th class="text-left px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wide">Usuários</th>
-            <th class="text-left px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wide">Acessos</th>
-            <th class="text-left px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wide">Status</th>
-            <th class="text-right px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wide">Ações</th>
-          </tr>
-        </thead>
+  <section class="cartao-grupos" aria-label="Grupos de usuários cadastrados">
+    <div class="rolagem-grupos">
+      <table>
+        <thead><tr><th>Grupo de usuário</th><th>Tipo</th><th><span class="sr-only">Ações</span></th></tr></thead>
         <tbody>
-          <tr *ngIf="loading"><td colspan="6" class="px-4 py-8 text-center">Carregando perfis...</td></tr>
-          <tr *ngIf="loadError && !loading"><td colspan="6" class="px-4 py-8 text-center" role="alert">{{ loadError }} <button type="button" class="underline ml-2" (click)="carregar()">Tentar novamente</button></td></tr>
-          <tr *ngFor="let f of funcoes" class="border-b border-slate-100 hover:bg-slate-50/50">
-            <td class="px-4 py-3">
-              <div class="font-semibold text-slate-900">{{ f.nome }}</div>
-              <div *ngIf="f.sistema" class="text-xs text-amber-600 font-medium">Sistema</div>
-            </td>
-            <td class="px-4 py-3 text-slate-600 text-xs">{{ f.descricao || '—' }}</td>
-            <td class="px-4 py-3">{{ f.usuariosVinculados }}</td>
-            <td class="px-4 py-3 text-xs">{{ f.permissoes.length }} capabilities</td>
-            <td class="px-4 py-3">
-              <span [class]="f.ativo
-                ? 'inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700'
-                : 'inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600'">
-                {{ f.ativo ? 'Ativa' : 'Inativa' }}
-              </span>
-            </td>
-            <td class="px-4 py-3 text-right">
-              <div class="flex items-center justify-end gap-2">
-                <button (click)="abrirCadastro(f)" title="Editar" class="w-8 h-8 flex items-center justify-center rounded text-blue-600 hover:bg-blue-50 transition-colors">
-                  <span class="material-icons text-sm">edit</span>
-                </button>
-                <button *ngIf="!f.sistema && f.ativo" [disabled]="deletingId !== null" [attr.aria-label]="'Inativar perfil ' + f.nome" (click)="excluirFuncao(f.id)" title="Inativar" class="w-8 h-8 flex items-center justify-center rounded text-red-600 hover:bg-red-50 transition-colors">
-                  <i class="ti ti-user-off" aria-hidden="true"></i>
-                </button>
-              </div>
-            </td>
+          <tr *ngIf="loading"><td colspan="3" class="estado-grupos">Carregando grupos...</td></tr>
+          <tr *ngIf="loadError && !loading"><td colspan="3" class="estado-grupos erro-grupos" role="alert">{{ loadError }} <button type="button" (click)="carregar()">Tentar novamente</button></td></tr>
+          <tr *ngFor="let f of funcoes">
+            <td><button type="button" class="nome-grupo" (click)="abrirCadastro(f)">{{ f.nome }}</button></td>
+            <td><span class="tipo-grupo" [class.tipo-padrao]="f.sistema" [class.tipo-personalizado]="!f.sistema">{{ f.sistema ? 'Padrão' : 'Personalizado' }}</span></td>
+            <td class="acao-grupo"><button *ngIf="podeExcluir" type="button" class="lixeira-grupo" [class.lixeira-desabilitada]="f.sistema || !f.ativo" [disabled]="f.sistema || !f.ativo || deletingId !== null" [attr.aria-label]="'Excluir grupo ' + f.nome" (click)="excluirFuncao(f.id)"><i class="pi pi-trash"></i></button></td>
           </tr>
-          <tr *ngIf="!loading && !loadError && funcoes.length === 0">
-            <td colspan="6" class="px-4 py-12 text-center text-sm text-slate-500">
-              <span class="material-icons text-4xl text-slate-300 block mb-2">manage_accounts</span>
-              Nenhuma função cadastrada.
-            </td>
-          </tr>
+          <tr *ngIf="!loading && !loadError && funcoes.length === 0"><td colspan="3" class="estado-grupos vazio-grupos">Nenhum grupo cadastrado.</td></tr>
         </tbody>
       </table>
     </div>
+  </section>
 
-    <nav *ngIf="totalPaginas > 1" aria-label="Paginação" class="flex justify-end gap-3 items-center">
-      <button type="button" class="border rounded px-3 py-2" [disabled]="pagina === 0" (click)="mudarPagina(-1)">Anterior</button>
-      <span>Página {{ pagina + 1 }} de {{ totalPaginas }}</span>
-      <button type="button" class="border rounded px-3 py-2" [disabled]="pagina + 1 >= totalPaginas" (click)="mudarPagina(1)">Próxima</button>
-    </nav>
-
-
-
-  </div>
-</div>
+  <nav *ngIf="totalPaginas > 1" class="paginacao-grupos" aria-label="Paginação de grupos">
+    <button type="button" [disabled]="pagina === 0" (click)="mudarPagina(-1)">Anterior</button>
+    <span>Página {{ pagina + 1 }} de {{ totalPaginas }}</span>
+    <button type="button" [disabled]="pagina + 1 >= totalPaginas" (click)="mudarPagina(1)">Próxima</button>
+  </nav>
+</main>

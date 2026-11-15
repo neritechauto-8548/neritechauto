@@ -1,0 +1,61 @@
+<main class="pagina-integracoes">
+  <div class="trilha-integracoes"><span>Comercial Ultracar</span><i class="pi pi-angle-right"></i><span>Integrações</span></div>
+  <h1>Integrações</h1>
+  <label class="busca-integracoes"><i class="pi pi-search" aria-hidden="true"></i><input [(ngModel)]="busca" type="search" placeholder="Pesquisar integração" aria-label="Pesquisar integração" /></label>
+  <p *ngIf="erro" class="erro-integracoes" role="alert">{{ erro }} <button type="button" (click)="carregarEstados()">Tentar novamente</button></p>
+
+  <section aria-labelledby="integracoes-matriz-titulo">
+    <h2 id="integracoes-matriz-titulo">Integrações da matriz</h2>
+    <div class="grade-integracoes">
+      <article class="cartao-integracao" *ngFor="let item of integracoesMatriz">
+        <div class="conteudo-cartao"><div class="identidade-integracao"><span class="icone-integracao" [attr.data-integracao]="item.nome">{{ item.nome === 'Amazon Alexa' ? 'alexa' : item.nome === 'Catálogo Fraga' ? '◆' : item.nome === 'Produtos Peça.Aí' ? 'peça aí' : item.nome === 'Bosch WOM' ? 'ⓗ' : '◖' }}</span><div><h3>{{ item.nome }}</h3><span>{{ item.categoria }}</span></div></div>
+          <p>{{ item.descricao }}</p>
+          <button *ngIf="item.explicacao && item.nome === 'Catálogo Fraga'" type="button" class="link-informacao" (click)="abrirAcao(item)">Saiba mais</button>
+          <button *ngIf="item.nome !== 'Catálogo Fraga'" type="button" class="link-informacao" (click)="abrirAcao(item)">Saiba mais</button>
+          <p *ngIf="item.nome === 'Catálogo Fraga'" class="disponivel">Disponível</p>
+          <p *ngIf="item.nome === 'Catálogo Fraga'" class="observacao">Use na busca de veículo por placa, no drawer de veículo e no Catálogo Fraga do modal Adicionar peças da OS.</p>
+        </div>
+        <footer *ngIf="item.acao"><button type="button" (click)="abrirAcao(item)"><i class="pi" [ngClass]="item.acao === 'vinculo' ? 'pi-link' : item.acao === 'contas' ? 'pi-cog' : 'pi-list'"></i>{{ item.acao === 'vinculo' ? 'Gerenciar vínculo' : item.acao === 'contas' ? 'Gerenciar contas' : 'Ver situação' }}</button></footer>
+      </article>
+      <p *ngIf="integracoesMatriz.length === 0" class="vazio-integracoes">Nenhuma integração encontrada.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="integracoes-empresa-titulo">
+    <h2 id="integracoes-empresa-titulo">Integrações por empresas</h2>
+    <div class="grade-integracoes">
+      <article class="cartao-integracao" *ngFor="let item of integracoesEmpresa">
+        <div class="conteudo-cartao"><div class="identidade-integracao"><span class="icone-integracao" [attr.data-integracao]="item.nome">{{ item.nome === 'Solera AudatexWeb' ? '≋' : '◉' }}</span><div><h3>{{ item.nome }}</h3><span>{{ item.categoria }}</span></div></div><p>{{ item.descricao }}</p><span *ngIf="estado(item) !== null" class="estado-config-integracao">{{ estado(item) ? 'Cadastrada' : 'Não configurada' }}</span><button type="button" class="link-informacao" (click)="abrirAcao(item)">Saiba mais</button></div>
+        <footer><button type="button" (click)="abrirAcao(item)"><i class="pi pi-cog"></i>Configurar</button></footer>
+      </article>
+      <p *ngIf="integracoesEmpresa.length === 0" class="vazio-integracoes">Nenhuma integração encontrada.</p>
+    </div>
+  </section>
+</main>
+
+<div *ngIf="painelAberto && integracaoSelecionada" class="fundo-integracao" (click)="fecharPainel()" (keydown.escape)="fecharPainel()">
+  <aside class="painel-integracao" role="dialog" aria-modal="true" [attr.aria-label]="integracaoSelecionada.nome" (click)="$event.stopPropagation()">
+    <header><div><h2>{{ integracaoSelecionada.nome }}</h2><p>{{ integracaoSelecionada.acao === 'situacao' ? 'Situação por empresa' : integracaoSelecionada.categoria }}</p></div><button type="button" aria-label="Fechar" (click)="fecharPainel()"><i class="pi pi-times"></i></button></header>
+    <div class="corpo-painel">
+      <h3 *ngIf="integracaoSelecionada.explicacao">Sobre a integração</h3><p *ngIf="integracaoSelecionada.explicacao">{{ integracaoSelecionada.explicacao }}</p>
+      <ng-container *ngIf="integracaoSelecionada.uso"><h3>Onde usar</h3><p>{{ integracaoSelecionada.uso }}</p><h3>Quem pode usar</h3><p>{{ integracaoSelecionada.permissao }}</p></ng-container>
+      <p *ngIf="integracaoSelecionada.acao === 'situacao'" class="aviso-integracao">A situação atual desta integração precisa ser consultada com o time Ultracar.</p>
+      <div *ngIf="integracaoSelecionada.acao === 'configurar'" class="formulario-integracao">
+        <label><span>Empresa <b>*</b></span><div class="empresa-atual"><span>{{ empresa?.nome?.slice(0, 2) || '—' }}</span><div><strong>{{ empresa?.nome || 'Carregando empresa...' }}</strong><small>{{ empresa?.cnpj || '' }}</small></div></div></label>
+        <div class="aviso-integracao">{{ estado(integracaoSelecionada) ? 'Atualize o token para substituir a credencial protegida.' : 'Informe o token de acesso para habilitar a integração.' }}</div>
+        <label><span>{{ integracaoSelecionada.nome === 'Importação Cilia' ? 'Cilia Token' : 'AudatexWeb Token' }} <b>*</b></span><input [(ngModel)]="token" type="password" autocomplete="new-password" maxlength="4096" /></label>
+        <ng-container *ngIf="integracaoSelecionada.nome === 'Importação Cilia'">
+          <h3>Criação de área por serviço no orçamento Cilia</h3>
+          <div class="grade-areas">
+            <label *ngFor="let campo of [{chave:'funilaria',nome:'Área de funilaria'},{chave:'vidracaria',nome:'Área de vidraçaria'},{chave:'tapecaria',nome:'Área de tapeçaria'},{chave:'eletrica',nome:'Área de elétrica'},{chave:'mecanica',nome:'Área de mecânica'}]">
+              <span>{{ campo.nome }}</span><select [(ngModel)]="$any(mapeamento)[campo.chave]"><option [ngValue]="null">Selecionar área</option><option *ngFor="let area of areas" [ngValue]="area.id">{{ area.descricao }}</option></select>
+            </label>
+          </div>
+        </ng-container>
+        <p *ngIf="mensagemErro" class="erro-integracao" role="alert">{{ mensagemErro }}</p>
+      </div>
+      <p *ngIf="integracaoSelecionada.acao === 'vinculo' || integracaoSelecionada.acao === 'contas'" class="aviso-integracao">O gerenciamento da conta exige autorização e conexão com o serviço correspondente.</p>
+    </div>
+    <footer><button type="button" class="botao-secundario" (click)="fecharPainel()">{{ integracaoSelecionada.acao === 'configurar' ? 'Cancelar' : 'Entendi' }}</button><button *ngIf="integracaoSelecionada.acao === 'configurar'" type="button" [disabled]="!token.trim() || salvando" (click)="salvarConfiguracao()">{{ salvando ? 'Salvando...' : 'Salvar' }}</button></footer>
+  </aside>
+</div>

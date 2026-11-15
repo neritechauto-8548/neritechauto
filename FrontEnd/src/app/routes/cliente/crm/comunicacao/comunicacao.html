@@ -1,73 +1,81 @@
-<main class="crm-page" aria-labelledby="comunicacao-title">
-  <header class="crm-header">
-    <span class="crm-eyebrow">CLIENTES / CRM / COMUNICAÇÃO</span>
-    <h1 id="comunicacao-title">Histórico de comunicação</h1>
-    <p>Consulte mensagens efetivamente registradas para a sua empresa, com entrega e falhas. Esta tela não simula envios.</p>
-    <a class="crm-text-link" routerLink="/cliente/crm">Voltar ao CRM</a>
+<main class="crm-page crm-emails-page" aria-labelledby="comunicacao-title">
+  <div class="crm-email-breadcrumb"><span>CRM</span><span>›</span><span>E-mails</span></div>
+  <header class="crm-header crm-emails-heading">
+    <h1 id="comunicacao-title">E-mails enviados</h1>
   </header>
 
-  <section class="crm-clients" aria-labelledby="comunicacao-lista-title">
-    <div class="crm-section-heading">
-      <div><span class="crm-section-kicker">HISTÓRICO</span><h2 id="comunicacao-lista-title">Comunicações registradas</h2>
-      <p>Dados consultados diretamente na API, respeitando autenticação e permissões.</p></div>
-      <button type="button" class="crm-button-secondary" [disabled]="loading" (click)="carregar()">Atualizar</button>
-    </div>
-    <form class="crm-filters crm-comunicacao-filters" (ngSubmit)="aplicarFiltros()">
-      <label class="crm-field">
-        <span>Canal</span>
-        <select name="canal" [(ngModel)]="canal">
-          <option value="">Todos os canais</option>
-          @for (c of canais; track c) { <option [value]="c">{{ c }}</option> }
-        </select>
+  <section class="crm-emails-search" aria-label="Pesquisa e filtros de e-mails">
+    <form class="crm-emails-search-form" (ngSubmit)="aplicarFiltros()">
+      <label class="crm-emails-search-box">
+        <nt-icon name="search" [size]="18" />
+        <span class="sr-only">Pesquisar por assunto</span>
+        <input type="search" name="assunto" [(ngModel)]="termoBusca" placeholder="Pesquisar por assunto" autocomplete="off" />
       </label>
-      <label class="crm-field">
-        <span>Status</span>
-        <select name="status" [(ngModel)]="status">
-          <option value="">Todos os status</option>
-          @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
-        </select>
-      </label>
-      <label class="crm-field">
-        <span>Data inicial</span>
-        <input type="date" name="dataInicio" [(ngModel)]="dataInicio" />
-      </label>
-      <label class="crm-field">
-        <span>Data final</span>
-        <input type="date" name="dataFim" [(ngModel)]="dataFim" />
-      </label>
-      <div class="crm-filter-actions">
-        <button type="submit" class="crm-button-primary" [disabled]="loading">Filtrar</button>
-        <button type="button" class="crm-button-secondary" (click)="limparFiltros()" [disabled]="loading">Limpar</button>
-      </div>
+      <button class="crm-emails-filter-button" type="button" (click)="filtrosAbertos = !filtrosAbertos" [attr.aria-expanded]="filtrosAbertos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.5 7.2v5.1l-3 1.7v-6.8L4 5Z" /></svg> Filtrar
+      </button>
     </form>
-    @if (clienteId) {
-      <p class="crm-message" role="status">Exibindo somente comunicações vinculadas ao cliente selecionado.</p>
+    @if (filtrosAbertos) {
+      <form class="crm-emails-filter-panel" (ngSubmit)="aplicarFiltros()" aria-label="Filtros avançados">
+        <label><span>Tipo</span><select name="canal" [(ngModel)]="canal"><option value="">Todos</option>@for (c of canais; track c) { <option [value]="c">{{ canalLabel(c) }}</option> }</select></label>
+        <label><span>Status</span><select name="status" [(ngModel)]="status"><option value="">Todos</option>@for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }</select></label>
+        <label><span>Data inicial</span><input type="date" name="dataInicio" [(ngModel)]="dataInicio" /></label>
+        <label><span>Data final</span><input type="date" name="dataFim" [(ngModel)]="dataFim" /></label>
+        @if (filterError) { <p role="alert">{{ filterError }}</p> }
+        <div><button type="button" class="crm-emails-clear" (click)="limparFiltros()" [disabled]="loading">Limpar filtros</button><button type="submit" class="crm-emails-apply" [disabled]="loading">Aplicar filtros</button></div>
+      </form>
     }
-    @if (filterError) { <p class="crm-message crm-message-error" role="alert">{{ filterError }}</p> }
-    @if (loading) {
-      <div class="crm-state" role="status"><nt-icon name="loader" [size]="20" /> Carregando histórico…</div>
-    } @else if (error) {
-      <div class="crm-state crm-state-error" role="alert"><nt-icon name="alert-circle" [size]="20" />
-        {{ error }} <button type="button" class="crm-text-link" (click)="carregar()">Tentar novamente</button></div>
-    } @else if (!registros.length) {
-      <div class="crm-state" role="status"><nt-icon name="info-circle" [size]="20" />
-        Nenhuma comunicação registrada nesta empresa.</div>
-    } @else {
-      <div class="crm-table-wrap"><table class="crm-table">
-        <thead><tr><th scope="col">Destinatário</th><th scope="col">Canal</th><th scope="col">Assunto</th><th scope="col">Data</th><th scope="col">Status</th></tr></thead>
-        <tbody>
-        @for (item of registros; track item.id) {
-          <tr><td><strong>{{ item.destinatarioNome }}</strong><small>{{ item.destinatarioContato }}</small></td>
-          <td>{{ item.tipoComunicacao }}</td><td>{{ item.assunto || '—' }}</td>
-          <td>{{ (item.dataEnvio || item.dataCadastro) ? ((item.dataEnvio || item.dataCadastro) | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
-          <td><span class="crm-status" [class.is-inactive]="item.status !== 'ENVIADA' && item.status !== 'ENTREGUE' && item.status !== 'LIDA'">{{ item.status }}</span></td></tr>
+  </section>
+
+  <section class="crm-emails-card" aria-labelledby="historico-email-title">
+    <header class="crm-emails-card-head">
+      <div><h2 id="historico-email-title">Histórico de e-mails</h2><p>Consulte os e-mails enviados pelo sistema.</p></div>
+      <div class="crm-emails-columns-wrap">
+        <button class="crm-emails-columns-button" type="button" (click)="colunasAbertas = !colunasAbertas" [attr.aria-expanded]="colunasAbertas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg> Colunas</button>
+        @if (colunasAbertas) {
+          <div class="crm-emails-columns-menu" role="group" aria-label="Colunas visíveis">
+            @for (coluna of colunas; track coluna.id) { <label><input type="checkbox" [checked]="coluna.visivel" (change)="alternarColuna(coluna.id)" />{{ coluna.nome }}</label> }
+          </div>
         }
-        </tbody></table></div>
-      <nav class="crm-pagination" aria-label="Páginas de comunicações">
-        <span>Página {{ page + 1 }} de {{ paginas }} · {{ total }} registros</span>
-        <div><button type="button" [disabled]="page === 0" (click)="irParaPagina(page - 1)">Anterior</button>
-          <button type="button" [disabled]="page + 1 >= paginas" (click)="irParaPagina(page + 1)">Próxima</button></div>
-      </nav>
+      </div>
+    </header>
+    @if (loading) {
+      <div class="crm-emails-empty" role="status"><nt-icon name="loader" [size]="18" /> Carregando e-mails…</div>
+    } @else if (error) {
+      <div class="crm-emails-empty crm-emails-error" role="alert">{{ error }} <button type="button" (click)="carregar()">Tentar novamente</button></div>
+    } @else {
+      <div class="crm-emails-table-wrap">
+        <table class="crm-emails-table">
+          <thead><tr>
+            @if (colunaVisivel('tipo')) { <th scope="col">Tipo</th> }
+            @if (colunaVisivel('destinatario')) { <th scope="col">Destinatário</th> }
+            @if (colunaVisivel('usuario')) { <th scope="col">Usuário enviou</th> }
+            @if (colunaVisivel('assunto')) { <th scope="col">Assunto</th> }
+            @if (colunaVisivel('status')) { <th scope="col">Status</th> }
+            @if (colunaVisivel('data')) { <th scope="col">Data</th> }
+          </tr></thead>
+          @if (registros.length) {
+            <tbody>@for (item of registros; track item.id) {
+              <tr>
+                @if (colunaVisivel('tipo')) { <td>{{ canalLabel(item.tipoComunicacao) }}</td> }
+                @if (colunaVisivel('destinatario')) { <td><strong>{{ item.destinatarioNome }}</strong><small>{{ item.destinatarioContato }}</small></td> }
+                @if (colunaVisivel('usuario')) { <td>{{ item.usuarioEnvioNome || (item.usuarioEnvio ? 'Usuário #' + item.usuarioEnvio : 'Sistema') }}</td> }
+                @if (colunaVisivel('assunto')) { <td>{{ item.assunto || '—' }}</td> }
+                @if (colunaVisivel('status')) { <td><span class="crm-status" [class.is-inactive]="item.status !== 'ENVIADA' && item.status !== 'ENTREGUE' && item.status !== 'LIDA'">{{ item.status }}</span></td> }
+                @if (colunaVisivel('data')) { <td>{{ (item.dataEnvio || item.dataCadastro) ? ((item.dataEnvio || item.dataCadastro) | date:'dd/MM/yyyy HH:mm') : '—' }}</td> }
+              </tr>
+            }</tbody>
+          }
+        </table>
+      </div>
+      @if (!registros.length) {
+        <div class="crm-emails-empty"><svg class="crm-emails-empty-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg> Nenhum e-mail enviado por aqui ainda.</div>
+      } @else {
+        <nav class="crm-pagination" aria-label="Páginas de e-mails">
+          <span>Página {{ page + 1 }} de {{ paginas }} · {{ total }} registros</span>
+          <div><button type="button" [disabled]="page === 0" (click)="irParaPagina(page - 1)">Anterior</button><button type="button" [disabled]="page + 1 >= paginas" (click)="irParaPagina(page + 1)">Próxima</button></div>
+        </nav>
+      }
     }
   </section>
 </main>

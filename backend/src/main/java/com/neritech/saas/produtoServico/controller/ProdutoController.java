@@ -30,7 +30,7 @@ public class ProdutoController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_INC_PROD')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_INC_PROD') or hasAuthority('perm_insumos_adicionar_insumos') or hasAuthority('perm_insumos_cadastro_insumos')")
     @Operation(summary = "Criar novo produto")
     public ResponseEntity<ProdutoResponse> create(@Valid @RequestBody ProdutoRequest request) {
         ProdutoResponse response = service.create(request);
@@ -38,27 +38,47 @@ public class ProdutoController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_LISTAR_PROD')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_LISTAR_PROD') or hasAuthority('perm_insumos_visualizar_insumos')")
     @Operation(summary = "Buscar produto por ID")
     public ResponseEntity<ProdutoResponse> findById(@PathVariable Long id) {
         return ResponseEntity.ok(service.findById(id));
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_LISTAR_PROD')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_LISTAR_PROD') or hasAuthority('perm_insumos_visualizar_insumos')")
     @Operation(summary = "Listar produtos por empresa (paginado)")
     public ResponseEntity<Page<ProdutoResponse>> findAll(
             @RequestParam Long empresaId,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) String descricao,
+            @RequestParam(required = false) String observacoes,
+            @RequestParam(required = false) String codigoBarras,
+            @RequestParam(required = false) String codigoInterno,
+            @RequestParam(required = false) String codigoFabricante,
+            @RequestParam(required = false) String codigoEmpresa,
+            @RequestParam(required = false) String fabricante,
+            @RequestParam(required = false) String grupo,
+            @RequestParam(required = false) String localizacao,
+            @RequestParam(required = false) Boolean ativo,
+            @RequestParam(required = false) Boolean comEstoque,
+            @RequestParam(required = false) Boolean somenteSubstitutas,
+            @RequestParam(defaultValue = "PECA") String tipoProduto,
             Pageable pageable) {
-        if (search != null && !search.isBlank()) {
-            return ResponseEntity.ok(service.search(empresaId, search, pageable));
+        boolean possuiFiltroEstruturado = descricao != null || observacoes != null || codigoBarras != null || codigoInterno != null
+                || codigoFabricante != null || codigoEmpresa != null || fabricante != null || grupo != null || localizacao != null
+                || ativo != null || Boolean.TRUE.equals(comEstoque) || Boolean.TRUE.equals(somenteSubstitutas);
+        if (possuiFiltroEstruturado) {
+            return ResponseEntity.ok(service.filtrar(empresaId, search, descricao, observacoes, codigoBarras, codigoInterno,
+                    codigoFabricante, codigoEmpresa, fabricante, grupo, localizacao, ativo, comEstoque, somenteSubstitutas, tipoProduto, pageable));
         }
-        return ResponseEntity.ok(service.findAll(empresaId, pageable));
+        if (search != null && !search.isBlank()) {
+            return ResponseEntity.ok(service.search(empresaId, search, tipoProduto, pageable));
+        }
+        return ResponseEntity.ok(service.findAll(empresaId, tipoProduto, pageable));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_PROD')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_PROD') or hasAuthority('perm_insumos_editar_insumos')")
     @Operation(summary = "Atualizar produto")
     public ResponseEntity<ProdutoResponse> update(
             @PathVariable Long id,
@@ -67,15 +87,15 @@ public class ProdutoController {
     }
 
     @PostMapping("/{id}/duplicar")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_INC_PROD')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_INC_PROD') or hasAuthority('perm_insumos_adicionar_insumos')")
     @Operation(summary = "Duplicar produto")
-    public ResponseEntity<ProdutoResponse> duplicar(@PathVariable Long id) {
-        ProdutoResponse response = service.duplicar(id);
+    public ResponseEntity<ProdutoResponse> duplicar(@PathVariable Long id, @RequestBody(required = false) @Valid com.neritech.saas.produtoServico.dto.ReplicacaoProdutoRequest request) {
+        ProdutoResponse response = request == null ? service.duplicar(id) : service.duplicar(id, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EXC_PROD')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EXC_PROD') or hasAuthority('perm_insumos_excluir_insumos')")
     @Operation(summary = "Excluir produto")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

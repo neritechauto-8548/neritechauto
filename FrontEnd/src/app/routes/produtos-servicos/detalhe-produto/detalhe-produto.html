@@ -1,0 +1,232 @@
+<main class="pagina-produto" [class.pagina-insumo]="p.tipoProduto === 'INSUMO'" *ngIf="!carregando && produto as p; else carregamento">
+  <nav class="caminho" aria-label="Caminho de navegação">
+    <a routerLink="/">Sistema Ultracar</a><mat-icon>chevron_right</mat-icon>
+    <a [routerLink]="p.tipoProduto === 'INSUMO' ? '/produtos-servicos/insumos' : '/produtos-servicos/estoque'">{{ p.tipoProduto === 'INSUMO' ? 'Insumos' : 'Peças' }}</a><mat-icon>chevron_right</mat-icon>
+    <span>Detalhes</span>
+  </nav>
+
+  <header class="cabecalho-produto">
+    <div>
+      <h1>{{ p.tipoProduto === 'INSUMO' ? 'Insumo' : 'Peça' }} - {{ p.nome }}</h1>
+    </div>
+    <div class="acoes-cabecalho">
+      <div class="seletor-situacao" aria-label="Situação da peça">
+        <button type="button" [class.selecionado-atual]="p.ativo !== false" (click)="alternarSituacao(true)" [disabled]="salvando">{{ p.tipoProduto === 'INSUMO' ? 'Ativado' : 'Ativa' }}</button>
+        <button type="button" [class.selecionado-atual]="p.ativo === false" (click)="alternarSituacao(false)" [disabled]="salvando">{{ p.tipoProduto === 'INSUMO' ? 'Desativado' : 'Desativada' }}</button>
+      </div>
+      <button *ngIf="p.tipoProduto !== 'INSUMO'" type="button" class="botao botao-contorno" (click)="duplicarProduto()" [disabled]="salvando">
+        <mat-icon>content_copy</mat-icon><span>Replicar</span>
+      </button>
+      <button type="button" class="botao botao-remover" (click)="excluirProduto()" [disabled]="salvando">
+        <mat-icon>delete_outline</mat-icon><span>Remover</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="abas-produto" [attr.aria-label]="p.tipoProduto === 'INSUMO' ? 'Abas do insumo' : 'Abas da peça'">
+    <button type="button" [class.ativa]="abaAtiva === 'geral'" (click)="selecionarAba('geral')"><mat-icon>description</mat-icon>Geral</button>
+    <button type="button" [class.ativa]="abaAtiva === 'estoque'" (click)="selecionarAba('estoque')"><mat-icon>inventory_2</mat-icon>Estoque</button>
+    <button *ngIf="p.tipoProduto !== 'INSUMO'" type="button" [class.ativa]="abaAtiva === 'aplicacoes'" (click)="selecionarAba('aplicacoes')"><mat-icon>directions_car</mat-icon>Aplicações</button>
+    <button *ngIf="p.tipoProduto !== 'INSUMO'" type="button" [class.ativa]="abaAtiva === 'substitutas'" (click)="selecionarAba('substitutas')"><mat-icon>widgets</mat-icon>Peças substitutas</button>
+    <button type="button" [class.ativa]="abaAtiva === 'compras'" (click)="selecionarAba('compras')"><mat-icon>attach_money</mat-icon>Últimas compras</button>
+  </nav>
+
+  <ng-container [ngSwitch]="abaAtiva">
+    <section *ngSwitchCase="'geral'" class="conteudo-aba">
+      <article *ngIf="p.tipoProduto === 'INSUMO'" class="cartao-formulario insumo-detalhe">
+        <div class="insumo-detalhe-grade">
+          <div class="insumo-detalhe-foto"><img *ngIf="p.fotoPrincipalUrl" [src]="produtosFotoUrl(p.id)" [alt]="'Foto de ' + p.nome" /><mat-icon *ngIf="!p.fotoPrincipalUrl">image</mat-icon></div>
+          <label class="campo"><span>Nome <b>*</b></span><input [(ngModel)]="p.nome" maxlength="255" /></label>
+          <label class="campo"><span>Fabricante <b>*</b></span><select [(ngModel)]="p.marca"><option *ngIf="p.marca && !fabricantesOpcoes.includes(p.marca)" [value]="p.marca">{{ p.marca }}</option><option *ngFor="let fabricante of fabricantesOpcoes" [value]="fabricante">{{ fabricante }}</option></select></label>
+          <label class="campo campo-largo"><span>CFOP</span><span class="campo-catalogo-fiscal"><span class="valor-catalogo-fiscal"><span>{{ descricaoCfop(p.dadosFiscais.cfop) || p.dadosFiscais.cfop || 'Selecionar CFOP' }}</span><small *ngIf="p.dadosFiscais.cfop">{{ p.dadosFiscais.cfop }}</small></span><select aria-label="CFOP" [(ngModel)]="p.dadosFiscais.cfop"><option value="">Selecionar CFOP</option><option *ngIf="p.dadosFiscais.cfop && !possuiCfop(p.dadosFiscais.cfop)" [value]="p.dadosFiscais.cfop">{{ p.dadosFiscais.cfop }}</option><option *ngFor="let opcao of cfopOpcoes" [value]="opcao.codigo">{{ opcao.codigo }} - {{ opcao.descricao }}</option></select><button *ngIf="p.dadosFiscais.cfop" type="button" aria-label="Limpar CFOP" (click)="p.dadosFiscais.cfop = ''"><mat-icon>close</mat-icon></button><mat-icon class="seta-catalogo-fiscal">unfold_more</mat-icon></span></label>
+          <label class="campo"><span>NCM</span><span class="campo-catalogo-fiscal"><span class="valor-catalogo-fiscal"><span>{{ descricaoNcm(p.ncm) || p.ncm || 'Selecionar NCM' }}</span><small *ngIf="p.ncm">{{ p.ncm }}</small></span><select aria-label="NCM" [(ngModel)]="p.ncm"><option value="">Selecionar NCM</option><option *ngIf="p.ncm && !possuiNcm(p.ncm)" [value]="p.ncm">{{ p.ncm }}</option><option *ngFor="let opcao of ncmOpcoes" [value]="opcao.codigo">{{ opcao.codigo }} - {{ opcao.descricao }}</option></select><button *ngIf="p.ncm" type="button" aria-label="Limpar NCM" (click)="p.ncm = ''"><mat-icon>close</mat-icon></button><mat-icon class="seta-catalogo-fiscal">unfold_more</mat-icon></span></label>
+          <label class="campo"><span>Grupo <b>*</b></span><select [(ngModel)]="p.categoriaId"><option *ngIf="p.categoriaId && !categoriasOpcoes.length" [ngValue]="p.categoriaId">{{ p.categoriaNome }}</option><option *ngFor="let categoria of categoriasOpcoes" [ngValue]="categoria.id">{{ categoria.nome }}</option></select></label>
+          <label class="campo"><span>Cód. fabricante</span><input [(ngModel)]="p.codigoFabricante" maxlength="50" /></label>
+          <label class="campo"><span>Cód. barras</span><input [(ngModel)]="p.codigoBarras" maxlength="50" /></label>
+          <label class="campo"><span>Unidade <b>*</b></span><select [(ngModel)]="p.unidadeMedidaId"><option *ngIf="p.unidadeMedidaId && !unidadesOpcoes.length" [ngValue]="p.unidadeMedidaId">{{ p.unidadeMedidaSigla || 'Unidade atual' }}</option><option *ngFor="let unidade of unidadesOpcoes" [ngValue]="unidade.id">{{ unidade.nome || unidade.sigla }}</option></select></label>
+          <label class="campo"><span>Vida útil (dias)</span><input type="number" min="0" [(ngModel)]="p.diasValidade" /></label>
+          <label class="campo campo-largo"><span>Observações</span><textarea rows="4" [(ngModel)]="p.observacoes" placeholder="Informações adicionais relevantes..."></textarea></label>
+        </div>
+      </article>
+      <article class="cartao-formulario" [hidden]="p.tipoProduto === 'INSUMO'">
+        <header class="cabecalho-cartao" *ngIf="p.tipoProduto !== 'INSUMO'"><strong>Identificação e organização</strong><span>Dados usados para localizar, categorizar e reconhecer a peça no dia a dia.</span></header>
+        <div class="grade-campos">
+          <label class="campo campo-largo"><span>Nome da peça</span><input [(ngModel)]="p.nome" maxlength="255"></label>
+          <label class="campo"><span>Fabricante <b>*</b></span><select [(ngModel)]="p.marca"><option *ngIf="p.marca && !fabricantesOpcoes.includes(p.marca)" [value]="p.marca">{{ p.marca }}</option><option *ngFor="let fabricante of fabricantesOpcoes" [value]="fabricante">{{ fabricante }}</option></select></label>
+          <label class="campo"><span>Grupo <b>*</b></span><select [(ngModel)]="p.categoriaId"><option *ngIf="p.categoriaId && !categoriasOpcoes.length" [ngValue]="p.categoriaId">{{ p.categoriaNome }}</option><option *ngFor="let categoria of categoriasOpcoes" [ngValue]="categoria.id">{{ categoria.nome }}</option></select></label>
+          <label class="campo"><span>Código interno</span><input [value]="p.codigoInterno || '—'" disabled></label>
+          <label class="campo"><span>Código do fabricante</span><input [(ngModel)]="p.codigoFabricante"></label>
+          <label class="campo"><span>Código de barras</span><input [(ngModel)]="p.codigoBarras"></label>
+          <label class="campo"><span>Código da empresa</span><input [(ngModel)]="p.codigoEmpresa"></label>
+          <label class="campo"><span>Código Localiza</span><input [(ngModel)]="p.codigoLocaliza"></label>
+          <label class="campo" *ngIf="p.tipoProduto !== 'INSUMO'"><span>Quilometragem para manutenção</span><input type="number" min="0" [(ngModel)]="p.quilometragemManutencao"></label>
+          <label class="campo"><span>Vida útil (dias)</span><input type="number" min="0" [(ngModel)]="p.diasValidade"></label>
+          <div class="campo campo-largo alternador">
+            <label *ngIf="p.tipoProduto !== 'INSUMO'" class="interruptor"><input type="checkbox" [(ngModel)]="p.disponivelDiagnostico"><span>Disponível para inclusão em diagnóstico</span></label>
+            <small>Permite sugerir esta peça durante o diagnóstico do veículo.</small>
+          </div>
+          <div class="foto-produto" *ngIf="p.fotoPrincipalUrl; else semFoto"><img [src]="produtosFotoUrl(p.id)" [alt]="'Foto de ' + p.nome"></div>
+          <ng-template #semFoto><div class="foto-produto foto-vazia"><mat-icon>image</mat-icon><span>Foto da peça</span><small>.png, .jpg</small></div></ng-template>
+          <label class="campo campo-largo"><span>Observações</span><textarea rows="4" [(ngModel)]="p.observacoes" placeholder="Inclua informações relevantes para compras, estoque ou atendimento."></textarea></label>
+        </div>
+      </article>
+
+      <article class="cartao-formulario" [hidden]="p.tipoProduto === 'INSUMO'">
+        <header class="cabecalho-cartao"><strong>Dados fiscais, unidades e peso</strong><span>Classificação fiscal e medidas utilizadas em compras, vendas e documentos.</span></header>
+        <div class="grade-campos">
+          <label class="campo"><span>CFOP</span><input [(ngModel)]="p.dadosFiscais.cfop"></label>
+          <label class="campo"><span>NCM</span><input [(ngModel)]="p.ncm"></label>
+          <label class="campo campo-largo"><span>Origem do ICMS</span><select [(ngModel)]="p.origemProduto"><option value="0">0 - Nacional, exceto as indicadas nos códigos 3, 4, 5 e 8</option><option value="1">1 - Estrangeira: importação direta, exceto a indicada no código 6</option><option value="2">2 - Estrangeira: adquirida no mercado interno, exceto a indicada no código 7</option><option value="3">3 - Nacional, mercadoria ou bem com Conteúdo de Importação superior a 40%</option><option value="4">4 - Nacional, cuja produção tenha sido feita em conformidade com os processos produtivos básicos</option><option value="5">5 - Nacional, mercadoria ou bem com Conteúdo de Importação inferior ou igual a 40%</option><option value="6">6 - Estrangeira, importação direta, sem similar nacional</option><option value="7">7 - Estrangeira, adquirida no mercado interno, sem similar nacional</option><option value="8">8 - Nacional, mercadoria ou bem com Conteúdo de Importação superior a 70%</option></select></label>
+          <label class="campo"><span>Código ANP</span><input [(ngModel)]="p.dadosFiscais.combCodAnp"></label>
+          <label class="campo"><span>Descrição ANP</span><input [(ngModel)]="p.dadosFiscais.combDescAnp"></label>
+          <label class="campo"><span>Unidade principal</span><input [value]="p.unidadeMedidaSigla || '—'" disabled></label>
+          <label class="campo"><span>Unidade alternativa</span><input [(ngModel)]="p.unidadeAlternativa"></label>
+          <label class="campo"><span>Fator de conversão</span><input type="number" min="0" [(ngModel)]="p.fatorConversao"></label>
+          <label class="campo"><span>Peso bruto</span><input type="number" min="0" step="0.001" [(ngModel)]="p.pesoBruto"></label>
+          <label class="campo"><span>Peso líquido</span><input type="number" min="0" step="0.001" [(ngModel)]="p.pesoLiquido"></label>
+        </div>
+      </article>
+    </section>
+
+    <section *ngSwitchCase="'estoque'" class="conteudo-aba">
+      <article class="tabela-cartao">
+        <div class="titulo-tabela">Listagem de estoque do {{ p.tipoProduto === 'INSUMO' ? 'insumo' : 'peça' }}</div>
+        <div class="rolagem-tabela">
+          <table>
+            <thead><tr><th>Empresa</th><th>Estoque</th><th>Estoque disponível</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let estoque of estoquesProduto">
+                <td><button class="link-tabela" type="button" (click)="iniciarEdicaoEstoque(estoque)">{{ empresaNome || 'Comercial Ultracar' }}</button></td>
+                <td>{{ estoque.quantidadeAtual | number:'1.2-2' }}</td>
+                <td>{{ estoque.quantidadeAtual | number:'1.2-2' }}</td>
+              </tr>
+              <tr *ngIf="!carregandoEstoque && falhaEstoques"><td colspan="3" class="vazio">Não foi possível carregar os estoques. Tente novamente.</td></tr>
+              <tr *ngIf="!carregandoEstoque && !falhaEstoques && estoquesProduto.length === 0"><td colspan="3" class="vazio">Nenhum estoque cadastrado para este {{ p.tipoProduto === 'INSUMO' ? 'insumo' : 'peça' }}.</td></tr>
+              <tr *ngIf="carregandoEstoque"><td colspan="3" class="vazio">Carregando estoques...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <p-dialog [(visible)]="composicaoEstoqueAberta" [modal]="true" [appendTo]="'body'" position="right" [draggable]="false" [resizable]="false" [showHeader]="false" [style]="{width:'min(620px, 100vw)',height:'100vh'}" [contentStyle]="{padding:'0',height:'100%',overflow:'auto'}" styleClass="dialogo-produto dialogo-composicao-estoque">
+        <ng-container *ngIf="estoqueEmEdicao as estoque"><header class="dialogo-selecao-cabecalho"><strong>Composição de estoque {{ p.tipoProduto === 'INSUMO' ? 'do insumo' : 'da peça' }}</strong><button type="button" aria-label="Fechar" (click)="cancelarEdicaoEstoque()"><mat-icon>close</mat-icon></button></header>
+        <div class="composicao-conteudo"><div class="cartao-empresa"><small>Empresa</small><strong>{{ empresaNome }}</strong><mat-icon>open_in_new</mat-icon></div>
+          <button type="button" class="ajuda-calculo" (click)="ajudaCustoAberta = !ajudaCustoAberta"><mat-icon>info_outline</mat-icon>Entender cálculo do custo real</button><p class="ajuda-calculo-texto" *ngIf="ajudaCustoAberta">Custo real = preço de custo + impostos e despesas adicionados. Percentuais são calculados sobre o preço de custo.</p>
+          <div class="grade-composicao">
+            <label class="campo"><span>Estoque</span><input disabled [value]="estoque.quantidadeAtual | number:'1.2-2'"></label>
+            <label class="campo"><span>Estoque mínimo</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.estoqueMinimo"></label>
+            <label class="campo"><span>Estoque máximo</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.estoqueMaximo"></label>
+            <label class="campo"><span>Preço de custo</span><div class="entrada-prefixo"><span>$</span><input type="number" min="0" step="0.0001" [(ngModel)]="estoque.precoCustoLote"></div></label>
+            <label class="campo"><span>Ipi</span><div class="entrada-prefixo"><span>%</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.ipiPercentual"></div></label>
+            <label class="campo"><span>Sub. tributária</span><div class="entrada-prefixo"><span>$</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.substituicaoTributaria"></div></label>
+            <label class="campo"><span>Custo fixo</span><div class="entrada-prefixo"><span>%</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.custoFixoPercentual" disabled></div></label>
+            <label class="campo" *ngIf="p.tipoProduto === 'INSUMO'"><span>Valor frete</span><div class="entrada-prefixo"><span>$</span><input type="number" min="0" step="0.0001" [(ngModel)]="estoque.valorFrete"></div></label>
+            <label class="campo" *ngIf="p.tipoProduto === 'INSUMO'"><span>Desp. operacionais</span><div class="entrada-prefixo"><span>%</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.despesasOperacionaisPercentual"></div></label>
+            <label class="campo" *ngIf="p.tipoProduto !== 'INSUMO'"><span>ICMS Deson.</span><div class="entrada-prefixo"><span>$</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.icmsDesonerado"></div></label>
+            <label class="campo" *ngIf="p.tipoProduto !== 'INSUMO'"><span>Margem de lucro</span><div class="entrada-prefixo"><span>%</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.margemLucroPercentual"></div></label>
+            <label class="campo" *ngIf="p.tipoProduto !== 'INSUMO'"><span>Valor frete</span><div class="entrada-prefixo"><span>$</span><input type="number" min="0" step="0.0001" [(ngModel)]="estoque.valorFrete"></div></label>
+            <label class="campo"><span>Outras despesas</span><div class="entrada-prefixo"><span>$</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.outrasDespesas"></div></label>
+            <label class="campo"><span>Custo real</span><div class="entrada-prefixo"><span>$</span><input disabled [value]="custoRealCalculado | number:'1.4-4'"></div></label>
+            <label class="campo" *ngIf="p.tipoProduto === 'PECA'"><span>Máx. desconto</span><div class="entrada-prefixo"><span>%</span><input type="number" min="0" max="100" [(ngModel)]="estoque.descontoMaximoPercentual"></div></label>
+            <label class="campo" *ngIf="p.tipoProduto === 'PECA'"><span>Preço de venda</span><div class="entrada-prefixo"><span>$</span><input type="number" min="0" step="0.01" [(ngModel)]="estoque.precoVenda"></div></label>
+            <label class="campo" *ngIf="p.tipoProduto === 'PECA'"><span>Comissão</span><div class="entrada-prefixo"><span>%</span><input type="number" min="0" max="100" step="0.01" [(ngModel)]="estoque.comissaoPercentual"><button type="button" class="ajuda-comissao" title="Percentual de comissão calculado sobre o preço de venda" aria-label="Entender cálculo da comissão"><mat-icon>info_outline</mat-icon></button></div></label>
+            <label class="campo campo-largo"><span>Localização</span><input [(ngModel)]="estoque.localizacao"></label>
+          </div>
+        </div><footer class="dialogo-produto-rodape"><button class="botao botao-contorno" type="button" (click)="cancelarEdicaoEstoque()">Cancelar</button><button class="botao botao-principal" type="button" [disabled]="salvando" (click)="salvarEstoque()"><mat-icon>save</mat-icon>Salvar</button></footer></ng-container>
+      </p-dialog>
+    </section>
+
+    <section *ngSwitchCase="'aplicacoes'" class="conteudo-aba">
+      <article class="tabela-cartao">
+        <div class="titulo-tabela"><span>Listagem de aplicações</span><button type="button" class="botao botao-principal" (click)="abrirNovaAplicacao()"><mat-icon>add</mat-icon>Adicionar aplicação</button></div>
+        <div class="rolagem-tabela" *ngIf="aplicacoes.length; else semAplicacoes"><table>
+          <thead><tr><th>Aplicação</th><th>Ano inicial</th><th>Ano final</th><th></th></tr></thead>
+          <tbody><tr *ngFor="let aplicacao of aplicacoes; let i = index"><td>{{ aplicacao.descricao }}</td><td>{{ aplicacao.anoInicial || 'Não informado' }}</td><td>{{ aplicacao.anoFinal || 'Não informado' }}</td><td><button class="botao-icone botao-remover-icone" type="button" aria-label="Remover aplicação" (click)="removerAplicacao(i)"><mat-icon>delete_outline</mat-icon></button></td></tr></tbody>
+        </table></div>
+        <ng-template #semAplicacoes><div class="estado-vazio"><mat-icon>directions_car</mat-icon><strong>Nenhuma aplicação cadastrada</strong><span>Não há aplicações vinculadas a esta peça.</span></div></ng-template>
+      </article>
+    </section>
+
+    <section *ngSwitchCase="'substitutas'" class="conteudo-aba">
+      <article class="tabela-cartao">
+        <div class="titulo-tabela"><span>Listagem de peças substitutas</span><button type="button" class="botao botao-principal" (click)="abrirSeletorSubstitutas()"><mat-icon>add</mat-icon>Adicionar peça substituta</button></div>
+        <div class="rolagem-tabela">
+          <table>
+            <thead><tr><th>Descrição</th><th>Código de fábrica</th><th>SKU</th><th>Subgrupo</th><th>Unidade</th><th></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let substituta of pecasSubstitutas"><td><span class="produto-vinculado"><span class="icone-produto"><mat-icon>inventory_2</mat-icon></span><span><a [routerLink]="['/produtos-servicos/detalhe-produto', substituta.id]">{{ substituta.nome }}</a><small>{{ substituta.marca }}</small></span></span></td><td>{{ substituta.codigoFabricante || 'Não definido' }}</td><td>{{ substituta.codigoInterno }}</td><td>{{ substituta.categoriaNome || '—' }}</td><td>{{ substituta.unidadeMedidaSigla || '—' }}</td><td><button class="botao-icone botao-remover-icone" type="button" aria-label="Desvincular peça substituta" (click)="removerPecaSubstituta(substituta)"><mat-icon>link_off</mat-icon></button></td></tr>
+              <tr *ngIf="!pecasSubstitutas.length"><td colspan="6"><div class="estado-vazio"><mat-icon>link_off</mat-icon><strong>Sem peças substitutas</strong><span>Nenhuma peça substituta foi vinculada a esta peça</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <section *ngSwitchCase="'compras'" class="conteudo-aba">
+      <div *ngIf="p.tipoProduto !== 'INSUMO'" class="resumo-compras">
+        <article class="cartao-resumo"><span class="icone-resumo icone-resumo-custo"><mat-icon>attach_money</mat-icon></span><div><span>Custo médio unitário</span><strong>{{ custoMedioCompra === null ? 'R$ 0,00' : (custoMedioCompra | currency:'BRL':'symbol':'1.2-2') }}</strong><small>{{ quantidadeComprada | number:'1.3-3' }} un. - {{ movimentosComFornecedor.length }} compras</small></div></article>
+        <article class="cartao-resumo"><span class="icone-resumo icone-resumo-ultimo"><mat-icon>event</mat-icon></span><div><span>Último custo</span><strong>{{ ultimaCompra?.valorUnitario == null ? 'R$ 0,00' : (ultimaCompra?.valorUnitario | currency:'BRL':'symbol':'1.2-2') }}</strong><small>{{ ultimaCompra ? ('Compra #' + ultimaCompra.id + ' - ' + (ultimaCompra.dataMovimentacao | date:'dd/MM/yyyy')) : 'Sem compras anteriores' }}</small></div></article>
+        <article class="cartao-resumo"><span class="icone-resumo icone-resumo-variacao"><mat-icon>trending_up</mat-icon></span><div><span>Variação do custo</span><strong>{{ variacaoCustoCompra === null ? 'Sem histórico' : ((variacaoCustoCompra > 0 ? '+' : '') + (variacaoCustoCompra | number:'1.2-2') + '%') }}</strong><small>{{ variacaoCustoCompra === null ? 'Aguardando compra anterior' : 'Em relação à compra anterior' }}</small></div><span class="base-variacao">{{ variacaoCustoCompra === null ? 'Sem base' : 'Histórico' }}</span></article>
+        <article class="cartao-resumo"><span class="icone-resumo icone-resumo-total"><mat-icon>receipt_long</mat-icon></span><div><span>Total comprado</span><strong>{{ totalComprado | currency:'BRL':'symbol':'1.2-2' }}</strong><small>{{ fornecedoresUnicosCompra }} fornecedores - {{ movimentosComFornecedor.length }} compras</small></div></article>
+      </div>
+      <article class="bloco-compras" [class.cartao-compras-insumo]="p.tipoProduto === 'INSUMO'">
+      <div class="ordenacao-compras">
+        <span>{{ p.tipoProduto === 'INSUMO' ? 'Ordenação por' : 'Ordenar por' }}</span><div class="seletor-ordenacao"><button type="button" [class.selecionado-atual]="ordenacaoCompra === 'lancamento'" (click)="ordenacaoCompra = 'lancamento'">{{ p.tipoProduto === 'INSUMO' ? 'Data de lançamento' : 'Lançamento' }}</button><button type="button" [class.selecionado-atual]="ordenacaoCompra === 'emissao'" (click)="ordenacaoCompra = 'emissao'">{{ p.tipoProduto === 'INSUMO' ? 'Data de emissão' : 'Emissão' }}</button></div>
+      </div>
+      <article class="tabela-cartao" [class.compras-expandida]="comprasExpandida && p.tipoProduto !== 'INSUMO'">
+        <div class="titulo-tabela"><div class="titulo-historico"><button *ngIf="p.tipoProduto !== 'INSUMO'" type="button" class="botao-icone" [attr.aria-label]="comprasExpandida ? 'Recolher histórico de compras' : 'Expandir histórico de compras'" (click)="comprasExpandida = !comprasExpandida"><mat-icon>{{ comprasExpandida ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon></button><span><strong>{{ p.tipoProduto === 'INSUMO' ? 'Listagem de últimas compras do insumo' : 'Histórico de compras' }}</strong><small *ngIf="p.tipoProduto !== 'INSUMO'">{{ movimentosComFornecedor.length }} compras encontradas</small></span></div></div>
+        <div class="rolagem-tabela">
+          <table>
+            <thead><tr><th>{{ p.tipoProduto === 'INSUMO' ? 'Compra' : 'Documento' }}</th><th>Fornecedor</th><th>Data de emissão</th><th>Data de lançamento</th><th>Quantidade</th><th>Valor unit.</th><th>Valor total</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let movimento of comprasOrdenadas">
+                <td><span class="compra-numero">#{{ movimento.documentoNumero || movimento.id }}</span></td>
+                <td><span class="fornecedor-compra"><span>{{ iniciaisFornecedor(movimento.fornecedorNome) }}</span>{{ movimento.fornecedorNome || ('Fornecedor ' + movimento.fornecedorId) }}</span></td>
+                <td>{{ movimento.dataEmissao ? (movimento.dataEmissao | date:'dd/MM/yyyy') : '—' }}</td>
+                <td>{{ movimento.dataMovimentacao | date:'dd/MM/yyyy' }}</td>
+                <td>{{ movimento.quantidade | number:'1.2-2' }}</td>
+                <td class="valor-compra-unitario">{{ movimento.valorUnitario | currency:'BRL':'symbol':'1.2-2' }}</td>
+                <td><strong>{{ movimento.valorTotal | currency:'BRL':'symbol':'1.2-2' }}</strong></td>
+              </tr>
+              <tr *ngIf="!carregandoMovimentacoes && falhaMovimentacoes"><td colspan="7" class="vazio">Não foi possível carregar as movimentações. Tente novamente.</td></tr>
+              <tr *ngIf="!carregandoMovimentacoes && !falhaMovimentacoes && movimentosComFornecedor.length === 0"><td colspan="7" class="vazio"><span *ngIf="p.tipoProduto === 'INSUMO'; else vazioCompras" class="sem-dados-insumo"><mat-icon>inbox</mat-icon>Não há dados</span><ng-template #vazioCompras>Não há dados</ng-template></td></tr>
+              <tr *ngIf="carregandoMovimentacoes"><td colspan="7" class="vazio">Carregando movimentações...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+      <article *ngIf="p.tipoProduto === 'INSUMO'" class="custo-medio"><span>Valor médio de custo</span><strong>{{ custoMedioCompra === null ? 'R$ 0,00' : (custoMedioCompra | currency:'BRL':'symbol':'1.2-2') }}</strong></article>
+      </article>
+    </section>
+  </ng-container>
+
+  <footer class="barra-acoes-inferior">
+    <span class="acoes-inferiores-esquerda"><button type="button" class="botao botao-contorno" (click)="cancelar()">Cancelar</button><button *ngIf="abaAtiva === 'geral' && p.tipoProduto === 'INSUMO'" type="button" class="botao botao-principal" (click)="novoInsumo()"><mat-icon>add</mat-icon>Novo insumo</button></span>
+    <button *ngIf="abaAtiva === 'geral'" type="button" class="botao botao-principal botao-salvar-detalhe" [disabled]="salvando || (p.tipoProduto === 'INSUMO' && !produtoInsumoAlterado)" (click)="salvarProduto()"><mat-icon>save</mat-icon>{{ salvando ? 'Salvando...' : 'Salvar' }}<mat-icon *ngIf="p.tipoProduto === 'INSUMO'" class="ajuda-salvar" title="Edite algum campo para habilitar o salvamento">info_outline</mat-icon></button>
+  </footer>
+</main>
+
+<p-dialog [(visible)]="dialogoAplicacaoAberto" [modal]="true" [appendTo]="'body'" [draggable]="false" [resizable]="false" [showHeader]="false" [style]="{width:'440px'}" styleClass="dialogo-produto dialogo-aplicacao">
+  <header class="dialogo-produto-cabecalho"><div><strong>Aplicação da peça</strong></div><button type="button" aria-label="Fechar" (click)="dialogoAplicacaoAberto=false"><mat-icon>close</mat-icon></button></header>
+  <div class="dialogo-produto-corpo"><label class="campo"><span>Descrição <b>*</b></span><textarea rows="3" maxlength="300" [(ngModel)]="descricaoAplicacao"></textarea><small>Máximo de 300 caracteres</small></label><div class="grade-dialogo"><label class="campo"><span>Ano inicial</span><span class="seletor-ano"><select [(ngModel)]="anoInicialAplicacao" [class.ano-vazio]="anoInicialAplicacao === null" (ngModelChange)="aoAlterarAnoInicial($event)"><option [ngValue]="null">Selecionar ano</option><option *ngFor="let ano of anosAplicacao" [ngValue]="ano">{{ ano }}</option></select><button type="button" aria-label="Limpar ano inicial" (click)="aoAlterarAnoInicial(null)"><mat-icon>close</mat-icon></button></span></label><label class="campo"><span>Ano final</span><select class="seletor-ano-final" [(ngModel)]="anoFinalAplicacao" [disabled]="anoInicialAplicacao === null"><option [ngValue]="null">Selecionar ano</option><option *ngFor="let ano of anosAplicacao" [ngValue]="ano" [disabled]="ano < (anoInicialAplicacao || 0)">{{ ano }}</option></select></label></div></div>
+  <footer class="dialogo-produto-rodape"><button type="button" class="botao botao-contorno" (click)="dialogoAplicacaoAberto=false">Cancelar</button><button type="button" class="botao botao-principal" [disabled]="salvando" (click)="salvarAplicacao()">Salvar</button></footer>
+</p-dialog>
+
+<p-dialog [(visible)]="dialogoSubstitutasAberto" [modal]="true" [appendTo]="'body'" position="right" [draggable]="false" [resizable]="false" [showHeader]="false" [style]="{width:'min(1100px, 100vw)',height:'100dvh'}" [contentStyle]="{padding:'0',height:'100%',overflow:'hidden'}" styleClass="dialogo-produto dialogo-selecao-substitutas">
+  <header class="dialogo-selecao-cabecalho"><div><strong><mat-icon>inventory_2</mat-icon>Seleção de peças substitutas</strong><span>Selecione a peça que será vinculada como substituta</span></div><button type="button" aria-label="Fechar" (click)="dialogoSubstitutasAberto=false"><mat-icon>close</mat-icon></button></header>
+  <div class="selecao-substitutas-conteudo"><div class="busca-substitutas"><label><mat-icon>search</mat-icon><input [(ngModel)]="buscaSubstituta" placeholder="Pesquisar peças" /></label><button type="button" (click)="filtrosSeletorAberto = !filtrosSeletorAberto"><mat-icon>filter_alt</mat-icon>Filtrar</button></div>
+    <div class="filtros-substitutas" *ngIf="filtrosSeletorAberto"><label class="campo"><span>Fabricante</span><select [(ngModel)]="filtroMarcaSubstituta"><option value="">Todos</option><option *ngFor="let marca of marcasSubstitutas" [value]="marca">{{ marca }}</option></select></label><label class="campo"><span>Situação</span><select [(ngModel)]="filtroSituacaoSubstituta"><option [ngValue]="null">Todas</option><option [ngValue]="true">Ativa</option><option [ngValue]="false">Desativada</option></select></label></div>
+    <div class="rolagem-tabela"><table><colgroup><col class="coluna-descricao"><col class="coluna-barras"><col class="coluna-interno"><col class="coluna-fabricante"><col class="coluna-acao"></colgroup><thead><tr><th><button type="button" class="substituta-ordenar" (click)="ordenarPecasSubstitutas('nome')">Descrição<mat-icon>{{ iconeOrdenacaoSubstituta('nome') }}</mat-icon></button></th><th><button type="button" class="substituta-ordenar" (click)="ordenarPecasSubstitutas('codigoBarras')">Cód. barras<mat-icon>{{ iconeOrdenacaoSubstituta('codigoBarras') }}</mat-icon></button></th><th><button type="button" class="substituta-ordenar" (click)="ordenarPecasSubstitutas('codigoInterno')">Cód. interno<mat-icon>{{ iconeOrdenacaoSubstituta('codigoInterno') }}</mat-icon></button></th><th><button type="button" class="substituta-ordenar" (click)="ordenarPecasSubstitutas('codigoFabricante')">Cód. fabric.<mat-icon>{{ iconeOrdenacaoSubstituta('codigoFabricante') }}</mat-icon></button></th><th></th></tr></thead><tbody>
+      <tr *ngFor="let candidata of pecasFiltradasSubstitutas"><td><span class="produto-vinculado"><span class="icone-produto"><img *ngIf="candidata.fotoPrincipalUrl; else iconePecaSubstituta" [src]="produtosFotoUrl(candidata.id)" [alt]="'Foto de ' + candidata.nome"><ng-template #iconePecaSubstituta><mat-icon>inventory_2</mat-icon></ng-template></span><span class="texto-peca-seletor">{{ candidata.nome }}</span></span></td><td>{{ candidata.codigoBarras || 'SEM GTIN' }}</td><td>{{ candidata.codigoInterno }}</td><td>{{ candidata.codigoFabricante || 'Não definido' }}</td><td><button type="button" class="acao-selecionar" [disabled]="!podeSelecionarSubstituta(candidata)" (click)="selecionarPecaSubstituta(candidata)">Selecionar</button></td></tr>
+      <tr *ngIf="carregandoPecas"><td colspan="5" class="vazio">Carregando peças...</td></tr><tr *ngIf="!carregandoPecas && !pecasFiltradasSubstitutas.length"><td colspan="5" class="vazio">Nenhuma peça encontrada</td></tr>
+    </tbody></table></div>
+  </div>
+</p-dialog>
+
+<p-dialog [(visible)]="dialogoReplicacaoAberto" [modal]="true" [appendTo]="'body'" [draggable]="false" [resizable]="false" [showHeader]="false" [style]="{width:'440px'}" styleClass="dialogo-produto dialogo-replicacao">
+  <header class="dialogo-produto-cabecalho"><div><strong>Replicação de peça</strong><span>Uma nova peça será criada com os mesmos dados de cadastro desta.</span></div><button type="button" aria-label="Fechar" (click)="dialogoReplicacaoAberto=false"><mat-icon>close</mat-icon></button></header>
+  <div class="dialogo-produto-corpo grade-dialogo-replicacao"><label class="campo"><span>Nome da nova peça <b>*</b></span><input [(ngModel)]="replicacao.nome" maxlength="255" /></label><label class="campo"><span>Fabricante <b>*</b></span><input [(ngModel)]="replicacao.marca" maxlength="100" /></label><label class="campo"><span>Código do fabricante</span><input [(ngModel)]="replicacao.codigoFabricante" maxlength="50" /></label><label class="campo"><span>Código de barras <b>*</b></span><input [(ngModel)]="replicacao.codigoBarras" maxlength="50" /></label></div>
+  <footer class="dialogo-produto-rodape"><button type="button" class="botao botao-contorno" (click)="dialogoReplicacaoAberto=false">Cancelar</button><button type="button" class="botao botao-principal" [disabled]="!replicacao.nome.trim() || !replicacao.marca.trim() || !replicacao.codigoBarras.trim() || salvando" (click)="confirmarReplicacao()"><mat-icon>content_copy</mat-icon>Replicar</button></footer>
+</p-dialog>
+
+<ng-template #carregamento><div class="estado-carregamento"><mat-icon>inventory_2</mat-icon><span>{{ carregando ? 'Carregando peça...' : 'Não foi possível carregar a peça.' }}</span></div></ng-template>

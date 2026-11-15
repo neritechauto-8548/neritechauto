@@ -1,0 +1,45 @@
+<header class="drawer-head"><div><h2>Gerar diagnóstico</h2><p>Preencha as informações para gerar o diagnóstico</p></div><button type="button" aria-label="Fechar" (click)="fechar()"><mat-icon>close</mat-icon></button></header>
+<div class="drawer-scroll">
+  <nav class="steps" aria-label="Etapas do diagnóstico"><span [class.active]="etapa===1">1 <b>Veículo</b></span><i></i><span [class.active]="etapa===2">2 <b>Dados</b></span><i></i><span [class.active]="etapa===3">3 <b>Peças</b></span></nav>
+
+  @if (etapa === 1) {
+    <section class="step-card"><span class="section-caption">Dados do veículo</span>
+      <div class="segmented"><button type="button" [class.selected]="tipoBusca==='placa'" (click)="tipoBusca='placa'">Placa</button><button type="button" [class.selected]="tipoBusca==='chassi'" (click)="tipoBusca='chassi'">Chassi</button></div>
+      <label class="search-field"><mat-icon>search</mat-icon><input [(ngModel)]="buscaVeiculo" [placeholder]="tipoBusca==='placa' ? 'Placa: ABC1234' : 'Informe o chassi'" aria-label="Buscar veículo por placa ou chassi" /></label>
+      @if (carregando) { <div class="empty-state">Buscando veículos cadastrados…</div> }
+      @else if (veiculosFiltrados.length) {
+        <div class="vehicle-options">
+          @for (v of veiculosFiltrados; track v.id) {
+            <button type="button" class="vehicle-option" [class.chosen]="selecionado?.id===v.id" (click)="selecionar(v)">
+              <span class="vehicle-icon"><mat-icon>directions_car</mat-icon></span><span class="vehicle-copy"><small>{{ v.placa }}</small><strong>{{ formatarVeiculo(v) || 'Veículo cadastrado' }}</strong><em>{{ v.clienteNome || 'Cliente vinculado' }}</em></span><mat-icon class="check">{{ selecionado?.id===v.id ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+            </button>
+          }
+        </div>
+      } @else { <div class="empty-state">Nenhum veículo encontrado nesta empresa.</div> }
+      <footer><button type="button" class="secondary" (click)="fechar()">Cancelar</button><button type="button" class="primary" [disabled]="!selecionado" (click)="continuarVeiculo()">Continuar <mat-icon>arrow_forward</mat-icon></button></footer>
+    </section>
+  }
+
+  @if (etapa === 2) {
+    <section class="step-card"><span class="section-caption">Dados do diagnóstico</span>
+      <label class="field"><span>Empresa <b>*</b></span><div class="read-only"><mat-icon>business</mat-icon><span>Empresa da sessão autenticada</span></div></label>
+      <label class="field"><span>Data de entrada <b>*</b></span><input type="datetime-local" [(ngModel)]="dataEntrada" /></label>
+      <label class="field"><span>Relato do cliente</span><textarea [(ngModel)]="relatoCliente" maxlength="2000" rows="5" placeholder="Digite aqui o relato do cliente"></textarea><small>{{ relatoCliente.length }}/2000 caracteres</small></label>
+      <footer><button type="button" class="secondary" (click)="etapa=1"><mat-icon>arrow_back</mat-icon>Voltar</button><button type="button" class="primary" [disabled]="!dataEntrada" (click)="continuarDados()">Continuar <mat-icon>arrow_forward</mat-icon></button></footer>
+    </section>
+  }
+
+  @if (etapa === 3) {
+    <section class="step-card"><span class="section-caption">Verificação de peças</span><p class="helper">Peças cadastradas com a opção “Disponível para inclusão em diagnóstico”.</p>
+      <label class="search-field"><mat-icon>search</mat-icon><input [(ngModel)]="buscaPeca" placeholder="Pesquisar peças" aria-label="Pesquisar peças" /></label>
+      <div class="parts-list">
+        @for (peca of pecasFiltradas; track peca.id) {
+          <article class="part-card" [class.chosen]="estaSelecionada(peca.id)"><label><input type="checkbox" [checked]="estaSelecionada(peca.id)" (change)="alternarPeca(peca)" /><span><strong>{{ peca.nome }}</strong><small>{{ peca.marca || peca.codigoInterno }}</small></span></label>
+            @if (estaSelecionada(peca.id)) { <select [ngModel]="situacaoPeca(peca.id)" (ngModelChange)="atualizarSituacao(peca.id,$event)" [attr.aria-label]="'Situação da peça ' + peca.nome"><option value="OK">OK</option><option value="SUBSTITUIR">Substituir</option><option value="REPARAR">Reparar</option></select> }
+          </article>
+        } @empty { <div class="empty-state">Nenhuma peça disponível para diagnóstico foi encontrada no catálogo.</div> }
+      </div>
+      <footer><button type="button" class="secondary" (click)="etapa=2"><mat-icon>arrow_back</mat-icon>Voltar</button><button type="button" class="primary" [disabled]="salvando" (click)="salvar()"><mat-icon>save</mat-icon>{{ salvando ? 'Salvando…' : 'Salvar diagnóstico' }}</button></footer>
+    </section>
+  }
+</div>

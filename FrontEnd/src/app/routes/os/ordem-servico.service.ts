@@ -73,6 +73,22 @@ export class OrdemServicoService {
     });
   }
 
+  atualizarVendaBalcao(id: number, dto: { ordemServico: any, produtos: any[] }): Observable<OrdemServicoResponse> {
+    return defer(() => {
+      const tenantId = this.getTenantId();
+      const body = { ordemServico: { ...dto.ordemServico, empresaId: tenantId }, produtos: dto.produtos };
+      return this.http.put<OrdemServicoResponse>(`${this.base}/venda-balcao/${id}`, body);
+    });
+  }
+
+  autorizarVendaBalcao(id: number): Observable<OrdemServicoResponse> {
+    return this.http.post<OrdemServicoResponse>(`${this.base}/venda-balcao/${id}/autorizar`, {});
+  }
+
+  cancelarVendaBalcao(id: number): Observable<OrdemServicoResponse> {
+    return this.http.post<OrdemServicoResponse>(`${this.base}/venda-balcao/${id}/cancelar`, {});
+  }
+
 
   update(id: number | string, dto: Omit<OrdemServicoRequest, 'empresaId'>): Observable<OrdemServicoResponse> {
     return defer(() => {
@@ -89,6 +105,19 @@ export class OrdemServicoService {
   imprimir(id: number): Observable<Blob> {
     return this.http.get(`${environment.baseUrl}/v1/relatorios/os/${id}`, {
       responseType: 'blob'
+    });
+  }
+
+  imprimirVendaDireta(id: number, modelo: 'a4' | 'bobina' | 'termo-lgpd'): Observable<Blob> {
+    return this.http.get(`${environment.baseUrl}/v1/relatorios/venda-direta/${id}/${modelo}`, {
+      responseType: 'blob',
+    });
+  }
+
+  imprimirRelatorioVendasDiretas(empresaId: number): Observable<Blob> {
+    return this.http.get(`${environment.baseUrl}/v1/relatorios/vendas`, {
+      params: { empresaId },
+      responseType: 'blob',
     });
   }
 
@@ -255,6 +284,10 @@ export class OrdemServicoService {
   emitirNFePdf(osId: number): Observable<Blob> {
     const headers = new HttpHeaders({ Accept: 'application/pdf' });
     return this.http.get(`${this.osFotosUrl}/${osId}/nfe/pdf`, { responseType: 'blob', headers });
+  }
+
+  criarNotaFiscal(osId: number): Observable<any> {
+    return this.http.post<any>(`${this.base}/${osId}/nfe/emitir`, {});
   }
 
   enviarPorEmail(osId: number, emailDestino?: string): Observable<void> {

@@ -45,6 +45,12 @@ public class EnderecoClienteRequest {
     @Size(max = 50)
     private String pais;
 
+    @Size(max = 255)
+    private String descricao;
+
+    private Boolean enderecoEntrega = false;
+    private Boolean principal = false;
+
     // Getters e Setters
     public String getCep() {
         return cep;
@@ -109,4 +115,11 @@ public class EnderecoClienteRequest {
     public void setPais(String pais) {
         this.pais = pais;
     }
+
+    public String getDescricao() { return descricao; }
+    public void setDescricao(String descricao) { this.descricao = descricao; }
+    public Boolean getEnderecoEntrega() { return enderecoEntrega; }
+    public void setEnderecoEntrega(Boolean enderecoEntrega) { this.enderecoEntrega = enderecoEntrega; }
+    public Boolean getPrincipal() { return principal; }
+    public void setPrincipal(Boolean principal) { this.principal = principal; }
 }

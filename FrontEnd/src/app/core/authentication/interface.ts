@@ -7,6 +7,7 @@ export interface User {
   avatar?: string;
   roles?: any[];
   funcoes?: string[];
+  administrador?: boolean;
   permissions?: any[];
   planoNivel?: number;
   assinaturaAtiva?: boolean;

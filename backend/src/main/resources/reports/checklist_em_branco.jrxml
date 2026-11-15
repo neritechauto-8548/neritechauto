@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="checklist_em_branco" pageWidth="595" pageHeight="842" columnWidth="523" leftMargin="36" rightMargin="36" topMargin="30" bottomMargin="30" whenNoDataType="NoDataSection">
+  <parameter name="empresaNome" class="java.lang.String"/>
+  <parameter name="empresaCnpj" class="java.lang.String"/>
+  <parameter name="emitidoEm" class="java.lang.String"/>
+  <field name="value" class="java.lang.String"/>
+  <detail><band height="770" splitType="Stretch">
+    <rectangle><reportElement x="0" y="0" width="52" height="46"/><graphicElement><pen lineWidth="1.5"/></graphicElement></rectangle>
+    <staticText><reportElement x="0" y="4" width="52" height="38"/><textElement textAlignment="Center" verticalAlignment="Middle"><font size="18" isBold="true"/></textElement><text><![CDATA[NT]]></text></staticText>
+    <textField><reportElement x="62" y="4" width="275" height="24"/><textElement verticalAlignment="Middle"><font size="16" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{empresaNome}]]></textFieldExpression></textField>
+    <textField><reportElement x="62" y="27" width="275" height="16"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["CNPJ " + $P{empresaCnpj}]]></textFieldExpression></textField>
+    <staticText><reportElement x="340" y="2" width="183" height="26"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="15" isBold="true"/></textElement><text><![CDATA[Checklist em branco]]></text></staticText>
+    <textField><reportElement x="340" y="28" width="183" height="16"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA["Emitido em " + $P{emitidoEm}]]></textFieldExpression></textField>
+    <line><reportElement x="0" y="53" width="523" height="1"/><graphicElement><pen lineWidth="1.2"/></graphicElement></line>
+
+    <rectangle><reportElement x="0" y="67" width="523" height="80"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+    <line><reportElement x="0" y="107" width="523" height="1"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <line><reportElement x="184" y="67" width="1" height="40"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <line><reportElement x="276" y="67" width="1" height="40"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <line><reportElement x="380" y="67" width="1" height="40"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <line><reportElement x="174" y="107" width="1" height="40"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <line><reportElement x="348" y="107" width="1" height="40"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <staticText><reportElement x="8" y="72" width="168" height="13"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[MARCA/MODELO]]></text></staticText>
+    <staticText><reportElement x="190" y="72" width="78" height="13"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[ANO]]></text></staticText>
+    <staticText><reportElement x="283" y="72" width="90" height="13"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[KM]]></text></staticText>
+    <staticText><reportElement x="388" y="72" width="126" height="13"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[Nº DO ORÇAMENTO]]></text></staticText>
+    <staticText><reportElement x="8" y="112" width="150" height="13"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[EMISSÃO]]></text></staticText>
+    <staticText><reportElement x="182" y="112" width="150" height="13"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[ENTRADA]]></text></staticText>
+    <staticText><reportElement x="356" y="112" width="150" height="13"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[SAÍDA]]></text></staticText>
+
+    <rectangle><reportElement x="0" y="158" width="523" height="231"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+    <rectangle><reportElement x="0" y="158" width="523" height="21" backcolor="#F3F5F6"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+    <staticText><reportElement x="7" y="161" width="380" height="15"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[MARCAS E OBSERVAÇÕES NA CARROCERIA]]></text></staticText>
+    <rectangle><reportElement x="20" y="216" width="169" height="136"/><graphicElement><pen lineWidth="1.3" lineColor="#59636D"/></graphicElement></rectangle>
+    <rectangle><reportElement x="59" y="226" width="91" height="116" backcolor="#EDF1F3"/><graphicElement><pen lineColor="#7C8791"/></graphicElement></rectangle>
+    <rectangle><reportElement x="75" y="242" width="59" height="35" backcolor="#C8D3D9"/><graphicElement><pen lineColor="#89949C"/></graphicElement></rectangle>
+    <rectangle><reportElement x="75" y="293" width="59" height="34" backcolor="#C8D3D9"/><graphicElement><pen lineColor="#89949C"/></graphicElement></rectangle>
+    <ellipse><reportElement x="22" y="236" width="19" height="27" backcolor="#414A52"/><graphicElement><pen lineColor="#414A52"/></graphicElement></ellipse>
+    <ellipse><reportElement x="22" y="309" width="19" height="27" backcolor="#414A52"/><graphicElement><pen lineColor="#414A52"/></graphicElement></ellipse>
+    <ellipse><reportElement x="168" y="236" width="19" height="27" backcolor="#414A52"/><graphicElement><pen lineColor="#414A52"/></graphicElement></ellipse>
+    <ellipse><reportElement x="168" y="309" width="19" height="27" backcolor="#414A52"/><graphicElement><pen lineColor="#414A52"/></graphicElement></ellipse>
+    <rectangle><reportElement x="203" y="206" width="82" height="61"/><graphicElement><pen lineColor="#606A74"/></graphicElement></rectangle>
+    <rectangle><reportElement x="214" y="214" width="60" height="25" backcolor="#E5ECEF"/><graphicElement><pen lineColor="#87929B"/></graphicElement></rectangle>
+    <rectangle><reportElement x="203" y="282" width="82" height="61"/><graphicElement><pen lineColor="#606A74"/></graphicElement></rectangle>
+    <rectangle><reportElement x="214" y="291" width="60" height="23" backcolor="#E5ECEF"/><graphicElement><pen lineColor="#87929B"/></graphicElement></rectangle>
+    <textField isStretchWithOverflow="true"><reportElement x="297" y="188" width="106" height="190"/><textElement markup="styled"><font size="7"/></textElement><textFieldExpression><![CDATA["<b>1.</b> Amassado<br/><b>2.</b> Quebrado<br/><b>3.</b> Rasgado<br/><b>4.</b> Riscado<br/><b>5.</b> Trincado<br/><b>6.</b> Furado<br/><b>7.</b> Sujo<br/><b>8.</b> Arranhão Superficial<br/><b>9.</b> Arranhão Profundo<br/><b>10.</b> Fezes De Aves / Mancha De Inseto<br/><b>11.</b> Pintura Áspera<br/><b>12.</b> Over Spray<br/><b>13.</b> Chuva Ácida<br/><b>14.</b> Marcas De Lixa"]]></textFieldExpression></textField>
+    <textField isStretchWithOverflow="true"><reportElement x="407" y="188" width="108" height="190"/><textElement markup="styled"><font size="7"/></textElement><textFieldExpression><![CDATA["<b>15.</b> Batido De Pedra<br/><b>16.</b> Desplacamento De Verniz<br/><b>17.</b> Contaminação Ferrosa<br/><b>18.</b> Moldura / Friso Solto<br/><b>19.</b> Defeito Desconhecido<br/><b>20.</b> Pintura Sem Aderência<br/><b>21.</b> Cola De Plotagem<br/><b>22.</b> Repintura Com Diferença De Cor<br/><b>23.</b> Verniz Mal Curado<br/><b>24.</b> Verniz Cerâmico<br/><b>25.</b> Verniz Convencional<br/><b>26.</b> Aplicação De Coach<br/><b>27.</b> Couro Danificado<br/><b>28.</b> Mancha No Carpete"]]></textFieldExpression></textField>
+    <line><reportElement x="0" y="361" width="523" height="1"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <staticText><reportElement x="8" y="367" width="90" height="15"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[NÍVEL DO TANQUE]]></text></staticText>
+    <staticText><reportElement x="111" y="367" width="250" height="15"/><textElement textAlignment="Center"><font size="7" isBold="true"/></textElement><text><![CDATA[C        7/8       3/4        1/2        1/4       1/8       R        V]]></text></staticText>
+    <rectangle><reportElement x="111" y="382" width="248" height="7"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+
+    <rectangle><reportElement x="0" y="400" width="523" height="204"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+    <rectangle><reportElement x="0" y="400" width="523" height="20" backcolor="#F3F5F6"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+    <staticText><reportElement x="7" y="403" width="300" height="14"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[ACESSÓRIOS]]></text></staticText>
+    <textField isStretchWithOverflow="true"><reportElement x="8" y="423" width="257" height="175"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["NOME                         SIM     NÃO     OBSERVAÇÃO\nAirbag                            □        □\nAlarme                            □        □\nAr condicionado                  □        □\nBotão corta corrente             □        □\nBuzina                            □        □\nChave de roda                    □        □\nDireção Elétrica                 □        □\nDireção hidráulica               □        □\nDocumento                        □        □"]]></textFieldExpression></textField>
+    <line><reportElement x="261" y="420" width="1" height="184"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></line>
+    <textField isStretchWithOverflow="true"><reportElement x="270" y="423" width="245" height="175"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["NOME                         SIM     NÃO     OBSERVAÇÃO\nEstepe                            □        □\nExtintor                          □        □\nFreio ABS                         □        □\nFrente do som                     □        □\nMacaco                            □        □\nManual                            □        □\nProtetor do carter                □        □\nTapete                            □        □"]]></textFieldExpression></textField>
+
+    <rectangle><reportElement x="0" y="616" width="523" height="99"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+    <rectangle><reportElement x="0" y="616" width="523" height="19" backcolor="#F3F5F6"/><graphicElement><pen lineColor="#C9D0D6"/></graphicElement></rectangle>
+    <staticText><reportElement x="7" y="619" width="300" height="14"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[DECLARAÇÃO]]></text></staticText>
+    <staticText><reportElement x="9" y="641" width="505" height="40"/><textElement><font size="8"/></textElement><text><![CDATA[Declaro que retirei todos os objetos e pertences pessoais do veículo acima descrito, além de estar ciente que a empresa não se responsabiliza pelos pertences que ficarem. Autorizo, caso seja necessário, a movimentação deste veículo dentro ou fora da empresa, para efetivação de testes de funcionamento e elaboração do orçamento.]]></text></staticText>
+    <line><reportElement x="123" y="690" width="277" height="1"/><graphicElement><pen lineColor="#66717D"/></graphicElement></line>
+    <staticText><reportElement x="150" y="692" width="223" height="16"/><textElement textAlignment="Center"><font size="8"/></textElement><text><![CDATA[Assinatura do cliente]]></text></staticText>
+  </band></detail>
+</jasperReport>

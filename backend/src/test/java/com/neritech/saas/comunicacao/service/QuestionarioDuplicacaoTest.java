@@ -22,7 +22,7 @@ class QuestionarioDuplicacaoTest {
     private final QuestionarioRepository questions = mock(QuestionarioRepository.class);
     private final ItQuestionarioRepository itens = mock(ItQuestionarioRepository.class);
     private final QuestionarioService service = new QuestionarioService(questions, itens,
-        mock(QuestionarioMapper.class), mock(PesquisaRespostaRepository.class));
+        mock(QuestionarioMapper.class), mock(PesquisaRespostaRepository.class), mock(ItQuestionarioOpcaoRepository.class));
 
     @AfterEach void cleanup() { TenantContext.clear(); }
 

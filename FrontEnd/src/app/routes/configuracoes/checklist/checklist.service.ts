@@ -9,6 +9,8 @@ export interface ChecklistRequest {
   empresaId: number;
   dsChecklist: string;
   urlImagem?: string;
+  tipoVeiculo: string;
+  exibirValoresCompartilhamento: boolean;
 }
 
 export interface ChecklistResponse {
@@ -16,6 +18,8 @@ export interface ChecklistResponse {
   empresaId: number;
   dsChecklist: string;
   urlImagem?: string;
+  tipoVeiculo: string;
+  exibirValoresCompartilhamento: boolean;
   dataCadastro?: string;
   dataAtualizacao?: string;
 }
@@ -26,11 +30,15 @@ export class ChecklistService {
   private readonly storage = inject(LocalStorageService);
   private readonly base = environment.baseUrl + '/v1/ordens-servico/checklists';
 
+  private getTenantId(): string {
+    const value = this.storage.has('tenantId') ? this.storage.get('tenantId') : null;
+    if (!value || typeof value === 'object' || !/^\d+$/.test(String(value))) throw new Error('Contexto da empresa não encontrado.');
+    return String(value);
+  }
+
   private getHeaders(): HttpHeaders {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') tenantId = '1';
     return new HttpHeaders({
-      'X-Tenant-Id': String(tenantId),
+      'X-Tenant-Id': this.getTenantId(),
       'Accept': 'application/json',
       'Content-Type': 'application/json',
     });
@@ -38,9 +46,7 @@ export class ChecklistService {
 
   private getEmpresaIdParam(params?: Record<string, any>): HttpParams {
     let httpParams = new HttpParams();
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') tenantId = '1';
-    httpParams = httpParams.set('empresaId', String(tenantId));
+    httpParams = httpParams.set('empresaId', this.getTenantId());
     if (params) {
       Object.keys(params).forEach(key => {
         const val = (params as any)[key];

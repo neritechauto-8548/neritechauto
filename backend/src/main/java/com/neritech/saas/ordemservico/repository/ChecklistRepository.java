@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ChecklistRepository extends JpaRepository<Checklist, Long> {
+    java.util.Optional<Checklist> findByIdAndEmpresaId(Long id, Long empresaId);
     Page<Checklist> findByEmpresaId(Long empresaId, Pageable pageable);
 
     boolean existsByEmpresaIdAndDsChecklistIgnoreCase(Long empresaId, String dsChecklist);

@@ -1,6 +1,7 @@
 package com.neritech.saas.relatorios.service;
 
 import java.io.InputStream;
+import java.util.HashMap;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -30,7 +31,7 @@ public class JasperRelatorioService {
             net.sf.jasperreports.engine.JRDataSource dataSource = new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource(dados);
 
             // Preencher o relatório com dados
-            JasperPrint jasperPrint = JasperFillManager.fillReport(jasperReport, parametros, dataSource);
+            JasperPrint jasperPrint = JasperFillManager.fillReport(jasperReport, new HashMap<>(parametros), dataSource);
 
             // Exportar para PDF
             return JasperExportManager.exportReportToPdf(jasperPrint);

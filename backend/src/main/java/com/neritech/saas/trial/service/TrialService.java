@@ -8,8 +8,9 @@ import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.trial.dto.TrialRegisterRequest;
 import com.neritech.saas.trial.dto.TrialRegisterResponse;
 import lombok.RequiredArgsConstructor;
-import com.neritech.saas.gestaoUsuarios.domain.Funcao;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
+import com.neritech.saas.gestaoUsuarios.service.GrupoUsuarioService;
 import com.neritech.saas.rh.domain.Funcionario;
 import com.neritech.saas.rh.domain.enums.StatusFuncionario;
 import com.neritech.saas.rh.repository.FuncionarioRepository;
@@ -35,7 +36,8 @@ public class TrialService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
     private final FuncionarioRepository funcionarioRepository;
-    private final FuncaoRepository funcaoRepository;
+    private final GrupoUsuarioRepository grupoUsuarioRepository;
+    private final GrupoUsuarioService grupoUsuarioService;
     private final JdbcTemplate jdbcTemplate;
 
     @Value("${trial.legal.version:}")
@@ -78,15 +80,15 @@ public class TrialService {
         empresa.setCnpj(request.getCnpjOuCpf().replaceAll("[^a-zA-Z0-9]", "").toUpperCase(java.util.Locale.ROOT));
         Empresa savedEmpresa = empresaService.createTrial(empresa, request.getPlanoId());
 
-        // Criar função Admin e associar ao usuário
-        Funcao funcaoAdmin = Funcao.builder()
+        // Cria um único grupo ADMINISTRADOR com todas as permissões em S.
+        GrupoUsuario grupoAdmin = GrupoUsuario.builder()
                 .empresaId(savedEmpresa.getId())
-                .nome("ADMIN")
-                .descricao("Administrador do Sistema")
+                .descricao("ADMINISTRADOR")
                 .sistema(true)
                 .ativo(true)
                 .build();
-        Funcao savedFuncao = funcaoRepository.save(funcaoAdmin);
+        GrupoUsuario grupoSalvo = grupoUsuarioRepository.saveAndFlush(grupoAdmin);
+        grupoUsuarioService.concederTodasAsPermissoes(grupoSalvo.getId(), savedEmpresa.getId());
 
         Usuario usuario = Usuario.builder()
                 .empresaId(savedEmpresa.getId())
@@ -95,8 +97,8 @@ public class TrialService {
                 .senha(passwordEncoder.encode(request.getSenha()))
                 .ativo(true)
                 .bloqueado(false)
+                .grupo(grupoSalvo)
                 .build();
-        usuario.getFuncoes().add(savedFuncao);
         Usuario savedUsuario = usuarioRepository.save(usuario);
 
         // Criar registro de funcionário

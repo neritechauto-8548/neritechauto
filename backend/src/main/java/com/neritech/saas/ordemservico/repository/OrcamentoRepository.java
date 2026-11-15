@@ -11,6 +11,10 @@ import java.util.Optional;
 public interface OrcamentoRepository extends JpaRepository<Orcamento, Long> {
     List<Orcamento> findByOrdemServicoId(Long ordemServicoId);
 
+    List<Orcamento> findByOrdemServicoIdAndOrdemServicoEmpresaId(Long ordemServicoId, Long empresaId);
+
+    Optional<Orcamento> findByIdAndOrdemServicoEmpresaId(Long id, Long empresaId);
+
     Page<Orcamento> findByOrdemServicoId(Long ordemServicoId, Pageable pageable);
 
     Page<Orcamento> findByStatus(StatusOrcamento status, Pageable pageable);
@@ -18,4 +22,6 @@ public interface OrcamentoRepository extends JpaRepository<Orcamento, Long> {
     Optional<Orcamento> findByNumeroOrcamento(String numeroOrcamento);
 
     boolean existsByNumeroOrcamento(String numeroOrcamento);
+
+    boolean existsByNumeroOrcamentoAndOrdemServicoEmpresaId(String numeroOrcamento, Long empresaId);
 }

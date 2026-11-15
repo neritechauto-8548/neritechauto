@@ -3,7 +3,7 @@ package com.neritech.saas.empresa;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +23,7 @@ class SeguradoraTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired FuncaoRepository funcoes;
+    @Autowired GrupoUsuarioRepository funcoes;
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder encoder;
 
@@ -111,6 +111,11 @@ class SeguradoraTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(post("/v1/seguradoras/{id}/os/{osId}", id, osA).param("tipo", "CONVENIO")
                 .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isCreated());
+        mvc.perform(delete("/v1/seguradoras/{id}/excluir", id)
+                .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM seguradoras WHERE id=?", Long.class, id))
+                .isEqualTo(1L);
         mvc.perform(post("/v1/seguradoras/{id}/os/{osId}", id, osA).param("tipo", "CONVENIO")
                 .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isConflict());
@@ -130,6 +135,27 @@ class SeguradoraTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/v1/seguradoras/{id}/historico", id)
                 .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void excluiFisicamenteSeguradoraSemVinculosERegistraAuditoria() throws Exception {
+        long empresa = company("DEL");
+        String token = login(empresa, "seguradoraDelete" + empresa + "@t.invalid", "ADMIN");
+        mvc.perform(post("/v1/seguradoras").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(request("11222333000181")))
+                .andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT id FROM seguradoras WHERE empresa_id=?", Long.class, empresa);
+
+        mvc.perform(delete("/v1/seguradoras/{id}/excluir", id)
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM seguradoras WHERE empresa_id=? AND id=?",
+                Long.class, empresa, id)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM logs_alteracoes WHERE empresa_id=? AND registro_id=?
+                  AND tabela_afetada='seguradoras' AND contexto_operacao='ADM-009' AND operacao='DELETE'
+                """, Long.class, empresa, id)).isEqualTo(1L);
     }
 
     private String request(String cnpj) throws Exception {
@@ -161,10 +187,10 @@ class SeguradoraTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String login(long empresa, String email, String role) throws Exception {
-        var funcao = funcoes.save(TestDataBuilder.umaFuncao()
+        var funcao = funcoes.save(TestDataBuilder.umGrupoUsuario()
             .comNome(role).comEmpresaId(empresa).build());
         usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa)
-            .comEmail(email).comSenha(encoder.encode("senha123")).comFuncao(funcao).build());
+            .comEmail(email).comSenha(encoder.encode("senha123")) .comGrupo(funcao).build());
         var response = mvc.perform(post("/auth/login").header("X-Tenant-Id", Long.toString(empresa))
             .contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("email", email, "senha", "senha123"))))

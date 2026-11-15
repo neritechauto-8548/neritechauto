@@ -1,19 +1,19 @@
 
 @if (modalMode) {
-  <section class="nt-ref-vehicle-drawer" aria-label="Criação do veículo">
+  <section class="nt-ref-vehicle-drawer" [attr.aria-label]="id ? 'Edição do veículo' : 'Criação do veículo'">
     <p-toast />
-    <header class="nt-ref-vehicle-header"><div><h2>Criação do veículo</h2><p>Vincule um cliente e preencha os dados do veículo</p></div><button type="button" (click)="cancelar()" aria-label="Fechar cadastro">×</button></header>
+    <header class="nt-ref-vehicle-header"><h2>{{ id ? 'Edição do veículo' : 'Criação do veículo' }}</h2><button type="button" (click)="cancelar()" aria-label="Fechar cadastro">×</button></header>
     <div class="nt-ref-vehicle-scroll">
       <section class="nt-ref-vehicle-block nt-ref-customer-card" [class.nt-ref-customer-empty]="!selectedCliente?.id">
         <h3><span class="nt-ref-vehicle-title-icon">♙</span> Cliente vinculado <small>obrigatório</small></h3>
         <p>Escolha para quem este veículo será cadastrado.</p>
         <div class="nt-ref-customer-select">
-          <button type="button" class="nt-ref-customer-trigger" (click)="customerLookupOpen=!customerLookupOpen;customerLookupOpen&&openCustomerLookup()" [attr.aria-expanded]="customerLookupOpen" aria-controls="nt-customer-options">
+          <button type="button" class="nt-ref-customer-trigger" (click)="customerLookupOpen=!customerLookupOpen;customerLookupOpen&&openCustomerLookup()" [disabled]="!!clienteInicial?.id" [attr.aria-expanded]="customerLookupOpen" aria-controls="nt-customer-options">
             <span aria-hidden="true">♙</span>
             <span class="nt-ref-customer-selected">@if(selectedCliente?.id){<b>{{selectedCliente.nome}}</b><small>{{selectedCliente.cpfCnpj||'Sem documento'}}</small>} @else {<span>Selecionar cliente</span>}</span>
             <span aria-hidden="true">⌄</span>
           </button>
-          @if(customerLookupOpen){
+          @if(customerLookupOpen && !clienteInicial?.id){
             <div class="nt-ref-customer-menu" id="nt-customer-options" role="group" aria-label="Selecione um cliente">
               <input type="search" [(ngModel)]="customerQuery" (ngModelChange)="searchCustomerText($event)" placeholder="Pesquisar" aria-label="Pesquisar cliente por nome, CPF ou CNPJ" />
               <button type="button" class="nt-ref-new-customer" (click)="clientCreationOpen=true;customerLookupOpen=false">＋ &nbsp; Cadastrar cliente</button>
@@ -29,8 +29,15 @@
       </section>
       @if (selectedCliente?.id) {
         <section class="nt-ref-vehicle-block">
-          <h3><span class="nt-ref-vehicle-title-icon">⌕</span> Veículo <small>busca assistida</small></h3>
-          <p>Busque por placa, chassi ou imagem antes de preencher manualmente.</p>
+          <button type="button" class="nt-ref-vehicle-section-toggle" (click)="buscaAssistidaExpandida = !buscaAssistidaExpandida" [attr.aria-expanded]="buscaAssistidaExpandida" aria-controls="nt-busca-assistida">
+            <span class="nt-ref-vehicle-section-heading">
+              <span class="nt-ref-vehicle-section-title"><span class="nt-ref-vehicle-title-icon">⌕</span><strong>Veículo</strong></span>
+              <span class="nt-ref-vehicle-section-description">Busque por placa, chassi ou imagem antes de preencher manualmente.</span>
+            </span>
+            <span class="nt-ref-vehicle-section-actions"><small>busca assistida</small><span class="nt-ref-vehicle-section-arrow" [class.expanded]="buscaAssistidaExpandida" aria-hidden="true">›</span></span>
+          </button>
+          @if(buscaAssistidaExpandida){
+          <div id="nt-busca-assistida" class="nt-ref-vehicle-assisted-content">
           <div class="nt-ref-source-selector">
             <label>◈ &nbsp; Busca Fraga <small>placa e chassi</small></label>
             <select aria-label="Fonte de consulta" disabled title="Provedor Fraga exige integração contratada">
@@ -53,40 +60,48 @@
             <button type="button" (click)="consultarCadastroInterno()" [disabled]="lookupState==='loading'" title="Consulta segura na base da sua empresa">⌕ &nbsp; Consultar</button><button type="button" disabled title="Reconhecimento de placa por imagem requer integração de câmera/visão">◧ &nbsp; NERITECH Vision</button>
           </div>
           @if(lookupMessage) { <p role="status" class="nt-ref-lookup-state">{{ lookupMessage }}</p> }
-          @if(foundVehicle){<div class="nt-ref-found-vehicle"><div><strong>{{foundVehicle.placa}} · {{foundVehicle.marcaNome}} {{foundVehicle.modeloNome}}</strong><small>{{foundVehicle.anoFabricacao || 'Ano não informado'}} · Veículo já cadastrado nesta empresa</small></div><a [href]="'/veiculo/editar/'+foundVehicle.id">Abrir cadastro</a></div>}
-          @else if(lookupState==='none'){<p class="nt-ref-lookup-empty">Não encontrado no cadastro da oficina. Continue preenchendo os dados manualmente.</p>}
+          @if (foundVehicle) {
+            <div class="nt-ref-found-vehicle"><div><strong>{{foundVehicle.placa}} · {{foundVehicle.marcaNome}} {{foundVehicle.modeloNome}}</strong><small>{{foundVehicle.anoFabricacao || 'Ano não informado'}} · Veículo já cadastrado nesta empresa</small></div><a [href]="'/veiculo/editar/'+foundVehicle.id">Abrir cadastro</a></div>
+          } @else if (lookupState === 'none') {
+            <p class="nt-ref-lookup-empty">Não encontrado no cadastro da oficina. Continue preenchendo os dados manualmente.</p>
+          }
           </div>
+          </div>
+          }
         </section>
         <section class="nt-ref-vehicle-block">
           <h3><span class="nt-ref-vehicle-title-icon">▰</span> Dados gerais <small>obrigatório</small></h3><p>Identificação principal, modelo, ano, cor e combustível</p>
-          <div class="nt-ref-vehicle-image">
-            @if (selectedModelImage) { <img [src]="selectedModelImage" alt="Imagem cadastrada do modelo selecionado" loading="lazy" /> }
-            @else { <div class="nt-ref-vehicle-image-empty" role="img" aria-label="Imagem não cadastrada"><svg viewBox="0 0 80 50" width="90" height="60" stroke="currentColor" stroke-width="2" fill="none"><path d="M8 31h64l-8-15H17L8 31Z"/><path d="M8 31v10h12m40 0h12V31"/><circle cx="23" cy="41" r="6"/><circle cx="57" cy="41" r="6"/></svg><small>Imagem não cadastrada para este modelo</small></div> }
-          </div>
+          <label class="nt-ref-vehicle-image" (dragover)="$event.preventDefault()" (drop)="soltarFoto($event)">
+            <input type="file" accept="image/png,image/jpeg" (change)="selecionarFoto($event)" aria-label="Selecionar imagem do veículo" />
+            @if (fotoPreviaUrl || selectedModelImage) { <img [src]="fotoPreviaUrl || selectedModelImage" alt="Imagem do veículo" /> }
+            @else { <span class="nt-ref-vehicle-image-empty"><svg viewBox="0 0 80 50" width="44" height="34" stroke="currentColor" stroke-width="2" fill="none"><path d="M8 31h64l-8-15H17L8 31Z"/><path d="M8 31v10h12m40 0h12V31"/><circle cx="23" cy="41" r="6"/><circle cx="57" cy="41" r="6"/></svg><span>Imagem do veículo<small>Clique aqui ou arraste uma imagem (.png, .jpg)</small></span></span> }
+          </label>
           <div class="nt-ref-vehicle-fields">
-            <label>Placa * <input pInputText [(ngModel)]="form.placa" maxlength="7" placeholder="ABC1D23" (ngModelChange)="existingVehicleId=null" /></label>
+            <label><span>Placa <em>*</em></span><input required pInputText [(ngModel)]="form.placa" maxlength="7" placeholder="ABC1D23" (ngModelChange)="existingVehicleId=null" /></label>
             <label>Chassi <input pInputText [(ngModel)]="form.chassi" maxlength="17" placeholder="Informe o chassi" /></label>
-            <label>Marca * <select [(ngModel)]="form.marcaId" (ngModelChange)="onMarcaChange()">
-              <option [ngValue]="undefined">Selecione a marca</option>
+            <label><span>Marca <em>*</em></span><select required [(ngModel)]="form.marcaId" (focus)="erroMarcas && loadMarcas()" (ngModelChange)="onMarcaChange()" [disabled]="loadingMarcas">
+              <option [ngValue]="undefined">{{ loadingMarcas ? 'Carregando marcas…' : erroMarcas || (marcas.length ? 'Selecione a marca do veículo' : 'Nenhuma marca disponível') }}</option>
               @for(brand of marcas;track brand.id){<option [ngValue]="brand.id">{{brand.nome}}</option>}</select></label>
-            <label>Modelo * <select [(ngModel)]="form.modeloId" (ngModelChange)="onModeloChange()" [disabled]="!form.marcaId">
-              <option [ngValue]="undefined">Selecione o modelo</option>
+            <label><span>Modelo <em>*</em></span><select required [(ngModel)]="form.modeloId" (focus)="erroModelos && form.marcaId && loadModelos(form.marcaId)" (ngModelChange)="onModeloChange()" [disabled]="!form.marcaId||loadingModelos">
+              <option [ngValue]="undefined">{{ loadingModelos ? 'Carregando modelos…' : erroModelos || (form.marcaId && !modelos.length ? 'Nenhum modelo disponível para esta marca' : 'Selecione o modelo do veículo') }}</option>
               @for(model of modelos;track model.id){<option [ngValue]="model.id">{{model.nome}}</option>}</select></label>
-            <label>Ano de fabricação * <select [(ngModel)]="selectedFabricationYear" (ngModelChange)="onFabricationYearChange()" [disabled]="!form.modeloId">
-              <option [ngValue]="null">Selecione o ano de fabricação</option>
+            <label><span>Ano de fabricação <em>*</em></span><select required [(ngModel)]="selectedFabricationYear" (focus)="erroAnosModelos && form.modeloId && loadAnosModelos(form.modeloId)" (ngModelChange)="onFabricationYearChange()" [disabled]="!form.modeloId||loadingAnosModelos">
+              <option [ngValue]="null">{{ loadingAnosModelos ? 'Carregando anos…' : erroAnosModelos || (form.modeloId && !anosModelos.length ? 'Nenhum ano disponível para este modelo' : 'Informe o ano de fabricação') }}</option>
               @for(year of availableFabricationYears;track year){<option [ngValue]="year">{{year}}</option>}
             </select></label>
-            <label>Ano do modelo * <select [(ngModel)]="form.anoModeloId" [disabled]="!form.modeloId||selectedFabricationYear===null">
-              <option [ngValue]="undefined">Selecione o ano do modelo</option>
+            <label><span>Ano do modelo <em>*</em></span><select required [(ngModel)]="form.anoModeloId" [disabled]="!form.modeloId||selectedFabricationYear===null||loadingAnosModelos">
+              <option [ngValue]="undefined">{{ loadingAnosModelos ? 'Carregando anos…' : (selectedFabricationYear===null ? 'Selecione o ano de fabricação primeiro' : 'Selecione o ano do modelo') }}</option>
               @for(year of availableYearModels;track year.id){<option [ngValue]="year.id">{{year.anoModelo}}</option>}
             </select></label>
-            <label>Combustível * <select [(ngModel)]="form.combustivelId">
-              <option [ngValue]="undefined">Selecione o combustível</option>
+            <label><span>Combustível <em>*</em></span><select required [(ngModel)]="form.combustivelId" (focus)="erroCombustiveis && loadCombustiveis()" [disabled]="loadingCombustiveis">
+              <option [ngValue]="undefined">{{ loadingCombustiveis ? 'Carregando combustíveis…' : erroCombustiveis || (combustiveis.length ? 'Selecione o tipo de combustível' : 'Nenhum combustível disponível') }}</option>
               @for(fuel of combustiveis;track fuel.id){<option [ngValue]="fuel.id">{{fuel.nome}}</option>}
             </select></label>
-            <label>Cor * <input pInputText [(ngModel)]="form.corExterna" maxlength="50" list="nt-vehicle-colors" placeholder="Informe a cor" />
-              <datalist id="nt-vehicle-colors"><option value="Branco"></option><option value="Prata"></option><option value="Preto"></option><option value="Cinza"></option><option value="Vermelho"></option><option value="Azul"></option><option value="Verde"></option><option value="Amarelo"></option><option value="Bege"></option></datalist>
-            </label>
+            <label><span>Cor <em>*</em></span><select required [(ngModel)]="form.corExterna">
+              <option value="">Selecione a cor do veículo</option>
+              @if(form.corExterna && !coresVeiculo.includes(form.corExterna)){<option [value]="form.corExterna">{{form.corExterna}}</option>}
+              @for(cor of coresVeiculo;track cor){<option [value]="cor">{{cor}}</option>}
+            </select></label>
             <label>Geração <input pInputText [(ngModel)]="form.geracao" maxlength="40" placeholder="G 5" /></label>
             <label>Renavam <input pInputText [(ngModel)]="form.renavam" maxlength="11" inputmode="numeric" placeholder="Informe o número do Renavam" /></label>
             <label>Média de KM <input type="number" min="0" pInputText [(ngModel)]="form.quilometragemCadastro" placeholder="Informe a média de quilometragem" /></label>
@@ -105,25 +120,21 @@
             <label>Nome do motor <input pInputText [(ngModel)]="form.nomeMotor" maxlength="100" placeholder="Ex.: EA111 VHT" /></label>
             <label>Código do motor <input pInputText [(ngModel)]="form.codigoMotor" maxlength="80" placeholder="Informe o código" /></label>
             <label>Potência CV <input pInputText [(ngModel)]="form.potenciasCv" maxlength="180" placeholder="Ex.: 101, 104" /></label>
-            <label class="nt-ref-wide">Número do motor <input pInputText [(ngModel)]="form.numeroMotor" maxlength="50" /></label>
           </div>
         </section>
         <section class="nt-ref-vehicle-block">
           <h3><span class="nt-ref-vehicle-title-icon">ⓘ</span> Dados complementares <small>opcional</small></h3><p>Informações adicionais para qualificar o cadastro</p>
           <div class="nt-ref-vehicle-fields">
-            <label>Direção <select [(ngModel)]="form.direcao"><option [ngValue]="undefined">Selecione</option><option value="HIDRAULICA">Hidráulica</option><option value="ELETRICA">Elétrica</option><option value="MECANICA">Mecânica</option></select></label>
-            <label>Transmissão <select [(ngModel)]="form.cambio"><option [ngValue]="undefined">Selecione</option><option value="MANUAL">Manual</option><option value="AUTOMATICO">Automático</option><option value="AUTOMATIZADO">Automatizado</option><option value="CVT">CVT</option></select></label>
             <label>Linha <input pInputText [(ngModel)]="form.linha" maxlength="80" placeholder="Sedan, Hatch, SUV..." /></label>
+            <label>Tipo de transmissão <select [(ngModel)]="form.cambio"><option [ngValue]="undefined">Selecione</option><option value="MANUAL">Manual</option><option value="AUTOMATICO">Automático</option><option value="AUTOMATIZADO">Automatizado</option><option value="CVT">CVT</option></select></label>
             <label>Entrada de ar <input pInputText [(ngModel)]="form.entradaAr" maxlength="80" placeholder="Natural, Turbo..." /></label>
             <label>Sistema de freios <input pInputText [(ngModel)]="form.sistemaFreios" maxlength="80" placeholder="ABS, disco ventilado..." /></label>
+            <label>Sistema de direção <select [(ngModel)]="form.direcao"><option [ngValue]="undefined">Selecione</option><option value="HIDRAULICA">Hidráulica</option><option value="ELETRICA">Elétrica</option><option value="MECANICA">Mecânica</option></select></label>
             <label>Sistema de tração <input pInputText [(ngModel)]="form.sistemaTracao" maxlength="80" placeholder="Dianteira, Traseira, Integral..." /></label>
             <label>Sistema de injeção <input pInputText [(ngModel)]="form.sistemaInjecao" maxlength="80" placeholder="Multiponto, Direta..." /></label>
             <label>Configuração do motor <input pInputText [(ngModel)]="form.configuracaoMotor" maxlength="80" placeholder="V6, V8, Inline 4..." /></label>
             <label>Freio dianteiro <input pInputText [(ngModel)]="form.freioDianteiro" maxlength="80" placeholder="Disco ventilado..." /></label>
             <label>Freio traseiro <input pInputText [(ngModel)]="form.freioTraseiro" maxlength="80" placeholder="Tambor ou disco..." /></label>
-            <label>Portas <input type="number" min="2" max="6" pInputText [(ngModel)]="form.portas" /></label>
-            <label>Ar-condicionado <select [(ngModel)]="form.arCondicionado"><option [ngValue]="undefined">Não informado</option><option [ngValue]="true">Sim</option><option [ngValue]="false">Não</option></select></label>
-            <label class="nt-ref-wide">Observações <textarea [(ngModel)]="form.observacoes" rows="3"></textarea></label>
           </div>
         </section>
       }
@@ -250,17 +261,18 @@
                     <!-- Placa -->
                     <div class="col-span-12 md:col-span-2 space-y-1">
                         <label class="text-xs font-bold text-slate-700">Placa <span class="text-rose-500">*</span></label>
-                        <input type="text" pInputText [(ngModel)]="form.placa" (blur)="onPlacaBlur()" class="w-full modern-input uppercase tracking-wider font-mono" placeholder="AAA0A00" maxlength="8" />
+                        <input required type="text" pInputText [(ngModel)]="form.placa" (blur)="onPlacaBlur()" class="w-full modern-input uppercase tracking-wider font-mono" placeholder="AAA0A00" maxlength="8" />
                     </div>
 
                     <!-- Marca -->
                     <div class="col-span-12 md:col-span-3 space-y-1">
-                        <label class="text-xs font-bold text-slate-700">Marca</label>
+                        <label class="text-xs font-bold text-slate-700">Marca <span class="text-rose-500">*</span></label>
                         <p-select
                             [options]="marcaOptions"
                             [(ngModel)]="form.marcaId"
                             (onChange)="onMarcaChange()"
                             [loading]="loadingMarcas"
+                            [required]="true"
                             optionLabel="label"
                             optionValue="value"
                             styleClass="w-full modern-select"
@@ -270,13 +282,14 @@
 
                     <!-- Modelo -->
                     <div class="col-span-12 md:col-span-5 space-y-1">
-                        <label class="text-xs font-bold text-slate-700">Modelo</label>
+                        <label class="text-xs font-bold text-slate-700">Modelo <span class="text-rose-500">*</span></label>
                         <p-select
                             [options]="modeloOptions"
                             [(ngModel)]="form.modeloId"
                             (onChange)="onModeloChange()"
                             [loading]="loadingModelos"
-                            [disabled]="!form.marcaId"
+                            [disabled]="!form.marcaId||loadingModelos"
+                            [required]="true"
                             optionLabel="label"
                             optionValue="value"
                             styleClass="w-full modern-select"
@@ -286,12 +299,13 @@
 
                     <!-- Ano -->
                     <div class="col-span-12 md:col-span-2 space-y-1">
-                        <label class="text-xs font-bold text-slate-700">Ano</label>
+                        <label class="text-xs font-bold text-slate-700">Ano do modelo <span class="text-rose-500">*</span></label>
                         <p-select
                             [options]="anoModeloOptions"
                             [(ngModel)]="form.anoModeloId"
                             [loading]="loadingAnosModelos"
-                            [disabled]="!form.modeloId"
+                            [disabled]="!form.modeloId||loadingAnosModelos"
+                            [required]="true"
                             optionLabel="label"
                             optionValue="value"
                             styleClass="w-full modern-select"
@@ -301,17 +315,18 @@
 
                     <!-- Cor -->
                     <div class="col-span-12 md:col-span-3 space-y-1">
-                        <label class="text-xs font-bold text-slate-700">Cor</label>
-                        <input type="text" pInputText [(ngModel)]="form.corExterna" class="w-full modern-input" placeholder="Ex: Preto" />
+                        <label class="text-xs font-bold text-slate-700">Cor <span class="text-rose-500">*</span></label>
+                        <p-select [options]="corOptions" [(ngModel)]="form.corExterna" [required]="true" optionLabel="label" optionValue="value" styleClass="w-full modern-select" placeholder="Informe a cor" appendTo="body" />
                     </div>
 
                     <!-- Combustível -->
                     <div class="col-span-12 md:col-span-3 space-y-1">
-                        <label class="text-xs font-bold text-slate-700">Combustível</label>
+                        <label class="text-xs font-bold text-slate-700">Combustível <span class="text-rose-500">*</span></label>
                         <p-select
                             [options]="combustivelOptions"
                             [(ngModel)]="form.combustivelId"
                             [loading]="loadingCombustiveis"
+                            [required]="true"
                             optionLabel="label"
                             optionValue="value"
                             styleClass="w-full modern-select"

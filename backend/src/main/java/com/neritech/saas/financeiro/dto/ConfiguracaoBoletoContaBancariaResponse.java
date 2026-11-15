@@ -1,0 +1,41 @@
+package com.neritech.saas.financeiro.dto;
+
+import java.math.BigDecimal;
+
+public record ConfiguracaoBoletoContaBancariaResponse(
+        Long contaBancariaId,
+        String numeroConvenio,
+        String descricaoConvenio,
+        String carteira,
+        String variacaoCarteira,
+        String padraoCnab,
+        String reiniciarNumeroRemessa,
+        String numeroAtualRemessa,
+        String numeroControladoBanco,
+        String numeracaoAtualBoleto,
+        Boolean convenioConsultaWs,
+        String documentoEspecies,
+        String tituloAceite,
+        String registroInstantaneo,
+        Boolean taxaBancariaAtiva,
+        BigDecimal taxaBancaria,
+        String dataPagamentoLancamentos,
+        String codigoDesconto1,
+        Integer diasDesconto1,
+        BigDecimal percentualTaxaDesconto1,
+        BigDecimal valorDesconto1,
+        String codigoDesconto2,
+        Integer diasDesconto2,
+        BigDecimal percentualTaxaDesconto2,
+        String codigoJuros,
+        Integer diasJuros,
+        BigDecimal valorJuros,
+        String codigoMulta,
+        Integer diasMulta,
+        BigDecimal percentualTaxaMulta,
+        String codigoProtesto,
+        String codigoBaixaDevolucao,
+        Integer prazoProtesto,
+        Integer diasBaixaAutomatica,
+        java.util.List<String> mensagens) {
+}

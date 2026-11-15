@@ -50,6 +50,7 @@ class DashboardConfiguracaoControllerTest {
             new Configuracao(List.of(new WidgetConfig("inexistente","indicador",1))),
             new Configuracao(List.of(new WidgetConfig("ordens","invalido",1))),
             new Configuracao(List.of(new WidgetConfig("ordens","grafico",4))),
+            new Configuracao(List.of(new WidgetConfig("ordens","grafico",4,1))),
             new Configuracao(List.of(new WidgetConfig("ordens","indicador",1),
                 new WidgetConfig("ordens","indicador",1)))
         )){
@@ -68,5 +69,17 @@ class DashboardConfiguracaoControllerTest {
         assertThat(result.componentes()).hasSize(1);
         verify(jdbc).update(contains("INSERT INTO dashboard_componentes_usuario"),
             eq(3L),eq(50L),contains("ticket-medio"));
+    }
+
+    @Test void aceitaGradeNovaEColunasConfiguradasNaVersaoDois() {
+        TenantContext.setCurrentTenant(3L);
+        when(usuarios.getCurrentUser()).thenReturn(
+            UsuarioResponse.builder().id(50L).empresaId(3L).build());
+        Configuracao result=controller.salvar(new Configuracao(
+            List.of(new WidgetConfig("ordens","grafico",4,2))));
+        assertThat(result.componentes().get(0).gradeVersao()).isEqualTo(2);
+        assertThat(result.componentes().get(0).colunas()).isEqualTo(4);
+        verify(jdbc).update(contains("INSERT INTO dashboard_componentes_usuario"),
+            eq(3L),eq(50L),contains("\"gradeVersao\":2"));
     }
 }

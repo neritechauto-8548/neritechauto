@@ -58,10 +58,16 @@ public class DashboardService {
         BigDecimal lucroPeriodoAnterior = faturamentoPeriodoAnterior.subtract(despesasPeriodoAnterior);
 
         BigDecimal ticketMedio = zeroIfNull(ordemServicoRepository.calculateTicketMedio(empresaId));
+        BigDecimal ticketMedioPeriodo = zeroIfNull(ordemServicoRepository.calculateTicketMedioPeriod(
+                empresaId, startOfMonth.atStartOfDay(), endOfMonth.atTime(23,59,59,999999999)));
         BigDecimal contasReceber = zeroIfNull(contasReceberRepository.calculateTotalPendentes(empresaId));
         BigDecimal contasPagar = zeroIfNull(contasPagarRepository.calculateTotalPendentes(empresaId));
         BigDecimal valoresVencidos = zeroIfNull(
                 contasReceberRepository.calculateTotalVencidos(empresaId, now));
+        BigDecimal recebiveisDoDia = zeroIfNull(contasReceberRepository.calculatePendentesPorVencimento(empresaId, now, now));
+        BigDecimal contasPagarVencidas = zeroIfNull(contasPagarRepository.calculateTotalVencidos(empresaId, now));
+        BigDecimal contasPagarMes = zeroIfNull(contasPagarRepository.calculatePendentesPorVencimento(empresaId, startOfMonth, endOfMonth));
+        BigDecimal recebiveisMes = zeroIfNull(contasReceberRepository.calculatePendentesPorVencimento(empresaId, startOfMonth, endOfMonth));
 
         long veiculosEmAtraso = ordemServicoRepository.countAtrasadas(empresaId);
 
@@ -155,7 +161,12 @@ public class DashboardService {
                 abertosPeriodoAnterior,
                 autorizadosPeriodoAnterior,
                 canceladosPeriodoAnterior,
-                fechadosPeriodoAnterior);
+                fechadosPeriodoAnterior,
+                ticketMedioPeriodo,
+                recebiveisDoDia,
+                contasPagarVencidas,
+                contasPagarMes,
+                recebiveisMes);
     }
 
     private static BigDecimal zeroIfNull(BigDecimal value) {

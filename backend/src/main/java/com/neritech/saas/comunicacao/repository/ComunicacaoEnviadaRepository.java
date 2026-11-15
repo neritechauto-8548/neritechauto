@@ -18,5 +18,7 @@ public interface ComunicacaoEnviadaRepository extends JpaRepository<ComunicacaoE
     Page<ComunicacaoEnviada> findByStatus(StatusComunicacao status, Pageable pageable);
 
     Page<ComunicacaoEnviada> findByEmpresaIdAndStatus(Long empresaId, StatusComunicacao status, Pageable pageable);
+
+    boolean existsByCampanhaIdAndEmpresaId(Long campanhaId, Long empresaId);
 }
 

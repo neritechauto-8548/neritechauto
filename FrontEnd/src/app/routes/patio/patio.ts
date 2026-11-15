@@ -116,7 +116,7 @@ export class PatioComponent implements OnInit, OnDestroy {
   get columns(): PatioColumn[] { return this.board?.columns ?? []; }
   get lastPage(): boolean { return (this.page + 1) * this.size >= (this.board?.count ?? 0); }
   get newTabUrl(): string {
-    return this.router.serializeUrl(this.router.createUrlTree(['/patio'],
+    return this.router.serializeUrl(this.router.createUrlTree(['/patio/operacao'],
       { queryParams: { layout: 'expanded', mode: this.view } }));
   }
 

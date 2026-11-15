@@ -121,7 +121,10 @@ export class CadastroOS implements OnInit {
     { label: 'Revisão', value: TipoOS.REVISAO },
     { label: 'Diagnóstico', value: TipoOS.DIAGNOSTICO },
     { label: 'Orçamento', value: TipoOS.ORCAMENTO },
-    { label: 'Garantia', value: TipoOS.GARANTIA }
+    { label: 'Garantia', value: TipoOS.GARANTIA },
+    { label: 'Recall', value: TipoOS.RECALL },
+    { label: 'Cortesia', value: TipoOS.CORTESIA },
+    { label: 'Perda total', value: TipoOS.PERDA_TOTAL }
   ];
   funcionarios = [{ label: 'ALEXANDRE ROMULO', value: 'ALEXANDRE ROMULO' }]; // Mock
 

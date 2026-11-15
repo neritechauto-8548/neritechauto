@@ -46,6 +46,17 @@ describe('AuthService', () => {
     expect(authService).toBeTruthy();
   });
 
+  it('propaga ao perfil os papéis presentes no JWT assinado quando o endpoint os omite', () => {
+    const segmento = btoa(JSON.stringify({ roles: ['ROLE_ADMIN'] }))
+      .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+    tokenService.set({ access_token: `eyJ0eXAiOiJKV1QifQ.${segmento}.assinatura` });
+    let perfilRecebido: User = {};
+    authService.user().subscribe(perfil => perfilRecebido = perfil);
+    httpMock.expectOne('/usuarios/me').flush({ id: 1, email });
+
+    expect(perfilRecebido.roles).toEqual(['ROLE_ADMIN']);
+  });
+
   it('não aceita resposta 200 sem token como login válido', () => {
     let receivedStatus = 0;
     let accepted = false;

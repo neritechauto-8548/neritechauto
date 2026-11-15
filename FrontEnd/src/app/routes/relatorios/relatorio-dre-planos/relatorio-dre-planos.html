@@ -1,0 +1,15 @@
+<main class="dre-planos-page">
+  <header class="page-title"><div><h1>DRE por planos de contas</h1><p>Resultado por planos de contas, apurado pela emissão ou pelo pagamento.</p></div></header>
+  <section class="card"><header><span>▣</span><div><h2>Escopo</h2><p>Defina o período, a empresa e os planos considerados</p></div></header><div class="body">
+    <div class="period-shortcuts"><button type="button" (click)="dataInicio=dataFim=hoje()">Hoje</button><button type="button" (click)="periodoMes()">Este mês</button><label>Data inicial<input type="date" [(ngModel)]="dataInicio"></label><label>Data final<input type="date" [(ngModel)]="dataFim"></label></div>
+    <label class="field-label">Empresa</label><div class="company">{{opcoes.empresa || 'Carregando empresa da sessão…'}} <small>Escopo autorizado pela sessão</small></div>
+    <div class="filters"><label><span>Referência de análise</span><select [(ngModel)]="referencia"><option value="EMISSAO">Emissão</option><option value="PAGAMENTO">Pagamento</option></select></label><label><span>Situação</span><select [(ngModel)]="situacao"><option value="ABERTA">Aberta</option><option value="LIQUIDADA">Liquidada</option><option value="AMBAS">Aberta e liquidada</option></select></label></div>
+    <label class="field-label">Plano de contas <small>Em branco, todos os planos</small></label><select class="multi" multiple [(ngModel)]="planoIds"><option *ngFor="let p of opcoes.planos" [ngValue]="p.id">{{p.codigo}} — {{p.nome}}</option></select>
+    <p class="hint" *ngIf="referencia==='PAGAMENTO'">Recebimentos parciais são exibidos por evento. O domínio de contas a pagar registra uma data e um valor de pagamento por título; parcelas múltiplas de pagamento não têm eventos próprios identificáveis.</p>
+  </div></section>
+  <p *ngIf="erro" class="error" role="alert">{{erro}}</p>
+  <section class="card result" *ngIf="consultado"><header><div><h2>Resultado</h2><p>{{resultado?.linhas?.length || 0}} lançamentos · {{opcoes.empresa}}</p></div></header>
+    <div class="table-wrap"><table><thead><tr><th>Código</th><th>Plano de contas</th><th>Tipo</th><th>Data</th><th>Situação</th><th>Documento</th><th>Valor</th></tr></thead><tbody><tr *ngFor="let l of resultado?.linhas"><td>{{l.codigo || '—'}}</td><td>{{l.plano}}</td><td>{{l.tipo}}</td><td>{{l.data || '—'}}</td><td>{{l.situacao}}</td><td>{{l.documento || '—'}}</td><td>{{l.valor | currency:'BRL'}}</td></tr><tr *ngIf="!resultado?.linhas?.length"><td colspan="7" class="empty">Nenhum lançamento para os filtros selecionados.</td></tr></tbody></table></div>
+    <footer><span>Receitas <b>{{resultado?.totalReceitas | currency:'BRL'}}</b></span><span>Despesas <b>{{resultado?.totalDespesas | currency:'BRL'}}</b></span><span>Resultado <b>{{resultado?.resultado | currency:'BRL'}}</b></span></footer>
+  </section>
+</main>

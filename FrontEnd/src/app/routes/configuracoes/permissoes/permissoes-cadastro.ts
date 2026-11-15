@@ -12,6 +12,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { ToastModule } from 'primeng/toast';
 import { PermissaoService, PermissaoResponse } from './permissao.service';
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgxPermissionsService } from 'ngx-permissions';
+import { environment } from '@env/environment';
+import { ACESSO_USUARIOS } from '../usuarios/acesso-usuarios';
 
 export interface GrupoPermissao {
   chave: string;
@@ -43,6 +46,7 @@ export class PermissoesCadastro implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly permissaoService = inject(PermissaoService);
   private readonly messageService = inject(MessageService);
+  private readonly permissoes = inject(NgxPermissionsService);
 
   form: FormGroup = this.fb.group({
     nomePerfil: ['', [Validators.required, Validators.maxLength(50)]],
@@ -54,11 +58,25 @@ export class PermissoesCadastro implements OnInit {
   isAdmin = false;
   grupos: GrupoPermissao[] = [];
   todasPermissoes: PermissaoResponse[] = [];
+  gruposVisiveis: GrupoPermissao[] = [];
+  buscaPermissao = '';
+  gruposRecolhidos = new Set<string>();
   loading = true;
   funcaoId?: number;
   versao?: number;
   loadError = '';
   historico: Array<{ operacao: string; data: string }> = [];
+  erroPermissao = '';
+  nomeOriginal = '';
+  permissoesOriginais = new Set<number>();
+
+  private get administrador(): boolean {
+    return environment.uxPreview || !!this.permissoes.getPermission('ADMIN');
+  }
+
+  podeDelegar(permissao: PermissaoResponse): boolean {
+    return this.administrador || !!this.permissoes.getPermission(permissao.valor);
+  }
 
   ngOnInit() {
     const nav = this.router.getCurrentNavigation();
@@ -91,12 +109,16 @@ export class PermissoesCadastro implements OnInit {
   }
 
   popularForm(nome: string, descricao?: string, ativo?: boolean, permissoes?: PermissaoResponse[], sistema?: boolean, versao?: number) {
-    this.form.patchValue({ 
+    this.nomeOriginal = nome;
+    this.form.patchValue({
       nomePerfil: nome,
       descricao: descricao || '',
       ativo: ativo ?? true
     });
-    this.isAdmin = !!sistema;
+    this.isAdmin = !!sistema || (!this.administrador && (
+      !this.permissoes.getPermission(ACESSO_USUARIOS.gerenciarPermissoes)
+      || !!permissoes?.some(permissao => !this.podeDelegar(permissao))
+    ));
     this.versao = versao;
     this.carregarPermissoes(permissoes);
   }
@@ -117,25 +139,97 @@ export class PermissoesCadastro implements OnInit {
           chave,
           permissoes: agrupadas[chave]
         }));
+        this.gruposVisiveis = this.grupos;
+        this.gruposRecolhidos.clear();
+        this.permissoesOriginais = new Set((permissoesSalvas ?? []).map(permissao => permissao.id));
 
         // Cria os formControls dinamicamente e seta os valores se estiver editando
         const permissoesGroup = this.form.get('permissoesSelecionadas') as FormGroup;
         permissoes.forEach(p => {
           const isSelecionado = permissoesSalvas?.some(salva => salva.id === p.id) || false;
-          permissoesGroup.addControl(p.valor, this.fb.control({value: isSelecionado, disabled: this.isAdmin}));
+          permissoesGroup.addControl(p.valor, this.fb.control({value: isSelecionado, disabled: this.isAdmin || !this.podeDelegar(p)}));
         });
 
         this.loading = false;
       },
       error: () => {
         this.loading = false;
-        this.loadError = 'Não foi possível carregar a matriz de capabilities.';
+        this.loadError = 'Não foi possível carregar a matriz de permissões.';
       }
     });
   }
 
   get permissoesForm() {
     return this.form.get('permissoesSelecionadas') as FormGroup;
+  }
+
+  filtrarPermissoes(): void {
+    const busca = this.buscaPermissao.trim().toLocaleLowerCase('pt-BR');
+    this.erroPermissao = '';
+    this.gruposVisiveis = this.grupos.map(grupo => ({
+      ...grupo,
+      permissoes: grupo.permissoes.filter(permissao => !busca
+        || grupo.chave.toLocaleLowerCase('pt-BR').includes(busca)
+        || permissao.descricao.toLocaleLowerCase('pt-BR').includes(busca)
+        || permissao.valor.toLocaleLowerCase('pt-BR').includes(busca))
+    })).filter(grupo => grupo.permissoes.length > 0);
+  }
+
+  grupoExpandido(chave: string): boolean { return !this.gruposRecolhidos.has(chave); }
+
+  alternarGrupo(chave: string): void {
+    if (this.gruposRecolhidos.has(chave)) this.gruposRecolhidos.delete(chave);
+    else this.gruposRecolhidos.add(chave);
+  }
+
+  permissaoSelecionada(permissao: PermissaoResponse): boolean {
+    return Boolean(this.permissoesForm.get(permissao.valor)?.value);
+  }
+
+  grupoSelecionado(grupo: GrupoPermissao): boolean {
+    const disponiveis = grupo.permissoes.filter(permissao => this.isAdmin || this.podeDelegar(permissao));
+    return disponiveis.length > 0 && disponiveis.every(permissao => this.permissaoSelecionada(permissao));
+  }
+
+  grupoParcialmenteSelecionado(grupo: GrupoPermissao): boolean {
+    return !this.grupoSelecionado(grupo) && grupo.permissoes.some(permissao => this.permissaoSelecionada(permissao));
+  }
+
+  alternarPermissoesGrupo(grupo: GrupoPermissao, selecionada: boolean): void {
+    grupo.permissoes.filter(permissao => this.podeDelegar(permissao))
+      .forEach(permissao => this.permissoesForm.get(permissao.valor)?.setValue(selecionada));
+    this.erroPermissao = '';
+  }
+
+  todasSelecionadas(): boolean {
+    return this.grupos.length > 0 && this.grupos
+      .filter(grupo => this.isAdmin || grupo.permissoes.some(permissao => this.podeDelegar(permissao)))
+      .every(grupo => this.grupoSelecionado(grupo)) && this.algumaSelecionada();
+  }
+
+  algumasSelecionadas(): boolean {
+    return this.algumaSelecionada() && !this.todasSelecionadas();
+  }
+
+  private algumaSelecionada(): boolean {
+    return this.todasPermissoes.some(permissao => this.permissaoSelecionada(permissao));
+  }
+
+  alternarTodasPermissoes(selecionada: boolean): void {
+    this.todasPermissoes.filter(permissao => this.podeDelegar(permissao))
+      .forEach(permissao => this.permissoesForm.get(permissao.valor)?.setValue(selecionada));
+    this.erroPermissao = '';
+  }
+
+  aoAlterarPermissao(): void { this.erroPermissao = ''; }
+
+  resetar(): void {
+    this.form.patchValue({ nomePerfil: this.nomeOriginal });
+    this.todasPermissoes.forEach(permissao => this.permissoesForm.get(permissao.valor)
+      ?.setValue(this.permissoesOriginais.has(permissao.id)));
+    this.erroPermissao = '';
+    this.buscaPermissao = '';
+    this.filtrarPermissoes();
   }
 
   salvar() {
@@ -146,6 +240,12 @@ export class PermissoesCadastro implements OnInit {
       return;
     }
     
+    const quantidadeSelecionada = this.todasPermissoes.filter(permissao => this.permissaoSelecionada(permissao)).length;
+    if (quantidadeSelecionada < 1) {
+      this.erroPermissao = 'Necessário informar ao menos 1 permissão';
+      return;
+    }
+
     this.loading = true;
     const value = this.form.value;
     
@@ -174,20 +274,21 @@ export class PermissoesCadastro implements OnInit {
       next: () => {
         this.loading = false;
         this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Perfil salvo com sucesso' });
-        this.router.navigateByUrl('/configuracoes/permissoes');
+        this.voltar();
       },
       error: (error: HttpErrorResponse) => {
         this.loading = false;
         const detail = error.status === 403 ? 'Operação não autorizada.'
           : error.status === 409 ? (error.error?.message || 'Conflito: recarregue o perfil antes de salvar.')
           : error.status === 0 ? 'Sem conexão. Verifique sua rede e tente novamente.'
-          : 'Erro ao salvar perfil';
+      : (error.error?.message || 'Erro ao salvar grupo de usuário');
         this.messageService.add({ severity: 'error', summary: 'Erro', detail });
       }
     });
   }
 
   voltar() {
-    this.router.navigateByUrl('/configuracoes/permissoes');
+    const podeListar = this.administrador || !!this.permissoes.getPermission(ACESSO_USUARIOS.visualizarGrupos);
+    this.router.navigateByUrl(podeListar ? '/configuracoes/permissoes' : '/home');
   }
 }

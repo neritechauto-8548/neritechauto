@@ -17,5 +17,11 @@ public interface FluxoCaixaRepository extends JpaRepository<FluxoCaixa, Long>, J
 
     Optional<FluxoCaixa> findByEmpresaIdAndDocumentoIdAndTipoMovimentacao(
             Long empresaId, Long documentoId, com.neritech.saas.financeiro.domain.enums.TipoMovimentacao tipoMovimentacao);
+
+    Optional<FluxoCaixa> findByIdAndEmpresaIdAndEstornadoFalse(Long id, Long empresaId);
+
+    boolean existsByEstornoDe_IdAndEmpresaId(Long estornoDeId, Long empresaId);
+
+    java.util.List<FluxoCaixa> findByEmpresaIdAndTransferenciaId(Long empresaId, Long transferenciaId);
 }
 

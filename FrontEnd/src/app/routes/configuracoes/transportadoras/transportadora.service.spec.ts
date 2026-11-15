@@ -60,8 +60,8 @@ describe('ADM-010 — integração Angular Transportadoras', () => {
     r.flush({ pedidoId: 456, numeroNf: 'NF-123' });
   });
 
-  it('inactivates carrier role without deleting purchase invoices', () => {
-    api.inativar(12).subscribe();
+  it('sends a DELETE request for an unreferenced carrier', () => {
+    api.excluir(12).subscribe();
     const r = http.expectOne(`${url}/12`);
     expect(r.request.method).toBe('DELETE');
     r.flush(null);

@@ -17,6 +17,8 @@ public interface DiagnosticoMapper {
     @Mapping(target = "versao", ignore = true)
     @Mapping(target = "dataDiagnostico", ignore = true)
     @Mapping(target = "dataAprovacaoCliente", ignore = true)
+    @Mapping(target = "empresaId", ignore = true)
+    @Mapping(target = "clienteId", ignore = true)
     Diagnostico toEntity(DiagnosticoRequest request);
 
     @Mapping(source = "ordemServico.id", target = "ordemServicoId")
@@ -32,5 +34,7 @@ public interface DiagnosticoMapper {
     @Mapping(target = "versao", ignore = true)
     @Mapping(target = "dataDiagnostico", ignore = true)
     @Mapping(target = "dataAprovacaoCliente", ignore = true)
+    @Mapping(target = "empresaId", ignore = true)
+    @Mapping(target = "clienteId", ignore = true)
     void updateEntityFromRequest(DiagnosticoRequest request, @MappingTarget Diagnostico entity);
 }

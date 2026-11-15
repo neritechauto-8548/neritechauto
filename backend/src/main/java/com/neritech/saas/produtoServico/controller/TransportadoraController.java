@@ -45,7 +45,7 @@ public class TransportadoraController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('FORN_EDIT_PEDIDOS')")
-    public void inativar(@PathVariable Long id) { service.inativar(id); }
+    public void excluir(@PathVariable Long id) { service.excluir(id); }
 
     @GetMapping("/{id}/historico")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('FORN_LISTAR_PEDIDOS')")

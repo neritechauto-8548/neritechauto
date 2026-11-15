@@ -111,7 +111,7 @@ class RecursosReferenciaControllerTest {
         TenantContext.setCurrentTenant(7L);
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> controller.criarAcessorio(new RecursosReferenciaController.AcessorioInput(
-                "   ", true, false, true)));
+                "   ", true, false, true, null)));
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
         verifyNoInteractions(jdbc);
     }
@@ -121,7 +121,7 @@ class RecursosReferenciaControllerTest {
         when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(7L), eq("Estepe"), eq(-1L))).thenReturn(1);
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> controller.criarAcessorio(new RecursosReferenciaController.AcessorioInput(
-                "Estepe", true, false, true)));
+                "Estepe", true, false, true, null)));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(jdbc, never()).update(anyString(), any(Object[].class));
     }

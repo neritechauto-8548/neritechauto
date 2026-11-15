@@ -4,17 +4,19 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { Page } from '../categoria/categoria-produto.service';
 
-export type TipoItem = 'SN' | 'AV' | 'AB';
+export type TipoItem = 'SN' | 'AV' | 'AB' | 'UE' | 'ME' | 'CL' | 'CO';
 export interface ItQuestionarioRequest {
   questionarioId: number;
   dsItQuestionario: string;
   tpItQuestionario: TipoItem;
+  opcoes: string[];
 }
 export interface ItQuestionarioResponse {
   id: number;
   questionarioId: number;
   dsItQuestionario: string;
   tpItQuestionario: TipoItem;
+  opcoes: string[];
   dataCadastro?: string;
   dataAtualizacao?: string;
 }

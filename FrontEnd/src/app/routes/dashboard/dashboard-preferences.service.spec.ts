@@ -28,14 +28,14 @@ describe('HOME — configuração pessoal persistida no backend',()=>{
     expect(values.componentes.length).toBe(2);
   });
 
-  it('salva ordem, tipo e quantidade de colunas em uma única operação',()=>{
+  it('salva configuração completa, ordem, tipo e colunas em uma única operação',()=>{
     if(environment.uxPreview){pending('somente modo de preview');return;}
-    const input=[{id:'ordens',tipo:'grafico' as const,colunas:2}];
+    const input=[{id:'ordens',tipo:'grafico' as const,colunas:3,gradeVersao:2,titulo:'TESTE_MVP_Ordens',campos:['osAbertas','ticketMedioMes'],tipoGrafico:'barras' as const,tipoCurva:'linear' as const,periodo:'7dias' as const,tiposOS:['MANUTENCAO'],situacoes:['ABERTO']}];
     let saved:any;
     service.salvar(input).subscribe(res=>saved=res);
     const req=http.expectOne(url);
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({componentes:input});
+    expect(req.request.body.componentes[0]).toEqual(input[0]);
     expect(req.request.body).not.toEqual(jasmine.objectContaining({empresaId:1}));
     req.flush({componentes:input});
     expect(saved.componentes).toEqual(input);

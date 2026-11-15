@@ -19,6 +19,15 @@ public class ItChecklist extends BaseEntity {
     @Column(name = "ds_itchecklist", nullable = false, length = 255)
     private String dsItChecklist;
 
+    @Column(name = "prioridade", nullable = false, length = 10)
+    private String prioridade = "ALTA";
+
+    @Column(name = "produto_id")
+    private Long produtoId;
+
+    @Column(name = "servico_id")
+    private Long servicoId;
+
     public Checklist getChecklist() {
         return checklist;
     }
@@ -34,4 +43,11 @@ public class ItChecklist extends BaseEntity {
     public void setDsItChecklist(String dsItChecklist) {
         this.dsItChecklist = dsItChecklist;
     }
+
+    public String getPrioridade() { return prioridade; }
+    public void setPrioridade(String prioridade) { this.prioridade = prioridade; }
+    public Long getProdutoId() { return produtoId; }
+    public void setProdutoId(Long produtoId) { this.produtoId = produtoId; }
+    public Long getServicoId() { return servicoId; }
+    public void setServicoId(Long servicoId) { this.servicoId = servicoId; }
 }

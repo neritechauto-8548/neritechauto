@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.Set;
 
 @Data
 @Builder
@@ -17,6 +16,7 @@ public class UsuarioResponse {
     private Long id;
     private Long empresaId;
     private String nomeCompleto;
+    private String login;
     private String email;
     private boolean ativo;
     private boolean bloqueado;
@@ -24,9 +24,10 @@ public class UsuarioResponse {
     private LocalDateTime conviteTokenExpira;
     private Integer versao;
     
-    private Set<String> funcoes;
-    private Set<Long> funcoesIds;
-    private Set<String> permissions;
+    private Long grupoId;
+    private String grupoNome;
+    private boolean administrador;
+    private java.util.Set<String> permissions;
     
     // Perfil data
     private String cargo;
@@ -39,4 +40,5 @@ public class UsuarioResponse {
     private com.neritech.saas.empresa.domain.enums.StatusAssinatura subscriptionStatus;
     private String stripeUrl;
     private java.util.Map<String, Object> preferencias;
+    private Long funcionarioId;
 }

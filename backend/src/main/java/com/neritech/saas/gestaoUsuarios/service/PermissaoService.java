@@ -1,6 +1,7 @@
 package com.neritech.saas.gestaoUsuarios.service;
 
 import com.neritech.saas.gestaoUsuarios.domain.Permissao;
+import com.neritech.saas.gestaoUsuarios.domain.CatalogoPermissoesGrupo;
 import com.neritech.saas.gestaoUsuarios.dto.PermissaoResponse;
 import com.neritech.saas.gestaoUsuarios.repository.PermissaoRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,10 @@ import java.util.List;
 public class PermissaoService {
 
     private final PermissaoRepository permissaoRepository;
+
+    public List<PermissaoResponse> listarCatalogoDeGrupos() {
+        return CatalogoPermissoesGrupo.PERMISSOES;
+    }
 
     @Transactional(readOnly = true)
     public List<Permissao> findAll() {

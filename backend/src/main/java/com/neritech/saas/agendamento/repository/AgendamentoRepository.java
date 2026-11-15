@@ -1,6 +1,7 @@
 package com.neritech.saas.agendamento.repository;
 
 import com.neritech.saas.agendamento.domain.Agendamento;
+import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 /**
  * Repository para Agendamento
@@ -18,6 +20,9 @@ import java.util.Optional;
 public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> {
 
     List<Agendamento> findByEmpresaId(Long empresaId);
+
+    List<Agendamento> findByEmpresaIdAndCanalAgendamentoInOrderByDataAgendamentoAscHoraInicioAsc(
+            Long empresaId, Collection<CanalAgendamento> canais);
 
     Optional<Agendamento> findByIdAndEmpresaId(Long id, Long empresaId);
 

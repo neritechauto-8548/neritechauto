@@ -11,6 +11,7 @@ public interface PlanoContaMapper {
     PlanoConta toEntity(PlanoContaRequest request);
 
     @Mapping(target = "contaPaiNome", source = "contaPai.nome")
+    @Mapping(target = "hierarquia", expression = "java(Boolean.TRUE.equals(entity.getAceitaLancamento()) ? \"ANALITICA\" : \"SINTETICA\")")
     PlanoContaResponse toResponse(PlanoConta entity);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)

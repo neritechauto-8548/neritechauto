@@ -6,6 +6,7 @@
       <p class="subtitle">Ordens de serviço em andamento, com dados da empresa autenticada.</p>
     </div>
     <div class="header-actions">
+      <a class="action" routerLink="/patio">Gestão de atividades</a>
       <button type="button" class="action" (click)="reload()" [disabled]="refreshing">Atualizar</button>
       @if (expanded) {
         <button type="button" class="action" (click)="restore()">Restaurar</button>

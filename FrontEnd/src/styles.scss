@@ -22,6 +22,23 @@
 .cdk-overlay-container:has(.nt-configuracoes-empresa-painel) {
   z-index: 20000 !important;
 }
+.cdk-overlay-container:has(.nt-contas-pagar-panel) { z-index: 21000 !important; }
+.cdk-overlay-container:has(.nt-movimentacao-bancaria-panel) { z-index: 21000 !important; }
+.nt-movimentacao-bancaria-panel { border-radius: 0; box-shadow: -12px 0 35px rgba(15, 23, 42, .18); }
+.nt-contas-pagar-panel {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  max-width: 100vw !important;
+  transform: none !important;
+}
+.cdk-overlay-container:has(.nt-compras-drawer-fiscal) {
+  z-index: 20000 !important;
+}
+.nt-compras-backdrop.cdk-overlay-backdrop {
+  background: rgb(0 0 0 / 0.32);
+}
 .nt-configuracoes-empresa-painel {
   position: fixed !important;
   inset: 0 !important;
@@ -34,6 +51,91 @@
   z-index: 30001 !important;
 }
 
+/* Kits usa dois drawers consecutivos anexados ao overlay global. */
+.cdk-overlay-container:has(.nt-kits-criacao),
+.cdk-overlay-container:has(.nt-kits-selecao) {
+  z-index: 22000 !important;
+}
+.cdk-overlay-container:has(.nt-kits-criacao) .cdk-global-overlay-wrapper,
+.cdk-overlay-container:has(.nt-kits-selecao) .cdk-global-overlay-wrapper {
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+}
+.nt-kits-criacao,
+.nt-kits-selecao {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  max-width: 100vw !important;
+  transform: none !important;
+}
+.nt-kits-backdrop {
+  background: rgb(16 24 40 / 36%) !important;
+}
+
+/* O cadastro de usuário usa a mesma camada global do modal de configurações,
+   mantendo o cabeçalho e o rodapé acima da navegação da aplicação. */
+.cdk-overlay-container:has(.nt-usuarios-modal-painel) {
+  z-index: 20000 !important;
+}
+.nt-usuarios-modal-painel {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+
+/* O painel do funcionário é anexado ao overlay global para não herdar o recorte
+   nem o contexto de posicionamento do conteúdo abaixo do menu superior. */
+.cdk-overlay-container:has(.nt-funcionarios-modal-painel) {
+  z-index: 20000 !important;
+}
+.nt-funcionarios-modal-painel {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+
+/* O drawer de EPIs usa um overlay global para cobrir inclusive o cabeçalho. */
+.cdk-overlay-container:has(.nt-epi-modal-painel) {
+  z-index: 21000 !important;
+}
+.nt-epi-modal-painel {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+.cdk-overlay-container:has(.nt-contatos-modal-painel) {
+  z-index: 21000 !important;
+}
+.nt-contatos-modal-painel {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+.cdk-overlay-container:has(.nt-epis-form-modal-painel) {
+  z-index: 21000 !important;
+}
+.nt-epis-form-modal-painel {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+}
 // Global Styles for NeriTech V2 (Stripe-like)
 html, body {
   font-family: 'Inter', system-ui, sans-serif;
@@ -255,6 +357,257 @@ mat-dialog-container,
   z-index: 9998 !important;
 }
 
+/* O painel de cadastro de peças é anexado ao body pelo PrimeNG. Estas regras
+   globais mantêm o drawer preso ao topo e à base da janela, sem centralização. */
+.p-dialog-mask:has(.p-dialog.estoque-painel-cadastro) {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+  padding: 0 !important;
+}
+.p-dialog.estoque-painel-cadastro {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  width: min(100vw, 1000px) !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+.p-dialog.estoque-painel-cadastro.estoque-painel-insumo {
+  width: min(780px, 100vw) !important;
+}
+.p-dialog.estoque-painel-cadastro .p-dialog-content {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.p-dialog.estoque-painel-cadastro app-cadastro-produto {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+/* Drawer de composição de estoque e modal de aplicação da peça são anexados
+   ao body; os estilos globais preservam o layout após saírem da árvore da rota. */
+.p-dialog-mask:has(.p-dialog.dialogo-composicao-estoque) {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+.p-dialog.dialogo-composicao-estoque {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  width: min(620px, 100vw) !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+.p-dialog.dialogo-composicao-estoque .p-dialog-content {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.dialogo-composicao-estoque .dialogo-selecao-cabecalho {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  min-height: 82px !important;
+  flex: 0 0 82px !important;
+  padding: 14px 16px !important;
+  border-bottom: 1px solid #cbd5df !important;
+}
+.dialogo-composicao-estoque .dialogo-selecao-cabecalho > strong { color: #111827; font-size: 19px; font-weight: 600; }
+.dialogo-composicao-estoque .dialogo-selecao-cabecalho > button { display: grid; width: 28px; height: 28px; place-items: center; border: 0; background: transparent; color: #4b5563; cursor: pointer; }
+.dialogo-composicao-estoque .composicao-conteudo {
+  display: grid !important;
+  align-content: start !important;
+  gap: 18px !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+  padding: 20px 32px 28px !important;
+}
+.dialogo-composicao-estoque .cartao-empresa { position: relative; display: grid; gap: 3px; padding: 16px; border: 1px solid #dbe1e8; border-radius: 9px; }
+.dialogo-composicao-estoque .cartao-empresa small { color: #8591a0; font-size: 12px; }
+.dialogo-composicao-estoque .cartao-empresa strong { font-size: 16px; font-weight: 500; }
+.dialogo-composicao-estoque .cartao-empresa > mat-icon { position: absolute; top: 50%; right: 14px; color: #102b78; transform: translateY(-50%); }
+.dialogo-composicao-estoque .ajuda-calculo { display: inline-flex; align-items: center; justify-self: center; gap: 8px; border: 0; background: transparent; color: #0f2c78; font: inherit; cursor: pointer; }
+.dialogo-composicao-estoque .grade-composicao { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; }
+.dialogo-composicao-estoque .grade-composicao .campo { display: flex; min-width: 0; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 500; }
+.dialogo-composicao-estoque .grade-composicao input { box-sizing: border-box; width: 100%; min-width: 0; height: 42px; border: 1px solid #cbd5df; border-radius: 8px; padding: 0 12px; background: #fff; font: inherit; font-size: 15px; font-weight: 400; }
+.dialogo-composicao-estoque .grade-composicao input:disabled { border-color: #e1e5e9; background: #f0f2f4; color: #c6ccd3; }
+.dialogo-composicao-estoque .entrada-prefixo { display: flex; height: 42px; align-items: center; overflow: hidden; border: 1px solid #cbd5df; border-radius: 8px; }
+.dialogo-composicao-estoque .entrada-prefixo > span { width: 36px; flex: 0 0 auto; color: #8994a1; text-align: center; }
+.dialogo-composicao-estoque .entrada-prefixo input { height: 40px; border: 0; border-radius: 0; padding-left: 4px; outline: 0; }
+.dialogo-composicao-estoque .entrada-prefixo .ajuda-comissao { display: grid; width: 34px; height: 40px; flex: 0 0 auto; place-items: center; border: 0; background: transparent; color: #102d7c; cursor: help; }
+.dialogo-composicao-estoque .grade-composicao .campo-largo { grid-column: 1 / -1; }
+.dialogo-composicao-estoque .dialogo-produto-rodape {
+  flex: 0 0 auto !important;
+  margin-top: auto !important;
+  padding: 12px 30px !important;
+  border-top: 1px solid #cbd5df !important;
+}
+.dialogo-composicao-estoque .dialogo-produto-rodape { display: flex; justify-content: flex-end; gap: 16px; }
+.dialogo-composicao-estoque .dialogo-produto-rodape .botao { min-width: 110px; }
+
+.p-dialog-mask:has(.p-dialog.dialogo-aplicacao) {
+  z-index: 21000 !important;
+  background: rgb(0 0 0 / 80%) !important;
+}
+.p-dialog.dialogo-aplicacao {
+  width: min(440px, calc(100vw - 24px)) !important;
+  overflow: hidden !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  box-shadow: 0 16px 45px #11182730 !important;
+}
+.p-dialog.dialogo-aplicacao .p-dialog-content { padding: 0 !important; }
+.dialogo-aplicacao .dialogo-produto-cabecalho {
+  display: flex;
+  box-sizing: border-box;
+  height: 52px;
+  min-height: 52px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 0;
+}
+.dialogo-aplicacao .dialogo-produto-cabecalho strong { color: #8490a0; font-size: 15px; font-weight: 500; }
+.dialogo-aplicacao .dialogo-produto-cabecalho > button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #4b5563;
+  cursor: pointer;
+}
+.dialogo-aplicacao .dialogo-produto-corpo {
+  display: grid;
+  gap: 16px;
+  padding: 14px 16px 18px;
+}
+.dialogo-aplicacao .dialogo-produto-corpo .campo { display: flex; min-width: 0; flex-direction: column; gap: 7px; font-size: 15px; }
+.dialogo-aplicacao .dialogo-produto-corpo .campo b { color: #ef4444; }
+.dialogo-aplicacao .dialogo-produto-corpo input,
+.dialogo-aplicacao .dialogo-produto-corpo textarea,
+.dialogo-aplicacao .dialogo-produto-corpo select {
+  box-sizing: border-box;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #cbd5df;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+  font-size: 15px;
+}
+.dialogo-aplicacao .dialogo-produto-corpo textarea { min-height: 65px; resize: vertical; }
+.dialogo-aplicacao .dialogo-produto-corpo small { color: #8591a0; font-size: 14px; }
+.dialogo-aplicacao .grade-dialogo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.dialogo-aplicacao .seletor-ano { position: relative; display: flex; min-width: 0; }
+.dialogo-aplicacao .seletor-ano select { padding-right: 64px; color: #8a96a5; }
+.dialogo-aplicacao .seletor-ano select:not(.ano-vazio) { color: #111827; }
+.dialogo-aplicacao .seletor-ano > button {
+  position: absolute;
+  top: 1px;
+  right: 27px;
+  display: grid;
+  width: 30px;
+  height: 40px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #4b5563;
+  cursor: pointer;
+}
+.dialogo-aplicacao .seletor-ano-final:disabled { border-color: #e1e5e9 !important; background: #f0f2f4 !important; color: #c6ccd3 !important; }
+.dialogo-aplicacao .dialogo-produto-rodape { display: flex; gap: 16px; padding: 0 16px 16px; }
+.dialogo-aplicacao .dialogo-produto-rodape .botao { min-width: 0; flex: 1; }
+@media (max-width: 560px) {
+  .dialogo-composicao-estoque .composicao-conteudo { padding: 16px !important; }
+  .dialogo-composicao-estoque .grade-composicao { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dialogo-aplicacao .grade-dialogo { grid-template-columns: 1fr; }
+}
+
+.nt-ref-category-prime-dialog.p-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  border-radius: 9px;
+}
+.nt-ref-category-prime-dialog .p-dialog-content {
+  padding: 0 !important;
+  overflow: auto;
+}
+
+/* Drawers de cadastro do cliente seguem a mesma camada do cadastro de cliente:
+   anexados ao body e sobre o menu superior. */
+.p-dialog-mask:has(.nt-ref-contact-dialog),
+.p-dialog-mask:has(.nt-client-address-dialog) {
+  z-index: 21000 !important;
+}
+.nt-reference-client-drawer.p-dialog {
+  border-radius: 0 !important;
+  margin: 0 !important;
+  box-shadow: -8px 0 24px #0002 !important;
+  overflow: hidden !important;
+}
+.nt-reference-client-drawer .p-dialog-header {
+  box-sizing: border-box !important;
+  height: 57px !important;
+  min-height: 57px !important;
+  flex: 0 0 57px !important;
+  padding: 8px 18px !important;
+  border-bottom: 1px solid #d5dce5 !important;
+}
+.nt-reference-client-drawer .p-dialog-content {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+.nt-reference-client-drawer .p-dialog-content > .nt-ref-contact-layout,
+.nt-reference-client-drawer .p-dialog-content > .nt-client-address-drawer {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.p-dialog-mask:has(.nt-ref-contact-dialog) .nt-ref-contact-dialog,
+.p-dialog-mask:has(.nt-client-address-dialog) .nt-client-address-dialog {
+  z-index: 21001 !important;
+}
+
 // ColorPicker & Overlay Z-Index Global Fix
 .p-colorpicker-panel,
 .p-overlay {
@@ -389,4 +742,151 @@ mat-dialog-container,
   :where(.p-dialog, .p-drawer, .p-paginator, .p-button) {
     transition-duration: 0.01ms !important;
   }
+}
+/* Painéis de veículos precisam cobrir também o cabeçalho global. */
+mat-sidenav-container:has(.nt-vehicle-filter-mask) {
+  z-index: 2001 !important;
+}
+mat-sidenav-content:has(.nt-vehicle-filter-mask) {
+  z-index: 2002 !important;
+}
+
+/* Drawer de seleção de peças substitutas: painel de ponta a ponta, com cabeçalho fixo e tabela rolável. */
+.p-dialog-mask:has(.p-dialog.dialogo-selecao-substitutas) {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+  padding: 0 !important;
+  z-index: 2100 !important;
+}
+.p-dialog.dialogo-selecao-substitutas {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  width: min(1100px, 100vw) !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  border: 1px solid #cbd5df !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  background: #fff !important;
+  box-shadow: -8px 0 24px rgb(15 23 42 / 8%) !important;
+}
+.p-dialog.dialogo-selecao-substitutas .p-dialog-content {
+  display: flex !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.dialogo-selecao-substitutas .dialogo-selecao-cabecalho {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 86px;
+  flex: 0 0 86px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #cbd5df;
+  padding: 12px 16px;
+  background: #fff;
+}
+.dialogo-selecao-substitutas .selecao-substitutas-conteudo {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: 16px;
+  overflow: auto;
+  padding: 20px 32px;
+}
+.dialogo-selecao-substitutas .busca-substitutas { display: flex; min-width: 0; gap: 16px; }
+.dialogo-selecao-substitutas .busca-substitutas > label { min-width: 0; height: 42px; flex: 1 1 auto; }
+.dialogo-selecao-substitutas .busca-substitutas > button { min-width: 108px; height: 42px; flex: 0 0 auto; }
+.dialogo-selecao-substitutas .rolagem-tabela { min-width: 0; overflow: auto; border: 1px solid #d7dee6; border-radius: 9px; }
+.dialogo-selecao-substitutas table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.dialogo-selecao-substitutas .coluna-descricao { width: 39%; }
+.dialogo-selecao-substitutas .coluna-barras { width: 18%; }
+.dialogo-selecao-substitutas .coluna-interno { width: 18%; }
+.dialogo-selecao-substitutas .coluna-fabricante { width: 13%; }
+.dialogo-selecao-substitutas .coluna-acao { width: 12%; }
+.dialogo-selecao-substitutas th { height: 60px; padding: 0 16px !important; white-space: nowrap; }
+.dialogo-selecao-substitutas td { height: 71px; padding: 10px 16px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialogo-selecao-substitutas th:last-child,
+.dialogo-selecao-substitutas td:last-child { border-left: 1px solid #d7dee6; text-align: center; }
+.dialogo-selecao-substitutas .substituta-ordenar {
+  display: flex;
+  width: 100%;
+  min-height: 0 !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #8792a0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dialogo-selecao-substitutas .substituta-ordenar mat-icon { width: 16px; height: 16px; color: #17191c; font-size: 16px; }
+.dialogo-selecao-substitutas .acao-selecionar { min-height: 0 !important; white-space: nowrap; }
+@media (max-width: 640px) {
+  .dialogo-selecao-substitutas .selecao-substitutas-conteudo { padding: 16px; }
+  .dialogo-selecao-substitutas .busca-substitutas { gap: 8px; }
+  .dialogo-selecao-substitutas .busca-substitutas > button { min-width: 90px; }
+}
+.nt-cotacoes-backdrop { background: rgba(0, 0, 0, .32); }
+.matero-page-content:has(app-cotacoes) { padding: 20px 40px 40px !important; }
+.cdk-overlay-pane.nt-cotacoes-edicao,
+.cdk-overlay-pane.nt-cotacoes-selecao,
+.cdk-overlay-pane.nt-cotacoes-fornecedores { max-width: 100vw !important; }
+.cdk-overlay-pane.nt-cotacoes-confirmacao { height: auto !important; }
+.cdk-overlay-pane.nt-inspecao-drawer {
+  align-self: stretch;
+  width: min(760px, 100vw) !important;
+  max-width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+}
+.nt-inspecao-drawer .mat-mdc-dialog-container { width: 100%; height: 100%; max-height: 100%; padding: 0; }
+.nt-inspecao-drawer .mat-mdc-dialog-surface { width: 100%; height: 100%; max-height: 100%; border-radius: 0 !important; }
+.nt-inspecao-backdrop { background: rgba(16, 24, 40, .48); }
+.cdk-overlay-container { z-index: 1200 !important; }
+.cdk-overlay-pane.nt-checkin-dialog-panel { width: min(496px, calc(100vw - 24px)) !important; max-width: calc(100vw - 24px) !important; }
+.cdk-overlay-container:has(.report-workspace-pane) { z-index: 1400 !important; }
+.cdk-overlay-pane.report-workspace-pane { width: calc(100vw - 12px) !important; height: calc(100dvh - 12px) !important; max-width: calc(100vw - 12px) !important; max-height: calc(100dvh - 12px) !important; }
+.cdk-overlay-pane.report-workspace-pane.fullscreen { width: 100vw !important; height: 100dvh !important; max-width: 100vw !important; max-height: 100dvh !important; }
+.cdk-overlay-pane.report-workspace-pane > * { display: block; width: 100%; height: 100%; }
+.cdk-overlay-container:has(.faturamento-preview-pane) { z-index: 1500 !important; }
+.cdk-overlay-pane.faturamento-preview-pane { width: min(1200px, calc(100vw - 32px)) !important; height: min(805px, calc(100dvh - 32px)) !important; max-width: calc(100vw - 32px) !important; max-height: calc(100dvh - 32px) !important; }
+.cdk-overlay-pane.faturamento-preview-pane > * { display: block; width: 100%; height: 100%; }
+.cdk-overlay-backdrop.nt-checkin-backdrop { background: rgba(0, 0, 0, .58); }
+.cdk-overlay-pane.nt-checkout-dialog-panel { width: min(496px, calc(100vw - 24px)) !important; max-width: calc(100vw - 24px) !important; }
+.cdk-overlay-backdrop.nt-checkout-backdrop { background: rgba(0, 0, 0, .82); }
+/* Keep transient toasts below active drawers/dialogs so they cannot block
+   controls at the bottom of a short viewport. */
+.p-toast { z-index: 1100 !important; }
+.cdk-overlay-pane.patio-workspace-drawer {
+  align-self: stretch; top: 0 !important; right: 0 !important; left: auto !important; width: min(600px, 94vw) !important; max-width: 94vw !important;
+  height: 100dvh !important; min-height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important;
+}
+.cdk-overlay-pane.patio-workspace-drawer.patio-workspace-detail { width: min(980px, 94vw) !important; }
+.patio-workspace-drawer .cdk-dialog-container { width: 100%; height: 100dvh; min-height: 100dvh; max-height: 100dvh; padding: 0; }
+.patio-workspace-drawer .workspace-dialog { display: flex; flex-direction: column; width: 100%; height: 100dvh !important; min-height: 100dvh; max-height: 100dvh; overflow: auto; }
+.cdk-overlay-pane.patio-workspace-modal { max-width: min(560px, 94vw) !important; }
+.patio-workspace-modal .workspace-dialog { border-radius: 12px; box-shadow: 0 18px 50px #0f172a33; }
+.cdk-overlay-backdrop.patio-workspace-backdrop { background: rgba(16, 24, 40, .48); }
+@media (max-width: 767px) {
+  .matero-page-content:has(app-cotacoes) { padding: 16px 12px 24px !important; }
+  .cdk-overlay-pane.nt-cotacoes-edicao,
+  .cdk-overlay-pane.nt-cotacoes-selecao { width: 100vw !important; }
+  .cdk-overlay-pane.nt-inspecao-drawer { width: 100vw !important; }
 }

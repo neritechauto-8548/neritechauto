@@ -1,16 +1,16 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { RouterModule, ActivatedRoute } from '@angular/router';
 
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { ToastModule } from 'primeng/toast';
-import { MenuItem, MessageService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
-import { MenuModule } from 'primeng/menu';
 import { NgxPermissionsService } from 'ngx-permissions';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 
 import { VeiculoService } from './veiculo.service';
 import { ClientesNav } from '../../cliente/clientes-nav';
@@ -31,7 +31,6 @@ import { VeiculoResponse, StatusVeiculo } from '../models/veiculo.models';
     TooltipModule,
     ToastModule,
     SkeletonModule,
-    MenuModule,
     RouterModule,
     ClientesNav,
     CadastroVeiculo,
@@ -39,11 +38,11 @@ import { VeiculoResponse, StatusVeiculo } from '../models/veiculo.models';
   providers: [MessageService]
 })
 export class Veiculo implements OnInit {
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly veiculoService = inject(VeiculoService);
   private readonly messageService = inject(MessageService);
   private readonly permissionsService = inject(NgxPermissionsService);
+  private readonly confirmationService = inject(ConfirmationService);
 
   // Estado
   loading = false;
@@ -52,6 +51,8 @@ export class Veiculo implements OnInit {
   readonly isUxPreview = environment.uxPreview;
   filterOpen = false;
   cadastroOpen = false;
+  cadastroEdicaoId: number | null = null;
+  excluindoVeiculoId: number | null = null;
   draftCliente = '';
   draftMarca = '';
   draftModelo = '';
@@ -61,10 +62,26 @@ export class Veiculo implements OnInit {
   filterModelo = '';
   filterPlaca = '';
   get canCreateVehicle(): boolean { return this.isUxPreview || !!this.permissionsService.getPermission('VEICULO_CRIAR'); }
+  get podeExcluirVeiculo(): boolean { return !this.isUxPreview && !!this.permissionsService.getPermission('VEICULO_EXCLUIR'); }
   openCreate(): void {
-    if (this.canCreateVehicle) this.cadastroOpen = true;
+    if (this.canCreateVehicle) { this.cadastroEdicaoId = null; this.cadastroOpen = true; }
   }
-  onCreated(): void { this.cadastroOpen = false; this.loadVehicles(this.filterByCustomerId); }
+  onCreated(): void { this.cadastroOpen = false; this.cadastroEdicaoId = null; this.loadVehicles(this.filterByCustomerId); }
+  baixarRelatorio(): void {
+    const escapar = (valor: unknown): string => `"${String(valor ?? '').replaceAll('"', '""')}"`;
+    const linhas = [
+      ['Modelo do veículo', 'Placa', 'Marca', 'Ano de fabricação', 'Ano do modelo', 'Cliente'],
+      ...this.filtered.map(veiculo => [veiculo.modeloNome, veiculo.placa, veiculo.marcaNome,
+        veiculo.anoFabricacao, veiculo.anoModelo, veiculo.clienteNome]),
+    ];
+    const conteudo = '\uFEFF' + linhas.map(linha => linha.map(escapar).join(';')).join('\r\n');
+    const endereco = URL.createObjectURL(new Blob([conteudo], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = endereco;
+    link.download = 'relatorio-veiculos.csv';
+    link.click();
+    URL.revokeObjectURL(endereco);
+  }
   applyFilter(): void {
     this.filterCliente = this.draftCliente.trim().toLocaleLowerCase('pt-BR');
     this.filterMarca = this.draftMarca.trim().toLocaleLowerCase('pt-BR');
@@ -186,37 +203,27 @@ export class Veiculo implements OnInit {
     }
   }
 
-  // Menu popup
-  activeRow: any = null;
-  activeMenuItems: MenuItem[] = [];
-
-  toggleMenu(row: any, event: Event, menu: any) {
-    this.currentVeiculo = row;
-    this.activeMenuItems = this.menuItemsFor(row);
-    menu.toggle(event);
-  }
-
-  menuItemsFor(row: any): MenuItem[] {
-    const items: MenuItem[] = [];
-    if (this.permissionsService.getPermission('VEICULO_EDITAR')) {
-      items.push({
-        label: 'Editar Veículo',
-        icon: 'pi pi-pencil',
-        routerLink: ['/veiculo/editar', row.id]
+  excluirVeiculo(veiculo: VeiculoResponse): void {
+    if (!this.podeExcluirVeiculo || this.excluindoVeiculoId !== null) return;
+    this.confirmationService.confirm({
+      title: 'Excluir veículo',
+      message: `Deseja excluir o veículo “${veiculo.modeloNome || veiculo.placa}”?`,
+      confirmText: 'Excluir veículo', cancelText: 'Cancelar', type: 'danger', icon: 'delete'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.excluindoVeiculoId = veiculo.id;
+      this.veiculoService.delete(veiculo.id).subscribe({
+        next: () => {
+          this.excluindoVeiculoId = null;
+          this.messageService.add({ severity: 'success', summary: 'Veículo excluído', detail: 'Veículo removido do cadastro.' });
+          this.loadVehicles(this.filterByCustomerId);
+        },
+        error: () => {
+          this.excluindoVeiculoId = null;
+          this.messageService.add({ severity: 'error', summary: 'Não foi possível excluir', detail: 'Verifique se o veículo possui vínculos e tente novamente.' });
+        }
       });
-    }
-    items.push({
-      label: 'Visualizar Cliente',
-      icon: 'pi pi-user',
-      routerLink: ['/cliente/editar', row.clienteId]
     });
-    items.push({
-      label: 'Nova OS',
-      icon: 'pi pi-file-edit',
-      routerLink: ['/os/cadastro'],
-      queryParams: { veiculoId: row.id }
-    });
-    return items;
   }
 
   cadastrarVeiculo() {
@@ -240,7 +247,8 @@ export class Veiculo implements OnInit {
       });
       return;
     }
-    this.router.navigate(['/veiculo/editar', veiculo.id]);
+    this.cadastroEdicaoId = veiculo.id;
+    this.cadastroOpen = true;
   }
 
   // Helpers
@@ -266,9 +274,4 @@ export class Veiculo implements OnInit {
     return placa || '';
   }
 
-  // Menu helper
-  currentVeiculo: VeiculoResponse | null = null;
-  setVeiculo(veiculo: VeiculoResponse) {
-    this.currentVeiculo = veiculo;
-  }
 }

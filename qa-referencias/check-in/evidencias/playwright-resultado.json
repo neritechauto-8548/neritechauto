@@ -1,0 +1,153 @@
+{
+  "auth": {
+    "status": 200,
+    "userId": 14,
+    "companyId": 12
+  },
+  "references": 1,
+  "requirements": 8,
+  "screenshot": "REF-001-check-in.png",
+  "destinationsTested": [
+    {
+      "label": "Gerar diagnóstico",
+      "url": "/diagnostico"
+    },
+    {
+      "label": "Gerar orçamento",
+      "url": "/orcamento/cadastro-orcamento"
+    },
+    {
+      "label": "Abrir OS",
+      "url": "/os/cadastro"
+    },
+    {
+      "label": "Gerar atividade",
+      "url": "/patio"
+    },
+    {
+      "label": "Gerar checklist",
+      "url": "/configuracoes/checklist?acao=nova-analise&origem=CHECK_IN"
+    }
+  ],
+  "appointmentDisabled": true,
+  "focusTrap": true,
+  "closeBy": [
+    "Escape",
+    "X",
+    "backdrop"
+  ],
+  "legacyRouteOpensDialog": true,
+  "createRead": {
+    "id": 7,
+    "marker": "TESTE_MVP_CHECKIN_20261113232301",
+    "plate": "PEY2642",
+    "status": "PENDENTE",
+    "listRead": {
+      "status": 200,
+      "found": true,
+      "count": 3
+    },
+    "item": "TESTE_MVP_CHECKIN_20261113232301_ITEM",
+    "detailRead": {
+      "status": 200,
+      "inspection": {
+        "id": 7,
+        "veiculoId": 9,
+        "veiculoPlaca": "PEY2642",
+        "veiculoModelo": "Hummer Hard-Top 6.5 4x4 Diesel TB",
+        "cliente": "Alice Queiroz",
+        "checklistId": 11,
+        "checklist": "te",
+        "origem": "CHECK_IN",
+        "status": "PENDENTE",
+        "prioridade": "NORMAL",
+        "inspetor": "TESTE_MVP_CHECKIN_20261113232301",
+        "revisor": null,
+        "prazo": null,
+        "visibilidade": "INTERNA",
+        "observacoes": "TESTE_MVP_CHECKIN_20261113232301",
+        "ordemServicoId": null,
+        "dataCadastro": "2026-11-13T23:23:02.081640Z",
+        "dataAtualizacao": "2026-11-13T23:23:02.081640Z",
+        "totalItens": 1,
+        "achados": 0,
+        "totalServicos": 0,
+        "totalPecas": 0,
+        "evidencias": 0
+      },
+      "items": [
+        {
+          "id": 2,
+          "descricao": "TESTE_MVP_CHECKIN_20261113232301_ITEM",
+          "prioridade": "ALTA",
+          "resultado": "PENDENTE",
+          "observacao": null,
+          "produtoId": null,
+          "servicoId": null,
+          "quantidadeProduto": 1,
+          "valorProduto": 0,
+          "quantidadeServico": 1,
+          "valorServico": 0,
+          "ordem": 1,
+          "evidencias": 0
+        }
+      ]
+    }
+  },
+  "pageErrors": [],
+  "screenshotBounds": [
+    [
+      "checkin-choice ng-star-inserted",
+      12,
+      4,
+      496,
+      503
+    ],
+    [
+      "checkin-choice__option ng-star-inserted",
+      28,
+      86,
+      464,
+      60
+    ],
+    [
+      "checkin-choice__option ng-star-inserted",
+      28,
+      155,
+      464,
+      60
+    ],
+    [
+      "checkin-choice__option ng-star-inserted",
+      28,
+      224,
+      464,
+      60
+    ],
+    [
+      "checkin-choice__option ng-star-inserted",
+      28,
+      294,
+      464,
+      60
+    ],
+    [
+      "checkin-choice__option ng-star-inserted",
+      28,
+      363,
+      464,
+      60
+    ],
+    [
+      "checkin-choice__option checkin-choice__option--disabled",
+      28,
+      432,
+      464,
+      60
+    ]
+  ],
+  "screenshotViewport": {
+    "width": 528,
+    "height": 521
+  }
+}

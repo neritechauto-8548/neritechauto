@@ -1,24 +1,34 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@core';
+import { ACESSO_USUARIOS } from './usuarios/acesso-usuarios';
 
 export const routes: Routes = [
   {
     path: 'usuarios',
     canActivate: [permissionGuard],
     loadComponent: () => import('./usuarios/usuarios').then(m => m.UsuariosComponent),
-    data: { title: 'Usuários', requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
+    data: {
+      title: 'Usuários', permissionMode: 'any',
+      requiredPermissions: ['ADMIN', ACESSO_USUARIOS.visualizar, ACESSO_USUARIOS.adicionar]
+    }
   },
   {
     path: 'usuarios/novo',
     canActivate: [permissionGuard],
-    loadComponent: () => import('./usuarios/cadastro-usuario/cadastro-usuario').then(m => m.CadastroUsuarioComponent),
-    data: { title: 'Novo Usuário', requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
+    loadComponent: () => import('./usuarios/usuarios').then(m => m.UsuariosComponent),
+    data: { title: 'Novo Usuário', requiredPermissions: ACESSO_USUARIOS.adicionar, novoUsuario: true }
   },
   {
     path: 'usuarios/editar/:id',
     canActivate: [permissionGuard],
-    loadComponent: () => import('./usuarios/cadastro-usuario/cadastro-usuario').then(m => m.CadastroUsuarioComponent),
-    data: { title: 'Editar Usuário', requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
+    loadComponent: () => import('./usuarios/usuarios').then(m => m.UsuariosComponent),
+    data: { title: 'Editar Usuário', requiredPermissions: ['ADMIN', ACESSO_USUARIOS.editar], permissionMode: 'any' }
+  },
+  {
+    path: 'integracoes',
+    canActivate: [permissionGuard],
+    loadComponent: () => import('./integracoes/integracoes.page').then(m => m.IntegracoesComponent),
+    data: { title: 'Integrações', requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
   },
   {
     path: 'preferencias',
@@ -148,6 +158,12 @@ export const routes: Routes = [
     data: { title: 'Questionário de Envio' },
   },
   {
+    path: 'informativos',
+    canActivate: [permissionGuard],
+    loadComponent: () => import('./informativos/informativos').then(m => m.InformativosComponent),
+    data: { title: 'Informativos', requiredPermissions: ['ADMIN', 'perm_informativo_informativos'], permissionMode: 'any' }
+  },
+  {
     path: 'opcoes-envio',
     loadComponent: () => import('./modelos-mensagens/modelos-mensagens').then(m => m.ModelosMensagens),
     data: { title: 'Opções de Envio' },
@@ -166,19 +182,31 @@ export const routes: Routes = [
     path: 'permissoes',
     canActivate: [permissionGuard],
     loadComponent: () => import('./permissoes/permissoes').then(m => m.Permissoes),
-    data: { title: 'Permissões', requiredPermissions: 'ADMIN' }
+    data: {
+      title: 'Permissões',
+      requiredPermissions: ['ADMIN', ACESSO_USUARIOS.visualizarGrupos],
+      permissionMode: 'any'
+    }
   },
   {
     path: 'permissoes/cadastro',
     canActivate: [permissionGuard],
     loadComponent: () => import('./permissoes/permissoes-cadastro').then(m => m.PermissoesCadastro),
-    data: { title: 'Cadastro de Perfil', requiredPermissions: 'ADMIN' }
+    data: {
+      title: 'Cadastro de Perfil',
+      requiredPermissions: ['ADMIN', ACESSO_USUARIOS.adicionarGrupos],
+      permissionMode: 'any'
+    }
   },
   {
     path: 'permissoes/editar/:id',
     canActivate: [permissionGuard],
     loadComponent: () => import('./permissoes/permissoes-cadastro').then(m => m.PermissoesCadastro),
-    data: { title: 'Editar Perfil', requiredPermissions: 'ADMIN' }
+    data: {
+      title: 'Editar Perfil',
+      requiredPermissions: ['ADMIN', ACESSO_USUARIOS.visualizarGrupos, ACESSO_USUARIOS.gerenciarPermissoes],
+      permissionMode: 'any'
+    }
   },
   {
     path: 'veiculo-modelo',

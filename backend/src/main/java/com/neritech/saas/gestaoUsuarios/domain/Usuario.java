@@ -6,8 +6,6 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 @Table(name = "usuarios")
@@ -24,6 +22,9 @@ public class Usuario extends TenantEntity {
 
     @Column(nullable = false)
     private String email;
+
+    @Column(nullable = false, length = 80)
+    private String login;
 
     @Column(nullable = false)
     private String senha;
@@ -50,12 +51,7 @@ public class Usuario extends TenantEntity {
     @OneToOne(mappedBy = "usuario", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private PerfilUsuario perfil;
 
-    @ManyToMany(fetch = FetchType.EAGER)
-    @JoinTable(
-        name = "usuarios_funcoes",
-        joinColumns = @JoinColumn(name = "usuario_id"),
-        inverseJoinColumns = @JoinColumn(name = "funcao_id")
-    )
-    @Builder.Default
-    private Set<Funcao> funcoes = new HashSet<>();
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "grupo_id", nullable = false)
+    private GrupoUsuario grupo;
 }

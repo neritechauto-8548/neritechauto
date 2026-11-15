@@ -25,12 +25,6 @@
     </button>
   </section>
 
-  @if (notice) {
-    <div class="feedback success" role="status">{{notice}}
-      <button type="button" aria-label="Fechar aviso" (click)="notice=''">×</button>
-    </div>
-  }
-
   <section class="table-card" aria-label="Lista de transportadoras">
     <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de transportadoras">
       <table>
@@ -50,9 +44,9 @@
               <td>{{documentoItem(item) || '—'}}</td>
               <td>{{regiaoItem(item)}}</td>
               <td class="actions-cell">
-                <button type="button" class="delete-button" (click)="remover(item)" [disabled]="!item.ativo || saving"
-                  [attr.aria-label]="'Desativar transportadora ' + item.nomeFantasia"
-                  title="Desativar transportadora">
+                <button type="button" class="delete-button" (click)="remover(item)" [disabled]="saving"
+                  [attr.aria-label]="'Excluir transportadora ' + item.nomeFantasia"
+                  title="Excluir transportadora">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 4h4M7 7l1 13h8l1-13M10 10v7M14 10v7"/></svg>
                 </button>
               </td>

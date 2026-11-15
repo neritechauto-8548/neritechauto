@@ -53,5 +53,12 @@ public record ProdutoResponse(
                 String codigoSubstituto1,
                 String codigoSubstituto2,
                 BigDecimal descontoFornecedorPercentual,
-                ProdutoFiscalResponse dadosFiscais) {
+                ProdutoFiscalResponse dadosFiscais,
+                String tipoProduto,
+                String codigoEmpresa,
+                String codigoLocaliza,
+                Integer quilometragemManutencao,
+                String unidadeAlternativa,
+                BigDecimal fatorConversao,
+                Boolean disponivelDiagnostico) {
 }

@@ -4,10 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
-import com.neritech.saas.gestaoUsuarios.domain.Funcao;
+import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
 import com.neritech.saas.gestaoUsuarios.domain.Permissao;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.PermissaoRepository;
 import com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
@@ -35,7 +35,7 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired UsuarioRepository usuarios;
-    @Autowired FuncaoRepository funcoes;
+    @Autowired GrupoUsuarioRepository funcoes;
     @Autowired PermissaoRepository permissoes;
     @Autowired SessaoUsuarioRepository sessoes;
     @Autowired PasswordEncoder encoder;
@@ -48,8 +48,8 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
     void loginRefreshELogoutPreservamJwtLongoSemQuebrarIsolamentoAB() throws Exception {
         long a = empresa("TOKEN-A");
         long b = empresa("TOKEN-B");
-        Funcao adminA = funcao(a);
-        Funcao adminB = funcao(b);
+        GrupoUsuario adminA = funcao(a);
+        GrupoUsuario adminB = funcao(b);
         // Real capability claims exercise the prior >255 storage failure.
         for (int i = 0; i < 15; i++) {
             String value = "TEST_SESSION_CAPABILITY_" + a + "_" + i + "_" + "X".repeat(80);
@@ -218,15 +218,15 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
                 Long.class, suffix + Long.toString(System.nanoTime(), 36), suffix);
     }
 
-    private Funcao funcao(long company) {
-        Funcao role = funcoes.save(TestDataBuilder.umaFuncao().comEmpresaId(company).comNome("ADMIN").build());
+    private GrupoUsuario funcao(long company) {
+        GrupoUsuario role = funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(company).comNome("ADMIN").build());
         roleIds.add(role.getId());
         return role;
     }
 
-    private Usuario usuario(long company, String email, Funcao funcao) {
+    private Usuario usuario(long company, String email, GrupoUsuario funcao) {
         Usuario user = usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(company)
-                .comEmail(email).comSenha(encoder.encode("senha123")).comFuncao(funcao).build());
+                .comEmail(email).comSenha(encoder.encode("senha123")) .comGrupo(funcao).build());
         userIds.add(user.getId());
         return user;
     }

@@ -7,6 +7,7 @@ import com.neritech.saas.cliente.domain.enums.StatusCliente;
 import com.neritech.saas.cliente.domain.enums.TipoCliente;
 import com.neritech.saas.cliente.dto.ClienteRequest;
 import com.neritech.saas.cliente.dto.ClienteResponse;
+import com.neritech.saas.cliente.dto.AlteracaoCategoriaCliente;
 import com.neritech.saas.cliente.mapper.ClienteMapper;
 import com.neritech.saas.cliente.service.ClienteService;
 import com.neritech.saas.common.exception.BusinessException;
@@ -143,6 +144,16 @@ public class ClienteController {
                         @Parameter(description = "Novos dados do cliente", required = true) @Valid @RequestBody ClienteRequest request) {
                 Cliente saved = service.update(id, request);
                 return ResponseEntity.ok(ClienteMapper.toResponse(saved));
+        }
+
+        @PatchMapping("/{id}/categoria")
+        @PreAuthorize("hasRole('ADMIN') or hasAuthority('CLIENTE_EDITAR')")
+        @Operation(summary = "Atualizar categoria do cliente", description = "Atualiza somente a categoria do cliente da empresa autenticada.")
+        public ResponseEntity<ClienteResponse> atualizarCategoria(
+                        @Parameter(description = "ID do cliente", required = true) @PathVariable Long id,
+                        @Valid @RequestBody AlteracaoCategoriaCliente alteracao) {
+                Cliente salvo = service.atualizarCategoria(id, alteracao.categoria());
+                return ResponseEntity.ok(ClienteMapper.toResponse(salvo));
         }
 
         /**

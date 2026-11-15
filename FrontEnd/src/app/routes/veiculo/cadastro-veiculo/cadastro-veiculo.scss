@@ -23,6 +23,16 @@
 .nt-ref-vehicle-block{border:1px solid #dce4ec;border-radius:8px;padding:14px;background:#fff}
 .nt-ref-vehicle-block h3{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px;margin:0 0 4px;font-weight:700}
 .nt-ref-vehicle-block h3 small{font-size:10px;color:#254486;background:#e7efff;border-radius:99px;padding:3px 9px;font-weight:550}
+.nt-ref-vehicle-section-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:0;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer}
+.nt-ref-vehicle-section-heading{display:flex;min-width:0;flex-direction:column;gap:4px}
+.nt-ref-vehicle-section-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#18253a}
+.nt-ref-vehicle-section-description{padding-left:39px;color:#7c8b9e;font-size:11px;line-height:1.5}
+.nt-ref-vehicle-section-actions{display:flex;flex:none;align-items:center;gap:9px}
+.nt-ref-vehicle-section-actions small{font-size:10px;color:#254486;background:#e7efff;border-radius:99px;padding:3px 9px;font-weight:550}
+.nt-ref-vehicle-section-arrow{display:inline-block;color:#52647b;font-size:20px;line-height:1;transition:transform .16s ease}
+.nt-ref-vehicle-section-arrow.expanded{transform:rotate(90deg)}
+.nt-ref-vehicle-assisted-content{margin-top:13px}
+.nt-ref-vehicle-section-toggle:focus-visible{outline:2px solid #2453ac;outline-offset:3px;border-radius:5px}
 .nt-ref-vehicle-block p{font-size:11px;color:#7c8b9e;margin:6px 0 13px;line-height:1.5}
 .nt-ref-vehicle-block>p-autoComplete{display:block;width:100%}
 .nt-ref-vehicle-block .p-autocomplete{width:100%}
@@ -149,3 +159,37 @@
 .nt-ref-client-nested-panel cadastro-cliente{display:flex;flex:1;min-height:0;overflow:hidden}
 .nt-ref-client-nested-panel cadastro-cliente>main{height:100%;max-width:none;width:100%}
 @media(max-width:620px){.nt-ref-customer-select{margin-left:0}.nt-ref-customer-card p{margin-left:0}.nt-ref-vehicle-block>p{padding-left:0}.nt-ref-source-selector{flex-wrap:wrap}.nt-ref-capability-grid{grid-template-columns:1fr}}
+
+/* Formulário lateral na escala das capturas de veículos. */
+.nt-ref-vehicle-drawer{width:100%;flex:1;min-width:0;font-size:14px}
+.nt-ref-vehicle-header{height:66px;min-height:66px;padding:15px 18px}
+.nt-ref-vehicle-header h2{font-size:19px}
+.nt-ref-vehicle-scroll{padding:20px 32px;gap:16px}
+.nt-ref-vehicle-block{padding:16px!important}
+.nt-ref-vehicle-block h3,.nt-ref-customer-card h3{font-size:15px!important}
+.nt-ref-vehicle-block p,.nt-ref-customer-card p{font-size:13px!important}
+.nt-ref-vehicle-fields{gap:14px 16px}
+.nt-ref-vehicle-fields label,.nt-ref-vehicle-lookup label{font-size:14px!important;line-height:20px}
+.nt-ref-vehicle-fields input,.nt-ref-vehicle-fields select,.nt-ref-vehicle-fields textarea,.nt-ref-vehicle-lookup input{height:42px;min-height:42px;padding:8px 12px;font-size:14px!important}
+.nt-ref-customer-trigger{height:42px;font-size:14px}
+.nt-ref-customer-selected b{font-size:14px}
+.nt-ref-customer-selected small{font-size:12px}
+.nt-ref-customer-menu>input,.nt-ref-customer-menu .nt-ref-new-customer{height:38px;min-height:38px;font-size:14px}
+.nt-ref-customer-items>button{min-height:45px}
+.nt-ref-customer-items strong{font-size:13px}
+.nt-ref-customer-items small{font-size:11px}
+.nt-ref-vehicle-image{height:270px}
+.nt-ref-vehicle-image img{max-height:260px}
+.nt-ref-vehicle-image{cursor:pointer;position:relative}
+.nt-ref-vehicle-image input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.nt-ref-vehicle-image:focus-within{outline:2px solid #1e40af;outline-offset:2px}
+.nt-ref-vehicle-image-empty{flex-direction:row;text-align:left}
+.nt-ref-vehicle-image-empty span{color:#173988;font-size:14px;font-weight:500}
+.nt-ref-vehicle-image-empty small{display:block;margin-top:4px;font-weight:400}
+.nt-ref-vehicle-fields label>span em{color:#ef4444;font-style:normal;font-weight:700}
+.nt-ref-vehicle-fields select:required:invalid{color:#8a97a8}
+.nt-ref-vehicle-fields select option{color:#172033}
+.nt-ref-vehicle-fields select option[value=""]{color:#8a97a8}
+.nt-ref-vehicle-footer{height:66px;min-height:66px;padding:12px 28px}
+.nt-ref-vehicle-footer button{height:42px;min-height:42px;font-size:14px}
+@media(max-width:610px){.nt-ref-vehicle-scroll{padding:14px}.nt-ref-vehicle-footer{padding:10px 14px}}

@@ -31,6 +31,37 @@ public class ContasReceber extends TenantEntity {
     private Long clienteId;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cliente_id", insertable = false, updatable = false)
+    private com.neritech.saas.cliente.domain.Cliente cliente;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "seguradora_id")
+    private com.neritech.saas.empresa.domain.Seguradora seguradora;
+
+    @Column(name = "tipo_favorecido", nullable = false, length = 20)
+    private String tipoFavorecido = "CLIENTE";
+
+    @Column(name = "numero_documento", length = 80)
+    private String numeroDocumento;
+
+    @Column(name = "valor_acrescimo_desconto", nullable = false, precision = 12, scale = 2)
+    private BigDecimal valorAcrescimoDesconto = BigDecimal.ZERO;
+
+    @Column(name = "valor_tarifa", nullable = false, precision = 12, scale = 2)
+    private BigDecimal valorTarifa = BigDecimal.ZERO;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grupo_id")
+    private GrupoContasReceber grupo;
+
+    @Column(name = "etiqueta_id")
+    private Long etiquetaId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tipo_documento_id")
+    private TipoDocumentoFinanceiro tipoDocumento;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "fatura_id")
     private Fatura fatura;
 

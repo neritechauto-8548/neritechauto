@@ -28,6 +28,22 @@ public class Estoque extends BaseEntity {
     @Column(name = "preco_custo_lote", precision = 10, scale = 4)
     private BigDecimal precoCustoLote;
 
+    @Column(name = "estoque_minimo", precision = 10, scale = 2) private BigDecimal estoqueMinimo;
+    @Column(name = "estoque_maximo", precision = 10, scale = 2) private BigDecimal estoqueMaximo;
+    @Column(name = "ipi_percentual", precision = 7, scale = 4) private BigDecimal ipiPercentual;
+    @Column(name = "substituicao_tributaria", precision = 12, scale = 4) private BigDecimal substituicaoTributaria;
+    @Column(name = "custo_fixo_percentual", precision = 7, scale = 4) private BigDecimal custoFixoPercentual;
+    @Column(name = "valor_frete", precision = 12, scale = 4) private BigDecimal valorFrete;
+    @Column(name = "despesas_operacionais_percentual", precision = 7, scale = 4) private BigDecimal despesasOperacionaisPercentual;
+    @Column(name = "outras_despesas", precision = 12, scale = 4) private BigDecimal outrasDespesas;
+    @Column(name = "custo_real", precision = 12, scale = 4) private BigDecimal custoReal;
+    @Column(name = "localizacao", length = 150) private String localizacao;
+    @Column(name = "icms_desonerado", precision = 12, scale = 4) private BigDecimal icmsDesonerado;
+    @Column(name = "margem_lucro_percentual", precision = 7, scale = 4) private BigDecimal margemLucroPercentual;
+    @Column(name = "desconto_maximo_percentual", precision = 7, scale = 4) private BigDecimal descontoMaximoPercentual;
+    @Column(name = "preco_venda", precision = 12, scale = 4) private BigDecimal precoVenda;
+    @Column(name = "comissao_percentual", precision = 7, scale = 4) private BigDecimal comissaoPercentual;
+
     @Column(name = "nota_fiscal_numero", length = 50)
     private String notaFiscalNumero;
 
@@ -87,6 +103,37 @@ public class Estoque extends BaseEntity {
     public void setPrecoCustoLote(BigDecimal precoCustoLote) {
         this.precoCustoLote = precoCustoLote;
     }
+
+    public BigDecimal getEstoqueMinimo() { return estoqueMinimo; }
+    public void setEstoqueMinimo(BigDecimal value) { this.estoqueMinimo = value; }
+    public BigDecimal getEstoqueMaximo() { return estoqueMaximo; }
+    public void setEstoqueMaximo(BigDecimal value) { this.estoqueMaximo = value; }
+    public BigDecimal getIpiPercentual() { return ipiPercentual; }
+    public void setIpiPercentual(BigDecimal value) { this.ipiPercentual = value; }
+    public BigDecimal getSubstituicaoTributaria() { return substituicaoTributaria; }
+    public void setSubstituicaoTributaria(BigDecimal value) { this.substituicaoTributaria = value; }
+    public BigDecimal getCustoFixoPercentual() { return custoFixoPercentual; }
+    public void setCustoFixoPercentual(BigDecimal value) { this.custoFixoPercentual = value; }
+    public BigDecimal getValorFrete() { return valorFrete; }
+    public void setValorFrete(BigDecimal value) { this.valorFrete = value; }
+    public BigDecimal getDespesasOperacionaisPercentual() { return despesasOperacionaisPercentual; }
+    public void setDespesasOperacionaisPercentual(BigDecimal value) { this.despesasOperacionaisPercentual = value; }
+    public BigDecimal getOutrasDespesas() { return outrasDespesas; }
+    public void setOutrasDespesas(BigDecimal value) { this.outrasDespesas = value; }
+    public BigDecimal getCustoReal() { return custoReal; }
+    public void setCustoReal(BigDecimal value) { this.custoReal = value; }
+    public String getLocalizacao() { return localizacao; }
+    public void setLocalizacao(String value) { this.localizacao = value; }
+    public BigDecimal getIcmsDesonerado() { return icmsDesonerado; }
+    public void setIcmsDesonerado(BigDecimal value) { this.icmsDesonerado = value; }
+    public BigDecimal getMargemLucroPercentual() { return margemLucroPercentual; }
+    public void setMargemLucroPercentual(BigDecimal value) { this.margemLucroPercentual = value; }
+    public BigDecimal getDescontoMaximoPercentual() { return descontoMaximoPercentual; }
+    public void setDescontoMaximoPercentual(BigDecimal value) { this.descontoMaximoPercentual = value; }
+    public BigDecimal getPrecoVenda() { return precoVenda; }
+    public void setPrecoVenda(BigDecimal value) { this.precoVenda = value; }
+    public BigDecimal getComissaoPercentual() { return comissaoPercentual; }
+    public void setComissaoPercentual(BigDecimal value) { this.comissaoPercentual = value; }
 
     public String getNotaFiscalNumero() {
         return notaFiscalNumero;

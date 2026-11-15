@@ -4,16 +4,23 @@ import com.neritech.saas.financeiro.domain.*;
 import com.neritech.saas.financeiro.domain.enums.StatusTitulo;
 import com.neritech.saas.financeiro.dto.ContasPagarRequest;
 import com.neritech.saas.financeiro.dto.ContasPagarResponse;
+import com.neritech.saas.financeiro.dto.AgruparContasPagarRequest;
+import com.neritech.saas.financeiro.dto.GerarParcelasContasPagarRequest;
+import com.neritech.saas.financeiro.dto.AtribuirEtiquetaContaPagarRequest;
 import com.neritech.saas.financeiro.mapper.ContasPagarMapper;
 import com.neritech.saas.financeiro.repository.*;
 import com.neritech.saas.empresa.repository.DepartamentoContabioRepository;
+import com.neritech.saas.rh.repository.FuncionarioRepository;
+import com.neritech.saas.produtoServico.repository.FornecedorRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +31,11 @@ public class ContasPagarService {
     private final ContaBancariaRepository contaBancariaRepository;
     private final DepartamentoContabioRepository departamentoContabioRepository;
     private final PlanoContaRepository planoContaRepository;
+    private final TipoDocumentoFinanceiroRepository tipoDocumentoRepository;
+    private final FuncionarioRepository funcionarioRepository;
+    private final FornecedorRepository fornecedorRepository;
+    private final GrupoContasPagarRepository grupoRepository;
+    private final JdbcTemplate jdbc;
     private final ContasPagarMapper mapper;
     private final FluxoCaixaRepository fluxoCaixaRepository;
     private final FechamentoCaixaService fechamentoCaixaService;
@@ -42,7 +54,59 @@ public class ContasPagarService {
     }
 
     @Transactional
+    public List<ContasPagarResponse> agrupar(Long empresaId, Long usuarioId, AgruparContasPagarRequest request) {
+        var ids = request.contasIds().stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.size() < 2) throw new IllegalArgumentException("Selecione ao menos duas contas para agrupar");
+        var contas = repository.findAllByIdsAndEmpresaId(ids, empresaId);
+        if (contas.size() != ids.size()) throw new EntityNotFoundException("Uma ou mais contas não foram encontradas na empresa");
+        if (contas.stream().anyMatch(c -> c.getGrupoId() != null)) throw new IllegalArgumentException("Uma ou mais contas já pertencem a um agrupamento");
+        var grupo = new GrupoContasPagar();
+        grupo.setEmpresaId(empresaId);
+        grupo.setCriadoPor(usuarioId);
+        grupo = grupoRepository.save(grupo);
+        final Long grupoId = grupo.getId();
+        contas.forEach(conta -> conta.setGrupoId(grupoId));
+        return repository.saveAll(contas).stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContasPagarResponse> listarGrupo(Long grupoId, Long empresaId) {
+        grupoRepository.findByIdAndEmpresaId(grupoId, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Agrupamento não encontrado"));
+        return repository.findByEmpresaIdAndGrupoId(empresaId, grupoId).stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional
+    public ContasPagarResponse atribuirEtiqueta(Long id, Long empresaId, AtribuirEtiquetaContaPagarRequest request) {
+        ContasPagar conta = repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Conta a pagar não encontrada"));
+        if (request.etiquetaId() != null && !Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from etiquetas_financeiras where id = ? and empresa_id = ?)",
+                Boolean.class, request.etiquetaId(), empresaId))) {
+            throw new EntityNotFoundException("Etiqueta financeira não encontrada na empresa");
+        }
+        conta.setEtiquetaId(request.etiquetaId());
+        return mapper.toResponse(repository.save(conta));
+    }
+
+    @Transactional
     public ContasPagarResponse create(Long empresaId, ContasPagarRequest request) {
+        return criarConta(empresaId, request, request.grupoId());
+    }
+
+    @Transactional
+    public List<ContasPagarResponse> gerarParcelas(Long empresaId, Long usuarioId, GerarParcelasContasPagarRequest request) {
+        List<ContasPagarRequest> parcelas = request.parcelas();
+        if (parcelas.size() == 1) return List.of(criarConta(empresaId, parcelas.get(0), parcelas.get(0).grupoId()));
+        GrupoContasPagar grupo = new GrupoContasPagar();
+        grupo.setEmpresaId(empresaId);
+        grupo.setCriadoPor(usuarioId);
+        grupo = grupoRepository.save(grupo);
+        Long grupoId = grupo.getId();
+        return parcelas.stream().map(parcela -> criarConta(empresaId, parcela, grupoId)).toList();
+    }
+
+    private ContasPagarResponse criarConta(Long empresaId, ContasPagarRequest request, Long grupoId) {
         if (request.status() == StatusTitulo.PAGO) {
             fechamentoCaixaService.validarCaixaAberto(empresaId, request.dataPagamento() != null ? request.dataPagamento() : LocalDate.now());
         }
@@ -50,6 +114,9 @@ public class ContasPagarService {
         ContasPagar entity = mapper.toEntity(request);
         entity.setEmpresaId(empresaId);
         entity.setCriadoPor(1L); // TODO: Get from security context
+        if (grupoId != null) grupoRepository.findByIdAndEmpresaId(grupoId, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Agrupamento não encontrado na empresa"));
+        entity.setGrupoId(grupoId);
 
         if (entity.getNumeroTitulo() == null || entity.getNumeroTitulo().isBlank()) {
             entity.setNumeroTitulo("CP-" + System.currentTimeMillis());
@@ -130,6 +197,33 @@ public class ContasPagarService {
     }
 
     private void updateRelationships(ContasPagar entity, ContasPagarRequest request, Long empresaId) {
+        String tipoFavorecido = request.tipoFavorecido() == null ? entity.getTipoFavorecido() : request.tipoFavorecido();
+        if (!"FORNECEDOR".equals(tipoFavorecido) && !"FUNCIONARIO".equals(tipoFavorecido)) {
+            throw new IllegalArgumentException("Tipo de favorecido inválido");
+        }
+        if ("FUNCIONARIO".equals(tipoFavorecido)) {
+            if (request.funcionarioId() == null) throw new IllegalArgumentException("Funcionário é obrigatório");
+            funcionarioRepository.findByIdAndEmpresaId(request.funcionarioId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Funcionário não encontrado na empresa"));
+            entity.setFuncionarioId(request.funcionarioId());
+            entity.setFornecedorId(null);
+        } else if (request.tipoFavorecido() != null) {
+            if (request.fornecedorId() == null) throw new IllegalArgumentException("Fornecedor é obrigatório");
+            fornecedorRepository.findByIdAndEmpresaId(request.fornecedorId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Fornecedor não encontrado na empresa"));
+            entity.setFornecedorId(request.fornecedorId());
+            entity.setFuncionarioId(null);
+        }
+        if (request.tipoDocumentoId() != null) {
+            tipoDocumentoRepository.findByIdAndEmpresaId(request.tipoDocumentoId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Tipo de documento não encontrado na empresa"));
+        }
+        if (request.etiquetaId() != null && !Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from etiquetas_financeiras where id = ? and empresa_id = ?)",
+                Boolean.class, request.etiquetaId(), empresaId))) {
+            throw new EntityNotFoundException("Etiqueta financeira não encontrada na empresa");
+        }
+
         if (request.formaPagamentoId() != null) {
             FormaPagamento forma = formaPagamentoRepository.findByIdAndEmpresaId(request.formaPagamentoId(), empresaId)
                     .orElseThrow(() -> new EntityNotFoundException("Forma de pagamento nÃ£o encontrada"));

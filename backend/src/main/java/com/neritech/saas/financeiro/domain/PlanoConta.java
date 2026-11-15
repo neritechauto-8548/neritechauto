@@ -35,6 +35,12 @@ public class PlanoConta extends TenantEntity {
     @Column(name = "natureza_saldo", length = 20)
     private NaturezaSaldo naturezaSaldo;
 
+    @Column(name = "tipo", nullable = false, length = 30)
+    private String tipo = "GERAL";
+
+    @Column(name = "tipo_despesa", length = 20)
+    private String tipoDespesa;
+
     @Column(name = "aceita_lancamento")
     private Boolean aceitaLancamento = true;
 

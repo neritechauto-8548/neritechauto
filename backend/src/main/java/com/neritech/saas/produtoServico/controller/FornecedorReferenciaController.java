@@ -199,7 +199,7 @@ public class FornecedorReferenciaController {
         fornecedor(fornecedorId);
         if(busca!=null&&busca.length()>100)fail("Filtro muito longo");
         String sort="asc".equalsIgnoreCase(ordem)?"asc":"desc";
-        return jdbc.queryForList("""
+        String consulta="""
             select d.id, e.nome_fantasia as empresa,
               p.numero_pedido as compra, coalesce(pr.nome,'') as descricao,
               d.chave_nfe as "chaveNfe", d.quantidade, d.valor
@@ -207,10 +207,12 @@ public class FornecedorReferenciaController {
             join pedidos_fornecedor p on p.id=d.pedido_id and p.empresa_id=d.empresa_id
               and p.fornecedor_id=d.fornecedor_id
             join empresa e on e.id=d.empresa_id
-            join produtos pr on pr.id=d.produto_id
+            join produtos pr on pr.id=d.produto_id and pr.empresa_id=d.empresa_id
             where d.empresa_id=? and d.fornecedor_id=?
               and (?='' or cast(p.numero_pedido as text) like '%' || ? || '%')
-            order by d.id """+sort+" limit 1000",
+            order by d.id
+            """ + " " + sort + " limit 1000";
+        return jdbc.queryForList(consulta,
             TenantAccess.requireCurrent(),fornecedorId, busca==null?"":busca, busca==null?"":busca);
     }
 
@@ -221,7 +223,7 @@ public class FornecedorReferenciaController {
         fornecedor(fornecedorId);
         if(busca!=null&&busca.length()>100)fail("Filtro muito longo");
         String sort="asc".equalsIgnoreCase(ordem)?"asc":"desc";
-        return jdbc.queryForList("""
+        String consulta="""
             select c.id, e.nome_fantasia as empresa,
               p.numero_pedido as "codigoCompra", c.numero_documento as "numeroDocumento",
               c.lancamento_referencia as "lancamentoReferencia",
@@ -233,7 +235,9 @@ public class FornecedorReferenciaController {
             join empresa e on e.id=c.empresa_id
             where c.empresa_id=? and c.fornecedor_id=?
               and (?='' or cast(p.numero_pedido as text) like '%' || ? || '%')
-            order by c.id """+sort+" limit 1000",
+            order by c.id
+            """ + " " + sort + " limit 1000";
+        return jdbc.queryForList(consulta,
             TenantAccess.requireCurrent(),fornecedorId,busca==null?"":busca,busca==null?"":busca);
     }
 

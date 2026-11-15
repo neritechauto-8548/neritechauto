@@ -1,189 +1,374 @@
-<div class="flex flex-col h-full gap-6">
-  <p-toast />
-  <!-- Actions Bar -->
-  <div class="flex flex-row gap-4 justify-between items-center bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
-       <!-- Search -->
-       <div class="relative w-full sm:max-w-md group">
-            <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-600 transition-colors !text-[18px] !w-[18px] !h-[18px] pointer-events-none">search</mat-icon>
-            <input
-                pInputText
-                [(ngModel)]="termo"
-                (ngModelChange)="onTermoChange()"
-                placeholder="Buscar produto ou código..."
-                class="w-full pl-12 pr-16 py-2.5 bg-transparent border-0 ring-0 focus:ring-0 text-sm text-slate-800 placeholder:text-slate-400 outline-none"
-            />
-            <div class="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 border border-slate-200 rounded text-[10px] text-slate-400 font-medium hidden sm:block pointer-events-none">Ctrl+K</div>
-       </div>
+<main *ngIf="tipoProduto === 'INSUMO'" class="insumos-pagina">
+  <nav class="estoque-caminho" aria-label="Caminho">
+    <span>Sistema Ultracar</span><mat-icon>chevron_right</mat-icon><span>Peças &amp; Estoque</span><mat-icon>chevron_right</mat-icon><span class="estoque-caminho-atual">Insumos</span>
+  </nav>
+  <nav class="estoque-abas" aria-label="Cadastros de peças e estoque">
+    <a class="estoque-aba" routerLink="/produtos-servicos/estoque"><mat-icon>inventory_2</mat-icon><span>Peças</span></a>
+    <a class="estoque-aba estoque-aba-ativa" routerLink="/produtos-servicos/insumos" aria-current="page"><mat-icon>view_in_ar</mat-icon><span>Insumos</span></a>
+    <a class="estoque-aba" routerLink="/produtos-servicos/fabricantes"><mat-icon>precision_manufacturing</mat-icon><span>Fabricantes</span></a>
+    <a class="estoque-aba" routerLink="/produtos-servicos/grupos"><mat-icon>grid_view</mat-icon><span>Grupos</span></a>
+  </nav>
+  <header class="estoque-titulo-linha"><h1>Insumos <mat-icon>help_outline</mat-icon></h1><button class="estoque-botao estoque-botao-principal" (click)="cadastrarNovoProduto()"><mat-icon>add</mat-icon><span>Novo insumo</span></button></header>
+  <div class="estoque-busca-linha"><label class="estoque-busca"><mat-icon>search</mat-icon><input type="search" [(ngModel)]="termo" (ngModelChange)="onTermoChange()" placeholder="Pesquisar insumos" aria-label="Pesquisar insumos"></label><button class="estoque-botao estoque-botao-secundario" (click)="painelFiltrosAberto = true"><mat-icon>filter_alt</mat-icon><span>Filtrar</span></button></div>
+  <section class="estoque-tabela-cartao" [class.estoque-tabela-expandida]="insumosTabelaExpandida" aria-labelledby="titulo-listagem-insumos">
+    <div class="estoque-tabela-cabecalho"><div class="estoque-listagem-titulo"><button class="estoque-botao-icone" type="button" aria-label="Expandir listagem" (click)="alternarExpansaoInsumos()"><mat-icon>{{ insumosTabelaExpandida ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon></button><span id="titulo-listagem-insumos">Listagem de insumos</span></div><div class="estoque-acoes-tabela"><button class="estoque-botao estoque-botao-secundario" type="button" (click)="onImprimir()"><mat-icon>description</mat-icon><span>Relatórios</span></button><button class="estoque-botao estoque-botao-secundario" type="button" (click)="abrirModalColunas()"><mat-icon>view_column</mat-icon><span>Colunas</span></button></div></div>
+    <div class="estoque-tabela-rolagem"><table class="estoque-tabela tabela-insumos"><thead><tr><th>Descrição/Fabricante</th><th>Cód. Barras</th><th>Cód. Interno</th><th>Cód. Fabricante</th><th>Grupo</th><th aria-label="Ações"></th></tr></thead><tbody>
+      <tr *ngFor="let row of items"><td class="celula-insumo"><span class="estoque-icone-produto"><img *ngIf="row.fotoUrl; else iconeInsumo" [src]="row.fotoUrl" [alt]="'Foto de ' + row.descricao" /><ng-template #iconeInsumo><mat-icon>inventory_2</mat-icon></ng-template></span><span><button class="estoque-link-produto" (click)="abrirDetalheItem(row.codigo)">{{ row.descricao }}</button><small>{{ row.fabricante || '' }}</small></span></td><td>{{ row.codigoBarras || '' }}</td><td>{{ row.codigoInterno || '' }}</td><td>{{ row.codFab || '' }}</td><td>{{ row.categoria || '' }}</td><td class="estoque-coluna-acoes"><button class="estoque-acao-linha estoque-acao-excluir" type="button" aria-label="Remover insumo" (click)="confirmarExclusao(row)"><mat-icon>delete_outline</mat-icon></button></td></tr>
+      <tr *ngIf="!loading && items.length === 0"><td colspan="6" class="estoque-vazio"><mat-icon>inventory_2</mat-icon><strong>Nenhum insumo encontrado</strong></td></tr><tr *ngIf="loading"><td colspan="6" class="estoque-vazio estoque-carregando">Carregando...</td></tr>
+    </tbody></table></div>
+    <footer *ngIf="totalRecords > rows" class="estoque-paginacao"><span>{{ totalRecords }} registros</span><button type="button" class="estoque-botao-paginacao" (click)="goPrev()" [disabled]="first === 0">Anterior</button><button type="button" class="estoque-botao-paginacao" (click)="goNext()" [disabled]="first + rows >= totalRecords">Próxima</button></footer>
+  </section>
+</main>
 
-       <!-- Action Buttons -->
-       <div class="flex items-center gap-2">
-           <button mat-button [matMenuTriggerFor]="printMenu" class="text-slate-600 hover:bg-slate-50 font-medium py-2 px-3 rounded-lg border border-slate-200 shadow-sm transition-all flex items-center gap-2 text-sm whitespace-nowrap bg-white">
-              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-500">print</mat-icon>
-              <span class="hidden sm:inline">Imprimir</span>
-           </button>
-           <!-- New Button -->
-           <button (click)="cadastrarNovoProduto()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2 text-sm whitespace-nowrap h-[42px]">
-              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
-              <span>Novo Produto</span>
-           </button>
-       </div>
-   </div>
+<main *ngIf="tipoProduto !== 'INSUMO'" class="estoque-pagina">
+  <nav class="estoque-caminho" aria-label="Caminho">
+    <span>Sistema Ultracar</span>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span>Peças &amp; Estoque</span>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span class="estoque-caminho-atual">Peças</span>
+  </nav>
 
-  <!-- Data Table -->
-  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col h-full">
-      <div class="overflow-x-auto flex-1">
-        <table class="w-full text-left border-collapse">
-            <thead class="bg-gray-50 border-b border-gray-200">
-                <tr>
-                    <th class="py-2.5 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-left w-[35%] align-middle">Produto / Descrição</th>
-                    <th class="py-2.5 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-left w-[15%] align-middle">Código</th>
-                    <th class="py-2.5 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-left w-[15%] align-middle">Preço</th>
-                    <th class="py-2.5 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-left w-[25%] align-middle">Estoque</th>
-                    <th class="py-2.5 px-6 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right w-[10%] align-middle"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 bg-white">
-                <tr *ngFor="let row of items" class="group hover:bg-gray-50 transition-colors duration-200">
-                    <!-- Produto / Descricao -->
-                    <td class="py-2.5 px-6 align-middle">
-                        <div class="flex items-center gap-4">
-                            <div class="flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center bg-slate-100 text-slate-500 ring-1 ring-slate-200 shadow-sm">
-                                <mat-icon class="!text-[18px] !w-[18px] !h-[18px] opacity-70">inventory_2</mat-icon>
-                            </div>
-                            <div class="flex flex-col min-w-0">
-                                <span class="font-semibold text-slate-900 text-sm group-hover:text-blue-600 transition-colors cursor-pointer truncate" pTooltip="{{ row.descricao }}" tooltipPosition="top" (click)="editarItem(row.codigo)">{{ row.descricao }}</span>
-                                <span class="text-[11px] text-slate-500 truncate" *ngIf="row.codOriginal || row.codFab">
-                                    <span *ngIf="row.codOriginal">Ref: {{ row.codOriginal }}</span>
-                                    <span *ngIf="row.codOriginal && row.codFab"> • </span>
-                                    <span *ngIf="row.codFab">Fab: {{ row.codFab }}</span>
-                                </span>
-                            </div>
-                        </div>
-                    </td>
+  <nav class="estoque-abas" aria-label="Cadastros de peças e estoque">
+    <a class="estoque-aba estoque-aba-ativa" routerLink="/produtos-servicos/estoque" aria-current="page">
+      <mat-icon aria-hidden="true">inventory_2</mat-icon><span>Peças</span>
+    </a>
+    <a class="estoque-aba" routerLink="/produtos-servicos/insumos">
+      <mat-icon aria-hidden="true">view_in_ar</mat-icon><span>Insumos</span>
+    </a>
+    <a class="estoque-aba" routerLink="/produtos-servicos/fabricantes" routerLinkActive="estoque-aba-ativa">
+      <mat-icon aria-hidden="true">precision_manufacturing</mat-icon><span>Fabricantes</span>
+    </a>
+    <a class="estoque-aba" routerLink="/produtos-servicos/grupos">
+      <mat-icon aria-hidden="true">grid_view</mat-icon><span>Grupos</span>
+    </a>
+  </nav>
 
-                    <!-- Codigo -->
-                    <td class="py-2.5 px-6 align-middle">
-                        <span class="font-mono text-xs text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-200">
-                            {{ row.codigo }}
-                        </span>
-                    </td>
+  <header class="estoque-titulo-linha">
+    <h1>Peças <mat-icon aria-hidden="true">help_outline</mat-icon></h1>
+    <button class="estoque-botao estoque-botao-principal" type="button" (click)="cadastrarNovoProduto()">
+      <mat-icon aria-hidden="true">add</mat-icon><span>Nova peça</span>
+    </button>
+  </header>
 
-                    <!-- Preco -->
-                    <td class="py-2.5 px-6 align-middle">
-                        <div class="flex flex-col">
-                           <span class="text-sm font-medium text-slate-700">R$ {{ row.preco | number:'1.2-2' }}</span>
-                        </div>
-                    </td>
-
-                    <!-- Estoque -->
-                    <td class="py-2.5 px-6 align-middle">
-                        <div class="flex items-center gap-3">
-                            <span class="font-bold text-[13px] px-3 py-1.5 rounded-lg whitespace-nowrap flex items-center gap-1.5 shadow-sm border"
-                                  [ngClass]="{
-                                      'bg-emerald-600 border-emerald-700': row.estoqueAtual > row.estoqueMin,
-                                      'bg-amber-600 border-amber-500': row.estoqueAtual <= row.estoqueMin && row.estoqueAtual > 0,
-                                      'bg-rose-600 border-rose-700': row.estoqueAtual === 0
-                                  }" style="color: #ffffff;">
-                                <i class="pi pi-box text-xs opacity-70"></i>
-                                {{ row.estoqueAtual }} unid.
-                            </span>
-                            <div class="flex flex-col text-[11px] font-medium leading-tight">
-                                <span class="text-slate-500 flex items-center gap-1"><i class="pi pi-arrow-down text-[10px] text-rose-400"></i> Min: {{ row.estoqueMin }}</span>
-                                <span class="text-slate-500 flex items-center gap-1"><i class="pi pi-arrow-up text-[10px] text-emerald-400"></i> Max: {{ row.estoqueMax }}</span>
-                            </div>
-                        </div>
-                    </td>
-
-                    <!-- Actions -->
-                    <td class="py-2.5 px-6 align-middle text-right pr-4">
-                        <button mat-icon-button [matMenuTriggerFor]="actionsMenu" (click)="setItem(row)" class="text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors w-8 h-8 flex items-center justify-center">
-                            <mat-icon class="!text-[20px] !w-[20px] !h-[20px]">more_vert</mat-icon>
-                        </button>
-                    </td>
-                </tr>
-                 <!-- Empty State -->
-                <tr *ngIf="items.length === 0 && !loading">
-                     <td colspan="5" class="py-12 text-center text-slate-500 text-sm">
-                        <div class="flex flex-col items-center gap-3 text-slate-400">
-                          <div class="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
-                             <mat-icon class="!text-2xl text-slate-400">search</mat-icon>
-                          </div>
-                          <p class="text-sm font-medium text-slate-500">Nenhum produto encontrado</p>
-                          <button (click)="cadastrarNovoProduto()" class="text-xs text-blue-600 font-bold hover:underline">
-                              Cadastrar novo produto
-                          </button>
-                        </div>
-                    </td>
-                </tr>
-                 <!-- Loading -->
-                <tr *ngIf="loading">
-                    <td colspan="5" class="py-12 text-center text-slate-500 text-sm">
-                        <i class="pi pi-spin pi-spinner mr-2 text-blue-600"></i> Carregando...
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-      </div>
-
-       <!-- Pagination -->
-      <div class="border-t border-slate-200 px-4 py-3 flex items-center justify-between bg-slate-50/50 sticky bottom-0 z-10" *ngIf="totalRecords > 0">
-        <div class="text-xs text-slate-500">
-            Mostrando <span class="font-medium">{{ rangeStart }}</span> a <span class="font-medium">{{ rangeEnd }}</span> de <span class="font-medium">{{ totalRecords }}</span> resultados
-        </div>
-        <div class="flex gap-2">
-            <button
-                [disabled]="first === 0 || loading"
-                (click)="goPrev()"
-                class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm flex items-center gap-1.5"
-            >
-                <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">chevron_left</mat-icon> Anterior
-            </button>
-            <button
-                [disabled]="first + rows >= totalRecords || loading"
-                (click)="goNext()"
-                class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm flex items-center gap-1.5"
-            >
-                Próximo <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">chevron_right</mat-icon>
-            </button>
-        </div>
-      </div>
+  <div class="estoque-busca-linha">
+    <label class="estoque-busca">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input
+        type="search"
+        [(ngModel)]="termo"
+        (ngModelChange)="onTermoChange()"
+        placeholder="Pesquisar peças"
+        aria-label="Pesquisar peças"
+      />
+    </label>
+    <button class="estoque-botao estoque-botao-secundario" type="button" (click)="painelFiltrosAberto = true">
+      <mat-icon aria-hidden="true">filter_alt</mat-icon><span>Filtrar</span>
+    </button>
   </div>
 
-</div>
+  <div class="estoque-filtros-aplicados">
+    <button *ngIf="filtroMostrarSubstitutas" class="estoque-filtro-chip" type="button" (click)="filtroMostrarSubstitutas = false; buscar()" aria-label="Remover filtro de peças substitutas">
+      Mostrar peça substituta <strong>Sim</strong><mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
 
-<!-- Menus Base -->
+  <section class="estoque-tabela-cartao" aria-labelledby="titulo-listagem-pecas">
+    <div class="estoque-tabela-cabecalho">
+      <div class="estoque-listagem-titulo">
+        <button class="estoque-botao-icone" type="button" disabled aria-label="Expandir listagem" title="Expandir listagem">
+          <mat-icon aria-hidden="true">fullscreen</mat-icon>
+        </button>
+        <span id="titulo-listagem-pecas">Listagem de peças cadastradas</span>
+      </div>
+      <div class="estoque-acoes-tabela">
+        <button class="estoque-botao estoque-botao-secundario" type="button" (click)="onImprimirEtiquetas()">
+          <mat-icon aria-hidden="true">sell</mat-icon><span>Etiquetas</span>
+        </button>
+        <button class="estoque-botao estoque-botao-secundario" type="button" (click)="onImprimir()">
+          <mat-icon aria-hidden="true">description</mat-icon><span>Relatórios</span>
+        </button>
+        <button class="estoque-botao estoque-botao-secundario" type="button" (click)="onImport('CSV')">
+          <mat-icon aria-hidden="true">file_upload</mat-icon><span>Importar CSV</span>
+        </button>
+        <button class="estoque-botao estoque-botao-secundario" type="button" (click)="abrirModalColunas()">
+          <mat-icon aria-hidden="true">view_column</mat-icon><span>Colunas</span>
+        </button>
+      </div>
+    </div>
 
-<mat-menu #printMenu="matMenu" class="!rounded-xl !border !border-slate-100 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.1)] !py-1.5 min-w-[200px] !bg-white">
-  <button mat-menu-item (click)="onImprimir()" class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-      <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-indigo-600 transition-colors">print</mat-icon>
-      <span class="text-[13px] font-medium text-slate-700 group-hover:text-indigo-700">Imprimir Lista</span>
-  </button>
-  <button mat-menu-item (click)="onImprimirEtiquetas()" class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-      <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-violet-600 transition-colors">qr_code_2</mat-icon>
-      <span class="text-[13px] font-medium text-slate-700 group-hover:text-violet-700">Imprimir Etiquetas</span>
-  </button>
-</mat-menu>
+    <div class="estoque-tabela-rolagem">
+      <table class="estoque-tabela">
+        <thead>
+          <tr>
+            <th class="estoque-coluna-selecao"><input type="checkbox" aria-label="Selecionar todas as peças desta página" [checked]="todasSelecionadasNaPagina" (change)="selecionarTodosDaPagina($any($event.target).checked)" /></th>
+            <th *ngFor="let coluna of colunasVisiveis" [class.estoque-coluna-descricao]="coluna.chave === 'descricao'">
+              <button class="estoque-cabecalho-ordenavel" type="button" (click)="ordenarColuna(coluna.chave)" [attr.aria-label]="'Ordenar por ' + coluna.titulo">
+                {{ coluna.titulo }}
+                <mat-icon class="estoque-ordenacao" aria-hidden="true">{{ colunaOrdenada === coluna.chave ? (direcaoOrdenacao === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}</mat-icon>
+              </button>
+            </th>
+            <th class="estoque-coluna-acoes" aria-label="Ações"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of items">
+            <td class="estoque-coluna-selecao"><input type="checkbox" [checked]="selecionados.includes(row.codigo)" [attr.aria-label]="'Selecionar ' + row.descricao" (change)="alternarSelecaoItem(row.codigo, $any($event.target).checked)" /></td>
+            <td *ngFor="let coluna of colunasVisiveis" [class.estoque-celula-descricao]="coluna.chave === 'descricao'">
+              <ng-container [ngSwitch]="coluna.chave">
+                <div *ngSwitchCase="'descricao'" class="estoque-descricao-celula">
+                  <span class="estoque-icone-produto"><mat-icon aria-hidden="true">inventory_2</mat-icon></span>
+                  <button class="estoque-link-produto" type="button" [pTooltip]="row.descricao" tooltipPosition="top" (click)="abrirDetalheItem(row.codigo)">
+                    {{ row.descricao }}
+                  </button>
+                </div>
+                <span *ngSwitchCase="'codigoBarras'">{{ row.codigoBarras || 'SEM GTIN' }}</span>
+                <span *ngSwitchCase="'codigoInterno'">{{ row.codigoInterno || '—' }}</span>
+                <span *ngSwitchCase="'codFab'">{{ row.codFab || 'Não definido' }}</span>
+              </ng-container>
+            </td>
+            <td class="estoque-coluna-acoes">
+              <button class="estoque-acao-linha" type="button" [pTooltip]="'Duplicar peça'" tooltipPosition="top" aria-label="Duplicar peça" (click)="duplicarItem(row)">
+                <mat-icon aria-hidden="true">content_copy</mat-icon>
+              </button>
+              <button class="estoque-acao-linha estoque-acao-excluir" type="button" [pTooltip]="'Excluir peça'" tooltipPosition="top" aria-label="Excluir peça" (click)="confirmarExclusao(row)">
+                <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="items.length === 0 && !loading">
+            <td class="estoque-vazio" [attr.colspan]="colunasVisiveis.length + 2">
+              <mat-icon aria-hidden="true">inventory_2</mat-icon>
+              <strong>Nenhuma peça encontrada</strong>
+              <button type="button" (click)="cadastrarNovoProduto()">Cadastrar nova peça</button>
+            </td>
+          </tr>
+          <tr *ngIf="loading">
+            <td class="estoque-vazio estoque-carregando" [attr.colspan]="colunasVisiveis.length + 2">
+              <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando peças...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-<!-- Context Menu -->
-<mat-menu #actionsMenu="matMenu" class="!rounded-xl !border !border-slate-100 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.1)] !py-1.5 min-w-[200px] !bg-white" xPosition="before">
-  <button mat-menu-item (click)="currentItem && editarItem(currentItem.codigo)" class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-blue-600 transition-colors">edit</mat-icon>
-    <span class="text-[13px] font-medium text-slate-700 group-hover:text-blue-700">Ver Produto</span>
-  </button>
-  <button mat-menu-item (click)="abrirEtiquetasDialog(currentItem)" class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-violet-600 transition-colors">local_offer</mat-icon>
-    <span class="text-[13px] font-medium text-slate-700 group-hover:text-violet-700">Imprimir Etiquetas</span>
-  </button>
-  <hr class="border-slate-100 my-1">
-  <button mat-menu-item (click)="currentItem && duplicarItem(currentItem)" class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-teal-600 transition-colors">content_copy</mat-icon>
-    <span class="text-[13px] font-medium text-slate-700 group-hover:text-teal-700">Duplicar Produto</span>
-  </button>
-  <button mat-menu-item (click)="abrirHistorico(currentItem)" class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-amber-600 transition-colors">history</mat-icon>
-    <span class="text-[13px] font-medium text-slate-700 group-hover:text-amber-700">Histórico Produto</span>
-  </button>
-</mat-menu>
+    <footer class="estoque-paginacao" *ngIf="totalRecords > 0">
+      <span>Mostrando <strong>{{ rangeStart }}</strong> a <strong>{{ rangeEnd }}</strong> de <strong>{{ totalRecords }}</strong> peças</span>
+      <div>
+        <button class="estoque-botao estoque-botao-secundario estoque-botao-paginacao" type="button" [disabled]="first === 0 || loading" (click)="goPrev()">
+          <mat-icon aria-hidden="true">chevron_left</mat-icon><span>Anterior</span>
+        </button>
+        <button class="estoque-botao estoque-botao-secundario estoque-botao-paginacao" type="button" [disabled]="first + rows >= totalRecords || loading" (click)="goNext()">
+          <span>Próximo</span><mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </button>
+      </div>
+    </footer>
+  </section>
+</main>
+
+<p-dialog
+  [(visible)]="painelCadastroAberto"
+  [modal]="true"
+  [appendTo]="'body'"
+  [position]="'topright'"
+  [draggable]="false"
+  [resizable]="false"
+  [showHeader]="false"
+  [style]="{ width: tipoProduto === 'INSUMO' ? 'min(780px, 100vw)' : 'min(100vw, 1000px)', height: '100vh' }"
+  [contentStyle]="{ padding: '0', height: '100vh', overflow: 'hidden' }"
+  [styleClass]="tipoProduto === 'INSUMO' ? 'estoque-dialog estoque-painel-cadastro estoque-painel-insumo' : 'estoque-dialog estoque-painel-cadastro'"
+>
+  <app-cadastro-produto
+    [modalMode]="true"
+    [produtoId]="produtoSelecionadoId"
+    [tipoProduto]="tipoProduto"
+    (saved)="aoSalvarProduto()"
+    (canceled)="fecharCadastro()"
+  ></app-cadastro-produto>
+</p-dialog>
+
+<p-dialog
+  [(visible)]="painelFiltrosAberto"
+  [modal]="true"
+  [appendTo]="'body'"
+  [position]="'topright'"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '620px', height: '100vh' }"
+  styleClass="estoque-dialog estoque-painel-filtros"
+>
+  <ng-template pTemplate="header">
+    <div class="estoque-dialog-titulo">
+      <strong>{{ tipoProduto === 'INSUMO' ? 'Filtro avançado de insumos' : 'Filtro avançado de peças' }}</strong>
+      <span>Filtro de listagem avançado</span>
+    </div>
+  </ng-template>
+  <div class="estoque-filtros-conteudo">
+    <div class="estoque-grade-filtros">
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Filtrar por</span><select pInputText [(ngModel)]="buscaTipo"><option value="">Selecionar filtro</option><option *ngFor="let opcao of buscaOptions" [value]="opcao.value">{{ opcao.label }}</option></select>
+      </label>
+      <div class="estoque-filtros-divisor" *ngIf="tipoProduto !== 'INSUMO'"></div>
+      <strong class="estoque-filtro-secao" *ngIf="tipoProduto !== 'INSUMO'"><mat-icon>qr_code_scanner</mat-icon>Códigos da peça</strong>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto === 'INSUMO'">
+        <span>Descrição</span><input pInputText [(ngModel)]="filtroDescricao" placeholder="Informe uma descrição" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Cód. Barras</span><input pInputText [(ngModel)]="filtroCodigoBarras" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Cód. interno</span><input pInputText [(ngModel)]="filtroCodigoInterno" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Cód. fabricante</span><input pInputText [(ngModel)]="filtroCodigoFabricante" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Cód. empresa</span><input pInputText [(ngModel)]="filtroCodigoEmpresa" />
+      </label>
+      <div class="estoque-filtros-divisor" *ngIf="tipoProduto !== 'INSUMO'"></div>
+      <strong class="estoque-filtro-secao" *ngIf="tipoProduto !== 'INSUMO'"><mat-icon>inventory_2</mat-icon>Dados da peça</strong>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Descrição</span>
+        <input pInputText [(ngModel)]="filtroDescricao" placeholder="Informe uma descrição" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto === 'INSUMO'">
+        <span>Cód. fabricante</span>
+        <input pInputText [(ngModel)]="filtroCodigoFabricante" placeholder="Informe um cód. fabricante" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto === 'INSUMO'">
+        <span>Cód. Barras</span>
+        <input pInputText [(ngModel)]="filtroCodigoBarras" [placeholder]="tipoProduto === 'INSUMO' ? 'Informe um cód. barras' : 'Informe um código de barras'" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto === 'INSUMO'">
+        <span>Cód. interno</span>
+        <input pInputText [(ngModel)]="filtroCodigoInterno" [placeholder]="tipoProduto === 'INSUMO' ? 'Informe um cód. interno' : 'Informe um código interno'" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Fabricante</span>
+        <input pInputText [(ngModel)]="filtroFabricante" placeholder="Informe um fabricante" />
+      </label>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Grupo</span>
+        <input pInputText [(ngModel)]="filtroGrupo" placeholder="Informe um grupo" />
+      </label>
+      <label class="estoque-campo-filtro campo-filtro-largo" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Localização</span>
+        <input pInputText [(ngModel)]="filtroLocalizacao" placeholder="Informe uma localização" />
+      </label>
+      <label class="estoque-opcao-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <input type="checkbox" [(ngModel)]="filtroMostrarSubstitutas" />
+        <span>Mostrar peças substitutas</span>
+      </label>
+      <label class="estoque-opcao-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <input type="checkbox" [(ngModel)]="filtroComEstoque" />
+        <span>Mostrar peça com estoque disponível</span>
+      </label>
+      <div class="estoque-filtros-divisor" *ngIf="tipoProduto !== 'INSUMO'"></div>
+      <strong class="estoque-filtro-secao" *ngIf="tipoProduto !== 'INSUMO'"><mat-icon>settings</mat-icon>Resultado</strong>
+      <label class="estoque-campo-filtro" *ngIf="tipoProduto !== 'INSUMO'">
+        <span>Ordenação</span><select pInputText [(ngModel)]="ordenarPor"><option *ngFor="let opcao of ordenarOptions" [value]="opcao.value">{{ opcao.label }}</option></select>
+      </label>
+      <label class="estoque-campo-filtro">
+        <span>Situação</span>
+        <span class="estoque-selecao-situacao">
+          <select pInputText [(ngModel)]="filtroAtivo">
+            <option [ngValue]="null">Selecionar situação</option>
+            <option [ngValue]="true">Ativado</option>
+            <option [ngValue]="false">Desativado</option>
+          </select>
+          <button *ngIf="tipoProduto === 'INSUMO' && filtroAtivo !== null" type="button" aria-label="Limpar situação" (click)="filtroAtivo = null"><mat-icon>close</mat-icon></button>
+        </span>
+      </label>
+      <label class="estoque-campo-filtro filtro-observacoes" *ngIf="tipoProduto === 'INSUMO'">
+        <span>Observações</span>
+        <textarea pTextarea [(ngModel)]="filtroObservacoes" placeholder="Informe as observações"></textarea>
+      </label>
+    </div>
+  </div>
+  <ng-template pTemplate="footer">
+    <div class="estoque-filtros-rodape">
+      <button class="estoque-botao estoque-botao-secundario" type="button" (click)="painelFiltrosAberto = false">Cancelar</button>
+      <span class="estoque-filtros-rodape-acoes">
+        <button class="estoque-botao estoque-botao-perigo-suave" type="button" (click)="limparFiltros()">
+          <mat-icon aria-hidden="true">filter_alt_off</mat-icon><span>Resetar</span>
+        </button>
+        <button class="estoque-botao estoque-botao-principal" type="button" (click)="aplicarFiltros()">
+          <mat-icon aria-hidden="true">filter_alt</mat-icon><span>Filtrar</span>
+        </button>
+      </span>
+    </div>
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  [(visible)]="modalColunasAberto"
+  [modal]="true"
+  [appendTo]="'body'"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '960px' }"
+  styleClass="estoque-dialog estoque-modal-colunas"
+>
+  <ng-template pTemplate="header">
+    <div class="estoque-dialog-cabecalho-colunas">
+      <mat-icon aria-hidden="true">view_column</mat-icon>
+      <div class="estoque-dialog-titulo">
+        <strong>Colunas de peças</strong>
+        <span>Selecione as colunas que deseja exibir nesta tabela.</span>
+      </div>
+    </div>
+  </ng-template>
+  <div class="estoque-aviso-colunas">
+    <mat-icon aria-hidden="true">info_outline</mat-icon>
+    <span>Descrição é obrigatória. As demais colunas podem ser exibidas ou ocultadas.</span>
+  </div>
+  <div class="estoque-colunas-grade">
+    <section class="estoque-colunas-opcoes">
+      <h2>Opções de colunas</h2>
+      <label class="estoque-busca-coluna">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" [(ngModel)]="buscaColunasOpcoes" placeholder="Buscar coluna..." aria-label="Buscar coluna nas opções" />
+      </label>
+      <div class="estoque-coluna-item" *ngFor="let coluna of colunasRascunhoFiltradas">
+        <input
+          type="checkbox"
+          [checked]="coluna.selecionada"
+          [disabled]="coluna.fixa"
+          [attr.aria-label]="'Exibir coluna ' + coluna.titulo"
+          (change)="alternarColuna(coluna.chave)"
+        />
+        <span>{{ coluna.titulo }}</span>
+        <mat-icon *ngIf="coluna.fixa" aria-hidden="true">lock</mat-icon>
+      </div>
+    </section>
+    <section class="estoque-colunas-selecionadas">
+      <h2>Colunas selecionadas <span>{{ colunasRascunhoVisiveis.length }}</span></h2>
+      <label class="estoque-busca-coluna">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" [(ngModel)]="buscaColunasSelecionadas" placeholder="Buscar coluna..." aria-label="Buscar coluna selecionada" />
+      </label>
+      <div class="estoque-coluna-selecionada" *ngFor="let coluna of colunasSelecionadasFiltradas" draggable="true" (dragstart)="iniciarArrasteColuna($event, coluna.chave)" (dragover)="$event.preventDefault()" (drop)="soltarColuna($event, coluna.chave)" [attr.aria-label]="'Reordenar coluna ' + coluna.titulo">
+        <mat-icon class="estoque-arrastar-coluna" aria-hidden="true">drag_indicator</mat-icon>
+        <span>{{ coluna.titulo }}</span>
+        <mat-icon *ngIf="coluna.fixa" class="estoque-trava-coluna" aria-hidden="true">lock</mat-icon>
+        <button *ngIf="!coluna.fixa" type="button" [attr.aria-label]="'Ocultar coluna ' + coluna.titulo" (click)="alternarColuna(coluna.chave)">
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </div>
+    </section>
+  </div>
+  <ng-template pTemplate="footer">
+    <div class="estoque-colunas-rodape">
+      <button class="estoque-restaurar-colunas" type="button" (click)="restaurarColunasPadrao()">Restaurar padrão</button>
+      <div>
+        <button class="estoque-botao estoque-botao-secundario" type="button" (click)="cancelarModalColunas()">Cancelar</button>
+        <button class="estoque-botao estoque-botao-principal" type="button" (click)="salvarColunas()">
+          <mat-icon aria-hidden="true">save</mat-icon><span>Salvar</span>
+        </button>
+      </div>
+    </div>
+  </ng-template>
+</p-dialog>
 
 <!-- XML Import Dialog (replicated from incluir-xml) -->
 <p-dialog [(visible)]="displayImportXmlDialog" [modal]="true" [style]="{width: '500px'}" header="Cadastrando Nota de importação" styleClass="p-fluid">

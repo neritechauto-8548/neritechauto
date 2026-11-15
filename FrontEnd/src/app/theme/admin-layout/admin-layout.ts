@@ -63,6 +63,8 @@ export class AdminLayout implements OnDestroy {
   }
 
   get isCrmRoute(): boolean { return this.router.url.startsWith('/cliente/crm'); }
+  get isComprasRoute(): boolean { return this.router.url.startsWith('/fornecedor/compras'); }
+  get isSolicitacoesRoute(): boolean { return this.router.url.split('?')[0].startsWith('/cliente/solicitacoes'); }
 
   get isHomeRoute(): boolean {
     const path = this.router.url.split('?')[0].split('#')[0];

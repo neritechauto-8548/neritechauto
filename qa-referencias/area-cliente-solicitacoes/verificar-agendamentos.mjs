@@ -1,0 +1,13 @@
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+
+const raw=readFileSync(new URL('../../backend/.env',import.meta.url),'utf8');
+const env=Object.fromEntries(raw.split(/\r?\n/).flatMap(line=>{const m=line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);return m?[[m[1],m[2].replace(/^(["'])(.*)\1$/,'$2')]]:[]}));
+if(!env.DATABASE_USERNAME||!env.DATABASE_PASSWORD)throw new Error('Credenciais locais do datasource não encontradas');
+const jdbc=new URL(env.DATABASE_URL.replace(/^jdbc:/,''));
+if(jdbc.hostname!=='localhost'||jdbc.port!=='5434'||jdbc.pathname!=='/nerisys')throw new Error('Datasource local não corresponde ao destino previamente autorizado');
+console.log(`DATASOURCE|${jdbc.hostname}:${jdbc.port}${jdbc.pathname}`);
+const sql="SELECT 'IDENTIDADE|' || current_database() || '|' || current_schema() || '|PostgreSQL ' || current_setting('server_version'); SELECT 'FLYWAY|' || version || '|' || success || '|rank=' || installed_rank FROM flyway_schema_history WHERE installed_rank=(SELECT MAX(installed_rank) FROM flyway_schema_history); SELECT 'USUARIO_EMPRESA|' || id || '|' || empresa_id FROM usuarios WHERE id=14 AND email='josilene32@gmail.com'; SELECT 'CONTAGEM|clientes|' || COUNT(*) FROM cliente WHERE empresa_id=12 UNION ALL SELECT 'CONTAGEM|veiculos|' || COUNT(*) FROM veiculos WHERE empresa_id=12 UNION ALL SELECT 'CONTAGEM|tipos|' || COUNT(*) FROM agd_tipos_agendamento WHERE empresa_id=12 UNION ALL SELECT 'CONTAGEM|agendamentos|' || COUNT(*) FROM agd_agendamentos WHERE empresa_id=12 UNION ALL SELECT 'AGENDAMENTO|' || status || '|' || canal_agendamento || '|' || COUNT(*) FROM agd_agendamentos WHERE empresa_id=12 GROUP BY status,canal_agendamento; SELECT 'TESTE|' || id || '|' || numero_agendamento || '|' || status FROM agd_agendamentos WHERE empresa_id=12 AND numero_agendamento LIKE 'TESTE_MVP_%' ORDER BY numero_agendamento; SELECT 'FK_AGENDAMENTO|' || conrelid::regclass || '|' || conname FROM pg_constraint WHERE contype='f' AND confrelid='agd_agendamentos'::regclass; SELECT 'CLIENTE_ID|' || id FROM cliente WHERE empresa_id=12 ORDER BY 1 LIMIT 20";
+const result=spawnSync('C:\\Program Files\\PostgreSQL\\15\\bin\\psql.exe',['--no-psqlrc','--no-password','--host=localhost','--port=5434',`--username=${env.DATABASE_USERNAME}`,'--dbname=nerisys','--no-align','--tuples-only','--set=ON_ERROR_STOP=1','--command',sql],{encoding:'utf8',env:{...process.env,PGPASSWORD:env.DATABASE_PASSWORD}});
+if(result.status!==0)throw new Error(`Consulta PostgreSQL falhou: ${result.stderr.trim()}`);
+console.log(result.stdout.trim()||'Nenhum registro nas tabelas consultadas para empresa 12.');

@@ -27,7 +27,9 @@ import { NgxPermissionsService } from 'ngx-permissions';
 import { VeiculoService } from '../../veiculo/veiculo/veiculo.service';
 import { EmpresaService } from '../../configuracoes/empresa/services/empresa.service';
 import { Empresa, EnderecoEmpresa } from '../../configuracoes/empresa/models/empresa.models';
+import { ItensConfiguracaoService, ItemConfiguracao } from '../../configuracoes/preferencias/itens-configuracao.service';
 import { LocalStorageService } from '@shared/services/storage.service';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 import {
   TipoCliente,
   StatusCliente,
@@ -71,6 +73,8 @@ export class Cliente implements OnInit {
   private readonly veiculosService = inject(VeiculoService);
   private readonly empresaService = inject(EmpresaService);
   private readonly storageService = inject(LocalStorageService);
+  private readonly itensConfiguracao = inject(ItensConfiguracaoService);
+  private readonly confirmacoes = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchChanges = new Subject<string>();
 
@@ -88,6 +92,17 @@ export class Cliente implements OnInit {
   // Menu popup
   activeRow: any = null;
   activeMenuItems: MenuItem[] = [];
+  categoriaAbertaPara: number | string | null = null;
+  buscaCategoria = '';
+  categoriasCliente: ItemConfiguracao[] = [];
+  categoriaPopoverEstilo: Record<string, string> = {};
+  carregandoCategorias = false;
+  categoriaErro = '';
+  modalCategoriaAberto = false;
+  descricaoNovaCategoria = '';
+  corNovaCategoria = '#343A40';
+  salvandoCategoria = false;
+  readonly coresCategoria = ['#343A40','#899198','#FF4D55','#E83E7A','#BA42D2','#7544E8','#4367E8','#2585DA','#16A7B9','#12B886','#3BB956','#7EC51D','#F3A900','#FF7A00','#FFFFFF00'];
 
   toggleMenu(row: any, event: Event, menu: any) {
     this.activeRow = row;
@@ -304,8 +319,83 @@ export class Cliente implements OnInit {
     const q = this.selectedColumnsSearch.trim().toLocaleLowerCase('pt-BR');
     return q ? this.draftColumns.filter(k => this.columnLabel(k).toLocaleLowerCase('pt-BR').includes(q)) : this.draftColumns;
   }
-  openCategory(row: { uuid: number | string }): void {
-    this.navigateToEdit(row);
+  openCategory(row: { uuid: number | string }, evento: MouseEvent): void {
+    if (this.categoriaAbertaPara === row.uuid) {
+      this.categoriaAbertaPara = null;
+      return;
+    }
+    const ancora = evento.currentTarget as HTMLElement | null;
+    const retangulo = ancora?.getBoundingClientRect();
+    const largura = Math.max(0, Math.min(245, window.innerWidth - 24));
+    const esquerda = retangulo
+      ? Math.max(12, Math.min(retangulo.left, window.innerWidth - largura - 12))
+      : 12;
+    const abaixo = retangulo ? retangulo.bottom + 8 : 12;
+    const topo = abaixo + 300 <= window.innerHeight - 12
+      ? abaixo
+      : Math.max(12, (retangulo?.top ?? 312) - 308);
+    this.categoriaPopoverEstilo = {
+      position: 'fixed',
+      top: `${topo}px`,
+      left: `${esquerda}px`,
+      right: 'auto',
+      width: `${largura}px`,
+      zIndex: '12000'
+    };
+    this.categoriaAbertaPara = row.uuid;
+    this.buscaCategoria = '';
+    this.carregarCategorias();
+  }
+  carregarCategorias(): void {
+    this.carregandoCategorias = true;
+    this.categoriaErro = '';
+    this.itensConfiguracao.listar('CLIENTE_CATEGORIA', this.buscaCategoria).subscribe({
+      next: itens => { this.categoriasCliente = itens; this.carregandoCategorias = false; },
+      error: erro => {
+        this.carregandoCategorias = false;
+        this.categoriaErro = erro?.status === 403 ? 'Seu perfil não pode consultar categorias.' : 'Não foi possível carregar as categorias.';
+      }
+    });
+  }
+
+  obterCorCategoria(descricao: string | null | undefined): string | null {
+    if (!descricao) return null;
+    return this.categoriasCliente.find(categoria => categoria.descricao.toLocaleLowerCase('pt-BR') === descricao.toLocaleLowerCase('pt-BR'))?.cor ?? null;
+  }
+  abrirNovaCategoria(): void {
+    this.descricaoNovaCategoria = '';
+    this.corNovaCategoria = this.coresCategoria[0];
+    this.modalCategoriaAberto = true;
+  }
+  salvarNovaCategoria(): void {
+    const descricao = this.descricaoNovaCategoria.trim();
+    if (descricao.length < 2 || descricao.length > 100 || this.salvandoCategoria) return;
+    this.salvandoCategoria = true;
+    this.itensConfiguracao.criar({ grupo: 'CLIENTE_CATEGORIA', descricao, cor: this.corNovaCategoria }).subscribe({
+      next: item => {
+        this.salvandoCategoria = false;
+        this.modalCategoriaAberto = false;
+        this.categoriasCliente = [...this.categoriasCliente, item].sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
+        this.messageService.add({ severity: 'success', summary: 'Categoria criada', detail: 'Categoria salva com sucesso.' });
+      },
+      error: erro => {
+        this.salvandoCategoria = false;
+        this.messageService.add({ severity: 'error', summary: 'Não foi possível criar a categoria',
+          detail: erro?.status === 409 ? 'Já existe uma categoria com essa descrição.' : 'Confira sua permissão e tente novamente.' });
+      }
+    });
+  }
+  atribuirCategoria(linha: { uuid: number | string; id?: number; nome: string }, item: ItemConfiguracao | null): void {
+    const id = linha.id ?? linha.uuid;
+    this.clientesService.atualizarCategoria(id, item?.descricao ?? null).subscribe({
+      next: () => {
+        this.categoriaAbertaPara = null;
+        this.messageService.add({ severity: 'success', summary: 'Categoria atualizada', detail: `Categoria de ${linha.nome} atualizada.` });
+        this.fetchPage();
+      },
+      error: erro => this.messageService.add({ severity: 'error', summary: 'Não foi possível atualizar a categoria',
+        detail: erro?.status === 400 || erro?.status === 422 ? 'O nome da categoria excede o limite de 60 caracteres.' : erro?.status === 403 ? 'Seu perfil não pode editar este cliente.' : 'Tente novamente.' })
+    });
   }
   columnLabel(key: string): string { return this.columnOptions.find(c => c.key === key)?.label || key; }
   get labelRows() { return this.labelRowsFiltered; }
@@ -499,6 +589,33 @@ export class Cliente implements OnInit {
     return this.isUxPreview || !!this.permissionsService.getPermission('GERAL_USUARIO');
   }
 
+  get podeExcluirCliente(): boolean {
+    return this.isUxPreview || !!this.permissionsService.getPermission('CLIENTE_EXCLUIR');
+  }
+
+  excluirCliente(linha: { uuid: number | string; id?: number; nome: string }): void {
+    if (!this.podeExcluirCliente) {
+      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito', detail: 'Seu perfil não pode excluir clientes.' });
+      return;
+    }
+    this.confirmacoes.confirm({
+      title: 'Excluir cliente',
+      message: `Deseja excluir o cliente “${linha.nome}”? Endereços, contatos e anexos do cadastro serão removidos. Veículos e históricos vinculados impedem a exclusão.`,
+      confirmText: 'Excluir cliente', cancelText: 'Cancelar', type: 'danger', icon: 'delete'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.clientesService.delete(linha.id ?? linha.uuid).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Cliente excluído', detail: 'Cadastro removido com sucesso.' });
+          if (this.clients.length === 1 && this.first > 0) this.first = Math.max(0, this.first - this.rows);
+          this.fetchPage();
+        },
+        error: erro => this.messageService.add({ severity: 'error', summary: 'Não foi possível excluir o cliente',
+          detail: erro?.status === 409 ? 'Existem veículos ou registros históricos vinculados a este cliente.' : 'Tente novamente.' })
+      });
+    });
+  }
+
   abrirVeiculos(row: { id?: number; uuid: number | string }): void {
     if (!this.canOpenVehicles) {
       this.messageService.add({ severity: 'warn', summary: 'Acesso restrito', detail: 'Você não tem permissão para consultar veículos.' });
@@ -664,6 +781,8 @@ export class Cliente implements OnInit {
 
 
   ngOnInit() {
+    // Carrega as cores junto às categorias para que a listagem mostre a cor já atribuída.
+    this.carregarCategorias();
     this.searchChanges.pipe(
       map(value => value.trim()),
       debounceTime(350),

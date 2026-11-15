@@ -35,5 +35,24 @@ public record ContasReceberRequest(
         Long centroCustoId,
         Long planoContasId,
         String numeroTitulo,
-        String observacoes) {
+        String observacoes,
+        String tipoFavorecido,
+        Long seguradoraId,
+        String numeroDocumento,
+        BigDecimal valorAcrescimoDesconto,
+        BigDecimal valorTarifa,
+        Long etiquetaId,
+        Long tipoDocumentoId,
+        LocalDate dataVencimentoNovaParcela) {
+
+    public ContasReceberRequest(String descricao, Long clienteId, Long faturaId, LocalDate dataEmissao,
+            LocalDate dataVencimento, LocalDate dataRecebimento, BigDecimal valorOriginal, BigDecimal valorRecebido,
+            BigDecimal valorJuros, BigDecimal valorMulta, BigDecimal valorDesconto, BigDecimal saldoDevedor,
+            StatusTitulo status, TipoTitulo tipoTitulo, Long formaPagamentoId, Long contaBancariaId,
+            Long centroCustoId, Long planoContasId, String numeroTitulo, String observacoes) {
+        this(descricao, clienteId, faturaId, dataEmissao, dataVencimento, dataRecebimento, valorOriginal,
+                valorRecebido, valorJuros, valorMulta, valorDesconto, saldoDevedor, status, tipoTitulo,
+                formaPagamentoId, contaBancariaId, centroCustoId, planoContasId, numeroTitulo, observacoes,
+                "CLIENTE", null, null, BigDecimal.ZERO, BigDecimal.ZERO, null, null, null);
+    }
 }

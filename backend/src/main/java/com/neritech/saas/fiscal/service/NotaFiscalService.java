@@ -16,6 +16,7 @@ import com.neritech.saas.ordemservico.repository.ItemOSProdutoRepository;
 import com.neritech.saas.ordemservico.repository.ItemOSServicoRepository;
 import com.neritech.saas.ordemservico.repository.OrdemServicoRepository;
 import com.neritech.saas.relatorios.service.JasperRelatorioService;
+import com.neritech.saas.common.tenancy.TenantAccess;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -55,15 +56,19 @@ public class NotaFiscalService {
     }
 
     public NotaFiscalResponse emitir(Long osId) {
-        OrdemServico os = osRepository.findById(osId).orElseThrow();
+        Long empresaId = TenantAccess.requireCurrent();
+        OrdemServico os = osRepository.findByIdAndEmpresaId(osId, empresaId).orElseThrow();
 
-        long proximoNumero = repository.findTopByEmpresaIdOrderByNumeroDesc(os.getEmpresaId())
+        Optional<NotaFiscalInterna> existente = repository.findTopByOrdemServicoIdAndEmpresaIdOrderByIdDesc(osId, empresaId);
+        if (existente.isPresent()) return resposta(existente.get());
+
+        long proximoNumero = repository.findTopByEmpresaIdOrderByNumeroDesc(empresaId)
                 .map(NotaFiscalInterna::getNumero)
                 .map(n -> n + 1)
                 .orElse(1L);
 
         NotaFiscalInterna nf = new NotaFiscalInterna();
-        nf.setEmpresaId(os.getEmpresaId());
+        nf.setEmpresaId(empresaId);
         nf.setOrdemServicoId(osId);
         nf.setNumero(proximoNumero);
         nf.setSerie("001");
@@ -71,13 +76,18 @@ public class NotaFiscalService {
         nf.setStatus(StatusNotaFiscal.EMITIDA);
         nf = repository.save(nf);
 
+        return resposta(nf);
+    }
+
+    private NotaFiscalResponse resposta(NotaFiscalInterna nf) {
         String downloadUrl = "/api/v1/ordens-servico/nfe/" + nf.getId() + "/download";
         return new NotaFiscalResponse(nf.getId(), nf.getEmpresaId(), nf.getOrdemServicoId(), nf.getNumero(), nf.getSerie(), nf.getDataEmissao(), nf.getStatus().name(), downloadUrl);
     }
 
     @Transactional(readOnly = true)
     public Resource gerarPdf(Long osId) {
-        OrdemServico os = osRepository.findById(osId).orElseThrow();
+        Long empresaId = TenantAccess.requireCurrent();
+        OrdemServico os = osRepository.findByIdAndEmpresaId(osId, empresaId).orElseThrow();
         Empresa emp = empresaRepo.findById(os.getEmpresaId()).orElse(null);
         Cliente cli = os.getClienteId() != null ? clienteRepo.findById(os.getClienteId()).orElse(null) : null;
         List<ItemOSServico> servicos = servicoRepo.findByOrdemServicoId(osId);
@@ -90,18 +100,22 @@ public class NotaFiscalService {
         params.put("empresaIM", emp != null ? Optional.ofNullable(emp.getInscricaoMunicipal()).orElse("") : "");
         params.put("osNumero", os.getNumeroOS());
         params.put("dataEmissao", LocalDateTime.now());
-        params.put("nfNumero", repository.findTopByOrdemServicoIdOrderByIdDesc(osId).map(NotaFiscalInterna::getNumero).orElse(null));
-        params.put("nfSerie", repository.findTopByOrdemServicoIdOrderByIdDesc(osId).map(NotaFiscalInterna::getSerie).orElse("001"));
-        params.put("nfStatus", repository.findTopByOrdemServicoIdOrderByIdDesc(osId).map(n -> n.getStatus().name()).orElse("EMITIDA"));
+        params.put("nfNumero", repository.findTopByOrdemServicoIdAndEmpresaIdOrderByIdDesc(osId, empresaId).map(NotaFiscalInterna::getNumero).orElse(null));
+        params.put("nfSerie", repository.findTopByOrdemServicoIdAndEmpresaIdOrderByIdDesc(osId, empresaId).map(NotaFiscalInterna::getSerie).orElse("001"));
+        params.put("nfStatus", repository.findTopByOrdemServicoIdAndEmpresaIdOrderByIdDesc(osId, empresaId).map(n -> n.getStatus().name()).orElse("EMITIDA"));
 
         params.put("clienteNome", cli != null ? Optional.ofNullable(cli.getRazaoSocial()).orElse(Optional.ofNullable(cli.getNomeCompleto()).orElse("")) : "");
         params.put("clienteCpfCnpj", cli != null ? Optional.ofNullable(cli.getCnpj()).orElse(Optional.ofNullable(cli.getCpf()).orElse("")) : "");
 
-        BigDecimal totalServ = os.getValorServicos() != null ? os.getValorServicos() : BigDecimal.ZERO;
-        BigDecimal totalProd = os.getValorProdutos() != null ? os.getValorProdutos() : BigDecimal.ZERO;
+        BigDecimal totalServ = servicos.isEmpty()
+                ? Optional.ofNullable(os.getValorServicos()).orElse(BigDecimal.ZERO)
+                : servicos.stream().map(ItemOSServico::getValorFinal).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalProd = produtos.isEmpty()
+                ? Optional.ofNullable(os.getValorProdutos()).orElse(BigDecimal.ZERO)
+                : produtos.stream().map(ItemOSProduto::getValorFinal).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal desconto = os.getValorDesconto() != null ? os.getValorDesconto() : BigDecimal.ZERO;
         BigDecimal acrescimo = os.getValorAcrescimo() != null ? os.getValorAcrescimo() : BigDecimal.ZERO;
-        BigDecimal totalNota = os.getValorTotal() != null ? os.getValorTotal() : totalServ.add(totalProd).add(acrescimo).subtract(desconto);
+        BigDecimal totalNota = totalServ.add(totalProd).add(acrescimo).subtract(desconto);
 
         params.put("valorServicos", totalServ);
         params.put("valorProdutos", totalProd);
@@ -116,7 +130,7 @@ public class NotaFiscalService {
                     s.getQuantidade(),
                     "UN",
                     s.getValorUnitario(),
-                    s.getValorTotal(),
+                    s.getValorFinal(),
                     "5102"
             ));
         }
@@ -126,7 +140,7 @@ public class NotaFiscalService {
                     p.getQuantidade(),
                     "UN",
                     p.getValorUnitario(),
-                    p.getValorTotal(),
+                    p.getValorFinal(),
                     "5102"
             ));
         }
@@ -137,7 +151,8 @@ public class NotaFiscalService {
 
     @Transactional(readOnly = true)
     public Resource gerarPdfByNotaId(Long notaId) {
-        Long osId = repository.findById(notaId).map(NotaFiscalInterna::getOrdemServicoId).orElseThrow();
+        Long empresaId = TenantAccess.requireCurrent();
+        Long osId = repository.findByIdAndEmpresaId(notaId, empresaId).map(NotaFiscalInterna::getOrdemServicoId).orElseThrow();
         return gerarPdf(osId);
     }
 }

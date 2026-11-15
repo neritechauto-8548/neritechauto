@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="curva_abc" pageWidth="595" pageHeight="842" columnWidth="551" leftMargin="22" rightMargin="22" topMargin="20" bottomMargin="20" whenNoDataType="AllSectionsNoDetail" uuid="a2cde263-3247-46bd-b647-9a74bfe894f6">
+  <parameter name="NOME_EMPRESA" class="java.lang.String"/>
+  <parameter name="TITULO" class="java.lang.String"/>
+  <parameter name="PERIODO" class="java.lang.String"/>
+  <parameter name="FONTE" class="java.lang.String"/>
+  <parameter name="CLASSIFICACAO" class="java.lang.String"/>
+  <parameter name="SITUACOES" class="java.lang.String"/>
+  <parameter name="EMISSAO" class="java.lang.String"/>
+  <parameter name="HORA" class="java.lang.String"/>
+  <field name="cpfCnpj" class="java.lang.String"/>
+  <field name="cliente" class="java.lang.String"/>
+  <field name="quantidade" class="java.math.BigDecimal"/>
+  <field name="valorTotal" class="java.math.BigDecimal"/>
+  <field name="percentual" class="java.math.BigDecimal"/>
+  <field name="percentualAcumulado" class="java.math.BigDecimal"/>
+  <field name="classe" class="java.lang.String"/>
+  <variable name="totalQtd" class="java.math.BigDecimal" calculation="Sum"><variableExpression><![CDATA[$F{quantidade}]]></variableExpression><initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression></variable>
+  <variable name="totalValor" class="java.math.BigDecimal" calculation="Sum"><variableExpression><![CDATA[$F{valorTotal}]]></variableExpression><initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression></variable>
+  <title>
+    <band height="73">
+      <rectangle><reportElement x="0" y="0" width="551" height="49" mode="Opaque" backcolor="#FFFFFF"/><graphicElement><pen lineWidth="0.8" lineColor="#D7DCE2"/></graphicElement></rectangle>
+      <textField><reportElement x="8" y="5" width="365" height="22"/><textElement><font fontName="SansSerif" size="15" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{NOME_EMPRESA}]]></textFieldExpression></textField>
+      <textField><reportElement x="8" y="29" width="365" height="17"/><textElement><font fontName="SansSerif" size="13" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{TITULO}]]></textFieldExpression></textField>
+      <textField><reportElement x="385" y="6" width="158" height="15"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA["Emissão: " + $P{EMISSAO}]]></textFieldExpression></textField>
+      <textField><reportElement x="385" y="25" width="158" height="14"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Hora: " + $P{HORA}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="54" width="551" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Período: " + $P{PERIODO} + "     Fonte: " + $P{FONTE} + "     Classificação: " + $P{CLASSIFICACAO} + "     Situação: " + $P{SITUACOES}]]></textFieldExpression></textField>
+    </band>
+  </title>
+  <columnHeader>
+    <band height="21" splitType="Stretch">
+      <rectangle><reportElement x="0" y="0" width="551" height="20" mode="Opaque" backcolor="#F1F3F5"/><graphicElement><pen lineWidth="0.4" lineColor="#B8BEC7"/></graphicElement></rectangle>
+      <staticText><reportElement x="2" y="3" width="100" height="15"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[CPF/CNPJ]]></text></staticText>
+      <staticText><reportElement x="104" y="3" width="168" height="15"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[Cliente]]></text></staticText>
+      <staticText><reportElement x="274" y="3" width="59" height="15"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><text><![CDATA[Quantidade]]></text></staticText>
+      <staticText><reportElement x="335" y="3" width="69" height="15"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><text><![CDATA[Valor Total]]></text></staticText>
+      <staticText><reportElement x="407" y="3" width="42" height="15"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><text><![CDATA[%]]></text></staticText>
+      <staticText><reportElement x="452" y="3" width="62" height="15"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><text><![CDATA[% Acumulado]]></text></staticText>
+      <staticText><reportElement x="516" y="3" width="33" height="15"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><text><![CDATA[Classe]]></text></staticText>
+    </band>
+  </columnHeader>
+  <detail><band height="19" splitType="Stretch">
+    <textField isBlankWhenNull="true"><reportElement x="2" y="2" width="100" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$F{cpfCnpj}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="104" y="2" width="168" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$F{cliente}]]></textFieldExpression></textField>
+    <textField pattern="#,##0.##"><reportElement x="274" y="2" width="59" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{quantidade}]]></textFieldExpression></textField>
+    <textField pattern="#,##0.00"><reportElement x="335" y="2" width="69" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{valorTotal}]]></textFieldExpression></textField>
+    <textField pattern="#,##0.00"><reportElement x="407" y="2" width="42" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{percentual}]]></textFieldExpression></textField>
+    <textField pattern="#,##0.00"><reportElement x="452" y="2" width="62" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{percentualAcumulado}]]></textFieldExpression></textField>
+    <textField><reportElement x="516" y="2" width="33" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{classe}]]></textFieldExpression></textField>
+    <line><reportElement x="0" y="18" width="551" height="1" forecolor="#D7DCE2"/></line>
+  </band></detail>
+  <summary><band height="22"><staticText><reportElement x="202" y="2" width="71" height="16"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><text><![CDATA[Total Geral:]]></text></staticText><textField pattern="#,##0.##"><reportElement x="274" y="2" width="59" height="16"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$V{totalQtd}]]></textFieldExpression></textField><textField pattern="#,##0.00"><reportElement x="335" y="2" width="69" height="16"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$V{totalValor}]]></textFieldExpression></textField></band></summary>
+</jasperReport>

@@ -130,7 +130,8 @@
   </section>
 
   <!-- Mesmo componente de cadastro já integrado ao backend, agora aberto em drawer. -->
-  <div *ngIf="employeeDrawerOpen" class="fixed inset-0 z-[3000]" (keydown.escape)="closeEmployeeDrawer(false)">
+  <ng-template #painelCadastroFuncionarioPortal>
+  <div class="fixed inset-0 z-[3000]" (keydown.escape)="closeEmployeeDrawer(false)">
     <button type="button" (click)="closeEmployeeDrawer(false)" class="absolute inset-0 h-full w-full bg-black/35" aria-label="Fechar cadastro de funcionário"></button>
     <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="cadastro-funcionario-titulo"
       class="absolute inset-y-0 right-0 flex w-full max-w-[760px] flex-col border-l border-slate-200 bg-white shadow-2xl">
@@ -143,6 +144,7 @@
       </div>
     </section>
   </div>
+  </ng-template>
 
   <!-- Filtro avançado: contexto preservado e ações reais via API paginada. -->
   <div *ngIf="filterDrawerOpen" class="fixed inset-0 z-50">

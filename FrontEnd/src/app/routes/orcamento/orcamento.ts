@@ -1,152 +1,65 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
+import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatButtonModule } from '@angular/material/button';
 import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
+import { OrcamentoService } from './orcamento.service';
+import { PropostaOrcamento } from './models/orcamento.models';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 
-import { OrdemServicoService } from '../os/ordem-servico.service';
-import { OrdemServicoResponse, TipoOS } from '../os/models/os.models';
+type ColunaOrcamento = 'numero' | 'veiculo' | 'status' | 'empresa' | 'criacao' | 'acoes';
 
-@Component({
-  selector: 'app-orcamento',
-  standalone: true,
-  imports: [
-    CommonModule, FormsModule, RouterModule,
-    ButtonModule, InputTextModule, ToastModule,
-    MatIconModule, MatMenuModule, MatButtonModule
-  ],
-  templateUrl: './orcamento.html',
-  providers: [MessageService]
-})
+@Component({ selector: 'app-orcamento', standalone: true, imports: [CommonModule, FormsModule, MatIconModule, ToastModule], templateUrl: './orcamento.html' })
 export class OrcamentoComponent implements OnInit {
-  private osService = inject(OrdemServicoService);
-  private router = inject(Router);
-  private messageService = inject(MessageService);
-
-  orcamentos: OrdemServicoResponse[] = [];
-  filteredData: OrdemServicoResponse[] = [];
+  private readonly api = inject(OrcamentoService);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmationService);
+  private readonly messages = inject(MessageService);
+  propostas: PropostaOrcamento[] = [];
   loading = false;
   termo = '';
-
-  // Paginação — padrão veículo
+  statusFiltro = '';
+  filtroAberto = false;
+  colunasAbertas = false;
+  telaCheia = false;
+  colunas = { numero: true, veiculo: true, status: true, empresa: true, criacao: true, acoes: true };
+  readonly opcoesColunas: Array<{ key: ColunaOrcamento; title: string }> = [
+    { key: 'numero', title: 'Nº Orçamento' }, { key: 'veiculo', title: 'Veículo / Cliente' },
+    { key: 'status', title: 'Status' }, { key: 'empresa', title: 'Empresa' },
+    { key: 'criacao', title: 'Criação' }, { key: 'acoes', title: 'Ações' }
+  ];
   first = 0;
-  rows = 10;
-  totalItemsBackend = 0;
-
-  currentOS: OrdemServicoResponse | null = null;
-
-  get totalRecords(): number {
-    return this.totalItemsBackend;
-  }
-
-  get pagedData(): OrdemServicoResponse[] {
-    return this.filteredData; // Já vem paginado do backend
-  }
-
-  get rangeStart(): number {
-    return this.totalRecords === 0 ? 0 : this.first + 1;
-  }
-
-  get rangeEnd(): number {
-    return Math.min(this.first + this.rows, this.totalRecords);
-  }
-
-  ngOnInit() { this.carregar(); }
-
-  onSearch() {
-    this.first = 0;
-    this.carregar();
-  }
-
-  carregar() {
+  readonly rows = 10;
+  total = 0;
+  get rangeEnd(): number { return Math.min(this.first + this.rows, this.total); }
+  get colunasVisiveis(): number { return Object.values(this.colunas).filter(Boolean).length; }
+  ngOnInit(): void { this.carregar(); }
+  carregar(): void {
     this.loading = true;
-    const page = Math.floor(this.first / this.rows);
-    this.osService.list({ 
-      page, 
-      size: this.rows, 
-      sort: 'dataAbertura,desc', 
-      tipo: 'ORCAMENTO', 
-      search: this.termo 
-    }).subscribe({
-      next: (res) => {
-        this.orcamentos = res.content || [];
-        this.filteredData = [...this.orcamentos];
-        this.totalItemsBackend = res.totalElements || 0;
-        this.loading = false;
-      },
-      error: () => {
-        this.loading = false;
-        this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível carregar os orçamentos.' });
-      }
+    this.api.listarPropostas(this.first / this.rows, this.rows, this.termo, this.statusFiltro).subscribe({
+      next: page => { this.propostas = page.content || []; this.total = page.totalElements || 0; this.loading = false; },
+      error: e => { this.loading = false; this.messages.add({severity:'error', summary:'Erro', detail:e?.error?.message || 'Não foi possível carregar os orçamentos.'}); }
     });
   }
-
-  goPrev() { 
-    if (this.first >= this.rows) {
-      this.first -= this.rows; 
-      this.carregar();
-    }
-  }
-  
-  goNext() { 
-    if (this.first + this.rows < this.totalItemsBackend) {
-      this.first += this.rows; 
-      this.carregar();
-    }
-  }
-
-  setCurrent(os: OrdemServicoResponse) {
-    this.currentOS = os;
-  }
-
-  novo() {
-    this.router.navigate(['/os/cadastro'], { queryParams: { tipo: 'ORCAMENTO' } });
-  }
-
-  editar(id: number) {
-    this.router.navigate(['/orcamento/editar-orcamento', id]);
-  }
-
-  visualizar(id: number) {
-    this.router.navigate(['/orcamento/visualizar-orcamento', id]);
-  }
-
-  excluir(id: number, numero?: string) {
-    const ok = confirm(`Deseja excluir o orçamento${numero ? ' ' + numero : ''}? Esta ação não pode ser desfeita.`);
-    if (!ok) return;
-    this.osService.delete(id).subscribe({
-      next: () => {
-        this.messageService.add({ severity: 'success', summary: 'Excluído!', detail: 'Orçamento removido com sucesso.' });
-        this.carregar();
-      },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível excluir.' })
+  novo(): void { this.router.navigate(['/orcamento/cadastro-orcamento']); }
+  editar(p: PropostaOrcamento): void { if (p.status === 'RASCUNHO' || p.status === 'APROVADO') this.router.navigate(['/orcamento/cadastro-orcamento', p.id]); }
+  excluir(p: PropostaOrcamento, event: Event): void {
+    event.stopPropagation();
+    this.confirm.confirm({title:'Excluir orçamento', message:`Deseja excluir o rascunho ${p.numeroProposta}? Esta ação não pode ser desfeita.`, confirmText:'Excluir', cancelText:'Cancelar', type:'danger', icon:'delete'}).subscribe(ok => {
+      if (!ok) return;
+      this.api.excluirProposta(p.id).subscribe({next:()=>{this.messages.add({severity:'success',summary:'Orçamento excluído',detail:'O rascunho foi removido.'});this.carregar();},error:e=>this.messages.add({severity:'error',summary:'Erro',detail:e?.error?.message || 'Não foi possível excluir o orçamento.'})});
     });
   }
-
-  // ─── Helpers ─────────────────────────────────────
-  getStatusBadgeClass(status?: string): string {
-    const s = (status || '').toUpperCase();
-    if (s.includes('APROVADO') || s.includes('CONCLUIDO') || s.includes('FINALIZADO'))
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    if (s.includes('CANCELADO') || s.includes('REJEITADO'))
-      return 'bg-red-50 text-red-600 border-red-200';
-    if (s.includes('ANDAMENTO') || s.includes('EXECUCAO'))
-      return 'bg-blue-50 text-blue-700 border-blue-200';
-    return 'bg-amber-50 text-amber-700 border-amber-200';
+  anterior(): void { if (this.first >= this.rows) { this.first -= this.rows; this.carregar(); } }
+  proximo(): void { if (this.first + this.rows < this.total) { this.first += this.rows; this.carregar(); } }
+  alternarTelaCheia(): void {
+    if (document.fullscreenElement) { void document.exitFullscreen(); this.telaCheia = false; return; }
+    void document.documentElement.requestFullscreen?.().then(() => this.telaCheia = true);
   }
-
-  formatDate(s?: string): string {
-    if (!s) return '—';
-    return new Date(s).toLocaleDateString('pt-BR');
-  }
-
-  formatCurrency(v?: number | any): string {
-    return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  }
+  status(p: PropostaOrcamento): string { return p.ordemServicoId ? 'Finalizado' : p.status === 'ENVIADO' ? 'Aguardando cliente' : p.status === 'RASCUNHO' ? 'Rascunho' : p.status; }
+  iniciaisEmpresa(nome: string): string { return (nome || 'Empresa').split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase(); }
+  moeda(v: number): string { return Number(v || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+  data(v?: string): string { return v ? new Date(v).toLocaleDateString('pt-BR') : '—'; }
 }

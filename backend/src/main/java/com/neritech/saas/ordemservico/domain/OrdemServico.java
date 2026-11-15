@@ -6,6 +6,7 @@ import com.neritech.saas.ordemservico.domain.enums.MetodoAprovacao;
 import com.neritech.saas.ordemservico.domain.enums.NivelCombustivel;
 import com.neritech.saas.ordemservico.domain.enums.PrioridadeOS;
 import com.neritech.saas.ordemservico.domain.enums.TipoOS;
+import com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta;
 import com.neritech.saas.produtoServico.domain.Fornecedor;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -37,6 +38,10 @@ public class OrdemServico extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_os", nullable = false, length = 20)
     private TipoOS tipoOS;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "situacao_venda", length = 20)
+    private SituacaoVendaDireta situacaoVenda;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "prioridade", length = 20)
@@ -223,6 +228,14 @@ public class OrdemServico extends BaseEntity {
 
     public void setTipoOS(TipoOS tipoOS) {
         this.tipoOS = tipoOS;
+    }
+
+    public SituacaoVendaDireta getSituacaoVenda() {
+        return situacaoVenda;
+    }
+
+    public void setSituacaoVenda(SituacaoVendaDireta situacaoVenda) {
+        this.situacaoVenda = situacaoVenda;
     }
 
     public PrioridadeOS getPrioridade() {

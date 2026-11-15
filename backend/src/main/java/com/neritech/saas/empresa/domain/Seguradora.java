@@ -25,6 +25,10 @@ public class Seguradora extends TenantEntity {
     private BigDecimal margemRefatoramento;
     @Column(name = "site", length = 500)
     private String site;
+    @Column(name = "estado", length = 2)
+    private String estado;
+    @Column(name = "cidade", length = 100)
+    private String cidade;
     @Column(name = "retencao_iss", nullable = false)
     private Boolean retencaoIss = false;
     @Column(name = "ativo", nullable = false)
@@ -48,6 +52,10 @@ public class Seguradora extends TenantEntity {
     public void setMargemRefatoramento(BigDecimal value) { margemRefatoramento = value; }
     public String getSite() { return site; }
     public void setSite(String value) { site = value; }
+    public String getEstado() { return estado; }
+    public void setEstado(String value) { estado = value; }
+    public String getCidade() { return cidade; }
+    public void setCidade(String value) { cidade = value; }
     public Boolean getRetencaoIss() { return retencaoIss; }
     public void setRetencaoIss(Boolean value) { retencaoIss = value; }
     public Boolean getAtivo() { return ativo; }

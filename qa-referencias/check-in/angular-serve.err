@@ -1,0 +1,561 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+X [ERROR] TS2322: Type '"database"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:11:39:
+      11 │ ... class="sync-status"><nt-icon name="database" [size]="16" />Rea...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:28:146:
+      28 │ ...= !filtrosAvancados"><nt-icon name="filter" [size]="16" />Mais ...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter-x"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:38:117:
+      38 │ ...="!filtrosAplicados"><nt-icon name="filter-x" [size]="16" />Lim...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"info"' is not assignable to type 'DataViewStateKind'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:48:24:
+      48 │     <nt-data-view-state kind="info" icon="database" title="Central...
+         ╵                         ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"arrow-left"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/nova-inspecao.html:3:111:
+      3 │ ...klists-operacionais"><nt-icon name="arrow-left" [size]="16" />Vo...
+        ╵                                  ~~~~
+
+  Error occurs in the template of component NovaInspecao.
+
+    src/app/routes/checklist/nova-inspecao.ts:12:15:
+      12 │   templateUrl: './nova-inspecao.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"link"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/nova-inspecao.html:9:52:
+      9 │ ...class="section-icon"><nt-icon name="link" [size]="20" /></span><...
+        ╵                                  ~~~~
+
+  Error occurs in the template of component NovaInspecao.
+
+    src/app/routes/checklist/nova-inspecao.ts:12:15:
+      12 │   templateUrl: './nova-inspecao.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"shield-check"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/nova-inspecao.html:37:41:
+      37 │ ...class="summary-rule"><nt-icon name="shield-check" [size]="18" /...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component NovaInspecao.
+
+    src/app/routes/checklist/nova-inspecao.ts:12:15:
+      12 │   templateUrl: './nova-inspecao.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"database"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:11:39:
+      11 │ ... class="sync-status"><nt-icon name="database" [size]="16" />Rea...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:28:146:
+      28 │ ...= !filtrosAvancados"><nt-icon name="filter" [size]="16" />Mais ...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter-x"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:38:117:
+      38 │ ...="!filtrosAplicados"><nt-icon name="filter-x" [size]="16" />Lim...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"info"' is not assignable to type 'DataViewStateKind'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:48:24:
+      48 │     <nt-data-view-state kind="info" icon="database" title="Central...
+         ╵                         ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"arrow-left"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/nova-inspecao.html:3:111:
+      3 │ ...klists-operacionais"><nt-icon name="arrow-left" [size]="16" />Vo...
+        ╵                                  ~~~~
+
+  Error occurs in the template of component NovaInspecao.
+
+    src/app/routes/checklist/nova-inspecao.ts:12:15:
+      12 │   templateUrl: './nova-inspecao.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"link"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/nova-inspecao.html:9:52:
+      9 │ ...class="section-icon"><nt-icon name="link" [size]="20" /></span><...
+        ╵                                  ~~~~
+
+  Error occurs in the template of component NovaInspecao.
+
+    src/app/routes/checklist/nova-inspecao.ts:12:15:
+      12 │   templateUrl: './nova-inspecao.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"database"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:11:39:
+      11 │ ... class="sync-status"><nt-icon name="database" [size]="16" />Rea...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:28:146:
+      28 │ ...= !filtrosAvancados"><nt-icon name="filter" [size]="16" />Mais ...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter-x"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:38:117:
+      38 │ ...="!filtrosAplicados"><nt-icon name="filter-x" [size]="16" />Lim...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"info"' is not assignable to type 'DataViewStateKind'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:48:24:
+      48 │     <nt-data-view-state kind="info" icon="database" title="Central...
+         ╵                         ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"link"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/nova-inspecao.html:9:52:
+      9 │ ...class="section-icon"><nt-icon name="link" [size]="20" /></span><...
+        ╵                                  ~~~~
+
+  Error occurs in the template of component NovaInspecao.
+
+    src/app/routes/checklist/nova-inspecao.ts:12:15:
+      12 │   templateUrl: './nova-inspecao.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"database"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:11:39:
+      11 │ ... class="sync-status"><nt-icon name="database" [size]="16" />Rea...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:28:146:
+      28 │ ...= !filtrosAvancados"><nt-icon name="filter" [size]="16" />Mais ...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"filter-x"' is not assignable to type 'NeriTechIconName'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:38:117:
+      38 │ ...="!filtrosAplicados"><nt-icon name="filter-x" [size]="16" />Lim...
+         ╵                                  ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2322: Type '"info"' is not assignable to type 'DataViewStateKind'. [plugin angular-compiler]
+
+    src/app/routes/checklist/inspecoes-central.html:48:24:
+      48 │     <nt-data-view-state kind="info" icon="database" title="Central...
+         ╵                         ~~~~
+
+  Error occurs in the template of component InspecoesCentral.
+
+    src/app/routes/checklist/inspecoes-central.ts:12:15:
+      12 │   templateUrl: './inspecoes-central.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+20:15:06 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+▲ [WARNING] NG8113: CdkTrapFocus is not used within the template of VisualizarOS [plugin angular-compiler]
+
+    src/app/routes/os/visualizar-os/visualizar-os.ts:96:4:
+      96 │     CdkTrapFocus,
+         ╵     ~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8113: CdkTrapFocus is not used within the template of VisualizarOS [plugin angular-compiler]
+
+    src/app/routes/os/visualizar-os/visualizar-os.ts:96:4:
+      96 │     CdkTrapFocus,
+         ╵     ~~~~~~~~~~~~
+
+
+20:59:01 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+20:59:03 [vite] http proxy error: /api/usuarios/me
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+21:32:00 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+09:24:04 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+09:41:01 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+X [ERROR] TS2339: Property 'alternarTelaCheia' does not exist on type 'RelatorioCurvaAbc'. [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.html:3:339:
+      3 │ ... class="report-expand" (click)="alternarTelaCheia()" [attr.aria-...
+        ╵                            ~~~~~~~~~~~~~~~~~
+
+  Error occurs in the template of component RelatorioCurvaAbc.
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:18:15:
+      18 │   templateUrl: './relatorio-curva-abc.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2339: Property 'telaCheia' does not exist on type 'RelatorioCurvaAbc'. [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.html:3:379:
+      3 │ ...rnarTelaCheia()" [attr.aria-label]="telaCheia ? 'Restaurar taman...
+        ╵                                ~~~~~~~~~
+
+  Error occurs in the template of component RelatorioCurvaAbc.
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:18:15:
+      18 │   templateUrl: './relatorio-curva-abc.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2339: Property 'telaCheia' does not exist on type 'RelatorioCurvaAbc'. [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.html:3:451:
+      3 │ ...nela' : 'Expandir janela'" [title]="telaCheia ? 'Restaurar' : 'E...
+        ╵                                ~~~~~~~~~
+
+  Error occurs in the template of component RelatorioCurvaAbc.
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:18:15:
+      18 │   templateUrl: './relatorio-curva-abc.html',
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+10:17:01 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+▲ [WARNING] NG8113: RelatorioFaturamento is not used within the template of RelatorioCurvaAbc [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:18:51:
+      18 │ ...ts: [CommonModule, FormsModule, A11yModule, RelatorioFaturamento],
+         ╵                                                ~~~~~~~~~~~~~~~~~~~~
+
+
+10:58:54 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+▲ [WARNING] NG8113: RelatorioAuditoria is not used within the template of RelatorioCurvaAbc [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:19:73:
+      19 │ ...ormsModule, A11yModule, RelatorioFaturamento, RelatorioAuditoria],
+         ╵                                                  ~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8113: RelatorioAuditoria is not used within the template of RelatorioCurvaAbc [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:19:73:
+      19 │ ...ormsModule, A11yModule, RelatorioFaturamento, RelatorioAuditoria],
+         ╵                                                  ~~~~~~~~~~~~~~~~~~
+
+
+11:55:29 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+12:26:21 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+▲ [WARNING] NG8113: RelatorioCusto is not used within the template of RelatorioCurvaAbc [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:20:93:
+      20 │ ...Module, RelatorioFaturamento, RelatorioAuditoria, RelatorioCusto],
+         ╵                                                      ~~~~~~~~~~~~~~
+
+
+12:55:35 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+▲ [WARNING] NG8113: RelatorioPatio is not used within the template of RelatorioCurvaAbc [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:21:109:
+      21 │ ...oFaturamento, RelatorioAuditoria, RelatorioCusto, RelatorioPatio],
+         ╵                                                      ~~~~~~~~~~~~~~
+
+
+X [ERROR] NG5002: Unexpected closing tag "div". It may happen when the tag has already been closed by another tag. For more info see https://www.w3.org/TR/html5/syntax.html#closing-elements-that-have-implied-end-tags [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-patio/relatorio-patio.html:16:411:
+      16 │ ...vent.target).checked)"/>{{o.nome}}</label></div></details></label>
+         ╵                                            ~~~~~~
+
+  Error occurs in the template of component RelatorioPatio.
+
+    src/app/routes/relatorios/relatorio-patio/relatorio-patio.ts:13:106:
+      13 │ ...Module],templateUrl:'./relatorio-patio.html',styleUrl:'./relato...
+         ╵                        ~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] NG5002: Unexpected closing tag "div". It may happen when the tag has already been closed by another tag. For more info see https://www.w3.org/TR/html5/syntax.html#closing-elements-that-have-implied-end-tags [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-patio/relatorio-patio.html:16:411:
+      16 │ ...vent.target).checked)"/>{{o.nome}}</label></div></details></label>
+         ╵                                            ~~~~~~
+
+  Error occurs in the template of component RelatorioPatio.
+
+    src/app/routes/relatorios/relatorio-patio/relatorio-patio.ts:13:106:
+      13 │ ...Module],templateUrl:'./relatorio-patio.html',styleUrl:'./relato...
+         ╵                        ~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+14:07:59 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:08:05 [vite] http proxy error: /api/v1/patio/atividades/opcoes
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:08:05 [vite] http proxy error: /api/v1/patio/atividades?tipoData=ENTRADA
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:08:05 [vite] http proxy error: /api/v1/patio?page=0&size=100
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:08:05 [vite] http proxy error: /api/v1/patio/situacoes
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:08:05 [vite] http proxy error: /api/v1/patio/diarios
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:29:40 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:43:33 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:43:37 [vite] http proxy error: /api/v1/rh/funcionarios/usuario/14?empresaId=12
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+14:43:48 [vite] http proxy error: /api/v1/relatorios/patio/opcoes
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)
+▲ [WARNING] NG8113: RelatorioServicosFuturos is not used within the template of RelatorioCurvaAbc [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts:22:125:
+      22 │ ...itoria, RelatorioCusto, RelatorioPatio, RelatorioServicosFuturos],
+         ╵                                            ~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:21:115:
+      21 │ ....service.servicosFuturos(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:22:118:
+      22 │ ...rvice.servicosFuturosPdf(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:21:115:
+      21 │ ....service.servicosFuturos(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:22:118:
+      22 │ ...rvice.servicosFuturosPdf(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:21:115:
+      21 │ ....service.servicosFuturos(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:22:118:
+      22 │ ...rvice.servicosFuturosPdf(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:21:115:
+      21 │ ....service.servicosFuturos(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+X [ERROR] TS2345: Argument of type 'Record<string, string>' is not assignable to parameter of type '{ dataInicio: string; dataFim: string; }'.
+  Type 'Record<string, string>' is missing the following properties from type '{ dataInicio: string; dataFim: string; }': dataInicio, dataFim [plugin angular-compiler]
+
+    src/app/routes/relatorios/relatorio-servicos-futuros/relatorio-servicos-futuros.ts:22:118:
+      22 │ ...rvice.servicosFuturosPdf(this.params()).pipe(finalize(()=>this....
+         ╵                             ~~~~~~~~~~~~~
+
+
+15:17:03 [vite] http proxy error: /api/v1/comunicacao/notificacoes/me?page=0&size=20&sort=dataCadastro,desc
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1139:18)
+    at afterConnectMultiple (node:net:1712:7)

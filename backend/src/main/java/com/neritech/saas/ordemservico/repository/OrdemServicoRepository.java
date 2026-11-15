@@ -7,6 +7,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long> {
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select o from OrdemServico o where o.id = :id and o.empresaId = :empresaId")
+    java.util.Optional<OrdemServico> lockByIdAndEmpresaId(
+            @org.springframework.data.repository.query.Param("id") Long id,
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId);
     java.util.Optional<OrdemServico> findByIdAndEmpresaId(Long id, Long empresaId);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
@@ -31,6 +37,24 @@ public interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long
     Page<OrdemServico> findByEmpresaIdAndTiposIn(@org.springframework.data.repository.query.Param("empresaId") Long empresaId,
                                                  @org.springframework.data.repository.query.Param("tipos") java.util.List<TipoOS> tipos,
                                                  Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query(
+        value = "select o from OrdemServico o left join o.status st where o.empresaId = :empresaId and o.tipoOS in :tipos " +
+                "and (:status is null or :status = '' or upper(st.nome) = upper(:status)) " +
+                "and (:search is null or :search = '' or lower(o.numeroOS) like lower(concat('%', :search, '%')) " +
+                "or o.clienteId in (select c.id from Cliente c where c.empresaId = :empresaId and lower(coalesce(c.nomeCompleto, '')) like lower(concat('%', :search, '%'))) " +
+                "or o.veiculoId in (select v.id from Veiculo v where v.empresaId = :empresaId and lower(coalesce(v.placa, '')) like lower(concat('%', :search, '%'))))",
+        countQuery = "select count(o) from OrdemServico o left join o.status st where o.empresaId = :empresaId and o.tipoOS in :tipos " +
+                "and (:status is null or :status = '' or upper(st.nome) = upper(:status)) " +
+                "and (:search is null or :search = '' or lower(o.numeroOS) like lower(concat('%', :search, '%')) " +
+                "or o.clienteId in (select c.id from Cliente c where c.empresaId = :empresaId and lower(coalesce(c.nomeCompleto, '')) like lower(concat('%', :search, '%'))) " +
+                "or o.veiculoId in (select v.id from Veiculo v where v.empresaId = :empresaId and lower(coalesce(v.placa, '')) like lower(concat('%', :search, '%'))))")
+    Page<OrdemServico> filtrarPorEmpresaTipoStatusBusca(
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
+            @org.springframework.data.repository.query.Param("tipos") java.util.List<TipoOS> tipos,
+            @org.springframework.data.repository.query.Param("status") String status,
+            @org.springframework.data.repository.query.Param("search") String search,
+            Pageable pageable);
 
     Page<OrdemServico> findByClienteId(Long clienteId, Pageable pageable);
     Page<OrdemServico> findByClienteIdAndEmpresaId(Long clienteId, Long empresaId, Pageable pageable);

@@ -35,6 +35,7 @@ export class FinanceiroService {
   private readonly API_URL_RECEBER = `${environment.baseUrl}/v1/financeiro/contas-receber`;
   private readonly API_URL_FLUXO = `${environment.baseUrl}/v1/financeiro/fluxo-caixa`;
   private readonly API_URL_FECHAMENTO = `${environment.baseUrl}/v1/financeiro/fechamento-caixa`;
+  private readonly API_URL_BOLETOS = `${environment.baseUrl}/v1/financeiro/boletos`;
 
   // --- Contas a Pagar ---
 
@@ -70,20 +71,44 @@ export class FinanceiroService {
     return this.http.get<Page<ContasPagarResponse>>(this.API_URL_PAGAR, { params });
   }
 
-  getPagarById(id: number, empresaId = 1): Observable<ContasPagarResponse> {
+  getPagarById(id: number, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse> {
       return this.http.get<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}`, { params: { empresaId } });
   }
 
-  createPagar(request: ContasPagarRequest, empresaId = 1): Observable<ContasPagarResponse> {
+  createPagar(request: ContasPagarRequest, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse> {
       return this.http.post<ContasPagarResponse>(this.API_URL_PAGAR, request, { params: { empresaId } });
   }
 
-  updatePagar(id: number, request: ContasPagarRequest, empresaId = 1): Observable<ContasPagarResponse> {
+  updatePagar(id: number, request: ContasPagarRequest, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse> {
       return this.http.put<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}`, request, { params: { empresaId } });
   }
 
-  deletePagar(id: number, empresaId = 1): Observable<void> {
+  deletePagar(id: number, empresaId = this.getTenantId() ?? 1): Observable<void> {
       return this.http.delete<void>(`${this.API_URL_PAGAR}/${id}`, { params: { empresaId } });
+  }
+
+  agruparPagar(contasIds: number[], empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse[]> {
+      return this.http.post<ContasPagarResponse[]>(`${this.API_URL_PAGAR}/agrupamentos`, { contasIds }, { params: { empresaId } });
+  }
+
+  gerarParcelasPagar(parcelas: ContasPagarRequest[], empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse[]> {
+      return this.http.post<ContasPagarResponse[]>(`${this.API_URL_PAGAR}/geracao-parcelas`, { parcelas }, { params: { empresaId } });
+  }
+
+  listarGrupoPagar(grupoId: number, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse[]> {
+      return this.http.get<ContasPagarResponse[]>(`${this.API_URL_PAGAR}/agrupamentos/${grupoId}`, { params: { empresaId } });
+  }
+
+  comprovantePagar(id: number, empresaId = this.getTenantId() ?? 1): Observable<Blob> {
+      return this.http.get(`${this.API_URL_PAGAR}/${id}/comprovante`, { params: { empresaId }, responseType: 'blob' });
+  }
+
+  atribuirEtiquetaPagar(id: number, etiquetaId: number | null, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse> {
+      return this.http.patch<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}/etiqueta`, { etiquetaId }, { params: { empresaId } });
+  }
+
+  listarEtiquetasPagar(empresaId = this.getTenantId() ?? 1): Observable<{ id: number; descricao: string; cor: string }[]> {
+      return this.http.get<{ id: number; descricao: string; cor: string }[]>(`${this.API_URL_PAGAR}/etiquetas`, { params: { empresaId } });
   }
 
 
@@ -134,6 +159,61 @@ export class FinanceiroService {
     return this.http.post<ContasReceberResponse>(this.API_URL_RECEBER, request, { params: { empresaId } });
   }
 
+  createReceberParcelas(requests: ContasReceberRequest[], empresaId = this.getTenantId() ?? 1): Observable<ContasReceberResponse[]> {
+    return this.http.post<ContasReceberResponse[]>(`${this.API_URL_RECEBER}/parcelas`, requests, { params: { empresaId } });
+  }
+
+  agruparReceber(ids: number[], empresaId = this.getTenantId() ?? 1): Observable<ContasReceberResponse[]> {
+    return this.http.post<ContasReceberResponse[]>(`${this.API_URL_RECEBER}/agrupar`, ids, { params: { empresaId } });
+  }
+
+  listarGrupoReceber(id: number, empresaId = this.getTenantId() ?? 1): Observable<ContasReceberResponse[]> {
+    return this.http.get<ContasReceberResponse[]>(`${this.API_URL_RECEBER}/${id}/grupo`, { params: { empresaId } });
+  }
+
+  comprovanteReceber(id: number, empresaId = this.getTenantId() ?? 1): Observable<Blob> {
+    return this.http.get(`${this.API_URL_RECEBER}/${id}/comprovante`, { params: { empresaId }, responseType: 'blob' });
+  }
+
+  listarObservacoesReceber(id: number, empresaId = this.getTenantId() ?? 1): Observable<any[]> {
+    return this.http.get<any[]>(`${this.API_URL_RECEBER}/${id}/observacoes`, { params: { empresaId } });
+  }
+
+  listarEventosCalendario(inicio: string, fim: string, tipo: 'TODOS' | 'PAGAR' | 'RECEBER'): Observable<any[]> {
+    const empresaId = this.getTenantId() ?? 1;
+    return this.http.get<any[]>(`${environment.baseUrl}/v1/financeiro/calendario`, { params: { empresaId, inicio, fim, tipo } });
+  }
+
+  listarPrevisoesPagamento(): Observable<any[]> {
+    return this.http.get<any[]>(`${environment.baseUrl}/v1/financeiro/previsoes-pagamento`, { params: { empresaId: this.getTenantId() ?? 1 } });
+  }
+  criarPrevisaoPagamento(body: any): Observable<any> {
+    return this.http.post<any>(`${environment.baseUrl}/v1/financeiro/previsoes-pagamento`, body, { params: { empresaId: this.getTenantId() ?? 1 } });
+  }
+  editarPrevisaoPagamento(id: number, body: any): Observable<any> {
+    return this.http.put<any>(`${environment.baseUrl}/v1/financeiro/previsoes-pagamento/${id}`, body, { params: { empresaId: this.getTenantId() ?? 1 } });
+  }
+  excluirPrevisaoPagamento(id: number): Observable<void> {
+    return this.http.delete<void>(`${environment.baseUrl}/v1/financeiro/previsoes-pagamento/${id}`, { params: { empresaId: this.getTenantId() ?? 1 } });
+  }
+  gerarPrevisoesPagamento(body: any): Observable<any[]> {
+    return this.http.post<any[]>(`${environment.baseUrl}/v1/financeiro/previsoes-pagamento/gerar`, body, { params: { empresaId: this.getTenantId() ?? 1 } });
+  }
+
+  listarLancamentosMigrados(tipo: 'PAGAR' | 'RECEBER'): Observable<any[]> {
+    return this.http.get<any[]>(`${environment.baseUrl}/v1/financeiro/lancamentos-migrados`, { params: { empresaId: this.getTenantId() ?? 1, tipo } });
+  }
+  importarLancamentosMigrados(tipo: 'PAGAR' | 'RECEBER', itens: any[]): Observable<{recebidos:number;inseridos:number;duplicados:number}> {
+    return this.http.post<{recebidos:number;inseridos:number;duplicados:number}>(`${environment.baseUrl}/v1/financeiro/lancamentos-migrados/importar`, { tipo, itens }, { params: { empresaId: this.getTenantId() ?? 1 } });
+  }
+  empresaAtivaFinanceira(): Observable<{id:number;nome:string;documento:string}> {
+    return this.http.get<{id:number;nome:string;documento:string}>(`${environment.baseUrl}/v1/financeiro/empresa-ativa`);
+  }
+
+  adicionarObservacaoReceber(id: number, texto: string, empresaId = this.getTenantId() ?? 1): Observable<any> {
+    return this.http.post<any>(`${this.API_URL_RECEBER}/${id}/observacoes`, { texto }, { params: { empresaId } });
+  }
+
   updateReceber(id: number, request: ContasReceberRequest, empresaId = 1): Observable<ContasReceberResponse> {
     return this.http.put<ContasReceberResponse>(`${this.API_URL_RECEBER}/${id}`, request, { params: { empresaId } });
   }
@@ -169,6 +249,21 @@ export class FinanceiroService {
     return this.http.post<AnexoTituloDTO>(`${this.API_URL_RECEBER}/${id}/anexos`, formData, { params });
   }
 
+  listTiposDocumento(empresaId = this.getTenantId() ?? 1): Observable<any> {
+    const params = new HttpParams().set('empresaId', String(empresaId));
+    return this.http.get<any[]>(`${environment.baseUrl}/v1/financeiro/tipos-documentos`, { params });
+  }
+
+  listSeguradoras(busca = ''): Observable<any> {
+    let params = new HttpParams().set('page', '0').set('size', '100').set('ativo', 'true');
+    if (busca.trim()) params = params.set('busca', busca.trim());
+    return this.http.get<any>(`${environment.baseUrl}/v1/seguradoras`, { params });
+  }
+
+  listarEtiquetasReceber(empresaId = this.getTenantId() ?? 1): Observable<{ id: number; descricao: string; cor: string }[]> {
+    return this.http.get<{ id: number; descricao: string; cor: string }[]>(`${this.API_URL_PAGAR}/etiquetas`, { params: { empresaId } });
+  }
+
   downloadAnexo(contaId: number, anexoId: number, empresaId?: number): Observable<Blob> {
     const params = empresaId != null ? new HttpParams().set('empresaId', String(empresaId)) : new HttpParams().set('empresaId', String(this.getTenantId() || 1));
     return this.http.get(`${this.API_URL_RECEBER}/${contaId}/anexos/${anexoId}/download`, { params, responseType: 'blob' });
@@ -201,7 +296,7 @@ export class FinanceiroService {
   }
 
   // --- Fluxo de Caixa ---
-  listFluxoCaixa(query: { empresaId?: number; contaBancariaId?: number; centroCustoId?: number; dataInicio?: string; dataFim?: string; includeClosed?: boolean } & Pageable): Observable<Page<any>> {
+  listFluxoCaixa(query: { empresaId?: number; contaBancariaId?: number; centroCustoId?: number; dataInicio?: string; dataFim?: string; includeClosed?: boolean; termo?: string; tipoMovimentacao?: 'ENTRADA'|'SAIDA'|'TRANSFERENCIA' } & Pageable): Observable<Page<any>> {
     let params = new HttpParams()
       .set('page', String(query.page ?? 0))
       .set('size', String(query.size ?? 10));
@@ -212,6 +307,8 @@ export class FinanceiroService {
     if (query.dataInicio) params = params.set('dataInicio', query.dataInicio);
     if (query.dataFim) params = params.set('dataFim', query.dataFim);
     if (query.includeClosed) params = params.set('includeClosed', String(query.includeClosed));
+    if (query.termo) params = params.set('termo', query.termo);
+    if (query.tipoMovimentacao) params = params.set('tipoMovimentacao', query.tipoMovimentacao);
 
     if (query.sort) {
       const sortValue = Array.isArray(query.sort) ? query.sort.join(',') : query.sort;
@@ -221,7 +318,7 @@ export class FinanceiroService {
     return this.http.get<Page<any>>(this.API_URL_FLUXO, { params });
   }
 
-  createFluxoCaixa(request: { dataMovimento: string; descricao: string; tipoMovimentacao: 'ENTRADA' | 'SAIDA' | 'TRANSFERENCIA'; valor: number; contaBancariaId?: number; centroCustoId?: number; observacoes?: string; recebimentoId?: number; pagamentoId?: number }, empresaId?: number): Observable<any> {
+  createFluxoCaixa(request: { dataMovimento: string; descricao: string; tipoMovimentacao: 'ENTRADA' | 'SAIDA' | 'TRANSFERENCIA'; valor: number; contaBancariaId?: number; contaDestinoId?: number; centroCustoId?: number; planoContasId?: number; tipoDocumentoId?: number; documentoTipo?: string; documentoNumero?: string; tarifa?: number; dataConciliacao?: string; funcionarioId?: number; clienteId?: number; fornecedorId?: number; observacoes?: string; recebimentoId?: number; pagamentoId?: number }, empresaId?: number): Observable<any> {
     const params = empresaId != null ? new HttpParams().set('empresaId', String(empresaId)) : undefined;
     return this.http.post<any>(this.API_URL_FLUXO, {
       dataMovimento: request.dataMovimento,
@@ -231,11 +328,55 @@ export class FinanceiroService {
       saldoAcumulado: null,
       contaBancariaId: request.contaBancariaId,
       centroCustoId: request.centroCustoId,
-      planoContasId: null,
+      planoContasId: request.planoContasId,
+      tipoDocumentoId: request.tipoDocumentoId,
+      documentoTipo: request.documentoTipo,
+      documentoNumero: request.documentoNumero,
+      tarifa: request.tarifa,
+      dataConciliacao: request.dataConciliacao,
+      contaDestinoId: request.contaDestinoId,
+      funcionarioId: request.funcionarioId,
+      clienteId: request.clienteId,
+      fornecedorId: request.fornecedorId,
       pagamentoId: request.pagamentoId,
       recebimentoId: request.recebimentoId,
       observacoes: request.observacoes
     }, { params });
+  }
+
+  buscarFluxoCaixa(id: number): Observable<any> {
+    return this.http.get<any>(`${this.API_URL_FLUXO}/${id}`);
+  }
+
+  atualizarFluxoCaixa(id: number, request: any): Observable<any> {
+    return this.http.put<any>(`${this.API_URL_FLUXO}/${id}`, request);
+  }
+
+  excluirFluxoCaixa(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.API_URL_FLUXO}/${id}`);
+  }
+
+  estornarFluxoCaixa(id: number, request: { planoContasId: number; dataEstorno: string }): Observable<any> {
+    return this.http.post<any>(`${this.API_URL_FLUXO}/${id}/estorno`, request);
+  }
+
+  reciboOficinaFluxoCaixa(id: number): Observable<Blob> {
+    return this.http.get(`${this.API_URL_FLUXO}/${id}/recibo-oficina`, { responseType: 'blob' });
+  }
+
+  reciboDuasViasFluxoCaixa(id: number, funcionarioId: number, exibirCpfFuncionario: boolean, usarNomeEmpresa: boolean): Observable<Blob> {
+    const params = new HttpParams().set('funcionarioId', funcionarioId).set('exibirCpfFuncionario', exibirCpfFuncionario).set('usarNomeEmpresa', usarNomeEmpresa);
+    return this.http.get(`${this.API_URL_FLUXO}/${id}/recibo-duas-vias`, { params, responseType: 'blob' });
+  }
+
+  reciboEmBrancoFluxoCaixa(request: any): Observable<Blob> {
+    return this.http.post(`${this.API_URL_FLUXO}/recibo-em-branco`, request, { responseType: 'blob' });
+  }
+
+  listFuncionariosFinanceiro(): Observable<any> {
+    const empresaId = this.getTenantId();
+    const params = empresaId == null ? undefined : new HttpParams().set('empresaId', String(empresaId));
+    return this.http.get<any>(`${environment.baseUrl}/v1/rh/funcionarios`, { params });
   }
 
   imprimirRelatorioFinanceiro(): Observable<Blob> {
@@ -297,5 +438,39 @@ export class FinanceiroService {
   createFechamentoCaixa(request: any, empresaId?: number): Observable<any> {
       const params = empresaId != null ? new HttpParams().set('empresaId', String(empresaId)) : undefined;
       return this.http.post<any>(this.API_URL_FECHAMENTO, request, { params });
+  }
+
+  listarBoletos(query: { termo?: string; numeroOs?: string; page?: number; size?: number } = {}): Observable<Page<any>> {
+    let params = new HttpParams().set('page', String(query.page ?? 0)).set('size', String(query.size ?? 25)).set('sort', 'dataVencimento,desc');
+    if (query.termo) params = params.set('termo', query.termo);
+    if (query.numeroOs) params = params.set('numeroOs', query.numeroOs);
+    return this.http.get<Page<any>>(this.API_URL_BOLETOS, { params });
+  }
+
+  titulosDisponiveisBoleto(termo = ''): Observable<Page<any>> {
+    let params = new HttpParams().set('page', '0').set('size', '500');
+    if (termo) params = params.set('termo', termo);
+    return this.http.get<Page<any>>(`${this.API_URL_BOLETOS}/titulos-disponiveis`, { params });
+  }
+
+  gerarRemessaBoletos(contaBancariaId: number, titulosIds: number[]): Observable<Blob> {
+    return this.http.post(`${this.API_URL_BOLETOS}/remessas`, { contaBancariaId, titulosIds }, { responseType: 'blob' });
+  }
+
+  lerArquivoRetornoBoletos(arquivo: File): Observable<any> {
+    const form = new FormData(); form.append('arquivo', arquivo);
+    return this.http.post(`${this.API_URL_BOLETOS}/arquivos-retorno`, form);
+  }
+
+  consultarArquivosRetornoBoletos(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.API_URL_BOLETOS}/arquivos-retorno`);
+  }
+
+  solicitarBaixaBoleto(id: number): Observable<any> {
+    return this.http.post(`${this.API_URL_BOLETOS}/${id}/baixa`, {});
+  }
+
+  consultarBaixaBoleto(id: number): Observable<any> {
+    return this.http.get(`${this.API_URL_BOLETOS}/${id}/baixa`);
   }
 }

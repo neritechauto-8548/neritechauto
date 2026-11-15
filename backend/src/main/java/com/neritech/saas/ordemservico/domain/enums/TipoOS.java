@@ -8,5 +8,7 @@ public enum TipoOS {
     ORCAMENTO,
     GARANTIA,
     RECALL,
-    VENDA_PRODUTO
+    VENDA_PRODUTO,
+    CORTESIA,
+    PERDA_TOTAL
 }

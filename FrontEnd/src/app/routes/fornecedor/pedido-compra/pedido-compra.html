@@ -1,183 +1,196 @@
-<div class="flex flex-col h-full bg-slate-50 relative min-h-screen">
+<main class="compras-pagina">
+  <ng-container *ngIf="!detalhe">
+  <div class="compras-migalhas"><span>Sistema Ultracar</span><mat-icon>chevron_right</mat-icon><span>Peças &amp; Estoque</span><mat-icon>chevron_right</mat-icon><span class="atual">Compras</span></div>
 
-  <!-- Action Bar -->
-  <div class="bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-sm">
-      <div class="flex items-center gap-4">
-          <div class="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-              <mat-icon class="!text-[22px] !w-[22px] !h-[22px]">inventory_2</mat-icon>
-          </div>
-          <div>
-              <h1 class="text-base font-semibold text-slate-900 leading-tight">
-                  Nova Compra (Entrada de Nota)
-              </h1>
-              <span class="text-xs text-slate-500 font-normal">
-                  Preencha os dados e produtos recebidos do Fornecedor.
-              </span>
-          </div>
-      </div>
-      <div class="flex gap-3 items-center">
-          <button [disabled]="loading" (click)="finalizarPedido()" class="px-5 py-2.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 shadow-sm transition-colors text-sm flex items-center gap-2">
-              <mat-icon *ngIf="!loading" class="!text-[18px] !w-[18px] !h-[18px]">check</mat-icon>
-              <i *ngIf="loading" class="pi pi-spin pi-spinner" style="font-size: 1.1rem"></i>
-              {{ loading ? 'Processando...' : 'Finalizar Entrada' }}
-          </button>
-      </div>
-  </div>
+  <nav class="compras-abas" aria-label="Seções de compras">
+    <button class="aba selecionada" type="button"><mat-icon>post_add</mat-icon>Lançamentos</button>
+    <button class="aba" type="button" disabled title="Fluxo de devoluções ainda não implementado"><mat-icon>content_paste</mat-icon>Devolução</button>
+    <button class="aba" type="button" disabled title="Fluxo de agrupamento ainda não implementado"><mat-icon>drive_file_move</mat-icon>Agrupamento</button>
+  </nav>
 
-  <div class="p-6 w-full space-y-6 animate-fade-in-up pb-12">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-        <!-- Coluna Esquerda: Cadastro de Informações -->
-        <div class="lg:col-span-4 flex flex-col gap-6">
-
-            <!-- Card: Informações Base -->
-            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                <div class="bg-slate-50/50 px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
-                    <mat-icon class="text-slate-500 !text-[18px] !w-[18px] !h-[18px]">domain</mat-icon>
-                    <h3 class="font-bold text-slate-800 text-sm">Dados do Fornecedor</h3>
-                </div>
-                <div class="p-5 flex flex-col gap-5">
-                    <div class="flex flex-col gap-1.5">
-                        <label class="text-xs font-bold text-slate-700">Fornecedor <span class="text-rose-500">*</span></label>
-                        <p-autoComplete
-                            [(ngModel)]="fornecedorSelecionado"
-                            [suggestions]="fornecedoresFiltrados"
-                            (completeMethod)="filtrarFornecedores($event)"
-                            field="nomeFantasia"
-                            placeholder="Busque o fornecedor..."
-                            [dropdown]="true"
-                            styleClass="w-full modern-input-container bg-white"
-                            inputStyleClass="w-full text-sm py-2 px-3 shadow-none border-slate-300 rounded-md ring-0 hover:border-slate-400 focus:border-blue-500 transition-colors bg-white">
-                        </p-autoComplete>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5">
-                         <label class="text-xs font-bold text-slate-700">Forma de Pagamento <span class="text-rose-500">*</span></label>
-                         <p-select [(ngModel)]="formaPagamentoId" [options]="formasPagamento" placeholder="Selecione..." styleClass="w-full modern-select border-slate-300"></p-select>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5">
-                        <label class="text-xs font-bold text-slate-700">Observações da Compra</label>
-                        <textarea pTextarea [(ngModel)]="observacoes" rows="3" class="w-full modern-input resize-y min-h-[80px]" placeholder="Informações de transporte, prazo..."></textarea>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Card: Busca Carrinho -->
-            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                <div class="bg-indigo-50/40 px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
-                    <mat-icon class="text-indigo-600 !text-[18px] !w-[18px] !h-[18px]">add_shopping_cart</mat-icon>
-                    <h3 class="font-bold text-slate-800 text-sm">Adicionar Produto</h3>
-                </div>
-                <div class="p-5 flex flex-col gap-5">
-                     <div class="flex flex-col gap-1.5">
-                        <label class="text-xs font-bold text-slate-700">Produto Unitário <span class="text-rose-500">*</span></label>
-                        <p-autoComplete
-                            [(ngModel)]="produtoSelecionado"
-                            [suggestions]="produtosFiltrados"
-                            (completeMethod)="filtrarProdutos($event)"
-                            (onSelect)="onProdutoSelect($event)"
-                            field="nome"
-                            placeholder="Cod. Barras ou Nome..."
-                            [dropdown]="true"
-                            styleClass="w-full modern-input-container !bg-white"
-                            inputStyleClass="w-full text-sm py-2 px-3 shadow-none border-slate-300 rounded-md ring-0 hover:border-slate-400 focus:border-blue-500 transition-colors bg-white">
-                        </p-autoComplete>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="flex flex-col gap-1.5">
-                             <label class="text-xs font-bold text-slate-700">Quantidade</label>
-                             <p-inputNumber [(ngModel)]="qtd" [min]="0.1" [maxFractionDigits]="2" styleClass="w-full" inputStyleClass="w-full text-sm modern-input text-center font-mono font-medium" />
-                        </div>
-                        <div class="flex flex-col gap-1.5">
-                             <label class="text-xs font-bold text-slate-700">Custo Total / Unit.</label>
-                             <p-inputNumber [(ngModel)]="custoUnitario" mode="currency" currency="BRL" styleClass="w-full" inputStyleClass="w-full text-sm modern-input text-right font-mono font-medium text-emerald-700" />
-                        </div>
-                    </div>
-
-                    <button (click)="adicionarItem()" class="mt-2 w-full py-2.5 rounded-lg border-2 border-dashed border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-50 hover:border-indigo-300 transition-colors text-sm flex items-center justify-center gap-2">
-                         <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon> Confirmar Lote
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Coluna Direita: Carrinho do Pedido -->
-        <div class="lg:col-span-8 flex flex-col">
-            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col h-full min-h-[500px]">
-                <div class="bg-slate-50/50 px-6 py-4 flex items-center justify-between border-b border-slate-100">
-                    <div class="flex items-center gap-2">
-                        <mat-icon class="text-slate-500 !text-[20px] !w-[20px] !h-[20px]">format_list_bulleted</mat-icon>
-                        <h3 class="font-bold text-slate-800 text-sm">Itens da Nota Fiscal</h3>
-                    </div>
-                    <div class="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-[11px] font-bold border border-blue-100">
-                        {{ itens.length }} {{ itens.length === 1 ? 'Produto' : 'Produtos' }} listados
-                    </div>
-                </div>
-
-                <div class="flex-1 overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                         <thead class="bg-gray-50 border-b border-gray-100">
-                             <tr>
-                                 <th class="py-3 px-6 text-[11px] font-semibold text-gray-500 uppercase tracking-wider w-[50%]">Produto</th>
-                                 <th class="py-3 px-6 text-[11px] font-semibold text-gray-500 uppercase tracking-wider text-right w-[15%]">Qtd</th>
-                                 <th class="py-3 px-6 text-[11px] font-semibold text-gray-500 uppercase tracking-wider text-right w-[15%]">Custo Unit.</th>
-                                 <th class="py-3 px-6 text-[11px] font-semibold text-gray-500 uppercase tracking-wider text-right w-[15%]">Total</th>
-                                 <th class="py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider text-center w-[5%]"></th>
-                             </tr>
-                         </thead>
-                         <tbody class="divide-y divide-gray-100 bg-white">
-                             <tr *ngFor="let item of itens; let i = index" class="group hover:bg-slate-50 transition-colors">
-                                 <td class="py-3.5 px-6">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                                            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-slate-400">category</mat-icon>
-                                        </div>
-                                        <span class="font-medium text-slate-800 text-sm truncate max-w-[280px]">{{ item.produto.nome }}</span>
-                                    </div>
-                                 </td>
-                                 <td class="py-3.5 px-6 text-right font-mono text-sm text-slate-600">
-                                     {{ item.quantidade }}
-                                 </td>
-                                 <td class="py-3.5 px-6 text-right font-mono text-sm text-slate-600">
-                                     {{ item.valorUnitario | currency:'BRL' }}
-                                 </td>
-                                 <td class="py-3.5 px-6 text-right font-mono text-[15px] font-bold text-slate-900 border-l border-transparent">
-                                     {{ item.valorTotal | currency:'BRL' }}
-                                 </td>
-                                 <td class="py-3.5 px-4 text-center">
-                                     <button (click)="removerItem(i)" class="w-8 h-8 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 focus:opacity-100">
-                                         <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">delete_outline</mat-icon>
-                                     </button>
-                                 </td>
-                             </tr>
-                             <tr *ngIf="itens.length === 0">
-                                 <td colspan="5" class="py-16 text-center text-slate-500">
-                                     <div class="flex flex-col items-center gap-4">
-                                         <div class="w-16 h-16 rounded-full bg-slate-50 flex items-center justify-center border border-slate-200/60 shadow-inner">
-                                             <mat-icon class="!text-3xl text-slate-300">receipt</mat-icon>
-                                         </div>
-                                         <div class="flex flex-col gap-1 text-center">
-                                            <span class="font-medium text-slate-600">O carrinho está vazio</span>
-                                            <span class="text-xs text-slate-400">Pesquise produtos no painel lateral à esquerda para <br>compor a nota de entrada desta compra.</span>
-                                         </div>
-                                     </div>
-                                 </td>
-                             </tr>
-                         </tbody>
-                    </table>
-                </div>
-
-                <div class="bg-gray-50 border-t border-slate-200 px-6 py-5 flex items-center justify-end z-10 sticky bottom-0">
-                    <div class="flex items-baseline gap-4 pr-10">
-                        <span class="text-sm font-semibold text-slate-500 tracking-wide">CUSTO FINAL DO PEDIDO</span>
-                        <span class="text-3xl font-black text-slate-900 tracking-tight">{{ getTotal() | currency:'BRL' }}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+  <header class="compras-titulo">
+    <h1>Lançamentos de compras <mat-icon aria-label="Ajuda sobre compras">help_outline</mat-icon></h1>
+    <div class="acoes-titulo">
+      <button class="botao contorno" type="button" (click)="abrirImportacao()"><mat-icon>upload_file</mat-icon>Importar compra</button>
+      <button class="botao primario" type="button" (click)="abrirNovo()"><mat-icon>add</mat-icon>Nova compra</button>
     </div>
+  </header>
+
+  <section class="barra-pesquisa">
+    <label class="campo-pesquisa"><mat-icon>search</mat-icon><input [(ngModel)]="busca" (keyup.enter)="pesquisar()" placeholder="Pesquisar compras" aria-label="Pesquisar compras"/><button *ngIf="busca" type="button" aria-label="Limpar pesquisa" (click)="busca='';pesquisar()"><mat-icon>close</mat-icon></button></label>
+    <button class="botao contorno" type="button" (click)="painelFiltros=true"><mat-icon>filter_alt</mat-icon>Filtros</button>
+  </section>
+
+  <section class="tabela-compras">
+    <div class="tabela-cabecalho"><div class="titulo-listagem"><button class="botao quadrado" type="button" aria-label="Expandir listagem" (click)="alternarTelaCheia()"><mat-icon>fit_screen</mat-icon></button><button type="button" class="habilitar-selecao" (click)="alternarModoSelecao()"><mat-icon>{{selecaoHabilitada?'check_box':'check_box_outline_blank'}}</mat-icon>{{selecaoHabilitada?'Desabilitar seleção':'Habilitar seleção'}}</button></div><div class="acoes-tabela"><button type="button" class="botao contorno" [disabled]="selecionadas.size===0" (click)="imprimirEtiquetas()"><mat-icon>sell</mat-icon>Etiquetas</button><button type="button" class="botao contorno" (click)="imprimirRelatorio()"><mat-icon>description</mat-icon>Relatórios</button><button type="button" class="botao contorno" (click)="alternarColunas()"><mat-icon>view_column</mat-icon>Colunas</button></div></div>
+    <div class="painel-colunas" *ngIf="painelColunas" aria-label="Colunas da tabela">
+      <strong>Colunas exibidas</strong>
+      <label><input type="checkbox" [(ngModel)]="colunas.situacao"/> Situação</label><label><input type="checkbox" [(ngModel)]="colunas.agrupamento"/> Agrupamento</label><label><input type="checkbox" [(ngModel)]="colunas.empresa"/> Empresa</label>
+      <label><input type="checkbox" [(ngModel)]="colunas.fornecedor"/> Fornecedor</label><label><input type="checkbox" [(ngModel)]="colunas.documento"/> Nº documento</label>
+      <label><input type="checkbox" [(ngModel)]="colunas.data"/> Data de lançamento</label><label><input type="checkbox" [(ngModel)]="colunas.valor"/> Valor total</label>
+      <button class="botao contorno" type="button" (click)="alternarColunas()">Concluir</button>
+    </div>
+    <div class="rolagem-tabela" *ngIf="!carregando">
+      <table>
+        <thead><tr><th>Código</th><th *ngIf="colunas.situacao">Situação</th><th *ngIf="colunas.agrupamento">Agrupamento</th><th *ngIf="colunas.empresa">Empresa</th><th *ngIf="colunas.fornecedor">Fornecedor</th><th *ngIf="colunas.documento">Nº documento</th><th *ngIf="colunas.data">Data de lançamento</th><th *ngIf="colunas.valor">Valor total</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let compra of comprasFiltradas">
+            <td class="codigo"><label *ngIf="selecaoHabilitada" class="selecao-linha"><input type="checkbox" [checked]="selecionadas.has(compra.id)" (change)="alternarSelecao(compra.id)" [attr.aria-label]="'Selecionar '+compra.codigo"/></label><button class="codigo-link" type="button" (click)="abrirDetalhe(compra)">{{compra.codigo}}</button></td>
+            <td *ngIf="colunas.situacao"><span class="situacao" [class.autorizada]="compra.situacao==='AUTORIZADA'" [class.cancelada]="compra.situacao==='CANCELADA'">{{compra.situacao==='ABERTA'?'Aberta':compra.situacao==='AUTORIZADA'?'Autorizada':'Cancelada'}}</span></td>
+            <td *ngIf="colunas.agrupamento">{{compra.agrupamento==='Sim'?'✓':'×'}}</td><td *ngIf="colunas.empresa" class="empresa"><span class="iniciais">Co</span>{{compra.empresa}}</td><td *ngIf="colunas.fornecedor" class="fornecedor">{{compra.fornecedor}}</td><td *ngIf="colunas.documento">{{compra.numeroDocumento||'—'}}</td><td *ngIf="colunas.data">{{formatarData(compra.dataLancamento)}}</td><td *ngIf="colunas.valor">{{formatarMoeda(compra.valorTotal)}}</td>
+            <td class="acoes-linha"><span *ngIf="compra.xmlNomeArquivo" class="xml-anexado" [title]="compra.xmlNomeArquivo"><mat-icon>description</mat-icon>XML</span><button type="button" *ngIf="compra.situacao==='ABERTA'" (click)="remover(compra)" aria-label="Excluir compra" title="Excluir"><mat-icon>delete_outline</mat-icon></button></td>
+          </tr>
+          <tr *ngIf="comprasFiltradas.length===0"><td colspan="11" class="vazio"><mat-icon>inbox</mat-icon><span>Não há dados</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div *ngIf="carregando" class="estado-carregando"><mat-icon class="girando">autorenew</mat-icon>Carregando compras…</div>
+  </section>
+
+  </ng-container>
+
+  <section class="detalhe-pagina" *ngIf="detalhe">
+    <div class="compras-migalhas"><button type="button" (click)="fecharDetalhe()">Sistema Ultracar</button><mat-icon>chevron_right</mat-icon><button type="button" (click)="fecharDetalhe()">Compras</button><mat-icon>chevron_right</mat-icon><span class="atual">Detalhes</span></div>
+    <header class="detalhe-titulo"><h1>{{detalhe.codigo}}</h1><span class="situacao" [class.autorizada]="detalhe.situacao==='AUTORIZADA'">{{detalhe.situacao==='ABERTA'?'Aberta':detalhe.situacao==='AUTORIZADA'?'Autorizada':'Cancelada'}}</span><button *ngIf="detalhe.situacao==='ABERTA'" class="botao primario" type="button" (click)="abrirAutorizacao()"><mat-icon>check</mat-icon>Autorizar</button><div class="menu-acoes-detalhe"><button class="botao contorno" type="button" aria-haspopup="menu" [attr.aria-expanded]="menuAcoesDetalhe" (click)="menuAcoesDetalhe=!menuAcoesDetalhe">Mais ações <mat-icon>more_vert</mat-icon></button><div class="opcoes-acoes-detalhe" role="menu" *ngIf="menuAcoesDetalhe"><button type="button" role="menuitem" (click)="imprimirCompra()"><mat-icon>print</mat-icon>Imprimir</button><button type="button" role="menuitem" title="O fornecedor não possui endereço de e-mail configurado." disabled><mat-icon>mail</mat-icon>Enviar e-mail</button><button type="button" role="menuitem" [disabled]="!detalhe.itens.length" (click)="imprimirEtiquetasDetalhe();menuAcoesDetalhe=false"><mat-icon>sell</mat-icon>Gerar etiquetas de itens</button><button type="button" role="menuitem" disabled title="Devolução de compras ainda não está disponível para este lançamento."><mat-icon>undo</mat-icon>Devolver itens</button><button type="button" role="menuitem" (click)="removerCompraDetalhe()"><mat-icon>delete_outline</mat-icon>Remover</button></div></div></header>
+    <nav class="compras-abas abas-detalhe" aria-label="Abas do lançamento">
+      <button type="button" class="aba" [class.selecionada]="abaDetalhe==='geral'" (click)="abaDetalhe='geral'"><mat-icon>description</mat-icon>Geral</button>
+      <button type="button" class="aba" [class.selecionada]="abaDetalhe==='itens'" (click)="abaDetalhe='itens'"><mat-icon>inventory_2</mat-icon>Itens da compra</button>
+      <button type="button" class="aba" [class.selecionada]="abaDetalhe==='tributos'" (click)="abaDetalhe='tributos'"><mat-icon>receipt_long</mat-icon>Tributos</button>
+      <button type="button" class="aba" *ngIf="detalhe.situacao==='AUTORIZADA'" [class.selecionada]="abaDetalhe==='financeiro'" (click)="abaDetalhe='financeiro';carregarFinanceiro()"><mat-icon>payments</mat-icon>Financeiro</button>
+    </nav>
+    <section class="cartao-detalhe-compra" *ngIf="abaDetalhe==='geral'">
+      <h2>Dados do lançamento</h2>
+      <div class="grade-detalhe-compra">
+        <div><small>Empresa</small><strong>{{detalhe.empresa}}</strong></div><div><small>Fornecedor</small><strong>{{detalhe.fornecedor}}</strong></div>
+        <div><small>Data de emissão</small><strong>{{formatarData(detalhe.dataEmissao)}}</strong></div><div><small>Data de lançamento</small><strong>{{formatarData(detalhe.dataLancamento)}}</strong></div>
+        <div><small>Data de saída</small><strong>{{formatarData(detalhe.dataSaida)}}</strong></div><div><small>Dados adicionais</small><strong>{{detalhe.dadosAdicionais||'Não informado'}}</strong></div>
+      </div>
+      <h2>Dados fiscais</h2>
+      <div class="grade-detalhe-compra">
+        <div><small>Chave NF-e</small><strong>{{detalhe.chaveNfe||'Não informada'}}</strong></div><div><small>Destino da operação</small><strong>{{detalhe.destinoOperacao||'Não informado'}}</strong></div>
+        <div><small>Tipo de documento</small><strong>{{detalhe.tipoDocumento||'Não informado'}}</strong></div><div><small>Frete</small><strong>{{detalhe.tipoFrete||'Não informado'}}</strong></div>
+        <div><small>Modelo / Série / Número</small><strong>{{detalhe.modeloDocumento||'—'}} / {{detalhe.serieDocumento||'—'}} / {{detalhe.numeroDocumento||'—'}}</strong></div>
+        <div><small>Nota fiscal de frete</small><strong>{{detalhe.notaFiscalFrete?'Sim':'Não'}}</strong></div>
+      </div>
+      <h2>Pagamento</h2><div class="grade-detalhe-compra"><div><small>Frete</small><strong>{{formatarMoeda(detalhe.valorFrete||0)}}</strong></div><div><small>Despesas</small><strong>{{formatarMoeda(detalhe.valorDespesas||0)}}</strong></div><div><small>Desconto</small><strong>{{formatarMoeda(detalhe.valorDesconto||0)}}</strong></div><div><small>Valor total</small><strong>{{formatarMoeda(detalhe.valorTotal)}}</strong></div></div>
+    </section>
+    <section class="cartao-detalhe-compra" *ngIf="abaDetalhe==='itens'">
+      <div class="cabecalho-itens-compra"><h2>Listagem de itens</h2><div class="acoes-tabela"><button class="botao contorno" type="button" [disabled]="!detalhe.itens.length" (click)="imprimirEtiquetasDetalhe()"><mat-icon>sell</mat-icon>Gerar etiquetas</button><button class="botao contorno" type="button" [disabled]="detalhe.situacao!=='ABERTA'" (click)="abrirSelecaoInsumo()"><mat-icon>add</mat-icon>Selecionar item</button></div></div>
+      <div class="rolagem-tabela"><table class="tabela-itens-detalhe"><thead><tr><th>Descrição/Fabricante</th><th>Tipo</th><th>Nº OS</th><th>Cód. fabricante</th><th>Cód. interno</th><th>Unidade</th><th>Quantidade</th><th>Valor unit.</th><th>Desconto</th><th>Valor total</th><th></th></tr></thead><tbody>
+        <tr *ngFor="let item of detalhe.itens"><td><strong>{{item.descricao}}</strong><small>{{item.fabricante||'—'}}</small></td><td>Insumo</td><td>{{item.numeroOs||'—'}}</td><td>{{item.codigoFornecedor||'—'}}</td><td>{{item.codigoInterno||'—'}}</td><td>{{item.unidade||'—'}}</td><td>{{item.quantidade}}</td><td>{{formatarMoeda(item.valorUnitario)}}</td><td>{{formatarMoeda(item.desconto||0)}}</td><td>{{formatarMoeda(item.valorTotal)}}</td><td><button class="acao-excluir-item" *ngIf="detalhe.situacao==='ABERTA'" type="button" (click)="removerItemCompra(item)" aria-label="Remover item"><mat-icon>delete_outline</mat-icon></button></td></tr>
+        <tr *ngIf="!detalhe.itens?.length"><td colspan="11" class="vazio"><mat-icon>inbox</mat-icon>Não há dados</td></tr>
+      </tbody></table></div>
+    </section>
+    <section class="cartao-detalhe-compra tributos-consolidados" *ngIf="abaDetalhe==='tributos'"><header><h2>Tributos sobre Produtos</h2><button class="botao contorno" type="button" (click)="calcularTributosCompra()"><mat-icon>calculate</mat-icon>Calcular tributos</button></header><div class="grade-tributos-consolidados"><div><h3>ICMS</h3><label>ICMS<input readonly [value]="formatarMoeda(totalTributo('valorIcms'))"></label></div><div><h3>ICMS ST</h3><label>ICMS ST<input readonly [value]="formatarMoeda(totalTributo('valorIcmsStRetido'))"></label></div><div><h3>FCP</h3><label>FCP<input readonly [value]="formatarMoeda(totalTributo('valorFcp'))"></label></div><div><h3>FCP ST</h3><label>FCP ST<input readonly [value]="formatarMoeda(totalTributo('valorFcpSt'))"></label></div><div><h3>IPI</h3><label>IPI<input readonly [value]="formatarMoeda(totalTributo('valorIpi'))"></label></div></div><section class="grupo-tributos-compra"><h3>Tributos sobre Serviços</h3><div class="grade-tributos-consolidados"><div><h3>ISSQN</h3><label>ISSQN<input readonly value="R$ 0,00"></label></div></div></section><section class="grupo-tributos-compra"><h3>Tributos Federais sobre Receita Bruta (PIS/COFINS)</h3><div class="grade-tributos-consolidados"><div><h3>PIS</h3><label>PIS<input readonly [value]="formatarMoeda(totalTributo('valorTotalPis'))"></label></div><div><h3>PIS ST</h3><label>PIS ST<input readonly [value]="formatarMoeda(totalTributo('valorTotalPisSt'))"></label></div><div><h3>COFINS</h3><label>COFINS<input readonly [value]="formatarMoeda(totalTributo('valorTotalCofins'))"></label></div><div><h3>COFINS ST</h3><label>COFINS ST<input readonly [value]="formatarMoeda(totalTributo('valorTotalCofinsSt'))"></label></div></div></section><section class="grupo-tributos-compra"><h3>Tributos sobre Importações</h3><div class="grade-tributos-consolidados"><div><h3>II</h3><label>Imposto de importação (II)<input readonly [value]="formatarMoeda(totalTributoReforma('iiValor'))"></label></div><div><h3>Base de cálculo II</h3><label>BC Imposto de Importação<input readonly [value]="formatarMoeda(totalTributoReforma('iiBaseCalculo'))"></label></div><div><h3>Despesas aduaneiras</h3><label>Despesas aduaneiras<input readonly [value]="formatarMoeda(totalTributoReforma('iiDespesasAduaneiras'))"></label></div></div></section><section class="grupo-tributos-compra"><h3>Tributos Financeiros e Cambiais</h3><div class="grade-tributos-consolidados"><div><h3>IOF</h3><label>IOF<input readonly [value]="formatarMoeda(totalTributoReforma('iiIof'))"></label></div></div></section><section class="grupo-tributos-compra"><h3>IBS/CBS (Reforma Tributária)</h3><div class="grade-tributos-consolidados"><div><h3>Base de cálculo IBS/CBS</h3><label>Base de cálculo<input readonly [value]="formatarMoeda(totalTributoReforma('baseCalculo'))"></label></div><div><h3>IBS - UF</h3><label>IBS - UF<input readonly [value]="formatarMoeda(totalTributoReforma('ibsUfValor'))"></label></div><div><h3>IBS - Município</h3><label>IBS - Município<input readonly [value]="formatarMoeda(totalTributoReforma('ibsMunicipioValor'))"></label></div><div><h3>Total do IBS</h3><label>Total do IBS<input readonly [value]="formatarMoeda(totalTributoReforma('ibsValorTotal'))"></label></div><div><h3>CBS</h3><label>CBS<input readonly [value]="formatarMoeda(totalTributoReforma('cbsValor'))"></label></div></div></section></section>
+    <section class="cartao-detalhe-compra cartao-financeiro-compra" *ngIf="abaDetalhe==='financeiro'"><header><div><h2>Financeiro da compra</h2><p>Gere as parcelas a pagar a partir do total autorizado.</p></div></header><h3 class="titulo-secao-financeiro">Dados do financeiro</h3><div class="formulario-financeiro-compra"><label>Valor total<input readonly [value]="formatarMoeda(detalhe.valorTotal)"></label><label>Plano de contas <b>*</b><select [(ngModel)]="planoContasId"><option [ngValue]="null">Selecione o plano de contas</option><option *ngFor="let plano of planosContas" [ngValue]="plano.id">{{plano.codigo}} - {{plano.nome}}</option></select></label><label>Centro de custo<select [(ngModel)]="centroCustoId"><option [ngValue]="null">Selecione centro de custo</option><option *ngFor="let centro of centrosCusto" [ngValue]="centro.id">{{centro.codigo}} - {{centro.nome}}</option></select></label><label>Venc. 1ª parcela <b>*</b><input type="date" [(ngModel)]="vencimentoPrimeiraParcela" (ngModelChange)="gerarPreviaParcelas()"></label><label>Qtde. parcelas <b>*</b><input type="number" min="1" max="120" [(ngModel)]="quantidadeParcelas" (ngModelChange)="gerarPreviaParcelas()"></label><label>Intervalo dias<input type="number" min="0" [(ngModel)]="intervaloParcelas" (ngModelChange)="gerarPreviaParcelas()"></label></div><div class="cabecalho-parcelas-compra"><h3>Listagem de parcelas</h3><button class="botao contorno" type="button" disabled title="A importação de parcelamentos não está disponível.">Importar parcelamentos <mat-icon>info_outline</mat-icon></button></div><div class="rolagem-tabela"><table class="tabela-parcelas-compra"><thead><tr><th>Descrição</th><th>Nº documento</th><th>Tipo de documento</th><th>Conta bancária</th><th>Vencimento</th><th>Valor parcela ($)</th></tr></thead><tbody><tr *ngFor="let parcela of parcelasCompra;let i=index"><td><input [(ngModel)]="parcela.descricao" [attr.aria-label]="'Descrição da parcela '+(i+1)"></td><td><input [(ngModel)]="parcela.numeroDocumento" [attr.aria-label]="'Documento da parcela '+(i+1)"></td><td><select [(ngModel)]="parcela.tipoDocumento"><option value="">Selecionar tipo de documento</option><option value="DUPLICATA">Duplicata</option><option value="PROMISSORIA">Promissória</option><option value="CHEQUE">Cheque</option><option value="CONVENIO">Convênio</option><option value="BOLETO">Boleto</option><option value="OS">Ordem de serviço</option><option value="VENDA_BALCAO">Venda balcão</option><option value="OUTROS">Outros</option></select></td><td><select [(ngModel)]="parcela.contaBancariaId"><option [ngValue]="null">Selecione conta bancária</option><option *ngFor="let conta of contasBancarias" [ngValue]="conta.id">{{conta.bancoNome}} • {{conta.conta}}</option></select></td><td><input type="date" [(ngModel)]="parcela.vencimento"></td><td><input type="number" min="0" step="0.01" [(ngModel)]="parcela.valor"></td></tr></tbody></table></div><div class="resumo-parcelas"><span>Total da compra <strong>{{formatarMoeda(detalhe.valorTotal)}}</strong></span><span>Total das parcelas <strong>{{formatarMoeda(totalParcelasCompra())}}</strong></span></div><button class="botao primario" type="button" [disabled]="salvandoFinanceiro||financeiroJaGerado()" (click)="salvarFinanceiro()"><mat-icon>save</mat-icon>{{salvandoFinanceiro?'Gerando…':financeiroJaGerado()?'Financeiro gerado':'Gerar financeiro'}}</button></section>
+    <section class="etiquetas-impressao" aria-hidden="true"><article *ngFor="let item of detalhe.itens"><strong>{{item.descricao}}</strong><span>{{item.fabricante||'—'}}</span><span>Cód. interno: {{item.codigoInterno||'—'}}</span><span>Cód. barras: {{item.codigoBarras||'SEM GTIN'}}</span><span>{{item.quantidade|number:'1.0-3'}} {{item.unidade||''}}</span></article></section>
+    <footer class="rodape-detalhe-compra"><button class="botao contorno" type="button" (click)="fecharDetalhe()">Cancelar</button></footer>
+  </section>
+
+  <div class="camada-drawer camada-autorizacao-compra" *ngIf="painelAutorizacao" (click)="painelAutorizacao=false">
+    <section class="modal-autorizacao-compra" role="dialog" aria-modal="true" aria-labelledby="titulo-autorizacao-compra" (click)="$event.stopPropagation()">
+      <header><div><h2 id="titulo-autorizacao-compra">Autorizar compra</h2><p>Confirme a autorização do lançamento {{detalhe?.codigo}}.</p></div><button type="button" class="fechar" aria-label="Fechar" (click)="painelAutorizacao=false"><mat-icon>close</mat-icon></button></header>
+      <label class="opcao-atualizar-precos"><input type="checkbox" [(ngModel)]="atualizarPrecosItens"><span>Deseja atualizar os preços dos itens?</span></label>
+      <footer><button class="botao contorno" type="button" (click)="painelAutorizacao=false">Cancelar</button><button class="botao primario" type="button" [disabled]="salvando" (click)="autorizarCompra()"><mat-icon>check</mat-icon>{{salvando?'Autorizando…':'Autorizar'}}</button></footer>
+    </section>
   </div>
-</div>
+
+  <ng-template #painelSelecaoInsumoPortal>
+  <div class="camada-drawer" (click)="fecharSelecaoInsumo()">
+    <aside class="drawer-compras drawer-selecao-insumo drawer-item-fiscal" cdkTrapFocus cdkTrapFocusAutoCapture role="dialog" aria-modal="true" aria-labelledby="titulo-selecao-insumo" (click)="$event.stopPropagation()">
+      <header class="drawer-topo"><div><h2 id="titulo-selecao-insumo">Adicionar insumo</h2><p>Compra {{detalhe?.id}}</p></div><button type="button" class="fechar" (click)="fecharSelecaoInsumo()" aria-label="Fechar"><mat-icon>close</mat-icon></button></header>
+      <div class="drawer-conteudo" *ngIf="!configurandoItem">
+        <div class="barra-pesquisa"><label class="campo-pesquisa"><mat-icon>search</mat-icon><input [(ngModel)]="buscaInsumo" (keyup.enter)="pesquisarInsumos()" placeholder="Pesquisar insumos" aria-label="Pesquisar insumos"/></label><button class="botao contorno" type="button" (click)="pesquisarInsumos()"><mat-icon>filter_alt</mat-icon>Filtrar</button></div>
+        <div class="rolagem-tabela"><table class="tabela-insumos-compra"><thead><tr><th>Descrição</th><th>Cód. barras</th><th>Cód. interno</th><th>Cód. fabricante</th><th>Grupo</th><th></th></tr></thead><tbody><tr *ngFor="let insumo of insumos"><td><strong>{{insumo.nome}}</strong><small>{{insumo.marca||'—'}}</small></td><td>{{insumo.codigoBarras||'SEM GTIN'}}</td><td>{{insumo.codigoInterno||'—'}}</td><td>{{insumo.codigoFabricante||'Não definido'}}</td><td>{{insumo.categoriaNome||'—'}}</td><td><button type="button" class="selecionar-insumo" (click)="selecionarInsumo(insumo)">Selecionar</button></td></tr><tr *ngIf="carregandoInsumos"><td colspan="6" class="vazio">Carregando insumos…</td></tr><tr *ngIf="!carregandoInsumos&&!insumos.length"><td colspan="6" class="vazio">Não há dados</td></tr></tbody></table></div>
+      </div>
+      <div class="drawer-conteudo formulario-compra configuracao-insumo" *ngIf="configurandoItem&&insumoSelecionado">
+        <div class="produto-selecionado"><div><div class="identificadores-item"><span>Insumo</span><span>Cód. interno: {{insumoSelecionado.codigoInterno||'—'}}</span><span>{{insumoSelecionado.tipoProduto==='INSUMO'?'Insumo':'Peça'}}</span></div><strong>{{insumoSelecionado.nome}}</strong><small>{{novoItem.quantidade|number:'1.2-2'}} x {{formatarMoeda(novoItem.valorUnitario)}}</small></div><div class="total-selecionado"><span>Valor total</span><strong>{{formatarMoeda(totalNovoItem())}}</strong></div></div>
+        <nav class="compras-abas abas-fiscais" aria-label="Dados fiscais do item">
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='geral'" (click)="abaConfiguracaoItem='geral'"><mat-icon>content_paste</mat-icon>Geral</button>
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='icms'" (click)="abaConfiguracaoItem='icms'"><mat-icon>percent</mat-icon>ICMS</button>
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='ipi'" (click)="abaConfiguracaoItem='ipi'"><mat-icon>percent</mat-icon>IPI</button>
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='pis'" (click)="abaConfiguracaoItem='pis'"><mat-icon>percent</mat-icon>PIS</button>
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='cofins'" (click)="abaConfiguracaoItem='cofins'"><mat-icon>percent</mat-icon>COFINS</button>
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='interestadual'" (click)="abaConfiguracaoItem='interestadual'"><mat-icon>percent</mat-icon>ICMS Oper. Inter.</button>
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='ii'" (click)="abaConfiguracaoItem='ii'"><mat-icon>percent</mat-icon>II</button>
+          <button type="button" class="aba" [class.selecionada]="abaConfiguracaoItem==='ibsCbs'" (click)="abaConfiguracaoItem='ibsCbs'"><mat-icon>percent</mat-icon>IBS/CBS</button>
+        </nav>
+        <section class="secao-compra" *ngIf="abaConfiguracaoItem==='geral'"><h3>Dados gerais</h3><p>Identificação do item e classificação fiscal usada no lançamento da compra.</p>
+          <div class="grade-campos grade-classificacao-fiscal"><label>Fabricante<span class="campo-catalogo-compra"><input [(ngModel)]="novoItem.fabricante"/><button *ngIf="novoItem.fabricante" type="button" aria-label="Limpar fabricante" (click)="novoItem.fabricante=''">×</button></span></label><label>NCM<span class="campo-catalogo-compra"><span class="valor-catalogo-compra"><span>{{descricaoNcm(novoItem.ncm)||novoItem.ncm||'Selecionar NCM'}}</span><small *ngIf="novoItem.ncm">{{novoItem.ncm}}</small></span><select aria-label="NCM" [(ngModel)]="novoItem.ncm"><option value="">Selecionar NCM</option><option *ngIf="novoItem.ncm&&!possuiNcm(novoItem.ncm)" [value]="novoItem.ncm">{{novoItem.ncm}}</option><option *ngFor="let opcao of ncmOpcoes" [value]="opcao.codigo">{{opcao.codigo}} - {{opcao.descricao}}</option></select><button *ngIf="novoItem.ncm" type="button" aria-label="Limpar NCM" (click)="novoItem.ncm=''">×</button></span></label><label class="campo-largo">CFOP<span class="campo-catalogo-compra"><span class="valor-catalogo-compra"><span>{{descricaoCfop(novoItem.cfop)||novoItem.cfop||'Selecionar CFOP'}}</span><small *ngIf="novoItem.cfop">{{novoItem.cfop}}</small></span><select aria-label="CFOP" [(ngModel)]="novoItem.cfop"><option value="">Selecionar CFOP</option><option *ngIf="novoItem.cfop&&!possuiCfop(novoItem.cfop)" [value]="novoItem.cfop">{{novoItem.cfop}}</option><option *ngFor="let opcao of cfopOpcoes" [value]="opcao.codigo">{{opcao.codigo}} - {{opcao.descricao}}</option></select><button *ngIf="novoItem.cfop" type="button" aria-label="Limpar CFOP" (click)="novoItem.cfop=''">×</button></span></label></div>
+          <div class="grade-campos"><label>Qtde. <b>*</b><input type="number" min="0.0001" step="0.0001" [(ngModel)]="novoItem.quantidade"/></label><label>Preço unitário <b>*</b><input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.valorUnitario"/></label><label>Valor desconto<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.desconto"/></label><label>Nº OS<input [(ngModel)]="novoItem.numeroOs" maxlength="60" placeholder="Número da ordem de serviço"/></label></div>
+        </section>
+        <section class="secao-compra" *ngIf="abaConfiguracaoItem==='icms'"><h3>Informações Tributárias</h3><p>Configure os parâmetros fiscais que determinam o enquadramento tributário do item.</p>
+          <div class="grade-campos"><label>Regime tributário<select [(ngModel)]="novoItem.fiscais.regimeTributario"><option value="NORMAL">Regime Normal</option><option value="SIMPLES_NACIONAL">Simples Nacional</option></select></label><label>CST<select [(ngModel)]="novoItem.fiscais.cstIcms"><option value="">Selecione um CST</option><option *ngFor="let cst of ['00','10','20','30','40','41','50','51','60','70','90']" [value]="cst">{{cst}}</option></select></label><label class="campo-largo">Origem<select [(ngModel)]="novoItem.fiscais.origemIcms"><option value="">Selecione uma origem</option><option *ngFor="let origem of ['0 - Nacional','1 - Estrangeira - Importação direta','2 - Estrangeira - Adquirida no mercado interno','3 - Nacional com conteúdo de importação superior a 40%','4 - Nacional produzida conforme processos produtivos básicos','5 - Nacional com conteúdo de importação inferior ou igual a 40%','6 - Estrangeira - Importação direta sem similar nacional','7 - Estrangeira - Adquirida no mercado interno sem similar nacional','8 - Nacional com conteúdo de importação superior a 70%']" [value]="origem">{{origem}}</option></select></label></div>
+          <h4>Impostos Diretos (ICMS)</h4><p>Configure o imposto estadual sobre a circulação da mercadoria.</p><div class="grade-campos"><label>Modalidade de determinação da BC ICMS<select [(ngModel)]="novoItem.fiscais.modalidadeBcIcms" [disabled]="!novoItem.fiscais.cstIcms"><option value="">Selecione uma modalidade</option><option value="0">Margem Valor Agregado (%)</option><option value="1">Pauta (valor)</option><option value="2">Preço tabelado máximo</option><option value="3">Valor da operação</option></select></label><label>Redução BC ICMS<input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.reducaoBcIcms" [disabled]="!novoItem.fiscais.cstIcms"/></label><label>Base Cálculo ICMS<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.baseCalculoIcms" [disabled]="!novoItem.fiscais.cstIcms"/></label><label>Alíq. ICMS<input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.aliquotaIcms" [disabled]="!novoItem.fiscais.cstIcms"/></label><label>Valor ICMS<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.valorIcms" [disabled]="!novoItem.fiscais.cstIcms"/></label></div>
+          <h4>Fundo de Combate à Pobreza (FCP)</h4><div class="grade-campos"><label>Base Cálculo FCP<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.baseCalculoFcp" [disabled]="!novoItem.fiscais.cstIcms"/></label><label>Alíq. FCP<input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.aliquotaFcp" [disabled]="!novoItem.fiscais.cstIcms"/></label><label>Valor FCP<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.valorFcp" [disabled]="!novoItem.fiscais.cstIcms"/></label></div>
+          <h4>Desoneração</h4><div class="grade-campos"><label>Valor ICMS desonerado<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.valorIcmsDesonerado" [disabled]="!novoItem.fiscais.cstIcms"/></label><label>Motivo da desoneração do ICMS<select [(ngModel)]="novoItem.fiscais.motivoDesoneracaoIcms" [disabled]="!novoItem.fiscais.cstIcms"><option value="">Selecione um motivo</option><option value="1">Táxi</option><option value="3">Produtor Agropecuário</option><option value="7">SUFRAMA</option><option value="9">Outros</option></select></label></div>
+          <h4>Impostos Diretos (ICMS ST)</h4><p>Configure os tributos estaduais de substituição tributária aplicáveis ao item.</p><div class="grade-campos"><label>Modalidade de determinação da BC ICMS ST<select [(ngModel)]="novoItem.fiscais.modalidadeBcIcmsSt" [disabled]="!icmsStAplicavel()"><option value="">Selecione uma modalidade</option><option value="0">Preço tabelado ou máximo sugerido</option><option value="1">Lista negativa</option><option value="2">Lista positiva</option><option value="3">Lista neutra</option><option value="4">Margem Valor Agregado</option><option value="5">Pauta</option></select></label><label>Subst. Trib. (MVA)<input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.mvaIcmsSt" [disabled]="!icmsStAplicavel()"/></label><label>Redução BC ICMS ST<input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.reducaoBcIcmsSt" [disabled]="!icmsStAplicavel()"/></label><label>Base Cálculo FCP ST<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.baseCalculoFcpSt" [disabled]="!icmsStAplicavel()"/></label><label>Alíq. FCP ST<input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.aliquotaFcpSt" [disabled]="!icmsStAplicavel()"/></label><label>Valor FCP ST<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.valorFcpSt" [disabled]="!icmsStAplicavel()"/></label><label>BC ICMS ST retido<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.baseIcmsStRetido" [disabled]="!icmsStAplicavel()"/></label><label>Valor ICMS ST retido<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.valorIcmsStRetido" [disabled]="!icmsStAplicavel()"/></label></div>
+        </section>
+        <section class="secao-compra" *ngIf="abaConfiguracaoItem==='ipi'"><h3>Imposto sobre Produtos Industrializados (IPI)</h3><p>Configure os parâmetros do IPI aplicáveis à compra do item, conforme legislação federal.</p><div class="grade-campos"><label>Código da Situação Tributária (CST IPI)<input [(ngModel)]="novoItem.fiscais.cstIpi"/></label><label>Alíquota do IPI<input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.aliquotaIpi"/></label><label>Base de Cálculo do IPI<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.baseCalculoIpi"/></label><label>Valor do IPI<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.valorIpi"/></label></div></section>
+        <section class="secao-compra secao-contribuicao" *ngIf="abaConfiguracaoItem==='pis'"><h3>Programa de Integração Social (PIS)</h3><p>Configure os parâmetros do PIS incidentes sobre a operação do item.</p><h4>Cálculo do PIS</h4><div class="grade-campos"><label>CST PIS<input [(ngModel)]="novoItem.fiscais.cstPis"/></label><label>Tipo de Cálculo do PIS<select [(ngModel)]="novoItem.fiscais.tipoCalculoPis"><option value="">Selecione um tipo de cálculo</option><option value="PERCENTUAL">Percentual</option><option value="QUANTIDADE">Valor por unidade</option></select></label><label>Alíquota do PIS<input type="number" min="0" step="0.0001" placeholder="%" [(ngModel)]="novoItem.fiscais.aliquotaPis"/></label><label>Base de Cálculo do PIS<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.baseCalculoPis"/></label><label>Valor por Unidade<input type="number" min="0" step="0.0001" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorUnidadePis"/></label><label>Valor Total do PIS<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorTotalPis"/></label></div><h4 class="subtitulo-tributo">Cálculo do PIS ST</h4><div class="grade-campos"><label>Tipo de Cálculo do PIS ST<select [(ngModel)]="novoItem.fiscais.tipoCalculoPisSt"><option value="">Selecione um tipo de cálculo</option><option value="PERCENTUAL">Percentual</option><option value="QUANTIDADE">Valor por unidade</option></select></label><label>Alíquota do PIS ST<input type="number" min="0" step="0.0001" placeholder="%" [(ngModel)]="novoItem.fiscais.aliquotaPisSt"/></label><label>Base de Cálculo do PIS ST<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.baseCalculoPisSt"/></label><label>Valor por Unidade<input type="number" min="0" step="0.0001" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorUnidadePisSt"/></label><label>Valor Total do PIS ST<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorTotalPisSt"/></label></div></section>
+        <section class="secao-compra secao-contribuicao" *ngIf="abaConfiguracaoItem==='cofins'"><h3>Contribuição para o Financiamento da Seguridade Social (Cofins)</h3><p>Configure os parâmetros da Cofins incidentes sobre a operação do item.</p><h4>Cálculo do COFINS</h4><div class="grade-campos"><label>CST COFINS<input [(ngModel)]="novoItem.fiscais.cstCofins"/></label><label>Tipo de cálculo do COFINS<select [(ngModel)]="novoItem.fiscais.tipoCalculoCofins"><option value="">Selecione um tipo de cálculo</option><option value="PERCENTUAL">Percentual</option><option value="QUANTIDADE">Valor por unidade</option></select></label><label>Alíquota do COFINS<input type="number" min="0" step="0.0001" placeholder="%" [(ngModel)]="novoItem.fiscais.aliquotaCofins"/></label><label>Base de cálculo do COFINS<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.baseCalculoCofins"/></label><label>Valor por unidade do COFINS<input type="number" min="0" step="0.0001" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorUnidadeCofins"/></label><label>Valor total do COFINS<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorTotalCofins"/></label></div><h4 class="subtitulo-tributo">Cálculo do COFINS ST</h4><div class="grade-campos"><label>Tipo de cálculo do COFINS ST<select [(ngModel)]="novoItem.fiscais.tipoCalculoCofinsSt"><option value="">Selecione um tipo de cálculo</option><option value="PERCENTUAL">Percentual</option><option value="QUANTIDADE">Valor por unidade</option></select></label><label>Alíquota do COFINS ST<input type="number" min="0" step="0.0001" placeholder="%" [(ngModel)]="novoItem.fiscais.aliquotaCofinsSt"/></label><label>Base de cálculo do COFINS ST<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.baseCalculoCofinsSt"/></label><label>Valor por unidade<input type="number" min="0" step="0.0001" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorUnidadeCofinsSt"/></label><label>Valor total do COFINS ST<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorTotalCofinsSt"/></label></div></section>
+        <section class="secao-compra" *ngIf="abaConfiguracaoItem==='interestadual'"><h3>ICMS - Operação Interestadual</h3><p>Configure os parâmetros do ICMS aplicáveis às operações interestaduais do item.</p><div class="grade-campos"><label>ICMS FCP<input type="number" min="0" step="0.0001" placeholder="%" [(ngModel)]="novoItem.fiscais.aliquotaIcmsFcpInterestadual"/></label><label>B.C. do ICMS interestadual<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.baseIcmsInterestadual"/></label><label>Aliq. ICMS UF destino<input type="number" min="0" step="0.0001" placeholder="%" [(ngModel)]="novoItem.fiscais.aliquotaIcmsUfDestino"/></label><label>Aliq. interestadual<select [(ngModel)]="novoItem.fiscais.aliquotaIcmsInterestadual"><option [ngValue]="null">Selecione uma alíq. interestadual</option><option [ngValue]="4">4%</option><option [ngValue]="7">7%</option><option [ngValue]="12">12%</option></select></label><label class="campo-largo">Provisório partilha<select [(ngModel)]="novoItem.fiscais.percentualPartilhaIcms"><option [ngValue]="null">Selecione um provisório partilha</option><option [ngValue]="100">100%</option></select></label><label>Valor ICMS destinatário<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorIcmsDestinatario"/></label><label>Valor ICMS remetente<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorIcmsRemetente"/></label><label>Valor ICMS FCP<input type="number" min="0" step="0.01" placeholder="R$" [(ngModel)]="novoItem.fiscais.valorIcmsFcpInterestadual"/></label></div></section>
+        <section class="secao-compra" *ngIf="abaConfiguracaoItem==='ii'"><h3>Imposto de Importação (II)</h3><p>Informe a base e os valores do imposto incidente sobre a importação do item.</p><div class="grade-campos"><label *ngFor="let campo of camposIi">{{campo.rotulo}}<span class="entrada-prefixada"><span>{{campo.prefixo}}</span><input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.reformaTributaria.valores[campo.chave]"/></span></label></div></section>
+        <section class="secao-compra secao-reforma" *ngIf="abaConfiguracaoItem==='ibsCbs'"><h3>IBS/CBS</h3><p>Classificação e composição dos tributos sobre consumo do item.</p><h4>Classificação tributária</h4><div class="grade-campos"><label>CST IBS/CBS<input maxlength="10" [(ngModel)]="novoItem.fiscais.reformaTributaria.cstIbsCbs"/></label><label>Classificação tributária<input maxlength="30" [(ngModel)]="novoItem.fiscais.reformaTributaria.classificacaoTributaria"/></label><label>Base de cálculo<input type="number" min="0" step="0.01" [(ngModel)]="novoItem.fiscais.reformaTributaria.valores['baseCalculo']"/></label></div>
+          <section class="bloco-reforma" *ngFor="let secao of secoesReforma"><h4>{{secao.titulo}}</h4><label *ngIf="secao.titulo==='Ajuste de competência'">Período de apuração<input maxlength="20" [(ngModel)]="novoItem.fiscais.reformaTributaria.ajustePeriodoApuracao"/></label><div class="grade-campos grade-reforma"><label *ngFor="let campo of secao.campos">{{campo.rotulo}}<span class="entrada-prefixada"><span>{{campo.prefixo}}</span><input type="number" min="0" step="0.0001" [(ngModel)]="novoItem.fiscais.reformaTributaria.valores[campo.chave]"/></span></label></div></section>
+          <section class="bloco-reforma"><h4>Crédito presumido e Zona Franca de Manaus</h4><div class="grade-campos"><label>Código de classificação do crédito presumido<input maxlength="30" [(ngModel)]="novoItem.fiscais.reformaTributaria.codigoCreditoPresumido"/></label><label>Período de apuração ZFM<input maxlength="20" [(ngModel)]="novoItem.fiscais.reformaTributaria.zfmPeriodoApuracao"/></label><label>Classificação de apropriação ZFM<input maxlength="30" [(ngModel)]="novoItem.fiscais.reformaTributaria.zfmClassificacaoApropriacao"/></label></div></section>
+          <section class="bloco-reforma"><h4>Tributação regular</h4><div class="grade-campos"><label>CST regular<input maxlength="10" [(ngModel)]="novoItem.fiscais.reformaTributaria.cstRegular"/></label><label>Classificação regular<input maxlength="30" [(ngModel)]="novoItem.fiscais.reformaTributaria.classificacaoRegular"/></label></div></section>
+        </section>
+      </div>
+      <footer class="drawer-rodape"><div class="passos-rodape" *ngIf="configurandoItem"><span>Seleção de item</span><mat-icon>chevron_right</mat-icon><strong>Configuração de item</strong></div><div class="acoes-rodape"><button class="botao contorno" type="button" (click)="fecharSelecaoInsumo()">Cancelar</button><button class="botao contorno" *ngIf="configurandoItem" type="button" (click)="configurandoItem=false">Voltar</button><button class="botao primario" *ngIf="configurandoItem" type="button" [disabled]="salvando" (click)="salvarItemCompra()">{{salvando?'Salvando…':'Salvar'}} <mat-icon>save</mat-icon></button></div></footer>
+    </aside>
+  </div>
+  </ng-template>
+
+  <div class="camada-drawer" *ngIf="painelImportacao" (click)="cancelarImportacao()">
+    <aside class="drawer-compras" role="dialog" aria-modal="true" aria-labelledby="titulo-importacao" (click)="$event.stopPropagation()">
+      <header class="drawer-topo"><div><h2 id="titulo-importacao">Importação de compra</h2><p>Importe os dados da nota fiscal eletrônica</p></div><button type="button" class="fechar" (click)="cancelarImportacao()" aria-label="Fechar"><mat-icon>close</mat-icon></button></header>
+      <div class="drawer-conteudo">
+        <ol class="passos"><li class="passo atual"><span>1</span>Arquivo</li><li><span>2</span>Conferência</li><li><span>3</span>Cadastros pendentes</li><li><span>4</span>Impostos e conclusão</li></ol>
+        <section class="cartao-arquivo"><div class="cartao-arquivo-titulo"><mat-icon>upload_file</mat-icon><div><strong>Importação do XML da NF-e</strong><small>Selecione o arquivo XML da nota fiscal de compra.</small></div></div>
+          <label class="area-arquivo"><input type="file" accept=".xml,text/xml,application/xml" (change)="arquivoSelecionado($event)"/><mat-icon>cloud_upload</mat-icon><strong>{{arquivo?.name||'Selecione ou arraste o arquivo XML'}}</strong><span>Arquivo XML NF-e · até 15 MB</span></label>
+        </section>
+      </div>
+      <footer class="drawer-rodape"><button class="botao contorno" type="button" (click)="cancelarImportacao()">Cancelar</button><button class="botao primario" type="button" [disabled]="!arquivo||salvando" (click)="importar()">{{salvando?'Importando…':'Continuar'}}<mat-icon>arrow_forward</mat-icon></button></footer>
+    </aside>
+  </div>
+
+  <div class="camada-drawer" *ngIf="painelFiltros" (click)="painelFiltros=false">
+    <aside class="drawer-compras drawer-filtros" role="dialog" aria-modal="true" aria-labelledby="titulo-filtros-compras" (click)="$event.stopPropagation()">
+      <header class="drawer-topo"><div><h2 id="titulo-filtros-compras">Filtro avançado de compras</h2><p>Filtro de listagem avançado</p></div><button type="button" class="fechar" (click)="painelFiltros=false" aria-label="Fechar"><mat-icon>close</mat-icon></button></header>
+      <div class="drawer-conteudo formulario-compra grade-filtros">
+        <label>Código<input [(ngModel)]="filtros.codigo" placeholder="Informe um código"/></label>
+        <label>Empresa<input [value]="compras[0]?.empresa||'Empresa atual'" readonly aria-label="Empresa atual"/></label>
+        <label>Nº documento<input [(ngModel)]="filtros.numeroDocumento" placeholder="Informe um nº documento"/></label>
+        <label>Dt. lançamento<input type="date" [(ngModel)]="filtros.dataLancamento"/></label>
+        <label>Fornecedor<input [(ngModel)]="filtros.fornecedor" placeholder="Informe um fornecedor"/></label>
+        <label>Nº OS<input [(ngModel)]="filtros.numeroOs" placeholder="Informe o número da OS"/></label>
+        <label>Valor total<input type="number" min="0" step="0.01" [(ngModel)]="filtros.valorTotal" placeholder="Informe um valor"/></label>
+        <label>Situações<select [(ngModel)]="filtros.situacao"><option value="">Todas</option><option value="ABERTA">Aberta</option><option value="AUTORIZADA">Autorizada</option><option value="CANCELADA">Cancelada</option></select></label>
+        <label>Agrupamento<select [(ngModel)]="filtros.agrupamento"><option value="">Agrupada ou não</option><option value="AGRUPADA">Agrupada</option><option value="NAO_AGRUPADA">Não agrupada</option></select></label>
+      </div>
+      <footer class="drawer-rodape"><button class="botao contorno" type="button" (click)="painelFiltros=false">Cancelar</button><span class="espaco-rodape"></span><button class="botao perigo" type="button" (click)="resetarFiltros()"><mat-icon>filter_alt_off</mat-icon>Resetar</button><button class="botao primario" type="button" (click)="aplicarFiltros()"><mat-icon>filter_alt</mat-icon>Filtrar</button></footer>
+    </aside>
+  </div>
+
+  <div class="camada-drawer" *ngIf="painelNovo" (click)="cancelarNovo()">
+    <aside class="drawer-compras" role="dialog" aria-modal="true" aria-labelledby="titulo-nova-compra" (click)="$event.stopPropagation()">
+      <header class="drawer-topo"><div><h2 id="titulo-nova-compra">Cadastro de compra</h2><p>Preencha os dados do documento de entrada</p></div><button type="button" class="fechar" (click)="cancelarNovo()" aria-label="Fechar"><mat-icon>close</mat-icon></button></header>
+      <div class="drawer-conteudo formulario-compra">
+        <fieldset class="secao-compra"><legend>Dados da compra</legend>
+          <label>Empresa<input value="Empresa atual" disabled/></label>
+          <label>Fornecedor <b>*</b><select [(ngModel)]="novo.fornecedorId"><option [ngValue]="null">Selecione o fornecedor</option><option *ngFor="let f of fornecedores" [ngValue]="f.id">{{f.nomeFantasia||f.razaoSocial}}</option></select></label>
+          <div class="grade-campos"><label>Data de emissão <b>*</b><input type="date" [(ngModel)]="novo.dataEmissao"/></label><label>Data de lançamento <b>*</b><input type="date" [(ngModel)]="novo.dataLancamento"/></label><label>Data de saída<input type="date" [(ngModel)]="novo.dataSaida"/></label><label>Destino da operação<select [(ngModel)]="novo.destinoOperacao"><option>1 - Operação interna</option><option>2 - Operação interestadual</option><option>3 - Operação com exterior</option></select></label></div>
+        </fieldset>
+        <fieldset class="secao-compra"><legend>Dados do documento</legend>
+        <label>Nº do documento <b>*</b><input [(ngModel)]="novo.numeroDocumento" placeholder="Informe o número do documento" maxlength="60"/></label>
+        <div class="grade-campos"><label>Série<input [(ngModel)]="novo.serieDocumento"/></label><label>Modelo<select [(ngModel)]="novo.modeloDocumento"><option value="55">55 - NF-e</option><option value="65">65 - NFC-e</option><option value="1">01 - Nota fiscal</option></select></label><div class="seletor-tipo-documento"><label id="rotulo-tipo-documento">Tipo de documento <b>*</b></label><button type="button" class="gatilho-tipo-documento" aria-haspopup="listbox" [attr.aria-expanded]="menuTipoDocumento" (click)="alternarTiposDocumento()">{{novo.tipoDocumento||'Selecionar tipo de documento...'}}<mat-icon>expand_more</mat-icon></button><div class="opcoes-tipo-documento" *ngIf="menuTipoDocumento"><input aria-label="Pesquisar tipo de documento" placeholder="Pesquisar" [(ngModel)]="buscaTipoDocumento" (keydown.escape)="menuTipoDocumento=false"/><div role="listbox" aria-labelledby="rotulo-tipo-documento"><button type="button" role="option" *ngFor="let tipo of tiposDocumentoCompraFiltrados" (click)="selecionarTipoDocumento(tipo.descricao)"><span>{{tipo.descricao}}</span><small>{{tipo.codigo}}</small></button><p *ngIf="!tiposDocumentoCompraFiltrados.length">Não há dados</p></div></div></div><label>Tipo de frete <b>*</b><select [(ngModel)]="novo.tipoFrete"><option *ngFor="let tipo of tiposFrete">{{tipo}}</option></select></label></div>
+        <label>Chave NF-e<input [(ngModel)]="novo.chaveNfe" maxlength="44" placeholder="Chave de acesso da NF-e"/></label>
+        </fieldset>
+        <fieldset class="secao-compra"><legend>Pagamento</legend><div class="grade-campos"><label>Valor frete<input type="number" min="0" step="0.01" [(ngModel)]="novo.valorFrete" (ngModelChange)="recalcularTotal()"/></label><label>Despesas<input type="number" min="0" step="0.01" [(ngModel)]="novo.valorDespesas" (ngModelChange)="recalcularTotal()"/></label><label>Desconto<input type="number" min="0" step="0.01" [(ngModel)]="novo.valorDesconto" (ngModelChange)="recalcularTotal()"/></label><label>Valor total<input type="number" min="0" step="0.01" [(ngModel)]="novo.valorTotal"/></label></div><div class="grade-campos opcoes-compra"><label><input type="checkbox" [(ngModel)]="novo.notaFiscalFrete"/> Nota fiscal de frete</label><label><input type="checkbox" [(ngModel)]="novo.freteDespesasBaseIcmsSt"/> Frete/despesas na base do ICMS ST</label><label><input type="checkbox" [(ngModel)]="novo.freteDespesasBaseIpi"/> Frete/despesas na base do IPI</label><label><input type="checkbox" [(ngModel)]="novo.deduzirIcmsDesonerado"/> Deduzir ICMS desonerado do total</label><label><input type="checkbox" [(ngModel)]="novo.despesasIndividualizadas"/> Inserir despesas individualmente</label></div></fieldset>
+        <fieldset class="secao-compra"><legend>Dados complementares</legend><label>Tipo de ente governamental<select [(ngModel)]="novo.tipoEnteGovernamental"><option value="">Não se aplica</option><option *ngFor="let tipo of tiposEnteGovernamental" [value]="tipo">{{tipo}}</option></select></label><label>Tipo de operação governamental<select [(ngModel)]="novo.tipoOperacaoGovernamental"><option value="">Não se aplica</option><option *ngFor="let tipo of tiposOperacaoGovernamental" [value]="tipo">{{tipo}}</option></select></label><label>Dados adicionais<textarea [(ngModel)]="novo.dadosAdicionais" rows="3"></textarea></label></fieldset>
+      </div>
+      <footer class="drawer-rodape"><button class="botao contorno" type="button" (click)="cancelarNovo()">Cancelar</button><button class="botao primario" type="button" [disabled]="salvando" (click)="salvarNovo()"><mat-icon>save</mat-icon>{{salvando?'Salvando…':'Salvar compra'}}</button></footer>
+    </aside>
+  </div>
+</main>

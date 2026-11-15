@@ -17,6 +17,8 @@ public interface ContasPagarRepository extends JpaRepository<ContasPagar, Long>,
 
     Optional<ContasPagar> findByIdAndEmpresaId(Long id, Long empresaId);
 
+    java.util.List<ContasPagar> findByEmpresaIdAndGrupoId(Long empresaId, Long grupoId);
+
     Optional<ContasPagar> findByEmpresaIdAndNumeroTitulo(Long empresaId, String numeroTitulo);
 
     @org.springframework.data.jpa.repository.Query("SELECT SUM(c.valorPago) FROM ContasPagar c WHERE c.empresaId = :empresaId AND c.dataVencimento BETWEEN :inicio AND :fim")
@@ -24,6 +26,12 @@ public interface ContasPagarRepository extends JpaRepository<ContasPagar, Long>,
 
     @org.springframework.data.jpa.repository.Query("SELECT SUM(c.valorPendente) FROM ContasPagar c WHERE c.empresaId = :empresaId AND c.status <> 'PAGO' AND c.status <> 'CANCELADO'")
     java.math.BigDecimal calculateTotalPendentes(@org.springframework.data.repository.query.Param("empresaId") Long empresaId);
+
+    @org.springframework.data.jpa.repository.Query("SELECT SUM(c.valorPendente) FROM ContasPagar c WHERE c.empresaId = :empresaId AND c.dataVencimento < :hoje AND c.status <> 'PAGO' AND c.status <> 'CANCELADO'")
+    java.math.BigDecimal calculateTotalVencidos(@org.springframework.data.repository.query.Param("empresaId") Long empresaId, @org.springframework.data.repository.query.Param("hoje") java.time.LocalDate hoje);
+
+    @org.springframework.data.jpa.repository.Query("SELECT SUM(c.valorPendente) FROM ContasPagar c WHERE c.empresaId = :empresaId AND c.dataVencimento BETWEEN :inicio AND :fim AND c.status <> 'PAGO' AND c.status <> 'CANCELADO'")
+    java.math.BigDecimal calculatePendentesPorVencimento(@org.springframework.data.repository.query.Param("empresaId") Long empresaId, @org.springframework.data.repository.query.Param("inicio") java.time.LocalDate inicio, @org.springframework.data.repository.query.Param("fim") java.time.LocalDate fim);
 
     @org.springframework.data.jpa.repository.Query("SELECT c FROM ContasPagar c WHERE c.id IN :ids AND c.empresaId = :empresaId")
     java.util.List<ContasPagar> findAllByIdsAndEmpresaId(@org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids, @org.springframework.data.repository.query.Param("empresaId") Long empresaId);

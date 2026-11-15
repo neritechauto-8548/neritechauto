@@ -86,10 +86,21 @@ export class StartupService {
 
   private setPermissions(user: User) {
     let permissions = user?.permissions || [];
-    const hasAdmin = user?.funcoes?.some((role: string) => {
-      const r = (role || '').toUpperCase();
-      return r === 'ADMIN' || r === 'ADMINISTRADOR' || r === 'SUPER_ADMIN';
+    // A API publica o papel administrativo no JWT como `ROLE_ADMIN`, enquanto
+    // respostas antigas podem trazê-lo em `funcoes` como `ADMIN`. Normalize
+    // ambos os contratos sem conceder privilégios a nomes parecidos.
+    const funcoes = [
+      ...(Array.isArray(user?.funcoes) ? user.funcoes : []),
+      ...(Array.isArray(user?.roles) ? user.roles : []),
+    ].map((papel: any) => typeof papel === 'string'
+      ? papel
+      : papel?.authority ?? papel?.name ?? papel?.role ?? '')
+      .filter((papel: string) => !!papel);
+    const temPapelAdmin = funcoes.some((papel: string) => {
+      const normalizado = papel.toUpperCase().replace(/^ROLE_/, '');
+      return normalizado === 'ADMIN' || normalizado === 'ADMINISTRADOR' || normalizado === 'SUPER_ADMIN';
     });
+    const hasAdmin = user?.administrador === true || temPapelAdmin;
     if (hasAdmin || environment.uxPreview) {
       permissions = Array.from(new Set([
         ...permissions,
@@ -105,7 +116,7 @@ export class StartupService {
     }
     this.permissonsService.loadPermissions(permissions);
     this.rolesService.flushRoles();
-    user?.funcoes?.forEach((role: string) => this.rolesService.addRole(role, permissions));
+    funcoes.forEach((role: string) => this.rolesService.addRole(role, permissions));
     if (environment.uxPreview) this.rolesService.addRole('ADMIN', permissions);
   }
 
@@ -114,13 +125,14 @@ export class StartupService {
     const menu: Menu[] = [
       { route: 'home', name: 'Visão geral', type: 'link', icon: 'dashboard' },
       { route: 'patio', name: 'Gestão de pátio', type: 'link', icon: 'patio', permissions: { only: ['GERAL_USUARIO', 'ADMIN'] } },
+      { route: 'recepcao/fila', name: 'Recepção', type: 'link', icon: 'oficina', permissions: { only: ['GERAL_USUARIO', 'ADMIN'] } },
       { route: 'agendamento/calendario', name: 'Agendamentos', type: 'link', icon: 'calendar', disabled: true, label: { color: 'em-breve', value: 'Em breve' } },
       { route: '', name: 'Área do cliente', type: 'sub', icon: 'clientes', children: [
-        { route: 'cliente/solicitacoes', name: 'Solicitações', type: 'link', icon: 'calendar', disabled: true },
+        { route: 'cliente/solicitacoes', name: 'Solicitações', type: 'link', icon: 'calendar', permissions: { only: ['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN'] } },
       ] },
       { route: '', name: 'Orçamentos & Serviços', type: 'sub', icon: 'oficina', children: [
         { route: 'configuracoes/checklist', name: 'Checklist', type: 'link', icon: 'clipboard' },
-        { route: 'diagnostico', name: 'Diagnósticos', type: 'link', icon: 'pulse', disabled: true },
+        { route: 'diagnostico', name: 'Diagnósticos', type: 'link', icon: 'pulse' },
         { route: 'orcamento/orcamento', name: 'Orçamentos', type: 'link', icon: 'document' },
         { route: 'os', name: 'Ordens de serviço', type: 'link', icon: 'oficina' },
       ] },
@@ -137,11 +149,11 @@ export class StartupService {
       ] },
       { route: '', name: 'Peças & Estoque', type: 'sub', icon: 'estoque', children: [
         { route: 'produtos-servicos/estoque', name: 'Produtos', type: 'link', icon: 'estoque' },
-        { route: 'consulta-pecas', name: 'Consulta de peças', type: 'link', icon: 'search', disabled: true },
-        { route: 'kits', name: 'Kits', type: 'link', icon: 'estoque', disabled: true },
-        { route: 'cotacoes', name: 'Cotações', type: 'link', icon: 'search', disabled: true },
+        { route: 'produtos-servicos/consulta-pecas', name: 'Consulta de peças', type: 'link', icon: 'search' },
+        { route: 'kits', name: 'Kits', type: 'link', icon: 'estoque' },
+        { route: 'produtos-servicos/cotacoes', name: 'Cotações', type: 'link', icon: 'search' },
         { route: 'fornecedor/compras', name: 'Compras', type: 'link', icon: 'bag' },
-        { route: 'entregas-devolucoes', name: 'Entregas & Devoluções', type: 'link', icon: 'bag', disabled: true },
+        { route: 'produtos-servicos/entregas-devolucoes', name: 'Entregas & Devoluções', type: 'link', icon: 'bag' },
         { route: 'configuracoes/inventario', name: 'Inventários', type: 'link', icon: 'clipboard' },
         { route: 'correcoes-estoque', name: 'Correções de estoque', type: 'link', icon: 'estoque', disabled: true },
         { route: 'transferencias-estoque', name: 'Transferências de estoque', type: 'link', icon: 'transfer', disabled: true },
@@ -149,8 +161,8 @@ export class StartupService {
       { route: 'financeiro', name: 'Financeiro', type: 'sub', icon: 'financeiro', children: [
         { route: 'contas', name: 'Contas', type: 'link', icon: 'financeiro' },
         { route: 'receber', name: 'Pagar & Receber', type: 'link', icon: 'financeiro' },
-        { route: 'caixa', name: 'Movimentação financeira', type: 'link', icon: 'financeiro', permissions: { only: ['FIN_VIS_CAIXA', 'ADMIN'] } },
-        { route: 'boletos', name: 'Boletos bancários', type: 'link', icon: 'document', disabled: true },
+        { route: 'movimentacao-financeira', name: 'Movimentação financeira', type: 'link', icon: 'financeiro', permissions: { only: ['FIN_VIS_CAIXA', 'ADMIN'] } },
+        { route: 'boletos', name: 'Boletos bancários', type: 'link', icon: 'document', permissions: { only: ['perm_conta_visualizar_historico_boletos', 'ADMIN'] } },
         { route: 'conciliacao', name: 'Conciliação bancária', type: 'link', icon: 'financeiro', disabled: true },
       ] },
       { route: 'fiscal', name: 'Fiscal', type: 'sub', icon: 'fiscal', children: [
@@ -161,7 +173,7 @@ export class StartupService {
         { route: 'nfe/inutilizar-numeracao', name: 'Inutilizar faixa de numeração', type: 'link', icon: 'document' },
       ] },
       { route: 'importacoes', name: 'Importações', type: 'link', icon: 'import', disabled: true, badge: { color: 'novo', value: 'Novo' } },
-      { route: 'relatorios/relatorio-vendas', name: 'Relatórios', type: 'link', icon: 'analytics' },
+      { route: 'relatorios/curva-abc', name: 'Relatórios', type: 'link', icon: 'analytics' },
       { route: 'pdv', name: 'Venda direta', type: 'link', icon: 'pdv' },
     ];
 
@@ -170,12 +182,12 @@ export class StartupService {
     // silenciosamente para /home e não simulam telas prontas.
     const registeredRoutes = new Set([
       '/home', '/patio', '/configuracoes/checklist', '/orcamento/orcamento', '/os',
-      '/cliente/listar', '/cliente/historico-veiculos', '/configuracoes/colaboradores',
-      '/produtos-servicos/recursos', '/configuracoes/seguradoras', '/fornecedor/lista',
-      '/configuracoes/transportadoras', '/produtos-servicos/estoque', '/fornecedor/compras',
+      '/cliente/listar', '/cliente/historico-veiculos', '/cliente/solicitacoes', '/configuracoes/colaboradores',
+      '/produtos-servicos/recursos', '/configuracoes/seguradoras', '/fornecedor/lista', '/kits',
+      '/configuracoes/transportadoras', '/produtos-servicos/estoque', '/produtos-servicos/consulta-pecas', '/produtos-servicos/cotacoes', '/fornecedor/compras',
       '/configuracoes/inventario', '/financeiro/contas', '/financeiro/receber',
       '/financeiro/caixa', '/fiscal/nfe/nfe-lista', '/fiscal/nfe/inutilizar-numeracao',
-      '/relatorios/relatorio-vendas', '/pdv',
+      '/relatorios/curva-abc', '/pdv',
     ]);
     const markUnavailable = (items: Array<Menu | MenuChildrenItem>, parents: string[] = []) => {
       for (const item of items) {

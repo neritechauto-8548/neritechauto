@@ -3,7 +3,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { NgApexchartsModule } from 'ng-apexcharts';
 import { DashboardUiIcon } from './dashboard-ui-icon';
 import { DashboardDTO } from './dashboard.service';
-import { WIDGET_ITEMS, WidgetLayout } from './dashboard-widgets';
+import { WIDGET_FIELDS, WIDGET_ITEMS, WidgetLayout } from './dashboard-widgets';
 
 @Component({
   selector:'nt-dashboard-dynamic-widget',
@@ -15,7 +15,7 @@ import { WIDGET_ITEMS, WidgetLayout } from './dashboard-widgets';
 export class DashboardDynamicWidget {
   @Input({required:true}) widget!:WidgetLayout;
   @Input() data:DashboardDTO|null=null;
-  @Input() rows:{nome:string,valor:string}[]=[];
+  @Input() rows:{id:string,nome:string,valor:string}[]=[];
   @Input() chartOptions:any=null;
   @Input() index=0;
   @Input() total=0;
@@ -29,8 +29,10 @@ export class DashboardDynamicWidget {
   menu=false;
   info=false;
   get meta(){return WIDGET_ITEMS.find(x=>x.id===this.widget.id);}
+  get unavailableFields(){const selected=this.widget.campos??[];return (WIDGET_FIELDS[this.widget.id]??[]).filter(f=>selected.includes(f.id)&&!f.available);}
+  get unavailableFieldNames():string{return this.unavailableFields.map(f=>f.nome).join(', ');}
   get chartSupported():boolean {
-    return ['faturamento-geral','despesas-receitas','faturamento-despesas'].includes(this.widget.id);
+    return this.chartOptions!==null;
   }
   action(type:'edit'|'remove'|'before'|'after'):void{
     this.menu=false;

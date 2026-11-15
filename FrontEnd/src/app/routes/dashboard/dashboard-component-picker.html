@@ -1,5 +1,5 @@
 <div class="cp-scrim" (click)="closePicker.emit()" aria-hidden="true"></div>
-<aside class="cp-drawer" role="dialog" aria-modal="true" aria-labelledby="cp-drawer-title"
+<aside id="master-add-options" class="cp-drawer" role="dialog" aria-modal="true" aria-labelledby="cp-drawer-title"
   cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
   <header class="cp-drawer-head">
     <div><h2 id="cp-drawer-title">Adicionar componente</h2>
@@ -16,31 +16,75 @@
     @if(error){<p class="cp-error" role="alert">{{error}}</p>}
     @if(saving){<p class="cp-saving" role="status">Salvando preferências da conta…</p>}
     @if(configuring){
-      <section class="cp-config">
-        <div class="cp-config-back"><button type="button" (click)="configuring=null">‹ Voltar aos componentes</button></div>
-        <h3>{{item(configuring)?.nome}}</h3>
-        <p>{{item(configuring)?.descricao}}</p>
-        @if(!item(configuring)?.dadosDisponiveis){
-          <div class="cp-unavailable" role="note">Esta métrica ainda não possui fonte de dados homologada. O cartão poderá ser adicionado, mas indicará dados indisponíveis, sem apresentar valores fictícios.</div>
+      @if(draft;as cfg){
+      <section class="cp-config cp-config-full">
+        <div class="cp-config-back"><button type="button" (click)="configuring=null;draft=null">‹ Voltar aos componentes</button></div>
+        <h3>Configurar {{item(configuring)?.nome}}</h3>
+        <p>Defina os filtros e o formato do componente para esta conta.</p>
+        @if(hasUnavailableMetrics){
+          <div class="cp-unavailable" role="note">Algumas métricas selecionadas não possuem cálculo homologado. Elas serão identificadas como indisponíveis e não mostrarão valores estimados.</div>
         }
-        <label for="cp-kind">Tipo de visualização <span aria-hidden="true">*</span></label>
-        <select id="cp-kind" [(ngModel)]="tipo">
-          <option value="grafico">Gráfico</option>
-          <option value="indicador">Indicador</option>
-          <option value="listagem">Listagem</option>
-        </select>
-        <label for="cp-cols">Quantidade de colunas na grid <span aria-hidden="true">*</span></label>
-        <select id="cp-cols" [(ngModel)]="colunas">
-          <option [ngValue]="1">1 coluna</option>
-          <option [ngValue]="2">2 colunas</option>
-        </select>
-        <div class="cp-config-actions">
-          <button type="button" class="cp-outline" (click)="configuring=null">Cancelar</button>
-          <button type="button" class="cp-primary" [disabled]="saving" (click)="saveSelected()">
-            {{isSelected(configuring)?'Salvar alterações':'Adicionar componente'}}
-          </button>
+        <label for="cp-title">Título do componente <span>*</span></label>
+        <input id="cp-title" class="cp-input" maxlength="80" [(ngModel)]="cfg.titulo" />
+        <div class="cp-two-fields">
+          <div><label for="cp-kind">Tipo de visualização <span>*</span></label><select id="cp-kind" [(ngModel)]="cfg.tipo">
+            <option value="grafico">Gráfico</option><option value="indicador">Indicador</option><option value="listagem">Listagem</option>
+          </select></div>
+          @if(cfg.tipo==='grafico'){
+            <div><label for="cp-chart">Tipo de gráfico <span>*</span></label><select id="cp-chart" [(ngModel)]="cfg.tipoGrafico">
+              <option value="linha">Linha</option><option value="barras">Barras</option><option value="pizza">Pizza</option>
+            </select></div>
+          }
         </div>
+        @if(cfg.tipo==='grafico' && cfg.tipoGrafico!=='pizza'){
+          <label for="cp-curve">Tipo de curva <span>*</span></label><select id="cp-curve" [(ngModel)]="cfg.tipoCurva"><option value="linear">Linear</option><option value="suave">Suave</option></select>
+        }
+        <label>Campos exibidos <span>*</span></label>
+        <div class="cp-fields" role="group" aria-label="Campos exibidos">
+          @for(field of fields[configuring];track field.id){
+            <label class="cp-field" [class.cp-field-unavailable]="!field.available"><input type="checkbox" [checked]="fieldSelected(field.id)" (change)="toggleField(field.id)"/><span>{{field.nome}}</span>@if(!field.available){<small>indisponível</small>}</label>
+          }
+        </div>
+        @if(cfg.tipo==='grafico' || cfg.tipo==='listagem'){
+          <label class="cp-toggle"><input type="checkbox" [(ngModel)]="cfg.ocultarZeros"/> Ocultar dados com valor zero</label>
+        }
+        <label>Quantidade de colunas na grade <span>*</span></label>
+        <div class="cp-columns" role="group" aria-label="Quantidade de colunas na grade">
+          @for(col of [1,2,3,4];track col){<button type="button" [class.active]="cfg.colunas===col" (click)="cfg.colunas=col">{{col}} {{col===1?'coluna':'colunas'}}<small>{{col*25}}%</small></button>}
+        </div>
+        @if(configuring!=='ordens' && configuring!=='financeiro-os' && configuring!=='gerencial' && configuring!=='padrao' && configuring!=='clientes-sem-movimentacao'){
+          <section class="cp-filter-section"><div class="cp-divider">Filtros do componente</div>
+            <label>Filtrar período</label><div class="cp-periods">@for(period of periods;track period.value){<button type="button" [class.active]="cfg.periodo===period.value" (click)="setPeriod(period.value)">{{period.label}}</button>}</div>
+            @if(cfg.periodo==='personalizado'){
+              <div class="cp-two-fields"><div><label for="cp-start">Data inicial *</label><input id="cp-start" class="cp-input" type="date" [(ngModel)]="cfg.dataInicio"/></div><div><label for="cp-end">Data final *</label><input id="cp-end" class="cp-input" type="date" [(ngModel)]="cfg.dataFim"/></div></div>
+            }
+            @if(configuring==='ticket-medio' || configuring==='custo-vendas' || configuring==='faturamento-passagem' || configuring==='comparativo-seguradoras'){
+              <label>Tipos de OS</label><div class="cp-check-grid">@for(type of osTypes;track type){<label><input type="checkbox" [checked]="cfg.tiposOS?.includes(type)" (change)="toggleFilterList('tiposOS',type,$event)"/>{{osTypeLabels[type]}}</label>}</div>
+            }
+            @if(configuring==='pecas-servicos'){
+              <label>Situação</label><div class="cp-check-grid">@for(s of situations;track s.value){<label><input type="checkbox" [checked]="cfg.situacoes?.includes(s.value)" (change)="toggleFilterList('situacoes',s.value,$event)"/>{{s.label}}</label>}</div>
+            }
+            @if(configuring==='passagem-veiculos'){
+              <label for="cp-granularity">Granularidade</label><select id="cp-granularity" [(ngModel)]="cfg.granularidade"><option value="DIA">Dia</option><option value="SEMANA">Semana</option><option value="MES">Mês</option><option value="ANO">Ano</option></select>
+            }
+            @if(configuring==='fluxo-caixa'){
+              <div class="cp-two-fields"><div><label for="cp-flow">Tipo de fluxo</label><select id="cp-flow" [(ngModel)]="cfg.tipoFluxo"><option value="">Todos</option><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option></select></div><div><label for="cp-date-type">Tipo de data</label><select id="cp-date-type" [(ngModel)]="cfg.tipoData"><option value="">Padrão</option><option value="VENCIMENTO">Vencimento</option><option value="PAGAMENTO">Pagamento</option></select></div></div>
+              <label>Situação</label><div class="cp-check-grid">@for(s of situations;track s.value){<label><input type="checkbox" [checked]="cfg.situacoes?.includes(s.value)" (change)="toggleFilterList('situacoes',s.value,$event)"/>{{s.label}}</label>}</div>
+            }
+            @if(configuring==='faturamento-despesas'){
+              <label class="cp-toggle"><input type="checkbox" [(ngModel)]="cfg.exibirDespesasVencidas"/> Exibir despesas vencidas</label>
+              <label class="cp-toggle"><input type="checkbox" [(ngModel)]="cfg.exibirRecebimentosVencidos"/> Exibir recebimentos vencidos</label>
+            }
+            <div class="cp-tenant-note" role="note">Empresa: dados limitados à empresa da sessão. A configuração não permite consultar outras empresas.</div>
+          </section>
+        }
+        <section class="cp-preview"><small>Pré-visualização (dados de exemplo)</small>
+          @if(previewNeedsFilters){<div class="cp-preview-empty">Preencha o período personalizado para visualizar a prévia.</div>}
+          @else{<div class="cp-preview-card"><span>{{item(configuring)?.nome}}</span><b>{{cfg.tipo==='grafico'?(cfg.tipoGrafico==='pizza'?'Gráfico de pizza':cfg.tipoGrafico==='barras'?'Gráfico de barras':'Gráfico de linha'):cfg.tipo==='indicador'?'Indicador':'Listagem'}}</b><small>{{previewFields.length}} campo(s) selecionado(s) · {{cfg.colunas}} coluna(s)</small></div>}
+        </section>
+        <div class="cp-config-actions"><button type="button" class="cp-outline" (click)="configuring=null;draft=null">Cancelar</button><button type="button" class="cp-primary" [disabled]="saving||!cfg.titulo?.trim()||!cfg.campos?.length||previewNeedsFilters" (click)="saveSelected()">{{isSelected(configuring)?'Salvar alterações':'Adicionar à visão geral'}}</button></div>
       </section>
+      }
     } @else {
       <button type="button" class="cp-preset-launch" (click)="openPresets()">
         <nt-dashboard-icon name="layout-grid" [size]="17"/> Selecionar componentes predefinidos

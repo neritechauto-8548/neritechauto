@@ -33,5 +33,6 @@ public record MovimentacaoEstoqueResponse(
         String observacoes,
         Long usuarioResponsavel,
         LocalDateTime dataMovimentacao,
-        Long ordemServicoId) {
+        Long ordemServicoId,
+        LocalDate dataEmissao) {
 }

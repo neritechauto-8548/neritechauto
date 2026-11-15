@@ -1,7 +1,7 @@
 <article class="dw-card">
   <header class="dw-head">
     <span class="dw-icon"><nt-dashboard-icon [name]="meta?.icone || 'layout-grid'" [size]="19"/></span>
-    <div class="dw-heading"><h2>{{meta?.nome}}</h2><p>{{meta?.descricao}}</p></div>
+    <div class="dw-heading"><h2>{{widget.titulo||meta?.nome}}</h2><p>{{widget.id==='financeiro-os'||widget.id==='ordens'?'Indicadores de OS · Vários períodos':meta?.descricao}}</p></div>
     <div class="dw-actions">
       <button type="button" [attr.aria-label]="'Sobre '+meta?.nome" (click)="info=!info">ⓘ</button>
       <button type="button" [attr.aria-label]="'Atualizar '+meta?.nome" (click)="reload.emit()">⟳</button>
@@ -29,19 +29,19 @@
         [xaxis]="chartOptions.xaxis" [yaxis]="chartOptions.yaxis" [stroke]="chartOptions.stroke"
         [fill]="chartOptions.fill" [colors]="chartOptions.colors" [grid]="chartOptions.grid"
         [tooltip]="chartOptions.tooltip" [dataLabels]="chartOptions.dataLabels"
-        [legend]="{show:false}"></apx-chart>
+        [labels]="chartOptions.labels" [legend]="chartOptions.legend"></apx-chart>
     </div>
   } @else if(widget.tipo==='grafico'){
-    <div class="dw-unavailable" role="status">Não há série histórica para esse gráfico. Escolha Indicador ou Listagem na configuração.</div>
+    <div class="dw-unavailable" role="status">Não há dados disponíveis para os campos selecionados. Escolha outros campos na configuração.</div>
   } @else if(widget.tipo==='indicador'){
-    <div class="dw-stat"><span>{{rows[0]?.nome || 'Resultado do período'}}</span>
-      <strong>{{rows[0]?.valor || '—'}}</strong>
-      @if(rows.length>1){<small>{{rows[1].nome}}: {{rows[1].valor}}</small>}
-    </div>
+    @if(rows.length){<div class="dw-stat-grid">
+      @for(row of rows;track row.id){<div><span>{{row.nome}}</span><strong>{{row.valor}}</strong></div>}
+    </div>}@else{<div class="dw-unavailable" role="status">Nenhum campo com cálculo disponível foi selecionado.</div>}
   } @else {
-    <div class="dw-lines">
+    @if(rows.length){<div class="dw-lines">
       @for(row of rows;track row.nome){<div><span><i aria-hidden="true"></i>{{row.nome}}</span><strong>{{row.valor}}</strong></div>}
-    </div>
+    </div>}@else{<div class="dw-unavailable" role="status">Nenhum campo com cálculo disponível foi selecionado.</div>}
   }
+  @if(unavailableFields.length){<p class="dw-message">Sem cálculo homologado: {{unavailableFieldNames}}.</p>}
   <footer>Atualizado {{updatedAt ? (updatedAt|date:'HH:mm'):'—'}}</footer>
 </article>

@@ -25,6 +25,12 @@ public class ContasPagarMapperManualImpl implements ContasPagarMapper {
         ContasPagar entity = new ContasPagar();
         entity.setDescricao(request.descricao());
         entity.setFornecedorId(request.fornecedorId());
+        entity.setFuncionarioId(request.funcionarioId());
+        entity.setTipoFavorecido(request.tipoFavorecido() == null ? "FORNECEDOR" : request.tipoFavorecido());
+        entity.setTipoDocumentoId(request.tipoDocumentoId());
+        entity.setValorAcrescimoDesconto(request.valorAcrescimoDesconto() == null ? BigDecimal.ZERO : request.valorAcrescimoDesconto());
+        entity.setGrupoId(request.grupoId());
+        entity.setEtiquetaId(request.etiquetaId());
         entity.setNumeroDocumento(request.numeroDocumento());
         entity.setNumeroTitulo(request.numeroTitulo());
         entity.setDataEmissao(request.dataEmissao());
@@ -117,6 +123,12 @@ public class ContasPagarMapperManualImpl implements ContasPagarMapper {
                 empresaId,
                 descricao,
                 fornecedorId,
+                entity.getFuncionarioId(),
+                entity.getTipoFavorecido(),
+                entity.getTipoDocumentoId(),
+                entity.getValorAcrescimoDesconto(),
+                entity.getGrupoId(),
+                entity.getEtiquetaId(),
                 numeroDocumento,
                 dataEmissao,
                 dataVencimento,
@@ -152,14 +164,22 @@ public class ContasPagarMapperManualImpl implements ContasPagarMapper {
 
         if (request.descricao() != null) entity.setDescricao(request.descricao());
         if (request.fornecedorId() != null) entity.setFornecedorId(request.fornecedorId());
+        if (request.funcionarioId() != null || "FORNECEDOR".equals(request.tipoFavorecido())) entity.setFuncionarioId(request.funcionarioId());
+        if (request.tipoFavorecido() != null) entity.setTipoFavorecido(request.tipoFavorecido());
+        if (request.tipoDocumentoId() != null) entity.setTipoDocumentoId(request.tipoDocumentoId());
+        if (request.valorAcrescimoDesconto() != null) entity.setValorAcrescimoDesconto(request.valorAcrescimoDesconto());
+        if (request.grupoId() != null) entity.setGrupoId(request.grupoId());
+        if (request.etiquetaId() != null) entity.setEtiquetaId(request.etiquetaId());
         if (request.numeroDocumento() != null) entity.setNumeroDocumento(request.numeroDocumento());
         if (request.numeroTitulo() != null) entity.setNumeroTitulo(request.numeroTitulo());
         if (request.dataEmissao() != null) entity.setDataEmissao(request.dataEmissao());
         if (request.dataVencimento() != null) entity.setDataVencimento(request.dataVencimento());
         if (request.dataPagamento() != null) entity.setDataPagamento(request.dataPagamento());
+        else if (request.status() == com.neritech.saas.financeiro.domain.enums.StatusTitulo.ABERTO) entity.setDataPagamento(null);
 
         if (request.valorOriginal() != null) entity.setValorNominal(request.valorOriginal());
         if (request.valorPago() != null) entity.setValorPago(request.valorPago());
+        else if (request.status() == com.neritech.saas.financeiro.domain.enums.StatusTitulo.ABERTO) entity.setValorPago(BigDecimal.ZERO);
         if (request.valorJuros() != null) entity.setValorJuros(request.valorJuros());
         if (request.valorMulta() != null) entity.setValorMulta(request.valorMulta());
         if (request.valorDesconto() != null) entity.setValorDesconto(request.valorDesconto());

@@ -17,6 +17,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.math.RoundingMode;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,6 +45,9 @@ public class OrdemServicoService {
     private final com.neritech.saas.veiculo.repository.VeiculoRepository veiculoRepository;
     private final com.neritech.saas.comunicacao.service.NotificacaoClienteService notificacaoClienteService;
     private final com.neritech.saas.comunicacao.service.EmailSenderService emailSenderService;
+    private final com.neritech.saas.produtoServico.repository.ProdutoRepository produtoRepository;
+    private final com.neritech.saas.estoque.repository.EstoqueRepository estoqueRepository;
+    private final com.neritech.saas.estoque.repository.MovimentacaoEstoqueRepository movimentacaoEstoqueRepository;
 
     public OrdemServicoResponse create(OrdemServicoRequest request) {
         Long empresaId = TenantAccess.require(request.empresaId());
@@ -61,25 +69,157 @@ public class OrdemServicoService {
     }
 
     public OrdemServicoResponse criarVendaBalcao(VendaBalcaoRequest request) {
-        // 1. Criar OS
-        OrdemServicoResponse osResponse = create(request.ordemServico());
-        
-        OrdemServico entity = repository.findByIdAndEmpresaId(osResponse.id(), TenantAccess.requireCurrent())
-                .orElseThrow(() -> new EntityNotFoundException("Ordem de Serviço não encontrada"));
+        OrdemServicoRequest dados = request.ordemServico();
+        Long empresaId = TenantAccess.require(dados.empresaId());
+        if (dados.tipoOS() != com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
+            throw new IllegalArgumentException("O tipo do registro deve ser VENDA_PRODUTO.");
+        }
+        if (request.produtos() == null || request.produtos().isEmpty()) {
+            throw new IllegalArgumentException("Adicione ao menos um produto antes de salvar a venda.");
+        }
 
-        // 2. Adicionar itens
-        if (request.produtos() != null && !request.produtos().isEmpty()) {
-            for (ItemOSProdutoRequest itemReq : request.produtos()) {
-                ItemOSProduto itemEntity = produtoMapper.toEntity(itemReq);
-                itemEntity.setOrdemServico(entity);
-                itemOSProdutoRepository.save(itemEntity);
+        String numero = gerarNumeroVenda(empresaId);
+        OrdemServico entity = mapper.toEntity(dados);
+        entity.setEmpresaId(empresaId);
+        entity.setNumeroOS(numero);
+        entity.setSituacaoVenda(com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta.ABERTA);
+        entity.setStatus(null);
+        entity.setAprovadoCliente(false);
+        entity.setDataAprovacaoCliente(null);
+        OrdemServico saved = repository.save(entity);
+
+        BigDecimal totalProdutos = BigDecimal.ZERO;
+        for (ItemOSProdutoRequest itemRequest : request.produtos()) {
+            ItemOSProduto item = criarItemVenda(itemRequest, saved, empresaId);
+            totalProdutos = totalProdutos.add(item.getValorFinal());
+            itemOSProdutoRepository.save(item);
+        }
+        saved.setValorProdutos(totalProdutos);
+        saved.setValorServicos(BigDecimal.ZERO);
+        saved.setValorTotal(totalProdutos);
+        repository.save(saved);
+        return findById(saved.getId());
+    }
+
+    @Transactional
+    public OrdemServicoResponse atualizarVendaBalcao(Long id, VendaBalcaoRequest request) {
+        Long empresaId = TenantAccess.requireCurrent();
+        OrdemServico entity = repository.lockByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Venda não encontrada"));
+        exigirVendaAberta(entity);
+        OrdemServicoRequest dados = request.ordemServico();
+        if (dados.tipoOS() != com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
+            throw new IllegalArgumentException("O tipo do registro deve ser VENDA_PRODUTO.");
+        }
+        validateRelations(dados, empresaId);
+        entity.setClienteId(dados.clienteId());
+        entity.setConsultorResponsavelId(dados.consultorResponsavelId());
+        entity.setFormaPagamentoId(dados.formaPagamentoId());
+        entity.setObservacoesInternas(dados.observacoesInternas());
+        entity.setObservacoesCliente(dados.observacoesCliente());
+
+        itemOSProdutoRepository.deleteAll(itemOSProdutoRepository.findByOrdemServicoId(id));
+        if (request.produtos() == null || request.produtos().isEmpty()) {
+            throw new IllegalArgumentException("Adicione ao menos um produto antes de salvar a venda.");
+        }
+        BigDecimal totalProdutos = BigDecimal.ZERO;
+        for (ItemOSProdutoRequest itemRequest : request.produtos()) {
+            ItemOSProduto item = criarItemVenda(itemRequest, entity, empresaId);
+            totalProdutos = totalProdutos.add(item.getValorFinal());
+            itemOSProdutoRepository.save(item);
+        }
+        entity.setValorProdutos(totalProdutos);
+        entity.setValorServicos(BigDecimal.ZERO);
+        entity.setValorTotal(totalProdutos);
+        repository.save(entity);
+        return findById(id);
+    }
+
+    @Transactional
+    public OrdemServicoResponse autorizarVendaBalcao(Long id) {
+        Long empresaId = TenantAccess.requireCurrent();
+        OrdemServico entity = repository.lockByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Venda não encontrada"));
+        exigirVendaAberta(entity);
+        List<ItemOSProduto> itens = itemOSProdutoRepository.findByOrdemServicoId(id);
+        if (itens.isEmpty()) throw new IllegalStateException("A venda não possui produtos.");
+
+        Map<Long, BigDecimal> quantidadesPorProduto = new LinkedHashMap<>();
+        Map<Long, String> descricoesPorProduto = new LinkedHashMap<>();
+        for (ItemOSProduto item : itens) {
+            if (item.getProdutoId() == null || item.getQuantidade() == null || item.getQuantidade().signum() <= 0) {
+                throw new IllegalStateException("A venda contém um produto ou uma quantidade inválida.");
+            }
+            produtoRepository.findByIdAndEmpresaId(item.getProdutoId(), empresaId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado nesta empresa"));
+            quantidadesPorProduto.merge(item.getProdutoId(), item.getQuantidade(), BigDecimal::add);
+            descricoesPorProduto.putIfAbsent(item.getProdutoId(), item.getDescricao());
+        }
+        for (var produto : quantidadesPorProduto.entrySet()) {
+            var saldos = estoqueRepository.bloquearPorEmpresaEProduto(empresaId, produto.getKey());
+            var estoque = saldos.stream().findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Não há saldo cadastrado para o produto " + descricoesPorProduto.get(produto.getKey()) + "."));
+            if (estoque.getQuantidadeAtual() == null || estoque.getQuantidadeAtual().compareTo(produto.getValue()) < 0) {
+                throw new IllegalStateException("Estoque insuficiente para " + descricoesPorProduto.get(produto.getKey()) + ".");
             }
         }
-        
-        // 3. Finalizar OS (baixa de estoque e lançamento financeiro)
-        processarFinalizacaoOS(entity);
-        
-        return findById(osResponse.id());
+
+        for (ItemOSProduto item : itens) {
+            movimentacaoEstoqueService.create(new com.neritech.saas.estoque.dto.MovimentacaoEstoqueRequest(
+                    empresaId, item.getProdutoId(), com.neritech.saas.estoque.domain.enums.TipoMovimentacao.SAIDA,
+                    "VENDA_DIRETA", item.getQuantidade(), item.getPrecoCusto(), null, null,
+                    "VENDA_DIRETA", entity.getNumeroOS(), entity.getId(), null, item.getLoteNumero(),
+                    null, null, "Baixa por autorização da venda direta " + entity.getNumeroOS(),
+                    item.getObservacoes(), entity.getCriadoPor() == null ? 1L : entity.getCriadoPor(),
+                    entity.getId(), java.time.LocalDate.now()));
+        }
+        criarTituloVendaDireta(entity);
+        entity.setSituacaoVenda(com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta.AUTORIZADA);
+        entity.setAprovadoCliente(true);
+        entity.setDataAprovacaoCliente(java.time.LocalDateTime.now());
+        repository.save(entity);
+        return findById(id);
+    }
+
+    @Transactional
+    public OrdemServicoResponse cancelarVendaBalcao(Long id) {
+        Long empresaId = TenantAccess.requireCurrent();
+        OrdemServico entity = repository.lockByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Venda não encontrada"));
+        if (entity.getTipoOS() != com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
+            throw new IllegalArgumentException("Este registro não é uma venda direta.");
+        }
+        var situacao = entity.getSituacaoVenda();
+        if (situacao == com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta.CANCELADA) {
+            return findById(id);
+        }
+        if (situacao == com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta.AUTORIZADA) {
+            var titulo = contasReceberRepository.findByEmpresaIdAndNumeroTitulo(empresaId, entity.getNumeroOS())
+                    .orElseThrow(() -> new IllegalStateException("O título financeiro da venda não foi encontrado."));
+            if ((titulo.getValorPago() != null && titulo.getValorPago().signum() > 0)
+                    || titulo.getStatus() == com.neritech.saas.financeiro.domain.enums.StatusTitulo.PAGO) {
+                throw new IllegalStateException("A venda possui recebimento registrado; faça o estorno financeiro antes de cancelar.");
+            }
+            List<com.neritech.saas.estoque.domain.MovimentacaoEstoque> baixas = movimentacaoEstoqueRepository
+                    .findByEmpresaIdAndDocumentoTipoAndDocumentoIdAndTipoMovimentacao(empresaId, "VENDA_DIRETA", id,
+                            com.neritech.saas.estoque.domain.enums.TipoMovimentacao.SAIDA);
+            if (baixas.isEmpty() && !itemOSProdutoRepository.findByOrdemServicoId(id).isEmpty()) {
+                throw new IllegalStateException("Não foi possível confirmar as baixas de estoque desta venda. Nenhum estorno foi realizado.");
+            }
+            for (var baixa : baixas) {
+                movimentacaoEstoqueService.create(new com.neritech.saas.estoque.dto.MovimentacaoEstoqueRequest(
+                        empresaId, baixa.getProduto().getId(), com.neritech.saas.estoque.domain.enums.TipoMovimentacao.ENTRADA,
+                        "ESTORNO_VENDA", baixa.getQuantidade(), baixa.getValorUnitario(), null, null,
+                        "ESTORNO_VENDA", entity.getNumeroOS(), entity.getId(), null, baixa.getLoteNumero(),
+                        null, null, "Estorno de baixa por cancelamento da venda " + entity.getNumeroOS(),
+                        null, entity.getCriadoPor() == null ? 1L : entity.getCriadoPor(), entity.getId(),
+                        java.time.LocalDate.now()));
+            }
+            contasReceberService.cancelarVendaDireta(entity.getNumeroOS(), empresaId);
+        }
+        entity.setSituacaoVenda(com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta.CANCELADA);
+        repository.save(entity);
+        return findById(id);
     }
 
     @Transactional(readOnly = true)
@@ -90,6 +230,11 @@ public class OrdemServicoService {
 
     @Transactional(readOnly = true)
     public Page<OrdemServicoResponse> findByEmpresaId(Long empresaId, String tipoStr, String search, Pageable pageable) {
+        return findByEmpresaId(empresaId, tipoStr, search, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OrdemServicoResponse> findByEmpresaId(Long empresaId, String tipoStr, String search, String status, Pageable pageable) {
         TenantAccess.require(empresaId);
         java.util.List<com.neritech.saas.ordemservico.domain.enums.TipoOS> tipos;
         if ("ORCAMENTO".equalsIgnoreCase(tipoStr)) {
@@ -104,11 +249,7 @@ public class OrdemServicoService {
                     .toList();
         }
 
-        if (search != null && !search.trim().isEmpty()) {
-            return repository.search(empresaId, tipos, search, pageable)
-                    .map(mapper::toResponse);
-        }
-        return repository.findByEmpresaIdAndTiposIn(empresaId, tipos, pageable)
+        return repository.filtrarPorEmpresaTipoStatusBusca(empresaId, tipos, status, search, pageable)
                 .map(mapper::toResponse);
     }
 
@@ -133,6 +274,9 @@ public class OrdemServicoService {
 
     public OrdemServicoResponse update(Long id, OrdemServicoRequest request) {
         OrdemServico entity = findOwned(id);
+        if (entity.getTipoOS() == com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
+            throw new IllegalStateException("Venda direta deve ser alterada pelo fluxo próprio enquanto estiver aberta.");
+        }
         Long empresaId = TenantAccess.require(request.empresaId());
         validateRelations(request, empresaId);
 
@@ -184,7 +328,8 @@ public class OrdemServicoService {
                         "Saída automática por finalização da OS " + os.getNumeroOS(), // motivo
                         null, // observacoes
                         os.getMecanicoResponsavelId() != null ? os.getMecanicoResponsavelId() : os.getCriadoPor(), // usuarioResponsavel
-                        os.getId() // ordemServicoId
+                        os.getId(), // ordemServicoId
+                        null // dataEmissao
                 ));
             }
         }
@@ -390,7 +535,62 @@ public class OrdemServicoService {
     }
 
     public void delete(Long id) {
-        repository.delete(findOwned(id));
+        OrdemServico entity = findOwned(id);
+        if (entity.getTipoOS() == com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
+            throw new IllegalStateException("Venda direta não pode ser excluída. Use o cancelamento para manter o histórico.");
+        }
+        repository.delete(entity);
+    }
+
+    private String gerarNumeroVenda(Long empresaId) {
+        String numero;
+        do {
+            numero = "VD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+        } while (repository.existsByEmpresaIdAndNumeroOS(empresaId, numero));
+        return numero;
+    }
+
+    private void exigirVendaAberta(OrdemServico venda) {
+        if (venda.getTipoOS() != com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
+            throw new IllegalArgumentException("Este registro não é uma venda direta.");
+        }
+        if (venda.getSituacaoVenda() != com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta.ABERTA) {
+            throw new IllegalStateException("Somente vendas abertas podem ser alteradas ou autorizadas.");
+        }
+    }
+
+    private ItemOSProduto criarItemVenda(ItemOSProdutoRequest request, OrdemServico venda, Long empresaId) {
+        if (request.produtoId() == null) throw new IllegalArgumentException("Cada item deve selecionar um produto cadastrado.");
+        if (request.quantidade() == null || request.quantidade().signum() <= 0) throw new IllegalArgumentException("A quantidade deve ser maior que zero.");
+        if (request.valorUnitario() == null || request.valorUnitario().signum() < 0) throw new IllegalArgumentException("O valor unitário não pode ser negativo.");
+
+        var produto = produtoRepository.findByIdAndEmpresaId(request.produtoId(), empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado nesta empresa"));
+        BigDecimal bruto = request.quantidade().multiply(request.valorUnitario()).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal desconto = request.descontoValor() == null ? BigDecimal.ZERO : request.descontoValor();
+        if (desconto.signum() < 0 || desconto.compareTo(bruto) > 0) throw new IllegalArgumentException("O desconto deve estar entre zero e o valor do item.");
+        BigDecimal finalItem = bruto.subtract(desconto).setScale(2, RoundingMode.HALF_UP);
+
+        ItemOSProduto item = produtoMapper.toEntity(request);
+        item.setOrdemServico(venda);
+        item.setDescricao(produto.getNome());
+        item.setValorTotal(bruto);
+        item.setDescontoValor(desconto);
+        item.setValorFinal(finalItem);
+        item.setPrecoCusto(produto.getPrecoCusto());
+        item.setFornecedor(null);
+        return item;
+    }
+
+    private void criarTituloVendaDireta(OrdemServico venda) {
+        java.time.LocalDate hoje = java.time.LocalDate.now();
+        contasReceberService.create(venda.getEmpresaId(), new com.neritech.saas.financeiro.dto.ContasReceberRequest(
+                "Venda direta " + venda.getNumeroOS(), venda.getClienteId(), null, hoje, hoje, null,
+                venda.getValorTotal(), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                venda.getValorTotal(), com.neritech.saas.financeiro.domain.enums.StatusTitulo.ABERTO,
+                com.neritech.saas.financeiro.domain.enums.TipoTitulo.VENDA_BALCAO, venda.getFormaPagamentoId(),
+                null, null, null, venda.getNumeroOS(), "Gerado ao autorizar a venda direta.",
+                "CLIENTE", null, null, BigDecimal.ZERO, BigDecimal.ZERO, null, null, null));
     }
 
     private OrdemServico findOwned(Long id) {
@@ -453,7 +653,7 @@ public class OrdemServicoService {
                 response.tempoTotalExecucaoMinutos(), response.margemLucroRealizada(), response.dataCadastro(),
                 response.dataAtualizacao(), response.versao(), response.nomeCliente(),
                 response.placaVeiculo(), response.nomeVeiculo(), response.statusNome(), response.statusCor(),
-                servicos, produtos, fotos
+                servicos, produtos, fotos, response.situacaoVenda()
         );
     }
 

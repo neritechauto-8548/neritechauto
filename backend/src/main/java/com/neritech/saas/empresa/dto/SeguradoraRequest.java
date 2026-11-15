@@ -15,6 +15,8 @@ public record SeguradoraRequest(
     @Size(max = 500)
     @Pattern(regexp = "^(https?://[^\\s]+)?$", message = "O site deve começar com http:// ou https://")
     String site,
+    @Size(min = 2, max = 2) @Pattern(regexp = "^[A-Za-z]{2}$") String estado,
+    @Size(max = 100) String cidade,
     Boolean retencaoIss,
     Boolean ativo
 ) {}

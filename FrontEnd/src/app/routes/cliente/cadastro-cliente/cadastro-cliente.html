@@ -1,4 +1,4 @@
-<main class="nt-client-form-page">
+<main class="nt-client-form-page" [class.nt-client-record-page]="isEditMode && !modalMode" [class.nt-client-vehicles-active]="isEditMode && !modalMode && activeIndex === 3">
 
   @if (modalMode) {
     <div class="nt-ref-client-modal">
@@ -8,8 +8,8 @@
         <section class="nt-ref-client-section">
           <h2>Dados gerais</h2>
           <div class="nt-ref-segment" role="group" aria-label="Tipo de cliente">
-            <button type="button" [class.active]="model.tipoPessoa === 'Física'" [disabled]="isEditMode" (click)="model.tipoPessoa='Física';onTipoPessoaChange()">♙ &nbsp; Pessoa física</button>
-            <button type="button" [class.active]="model.tipoPessoa === 'Jurídica'" [disabled]="isEditMode" (click)="model.tipoPessoa='Jurídica';onTipoPessoaChange()">▤ &nbsp; Pessoa jurídica</button>
+            <button type="button" [class.active]="model.tipoPessoa === 'Física'" [attr.aria-pressed]="model.tipoPessoa === 'Física'" (click)="alterarTipoPessoa('Física')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20v-1.5a6.5 6.5 0 0 1 13 0V20"/></svg><span>Pessoa física</span></button>
+            <button type="button" [class.active]="model.tipoPessoa === 'Jurídica'" [attr.aria-pressed]="model.tipoPessoa === 'Jurídica'" (click)="alterarTipoPessoa('Jurídica')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5h6v3M4 13h16M10 13v2h4v-2"/></svg><span>Pessoa jurídica</span></button>
           </div>
           <div class="nt-ref-form-grid">
             <label>{{ model.tipoPessoa === 'Física' ? 'CPF' : 'CNPJ' }}
@@ -19,11 +19,11 @@
               <input pInputText [(ngModel)]="model.documentoEstrangeiro" maxlength="80" placeholder="Informe um Doc. identificação estrangeiro" />
             </label>
             @if (model.tipoPessoa === 'Física') {
-              <label>Nome completo <em>*</em>
+              <label><span class="nt-ref-label-titulo">Nome completo <em>*</em></span>
                 <input pInputText [(ngModel)]="model.nomeRazao" maxlength="255" placeholder="Informe o nome completo" />
               </label>
             } @else {
-              <label>Razão social <em>*</em>
+              <label><span class="nt-ref-label-titulo">Razão social <em>*</em></span>
                 <input pInputText [(ngModel)]="model.razaoSocial" maxlength="255" placeholder="Informe a razão social" />
               </label>
             }
@@ -31,7 +31,7 @@
               <select [(ngModel)]="model.pais" aria-label="País do cliente"><option value="Brasil">Brasil</option><option value="Portugal">Portugal</option><option value="Argentina">Argentina</option><option value="Uruguai">Uruguai</option><option value="Paraguai">Paraguai</option><option value="Chile">Chile</option><option value="Outro">Outro</option></select>
             </label>
             @if (model.tipoPessoa === 'Jurídica') {
-              <label>Nome fantasia <em>*</em>
+              <label><span class="nt-ref-label-titulo">Nome fantasia</span>
                 <input pInputText [(ngModel)]="model.nomeFantasia" maxlength="255" placeholder="Informe o nome fantasia" />
               </label>
               <label>Tipo de contribuinte
@@ -115,7 +115,47 @@
     </div>
   } @else {
 
-  <header class="nt-client-form-header">
+  @if (isEditMode && !modalMode) {
+    <nav class="nt-client-record-breadcrumb" aria-label="Navegação estrutural"><span>Sistema Ultracar</span><b>›</b><span>Cliente</span><b>›</b><span>{{ nomeExibicaoCliente }}</span><b>›</b><span>Geral</span></nav>
+    <section class="nt-client-record-heading" aria-label="Identificação e ações do cliente">
+      <div class="nt-client-record-identity">
+        <span class="nt-client-record-avatar" aria-hidden="true">{{ iniciaisCliente }}</span>
+        <div class="nt-client-record-name"><strong>{{ nomeExibicaoCliente }}</strong>
+          <div class="nt-client-record-category">
+            <button type="button" class="nt-client-category-trigger" (click)="alternarCategoriasCliente()" [attr.aria-expanded]="categoriaAberta">
+              <span class="nt-client-category-color" [class.sem-cor]="!obterCorCategoriaCliente()" [style.backgroundColor]="obterCorCategoriaCliente()" aria-hidden="true"></span>{{ model.categoria || 'Selecionar' }}⌄
+            </button>
+            @if (categoriaAberta) {
+              <div class="nt-client-category-popover" role="listbox" aria-label="Categorias do cliente">
+                @if (carregandoCategoriasCliente) { <p>Carregando categorias…</p> }
+                @else if (erroCategoriasCliente) { <p role="alert">{{ erroCategoriasCliente }}</p> }
+                @else if (categoriasCliente.length) {
+                  @for (categoria of categoriasCliente; track categoria.id) {
+                    <button type="button" role="option" [attr.aria-selected]="model.categoria === categoria.descricao" (click)="selecionarCategoriaCliente(categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{ categoria.descricao }}</button>
+                  }
+                  @if (model.categoria) { <button type="button" role="option" (click)="selecionarCategoriaCliente(null)">Remover categoria</button> }
+                } @else { <p>Nenhuma opção disponível</p> }
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="nt-client-record-actions">
+        <div class="nt-client-record-status" role="group" aria-label="Situação do cliente">
+          <button type="button" [class.selected-active]="model.situacao === StatusCliente.ATIVO" [attr.aria-pressed]="model.situacao === StatusCliente.ATIVO" (click)="alterarSituacaoCliente(StatusCliente.ATIVO)">Ativado</button>
+          <button type="button" [class.selected-inactive]="model.situacao !== StatusCliente.ATIVO" [attr.aria-pressed]="model.situacao !== StatusCliente.ATIVO" (click)="alterarSituacaoCliente(StatusCliente.INATIVO)">Desativado</button>
+        </div>
+        <button type="button" class="nt-client-record-attachments" (click)="abrirAnexos()" [disabled]="!savedClienteId || !canManageDocuments" title="Anexos do cliente">Anexos</button>
+        @if (savedClienteId && canDeleteClient) {
+          <button type="button" class="nt-client-record-remove" [disabled]="isSaving" (click)="excluirCliente()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>Remover
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  @if (!isEditMode) { <header class="nt-client-form-header">
     <div class="nt-client-form-title-group">
       @if (!modalMode) { <button type="button" (click)="voltar()" class="nt-client-form-back" aria-label="Voltar para lista de clientes" title="Voltar para Clientes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"></path></svg>
@@ -123,35 +163,22 @@
       <div>
         <span class="nt-client-form-eyebrow">Relacionamento / Clientes</span>
         <h1>{{ pageTitle }}</h1>
-        <p>{{ isEditMode ? 'Atualize os dados e mantenha o histórico do cliente.' : 'Cadastre um novo cliente para iniciar um atendimento.' }}</p>
+        <p>{{ isEditMode ? 'Atualize os dados cadastrais do cliente.' : 'Cadastre um novo cliente para iniciar um atendimento.' }}</p>
         @if (isUxPreview) {
           <span class="nt-client-form-preview" role="status"><span aria-hidden="true"></span> Homologação · dados demonstrativos</span>
         }
       </div>
     </div>
     <div class="nt-client-form-actions">
-      @if (savedClienteId && !modalMode && canReadCommunication) {
-        <button type="button" class="nt-client-form-secondary" (click)="abrirComunicacoesCliente()">
-          Histórico de comunicação
-        </button>
-      }
       @if (savedClienteId && !modalMode && canDeleteClient) {
         <button type="button" class="nt-client-form-danger" [disabled]="isSaving" (click)="excluirCliente()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"></path></svg>
           Excluir
         </button>
       }
-      <button type="button" class="nt-client-form-secondary" [disabled]="isSaving" (click)="cancelar()">Cancelar</button>
-      <button type="button" class="nt-client-form-save" [disabled]="isSaving || isLoadingClient || clientLoadError || !canSaveForm" [attr.aria-busy]="isSaving || isLoadingClient" (click)="salvar()">
-        @if (isSaving) {
-          <span class="nt-client-form-spinner" aria-hidden="true"></span> Salvando...
-        } @else {
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>
-          Salvar cliente
-        }
-      </button>
     </div>
   </header>
+  }
 
   @if (isLoadingClient) {
     <div class="nt-client-form-notice" role="status" aria-live="polite">Carregando dados do cliente…</div>
@@ -176,200 +203,135 @@
           [attr.tabindex]="activeIndex === i ? 0 : -1"
           [class.active]="activeIndex === i"
           (keydown)="onTabKeydown($event, i)"
-          (click)="activeIndex = i">{{ tab.label }}</button>
+          (click)="activeIndex = i">
+          @if (i === 0) { <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3v3m6-3v3M9 10h6m-6 4h6m-6 4h4"/></svg> }
+          @else if (i === 1) { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> }
+          @else if (i === 2) { <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6.5 16c.5-2 4.5-2 5 0m2-5h3m-3 3h3"/></svg> }
+          @else { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h2l2-5h9l4 5h1a1 1 0 0 1 1 1v4h-2"/><path d="M3 13v5h3m12 0h2m-14 0a2 2 0 1 0 4 0m8 0a2 2 0 1 0 4 0M7 8l1-3h7l2 3"/></svg> }
+          <span>{{ tab.label }}</span>
+        </button>
       }
     </nav>
 
     <!-- Content Area -->
     <div id="nt-client-form-panel" role="tabpanel" [attr.aria-labelledby]="'nt-client-form-tab-' + activeIndex" class="grid grid-cols-1 gap-6 animate-fade-in-up">
 
-        <!-- Tab 0: Dados Gerais -->
+        <!-- Dados gerais conforme as referências de edição de cliente PF e PJ. -->
         @if (activeIndex === 0) {
-            <div class="space-y-6">
+          <div class="cliente-edicao-dados">
+            <section class="cliente-edicao-secao">
+              <h2>Dados gerais</h2>
+              <div class="cliente-edicao-alternancia" role="group" aria-label="Tipo de pessoa">
+                <button type="button" [class.ativa]="model.tipoPessoa === 'Física'" [attr.aria-pressed]="model.tipoPessoa === 'Física'" (click)="alterarTipoPessoa('Física')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20v-1.5a6.5 6.5 0 0 1 13 0V20"/></svg><span>Pessoa física</span></button>
+                <button type="button" [class.ativa]="model.tipoPessoa === 'Jurídica'" [attr.aria-pressed]="model.tipoPessoa === 'Jurídica'" (click)="alterarTipoPessoa('Jurídica')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M9 8V5h6v3M4 13h16M10 13v2h4v-2"/></svg><span>Pessoa jurídica</span></button>
+              </div>
+              <div class="cliente-edicao-grade">
+                <label>{{model.tipoPessoa === 'Física' ? 'CPF' : 'CNPJ'}}
+                  @if (model.tipoPessoa === 'Física') {
+                    <p-inputmask mask="999.999.999-99" [(ngModel)]="model.cpfCnpj" (onBlur)="onDocumentoBlur()" styleClass="cliente-edicao-controle" inputStyleClass="cliente-edicao-entrada" placeholder="Informe um CPF" [unmask]="false" />
+                  } @else {
+                    <input pInputText ntCnpjMask [(ngModel)]="model.cpfCnpj" (blur)="onDocumentoBlur()" maxlength="18" placeholder="Informe um CNPJ" />
+                  }
+                </label>
+                <label>Doc. identificação estrangeiro
+                  <input pInputText [(ngModel)]="model.documentoEstrangeiro" maxlength="80" placeholder="Informe um Doc. identificação estrangeiro" />
+                </label>
+                @if (model.tipoPessoa === 'Física') {
+                  <label><span class="cliente-edicao-titulo">Nome completo <em>*</em></span><input pInputText [(ngModel)]="model.nomeRazao" maxlength="255" placeholder="Informe um nome completo" /></label>
+                } @else {
+                  <label><span class="cliente-edicao-titulo">Razão social <em>*</em></span><input pInputText [(ngModel)]="model.razaoSocial" maxlength="255" placeholder="Informe a razão social" /></label>
+                }
+                <label>País
+                  <select [(ngModel)]="model.pais" aria-label="País do cliente"><option value="Brasil">Brasil</option><option value="Portugal">Portugal</option><option value="Argentina">Argentina</option><option value="Uruguai">Uruguai</option><option value="Paraguai">Paraguai</option><option value="Chile">Chile</option><option value="Outro">Outro</option></select>
+                </label>
+                @if (model.tipoPessoa === 'Física') {
+                  <label>Data de nascimento
+                    <p-datepicker [(ngModel)]="model.dataNascimento" appendTo="body" dateFormat="dd/mm/yy" [showIcon]="true" [iconDisplay]="'input'" placeholder="DD/MM/AAAA" styleClass="cliente-edicao-controle" inputStyleClass="cliente-edicao-entrada" />
+                  </label>
+                  <label>RG (apenas números)<input pInputText [(ngModel)]="model.rg" maxlength="30" inputmode="numeric" placeholder="Informe um RG" /></label>
+                  <label>Estado civil
+                    <select [(ngModel)]="model.estadoCivil"><option [ngValue]="null">Selecione</option>@for (opcao of estadoCivilOptions; track opcao.value) { <option [ngValue]="opcao.value">{{opcao.label}}</option> }</select>
+                  </label>
+                  <label>Gênero
+                    <select [(ngModel)]="model.sexo"><option [ngValue]="null">Selecione um gênero</option>@for (opcao of sexoOptions; track opcao.value) { <option [ngValue]="opcao.value">{{opcao.label}}</option> }</select>
+                  </label>
+                } @else {
+                  <label><span class="cliente-edicao-titulo">Nome fantasia</span><input pInputText [(ngModel)]="model.nomeFantasia" maxlength="255" placeholder="Informe um nome fantasia" /></label>
+                  <label>Tipo de contribuinte
+                    <select [(ngModel)]="model.indicadorIsencao"><option value="">Informe um tipo de contribuinte</option>@for (opcao of indicadorIsencaoOptions; track opcao.value) { <option [value]="opcao.value">{{opcao.label}}</option> }</select>
+                  </label>
+                }
+                <label class="campo-amplo">Observações<textarea pTextarea [(ngModel)]="model.observacao" rows="2" placeholder="Informe uma Observação"></textarea></label>
+              </div>
+            </section>
 
-                <!-- Section: Info Básica -->
-                <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                    <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
-                        <h3 class="font-bold text-slate-800 text-sm">Informações Básicas</h3>
-                        <div class="flex gap-1 bg-white border border-slate-200 rounded p-0.5" [title]="isEditMode ? 'Tipo de pessoa não pode ser alterado na edição' : ''">
-                            <button (click)="!isEditMode && (model.tipoPessoa = 'Física') && onTipoPessoaChange()" [class.bg-slate-100]="model.tipoPessoa === 'Física'" [disabled]="isEditMode" [class.opacity-60]="isEditMode" [class.cursor-not-allowed]="isEditMode" class="px-3 py-1 rounded text-xs font-bold text-slate-600 transition-colors">Pessoa Física</button>
-                            <button (click)="!isEditMode && (model.tipoPessoa = 'Jurídica') && onTipoPessoaChange()" [class.bg-slate-100]="model.tipoPessoa === 'Jurídica'" [disabled]="isEditMode" [class.opacity-60]="isEditMode" [class.cursor-not-allowed]="isEditMode" class="px-3 py-1 rounded text-xs font-bold text-slate-600 transition-colors">Jurídica</button>
-                         </div>
-                    </div>
+            <section class="cliente-edicao-secao">
+              <h2>Informações complementares</h2>
+              <div class="cliente-edicao-grade">
+                @if (model.tipoPessoa === 'Física') {
+                  <label>Profissão<input pInputText [(ngModel)]="model.profissao" maxlength="120" placeholder="Informe uma profissão" /></label>
+                } @else {
+                  <label>Inscrição Municipal<input pInputText [(ngModel)]="model.inscricaoMunicipal" maxlength="20" placeholder="Informe a inscrição municipal" /></label>
+                }
+                @if (model.tipoPessoa === 'Jurídica') {
+                  <label>Inscrição Estadual<input pInputText [(ngModel)]="model.inscricaoEstadual" maxlength="20" placeholder="Informe a inscrição estadual" /></label>
+                } @else {
+                  <label>Número apólice<input pInputText [(ngModel)]="model.numeroApolice" maxlength="80" placeholder="Informe um número apólice" /></label>
+                }
+                @if (model.tipoPessoa === 'Jurídica') {
+                  <label>Número apólice<input pInputText [(ngModel)]="model.numeroApolice" maxlength="80" placeholder="Informe um número apólice" /></label>
+                  <label>Limite de crédito<input type="number" min="0" step="0.01" pInputText [(ngModel)]="model.limiteCredito" placeholder="Informe um limite de crédito" /></label>
+                  <label class="campo-amplo">Como nos conheceu?
+                    <select [(ngModel)]="model.comoNosConheceu"><option value="">Informe como nos conheceu?</option><option value="INDICACAO">Indicação</option><option value="SITE">Site</option><option value="TELEFONE">Telefone</option><option value="REDES_SOCIAIS">Redes sociais</option><option value="OUTROS">Outros</option></select>
+                  </label>
+                } @else {
+                  <label>Limite de crédito<input type="number" min="0" step="0.01" pInputText [(ngModel)]="model.limiteCredito" placeholder="Informe um limite de crédito" /></label>
+                  <label>Como nos conheceu?
+                    <select [(ngModel)]="model.comoNosConheceu"><option value="">Informe como nos conheceu?</option><option value="INDICACAO">Indicação</option><option value="SITE">Site</option><option value="TELEFONE">Telefone</option><option value="REDES_SOCIAIS">Redes sociais</option><option value="OUTROS">Outros</option></select>
+                  </label>
+                }
+                <label class="campo-amplo">Site<span class="cliente-edicao-site"><span aria-hidden="true">↗</span><input type="url" pInputText [(ngModel)]="model.site" maxlength="255" placeholder="https://meusite.com" /></span></label>
+                <label class="cliente-edicao-checkbox campo-amplo"><input type="checkbox" [(ngModel)]="model.locadoraVeiculos" /> Locadora de veículo?</label>
+              </div>
+            </section>
 
-                    <div class="p-6 grid grid-cols-12 gap-4">
-                         <!-- Nome / Razão Social -->
-                         <div class="col-span-12 md:col-span-8 space-y-1">
-                             <label class="text-xs font-bold text-slate-700">
-                                 {{ model.tipoPessoa === 'Física' ? 'Nome Completo' : 'Razão Social' }} <span class="text-rose-500">*</span>
-                             </label>
-                             @if (model.tipoPessoa === 'Física') {
-                                 <input type="text" pInputText
-                                     [(ngModel)]="model.nomeRazao"
-                                     class="w-full modern-input"
-                                     placeholder="Ex: João Silva" />
-                             } @else {
-                                 <input type="text" pInputText
-                                     [(ngModel)]="model.razaoSocial"
-                                     class="w-full modern-input"
-                                     placeholder="Ex: NeriTech Ltda" />
-                             }
-                         </div>
-
-                         <!-- Documento -->
-                         <div class="col-span-12 md:col-span-4 space-y-1">
-                             <label class="text-xs font-bold text-slate-700">
-                                 {{ model.tipoPessoa === 'Física' ? 'CPF' : 'CNPJ' }} <span class="text-rose-500">*</span>
-                             </label>
-                             @if (model.tipoPessoa === 'Física') {
-                                 <p-inputmask mask="999.999.999-99" [(ngModel)]="model.cpfCnpj" (onBlur)="onDocumentoBlur()" styleClass="w-full" inputStyleClass="w-full modern-input font-mono text-sm" placeholder="000.000.000-00" [unmask]="false"></p-inputmask>
-                             } @else {
-                                 <input pInputText ntCnpjMask [(ngModel)]="model.cpfCnpj" (blur)="onDocumentoBlur()" class="w-full modern-input font-mono text-sm uppercase tracking-wide" placeholder="AA.AAA.AAA/AAAA-00" maxlength="18" />
-                             }
-                         </div>
-
-                         <!-- Fantasia (PJ) ou Email (PF) -->
-                         <div class="col-span-12 md:col-span-6 space-y-1">
-                             @if (model.tipoPessoa === 'Jurídica') {
-                                 <label class="text-xs font-bold text-slate-700">Nome Fantasia</label>
-                                 <input type="text" pInputText [(ngModel)]="model.nomeFantasia" class="w-full modern-input" placeholder="Ex: NeriTech" />
-                             } @else {
-                                 <label class="text-xs font-bold text-slate-700">Email (Opcional)</label>
-                                 <input type="email" pInputText [(ngModel)]="model.email" class="w-full modern-input" placeholder="cliente@email.com" />
-                             }
-                         </div>
-
-                         <!-- Email (PJ) ou Data Nasc (PF) -->
-                         <div class="col-span-12 md:col-span-6 space-y-1">
-                             @if (model.tipoPessoa === 'Jurídica') {
-                                 <label class="text-xs font-bold text-slate-700">Email (Opcional)</label>
-                                 <input type="email" pInputText [(ngModel)]="model.email" class="w-full modern-input" placeholder="cliente@email.com" />
-                             } @else {
-                                  <label class="text-xs font-bold text-slate-700">Data Nasc.</label>
-                                  <p-datepicker [(ngModel)]="model.dataNascimento" appendTo="body" styleClass="w-full" inputStyleClass="w-full modern-input" placeholder="dd/mm/aaaa" dateFormat="dd/mm/yy" />
-                             }
-                         </div>
-
-                         <!-- Dados complementares (PF) -->
-                         @if (model.tipoPessoa === 'Física') {
-                             <div class="col-span-12 md:col-span-6 space-y-1">
-                                  <label class="text-xs font-bold text-slate-700">Estado civil</label>
-                                  <p-select [options]="estadoCivilOptions" [(ngModel)]="model.estadoCivil" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-full modern-select" placeholder="Selecione..." />
-                             </div>
-                             <div class="col-span-12 md:col-span-6 space-y-1">
-                                  <label class="text-xs font-bold text-slate-700">Profissão</label>
-                                  <input type="text" pInputText [(ngModel)]="model.profissao" class="w-full modern-input" placeholder="Ex: Mecânico" />
-                             </div>
-                         }
-                         @if (model.tipoPessoa === 'Física') {
-                             <div class="col-span-12 md:col-span-6 space-y-1"><label for="cliente-rg" class="text-xs font-bold text-slate-700">RG</label><input id="cliente-rg" pInputText [(ngModel)]="model.rg" maxlength="30" class="w-full modern-input" /></div>
-                         }
-
-                         <!-- Sexo (PF) -->
-                         @if (model.tipoPessoa === 'Física') {
-                             <div class="col-span-12 md:col-span-6 space-y-1">
-                                  <label class="text-xs font-bold text-slate-700">Sexo</label>
-                                  <p-select [options]="sexoOptions" [(ngModel)]="model.sexo" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-full modern-select" placeholder="Selecione..." />
-                             </div>
-                         }
-
-                         <!-- Inscrições (Apenas PJ) -->
-                         @if (model.tipoPessoa === 'Jurídica') {
-                             <div class="col-span-12">
-                                  <div class="grid grid-cols-12 gap-4">
-                                       <div class="col-span-12 md:col-span-6 space-y-1">
-                                           <label class="text-xs font-bold text-slate-700">CCM / Inscrição municipal</label>
-                                           <input type="text" pInputText [(ngModel)]="model.inscricaoMunicipal" class="w-full modern-input" />
-                                       </div>
-                                       <div class="col-span-12 md:col-span-6 space-y-1">
-                                           <label class="text-xs font-bold text-slate-700">Inscr. Estadual</label>
-                                           <input type="text" pInputText [(ngModel)]="model.inscricaoEstadual" class="w-full modern-input" />
-                                       </div>
-                                  </div>
-                             </div>
-                         }
-                    </div>
-                </div>
-
-                <!-- Section: Status & Origem -->
-                <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm p-6 grid grid-cols-12 gap-4">
-                    <div class="col-span-12 md:col-span-6 space-y-1">
-                         <label class="text-xs font-bold text-slate-700">Origem do Cliente</label>
-                         <p-select [options]="origemOptions" [(ngModel)]="model.origemCliente" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-full modern-select" placeholder="Selecione..." />
-                    </div>
-                    <div class="col-span-12 md:col-span-6 space-y-1">
-                         <label class="text-xs font-bold text-slate-700">Status</label>
-                         <p-select [options]="situacoes" [(ngModel)]="model.situacao" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-full modern-select" />
-                    </div>
-                    <div class="col-span-12 md:col-span-6 space-y-1"><label for="cliente-categoria" class="text-xs font-bold text-slate-700">Tipo</label><p-select inputId="cliente-categoria" [options]="categoriaOptions" [(ngModel)]="model.categoria" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-full modern-select" placeholder="Selecione..." /></div>
-                    <div class="col-span-12 md:col-span-6 space-y-1"><label for="cliente-isencao" class="text-xs font-bold text-slate-700">Indicador de inscrição estadual</label><p-select inputId="cliente-isencao" [options]="indicadorIsencaoOptions" [(ngModel)]="model.indicadorIsencao" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-full modern-select" placeholder="Selecione..." /></div>
-                    <div class="col-span-12 md:col-span-6 space-y-1"><label for="cliente-email-secundario" class="text-xs font-bold text-slate-700">E-mail secundário</label><input id="cliente-email-secundario" type="email" pInputText [(ngModel)]="model.emailSecundario" maxlength="100" class="w-full modern-input" /></div>
-                    <div class="col-span-12 md:col-span-6 space-y-1"><label for="cliente-outros-contatos" class="text-xs font-bold text-slate-700">Outros contatos</label><input id="cliente-outros-contatos" pInputText [(ngModel)]="model.outrosContatos" maxlength="255" class="w-full modern-input" /></div>
-                    <div class="col-span-12 md:col-span-6 space-y-1"><label for="cliente-noticias" class="text-xs font-bold text-slate-700">Enviar notícias</label><p-select inputId="cliente-noticias" [options]="noticiaOptions" [(ngModel)]="model.enviarNoticia" optionLabel="label" optionValue="value" appendTo="body" styleClass="w-full modern-select" /></div>
-                    <div class="col-span-12 md:col-span-6 space-y-1"><label for="cliente-classificacao" class="text-xs font-bold text-slate-700">Classificação (1 a 5)</label><input id="cliente-classificacao" type="number" min="1" max="5" pInputText [(ngModel)]="model.classificacao" class="w-full modern-input" /></div>
-                    <div class="col-span-12 md:col-span-4 space-y-1"><label for="cliente-limite-pecas" class="text-xs font-bold text-slate-700">Limite de desconto de peças (%)</label><input id="cliente-limite-pecas" type="number" min="0" max="100" step="0.01" pInputText [(ngModel)]="model.limiteDescontoPecas" class="w-full modern-input" /></div>
-                    <div class="col-span-12 md:col-span-4 space-y-1"><label for="cliente-limite-servicos" class="text-xs font-bold text-slate-700">Limite de desconto de serviços (%)</label><input id="cliente-limite-servicos" type="number" min="0" max="100" step="0.01" pInputText [(ngModel)]="model.limiteDescontoServicos" class="w-full modern-input" /></div>
-                    <div class="col-span-12 md:col-span-4 space-y-1"><label for="cliente-bloqueio" class="text-xs font-bold text-slate-700">Bloquear se atrasar (R$)</label><input id="cliente-bloqueio" type="number" min="0" step="0.01" pInputText [(ngModel)]="model.bloquearSeAtrasar" class="w-full modern-input" /></div>
-                    <div class="col-span-12 space-y-1">
-                         <label class="text-xs font-bold text-slate-700">Observações Internas</label>
-                         <textarea pTextarea [(ngModel)]="model.observacao" rows="3" class="w-full modern-input" placeholder="Notas sobre o cliente..."></textarea>
-                    </div>
-                </div>
-
-            </div>
+            <section class="cliente-edicao-secao cliente-edicao-legal">
+              <h2>Informações legais</h2>
+              <div class="cliente-edicao-linha-legal"><span>É um órgão público?</span><div class="cliente-edicao-opcoes"><button type="button" [class.ativa]="model.orgaoPublico === true" (click)="model.orgaoPublico=true">Sim</button><button type="button" [class.ativa]="model.orgaoPublico === false" (click)="model.orgaoPublico=false">Não</button></div></div>
+              <div class="cliente-edicao-linha-legal"><span>Haverá retenção de ISS para o cliente?</span><div class="cliente-edicao-opcoes"><button type="button" [class.ativa]="model.retencaoIss === true" (click)="model.retencaoIss=true">Sim</button><button type="button" [class.ativa]="model.retencaoIss === false" (click)="model.retencaoIss=false">Não</button></div></div>
+              <div class="cliente-edicao-linha-legal"><span>Haverá retenção de IRRF/CSLL para o cliente?</span><div class="cliente-edicao-opcoes"><button type="button" [class.ativa]="model.retencaoIrrfCsll === true" (click)="model.retencaoIrrfCsll=true">Sim</button><button type="button" [class.ativa]="model.retencaoIrrfCsll === false" (click)="model.retencaoIrrfCsll=false">Não</button></div></div>
+              <div class="cliente-edicao-linha-legal"><span>Mostrar alerta de LGPD ao editar/salvar a ordem de serviço?</span><div class="cliente-edicao-opcoes"><button type="button" [class.ativa]="model.alertaLgpd === true" (click)="model.alertaLgpd=true">Sim</button><button type="button" [class.ativa]="model.alertaLgpd === false" (click)="model.alertaLgpd=false">Não</button></div></div>
+              <div class="cliente-edicao-linha-legal"><span>Autoriza uso de dados (LGPD)</span><div class="cliente-edicao-opcoes"><button type="button" [class.ativa]="model.autorizacaoLgpd === null" (click)="model.autorizacaoLgpd=null">Sem decisão</button><button type="button" [class.ativa]="model.autorizacaoLgpd === true" (click)="model.autorizacaoLgpd=true">Sim</button><button type="button" [class.ativa]="model.autorizacaoLgpd === false" (click)="model.autorizacaoLgpd=false">Não</button></div></div>
+            </section>
+          </div>
         }
 
         <!-- Tab 1: Endereço (Single Section Grid) -->
         @if (activeIndex === 1) {
-            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm p-6">
-                 <div class="grid grid-cols-12 gap-4">
-                      <!-- CEP -->
-                      <div class="col-span-12 md:col-span-3 space-y-1">
-                          <label class="text-xs font-bold text-slate-700">CEP <span class="text-rose-500">*</span></label>
-                          <div class="flex gap-2">
-                              <p-inputmask mask="99999-999" [(ngModel)]="model.cep" (onBlur)="buscarCep()" styleClass="w-full" inputStyleClass="w-full modern-input" placeholder="00000-000" [unmask]="false"></p-inputmask>
-                              <button (click)="buscarCep()" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg px-3 border border-slate-200"><i class="pi pi-search"></i></button>
-                          </div>
-                      </div>
-
-                      <!-- Rua / Avenida -->
-                      <div class="col-span-12 md:col-span-9 space-y-1">
-                          <label class="text-xs font-bold text-slate-700">Rua / Avenida <span class="text-rose-500">*</span></label>
-                          <input type="text" pInputText [(ngModel)]="model.logradouro" class="w-full modern-input" />
-                      </div>
-
-                      <!-- Número -->
-                      <div class="col-span-12 md:col-span-2 space-y-1">
-                          <label class="text-xs font-bold text-slate-700">Número <span class="text-rose-500">*</span></label>
-                          <input type="text" pInputText [(ngModel)]="model.numero" class="w-full modern-input" />
-                      </div>
-
-                      <!-- Complemento -->
-                      <div class="col-span-12 md:col-span-4 space-y-1">
-                          <label class="text-xs font-bold text-slate-700">Complemento</label>
-                          <input type="text" pInputText [(ngModel)]="model.complemento" class="w-full modern-input" />
-                      </div>
-
-                      <!-- Bairro -->
-                      <div class="col-span-12 md:col-span-6 space-y-1">
-                          <label class="text-xs font-bold text-slate-700">Bairro <span class="text-rose-500">*</span></label>
-                          <input type="text" pInputText [(ngModel)]="model.bairro" class="w-full modern-input" />
-                      </div>
-
-                      <!-- Cidade -->
-                      <div class="col-span-12 md:col-span-9 space-y-1">
-                          <label class="text-xs font-bold text-slate-700">Cidade <span class="text-rose-500">*</span></label>
-                          <input type="text" pInputText [(ngModel)]="model.cidade" class="w-full modern-input" />
-                      </div>
-
-                      <!-- Estado -->
-                      <div class="col-span-12 md:col-span-3 space-y-1">
-                          <label class="text-xs font-bold text-slate-700">UF <span class="text-rose-500">*</span></label>
-                          <input type="text" pInputText [(ngModel)]="model.estado" class="w-full modern-input" />
-                      </div>
-                      <div class="col-span-12 md:col-span-3 space-y-1"><label for="cliente-pais" class="text-xs font-bold text-slate-700">País</label><input id="cliente-pais" pInputText [(ngModel)]="model.pais" maxlength="60" class="w-full modern-input" /></div>
-                 </div>
-            </div>
+          <section class="nt-client-address-list">
+            <header><h2>Listagem de endereços</h2>
+              @if (!enderecoNovoAberto) { <button type="button" class="nt-client-address-button-primary" (click)="abrirCadastroEndereco()">＋ &nbsp; Novo endereço</button> }
+            </header>
+            @if (!enderecoNovoAberto) {
+              <div class="nt-client-address-table-wrap"><table class="nt-client-address-table">
+                <thead><tr><th>Endereço</th><th>Descrição</th><th><span class="sr-only">Ações</span></th></tr></thead>
+                <tbody>
+                  @for (endereco of enderecosCliente; track endereco.id; let indice = $index) {
+                    <tr><td><button type="button" class="nt-client-address-link" (click)="abrirMapaEndereco(endereco)">{{formatarEnderecoCliente(endereco)}}</button>@if (endereco.principal) { <small class="nt-client-address-principal">★ &nbsp;Principal</small> }</td>
+                      <td class="nt-client-address-muted">{{endereco.descricao || 'Não informado'}}</td>
+                      <td class="nt-client-address-actions">
+                        <button type="button" title="Ver localização" aria-label="Ver localização" (click)="abrirMapaEndereco(endereco)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+                        <button type="button" title="Copiar endereço" aria-label="Copiar endereço" (click)="copiarEnderecoCliente(endereco)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+                        <button type="button" title="Excluir endereço" aria-label="Excluir endereço" (click)="excluirEnderecoCliente(endereco)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="3" class="nt-client-address-empty">Nenhum endereço cadastrado.</td></tr>
+                  }
+                </tbody>
+              </table></div>
+            }
+          </section>
         }
 
         <!-- Tab 2: Contato -->
@@ -416,16 +378,16 @@
 
         @if (activeIndex === 3) {
             <section class="nt-client-vehicles" aria-labelledby="nt-client-vehicles-title">
-                <header class="nt-client-vehicles-header">
-                    <div>
-                        <h2 id="nt-client-vehicles-title">Veículos vinculados</h2>
-                        <p>Consulte e cadastre os automóveis associados a este cliente.</p>
-                    </div>
-                    @if (!isUxPreview) { <button type="button" class="nt-client-vehicle-add" (click)="addVehicle()" [disabled]="!savedClienteId">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                        + Adicionar veículo
-                    </button> }
-                </header>
+                <h2 id="nt-client-vehicles-title" class="sr-only">Veículos vinculados</h2>
+                <div class="nt-client-vehicle-search-row">
+                    <label class="nt-client-vehicle-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                        <input type="search" [(ngModel)]="buscaVeiculoRascunho" (keydown.enter)="aplicarBuscaVeiculos()" placeholder="Buscar por placa" aria-label="Buscar por placa" />
+                    </label>
+                    <button type="button" class="nt-client-vehicle-filter" (click)="aplicarBuscaVeiculos()">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.2v5.2l-3.6 1.8v-7L4 5Z"/></svg>Filtrar
+                    </button>
+                </div>
 
                 @if (!savedClienteId) {
                     <div class="nt-client-vehicle-state" role="status">Salve o cliente para vincular veículos.</div>
@@ -437,69 +399,91 @@
                         <button type="button" (click)="loadVeiculos(savedClienteId!)">Tentar novamente</button>
                     </div>
                 } @else if (!veiculosList.length) {
-                    <div class="nt-client-vehicle-state">Nenhum veículo vinculado a este cliente.</div>
+                    <section class="nt-client-vehicle-list-panel">
+                        <header class="nt-client-vehicle-list-toolbar">
+                            <span>Listagem de veículos</span>
+                            <div class="nt-client-vehicle-list-actions">
+                                <button type="button" class="nt-client-vehicle-report" (click)="gerarRelatorioVeiculosCliente()" title="Baixar relatório dos veículos vinculados">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v6h5m-9 4h5m-5 3h5"/></svg>Gerar relatório<span class="nt-client-vehicle-info" aria-label="Informações do relatório">i</span>
+                                </button>
+                                @if (!isUxPreview) { <button type="button" class="nt-client-vehicle-add" (click)="addVehicle()" [disabled]="!savedClienteId"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo veículo</button> }
+                            </div>
+                        </header>
+                        <div class="nt-client-vehicle-table-wrap"><table class="nt-client-vehicle-table">
+                            <thead><tr><th class="col-imagem"><span class="sr-only">Imagem</span></th><th>Modelo do veículo</th><th>Marca</th><th>Ano fab. / Modelo</th><th><span class="sr-only">Ações</span></th></tr></thead>
+                            <tbody><tr><td colspan="5" class="nt-client-vehicle-table-empty">Nenhum veículo vinculado a este cliente.</td></tr></tbody>
+                        </table></div>
+                    </section>
                 } @else {
-                    <div class="nt-client-vehicle-list">
-                        @for (vehicle of veiculosList; track vehicle.id) {
-                            <article class="nt-client-vehicle-card">
-                                <div class="nt-client-vehicle-details">
-                                    <div class="nt-client-vehicle-title">
-                                        <div>
-                                            <span class="nt-client-vehicle-plate">{{ vehicle.placa }}</span>
-                                            <h3>{{ vehicle.marcaNome || 'Marca não informada' }} {{ vehicle.modeloNome || '' }}</h3>
-                                            <p>{{ vehicle.anoModelo || vehicle.anoFabricacao || 'Ano não informado' }} <span aria-hidden="true">·</span> {{ vehicle.corExterna || 'Cor não informada' }}</p>
-                                        </div>
-                                        <span class="nt-client-vehicle-status" [class.is-inactive]="vehicle.status !== 'ATIVO'">{{ vehicle.status || 'Status não informado' }}</span>
-                                    </div>
-                                    <dl class="nt-client-vehicle-specs">
-                                        <div><dt>Combustível</dt><dd>{{ vehicle.combustivelNome || '—' }}</dd></div>
-                                        <div><dt>Quilometragem</dt><dd>{{ vehicle.quilometragemAtual != null ? (vehicle.quilometragemAtual | number) + ' km' : '—' }}</dd></div>
-                                        <div><dt>Chassi</dt><dd>{{ vehicle.chassi || '—' }}</dd></div>
-                                        <div><dt>RENAVAM</dt><dd>{{ vehicle.renavam || '—' }}</dd></div>
-                                        <div><dt>Motor</dt><dd>{{ vehicle.numeroMotor || '—' }}</dd></div>
-                                    </dl>
-                                    @if (!isUxPreview) { <button type="button" class="nt-client-vehicle-edit" (click)="openVehicle(vehicle)">Abrir cadastro do veículo</button> }
-                                </div>
-                                <div class="nt-client-vehicle-visual">
-                                    @if (vehicle.modeloImagemUrl && !vehicleImageFailures.has(vehicle.id)) {
-                                        <img [src]="vehicle.modeloImagemUrl" [alt]="'Imagem do modelo ' + vehicle.marcaNome + ' ' + vehicle.modeloNome" (error)="vehicleImageFailures.add(vehicle.id)" />
-                                    } @else {
-                                    <div class="nt-client-vehicle-placeholder" role="img" [attr.aria-label]="'Ilustração neutra de automóvel para ' + vehicle.placa">
-                                        <span class="nt-client-vehicle-brand">NERITECH AUTO</span>
-                                        <svg viewBox="0 0 320 180" aria-hidden="true">
-                                            <path class="car-shadow" d="M45 132h230l-18 15H63z" />
-                                            <path class="car-body" d="m62 113 16-37c5-12 16-19 30-21l38-6 28 1 40 7c12 2 21 9 27 20l17 36c7 3 12 9 12 17v13H48v-13c0-8 5-14 14-17Z" />
-                                            <path class="car-window" d="m96 77 13-10 37-6v38H81zM154 61l34 1 37 7 14 30h-85z" />
-                                            <circle class="car-wheel" cx="99" cy="132" r="20"/><circle class="car-wheel-inner" cx="99" cy="132" r="8"/>
-                                            <circle class="car-wheel" cx="232" cy="132" r="20"/><circle class="car-wheel-inner" cx="232" cy="132" r="8"/>
-                                            <path class="car-light" d="m52 113 16-6M267 108l12 5" />
-                                        </svg>
-                                        <span>Foto não cadastrada</span>
-                                    </div>
-                                    }
-                                </div>
-                            </article>
-                        }
-                    </div>
+                    <section class="nt-client-vehicle-list-panel">
+                        <header class="nt-client-vehicle-list-toolbar">
+                            <span>Listagem de veículos</span>
+                            <div class="nt-client-vehicle-list-actions">
+                                <button type="button" class="nt-client-vehicle-report" (click)="gerarRelatorioVeiculosCliente()" title="Baixar relatório dos veículos vinculados">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v6h5m-9 4h5m-5 3h5"/></svg>Gerar relatório<span class="nt-client-vehicle-info" aria-label="Informações do relatório">i</span>
+                                </button>
+                                @if (!isUxPreview) { <button type="button" class="nt-client-vehicle-add" (click)="addVehicle()" [disabled]="!savedClienteId"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo veículo</button> }
+                            </div>
+                        </header>
+                        <div class="nt-client-vehicle-table-wrap"><table class="nt-client-vehicle-table">
+                            <thead><tr><th class="col-imagem"><span class="sr-only">Imagem</span></th><th>Modelo do veículo</th><th>Marca</th><th>Ano fab. / Modelo</th><th><span class="sr-only">Ações</span></th></tr></thead>
+                            <tbody>
+                                @for (vehicle of veiculosFiltrados; track vehicle.id) {
+                                    <tr>
+                                        <td class="nt-client-vehicle-image-cell">
+                                            <button type="button" class="nt-client-vehicle-image" (click)="openVehicle(vehicle)" [attr.aria-label]="'Abrir veículo ' + vehicle.modeloNome">
+                                                @if (vehicle.modeloImagemUrl && !vehicleImageFailures.has(vehicle.id)) {
+                                                    <img [src]="vehicle.modeloImagemUrl" [alt]="'Imagem do modelo ' + vehicle.marcaNome + ' ' + vehicle.modeloNome" (error)="vehicleImageFailures.add(vehicle.id)" />
+                                                } @else {
+                                                    <svg viewBox="0 0 48 40" aria-hidden="true"><path d="M6 22h3l3-9h21l7 9h2c1 0 2 1 2 2v8h-4m-29 0H8v-9"/><path d="m12 13 2-5h16l4 5"/><circle cx="15" cy="31" r="4"/><circle cx="35" cy="31" r="4"/></svg>
+                                                }
+                                            </button>
+                                        </td>
+                                        <td><button type="button" class="nt-client-vehicle-model" (click)="openVehicle(vehicle)">{{ vehicle.modeloNome || 'Modelo não informado' }}<small>{{ vehicle.placa }}</small></button></td>
+                                        <td class="nt-client-vehicle-brand-cell">{{ vehicle.marcaNome || 'Não informado' }}</td>
+                                        <td>{{ vehicle.anoFabricacao || '—' }}{{ vehicle.anoModelo ? '/' + vehicle.anoModelo : '' }}</td>
+                                        <td class="nt-client-vehicle-action-cell">
+                                            @if (podeExcluirVeiculo) { <button type="button" class="nt-client-vehicle-delete" (click)="excluirVeiculoVinculado(vehicle)" title="Excluir veículo" aria-label="Excluir veículo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h12l1-13M9 7V4h6v3"/></svg></button> }
+                                        </td>
+                                    </tr>
+                                } @empty {
+                                    <tr><td colspan="5" class="nt-client-vehicle-table-empty">Nenhum veículo encontrado.</td></tr>
+                                }
+                            </tbody>
+                        </table></div>
+                    </section>
                 }
             </section>
         }
 
     </div>
+    @if (!modalMode && !(isEditMode && activeIndex === 3)) {
+      <footer class="nt-client-form-bottom-actions">
+        <button type="button" class="nt-client-form-secondary" [disabled]="isSaving" (click)="cancelar()">Cancelar</button>
+        <button type="button" class="nt-client-form-save" [disabled]="isSaving || isLoadingClient || clientLoadError || !canSaveForm" [attr.aria-busy]="isSaving || isLoadingClient" (click)="salvar()">
+          @if (isSaving) {
+            <span class="nt-client-form-spinner" aria-hidden="true"></span> Salvando...
+          } @else {
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>
+            Salvar cliente
+          }
+        </button>
+      </footer>
+    }
   </div> }
   }
 </main>
 
 <!-- Contato secundário: drawer sobre o cadastro, seguindo a hierarquia da referência -->
-<p-dialog [(visible)]="showContatoDialog" [modal]="true" [draggable]="false" [resizable]="false"
+<p-dialog [(visible)]="showContatoDialog" [modal]="true" [draggable]="false" [resizable]="false" [baseZIndex]="20000" appendTo="body"
   [style]="{width:'min(585px,100vw)',height:'100dvh',maxHeight:'100dvh'}" position="right"
-  styleClass="nt-ref-contact-dialog" [header]="contatoEditIndex !== null ? 'Editar contato' : 'Criação do contato'">
+  styleClass="nt-reference-client-drawer nt-ref-contact-dialog" [header]="contatoEditIndex !== null ? 'Editar contato' : 'Criação do contato'">
   <div class="nt-ref-contact-layout">
     <div class="nt-ref-contact-scroll">
       <section class="nt-ref-client-section nt-ref-contact-data">
         <h2>Dados do contato</h2>
         <div class="nt-ref-form-grid">
-          <label>Nome <em>*</em><input pInputText [(ngModel)]="contatoForm.nome" maxlength="160" autocomplete="name" /></label>
+          <label><span class="nt-ref-label-titulo">Nome <em>*</em></span><input pInputText [(ngModel)]="contatoForm.nome" maxlength="160" autocomplete="name" /></label>
           <label>Sexo <select [(ngModel)]="contatoForm.sexo"><option [ngValue]="undefined">Não informado</option><option value="M">Masculino</option><option value="F">Feminino</option></select></label>
           <label>Data de nascimento <input type="date" [(ngModel)]="contatoForm.dataNascimento" aria-label="Data de nascimento do contato" /></label>
           <label class="nt-ref-spacer" aria-hidden="true"></label>
@@ -511,10 +495,10 @@
         @if(contatoChannelOpen) {
           <div class="nt-ref-contact-channel-row">
             <div class="nt-ref-form-grid">
-              <label>Tipo de contato <em>*</em><select [(ngModel)]="contatoForm.tipoContato">@for(v of tipoContatoOptions;track v.value){<option [ngValue]="v.value">{{v.label}}</option>}</select></label>
-              <label>Telefone / e-mail / contato <em>*</em><input pInputText [(ngModel)]="contatoForm.valor" maxlength="255" placeholder="Informe o contato" /></label>
+              <label><span class="nt-ref-label-titulo">Tipo de contato <em>*</em></span><select [(ngModel)]="contatoForm.tipoContato">@for(v of tipoContatoOptions;track v.value){<option [ngValue]="v.value">{{v.label}}</option>}</select></label>
+              <label><span class="nt-ref-label-titulo">Telefone / e-mail / contato <em>*</em></span><input pInputText [(ngModel)]="contatoForm.valor" maxlength="255" placeholder="Informe o contato" /></label>
             </div>
-            @if(!contatoForm.valor?.trim()) {<button type="button" class="nt-ref-remove-channel" (click)="contatoChannelOpen=false" aria-label="Remover meio de contato">×</button>}
+            @if(!contatoForm.valor.trim()) {<button type="button" class="nt-ref-remove-channel" (click)="contatoChannelOpen=false" aria-label="Remover meio de contato">×</button>}
           </div>
         } @else {
           <button type="button" class="nt-ref-add-contact" (click)="contatoChannelOpen=true">＋ &nbsp; Adicionar contato</button>
@@ -529,44 +513,63 @@
   </div>
 </p-dialog>
 
-<p-dialog [(visible)]="showVeiculoDialog" [modal]="true" [closable]="!isSavingVehicle" [closeOnEscape]="!isSavingVehicle" [style]="{width: '440px', maxWidth: 'calc(100vw - 32px)'}" header="Adicionar veículo" styleClass="modern-dialog">
-    <div class="nt-quick-vehicle-form">
-        <p>Cadastro rápido vinculado a este cliente. Para os demais dados, abra o cadastro completo após adicionar.</p>
-        <div class="nt-quick-vehicle-field">
-            <label for="nt-quick-vehicle-plate">Placa *</label>
-            <input id="nt-quick-vehicle-plate" pInputText [(ngModel)]="veiculoModel.placa" maxlength="10" autocomplete="off" placeholder="ABC1D23" class="w-full modern-input" />
-        </div>
-        <div class="nt-quick-vehicle-field">
-            <label for="nt-quick-vehicle-brand">Marca *</label>
-            <p-select inputId="nt-quick-vehicle-brand" [options]="marcasOptions" [(ngModel)]="veiculoModel.marcaId" (onChange)="onMarcaChange()" optionLabel="nome" optionValue="id" placeholder="Selecione a marca" styleClass="w-full modern-select" />
-        </div>
-        <div class="nt-quick-vehicle-field">
-            <label for="nt-quick-vehicle-model">Modelo *</label>
-            <p-select inputId="nt-quick-vehicle-model" [options]="modelosOptions" [(ngModel)]="veiculoModel.modeloId" (onChange)="onModeloChange()" optionLabel="nome" optionValue="id" [disabled]="!veiculoModel.marcaId" placeholder="Selecione o modelo" styleClass="w-full modern-select" />
-        </div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-year">Ano de fabricação / ano modelo</label><p-select inputId="nt-quick-vehicle-year" [options]="anoModeloSelectOptions" [(ngModel)]="veiculoModel.anoModeloId" optionLabel="label" optionValue="value" [disabled]="!veiculoModel.modeloId" placeholder="Selecione o ano" styleClass="w-full modern-select" /></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-fuel">Combustível</label><p-select inputId="nt-quick-vehicle-fuel" [options]="combustiveisOptions" [(ngModel)]="veiculoModel.combustivelId" optionLabel="nome" optionValue="id" placeholder="Selecione o combustível" styleClass="w-full modern-select" /></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-engine">Motor</label><input id="nt-quick-vehicle-engine" pInputText [(ngModel)]="veiculoModel.numeroMotor" maxlength="50" class="w-full modern-input" /></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-chassis">Chassi</label><input id="nt-quick-vehicle-chassis" pInputText [(ngModel)]="veiculoModel.chassi" maxlength="17" class="w-full modern-input" /></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-renavam">RENAVAM</label><input id="nt-quick-vehicle-renavam" pInputText [(ngModel)]="veiculoModel.renavam" maxlength="11" class="w-full modern-input" /></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-steering">Direção</label><select id="nt-quick-vehicle-steering" [(ngModel)]="veiculoModel.direcao" class="w-full modern-input"><option [ngValue]="undefined">Selecione</option><option value="HIDRAULICA">Hidráulica</option><option value="ELETRICA">Elétrica</option><option value="ELETRO_HIDRAULICA">Eletro-hidráulica</option><option value="MECANICA">Mecânica</option></select></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-gearbox">Câmbio</label><select id="nt-quick-vehicle-gearbox" [(ngModel)]="veiculoModel.cambio" class="w-full modern-input"><option [ngValue]="undefined">Selecione</option><option value="MANUAL">Manual</option><option value="AUTOMATICO">Automático</option><option value="AUTOMATIZADO">Automatizado</option><option value="CVT">CVT</option></select></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-ac">Ar condicionado</label><select id="nt-quick-vehicle-ac" [(ngModel)]="veiculoModel.arCondicionado" class="w-full modern-input"><option [ngValue]="undefined">Selecione</option><option [ngValue]="true">Sim</option><option [ngValue]="false">Não</option></select></div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-doors">Portas</label><input id="nt-quick-vehicle-doors" type="number" min="2" max="6" pInputText [(ngModel)]="veiculoModel.portas" class="w-full modern-input" /></div>
-        <div class="nt-quick-vehicle-field">
-            <label for="nt-quick-vehicle-color">Cor</label>
-            <input id="nt-quick-vehicle-color" pInputText [(ngModel)]="veiculoModel.corExterna" maxlength="50" placeholder="Opcional" class="w-full modern-input" />
-        </div>
-        <div class="nt-quick-vehicle-field"><label for="nt-quick-vehicle-notes">Observações</label><textarea id="nt-quick-vehicle-notes" pTextarea [(ngModel)]="veiculoModel.observacoes" rows="2" class="w-full modern-input"></textarea></div>
-        @if (selectedModeloImage && !vehiclePreviewFailed) {
-            <div class="nt-quick-vehicle-preview"><img [src]="selectedModeloImage" [alt]="'Imagem do modelo selecionado'" (error)="vehiclePreviewFailed = true" /></div>
-        } @else if (veiculoModel.modeloId) {
-            <p class="nt-quick-vehicle-no-image">Foto não cadastrada para este modelo.</p>
+<p-dialog [(visible)]="showAnexosDialog" [modal]="true" [draggable]="false" [resizable]="false" [baseZIndex]="20000" appendTo="body"
+  [style]="{width:'min(760px,calc(100vw - 32px))',maxHeight:'min(720px,calc(100dvh - 32px))'}" header="Anexos do cliente" styleClass="nt-client-attachments-dialog">
+  <section class="nt-client-attachments-content">
+    <header><span>Anexos</span><label class="nt-client-attachments-add">＋ &nbsp; Adicionar anexo<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple (change)="selecionarArquivosAnexos($event)" [disabled]="!canManageDocuments || isSavingDocuments" /></label></header>
+    @if (documentosLoading) { <p class="nt-client-attachments-empty">Carregando anexos…</p> }
+    @else if (documentosError) { <div class="nt-client-attachments-empty"><span>Não foi possível carregar os anexos.</span><button type="button" (click)="loadDocumentos(savedClienteId!)">Tentar novamente</button></div> }
+    @else if (!documentosList.length) { <p class="nt-client-attachments-empty">Não há dados</p> }
+    @else {
+      <table><thead><tr><th>Arquivo</th><th>Ação</th></tr></thead><tbody>
+        @for (documento of documentosList; track documento.id) {
+          <tr><td>{{ documento.arquivoNome || documento.descricao || 'Documento' }}</td><td><button type="button" (click)="baixarDocumento(documento)">Baixar</button><button type="button" (click)="excluirDocumentoCliente(documento)" [disabled]="!canManageDocuments">Excluir</button></td></tr>
         }
-        @if (vehicleFormError) { <p class="nt-quick-vehicle-error" role="alert">{{ vehicleFormError }}</p> }
-        <div class="nt-quick-vehicle-actions">
-            <button type="button" (click)="showVeiculoDialog = false" [disabled]="isSavingVehicle">Cancelar</button>
-            <button type="button" (click)="salvarVeiculo()" [disabled]="isSavingVehicle">{{ isSavingVehicle ? 'Salvando…' : 'Adicionar' }}</button>
-        </div>
-    </div>
+      </tbody></table>
+    }
+  </section>
 </p-dialog>
+
+@if (enderecoNovoAberto) {
+  <p-dialog [(visible)]="enderecoNovoAberto" [modal]="true" [draggable]="false" [resizable]="false" [baseZIndex]="20000" appendTo="body" [dismissableMask]="true"
+    [style]="{width:'min(900px,100vw)',height:'100dvh',maxHeight:'100dvh'}" position="right" header="Cadastro de endereço"
+    styleClass="nt-reference-client-drawer nt-client-address-dialog">
+    <div class="nt-client-address-drawer">
+      <div class="nt-client-address-drawer-body">
+        <section class="nt-client-address-form-section">
+          <div class="nt-client-address-section-title"><span>Localização</span></div>
+          <div class="nt-client-address-fields">
+            <label class="endereco-cep"><span>CEP <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.cep" maxlength="9" placeholder="Informe o CEP" autocomplete="postal-code" (blur)="buscarCepNovoEndereco()" /></label>
+            <label class="endereco-logradouro"><span>Logradouro <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.logradouro" placeholder="Nome da rua, avenida ou estrada" autocomplete="address-line1" /></label>
+            <label class="endereco-numero"><span>Número <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.numero" placeholder="Número do imóvel" autocomplete="address-line2" /></label>
+            <label class="endereco-bairro"><span>Bairro <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.bairro" placeholder="Nome do bairro" /></label>
+            <label class="endereco-estado"><span>Estado <em>*</em></span><select [(ngModel)]="enderecoFormulario.estado"><option value="">Selecione um estado</option>@for (uf of estadosBrasil; track uf) { <option [value]="uf">{{uf}}</option> }</select></label>
+            <label class="endereco-cidade"><span>Cidade <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.cidade" placeholder="Informe a cidade" /></label>
+            <label class="endereco-complemento">Complemento<input pInputText [(ngModel)]="enderecoFormulario.complemento" placeholder="Apartamento, bloco, sala, etc." /></label>
+          </div>
+        </section>
+        <section class="nt-client-address-form-section">
+          <div class="nt-client-address-section-title"><span>Detalhes adicionais</span></div>
+          <label class="nt-client-address-description">Descrição<textarea [(ngModel)]="enderecoFormulario.descricao" placeholder="Informações adicionais para facilitar a localização" rows="3" maxlength="255"></textarea></label>
+        </section>
+        <section class="nt-client-address-form-section">
+          <div class="nt-client-address-section-title"><span>Configuração</span></div>
+          <div class="nt-client-address-settings">
+            <div><span class="nt-address-setting-icon entrega">♧</span><span>Utilizar como endereço de entrega</span><div class="nt-address-setting-choice"><button type="button" [class.selecionado]="enderecoFormulario.enderecoEntrega" (click)="enderecoFormulario.enderecoEntrega=true">Sim</button><button type="button" [class.selecionado]="!enderecoFormulario.enderecoEntrega" (click)="enderecoFormulario.enderecoEntrega=false">Não</button></div></div>
+            <div><span class="nt-address-setting-icon principal">☆</span><span>Definir como endereço principal</span><div class="nt-address-setting-choice"><button type="button" [class.selecionado]="enderecoFormulario.principal" (click)="enderecoFormulario.principal=true">Sim</button><button type="button" [class.selecionado]="!enderecoFormulario.principal" (click)="enderecoFormulario.principal=false">Não</button></div></div>
+          </div>
+        </section>
+      </div>
+      <footer class="nt-client-address-drawer-footer"><button type="button" class="nt-client-address-button-secondary" (click)="cancelarCadastroEndereco()">Cancelar</button><button type="button" class="nt-client-address-button-primary" (click)="salvarNovoEndereco()">＋ &nbsp; Cadastrar</button></footer>
+    </div>
+  </p-dialog>
+}
+
+@if (showVeiculoDialog) {
+  <p-dialog [(visible)]="showVeiculoDialog" [modal]="true" [draggable]="false" [resizable]="false" [showHeader]="false"
+    [dismissableMask]="true" appendTo="body" [baseZIndex]="20000" styleClass="nt-client-vehicle-dialog"
+    [style]="{width: 'min(780px, 100vw)', height: '100dvh', maxHeight: '100dvh', margin: '0'}"
+    [contentStyle]="{padding: '0', overflow: 'hidden', height: '100%'}" position="right">
+      <cadastro-veiculo [modalMode]="true" [veiculoId]="veiculoEdicaoId" [clienteInicial]="clienteInicialVeiculo" (saved)="aoSalvarVeiculo()" (canceled)="showVeiculoDialog = false; veiculoEdicaoId = null" />
+  </p-dialog>
+}

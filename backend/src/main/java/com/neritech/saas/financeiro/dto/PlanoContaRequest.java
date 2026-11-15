@@ -18,6 +18,8 @@ public record PlanoContaRequest(
 
         TipoContaContabil tipoConta,
         NaturezaSaldo naturezaSaldo,
+        @Size(max = 30) String tipo,
+        @Size(max = 20) String tipoDespesa,
         Boolean aceitaLancamento,
         Boolean ativo) {
 }

@@ -67,6 +67,7 @@ public class AuthService {
     private final TokenRecuperacaoSenhaRepository tokenRepository;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final GrupoUsuarioService grupoUsuarioService;
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
@@ -80,7 +81,7 @@ public class AuthService {
             );
 
             UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-            Usuario usuario = usuarioRepository.findByEmailIgnoreCase(request.getEmail())
+            Usuario usuario = usuarioRepository.findByEmailIgnoreCaseOrLoginIgnoreCase(request.getEmail(), request.getEmail())
                     .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
 
             // 3. Generate Tokens
@@ -88,19 +89,14 @@ public class AuthService {
             extraClaims.put("empresaId", usuario.getEmpresaId());
             extraClaims.put("userId", usuario.getId());
             
-            Set<String> roles = usuario.getFuncoes().stream()
-                    .filter(f -> f.getAtivo())
-                    .map(f -> "ROLE_" + f.getNome())
-                    .collect(Collectors.toSet());
-            
-            Set<String> permissoes = usuario.getFuncoes().stream()
-                    .filter(f -> f.getAtivo())
-                    .flatMap(f -> f.getPermissoes().stream())
-                    .map(p -> p.getValor())
-                    .collect(Collectors.toSet());
+            Set<String> roles = rolesDo(usuario);
+            Set<String> permissoes = permissoesDo(usuario);
 
             extraClaims.put("roles", roles);
-            extraClaims.put("permissoes", permissoes);
+            // Não incluir o catálogo de permissões no JWT: grupos grandes geram
+            // tokens maiores que o limite de cabeçalhos HTTP do servidor local e
+            // de alguns proxies. As permissões efetivas são carregadas do banco
+            // pelo CustomUserDetailsService em cada autenticação.
 
             String accessToken = jwtService.generateToken(extraClaims, userDetails);
             String refreshToken = jwtService.generateRefreshToken(userDetails);
@@ -137,7 +133,7 @@ public class AuthService {
             // Persist the failed attempt in an independent transaction: rolling back
             // the login transaction must never reset the brute-force counter.
             try {
-                java.util.Optional<Usuario> userOpt = usuarioRepository.findByEmailIgnoreCase(request.getEmail());
+                java.util.Optional<Usuario> userOpt = usuarioRepository.findByEmailIgnoreCaseOrLoginIgnoreCase(request.getEmail(), request.getEmail());
                 Long tenant = userOpt.map(Usuario::getEmpresaId).orElse(null);
                 loginFailureRecorder.record(request, tenant);
             } finally {
@@ -146,7 +142,7 @@ public class AuthService {
             throw new BadCredentialsException("Credenciais inválidas");
         } catch (Exception e) {
             try {
-                java.util.Optional<Usuario> userOpt = usuarioRepository.findByEmailIgnoreCase(request.getEmail());
+                java.util.Optional<Usuario> userOpt = usuarioRepository.findByEmailIgnoreCaseOrLoginIgnoreCase(request.getEmail(), request.getEmail());
                 if (userOpt.isPresent()) {
                     TenantContext.setCurrentTenant(userOpt.get().getEmpresaId());
                 } else {
@@ -202,17 +198,9 @@ public class AuthService {
             
             Map<String, Object> extraClaims = new HashMap<>();
             extraClaims.put("empresaId", usuario.getEmpresaId());
-             Set<String> roles = usuario.getFuncoes().stream()
-                    .filter(f -> f.getAtivo())
-                    .map(f -> "ROLE_" + f.getNome())
-                    .collect(Collectors.toSet());
-            Set<String> permissoes = usuario.getFuncoes().stream()
-                    .filter(f -> f.getAtivo())
-                    .flatMap(f -> f.getPermissoes().stream())
-                    .map(p -> p.getValor())
-                    .collect(Collectors.toSet());
+            extraClaims.put("userId", usuario.getId());
+            Set<String> roles = rolesDo(usuario);
             extraClaims.put("roles", roles);
-            extraClaims.put("permissoes", permissoes);
             
             // Mock UserDetails for generation
             UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
@@ -239,6 +227,17 @@ public class AuthService {
             }
         }
         throw new RuntimeException("Token inválido");
+    }
+
+    private Set<String> rolesDo(Usuario usuario) {
+        var grupo = usuario.getGrupo();
+        return grupo != null && Boolean.TRUE.equals(grupo.getAtivo()) && grupo.administradorDoSistema()
+                ? Set.of("ROLE_ADMIN") : Set.of();
+    }
+
+    private Set<String> permissoesDo(Usuario usuario) {
+        return usuario.getGrupo() == null ? Set.of()
+                : grupoUsuarioService.permissoesAtivas(usuario.getGrupo().getId(), usuario.getEmpresaId());
     }
 
     @Transactional

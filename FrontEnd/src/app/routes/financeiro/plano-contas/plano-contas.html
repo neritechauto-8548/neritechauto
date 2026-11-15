@@ -1,0 +1,83 @@
+<app-confirmation-dialog />
+<main class="plano-page" *ngIf="painel !== 'CADASTRO'">
+  <nav class="finance-tabs" aria-label="Configurações financeiras">
+    <a [routerLink]="['/financeiro/contas-bancarias']">Contas bancárias</a>
+    <a class="active" [routerLink]="['/financeiro/plano-contas']">Plano de contas</a>
+    <a [routerLink]="['/financeiro/tipos-documentos']">Tipos de documentos</a>
+    <a [routerLink]="['/financeiro/condicoes-pagamento']">Condições de pagamentos</a>
+    <a [routerLink]="['/financeiro/centros-custo']">Centro de custo</a>
+  </nav>
+
+  <header class="page-heading">
+    <div class="title-with-help"><h1>Plano de contas</h1><button type="button" title="Organize receitas, despesas, ativos e passivos em uma estrutura hierárquica." aria-label="Ajuda sobre plano de contas">ⓘ</button></div>
+    <div class="heading-actions">
+      <button type="button" class="secondary-button" (click)="abrirSugestoes()" [disabled]="!permissaoCriar">✧ &nbsp; Sugestão de plano de contas</button>
+      <button type="button" class="primary-button green-button" (click)="abrirCadastro()" [disabled]="!permissaoCriar">＋ &nbsp; Novo plano de contas</button>
+    </div>
+  </header>
+
+  <div class="search-row">
+    <label class="search-input"><span aria-hidden="true">⌕</span><input type="search" [(ngModel)]="busca" (ngModelChange)="aplicarBusca()" placeholder="Pesquisar plano de contas" aria-label="Pesquisar plano de contas" /></label>
+    <button class="secondary-button" type="button" (click)="abrirFiltros()">⚲ &nbsp; Filtrar</button>
+  </div>
+
+  <section class="table-card">
+    <header class="table-card-heading"><span>Listagem de plano de contas</span><div class="table-actions">
+      <button class="secondary-button" type="button" (click)="csvInput.click()" [disabled]="importando">⇧ &nbsp; {{ importando ? 'Importando…' : 'Importar CSV' }}</button>
+      <input #csvInput class="hidden-file" type="file" accept=".csv,text/csv" (change)="importarCsv($event)" />
+      <button class="secondary-button" type="button" (click)="imprimirRelatorio()">▤ &nbsp; Relatórios</button>
+      <div class="column-picker"><button class="secondary-button" type="button" (click)="mostrarColunas = !mostrarColunas" [attr.aria-expanded]="mostrarColunas">▥ &nbsp; Colunas</button>
+        <div class="column-menu" *ngIf="mostrarColunas"><label *ngFor="let coluna of opcoesColunas"><input type="checkbox" [checked]="colunas[coluna.chave]" (change)="alternarColuna(coluna.chave)" /> {{ coluna.rotulo }}</label></div>
+      </div>
+    </div></header>
+    <div class="table-scroll"><table><thead><tr>
+      <th *ngIf="colunas.codigo">Código</th><th *ngIf="colunas.descricao">Descrição</th><th *ngIf="colunas.hierarquia">Hierarquia</th><th *ngIf="colunas.natureza">Natureza</th><th *ngIf="permissaoExcluir" class="delete-column"><span class="visually-hidden">Ações</span></th>
+    </tr></thead><tbody>
+      <tr *ngIf="carregando"><td class="table-message" [attr.colspan]="quantidadeColunas()">Carregando plano de contas…</td></tr>
+      <tr *ngFor="let conta of filtradas">
+        <td *ngIf="colunas.codigo"><button type="button" class="code-link" (click)="editar(conta)" [disabled]="!permissaoEditar">{{ conta.codigo }}</button></td>
+        <td *ngIf="colunas.descricao">{{ conta.nome }}</td>
+        <td *ngIf="colunas.hierarquia">{{ conta.hierarquia === 'ANALITICA' ? 'Analítica' : 'Sintética' }}</td>
+        <td *ngIf="colunas.natureza">{{ conta.tipoConta ? rotulosNatureza[conta.tipoConta] : '—' }}</td>
+        <td *ngIf="permissaoExcluir" class="delete-cell"><button type="button" class="delete-button" title="Excluir plano de contas" aria-label="Excluir plano de contas" (click)="excluir(conta)">♜</button></td>
+      </tr>
+      <tr *ngIf="!carregando && filtradas.length === 0"><td class="table-message" [attr.colspan]="quantidadeColunas()">{{ erro || 'Não há dados' }}</td></tr>
+    </tbody></table></div>
+  </section>
+</main>
+
+<ng-template #painelTemplate>
+  <section class="side-panel" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" [attr.aria-label]="painel === 'FILTRO' ? 'Filtrar plano de contas' : painel === 'SUGESTOES' ? 'Sugestão de plano de contas' : 'Cadastro de plano de contas'">
+    <header class="panel-heading"><div><h2>{{ painel === 'FILTRO' ? 'Filtrar plano de contas' : painel === 'SUGESTOES' ? 'Sugestão de plano de contas' : (modo === 'CRIAR' ? 'Criação do plano de contas' : 'Edição do plano de contas') }}</h2><p>{{ painel === 'FILTRO' ? 'Refine os planos exibidos na lista' : painel === 'SUGESTOES' ? 'Contas sugeridas para iniciar o plano financeiro' : (modo === 'CRIAR' ? 'Preencha as informações para registrar um novo plano de contas' : 'Preencha as informações para editar o plano de contas') }}</p></div><button type="button" class="close-button" aria-label="Fechar painel" (click)="fecharPainel()">×</button></header>
+
+    <form *ngIf="painel === 'CADASTRO'" class="panel-body" (ngSubmit)="salvar()">
+      <div class="form-fields">
+        <label class="field full-row">Descrição <span class="required">*</span><input [(ngModel)]="form.nome" name="nome" maxlength="255" required /></label>
+        <label class="field">Código <span class="required">*</span><input [(ngModel)]="form.codigo" name="codigo" maxlength="20" (ngModelChange)="onCodigoChange()" [readonly]="modo === 'EDITAR'" required /><small *ngIf="modo === 'CRIAR'">Informe um código único para a conta.</small></label>
+        <label class="field">Natureza <span class="required">*</span><select [(ngModel)]="form.tipoConta" name="natureza" (ngModelChange)="onNaturezaChange()" [disabled]="modo === 'EDITAR'" required><option [ngValue]="undefined">Selecione uma natureza</option><option *ngFor="let natureza of naturezas" [ngValue]="natureza.valor">{{ natureza.rotulo }}</option></select></label>
+        <label class="field">Hierarquia <span class="required">*</span><input [value]="modo === 'CRIAR' && !form.codigo ? 'Selecione uma hierarquia' : (hierarquiaFormulario === 'ANALITICA' ? 'Analítica' : 'Sintética')" readonly /><small>Definida pelo código e pela estrutura do plano.</small></label>
+        <label class="field">Tipo <span class="required">*</span><select [(ngModel)]="form.tipo" name="tipo" required><option value="GERAL">Geral</option></select></label>
+        <label *ngIf="form.tipoConta === 'DESPESA'" class="field full-row">Tipo de despesa <span class="required">*</span><select [(ngModel)]="form.tipoDespesa" name="tipoDespesa" required><option [ngValue]="null">Selecione</option><option *ngFor="let item of tiposDespesa" [ngValue]="item.valor">{{ item.rotulo }}</option></select></label>
+        <div *ngIf="modo === 'EDITAR'" class="status-row"><span>Status</span><div class="status-toggle"><button type="button" [class.selected]="form.ativo" (click)="definirSituacao(true)">Ativo</button><button type="button" [class.selected]="!form.ativo" (click)="definirSituacao(false)">Desativado</button></div></div>
+      </div>
+      <p *ngIf="erro" class="form-error" role="alert">{{ erro }}</p>
+      <footer class="panel-footer"><button type="button" class="secondary-button" (click)="cancelar()">Cancelar</button><button class="primary-button green-button" type="submit" [disabled]="salvando || (modo === 'CRIAR' ? !permissaoCriar : !permissaoEditar)">{{ salvando ? 'Salvando…' : modo === 'CRIAR' ? '▣ &nbsp; Cadastrar plano' : '▣ &nbsp; Atualizar plano' }}</button></footer>
+    </form>
+
+    <form *ngIf="painel === 'FILTRO'" class="panel-body" (ngSubmit)="filtrar()"><div class="form-fields filter-fields">
+      <label class="field">Descrição<input [(ngModel)]="filtros.descricao" name="filtroDescricao" placeholder="Informe uma descrição" /></label>
+      <label class="field">Código<input [(ngModel)]="filtros.codigo" name="filtroCodigo" placeholder="Informe um código" /></label>
+      <label class="field">Hierarquia<select [(ngModel)]="filtros.hierarquia" name="filtroHierarquia"><option value="">Selecione uma hierarquia</option><option value="SINTETICA">Sintética</option><option value="ANALITICA">Analítica</option></select></label>
+      <label class="field">Natureza<select [(ngModel)]="filtros.natureza" name="filtroNatureza"><option value="">Selecione uma natureza</option><option *ngFor="let natureza of naturezas" [value]="natureza.valor">{{ natureza.rotulo }}</option></select></label>
+      <label class="field">Tipo de despesa<select [(ngModel)]="filtros.tipoDespesa" name="filtroTipoDespesa"><option value="">Selecione um tipo de despesa</option><option *ngFor="let item of tiposDespesa" [value]="item.valor">{{ item.rotulo }}</option></select></label>
+      <label class="field">Tipo de plano de contas<select [(ngModel)]="filtros.tipo" name="filtroTipo"><option value="">Selecione um tipo</option><option value="GERAL">Geral</option></select></label>
+      <label class="field">Situação<select [(ngModel)]="filtros.ativo" name="filtroAtivo"><option value="">Selecionar situação</option><option value="ATIVO">Ativo</option><option value="INATIVO">Desativado</option></select></label>
+    </div><footer class="panel-footer"><button type="button" class="secondary-button" (click)="limparFiltros()">Resetar</button><button class="primary-button" type="submit">Filtrar</button></footer></form>
+
+    <section *ngIf="painel === 'SUGESTOES'" class="panel-body suggestion-body">
+      <div class="suggestion-toolbar"><label><input type="checkbox" [checked]="todasSugestoesSelecionadas" (change)="alternarTodasSugestoes()" /> Selecionar todos</label><label class="suggestion-search"><span aria-hidden="true">⌕</span><input [(ngModel)]="buscaSugestoes" name="buscaSugestoes" placeholder="Buscar por código ou descrição" /></label><span>{{ quantidadeSugestaoSelecionada }} de {{ sugestoesPendentes.length }}</span></div>
+      <div class="suggestion-list"><article *ngFor="let sugestao of sugestoesVisiveis"><label><input type="checkbox" [checked]="codigosSugestaoSelecionados.has(sugestao.codigo)" (change)="alternarSugestao(sugestao.codigo)" /><strong>{{ sugestao.codigo }} · {{ sugestao.nome }}</strong></label><span>{{ sugestao.tipoConta === 'DESPESA' ? 'Despesa' : 'Receita' }}</span></article><p *ngIf="sugestoesPendentes.length === 0">As contas sugeridas já existem neste plano.</p><p *ngIf="sugestoesPendentes.length && sugestoesVisiveis.length === 0">Nenhuma sugestão corresponde à busca.</p></div>
+      <p *ngIf="erro" class="form-error" role="alert">{{ erro }}</p><footer class="panel-footer"><button type="button" class="secondary-button" (click)="fecharPainel()">Cancelar</button><button type="button" class="primary-button green-button" (click)="aplicarSugestoes()" [disabled]="salvando || quantidadeSugestaoSelecionada === 0">{{ salvando ? 'Incluindo…' : 'Criar ' + quantidadeSugestaoSelecionada + ' conta(s)' }}</button></footer>
+    </section>
+  </section>
+</ng-template>

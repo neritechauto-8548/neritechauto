@@ -27,6 +27,7 @@ public interface ComunicacaoEnviadaMapper {
     @Mapping(target = "motivoAvaliacao", ignore = true)
     ComunicacaoEnviada toEntity(ComunicacaoEnviadaRequest request);
 
+    @Mapping(target = "usuarioEnvioNome", ignore = true)
     ComunicacaoEnviadaResponse toResponse(ComunicacaoEnviada entity);
 
     @Mapping(target = "id", ignore = true)

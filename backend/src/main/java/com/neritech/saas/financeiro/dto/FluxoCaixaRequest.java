@@ -22,5 +22,14 @@ public record FluxoCaixaRequest(
         Long planoContasId,
         Long pagamentoId,
         Long recebimentoId, // Assuming ContasReceber ID
-        String observacoes) {
+        String observacoes,
+        Long tipoDocumentoId,
+        String documentoTipo,
+        String documentoNumero,
+        BigDecimal tarifa,
+        Long contaDestinoId,
+        Long funcionarioId,
+        Long clienteId,
+        Long fornecedorId,
+        LocalDate dataConciliacao) {
 }

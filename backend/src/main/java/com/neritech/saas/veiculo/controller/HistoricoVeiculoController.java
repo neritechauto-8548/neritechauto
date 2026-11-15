@@ -61,7 +61,7 @@ public class HistoricoVeiculoController {
 
     public record VeiculoHistoricoRow(Long id, Long clienteId, String cliente, String documento,
         String placa, String modelo, String marca, Integer anoFabricacao, Integer anoModelo,
-        String combustivel, BigDecimal cilindrada) {}
+        String combustivel, String tipoVeiculo, BigDecimal cilindrada) {}
     public record ItemHistorico(Long id, String tipo, String descricao, BigDecimal quantidade,
         BigDecimal valorUnitario, BigDecimal desconto, BigDecimal valorFinal, Long comissionadoId) {}
     public record OrdemHistorico(Long id, String numero, LocalDateTime dataAbertura,
@@ -94,7 +94,8 @@ public class HistoricoVeiculoController {
             v.getMarca() == null ? null : v.getMarca().getNome(),
             v.getAnoModelo() == null ? null : v.getAnoModelo().getAnoFabricacao(),
             v.getAnoModelo() == null ? null : v.getAnoModelo().getAnoModelo(),
-            v.getTipoCombustivel() == null ? null : v.getTipoCombustivel().getNome(), v.getCilindrada());
+            v.getTipoCombustivel() == null ? null : v.getTipoCombustivel().getNome(),
+            v.getTipoVeiculo(), v.getCilindrada());
     }
 
     private Page<Veiculo> search(String busca, String ordem, int page, int size, long tenant) {

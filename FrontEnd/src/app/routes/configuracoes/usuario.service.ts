@@ -1,8 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { UsuarioRequest, UsuarioResponse, Permissao } from './permissoes/usuario.models';
+
+export interface OpcoesCadastroUsuario {
+  grupos: { id: number; nome: string }[];
+  funcionarios: { id: number; nomeCompleto: string }[];
+}
 
 @Injectable({
   providedIn: 'root'
@@ -36,8 +41,14 @@ export class UsuarioService {
     return this.http.get<UsuarioResponse>(`${this.API_URL}/${id}`);
   }
 
-  create(user: UsuarioRequest): Observable<UsuarioResponse> {
-    return this.http.post<UsuarioResponse>(this.API_URL, user);
+  listarOpcoesCadastro(usuarioId?: number): Observable<OpcoesCadastroUsuario> {
+    const recurso = usuarioId ? `${usuarioId}/opcoes-edicao` : 'opcoes-cadastro';
+    return this.http.get<OpcoesCadastroUsuario>(`${this.API_URL}/${recurso}`);
+  }
+
+  create(user: UsuarioRequest, ignorarToastGlobal = false): Observable<UsuarioResponse> {
+    const headers = ignorarToastGlobal ? { 'X-Skip-Toast': 'true' } : undefined;
+    return this.http.post<UsuarioResponse>(this.API_URL, user, headers ? { headers } : {});
   }
 
   invite(user: UsuarioRequest): Observable<UsuarioResponse> {
@@ -64,6 +75,7 @@ export class UsuarioService {
   }
 
   getRoles(): Observable<any[]> {
-      return this.http.get<any[]>(`${environment.baseUrl}/v1/funcoes`);
+      return this.http.get<any[] | { content?: any[] }>(`${environment.baseUrl}/v1/grupos-usuarios`, { params: { page: '0', size: '100' } })
+        .pipe(map(resposta => Array.isArray(resposta) ? resposta : resposta.content ?? []));
   }
 }

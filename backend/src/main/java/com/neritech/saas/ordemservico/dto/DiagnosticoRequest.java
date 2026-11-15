@@ -7,10 +7,13 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
 public record DiagnosticoRequest(
-        @NotNull Long ordemServicoId,
+        Long ordemServicoId,
+        Long veiculoId,
+        java.time.LocalDateTime dataEntrada,
+        String relatoCliente,
         SistemaVeiculo sistemaVeiculo,
         String componenteEspecifico,
-        @NotBlank String problemaIdentificado,
+        String problemaIdentificado,
         String causaProvavel,
         String solucaoRecomendada,
         UrgenciaDiagnostico urgencia,

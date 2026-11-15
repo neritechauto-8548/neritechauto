@@ -85,3 +85,64 @@ export interface OrcamentoResponse {
   dataAtualizacao: string;
   versaoRegistro: number;
 }
+
+export interface PropostaOrcamentoItem {
+  id: number;
+  itemPaiId?: number;
+  tipoItem: 'SERVICO' | 'PECA';
+  servicoId?: number;
+  produtoId?: number;
+  descricao: string;
+  quantidade: number;
+  valorUnitario: number;
+  descontoPercentual: number;
+  descontoValor: number;
+  valorFinal: number;
+  tempoPrevistoMinutos?: number;
+  temporario: boolean;
+  respostaCliente: 'PENDENTE' | 'APROVADO' | 'REJEITADO';
+  motivoRejeicao?: string;
+}
+
+export interface PropostaOrcamento {
+  id: number;
+  numeroProposta: string;
+  clienteId: number;
+  clienteNome: string;
+  empresaNome: string;
+  veiculoId: number;
+  placa: string;
+  veiculoNome: string;
+  status: string;
+  problemaRelatado?: string;
+  totalServicos: number;
+  totalPecas: number;
+  totalDesconto: number;
+  valorTotal: number;
+  dataCadastro: string;
+  dataEnvio?: string;
+  dataResposta?: string;
+  ordemServicoId?: number;
+  numeroOS?: string;
+  itens: PropostaOrcamentoItem[];
+}
+
+export interface CriarPropostaOrcamento {
+  clienteId: number;
+  veiculoId: number;
+  problemaRelatado?: string;
+}
+
+export interface ItemPropostaRequest {
+  tipoItem: 'SERVICO' | 'PECA';
+  servicoId?: number;
+  produtoId?: number;
+  descricao?: string;
+  quantidade: number;
+  valorUnitario?: number;
+  descontoPercentual?: number;
+  descontoValor?: number;
+  tempoPrevistoMinutos?: number;
+  itemPaiId?: number;
+  temporario: boolean;
+}

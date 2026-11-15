@@ -15,7 +15,8 @@ import static org.mockito.Mockito.*;
 class ComunicacaoEnviadaServiceTenantTest {
     private final ComunicacaoEnviadaRepository repo = mock(ComunicacaoEnviadaRepository.class);
     private final ComunicacaoEnviadaService service = new ComunicacaoEnviadaService(
-            repo, mock(ComunicacaoEnviadaMapper.class), mock(EmailSenderService.class));
+            repo, mock(ComunicacaoEnviadaMapper.class), mock(EmailSenderService.class),
+            mock(com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository.class));
 
     @AfterEach void clearContext() { TenantContext.clear(); }
 

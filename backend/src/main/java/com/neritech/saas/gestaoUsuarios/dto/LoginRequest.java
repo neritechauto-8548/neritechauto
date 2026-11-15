@@ -1,6 +1,5 @@
 package com.neritech.saas.gestaoUsuarios.dto;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -13,8 +12,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LoginRequest {
 
-    @NotBlank(message = "Email é obrigatório")
-    @Email(message = "Email inválido")
+    @NotBlank(message = "Login ou e-mail é obrigatório")
+    @jakarta.validation.constraints.Pattern(regexp = "(?i)([a-z0-9._-]{3,80}|[^\\s@]+@[^\\s@]+\\.[^\\s@]+)", message = "Informe um login válido ou um e-mail válido")
     private String email;
 
     @NotBlank(message = "Senha é obrigatória")

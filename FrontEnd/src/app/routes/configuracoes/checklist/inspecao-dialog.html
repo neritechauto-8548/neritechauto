@@ -1,0 +1,68 @@
+<section class="inspection-drawer" [attr.aria-labelledby]="data.mode === 'create' ? 'inspection-create-title' : 'inspection-detail-title'">
+  <header class="drawer-header">
+    <div><h2 [id]="data.mode === 'create' ? 'inspection-create-title' : 'inspection-detail-title'">{{ data.mode === 'create' ? 'Checklist do veículo' : 'Detalhes da inspeção' }}</h2><p>{{ data.mode === 'create' ? 'Busque o veículo e escolha o checklist da análise' : 'Analise os itens do veículo e registre evidências' }}</p></div>
+    <button type="button" class="icon-button" aria-label="Fechar" (click)="fechar()">×</button>
+  </header>
+
+  @if (loading) { <div class="drawer-loading" role="status">Carregando dados da inspeção…</div> }
+  @if (erro) { <p class="drawer-error" role="alert">{{ erro }}</p> }
+
+  @if (data.mode === 'create') {
+    <div class="drawer-content">
+      <section class="drawer-section">
+        <header><span class="section-icon">🚘</span><div><h3>Veículo</h3><p>Selecione um veículo da empresa com cliente vinculado.</p></div></header>
+        <div class="search-line"><input [(ngModel)]="buscaVeiculo" (keydown.enter)="$event.preventDefault(); buscarVeiculos()" placeholder="Placa, chassi, modelo ou cliente" aria-label="Buscar veículo"/><button type="button" class="outline-button" (click)="buscarVeiculos()">Buscar</button></div>
+        <p class="integration-note">Busca externa Fraga não configurada neste ambiente. A busca acima consulta os veículos já cadastrados.</p>
+        <div class="vehicle-options">
+          @for (veiculo of veiculos; track veiculo.id) {
+            <button type="button" class="vehicle-option" [class.selected]="selecionado?.id === veiculo.id" (click)="selecionado=veiculo">
+              <strong>{{ veiculo.placa }} <span>·</span> {{ veiculo.modelo || 'Modelo não informado' }}</strong><small>{{ veiculo.cliente }}</small>
+            </button>
+          } @empty { @if (!loading) { <p class="empty-state">Nenhum veículo encontrado para esta busca.</p> } }
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <header><span class="section-icon">☑</span><div><h3>Checklist</h3><p>O template será copiado para esta inspeção e sua versão ficará registrada.</p></div></header>
+          <label class="field"><span>Template de inspeção <b>*</b></span><select [(ngModel)]="templateId"><option [ngValue]="undefined">Selecione um template</option>@for (template of modelosCompativeis(); track template.id) {<option [ngValue]="template.id">{{ template.dsChecklist }} · {{ textoTipo(template.tipoVeiculo) }}</option>}</select></label>
+      </section>
+
+      <section class="drawer-section">
+        <header><span class="section-icon">👤</span><div><h3>Atribuição e prazo</h3><p>Defina quem executará e, se aplicável, quem fará a revisão.</p></div></header>
+        <div class="form-grid">
+          <label class="field"><span>Origem</span><select [(ngModel)]="origem"><option value="VEICULO">Veículo</option><option value="CHECK_IN">Check-in</option><option value="OS">Ordem de serviço</option><option value="ORCAMENTO">Orçamento</option></select></label>
+          <label class="field"><span>Prioridade</span><select [(ngModel)]="prioridade"><option value="NORMAL">Normal</option><option value="PRIORITARIA">Prioritária</option><option value="URGENTE">Urgente</option></select></label>
+          <label class="field"><span>Inspetor <b>*</b></span><input [(ngModel)]="inspetor" maxlength="120" placeholder="Nome do inspetor" /></label>
+          <label class="field"><span>Revisor</span><input [(ngModel)]="revisor" maxlength="120" placeholder="Nome do revisor" /></label>
+          <label class="field"><span>Prazo</span><input [(ngModel)]="prazo" type="datetime-local" /></label>
+          <label class="field"><span>Visibilidade</span><select [(ngModel)]="visibilidade"><option value="INTERNA">Somente equipe</option><option value="CLIENTE_APOS_REVISAO">Cliente após revisão</option></select></label>
+          <label class="field field--wide"><span>Orientações</span><textarea [(ngModel)]="observacoes" rows="3" maxlength="1000" placeholder="Contexto para o inspetor"></textarea></label>
+        </div>
+      </section>
+    </div>
+    <footer class="drawer-footer"><button type="button" class="outline-button" (click)="fechar()">Cancelar</button><button type="button" class="primary-button" [disabled]="saving || !selecionado || !templateId || !inspetor.trim()" (click)="criar()">{{ saving ? 'Criando…' : 'Criar inspeção' }}</button></footer>
+  }
+
+  @if (data.mode === 'detail' && detalhe; as detalhe) {
+    <div class="drawer-content">
+      <section class="context-grid">
+        <div class="context-card"><small>Checklist selecionado</small><strong>{{ detalhe.inspecao.checklist }}</strong><span>{{ statusTexto(detalhe.inspecao.status) }}</span></div>
+        <div class="context-card"><small>Veículo selecionado</small><strong>{{ detalhe.inspecao.veiculoPlaca }} · {{ detalhe.inspecao.veiculoModelo }}</strong><span>{{ detalhe.inspecao.cliente }}</span></div>
+      </section>
+      <section class="drawer-section">
+        <header><div><h3>Verifique os itens para manutenção</h3><p>{{ detalhe.itens.length }} itens · {{ detalhe.inspecao.achados }} com atenção · {{ detalhe.inspecao.evidencias }} evidências</p></div></header>
+        <article class="inspection-item" *ngFor="let item of detalhe.itens">
+          <div class="item-heading"><div><strong>{{ item.descricao }}</strong><small>Prioridade: {{ item.prioridade === 'MEDIA' ? 'Média' : (item.prioridade === 'BAIXA' ? 'Baixa' : 'Alta') }}</small></div>
+            <div class="item-actions"><button type="button" [class.good-active]="item.resultado === 'OK'" (click)="item.resultado='OK'">✓ OK</button><button type="button" [class.bad-active]="item.resultado === 'NAO_OK'" (click)="item.resultado='NAO_OK'">× Não OK</button><button type="button" class="icon-button danger" title="Remover item" [disabled]="detalhe.inspecao.status === 'CONCLUIDA'" (click)="removerItem(item)">⌫</button></div>
+          </div>
+          <label class="field"><span>Observação</span><textarea [(ngModel)]="item.observacao" rows="2" maxlength="2000" placeholder="Adicione uma observação sobre o item…"></textarea></label>
+          <div class="item-footer"><span>{{ item.evidencias }} anexos</span><div><label class="outline-button upload-button">Anexar foto<input type="file" accept="image/png,image/jpeg,image/webp" (change)="anexar(item,$event)" [disabled]="detalhe.inspecao.status === 'CONCLUIDA'" /></label><button type="button" class="save-button" [disabled]="itemEditando === item.id || detalhe.inspecao.status === 'CONCLUIDA'" (click)="salvarItem(item)">{{ itemEditando === item.id ? 'Salvando…' : 'Salvar' }}</button></div></div>
+        </article>
+        @if (!detalhe.itens.length) { <p class="empty-state">O template não possui itens de verificação.</p> }
+        <div class="add-item-row"><input [(ngModel)]="novoItem" maxlength="255" placeholder="Descrição do item extra" /><select [(ngModel)]="prioridadeNovoItem"><option value="ALTA">Alta</option><option value="MEDIA">Média</option><option value="BAIXA">Baixa</option></select><button type="button" class="outline-button" [disabled]="!novoItem.trim() || detalhe.inspecao.status === 'CONCLUIDA'" (click)="adicionarItem()">+ Adicionar</button></div>
+      </section>
+      @if (compartilharUrl) { <section class="share-card"><strong>Link de compartilhamento</strong><p>{{ compartilharUrl }}</p><small>Link válido por 24 horas.</small><button type="button" class="outline-button" (click)="copiarLink()">Copiar link</button></section> }
+    </div>
+    <footer class="drawer-footer drawer-footer--spread"><button type="button" class="outline-button" [disabled]="detalhe.inspecao.status === 'CONCLUIDA'" (click)="compartilhar()">↗ Compartilhar</button><div><button type="button" class="outline-button" (click)="fecharInspecao('SEM_REGISTRO')">Fechar sem gerar</button><button type="button" class="primary-button" (click)="fecharInspecao('ORDEM_SERVICO')">Gerar O.S. e fechar</button></div></footer>
+  }
+</section>

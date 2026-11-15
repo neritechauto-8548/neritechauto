@@ -14,5 +14,8 @@ public interface PlanoContaRepository extends JpaRepository<PlanoConta, Long>, J
     Page<PlanoConta> findByEmpresaId(Long empresaId, Pageable pageable);
 
     Optional<PlanoConta> findById(Long id);
+    Optional<PlanoConta> findByIdAndEmpresaId(Long id, Long empresaId);
+    boolean existsByEmpresaIdAndCodigo(Long empresaId, String codigo);
+    boolean existsByContaPai_IdAndEmpresaId(Long contaPaiId, Long empresaId);
 }
 

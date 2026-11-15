@@ -3,6 +3,7 @@ package com.neritech.saas.comunicacao.domain;
 import com.neritech.saas.common.audit.BaseEntity;
 import com.neritech.saas.comunicacao.domain.enums.CategoriaTemplate;
 import com.neritech.saas.comunicacao.domain.enums.TipoTemplate;
+import com.neritech.saas.comunicacao.domain.enums.PublicoCrmTemplate;
 import jakarta.persistence.*;
 
 @Entity
@@ -22,6 +23,10 @@ public class TemplateComunicacao extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "categoria", nullable = false, length = 30)
     private CategoriaTemplate categoria;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "publico_crm", length = 32)
+    private PublicoCrmTemplate publicoCrm;
 
     @Column(name = "assunto", length = 255)
     private String assunto;
@@ -87,6 +92,10 @@ public class TemplateComunicacao extends BaseEntity {
     public void setCategoria(CategoriaTemplate categoria) {
         this.categoria = categoria;
     }
+
+    public PublicoCrmTemplate getPublicoCrm() { return publicoCrm; }
+
+    public void setPublicoCrm(PublicoCrmTemplate publicoCrm) { this.publicoCrm = publicoCrm; }
 
     public String getAssunto() {
         return assunto;

@@ -6,6 +6,7 @@ import { Dashboard } from './dashboard';
 import { DashboardService, DashboardDTO } from './dashboard.service';
 import { DashboardPreferencesService } from './dashboard-preferences.service';
 import { DEFAULT_LAYOUT } from './dashboard-widgets';
+import { MessageService } from 'primeng/api';
 
 describe('MASTER — Visão geral de referência', () => {
   let fixture: ComponentFixture<Dashboard>;
@@ -34,6 +35,7 @@ describe('MASTER — Visão geral de referência', () => {
         provideRouter([]),
         { provide: DashboardService, useValue: service },
         { provide: DashboardPreferencesService, useValue: prefs },
+        { provide: MessageService, useValue: { add: jasmine.createSpy('add') } },
         { provide: AuthService, useValue: { user: () => of({ id: 1, empresaId: 2, name: 'Comercial Teste' }) } },
       ],
     });
@@ -53,6 +55,14 @@ describe('MASTER — Visão geral de referência', () => {
     expect(element.textContent).toContain('Comercial');
   });
 
+  it('mantém a ordem dos indicadores escolhida na configuração', () => {
+    const rows=fixture.componentInstance.widgetRows('ordens',{
+      id:'ordens',tipo:'indicador',colunas:2,gradeVersao:2,
+      campos:['ticketMedio','ticketMedioMes','veiculosEmAtraso'],
+    });
+    expect(rows.map(row=>row.id)).toEqual(['ticketMedio','ticketMedioMes','veiculosEmAtraso']);
+  });
+
   it('atualiza os indicadores apenas por meio do serviço real', () => {
     const button: HTMLButtonElement = fixture.nativeElement.querySelector(
       '[aria-label="Atualizar Financeiro"]'
@@ -69,13 +79,20 @@ describe('MASTER — Visão geral de referência', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.master-widget').length).toBe(0);
     expect(fixture.nativeElement.textContent).toContain('Nenhum componente selecionado');
-    component.showAddComponent = true;
+    component.abrirAdicionarComponente();
     component.widgetClientes = true;
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.master-widget, .dw-card').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.dw-card').length).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('Clientes sem movimentação');
     expect(fixture.nativeElement.textContent).toContain('Indicador indisponível');
     expect(service.getDashboardData).toHaveBeenCalledTimes(1);
+  });
+
+  it('consulta o intervalo personalizado salvo para o componente',()=>{
+    const component=fixture.componentInstance;
+    component.widgets=[{id:'faturamento-geral',tipo:'grafico',colunas:3,gradeVersao:2,periodo:'personalizado',dataInicio:'2026-11-01',dataFim:'2026-11-04'}];
+    component.carregarDados();
+    expect(service.getDashboardData).toHaveBeenCalledWith('2026-11-01','2026-11-04');
   });
 
   it('preserva a navegação entre as quatro visões de gestão', () => {

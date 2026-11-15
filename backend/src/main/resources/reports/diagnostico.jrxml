@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="diagnostico" pageWidth="595" pageHeight="842" columnWidth="539" leftMargin="28" rightMargin="28" topMargin="28" bottomMargin="28" whenNoDataType="NoDataSection">
+  <parameter name="empresaNome" class="java.lang.String"/>
+  <parameter name="empresaCnpj" class="java.lang.String"/>
+  <parameter name="numero" class="java.lang.String"/>
+  <parameter name="emitidoEm" class="java.lang.String"/>
+  <parameter name="dataEntrada" class="java.lang.String"/>
+  <parameter name="dataDiagnostico" class="java.lang.String"/>
+  <parameter name="funcionario" class="java.lang.String"/>
+  <parameter name="clienteNome" class="java.lang.String"/>
+  <parameter name="clienteDocumento" class="java.lang.String"/>
+  <parameter name="clienteTelefone" class="java.lang.String"/>
+  <parameter name="clienteEmail" class="java.lang.String"/>
+  <parameter name="clienteEndereco" class="java.lang.String"/>
+  <parameter name="placa" class="java.lang.String"/>
+  <parameter name="veiculo" class="java.lang.String"/>
+  <parameter name="veiculoAno" class="java.lang.String"/>
+  <parameter name="veiculoKm" class="java.lang.String"/>
+  <parameter name="veiculoChassi" class="java.lang.String"/>
+  <parameter name="veiculoCorCombustivel" class="java.lang.String"/>
+  <parameter name="acessorios" class="java.lang.String"/>
+  <parameter name="relato" class="java.lang.String"/>
+  <parameter name="totalPendentes" class="java.lang.String"/>
+  <field name="nome" class="java.lang.String"/>
+  <field name="situacao" class="java.lang.String"/>
+  <title><band height="306" splitType="Stretch">
+    <rectangle><reportElement x="0" y="0" width="539" height="60" forecolor="#D9DEE5"/><graphicElement><pen lineWidth="1"/></graphicElement></rectangle>
+    <textField><reportElement x="12" y="7" width="315" height="24"/><textElement verticalAlignment="Middle"><font size="16" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{empresaNome}]]></textFieldExpression></textField>
+    <textField><reportElement x="12" y="32" width="315" height="16"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["CNPJ: " + $P{empresaCnpj}]]></textFieldExpression></textField>
+    <staticText><reportElement x="330" y="7" width="197" height="24"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="15" isBold="true"/></textElement><text><![CDATA[Relatório de diagnóstico]]></text></staticText>
+    <textField><reportElement x="330" y="34" width="197" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Emissão: " + $P{emitidoEm}]]></textFieldExpression></textField>
+
+    <rectangle><reportElement x="0" y="70" width="539" height="48" forecolor="#D9DEE5"/><graphicElement><pen lineWidth="1"/></graphicElement></rectangle>
+    <line><reportElement x="0" y="94" width="539" height="1" forecolor="#D9DEE5"/><graphicElement><pen/></graphicElement></line>
+    <staticText><reportElement x="8" y="73" width="250" height="16"/><textElement><font size="8"/></textElement><text><![CDATA[Id do diagnóstico:]]></text></staticText>
+    <textField><reportElement x="102" y="73" width="156" height="16"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{numero}]]></textFieldExpression></textField>
+    <staticText><reportElement x="275" y="73" width="120" height="16"/><textElement><font size="8"/></textElement><text><![CDATA[Data do diagnóstico:]]></text></staticText>
+    <textField><reportElement x="375" y="73" width="156" height="16"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{dataDiagnostico}]]></textFieldExpression></textField>
+    <staticText><reportElement x="8" y="98" width="90" height="16"/><textElement><font size="8"/></textElement><text><![CDATA[Funcionário:]]></text></staticText>
+    <textField><reportElement x="102" y="98" width="420" height="16"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{funcionario}]]></textFieldExpression></textField>
+
+    <rectangle><reportElement x="0" y="126" width="260" height="137" forecolor="#D9DEE5"/><graphicElement><pen lineWidth="1"/></graphicElement></rectangle>
+    <rectangle><reportElement x="0" y="126" width="260" height="20" backcolor="#E7E9EB" mode="Opaque" forecolor="#D9DEE5"/><graphicElement><pen/></graphicElement></rectangle>
+    <staticText><reportElement x="6" y="129" width="248" height="14"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[Dados do cliente]]></text></staticText>
+    <textField isStretchWithOverflow="true"><reportElement x="6" y="151" width="248" height="18"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$P{clienteNome}]]></textFieldExpression></textField>
+    <textField><reportElement x="6" y="171" width="248" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["CPF/CNPJ: " + $P{clienteDocumento}]]></textFieldExpression></textField>
+    <textField><reportElement x="6" y="188" width="248" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Endereço: " + $P{clienteEndereco}]]></textFieldExpression></textField>
+    <textField><reportElement x="6" y="205" width="248" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Telefone: " + $P{clienteTelefone}]]></textFieldExpression></textField>
+    <textField><reportElement x="6" y="222" width="248" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Email: " + $P{clienteEmail}]]></textFieldExpression></textField>
+
+    <rectangle><reportElement x="270" y="126" width="269" height="137" forecolor="#D9DEE5"/><graphicElement><pen lineWidth="1"/></graphicElement></rectangle>
+    <rectangle><reportElement x="270" y="126" width="269" height="20" backcolor="#E7E9EB" mode="Opaque" forecolor="#D9DEE5"/><graphicElement><pen/></graphicElement></rectangle>
+    <staticText><reportElement x="276" y="129" width="257" height="14"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[Dados do veículo]]></text></staticText>
+    <textField><reportElement x="276" y="151" width="257" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Placa: " + $P{placa}]]></textFieldExpression></textField>
+    <textField isStretchWithOverflow="true"><reportElement x="276" y="168" width="257" height="23"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Veículo: " + $P{veiculo} + " " + $P{veiculoCorCombustivel} + " " + $P{veiculoAno}]]></textFieldExpression></textField>
+    <textField><reportElement x="276" y="193" width="257" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Chassi: " + $P{veiculoChassi}]]></textFieldExpression></textField>
+    <textField><reportElement x="276" y="210" width="257" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["KM: " + $P{veiculoKm}]]></textFieldExpression></textField>
+    <textField isStretchWithOverflow="true"><reportElement x="276" y="227" width="257" height="28"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Acessórios: " + $P{acessorios}]]></textFieldExpression></textField>
+  </band></title>
+  <columnHeader><band height="22">
+    <rectangle><reportElement x="0" y="0" width="539" height="22" backcolor="#E7E9EB" mode="Opaque" forecolor="#D9DEE5"/><graphicElement><pen/></graphicElement></rectangle>
+    <staticText><reportElement x="8" y="4" width="350" height="14"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[Item]]></text></staticText>
+    <staticText><reportElement x="404" y="4" width="127" height="14"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[Situação]]></text></staticText>
+  </band></columnHeader>
+  <detail><band height="24" splitType="Stretch">
+    <line><reportElement x="0" y="23" width="539" height="1" forecolor="#E1E3E5"/><graphicElement><pen/></graphicElement></line>
+    <textField isStretchWithOverflow="true"><reportElement x="8" y="3" width="390" height="18"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{nome}]]></textFieldExpression></textField>
+    <textField><reportElement x="404" y="3" width="127" height="18"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{situacao}]]></textFieldExpression></textField>
+  </band></detail>
+  <summary><band height="145" splitType="Stretch">
+    <line><reportElement x="0" y="8" width="539" height="1" forecolor="#BFC5CB"/><graphicElement><pen/></graphicElement></line>
+    <textField><reportElement x="330" y="15" width="201" height="18"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Total de itens pendentes: " + $P{totalPendentes}]]></textFieldExpression></textField>
+    <rectangle><reportElement x="0" y="51" width="539" height="20" backcolor="#E7E9EB" mode="Opaque" forecolor="#D9DEE5"/><graphicElement><pen/></graphicElement></rectangle>
+    <staticText><reportElement x="6" y="54" width="527" height="14"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[Relato do cliente]]></text></staticText>
+    <textField isStretchWithOverflow="true"><reportElement x="6" y="78" width="527" height="42"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$P{relato}]]></textFieldExpression></textField>
+    <textField><reportElement x="0" y="128" width="539" height="14"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[new java.text.SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy", new java.util.Locale("pt", "BR")).format(new java.util.Date())]]></textFieldExpression></textField>
+  </band></summary>
+</jasperReport>

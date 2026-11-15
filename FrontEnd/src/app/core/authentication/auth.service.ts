@@ -108,6 +108,14 @@ export class AuthService {
 
     return this.loginService.user().pipe(
       take(1),
+      map((user: User) => {
+        // O endpoint de perfil pode omitir os papéis que vieram no token de acesso.
+        // Repassamos somente os papéis assinados pelo servidor para o shell e os
+        // guards de UX; as APIs continuam sendo a autoridade de autorização.
+        const papeisToken = this.obterPapeisDoToken();
+        const papeisPerfil = Array.isArray(user?.roles) ? user.roles : [];
+        return { ...user, roles: Array.from(new Set([...papeisPerfil, ...papeisToken])) };
+      }),
       // Conexões móveis e redes lentas podem levar mais de 1 segundo para carregar o perfil.
       timeout(10000),
       catchError(() => {
@@ -145,6 +153,21 @@ export class AuthService {
         }
       })
     );
+  }
+
+  private obterPapeisDoToken(): string[] {
+    try {
+      const token = this.tokenService.getBearerToken().replace(/^\S+\s+/, '');
+      const segmento = token.split('.')[1];
+      if (!segmento) return [];
+      const reivindicacoes = JSON.parse(base64.decode(segmento));
+      const papeis = reivindicacoes?.roles ?? reivindicacoes?.authorities ?? [];
+      return (Array.isArray(papeis) ? papeis : [papeis])
+        .map((papel: any) => typeof papel === 'string' ? papel : papel?.authority ?? papel?.name ?? '')
+        .filter((papel: string) => !!papel);
+    } catch {
+      return [];
+    }
   }
 
   private clearTenantState() {

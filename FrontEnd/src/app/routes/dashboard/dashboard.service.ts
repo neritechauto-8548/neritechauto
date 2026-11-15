@@ -12,6 +12,8 @@ export interface DashboardDTO {
   canceladosMes: number; canceladosTotal: number; fechadosMes: number; fechadosTotal: number;
   entradasVeiculosMes: number; saidasVeiculosMes: number;
   inicioPeriodo?: string; fimPeriodo?: string;
+  ticketMedioPeriodo?: number;
+  recebiveisDoDia?: number; contasPagarVencidas?: number; contasPagarMes?: number; recebiveisMes?: number;
   faturamentoPeriodoAnterior?: number; despesasPeriodoAnterior?: number; lucroPeriodoAnterior?: number;
   abertosPeriodoAnterior?: number; autorizadosPeriodoAnterior?: number;
   canceladosPeriodoAnterior?: number; fechadosPeriodoAnterior?: number;

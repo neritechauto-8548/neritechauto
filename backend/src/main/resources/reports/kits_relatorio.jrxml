@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="kits_relatorio" pageWidth="842" pageHeight="595" orientation="Landscape" columnWidth="802" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+  <parameter name="TOTAL_KITS" class="java.lang.Long"/>
+  <parameter name="TOTAL_ITENS" class="java.lang.Long"/>
+  <field name="kitId" class="java.lang.Long"/>
+  <field name="kit" class="java.lang.String"/>
+  <field name="acrescimoKit" class="java.math.BigDecimal"/>
+  <field name="tipoItem" class="java.lang.String"/>
+  <field name="codigoItem" class="java.lang.String"/>
+  <field name="descricaoItem" class="java.lang.String"/>
+  <field name="quantidade" class="java.math.BigDecimal"/>
+  <field name="acrescimoItem" class="java.math.BigDecimal"/>
+  <title><band height="58">
+    <textField><reportElement x="0" y="0" width="802" height="26"/><textElement><font size="18" isBold="true"/></textElement><textFieldExpression><![CDATA["Kits"]]></textFieldExpression></textField>
+    <textField><reportElement x="0" y="29" width="802" height="18"/><textFieldExpression><![CDATA["Listagem completa dos kits cadastrados e dos itens que compõem cada um | Kits: " + $P{TOTAL_KITS} + " | Itens: " + $P{TOTAL_ITENS}]]></textFieldExpression></textField>
+  </band></title>
+  <columnHeader><band height="25">
+    <staticText><reportElement mode="Opaque" x="0" y="0" width="205" height="24" backcolor="#E9EEF7"/><textElement><font isBold="true"/></textElement><text><![CDATA[Kit]]></text></staticText>
+    <staticText><reportElement mode="Opaque" x="205" y="0" width="65" height="24" backcolor="#E9EEF7"/><textElement><font isBold="true"/></textElement><text><![CDATA[Tipo]]></text></staticText>
+    <staticText><reportElement mode="Opaque" x="270" y="0" width="95" height="24" backcolor="#E9EEF7"/><textElement><font isBold="true"/></textElement><text><![CDATA[Código]]></text></staticText>
+    <staticText><reportElement mode="Opaque" x="365" y="0" width="250" height="24" backcolor="#E9EEF7"/><textElement><font isBold="true"/></textElement><text><![CDATA[Descrição do item]]></text></staticText>
+    <staticText><reportElement mode="Opaque" x="615" y="0" width="75" height="24" backcolor="#E9EEF7"/><textElement><font isBold="true"/></textElement><text><![CDATA[Quantidade]]></text></staticText>
+    <staticText><reportElement mode="Opaque" x="690" y="0" width="112" height="24" backcolor="#E9EEF7"/><textElement><font isBold="true"/></textElement><text><![CDATA[Acréscimo (%)]]></text></staticText>
+  </band></columnHeader>
+  <detail><band height="20">
+    <textField isBlankWhenNull="true"><reportElement x="0" y="1" width="205" height="18"/><textFieldExpression><![CDATA[$F{kit}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="205" y="1" width="65" height="18"/><textFieldExpression><![CDATA[$F{tipoItem}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="270" y="1" width="95" height="18"/><textFieldExpression><![CDATA[$F{codigoItem}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="365" y="1" width="250" height="18"/><textFieldExpression><![CDATA[$F{descricaoItem}]]></textFieldExpression></textField>
+    <textField pattern="#,##0.###" isBlankWhenNull="true"><reportElement x="615" y="1" width="75" height="18"/><textFieldExpression><![CDATA[$F{quantidade}]]></textFieldExpression></textField>
+    <textField pattern="#,##0.00" isBlankWhenNull="true"><reportElement x="690" y="1" width="112" height="18"/><textFieldExpression><![CDATA[$F{acrescimoItem}]]></textFieldExpression></textField>
+  </band></detail>
+  <pageFooter><band height="18"><textField><reportElement x="0" y="0" width="400" height="16"/><textFieldExpression><![CDATA["Emitido em " + new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date())]]></textFieldExpression></textField><textField><reportElement x="702" y="0" width="100" height="16"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression></textField></band></pageFooter>
+</jasperReport>

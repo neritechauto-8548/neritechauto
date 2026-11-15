@@ -81,7 +81,9 @@ public class PatioService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Prioridade inválida");
         }
         StringBuilder where = new StringBuilder(" where o.empresa_id=? and o.tipo_os not in ('ORCAMENTO','VENDA_PRODUTO') " +
-                "and coalesce(s.finaliza_os,false)=false and coalesce(s.cancela_os,false)=false");
+                "and coalesce(s.finaliza_os,false)=false and coalesce(s.cancela_os,false)=false " +
+                "and not exists (select 1 from patio_atividades pa where pa.empresa_id=o.empresa_id " +
+                "and pa.ordem_servico_id=o.id and pa.estado='CANCELADA')");
         java.util.List<Object> args = new java.util.ArrayList<>();
         args.add(tenant);
         if (!term.isEmpty()) {

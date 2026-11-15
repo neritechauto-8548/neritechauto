@@ -6,6 +6,7 @@ import com.neritech.saas.ordemservico.dto.ChecklistResponse;
 import com.neritech.saas.ordemservico.mapper.ChecklistMapper;
 import com.neritech.saas.ordemservico.repository.ChecklistRepository;
 import com.neritech.saas.ordemservico.repository.ItChecklistRepository;
+import com.neritech.saas.common.tenancy.TenantAccess;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,32 +28,34 @@ public class ChecklistService {
     }
 
     public ChecklistResponse create(ChecklistRequest request) {
-        validarChecklist(request.empresaId(), null, request);
+        Long empresaId = TenantAccess.require(request.empresaId());
+        validarChecklist(empresaId, null, request);
         Checklist entity = mapper.toEntity(request);
+        entity.setEmpresaId(empresaId);
         Checklist saved = repository.save(entity);
         return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
     public ChecklistResponse findById(Long id) {
-        Checklist entity = repository.findById(id)
+        Checklist entity = repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .orElseThrow(() -> new EntityNotFoundException("Checklist não encontrado com ID: " + id));
         return mapper.toResponse(entity);
     }
 
     @Transactional(readOnly = true)
     public Page<ChecklistResponse> findAll(Long empresaId, Pageable pageable) {
-        if (empresaId != null) {
-            return repository.findByEmpresaId(empresaId, pageable).map(mapper::toResponse);
-        }
-        return repository.findAll(pageable).map(mapper::toResponse);
+        Long tenant = empresaId == null ? TenantAccess.requireCurrent() : TenantAccess.require(empresaId);
+        return repository.findByEmpresaId(tenant, pageable).map(mapper::toResponse);
     }
 
     public ChecklistResponse update(Long id, ChecklistRequest request) {
-        Checklist entity = repository.findById(id)
+        Long empresa = TenantAccess.require(request.empresaId());
+        Checklist entity = repository.findByIdAndEmpresaId(id, empresa)
                 .orElseThrow(() -> new EntityNotFoundException("Checklist não encontrado com ID: " + id));
-        validarChecklist(entity.getEmpresaId(), id, request);
+        validarChecklist(empresa, id, request);
         mapper.updateEntityFromRequest(request, entity);
+        entity.setEmpresaId(empresa);
         Checklist updated = repository.save(entity);
         return mapper.toResponse(updated);
     }
@@ -77,7 +80,8 @@ public class ChecklistService {
     }
 
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
+        Long empresa = TenantAccess.requireCurrent();
+        if (!repository.findByIdAndEmpresaId(id, empresa).isPresent()) {
             throw new EntityNotFoundException("Checklist não encontrado com ID: " + id);
         }
         itChecklistRepository.deleteByChecklist_Id(id);

@@ -12,7 +12,7 @@
       <div class="master-home-actions">
         <button type="button" class="master-view-button" (click)="showViewOptions = !showViewOptions"
           [attr.aria-expanded]="showViewOptions" aria-controls="master-view-options">Visões e período <span aria-hidden="true">⌄</span></button>
-        <button type="button" class="master-add-button" (click)="showAddComponent = true"
+        <button type="button" class="master-add-button" (click)="abrirAdicionarComponente()"
           [attr.aria-expanded]="showAddComponent" aria-controls="master-add-options">
           <span aria-hidden="true">⊞</span> Adicionar componente
         </button>
@@ -55,79 +55,15 @@
       @if (selectedView === 'padrao') {
         <section class="master-widget-grid" aria-label="Componentes da Visão geral">
           @for(widget of widgets;track widget.id){
-            @if(widget.id==='financeiro-os' && widget.tipo==='listagem'){
-            <article class="master-widget" [class.master-widget-wide]="widget.colunas===2">
-              <header class="master-widget-title">
-                <span class="master-widget-icon" aria-hidden="true">☷</span>
-                <div><h2>Financeiro</h2><p>Indicadores financeiros · {{ periodoSelecionadoLabel }}</p></div>
-                <div class="master-widget-tools">
-                  <button type="button" aria-label="Informações do Financeiro" (click)="activeInfo = activeInfo === 'financeiro' ? '' : 'financeiro'">ⓘ</button>
-                  <button type="button" aria-label="Atualizar Financeiro" (click)="carregarDados()">⟳</button>
-                  <button type="button" aria-label="Ocultar componente Financeiro" (click)="activeWidgetMenu=widget.id">⋮</button>
-                </div>
-              </header>
-              @if (activeInfo === 'financeiro') {
-                <p class="master-widget-info" role="status">Valores agregados provenientes da API da empresa autenticada; a API ainda não separa valores por dia ou vencimentos a pagar.</p>
-              }
-              <div class="master-finance-lines">
-                <div><span><i class="master-dot blue"></i>A receber (pendente)</span><strong>{{ formatCurrency(data?.contasReceber) }}</strong></div>
-                <div><span><i class="master-dot teal"></i>A pagar (pendente)</span><strong>{{ formatCurrency(data?.contasPagar) }}</strong></div>
-                <div><span><i class="master-dot orange"></i>Recebíveis vencidos</span><strong>{{ formatCurrency(data?.valoresVencidos) }}</strong></div>
-                <div><span><i class="master-dot violet"></i>Receita do período</span><strong>{{ formatCurrency(data?.faturamentoMes) }}</strong></div>
-                <div><span><i class="master-dot red"></i>Despesas do período</span><strong>{{ formatCurrency(data?.despesasMes) }}</strong></div>
-              </div>
-              <footer class="master-widget-foot">Atualizado {{ lastUpdatedAt ? (lastUpdatedAt | date:'HH:mm') : '—' }}</footer>
-              @if(activeWidgetMenu===widget.id){
-                <div class="master-widget-menu" role="group" aria-label="Organizar componente">
-                  <button type="button" [disabled]="$index===0 || layoutSaving" (click)="moverComponente(widget.id,-1)">Mover antes</button>
-                  <button type="button" [disabled]="$index===widgets.length-1 || layoutSaving" (click)="moverComponente(widget.id,1)">Mover depois</button>
-                  <button type="button" (click)="editarComponente(widget.id)">Configurar</button>
-                  <button type="button" [disabled]="layoutSaving" (click)="removerComponente(widget.id)">Remover</button>
-                  <button type="button" (click)="activeWidgetMenu=''">Fechar opções</button>
-                </div>
-              }
-            </article>
-            } @else if(widget.id==='ordens' && widget.tipo==='indicador'){
-            <article class="master-widget" [class.master-widget-wide]="widget.colunas===2">
-              <header class="master-widget-title">
-                <span class="master-widget-icon master-grid-icon" aria-hidden="true">⊞</span>
-                <div><h2>Ordens de serviço</h2><p>Indicadores de OS · {{ periodoSelecionadoLabel }}</p></div>
-                <div class="master-widget-tools">
-                  <button type="button" aria-label="Informações das Ordens de Serviço" (click)="activeInfo = activeInfo === 'os' ? '' : 'os'">ⓘ</button>
-                  <button type="button" aria-label="Atualizar Ordens de Serviço" (click)="carregarDados()">⟳</button>
-                  <button type="button" aria-label="Ocultar componente Ordens de Serviço" (click)="activeWidgetMenu=widget.id">⋮</button>
-                </div>
-              </header>
-              @if (activeInfo === 'os') {
-                <p class="master-widget-info" role="status">O ticket médio é o valor global retornado pela API. Ticket médio mensal separado ainda não está disponível no contrato.</p>
-              }
-              <div class="master-os-metrics">
-                <div class="master-mini-metric blue"><span>Ticket médio total</span><strong>{{ formatCurrency(data?.ticketMedio) }}</strong></div>
-                <div class="master-mini-metric green"><span>Ticket médio do mês</span><strong title="Indicador mensal específico ainda não fornecido pela API">—</strong></div>
-                <div class="master-mini-metric orange"><span>Veículos em atraso</span><strong>{{ data?.veiculosEmAtraso ?? 0 }}</strong></div>
-              </div>
-              <footer class="master-widget-foot">Atualizado {{ lastUpdatedAt ? (lastUpdatedAt | date:'HH:mm') : '—' }}</footer>
-              @if(activeWidgetMenu===widget.id){
-                <div class="master-widget-menu" role="group" aria-label="Organizar componente">
-                  <button type="button" [disabled]="$index===0 || layoutSaving" (click)="moverComponente(widget.id,-1)">Mover antes</button>
-                  <button type="button" [disabled]="$index===widgets.length-1 || layoutSaving" (click)="moverComponente(widget.id,1)">Mover depois</button>
-                  <button type="button" (click)="editarComponente(widget.id)">Configurar</button>
-                  <button type="button" [disabled]="layoutSaving" (click)="removerComponente(widget.id)">Remover</button>
-                  <button type="button" (click)="activeWidgetMenu=''">Fechar opções</button>
-                </div>
-              }
-            </article>
-            } @else {
-              <nt-dashboard-dynamic-widget [widget]="widget" [data]="data"
-                [rows]="widgetRows(widget.id)" [chartOptions]="chartOptions"
+            <nt-dashboard-dynamic-widget [widget]="widget" [data]="data"
+                [rows]="widgetRows(widget.id,widget)" [chartOptions]="chartOptionsFor(widget)"
                 [index]="$index" [total]="widgets.length"
                 [updatedAt]="lastUpdatedAt" [saving]="layoutSaving"
-                [class.master-widget-wide]="widget.colunas===2"
+                class="master-widget" [style.grid-column]="'span '+widgetGridSpan(widget)"
                 (remove)="removerComponente($event)"
                 (edit)="editarComponente($event)"
                 (move)="moverComponente($event.id,$event.step)"
                 (reload)="carregarDados()"/>
-            }
           }
           @if(!widgets.length){
             <div class="master-no-components" role="status">Nenhum componente selecionado. Use “Adicionar componente” para montar sua visão geral.</div>
@@ -236,10 +172,3 @@
     }
   </div>
 </main>
-@if(layoutError){<p class="master-layout-alert" role="alert">{{layoutError}}</p>}
-@if(layoutNotice){<p class="master-layout-notice" role="status">{{layoutNotice}}</p>}
-@if(showAddComponent){
-  <nt-dashboard-component-picker [componentes]="widgets" [saving]="layoutSaving"
-    [error]="layoutError" (closePicker)="showAddComponent=false"
-    (saveLayout)="salvarLayoutPessoal($event)"/>
-}

@@ -3,6 +3,8 @@ import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
+import { HotToastService } from '@ngxpert/hot-toast';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 import { Subscription, Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { CargoRequest, CargoResponse, CargoService } from './cargo.service';
 
@@ -12,12 +14,12 @@ import { CargoRequest, CargoResponse, CargoService } from './cargo.service';
   imports: [CommonModule, FormsModule, RouterModule, A11yModule],
   template: `
     <main class="min-h-screen space-y-4 bg-[#f7f8fa] px-4 py-5 sm:px-6 lg:px-8">
-      <nav aria-label="Caminho de navegação" class="text-[11px] text-[#8c98a8]">NERITECH AUTO <span class="mx-2">›</span> Gestão de pessoas <span class="mx-2">›</span> Cargos</nav>
-      <nav aria-label="Gestão de pessoas" class="flex flex-wrap gap-1 rounded-lg border border-[#e1e5eb] bg-white px-2 py-1 shadow-sm">
-        <a routerLink="/configuracoes/colaboradores" class="rounded-md px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-100">♙ &nbsp;Funcionários</a>
-        <span aria-current="page" class="rounded-md bg-[#d9e7ff] px-3 py-2 text-[13px] font-medium text-[#18328A]">▣ &nbsp;Cargos</span>
-        <a routerLink="/configuracoes/epis" class="rounded-md px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-100">♢ &nbsp;EPIs</a>
-        <a routerLink="/financeiro/comissoes" class="rounded-md px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-100">♧ &nbsp;Comissões</a>
+      <nav aria-label="Caminho de navegação" class="text-[11px] text-[#98a3b2]">Sistema Ultracar <span class="mx-2">›</span> Gestão de pessoas <span class="mx-2">›</span> Cargos</nav>
+      <nav aria-label="Gestão de pessoas" class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+        <a routerLink="/configuracoes/colaboradores" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m2-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v3"/></svg>Funcionários</a>
+        <span aria-current="page" class="inline-flex items-center gap-2 rounded-lg bg-blue-100 px-3 py-2 text-sm font-medium text-blue-900"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Cargos</span>
+        <a routerLink="/configuracoes/epis" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 2 8 4v5c0 6-4.5 9-8 11-3.5-2-8-5-8-11V6z"/></svg>EPI’s</a>
+        <a routerLink="/financeiro/comissoes" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="3"/><path d="M7 21v-5a5 5 0 0 1 10 0v5m2-11h3m-1.5-1.5v3"/></svg>Comissões</a>
       </nav>
       <header class="flex items-center justify-between gap-3">
         <h1 class="text-[28px] font-semibold tracking-tight text-[#101828]">Cargos <span aria-label="Ajuda" title="Cargos da empresa autenticada" class="align-middle text-[15px] text-[#18328A]">⬡</span></h1>
@@ -39,14 +41,16 @@ import { CargoRequest, CargoResponse, CargoService } from './cargo.service';
               <th scope="col" class="w-[38%] px-4 py-4 font-medium">Descrição</th>
               <th scope="col" class="w-[30%] px-4 py-4 font-medium">Código</th>
               <th scope="col" class="px-4 py-4 font-medium">Tipo</th>
+              <th scope="col" class="w-[100px] px-4 py-4 text-right font-medium">Ações</th>
             </tr></thead>
             <tbody class="divide-y divide-[#e1e5eb]">
               <tr *ngFor="let cargo of cargos" class="hover:bg-[#f7f9fb]">
                 <td class="px-4 py-4"><button type="button" (click)="abrirEdicao(cargo)" class="text-[#18328A] hover:underline">{{ cargo.nome }}</button></td>
                 <td class="px-4 py-4">{{ cargo.codigoCbo || '—' }}</td>
                 <td class="px-4 py-4">{{ cargo.tipo || '—' }}</td>
+                <td class="px-4 py-2 text-right"><button type="button" (click)="excluir(cargo)" [disabled]="excluindoId===cargo.id" [attr.aria-label]="'Excluir cargo ' + cargo.nome" [attr.title]="excluindoId===cargo.id ? 'Excluindo cargo' : 'Excluir cargo'" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-red-600 hover:bg-red-50 disabled:opacity-50"><svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></td>
               </tr>
-              <tr *ngIf="cargos.length===0"><td colspan="3" class="h-[122px] text-center text-[#8c98a8]">▧ &nbsp;Não há dados</td></tr>
+              <tr *ngIf="cargos.length===0"><td colspan="4" class="h-[122px] text-center text-[#8c98a8]">▧ &nbsp;Não há dados</td></tr>
             </tbody>
           </table>
         </div>
@@ -68,11 +72,11 @@ import { CargoRequest, CargoResponse, CargoService } from './cargo.service';
             <div class="mx-4 rounded-lg border border-[#d6dee9] p-4">
               <h3 class="mb-4 text-[14px] font-semibold text-[#8591a1]">Dados gerais</h3>
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-[2fr_1fr]">
-                <label class="flex flex-col gap-2 text-[13px] font-medium">Descrição do cargo <span class="text-red-500">*</span>
+                <label class="flex flex-col gap-2 text-[13px] font-medium"><span>Descrição do cargo <span class="text-red-500">*</span></span>
                   <input name="nome" [(ngModel)]="form.nome" required minlength="2" maxlength="100" placeholder="Informe uma descrição do cargo"
                     class="h-11 w-full rounded-lg border border-[#cbd4df] px-3 font-normal focus:border-[#18328A]"/>
                 </label>
-                <label class="flex flex-col gap-2 text-[13px] font-medium">Código CBO <span class="text-red-500">*</span>
+                <label class="flex flex-col gap-2 text-[13px] font-medium"><span>Código CBO <span class="text-red-500">*</span></span>
                   <input name="codigoCbo" [(ngModel)]="form.codigoCbo" required maxlength="10" placeholder="Informe um código CBO"
                     class="h-11 w-full rounded-lg border border-[#cbd4df] px-3 font-normal focus:border-[#18328A]"/>
                 </label>
@@ -91,6 +95,8 @@ import { CargoRequest, CargoResponse, CargoService } from './cargo.service';
 })
 export class CargosComponent implements OnInit, OnDestroy {
   private readonly api=inject(CargoService);
+  private readonly toast=inject(HotToastService);
+  private readonly confirmation=inject(ConfirmationService);
   private readonly busca$=new Subject<string>();
   private readonly assinatura=this.busca$.pipe(debounceTime(260), distinctUntilChanged()).subscribe(()=>{this.pagina=0;this.carregar();});
   cargos: CargoResponse[]=[];
@@ -99,6 +105,7 @@ export class CargosComponent implements OnInit, OnDestroy {
   paginas=1;
   carregando=false;
   salvando=false;
+  excluindoId:number|null=null;
   erro='';
   aviso='';
   modal=false;
@@ -128,8 +135,25 @@ export class CargosComponent implements OnInit, OnDestroy {
     this.salvando=true;this.erroFormulario='';
     const payload={...this.form,nome,codigoCbo:codigo};
     (this.idAtual?this.api.atualizar(this.idAtual,payload):this.api.criar(payload)).subscribe({
-      next:()=>{this.salvando=false;this.modal=false;this.aviso='Cargo salvo com sucesso.';this.carregar();},
-      error:e=>{this.salvando=false;this.erroFormulario=e.status===403?'Sem permissão.':e.status===409?'Cargo duplicado ou alterado por outro usuário.':'Não foi possível salvar.';}
+      next:()=>{this.salvando=false;this.modal=false;this.aviso='';this.toast.success('Cargo salvo com sucesso.');this.carregar();},
+      error:e=>{this.salvando=false;this.erroFormulario=e.status===403?'Sem permissão.':e.status===409?'Cargo duplicado ou alterado por outro usuário.':'Não foi possível salvar.';this.toast.error(this.erroFormulario);}
+    });
+  }
+  excluir(cargo:CargoResponse):void{
+    this.confirmation.confirm({
+      title:'Excluir cargo',
+      message:`Deseja excluir o cargo “${cargo.nome}”? O cargo será inativado e os registros vinculados serão preservados.`,
+      confirmText:'Excluir cargo',
+      cancelText:'Cancelar',
+      type:'danger',
+      icon:'delete'
+    }).subscribe(confirmado=>{
+      if(!confirmado||this.excluindoId!==null)return;
+      this.excluindoId=cargo.id;
+      this.api.excluir(cargo.id).subscribe({
+        next:()=>{this.excluindoId=null;this.toast.success('Cargo excluído com sucesso.');this.carregar();},
+        error:e=>{this.excluindoId=null;this.toast.error(e.status===403?'Você não tem permissão para excluir este cargo.':e.status===409?'Não foi possível excluir o cargo porque existem vínculos que precisam ser resolvidos.':'Não foi possível excluir o cargo. Tente novamente.');}
+      });
     });
   }
 }

@@ -16,7 +16,8 @@ import static org.mockito.Mockito.*;
 class QuestionarioServiceTenantTest {
     private final QuestionarioRepository repo = mock(QuestionarioRepository.class);
     private final QuestionarioService service = new QuestionarioService(
-            repo, mock(ItQuestionarioRepository.class), mock(QuestionarioMapper.class), mock(com.neritech.saas.comunicacao.repository.PesquisaRespostaRepository.class));
+            repo, mock(ItQuestionarioRepository.class), mock(QuestionarioMapper.class), mock(com.neritech.saas.comunicacao.repository.PesquisaRespostaRepository.class),
+            mock(com.neritech.saas.comunicacao.repository.ItQuestionarioOpcaoRepository.class));
 
     @AfterEach void clearContext() { TenantContext.clear(); }
 

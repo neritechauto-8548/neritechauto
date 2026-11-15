@@ -9,10 +9,9 @@
     <button pButton label="Imprimir" icon="pi pi-print" class="btn-secondary px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="onAction('imprimir')" [disabled]="isGeneratingPdf"></button>
     <button pButton label="Enviar" icon="pi pi-send" class="btn-success px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="abrirEnviarDialog()"></button>
     <div class="w-[1px] h-6 bg-slate-200 mx-2 hidden sm:block"></div>
-    <button *ngIf="!isOrcamento && !isPagamentoPago()" pButton label="Gerar Financeiro" icon="pi pi-money-bill" class="btn-stripe-blue px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="onAction('pagamento')" [disabled]="!isOSFinalizada()" [pTooltip]="!isOSFinalizada() ? 'Finalize a OS primeiro para liberar o financeiro' : ''"></button>
+    <button *ngIf="!isOrcamento" pButton label="Check-out" icon="pi pi-sign-out" class="btn-stripe-blue px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="abrirCheckOut()" [disabled]="!isOSFinalizada()" [pTooltip]="!isOSFinalizada() ? 'Finalize a OS primeiro para liberar o check-out' : ''"></button>
     <button *ngIf="!isOrcamento && isPagamentoPago()" pButton label="Comprovante" icon="pi pi-check-circle" class="btn-success px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="mostrarRecibo()"></button>
     <button pButton label="Fotos" icon="pi pi-camera" class="btn-stripe-orange px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="onAction('fotos')"></button>
-    <button *ngIf="!isOrcamento" pButton label="NF-e" icon="pi pi-file" class="btn-stripe-purple px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="onAction('emitir-nfe')"></button>
     <button *ngIf="isOrcamento" pButton label="Aprovar/Converter" icon="pi pi-exchange" class="btn-stripe-blue px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="onAction('converter-orcamento')"></button>
   </div>
 </div>
@@ -391,6 +390,27 @@
     </div>
   </ng-template>
 </p-dialog>
+
+<ng-template #checkOutDialog>
+  <section class="checkout-choice" role="dialog" aria-modal="true" aria-labelledby="checkout-title" aria-describedby="checkout-description" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="checkout-choice__header">
+      <div class="checkout-choice__eyebrow"><i class="pi pi-sign-out" aria-hidden="true"></i><span>Check-out</span></div>
+      <button class="checkout-choice__close" type="button" aria-label="Fechar" cdkFocusInitial (click)="fecharCheckOut()">×</button>
+      <h1 id="checkout-title">Saída do veículo</h1>
+      <p id="checkout-description">Escolha a ação para finalizar a saída do veículo.</p>
+    </header>
+    <div class="checkout-choice__options">
+      <button class="checkout-choice__option" type="button" (click)="selecionarCheckOut('financeiro')">
+        <span class="checkout-choice__icon"><i class="pi pi-arrow-up-right" aria-hidden="true"></i></span>
+        <span class="checkout-choice__copy"><strong>Gerar financeiro</strong><small>Lance o recebimento no contas a receber e conclua o ciclo da ordem.</small></span>
+      </button>
+      <button class="checkout-choice__option" type="button" (click)="selecionarCheckOut('nota-fiscal')">
+        <span class="checkout-choice__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
+        <span class="checkout-choice__copy"><strong>Gerar nota fiscal</strong><small>Emita a nota fiscal de serviço ou venda vinculada à ordem de saída.</small></span>
+      </button>
+    </div>
+  </section>
+</ng-template>
 
 <p-dialog header="Adicionar Foto" [(visible)]="showFotoDialog" [modal]="true" [closable]="true" [dismissableMask]="true" [style]="{ width: '500px' }">
   <div class="flex flex-col gap-5 pt-2">

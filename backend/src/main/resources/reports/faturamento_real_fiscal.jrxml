@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="faturamento_real_fiscal" pageWidth="595" pageHeight="842" columnWidth="551" leftMargin="22" rightMargin="22" topMargin="20" bottomMargin="24" whenNoDataType="AllSectionsNoDetail" uuid="8b00e63d-57ee-440f-a71b-8a47c370f820">
+  <parameter name="NOME_EMPRESA" class="java.lang.String"/>
+  <parameter name="TITULO" class="java.lang.String"/>
+  <parameter name="PERIODO" class="java.lang.String"/>
+  <parameter name="EMISSAO" class="java.lang.String"/>
+  <parameter name="HORA" class="java.lang.String"/>
+  <parameter name="MES" class="java.lang.String"/>
+  <field name="real" class="java.math.BigDecimal"/>
+  <field name="fiscal" class="java.math.BigDecimal"/>
+  <title><band height="75">
+    <rectangle><reportElement x="0" y="0" width="551" height="49" mode="Opaque" backcolor="#FFFFFF"/><graphicElement><pen lineWidth="0.8" lineColor="#B9B9B9"/></graphicElement></rectangle>
+    <textField><reportElement x="7" y="4" width="360" height="22"/><textElement><font fontName="SansSerif" size="15" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{NOME_EMPRESA}]]></textFieldExpression></textField>
+    <textField><reportElement x="7" y="27" width="360" height="18"/><textElement><font size="12"/></textElement><textFieldExpression><![CDATA[$P{TITULO}]]></textFieldExpression></textField>
+    <textField><reportElement x="385" y="5" width="158" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Emissão: " + $P{EMISSAO}]]></textFieldExpression></textField>
+    <textField><reportElement x="385" y="23" width="158" height="15"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Hora: " + $P{HORA}]]></textFieldExpression></textField>
+    <textField><reportElement x="0" y="54" width="551" height="15"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA["Período: " + $P{PERIODO}]]></textFieldExpression></textField>
+    <line><reportElement x="0" y="73" width="551" height="1" forecolor="#B9B9B9"/></line>
+  </band></title>
+  <columnHeader><band height="28">
+    <rectangle><reportElement x="0" y="0" width="551" height="27" mode="Opaque" backcolor="#E5EEF5"/><graphicElement><pen lineWidth="0.5" lineColor="#7D8A91"/></graphicElement></rectangle>
+    <staticText><reportElement x="4" y="6" width="112" height="15"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[]]></text></staticText>
+    <textField><reportElement x="118" y="6" width="205" height="15"/><textElement textAlignment="Center"><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{MES}]]></textFieldExpression></textField>
+    <staticText><reportElement x="326" y="6" width="220" height="15"/><textElement textAlignment="Center"><font size="8" isBold="true"/></textElement><text><![CDATA[Total]]></text></staticText>
+  </band></columnHeader>
+  <detail><band height="44">
+    <rectangle><reportElement x="0" y="0" width="551" height="42" mode="Opaque" backcolor="#FFFFFF"/><graphicElement><pen lineWidth="0.5" lineColor="#A9B6C0"/></graphicElement></rectangle>
+    <rectangle><reportElement x="0" y="0" width="112" height="21" mode="Opaque" backcolor="#C8D4DE"/><graphicElement><pen lineWidth="0.5" lineColor="#A9B6C0"/></graphicElement></rectangle>
+    <rectangle><reportElement x="0" y="21" width="112" height="21" mode="Opaque" backcolor="#C8D4DE"/><graphicElement><pen lineWidth="0.5" lineColor="#A9B6C0"/></graphicElement></rectangle>
+    <rectangle><reportElement x="112" y="0" width="220" height="21" mode="Opaque" backcolor="#FFFFFF"/><graphicElement><pen lineWidth="0.5" lineColor="#A9B6C0"/></graphicElement></rectangle>
+    <rectangle><reportElement x="112" y="21" width="220" height="21" mode="Opaque" backcolor="#FFFFFF"/><graphicElement><pen lineWidth="0.5" lineColor="#A9B6C0"/></graphicElement></rectangle>
+    <rectangle><reportElement x="332" y="0" width="219" height="21" mode="Opaque" backcolor="#E5EEF5"/><graphicElement><pen lineWidth="0.5" lineColor="#A9B6C0"/></graphicElement></rectangle>
+    <rectangle><reportElement x="332" y="21" width="219" height="21" mode="Opaque" backcolor="#E5EEF5"/><graphicElement><pen lineWidth="0.5" lineColor="#A9B6C0"/></graphicElement></rectangle>
+    <staticText><reportElement x="4" y="3" width="104" height="15"/><textElement><font size="8"/></textElement><text><![CDATA[Fat. Fiscal]]></text></staticText>
+    <staticText><reportElement x="4" y="24" width="104" height="15"/><textElement><font size="8"/></textElement><text><![CDATA[Fat. Real]]></text></staticText>
+    <textField pattern="¤ #,##0.00"><reportElement x="118" y="3" width="205" height="15"/><textElement textAlignment="Center"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{fiscal}]]></textFieldExpression></textField>
+    <textField pattern="¤ #,##0.00"><reportElement x="118" y="24" width="205" height="15"/><textElement textAlignment="Center"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{real}]]></textFieldExpression></textField>
+    <textField pattern="¤ #,##0.00"><reportElement x="326" y="3" width="220" height="15"/><textElement textAlignment="Center"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{fiscal}]]></textFieldExpression></textField>
+    <textField pattern="¤ #,##0.00"><reportElement x="326" y="24" width="220" height="15"/><textElement textAlignment="Center"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{real}]]></textFieldExpression></textField>
+  </band></detail>
+  <pageFooter><band height="15"><textField><reportElement x="470" y="0" width="80" height="12"/><textElement textAlignment="Right"><font size="7"/></textElement><textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER} + " de " + $V{PAGE_NUMBER}]]></textFieldExpression></textField></band></pageFooter>
+  <summary><band height="42">
+    <staticText><reportElement x="0" y="8" width="551" height="18"/><textElement><font size="8"/></textElement><text><![CDATA[* Filtrando por: data de fechamento das OS fechadas, data de autorização das vendas autorizadas, data de emissão de notas fiscais autorizadas]]></text></staticText>
+  </band></summary>
+</jasperReport>

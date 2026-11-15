@@ -129,7 +129,7 @@ export class HistoricoVeiculos implements OnInit {
       ? (value as {id?: unknown}).id : value;
     const id = typeof candidate === 'number' || typeof candidate === 'string'
       ? String(candidate).trim() : '';
-    return /^\\d+$/.test(id) && Number(id)>0 ? this.columnsKey+id : null;
+    return /^\d+$/.test(id) && Number(id)>0 ? this.columnsKey+id : null;
   }
   restoreColumns():void {
     try {

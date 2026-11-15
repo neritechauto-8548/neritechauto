@@ -6,9 +6,11 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/v1/ordens-servico")
+@PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','OS_EDITAR')")
 public class NotaFiscalController {
 
     private final NotaFiscalService service;

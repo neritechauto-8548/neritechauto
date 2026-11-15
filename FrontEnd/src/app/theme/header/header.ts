@@ -15,6 +15,7 @@ import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { Empresa } from '../../routes/configuracoes/empresa/models/empresa.models';
 import { EmpresaService } from '../../routes/configuracoes/empresa/services/empresa.service';
 import { UsuarioResponse } from '../../routes/configuracoes/permissoes/usuario.models';
+import { ACESSO_USUARIOS } from '../../routes/configuracoes/usuarios/acesso-usuarios';
 import { UsuarioService } from '../../routes/configuracoes/usuario.service';
 import { StartupService } from '../../core/bootstrap/startup.service';
 import { Branding } from '../widgets/branding';
@@ -95,7 +96,7 @@ export class Header {
   verificacaoEmpresa = '';
 
   usuarios: UsuarioResponse[] = [];
-  gruposUsuario: Array<{ nome?: string; name?: string; descricao?: string }> = [];
+  gruposUsuario: Array<{ id?: number; nome?: string; name?: string; descricao?: string; sistema?: boolean }> = [];
   abaUsuarios: 'usuarios' | 'grupos' = 'usuarios';
   buscaUsuario = '';
   usuariosCarregando = false;
@@ -107,15 +108,15 @@ export class Header {
     { nome: 'Aplicativos / Sistema de Gestão / Visão geral', rota: '/home', grupo: 'Aplicativos' },
     { nome: 'Empresas / Cadastro e gestão de empresas', rota: '/configuracoes/empresa', grupo: 'Empresas' },
     { nome: 'Usuários / Gerenciamento de usuários', rota: '/configuracoes/usuarios', grupo: 'Usuários' },
-    { nome: 'Integrações / Configurações de integrações', rota: '/configuracoes/preferencias', grupo: 'Integrações' },
-    { nome: 'Informativos / Central de informações e ajuda', rota: environment.supportUrl, grupo: 'Informativos' },
+    { nome: 'Integrações / Configurações de integrações', rota: '/configuracoes/integracoes', grupo: 'Integrações' },
+    { nome: 'Informativos / Comunicados internos', rota: '/configuracoes/informativos', grupo: 'Informativos' },
     { nome: 'Master / Assinatura e plano', rota: '/configuracoes/assinatura', grupo: 'Master' },
   ];
 
   readonly itensCrm: ItemAplicativo[] = [
     { nome: 'Visão geral', rota: '', grupo: 'CRM', icone: 'dashboard', desabilitado: true, aviso: 'Em breve' },
     { nome: 'Oportunidades', rota: '/cliente/crm', grupo: 'CRM', icone: 'oportunidades', desabilitado: false },
-    { nome: 'Campanhas', rota: '', grupo: 'CRM', icone: 'campanhas', desabilitado: true },
+    { nome: 'Campanhas', rota: '/cliente/crm/campanhas', grupo: 'CRM', icone: 'campanhas', desabilitado: false },
     { nome: 'Pesquisas', rota: '/cliente/crm/pesquisa', grupo: 'CRM', icone: 'pesquisas', desabilitado: false },
     { nome: 'E-mails', rota: '/cliente/crm/comunicacao', grupo: 'CRM', icone: 'email', desabilitado: false },
     { nome: 'Templates de e-mail', rota: '', grupo: 'CRM', icone: 'modelos', desabilitado: true },
@@ -149,7 +150,16 @@ export class Header {
   }
 
   get acessoEmpresas(): boolean { return this.temPermissao('GERAL_CONFIG_SISTEMA', 'ADM_EMPRESA', 'ADMIN') || this.preVisualizacao; }
-  get acessoUsuarios(): boolean { return this.temPermissao('GERAL_CONFIG_SISTEMA', 'ADMIN') || this.preVisualizacao; }
+  get acessoUsuarios(): boolean {
+    return this.podeConsultarUsuarios || this.podeConsultarGrupos || this.podeCadastrarUsuario || this.podeCadastrarGrupo;
+  }
+  get podeConsultarUsuarios(): boolean { return this.temPermissao(ACESSO_USUARIOS.visualizar); }
+  get podeConsultarGrupos(): boolean { return this.temPermissao(ACESSO_USUARIOS.visualizarGrupos); }
+  get podeEditarUsuario(): boolean { return this.temPermissao(ACESSO_USUARIOS.editar); }
+  get podeCadastrarGrupo(): boolean { return this.temPermissao(ACESSO_USUARIOS.adicionarGrupos); }
+  get podeCadastrarUsuario(): boolean {
+    return this.preVisualizacao || !!this.usuarioAtual?.permissions?.includes(ACESSO_USUARIOS.adicionar);
+  }
   get empresasFiltradas(): Empresa[] {
     const termo = this.buscaEmpresa.trim().toLocaleLowerCase('pt-BR');
     if (!termo) return this.empresas;
@@ -199,7 +209,12 @@ export class Header {
     const abrir = !this.menuUsuariosAberto;
     this.fecharMenus();
     this.menuUsuariosAberto = abrir;
-    if (abrir) this.carregarUsuarios();
+    if (abrir && this.podeConsultarUsuarios) {
+      this.abaUsuarios = 'usuarios';
+      this.carregarUsuarios();
+    } else if (abrir && this.podeConsultarGrupos) {
+      this.selecionarAbaUsuarios('grupos');
+    }
   }
   alternarMenuPlano(): void {
     const abrir = !this.menuPlanoAberto;
@@ -226,7 +241,8 @@ export class Header {
     const permissoesUsuario = Array.isArray(usuario?.permissions) ? usuario.permissions : [];
     const funcoes = [...(usuario?.funcoes ?? []), ...(usuario?.roles ?? [])]
       .map((funcao: any) => typeof funcao === 'string' ? funcao : (funcao?.nome ?? funcao?.name ?? ''));
-    return funcoes.some((funcao: string) => ['ADMIN', 'ADMINISTRADOR', 'SUPER_ADMIN', 'ROLE_ADMIN'].includes(funcao.toUpperCase())) ||
+    const administrador = usuario?.administrador ?? funcoes.some((funcao: string) => ['ADMIN', 'ADMINISTRADOR', 'SUPER_ADMIN', 'ROLE_ADMIN'].includes(funcao.toUpperCase()));
+    return administrador ||
       permissoes.some(permissao => permissoesUsuario.includes(permissao));
   }
 
@@ -307,7 +323,7 @@ export class Header {
       this.usuariosErro = 'Entre com sua conta para consultar os usuários da empresa.';
       return;
     }
-    if (!this.acessoUsuarios) {
+    if (!this.podeConsultarUsuarios) {
       this.usuarios = [];
       this.usuariosErro = 'Seu perfil não tem acesso ao gerenciamento de usuários.';
       return;
@@ -325,7 +341,7 @@ export class Header {
 
   selecionarAbaUsuarios(aba: 'usuarios' | 'grupos'): void {
     this.abaUsuarios = aba;
-    if (aba !== 'grupos' || this.gruposUsuario.length || this.gruposCarregando || this.gruposErro) return;
+    if (aba !== 'grupos' || !this.podeConsultarGrupos || this.gruposUsuario.length || this.gruposCarregando || this.gruposErro) return;
     if (this.preVisualizacao) {
       this.gruposErro = 'Entre com sua conta para consultar os grupos de acesso.';
       return;
@@ -342,8 +358,27 @@ export class Header {
   }
 
   irParaCadastroEmpresa(): void { this.fecharMenus(); this.roteador.navigateByUrl('/configuracoes/empresa'); }
-  irParaUsuarios(): void { this.fecharMenus(); this.roteador.navigateByUrl('/configuracoes/usuarios'); }
-  irParaNovoUsuario(): void { this.fecharMenus(); this.roteador.navigateByUrl('/configuracoes/usuarios/novo'); }
+  irParaUsuarios(): void {
+    const rota = this.abaUsuarios === 'grupos' ? '/configuracoes/permissoes' : '/configuracoes/usuarios';
+    this.fecharMenus();
+    this.roteador.navigateByUrl(rota);
+  }
+  irParaUsuario(usuarioId: number): void {
+    this.fecharMenus();
+    this.roteador.navigateByUrl(`/configuracoes/usuarios/editar/${usuarioId}`);
+  }
+  irParaGrupo(grupo: { id?: number }): void {
+    this.fecharMenus();
+    this.roteador.navigateByUrl(grupo.id ? `/configuracoes/permissoes/editar/${grupo.id}` : '/configuracoes/permissoes');
+  }
+  irParaNovoUsuario(): void {
+    this.fecharMenus();
+    this.roteador.navigateByUrl('/configuracoes/usuarios/novo');
+  }
+  irParaNovoGrupoUsuario(): void {
+    this.fecharMenus();
+    this.roteador.navigateByUrl('/configuracoes/permissoes/cadastro');
+  }
   abrirAjuda(): void { window.open(this.suporteUrl, '_blank', 'noopener,noreferrer'); }
 
   alternarBusca(): void {

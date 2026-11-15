@@ -79,8 +79,12 @@ export class FornecedorService {
   }
 
   update(id: number | string, dto: Omit<FornecedorRequest, 'empresaId'>): Observable<FornecedorResponse> {
+    const corpo = { ...dto } as Record<string, unknown>;
+    // O ID vem pela rota e a versão pelo If-Match; nenhum dos dois pertence ao DTO JSON.
+    delete corpo['id'];
+    delete corpo['versao'];
     return this.safe(tenant => this.http.put<FornecedorResponse>(`${this.base}/${id}`,
-      { ...dto, empresaId: tenant }, {
+      { ...corpo, empresaId: tenant }, {
         headers: dto.versao != null
           ? this.headers(tenant).set('If-Match', String(dto.versao)) : this.headers(tenant)
       }));
@@ -130,7 +134,7 @@ export class FornecedorService {
       `${this.referencia}/importar`, linhas, { headers: this.headers(t) }));
   }
 
-  /** Rota legada DELETE inativa sem remover pedidos, cotações e documentos. */
+  /** Exclui o fornecedor quando não há registros de negócio vinculados. */
   delete(id: number | string): Observable<void> {
     return this.safe(tenant => this.http.delete<void>(`${this.base}/${id}`, {
       headers: this.headers(tenant)

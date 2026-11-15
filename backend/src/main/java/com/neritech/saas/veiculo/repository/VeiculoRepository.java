@@ -19,6 +19,9 @@ public interface VeiculoRepository extends JpaRepository<Veiculo, Long>, JpaSpec
     List<Veiculo> findByClienteId(Long clienteId);
     List<Veiculo> findByClienteIdAndEmpresaId(Long clienteId, Long empresaId);
 
+    @org.springframework.data.jpa.repository.Query("select case when count(v) > 0 then true else false end from Veiculo v where v.cliente.id = :clienteId and v.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
+    boolean existePorClienteNoEscopo(@org.springframework.data.repository.query.Param("clienteId") Long clienteId);
+
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
     @org.springframework.data.jpa.repository.Query("delete from Veiculo v where v.cliente.id = :clienteId and v.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
     int deleteByClienteIdScoped(@org.springframework.data.repository.query.Param("clienteId") Long clienteId);

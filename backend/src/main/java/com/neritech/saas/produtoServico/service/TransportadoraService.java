@@ -146,13 +146,27 @@ public class TransportadoraService {
     }
 
     @Transactional
-    public void inativar(Long id) {
+    public void excluir(Long id) {
         Fornecedor f = localizar(id);
-        if (!Boolean.TRUE.equals(f.getTransportadoraAtiva())) return;
-        Map<String, Object> antes = campos(f);
-        f.setTransportadoraAtiva(false); // Não inativar o fornecedor comum nem afetar Compras.
-        salvar(f);
-        auditar(f, antes);
+        Long tenant = TenantAccess.require(f.getEmpresaId());
+        Long referenciasLegadas = jdbc.queryForObject("""
+            SELECT
+              (SELECT COUNT(*) FROM fin_contas_pagar WHERE empresa_id = ? AND fornecedor_id = ?) +
+              (SELECT COUNT(*) FROM fin_fluxo_caixa WHERE empresa_id = ? AND fornecedor_id = ?)
+            """, Long.class, tenant, id, tenant, id);
+        if (referenciasLegadas != null && referenciasLegadas > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Não é possível excluir: existem lançamentos financeiros vinculados à transportadora");
+        }
+
+        auditarExclusao(f, campos(f));
+        try {
+            fornecedores.delete(f);
+            fornecedores.flush();
+        } catch (DataIntegrityViolationException vinculoExistente) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Não é possível excluir: existe uma chave estrangeira preenchida para esta transportadora", vinculoExistente);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -388,6 +402,18 @@ public class TransportadoraService {
             if (Objects.equals(antes.get(field.getKey()), field.getValue())) continue;
             registrar(f, autor, "UPDATE", field.getKey(), antes.get(field.getKey()), field.getValue());
         }
+    }
+
+    private void auditarExclusao(Fornecedor f, Map<String, Object> antes) {
+        Long autor = autor(f.getEmpresaId());
+        jdbc.update("""
+            INSERT INTO logs_alteracoes
+              (empresa_id, tabela_afetada, registro_id, operacao, campos_alterados,
+               valores_antigos, valores_novos, usuario_responsavel, contexto_operacao,
+               dados_adicionais, data_alteracao)
+            VALUES (?, 'fornecedores', ?, 'DELETE', ?, ?, '{}', ?, 'ADM-010', ?, CURRENT_TIMESTAMP)
+            """, f.getEmpresaId(), f.getId(), json(new ArrayList<>(antes.keySet())), json(antes), autor,
+                json(Map.of("versao", f.getVersao() == null ? 0 : f.getVersao(), "papel", "TRANSPORTADORA")));
     }
 
     private void auditarLogistica(Fornecedor f, Long pedidoId, String acao, String rastreio) {

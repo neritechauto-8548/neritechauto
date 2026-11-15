@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.stream.Collectors;
 
 @Component
 @Primary
@@ -21,6 +22,11 @@ public class ContasReceberMapperManualImpl implements ContasReceberMapper {
 
         ContasReceber entity = new ContasReceber();
         entity.setClienteId(request.clienteId());
+        entity.setTipoFavorecido(request.tipoFavorecido() != null ? request.tipoFavorecido() : "CLIENTE");
+        entity.setNumeroDocumento(request.numeroDocumento());
+        entity.setValorAcrescimoDesconto(request.valorAcrescimoDesconto() != null ? request.valorAcrescimoDesconto() : BigDecimal.ZERO);
+        entity.setValorTarifa(request.valorTarifa() != null ? request.valorTarifa() : BigDecimal.ZERO);
+        entity.setEtiquetaId(request.etiquetaId());
         
         // Relationships are ignored here and handled in service
         
@@ -112,6 +118,22 @@ public class ContasReceberMapperManualImpl implements ContasReceberMapper {
         LocalDateTime createdAt = entity.getDataCadastro();
         LocalDateTime updatedAt = entity.getDataAtualizacao();
 
+        var recebimentos = entity.getRecebimentos() == null ? null : entity.getRecebimentos().stream().map(r -> {
+            var dto = new com.neritech.saas.financeiro.dto.RecebimentoTituloDTO();
+            dto.setId(r.getId()); dto.setDataRecebimento(r.getDataRecebimento()); dto.setValorRecebido(r.getValorRecebido());
+            dto.setValorJuros(r.getValorJuros()); dto.setValorMulta(r.getValorMulta()); dto.setValorDesconto(r.getValorDesconto());
+            dto.setFormaPagamentoId(r.getFormaPagamento() == null ? null : r.getFormaPagamento().getId());
+            dto.setFormaPagamentoNome(r.getFormaPagamento() == null ? null : r.getFormaPagamento().getNome());
+            dto.setContaBancariaId(r.getContaBancaria() == null ? null : r.getContaBancaria().getId());
+            dto.setContaBancariaNome(r.getContaBancaria() == null ? null : r.getContaBancaria().getBancoNome());
+            dto.setObservacoes(r.getObservacoes()); return dto;
+        }).collect(Collectors.toList());
+        var anexos = entity.getAnexos() == null ? null : entity.getAnexos().stream().map(a -> {
+            var dto = new com.neritech.saas.financeiro.dto.AnexoTituloDTO();
+            dto.setId(a.getId()); dto.setNomeArquivo(a.getNomeArquivo()); dto.setTipoArquivo(a.getTipoArquivo());
+            dto.setTamanhoBytes(a.getTamanhoBytes()); dto.setDataCadastro(a.getDataCadastro()); return dto;
+        }).collect(Collectors.toList());
+
         return new ContasReceberResponse(
                 id,
                 empresaId,
@@ -140,11 +162,22 @@ public class ContasReceberMapperManualImpl implements ContasReceberMapper {
                 planoContasNome,
                 numeroTitulo,
                 observacoes,
-                null, // recebimentos
-                null, // anexos
+                recebimentos,
+                anexos,
                 null, // historico
                 createdAt,
-                updatedAt
+                updatedAt,
+                entity.getTipoFavorecido(),
+                entity.getSeguradora() != null ? entity.getSeguradora().getId() : null,
+                entity.getSeguradora() != null ? entity.getSeguradora().getNomeFantasia() : null,
+                entity.getNumeroDocumento(),
+                entity.getValorAcrescimoDesconto(),
+                entity.getValorTarifa(),
+                entity.getGrupo() != null ? entity.getGrupo().getId() : null,
+                entity.getEtiquetaId(),
+                entity.getTipoDocumento() != null ? entity.getTipoDocumento().getId() : null,
+                entity.getTipoDocumento() != null ? entity.getTipoDocumento().getDescricao() : null,
+                entity.getCliente() == null ? null : (entity.getCliente().getNomeFantasia() == null || entity.getCliente().getNomeFantasia().isBlank() ? entity.getCliente().getNomeCompleto() : entity.getCliente().getNomeFantasia())
         );
     }
 
@@ -153,6 +186,11 @@ public class ContasReceberMapperManualImpl implements ContasReceberMapper {
         if (request == null || entity == null) return;
 
         if (request.clienteId() != null) entity.setClienteId(request.clienteId());
+        if (request.tipoFavorecido() != null) entity.setTipoFavorecido(request.tipoFavorecido());
+        if (request.numeroDocumento() != null) entity.setNumeroDocumento(request.numeroDocumento());
+        if (request.valorAcrescimoDesconto() != null) entity.setValorAcrescimoDesconto(request.valorAcrescimoDesconto());
+        if (request.valorTarifa() != null) entity.setValorTarifa(request.valorTarifa());
+        if (request.etiquetaId() != null) entity.setEtiquetaId(request.etiquetaId());
         
         // Relationships ignored
         

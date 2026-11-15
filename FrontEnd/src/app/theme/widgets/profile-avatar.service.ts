@@ -8,12 +8,14 @@ import { environment } from '@env/environment';
 @Injectable({ providedIn: 'root' })
 export class ProfileAvatarService {
   private readonly previewUrl = signal<string | null>(null);
+  private readonly funcionarioFoto = signal<string | null>(null);
   private readonly failedUrl = signal<string | null>(null);
 
   readonly uxPreview = environment.uxPreview;
 
   src(user: User | null | undefined): string {
     const candidate = this.previewUrl()
+      || this.funcionarioFoto()
       || this.avatarFromUser(user)
       || (this.uxPreview ? '/images/nt-profile-demo.webp' : '/images/nt-profile-default.svg');
     return candidate === this.failedUrl() ? '/images/nt-profile-default.svg' : candidate;
@@ -29,6 +31,13 @@ export class ProfileAvatarService {
 
   reportImageError(src: string): void {
     this.failedUrl.set(src);
+  }
+
+  setFuncionarioPhoto(url: string | null): void {
+    const previous = this.funcionarioFoto();
+    if (previous?.startsWith('blob:') && previous !== url) URL.revokeObjectURL(previous);
+    this.funcionarioFoto.set(url);
+    this.failedUrl.set(null);
   }
 
   selectLocalPreview(file: File): string | null {
@@ -53,6 +62,12 @@ export class ProfileAvatarService {
 
   private avatarFromUser(user: User | null | undefined): string | null {
     const value = user?.avatar || user?.avatarUrl;
-    return typeof value === 'string' && value.trim() ? value.trim() : null;
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const url = value.trim();
+    // Protected employee photos require JWT and X-Tenant-Id headers. The
+    // browser's <img> request cannot send them, so UserButton loads the image
+    // through FuncionarioService and supplies an authenticated blob URL.
+    if (/\/v1\/rh\/funcionarios\/\d+\/foto(?:[?#]|$)/i.test(url)) return null;
+    return url;
   }
 }

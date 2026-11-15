@@ -145,7 +145,8 @@ class PatioServiceTest {
     @Test void aberturaSemFiltrosSeparaWhereDeOrderBy() {
         service.board("", null, null, null, null, 0, 20);
 
-        verify(jdbc).query(argThat(sql -> sql.contains("coalesce(s.cancela_os,false)=false\norder by")
+        verify(jdbc).query(argThat(sql -> sql.contains("coalesce(s.cancela_os,false)=false")
+                        && sql.contains("pa.estado='CANCELADA')\norder by")
                         && !sql.contains("falseorder by")),
                 any(org.springframework.jdbc.core.RowMapper.class),
                 eq(false), eq(7L), eq(20), eq(0L));

@@ -67,5 +67,6 @@ public record OrdemServicoResponse(
         String statusCor,
         java.util.List<ItemOSServicoResponse> servicos,
         java.util.List<ItemOSProdutoResponse> produtos,
-        java.util.List<FotoOSResponse> fotos) {
+        java.util.List<FotoOSResponse> fotos,
+        com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta situacaoVenda) {
 }

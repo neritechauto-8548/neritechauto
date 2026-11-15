@@ -2,6 +2,7 @@ package com.neritech.saas.security;
 
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
+import com.neritech.saas.gestaoUsuarios.service.GrupoUsuarioService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -21,36 +22,24 @@ import java.util.stream.Collectors;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UsuarioRepository usuarioRepository;
+    private final GrupoUsuarioService grupoUsuarioService;
 
     @Override
     @Transactional(readOnly = true)
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado com email: " + email));
+    public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCaseOrLoginIgnoreCase(login, login)
+                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
 
         Set<GrantedAuthority> authorities = new HashSet<>();
 
-        // Add Roles
-        usuario.getFuncoes().forEach(funcao -> {
-            if (funcao.getAtivo()) {
-                String nomeFuncao = funcao.getNome();
-                authorities.add(new SimpleGrantedAuthority("ROLE_" + nomeFuncao));
-                
-                // Se for um perfil de administrador, também concede ROLE_ADMIN
-                if (nomeFuncao != null && (
-                    "ADMIN".equalsIgnoreCase(nomeFuncao) ||
-                    "ADMINISTRADOR".equalsIgnoreCase(nomeFuncao) ||
-                    "SUPER_ADMIN".equalsIgnoreCase(nomeFuncao)
-                )) {
-                    authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
-                }
-                
-                // Add Permissions
-                funcao.getPermissoes().forEach(permissao -> {
-                    authorities.add(new SimpleGrantedAuthority(permissao.getValor()));
-                });
+        var grupo = usuario.getGrupo();
+        if (grupo != null && Boolean.TRUE.equals(grupo.getAtivo())) {
+            if (grupo.administradorDoSistema()) {
+                authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
             }
-        });
+            grupoUsuarioService.permissoesAtivas(grupo.getId(), usuario.getEmpresaId())
+                    .forEach(permissao -> authorities.add(new SimpleGrantedAuthority(permissao)));
+        }
 
         return User.builder()
                 .username(usuario.getEmail())

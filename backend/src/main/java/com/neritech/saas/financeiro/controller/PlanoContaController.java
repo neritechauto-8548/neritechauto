@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/v1/financeiro/plano-contas")
@@ -24,41 +25,44 @@ public class PlanoContaController {
     private final UsuarioService usuarioService;
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_plano_contas_visualizar_planos_contas')")
     @Operation(summary = "Listar plano de contas")
     public ResponseEntity<Page<PlanoContaResponse>> findAll(
-            @RequestParam(required = false) Long empresaId,
             Pageable pageable) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
-        return ResponseEntity.ok(service.findAll(empresa, pageable));
+        return ResponseEntity.ok(service.findAll(usuarioService.getCurrentUser().getEmpresaId(), pageable));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_plano_contas_visualizar_planos_contas')")
     @Operation(summary = "Buscar conta por ID")
     public ResponseEntity<PlanoContaResponse> findById(
             @PathVariable Long id) {
-        return ResponseEntity.ok(service.findById(id));
+        return ResponseEntity.ok(service.findById(id, usuarioService.getCurrentUser().getEmpresaId()));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('perm_plano_contas_adicionar_planos_contas','perm_plano_contas_cadastro_planos_conta')")
     @Operation(summary = "Criar conta")
     public ResponseEntity<PlanoContaResponse> create(
             @Valid @RequestBody PlanoContaRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(usuarioService.getCurrentUser().getEmpresaId(), request));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_plano_contas_editar_planos_contas')")
     @Operation(summary = "Atualizar conta")
     public ResponseEntity<PlanoContaResponse> update(
             @PathVariable Long id,
             @Valid @RequestBody PlanoContaRequest request) {
-        return ResponseEntity.ok(service.update(id, request));
+        return ResponseEntity.ok(service.update(id, usuarioService.getCurrentUser().getEmpresaId(), request));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_plano_contas_excluir_planos_contas')")
     @Operation(summary = "Excluir conta")
     public ResponseEntity<Void> delete(
             @PathVariable Long id) {
-        service.delete(id);
+        service.delete(id, usuarioService.getCurrentUser().getEmpresaId());
         return ResponseEntity.noContent().build();
     }
 }

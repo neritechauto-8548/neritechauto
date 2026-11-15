@@ -75,5 +75,12 @@ public record ProdutoRequest(
                 @Size(max = 50) String codigoSubstituto1,
                 @Size(max = 50) String codigoSubstituto2,
                 BigDecimal descontoFornecedorPercentual,
-                ProdutoFiscalRequest dadosFiscais) {
+                ProdutoFiscalRequest dadosFiscais,
+                String tipoProduto,
+                @Size(max = 50) String codigoEmpresa,
+                @Size(max = 50) String codigoLocaliza,
+                Integer quilometragemManutencao,
+                @Size(max = 10) String unidadeAlternativa,
+                BigDecimal fatorConversao,
+                Boolean disponivelDiagnostico) {
 }

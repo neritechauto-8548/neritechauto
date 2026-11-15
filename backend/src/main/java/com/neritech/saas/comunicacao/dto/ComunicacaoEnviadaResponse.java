@@ -37,5 +37,14 @@ public record ComunicacaoEnviadaResponse(
         Long agendamentoId,
         Long faturaId,
         Long usuarioEnvio,
+        String usuarioEnvioNome,
         LocalDateTime dataCadastro) {
+
+    public ComunicacaoEnviadaResponse comNomeUsuarioEnvio(String nome) {
+        return new ComunicacaoEnviadaResponse(id, empresaId, templateId, campanhaId, tipoComunicacao,
+                destinatarioTipo, destinatarioId, destinatarioNome, destinatarioContato, assunto, conteudo,
+                anexos, agendadaPara, dataEnvio, dataEntrega, dataLeitura, dataClique, status, tentativasEnvio,
+                erroEnvio, custoEnvio, respostaDestinatario, dataResposta, avaliacaoConteudo, motivoAvaliacao,
+                automatica, ordemServicoId, agendamentoId, faturaId, usuarioEnvio, nome, dataCadastro);
+    }
 }

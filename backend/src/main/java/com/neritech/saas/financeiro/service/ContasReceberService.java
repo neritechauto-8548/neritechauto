@@ -28,6 +28,12 @@ public class ContasReceberService {
     private final ContasReceberMapper mapper;
     private final FluxoCaixaRepository fluxoCaixaRepository;
     private final FechamentoCaixaService fechamentoCaixaService;
+    private final com.neritech.saas.empresa.repository.SeguradoraRepository seguradoraRepository;
+    private final TipoDocumentoFinanceiroRepository tipoDocumentoRepository;
+    private final GrupoContasReceberRepository grupoRepository;
+    private final ObservacaoContaReceberRepository observacaoRepository;
+    private final com.neritech.saas.cliente.repository.ClienteRepository clienteRepository;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
     public Page<ContasReceberResponse> findAll(
@@ -48,6 +54,9 @@ public class ContasReceberService {
                 root.fetch("contaBancaria", jakarta.persistence.criteria.JoinType.LEFT);
                 root.fetch("centroCusto", jakarta.persistence.criteria.JoinType.LEFT);
                 root.fetch("planoContas", jakarta.persistence.criteria.JoinType.LEFT);
+                root.fetch("cliente", jakarta.persistence.criteria.JoinType.LEFT);
+                root.fetch("seguradora", jakarta.persistence.criteria.JoinType.LEFT);
+                root.fetch("tipoDocumento", jakarta.persistence.criteria.JoinType.LEFT);
             }
             return cb.equal(root.get("empresaId"), empresaId);
         };
@@ -132,6 +141,8 @@ public class ContasReceberService {
         ContasReceber entity = mapper.toEntity(request);
         entity.setEmpresaId(empresaId);
         entity.setCriadoPor(1L); // TODO: Get from security context
+        if (entity.getStatus() == null) entity.setStatus(StatusTitulo.ABERTO);
+        if (entity.getValorPendente() == null) entity.setValorPendente(entity.getValorNominal().subtract(entity.getValorPago() == null ? java.math.BigDecimal.ZERO : entity.getValorPago()));
 
         if (entity.getNumeroTitulo() == null || entity.getNumeroTitulo().isBlank()) {
             entity.setNumeroTitulo("CR-" + System.currentTimeMillis());
@@ -139,9 +150,41 @@ public class ContasReceberService {
 
         updateRelationships(entity, request, empresaId);
 
+        if (entity.getStatus() == StatusTitulo.PAGO && (entity.getRecebimentos() == null || entity.getRecebimentos().isEmpty())) {
+            RecebimentoTitulo recebimento = new RecebimentoTitulo();
+            recebimento.setEmpresaId(empresaId); recebimento.setContaReceber(entity);
+            recebimento.setDataRecebimento(request.dataRecebimento() == null ? LocalDate.now() : request.dataRecebimento());
+            recebimento.setValorRecebido(request.valorRecebido() == null ? entity.getValorNominal() : request.valorRecebido());
+            recebimento.setValorJuros(request.valorJuros() == null ? java.math.BigDecimal.ZERO : request.valorJuros());
+            recebimento.setValorMulta(request.valorMulta() == null ? java.math.BigDecimal.ZERO : request.valorMulta());
+            recebimento.setValorDesconto(request.valorDesconto() == null ? java.math.BigDecimal.ZERO : request.valorDesconto());
+            recebimento.setFormaPagamento(entity.getFormaPagamento()); recebimento.setContaBancaria(entity.getContaBancaria());
+            entity.getRecebimentos().add(recebimento); entity.setValorPendente(java.math.BigDecimal.ZERO);
+        }
+
         ContasReceber saved = repository.save(entity);
         syncFluxoCaixa(saved);
         return mapper.toResponse(saved);
+    }
+
+    @Transactional
+    public java.util.List<ContasReceberResponse> createParcelas(Long empresaId, java.util.List<ContasReceberRequest> requests) {
+        if (requests == null || requests.isEmpty() || requests.size() > 120) {
+            throw new IllegalArgumentException("Informe entre 1 e 120 parcelas.");
+        }
+        GrupoContasReceber grupo = new GrupoContasReceber();
+        grupo.setEmpresaId(empresaId);
+        grupo.setTipoGrupo("PARCELAMENTO");
+        grupo = grupoRepository.save(grupo);
+        java.util.List<ContasReceberResponse> resultados = new java.util.ArrayList<>();
+        for (ContasReceberRequest request : requests) {
+            ContasReceberResponse criada = create(empresaId, request);
+            ContasReceber entity = repository.findByIdAndEmpresaId(criada.id(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Parcela recém-criada não encontrada"));
+            entity.setGrupo(grupo);
+            resultados.add(mapper.toResponse(repository.save(entity)));
+        }
+        return resultados;
     }
 
     @Transactional
@@ -307,6 +350,98 @@ public class ContasReceberService {
     }
 
     @Transactional
+    public ContasReceberResponse registrarRecebimento(Long id, Long empresaId, ContasReceberRequest request) {
+        ContasReceber entity = repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Conta a receber não encontrada"));
+        if (entity.getStatus() == StatusTitulo.PAGO || entity.getStatus() == StatusTitulo.CANCELADO)
+            throw new IllegalStateException("A conta não está aberta para recebimento.");
+        java.math.BigDecimal recebido = request.valorRecebido();
+        if (recebido == null || recebido.signum() <= 0) throw new IllegalArgumentException("Informe um valor de recebimento válido.");
+        LocalDate data = request.dataRecebimento() == null ? LocalDate.now() : request.dataRecebimento();
+        fechamentoCaixaService.validarCaixaAberto(empresaId, data);
+        updateRelationships(entity, request, empresaId);
+        java.math.BigDecimal pendenteAtual = entity.getValorPendente() == null
+                ? entity.getValorNominal().subtract(entity.getValorPago() == null ? java.math.BigDecimal.ZERO : entity.getValorPago())
+                : entity.getValorPendente();
+        java.math.BigDecimal juros = request.valorJuros() == null ? java.math.BigDecimal.ZERO : request.valorJuros();
+        java.math.BigDecimal multa = request.valorMulta() == null ? java.math.BigDecimal.ZERO : request.valorMulta();
+        java.math.BigDecimal desconto = request.valorDesconto() == null ? java.math.BigDecimal.ZERO : request.valorDesconto();
+        java.math.BigDecimal principalPago = recebido.subtract(juros).subtract(multa).add(desconto);
+        if (principalPago.signum() <= 0 || principalPago.compareTo(pendenteAtual) > 0) throw new IllegalArgumentException("O valor recebido não pode superar o saldo pendente.");
+        RecebimentoTitulo lancamento = new RecebimentoTitulo();
+        lancamento.setEmpresaId(empresaId); lancamento.setContaReceber(entity); lancamento.setDataRecebimento(data);
+        lancamento.setValorRecebido(recebido); lancamento.setValorJuros(juros);
+        lancamento.setValorMulta(multa); lancamento.setValorDesconto(desconto);
+        lancamento.setFormaPagamento(entity.getFormaPagamento()); lancamento.setContaBancaria(entity.getContaBancaria());
+        entity.getRecebimentos().add(lancamento);
+        java.math.BigDecimal pagoTotal = (entity.getValorPago() == null ? java.math.BigDecimal.ZERO : entity.getValorPago()).add(recebido);
+        java.math.BigDecimal novoPendente = pendenteAtual.subtract(principalPago);
+        entity.setValorPago(pagoTotal);
+        entity.setValorPendente(novoPendente);
+        if (request.dataVencimentoNovaParcela() != null && novoPendente.signum() > 0) {
+            entity.setValorNominal(pagoTotal); entity.setValorPendente(java.math.BigDecimal.ZERO); entity.setStatus(StatusTitulo.PAGO);
+            ContasReceber restante = new ContasReceber();
+            restante.setEmpresaId(empresaId); restante.setTipoFavorecido(entity.getTipoFavorecido()); restante.setClienteId(entity.getClienteId());
+            restante.setSeguradora(entity.getSeguradora()); restante.setDescricao("1ª parcela - Valor restante");
+            restante.setNumeroTitulo(entity.getNumeroTitulo() + "-R"); restante.setNumeroDocumento(entity.getNumeroDocumento());
+            restante.setTipoDocumento(entity.getTipoDocumento()); restante.setDataEmissao(data); restante.setDataVencimento(request.dataVencimentoNovaParcela());
+            restante.setValorNominal(novoPendente); restante.setValorPendente(novoPendente); restante.setValorPago(java.math.BigDecimal.ZERO);
+            restante.setValorAcrescimoDesconto(entity.getValorAcrescimoDesconto()); restante.setValorTarifa(entity.getValorTarifa());
+            restante.setStatus(StatusTitulo.ABERTO); restante.setTipoTitulo(entity.getTipoTitulo()); restante.setFormaPagamento(entity.getFormaPagamento());
+            restante.setContaBancaria(entity.getContaBancaria()); restante.setCentroCusto(entity.getCentroCusto()); restante.setPlanoContas(entity.getPlanoContas());
+            restante.setGrupo(entity.getGrupo()); restante.setEtiquetaId(entity.getEtiquetaId()); restante.setObservacoes(entity.getObservacoes());
+            repository.save(restante);
+        } else {
+            entity.setStatus(novoPendente.signum() == 0 ? StatusTitulo.PAGO : StatusTitulo.ABERTO);
+        }
+        ContasReceber saved = repository.save(entity);
+        syncFluxoCaixa(saved);
+        return mapper.toResponse(saved);
+    }
+
+    @Transactional
+    public java.util.List<ContasReceberResponse> agrupar(Long empresaId, java.util.List<Long> ids) {
+        if (ids == null || ids.size() < 2) throw new IllegalArgumentException("Selecione pelo menos duas contas.");
+        java.util.List<ContasReceber> selecionadas = repository.findAllByIdsAndEmpresaId(ids, empresaId);
+        if (selecionadas.size() != ids.stream().distinct().count()) throw new EntityNotFoundException("Uma ou mais contas não foram encontradas.");
+        boolean compatíveis = selecionadas.stream().allMatch(c -> c.getStatus() != StatusTitulo.PAGO && c.getStatus() != StatusTitulo.CANCELADO
+                && java.util.Objects.equals(c.getClienteId(), selecionadas.get(0).getClienteId())
+                && java.util.Objects.equals(c.getSeguradora() == null ? null : c.getSeguradora().getId(), selecionadas.get(0).getSeguradora() == null ? null : selecionadas.get(0).getSeguradora().getId()));
+        if (!compatíveis) throw new IllegalArgumentException("As contas selecionadas devem pertencer ao mesmo cliente ou seguradora e estar abertas.");
+        GrupoContasReceber grupo = new GrupoContasReceber(); grupo.setEmpresaId(empresaId); grupo.setTipoGrupo("AGRUPAMENTO");
+        grupo = grupoRepository.save(grupo);
+        java.util.List<ContasReceberResponse> result = new java.util.ArrayList<>();
+        for (ContasReceber conta : selecionadas) { conta.setGrupo(grupo); result.add(mapper.toResponse(repository.save(conta))); }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<ContasReceberResponse> listarGrupo(Long empresaId, Long id) {
+        ContasReceber conta = repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Conta a receber não encontrada"));
+        if (conta.getGrupo() == null) return java.util.List.of();
+        return repository.findByGrupo_IdAndEmpresaId(conta.getGrupo().getId(), empresaId).stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<com.neritech.saas.financeiro.dto.ObservacaoContaReceberResponse> listarObservacoes(Long empresaId, Long id) {
+        if (!repository.existsByIdAndEmpresaId(id, empresaId)) throw new EntityNotFoundException("Conta a receber não encontrada");
+        return observacaoRepository.findByEmpresaIdAndConta_IdOrderByDataCadastroAsc(empresaId, id).stream()
+                .map(o -> new com.neritech.saas.financeiro.dto.ObservacaoContaReceberResponse(o.getId(), o.getTexto(), o.getDataCadastro())).toList();
+    }
+
+    @Transactional
+    public com.neritech.saas.financeiro.dto.ObservacaoContaReceberResponse adicionarObservacao(Long empresaId, Long id, String texto) {
+        ContasReceber conta = repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Conta a receber não encontrada"));
+        if (texto == null || texto.isBlank()) throw new IllegalArgumentException("Escreva uma observação.");
+        ObservacaoContaReceber observacao = new ObservacaoContaReceber();
+        observacao.setEmpresaId(empresaId); observacao.setConta(conta); observacao.setTexto(texto.trim());
+        ObservacaoContaReceber salva = observacaoRepository.save(observacao);
+        return new com.neritech.saas.financeiro.dto.ObservacaoContaReceberResponse(salva.getId(), salva.getTexto(), salva.getDataCadastro());
+    }
+
+    @Transactional
     public void delete(Long id, Long empresaId) {
         ContasReceber entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Conta a receber não encontrada"));
@@ -324,6 +459,20 @@ public class ContasReceberService {
         ).ifPresent(fluxoCaixaRepository::delete);
 
         repository.delete(entity);
+    }
+
+    @Transactional
+    public void cancelarVendaDireta(String numeroTitulo, Long empresaId) {
+        ContasReceber titulo = repository.findByEmpresaIdAndNumeroTitulo(empresaId, numeroTitulo)
+                .orElseThrow(() -> new EntityNotFoundException("Título da venda direta não encontrado"));
+        if (titulo.getStatus() == StatusTitulo.PAGO
+                || (titulo.getValorPago() != null && titulo.getValorPago().signum() > 0)) {
+            throw new IllegalStateException("Um título com recebimento não pode ser cancelado sem estorno financeiro.");
+        }
+        titulo.setStatus(StatusTitulo.CANCELADO);
+        titulo.setValorPendente(java.math.BigDecimal.ZERO);
+        repository.save(titulo);
+        syncFluxoCaixa(titulo);
     }
 
     public void syncFluxoCaixa(ContasReceber entity) {
@@ -360,6 +509,38 @@ public class ContasReceberService {
     }
 
     private void updateRelationships(ContasReceber entity, ContasReceberRequest request, Long empresaId) {
+        if ("SEGURADORA".equals(request.tipoFavorecido())) {
+            if (request.seguradoraId() == null) throw new IllegalArgumentException("Selecione uma seguradora.");
+            entity.setSeguradora(seguradoraRepository.findByIdAndEmpresaId(request.seguradoraId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Seguradora não encontrada")));
+            entity.setClienteId(null);
+        } else {
+            entity.setSeguradora(null);
+            if (request.clienteId() == null
+                    && request.tipoTitulo() == com.neritech.saas.financeiro.domain.enums.TipoTitulo.VENDA_BALCAO) {
+                entity.setClienteId(null);
+            } else {
+                if (request.clienteId() == null) throw new IllegalArgumentException("Selecione um cliente.");
+                Long clienteId = request.clienteId();
+                clienteRepository.findByIdAndEmpresaId(clienteId, empresaId)
+                        .orElseThrow(() -> new EntityNotFoundException("Cliente não encontrado para esta empresa"));
+                entity.setClienteId(clienteId);
+            }
+        }
+
+        if (request.tipoDocumentoId() != null) {
+            entity.setTipoDocumento(tipoDocumentoRepository.findByIdAndEmpresaId(request.tipoDocumentoId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Tipo de documento não encontrado")));
+        } else {
+            entity.setTipoDocumento(null);
+        }
+
+        if (request.etiquetaId() != null && !Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from etiquetas_financeiras where id=? and empresa_id=?)",
+                Boolean.class, request.etiquetaId(), empresaId))) {
+            throw new EntityNotFoundException("Etiqueta financeira não encontrada para esta empresa");
+        }
+
         if (request.formaPagamentoId() != null) {
             FormaPagamento forma = formaPagamentoRepository.findByIdAndEmpresaId(request.formaPagamentoId(), empresaId)
                     .orElseThrow(() -> new EntityNotFoundException("Forma de pagamento nÃ£o encontrada"));
@@ -377,7 +558,7 @@ public class ContasReceberService {
         }
 
         if (request.centroCustoId() != null) {
-            com.neritech.saas.empresa.domain.DepartamentoContabio depto = departamentoContabioRepository.findById(request.centroCustoId())
+            com.neritech.saas.empresa.domain.DepartamentoContabio depto = departamentoContabioRepository.findByIdAndEmpresaId(request.centroCustoId(), empresaId)
                     .orElseThrow(() -> new EntityNotFoundException("Departamento não encontrado"));
             entity.setCentroCusto(depto);
         } else {
@@ -385,7 +566,7 @@ public class ContasReceberService {
         }
 
         if (request.planoContasId() != null) {
-            PlanoConta plano = planoContaRepository.findById(request.planoContasId())
+            PlanoConta plano = planoContaRepository.findByIdAndEmpresaId(request.planoContasId(), empresaId)
                     .orElseThrow(() -> new EntityNotFoundException("Plano de contas nÃ£o encontrado"));
             entity.setPlanoContas(plano);
         } else {

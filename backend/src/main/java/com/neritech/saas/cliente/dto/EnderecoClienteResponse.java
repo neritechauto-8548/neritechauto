@@ -15,6 +15,9 @@ public class EnderecoClienteResponse {
     private String cidade;
     private String estado;
     private String pais;
+    private String descricao;
+    private Boolean enderecoEntrega;
+    private Boolean principal;
     private LocalDateTime dataCadastro;
     private LocalDateTime dataAtualizacao;
 
@@ -98,6 +101,13 @@ public class EnderecoClienteResponse {
     public void setPais(String pais) {
         this.pais = pais;
     }
+
+    public String getDescricao() { return descricao; }
+    public void setDescricao(String descricao) { this.descricao = descricao; }
+    public Boolean getEnderecoEntrega() { return enderecoEntrega; }
+    public void setEnderecoEntrega(Boolean enderecoEntrega) { this.enderecoEntrega = enderecoEntrega; }
+    public Boolean getPrincipal() { return principal; }
+    public void setPrincipal(Boolean principal) { this.principal = principal; }
 
     public LocalDateTime getDataCadastro() {
         return dataCadastro;

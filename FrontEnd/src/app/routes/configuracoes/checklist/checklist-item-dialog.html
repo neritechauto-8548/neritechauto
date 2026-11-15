@@ -13,6 +13,23 @@
          
         />
       </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="flex flex-col gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-tight">Prioridade
+          <select name="prioridade" [(ngModel)]="prioridade" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm normal-case font-medium">
+            <option value="ALTA">Alta</option><option value="MEDIA">Média</option><option value="BAIXA">Baixa</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-tight">Peça vinculada
+          <select name="produtoId" [(ngModel)]="produtoId" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm normal-case font-medium">
+            <option [ngValue]="undefined">Nenhuma peça</option>@for (produto of produtos; track produto.id) { <option [ngValue]="produto.id">{{ produto.nome }}</option> }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-tight sm:col-span-2">Serviço vinculado
+          <select name="servicoId" [(ngModel)]="servicoId" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm normal-case font-medium">
+            <option [ngValue]="undefined">Nenhum serviço</option>@for (servico of servicos; track servico.id) { <option [ngValue]="servico.id">{{ servico.nome }}</option> }
+          </select>
+        </label>
+      </div>
     </div>
 
     <!-- Actions -->

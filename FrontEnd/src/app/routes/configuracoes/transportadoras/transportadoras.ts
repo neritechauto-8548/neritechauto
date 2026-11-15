@@ -2,8 +2,10 @@ import { CommonModule } from '@angular/common';
 import { AfterViewChecked, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { MessageService } from 'primeng/api';
 import { debounceTime, distinctUntilChanged, finalize, Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 import { Transportadora, TransportadoraForm, TransportadoraService, TipoPessoa } from './transportadora.service';
 
 @Component({
@@ -16,6 +18,8 @@ import { Transportadora, TransportadoraForm, TransportadoraService, TipoPessoa }
 export class TransportadorasComponent implements OnInit, AfterViewChecked {
   @ViewChild('transportadoraDialog') private transportadoraDialog?: ElementRef<HTMLDialogElement>;
   private readonly api = inject(TransportadoraService);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly mensagens = inject(MessageService);
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchChanged = new Subject<string>();
@@ -31,7 +35,6 @@ export class TransportadorasComponent implements OnInit, AfterViewChecked {
   status: 'todas' | 'ativas' | 'inativas' = 'todas';
   loading = false;
   error = '';
-  notice = '';
   drawer: 'cadastro' | 'filtro' | null = null;
   selected: Transportadora | null = null;
   saving = false;
@@ -190,7 +193,7 @@ export class TransportadorasComponent implements OnInit, AfterViewChecked {
   nova(): void {
     this.selected = null; this.form = this.blank();
     this.cidades = []; this.cidadesErro = '';
-    this.formError = ''; this.notice = '';
+    this.formError = '';
     this.drawer = 'cadastro';
   }
 
@@ -256,7 +259,7 @@ export class TransportadorasComponent implements OnInit, AfterViewChecked {
       this.formError = 'Informe documento válido, nome, CEP, estado, cidade, logradouro, número e bairro.';
       return;
     }
-    this.saving = true; this.formError = ''; this.notice = '';
+    this.saving = true; this.formError = '';
     const payload: TransportadoraForm = {
       ...this.form,
       nomeFantasia: this.form.nomeFantasia.trim(),
@@ -280,7 +283,8 @@ export class TransportadorasComponent implements OnInit, AfterViewChecked {
     req.pipe(finalize(() => this.saving = false)).subscribe({
       next: () => {
         this.drawer = null; this.selected = null;
-        this.notice = 'Transportadora salva com sucesso.';
+        this.mensagens.add({ severity: 'success', summary: 'Transportadora salva',
+          detail: 'Cadastro salvo com sucesso.' });
         this.filtrar();
       },
       error: err => this.formError = this.describe(err)
@@ -288,15 +292,27 @@ export class TransportadorasComponent implements OnInit, AfterViewChecked {
   }
 
   remover(item: Transportadora): void {
-    if (!item.ativo || this.saving) return;
-    if (!window.confirm('Desativar transportadora? Fornecedor e documentos anteriores serão preservados.')) return;
-    this.saving = true; this.error = '';
-    this.api.inativar(item.id).pipe(finalize(() => this.saving = false)).subscribe({
-      next: () => {
-        this.notice = 'Transportadora desativada. Vínculos e compras existentes foram preservados.';
-        this.listar();
-      },
-      error: err => this.error = this.describe(err)
+    if (this.saving) return;
+    this.confirmation.confirm({
+      title: 'Excluir transportadora',
+      message: `Deseja excluir a transportadora “${item.nomeFantasia}”? O cadastro será removido permanentemente. Registros com chave estrangeira vinculada impedem a exclusão.`,
+      confirmText: 'Excluir transportadora',
+      cancelText: 'Cancelar',
+      type: 'danger',
+      icon: 'delete'
+    }).subscribe(confirmado => {
+      if (!confirmado || this.saving) return;
+      this.saving = true; this.error = '';
+      this.api.excluir(item.id).pipe(finalize(() => this.saving = false)).subscribe({
+        next: () => {
+          this.mensagens.add({ severity: 'success', summary: 'Transportadora excluída',
+            detail: 'Cadastro removido com sucesso.' });
+          this.listar();
+        },
+        error: err => this.error = err?.status === 409
+          ? 'Não foi possível excluir: existe uma chave estrangeira vinculada a esta transportadora.'
+          : this.describe(err)
+      });
     });
   }
 

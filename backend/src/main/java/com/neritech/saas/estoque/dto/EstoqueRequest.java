@@ -17,5 +17,10 @@ public record EstoqueRequest(
         StatusEstoque status,
         String motivoBloqueio,
         String observacoes,
-        Long usuarioCadastro) {
+        Long usuarioCadastro,
+        BigDecimal estoqueMinimo, BigDecimal estoqueMaximo, BigDecimal ipiPercentual,
+        BigDecimal substituicaoTributaria, BigDecimal custoFixoPercentual, BigDecimal valorFrete,
+        BigDecimal despesasOperacionaisPercentual, BigDecimal outrasDespesas, BigDecimal custoReal,
+        String localizacao, BigDecimal icmsDesonerado, BigDecimal margemLucroPercentual,
+        BigDecimal descontoMaximoPercentual, BigDecimal precoVenda, BigDecimal comissaoPercentual) {
 }

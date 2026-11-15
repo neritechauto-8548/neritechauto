@@ -148,7 +148,8 @@ public class PedidoFornecedorService {
                         "Entrada automática por recebimento do Pedido de Fornecedor #" + entity.getNumeroPedido(), // motivo
                         null, // observacoes
                         entity.getCriadoPor() != null ? entity.getCriadoPor() : 1L, // usuarioResponsavel
-                        null // ordemServicoId
+                        null, // ordemServicoId
+                        null // dataEmissao
                 ));
 
                 // 2. Atualizar o precoCustoLote na tabela de estoques

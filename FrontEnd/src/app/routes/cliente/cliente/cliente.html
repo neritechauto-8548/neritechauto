@@ -45,7 +45,7 @@
       <div><h2>Listagem de clientes</h2><p>@if (isLoading) { Carregando… } @else { {{ totalRecords }} clientes encontrados }</p></div>
       <div class="nt-ref-table-actions">
         <button type="button" class="nt-clients-outline" (click)="openLabels()" [disabled]="!clients.length || isLoading">◇ &nbsp; Etiquetas</button>
-        <button type="button" class="nt-clients-outline" (click)="downloadCsvTemplate()" title="Baixa modelo CSV. A importação de dados em lote exige API de validação.">↓ &nbsp; Modelo CSV</button>
+        <button type="button" class="nt-clients-outline" (click)="downloadCsvTemplate()" title="Baixar modelo CSV para importação de clientes">↓ &nbsp; Importar CSV</button>
         <a class="nt-clients-outline" routerLink="/relatorios/relatorio-clientes">▤ &nbsp; Relatórios</a>
         <button type="button" class="nt-clients-outline" (click)="openColumns()">▥ &nbsp; Colunas</button>
       </div>
@@ -88,7 +88,29 @@
                         } @else { <strong>{{ row.nome }}</strong> }
                       }
                       @case ('cpf') { <span class="nt-clients-muted">{{ formatCpfCnpj(row.cpfCnpj) || 'Não informado' }}</span> }
-                      @case ('categoria') { <button type="button" class="nt-ref-category-picker" (click)="openCategory(row)" [disabled]="!canOpenClient">▦ <span>{{ row.categoria || 'Selecionar' }}</span>⌄</button> }
+                      @case ('categoria') {
+                        <div class="nt-ref-category-cell">
+                          <button type="button" class="nt-ref-category-picker" (click)="openCategory(row, $event)" [attr.aria-expanded]="categoriaAbertaPara === row.uuid"><i class="nt-ref-category-color" [class.sem-cor]="!obterCorCategoria(row.categoria)" [style.backgroundColor]="obterCorCategoria(row.categoria)" aria-hidden="true"></i><span>{{ row.categoria || 'Selecionar' }}</span>⌄</button>
+                          @if (categoriaAbertaPara === row.uuid) {
+                            <section class="nt-ref-category-popover" [ngStyle]="categoriaPopoverEstilo" aria-label="Categorias de clientes">
+                              <input type="search" [(ngModel)]="buscaCategoria" (ngModelChange)="carregarCategorias()" placeholder="Pesquisar categoria" aria-label="Pesquisar categoria" />
+                              <button type="button" class="nt-ref-category-add" (click)="abrirNovaCategoria()">＋ &nbsp; Nova categoria</button>
+                              @if (categoriaErro) { <p class="nt-ref-category-message" role="alert">{{categoriaErro}}</p> }
+                              @else if (carregandoCategorias) { <p class="nt-ref-category-message" role="status">Carregando categorias…</p> }
+                              @else if (categoriasCliente.length) {
+                                <div class="nt-ref-category-options">
+                                  @for (categoria of categoriasCliente; track categoria.id) {
+                                    <button type="button" (click)="atribuirCategoria(row, categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{categoria.descricao}}</button>
+                                  }
+                                  @if (row.categoria) { <button type="button" (click)="atribuirCategoria(row, null)">Remover categoria</button> }
+                                </div>
+                              } @else {
+                                <div class="nt-ref-category-empty"><span aria-hidden="true">▱</span><strong>Nenhuma opção disponível</strong><small>As opções aparecerão aqui quando estiverem disponíveis</small></div>
+                              }
+                            </section>
+                          }
+                        </div>
+                      }
                       @case ('tipo') { <span class="nt-reference-type" [class.is-company]="row.tipo === TipoCliente.PESSOA_JURIDICA">{{ getTipoClienteLabel(row.tipo) }}</span> }
                       @case ('criacao') { <span class="nt-ref-date-value">{{ formatDataCadastro(row.dataCadastro) }}</span> }
                       @case ('contato') { <span class="nt-clients-muted">{{ row.contato || row.email || '—' }}</span> }
@@ -101,8 +123,12 @@
                   </td>
                 }
                 <td>
-                  <button type="button" class="nt-row-action nt-ref-row-actions" [attr.aria-label]="'Ações para ' + row.nome"
-                    (click)="toggleMenu(row, $event, menu)">⋮</button>
+                  @if (podeExcluirCliente) {
+                    <button type="button" class="nt-ref-delete-row" [attr.aria-label]="'Excluir cliente ' + row.nome"
+                      title="Excluir cliente" (click)="excluirCliente(row)">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                    </button>
+                  }
                 </td>
               </tr>
             }
@@ -139,8 +165,12 @@
               @if (canOpenVehicles) {
                 <button type="button" class="nt-clients-vehicles" (click)="abrirVeiculos(row)"><svg class="nt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 16-1.5 2v2h3v-2h11v2h3v-2L19 16l-2-7H7l-2 7Z"/><path d="M5 16h14M7 12h10M7.5 16h.01M16.5 16h.01"/></svg> Veículos</button>
               }
-              <button type="button" class="nt-row-action" [attr.aria-label]="'Mais ações para ' + row.nome"
-                (click)="toggleMenu(row, $event, menu)"><svg class="nt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button>
+              @if (podeExcluirCliente) {
+                <button type="button" class="nt-ref-delete-row" [attr.aria-label]="'Excluir cliente ' + row.nome"
+                  title="Excluir cliente" (click)="excluirCliente(row)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                </button>
+              }
             </div>
           </article>
         }
@@ -168,8 +198,8 @@
 
 <p-menu #menu [popup]="true" [model]="activeMenuItems" appendTo="body"></p-menu>
 <p-dialog [(visible)]="isQuickFormOpen" [modal]="true" [draggable]="false" [resizable]="false"
-  [style]="{ width: 'min(585px, 100vw)', height: '100dvh', maxHeight: '100dvh' }" position="right"
-  styleClass="nt-client-quick-dialog nt-reference-client-drawer">
+  [style]="{ width: 'min(780px, 100vw)', height: '100dvh', maxHeight: '100dvh' }" position="right"
+  appendTo="body" [baseZIndex]="20000" styleClass="nt-client-quick-dialog nt-reference-client-drawer">
   <ng-template pTemplate="header">
     <div class="nt-reference-drawer-heading">
       <strong>Cadastro de cliente</strong>
@@ -232,6 +262,29 @@
       <footer><button type="button" (click)="restoreColumns()">Restaurar padrão</button><span></span><button type="button" (click)="columnsOpen = false">Cancelar</button><button type="button" class="nt-clients-primary" (click)="saveColumns()">Salvar</button></footer>
     </section>
   </div>
+}
+
+@if (modalCategoriaAberto) {
+  <p-dialog [(visible)]="modalCategoriaAberto" [modal]="true" [draggable]="false" [resizable]="false" [closable]="false" [dismissableMask]="true" [showHeader]="false"
+    appendTo="body" [baseZIndex]="20000" [style]="{width: 'min(620px, calc(100vw - 32px))'}" styleClass="nt-ref-category-prime-dialog">
+    <section class="nt-ref-category-dialog" role="dialog" aria-modal="true" aria-label="Criação da categoria">
+      <header><h2>Criação da categoria</h2><button type="button" (click)="modalCategoriaAberto = false" aria-label="Fechar">×</button></header>
+      <label class="nt-ref-category-description">Descrição <span>*</span>
+        <input [(ngModel)]="descricaoNovaCategoria" maxlength="100" aria-label="Descrição da categoria" />
+      </label>
+      <fieldset><legend>Cor <span>*</span></legend>
+        <div class="nt-ref-category-palette">
+          @for (cor of coresCategoria; track cor) {
+            <button type="button" [style.backgroundColor]="cor" [class.selected]="corNovaCategoria === cor"
+              [attr.aria-label]="'Selecionar cor ' + cor" [attr.aria-pressed]="corNovaCategoria === cor"
+              (click)="corNovaCategoria = cor"></button>
+          }
+        </div>
+      </fieldset>
+      <footer><button type="button" class="nt-clients-outline" (click)="modalCategoriaAberto = false">Cancelar</button>
+        <button type="button" class="nt-clients-primary" [disabled]="descricaoNovaCategoria.trim().length < 2 || salvandoCategoria" (click)="salvarNovaCategoria()">Salvar</button></footer>
+    </section>
+  </p-dialog>
 }
 
 @if (labelsOpen) {

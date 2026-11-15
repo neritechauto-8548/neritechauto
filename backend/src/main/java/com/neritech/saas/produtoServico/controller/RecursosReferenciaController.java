@@ -575,14 +575,14 @@ public class RecursosReferenciaController {
     }
 
     // ----- Acessórios de conferência --------------------------------------
-    public record AcessorioInput(String descricao, Boolean checklist, Boolean padrao, Boolean ativo) {}
+    public record AcessorioInput(String descricao, Boolean checklist, Boolean padrao, Boolean ativo, String comentario) {}
     @GetMapping("/acessorios")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_LISTAR_SERV') or hasAuthority('GERAL_CONFIG_SISTEMA')")
     public List<Map<String,Object>> listarAcessorios(@RequestParam(required = false) String busca,
            @RequestParam(required = false) Boolean ativo,
            @RequestParam(required = false) Boolean checklist) {
         return jdbc.queryForList("""
-            select id,descricao,checklist,padrao,ativo,versao from acessorios_veiculo
+            select id,descricao,checklist,padrao,ativo,comentario,versao from acessorios_veiculo
             where empresa_id=? and (cast(? as boolean) is null or ativo=?) and (cast(? as boolean) is null or checklist=?)
               and (cast(? as varchar) is null or lower(descricao) like lower('%'||?||'%'))
             order by descricao,id limit 1000
@@ -602,12 +602,13 @@ public class RecursosReferenciaController {
     public Map<String,Object> criarAcessorio(@RequestBody AcessorioInput in) {
         validateAcessorio(in,null);
         Long id=jdbc.queryForObject("""
-            insert into acessorios_veiculo(empresa_id,descricao,checklist,padrao,ativo)
-            values(?,?,?,?,true) returning id
+            insert into acessorios_veiculo(empresa_id,descricao,checklist,padrao,ativo,comentario)
+            values(?,?,?,?,?,?) returning id
             """,Long.class,TenantAccess.requireCurrent(),description(in.descricao()),
-            Boolean.TRUE.equals(in.checklist()),false);
+            Boolean.TRUE.equals(in.checklist()),Boolean.TRUE.equals(in.padrao()),
+            Boolean.TRUE.equals(in.ativo()),comentarioAcessorio(in.comentario()));
         audit("acessorios_veiculo",id,"INSERT",Map.of("descricao",in.descricao()));
-        return jdbc.queryForMap("select id,descricao,checklist,padrao,ativo,versao from acessorios_veiculo where id=? and empresa_id=?",
+        return jdbc.queryForMap("select id,descricao,checklist,padrao,ativo,comentario,versao from acessorios_veiculo where id=? and empresa_id=?",
                 id,TenantAccess.requireCurrent());
     }
     @PutMapping("/acessorios/{id}")
@@ -618,13 +619,20 @@ public class RecursosReferenciaController {
                 Integer.class,id,TenantAccess.requireCurrent())!=1) missing("Acessório não encontrado.");
         validateAcessorio(in,id);
         jdbc.update("""
-            update acessorios_veiculo set descricao=?,checklist=?,ativo=?,
+            update acessorios_veiculo set descricao=?,checklist=?,padrao=?,ativo=?,comentario=?,
                 data_atualizacao=current_timestamp,versao=versao+1 where id=? and empresa_id=?
             """,description(in.descricao()),Boolean.TRUE.equals(in.checklist()),
-                !Boolean.FALSE.equals(in.ativo()),id,TenantAccess.requireCurrent());
-        audit("acessorios_veiculo",id,"UPDATE",Map.of("descricao",in.descricao()));
-        return jdbc.queryForMap("select id,descricao,checklist,padrao,ativo,versao from acessorios_veiculo where id=? and empresa_id=?",
+                Boolean.TRUE.equals(in.padrao()),Boolean.TRUE.equals(in.ativo()),comentarioAcessorio(in.comentario()),
                 id,TenantAccess.requireCurrent());
+        audit("acessorios_veiculo",id,"UPDATE",Map.of("descricao",in.descricao()));
+        return jdbc.queryForMap("select id,descricao,checklist,padrao,ativo,comentario,versao from acessorios_veiculo where id=? and empresa_id=?",
+                id,TenantAccess.requireCurrent());
+    }
+    private String comentarioAcessorio(String comentario) {
+        if (comentario == null || comentario.isBlank()) return null;
+        String limpo = comentario.trim();
+        if (limpo.length() > 500) invalid("O comentário deve ter no máximo 500 caracteres.");
+        return limpo;
     }
     @DeleteMapping("/acessorios/{id}")
     @Transactional

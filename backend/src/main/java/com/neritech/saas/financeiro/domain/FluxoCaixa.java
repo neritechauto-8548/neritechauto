@@ -72,6 +72,27 @@ public class FluxoCaixa extends TenantEntity {
     @JoinColumn(name = "conta_destino_id")
     private ContaBancaria contaDestino;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plano_contas_id")
+    private PlanoConta planoContas;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tipo_documento_id")
+    private TipoDocumentoFinanceiro tipoDocumento;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "estorno_de_id")
+    private FluxoCaixa estornoDe;
+
+    @Column(name = "tarifa", nullable = false, precision = 12, scale = 2)
+    private BigDecimal tarifa = BigDecimal.ZERO;
+
+    @Column(name = "estornado", nullable = false)
+    private Boolean estornado = false;
+
+    @Column(name = "transferencia_id")
+    private Long transferenciaId;
+
     @Column(name = "conciliado")
     private Boolean conciliado = false;
 

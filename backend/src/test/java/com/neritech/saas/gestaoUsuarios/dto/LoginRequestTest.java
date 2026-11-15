@@ -37,10 +37,10 @@ class LoginRequestTest {
     }
 
     @Test
-    @DisplayName("Deve falhar quando email é inválido")
-    void deveFalharQuandoEmailInvalido() {
+    @DisplayName("Deve falhar quando identificador não é login nem e-mail")
+    void deveFalharQuandoIdentificadorInvalido() {
         // Arrange
-        LoginRequest request = TestDataBuilder.umLoginRequest().comEmail("invalid-email").build();
+        LoginRequest request = TestDataBuilder.umLoginRequest().comEmail("invalido@").build();
 
         // Act
         Set<ConstraintViolation<LoginRequest>> violations = validator.validate(request);
@@ -48,6 +48,16 @@ class LoginRequestTest {
         // Assert
         assertThat(violations).isNotEmpty();
         assertThat(violations).anyMatch(v -> v.getPropertyPath().toString().equals("email"));
+    }
+
+    @Test
+    @DisplayName("Deve aceitar login próprio")
+    void deveAceitarLoginProprio() {
+        LoginRequest request = TestDataBuilder.umLoginRequest().comEmail("comercial_uc").build();
+
+        Set<ConstraintViolation<LoginRequest>> violations = validator.validate(request);
+
+        assertThat(violations).isEmpty();
     }
 
     @Test

@@ -56,6 +56,7 @@ public class RelatorioImpressaoController {
     private final com.neritech.saas.veiculo.repository.VeiculoRepository veiculoRepository;
     private final com.neritech.saas.ordemservico.repository.ItemOSProdutoRepository itemOSProdutoRepository;
     private final com.neritech.saas.ordemservico.repository.ItemOSServicoRepository itemOSServicoRepository;
+    private final com.neritech.saas.ordemservico.repository.DiagnosticoRepository diagnosticoRepository;
     private final com.neritech.saas.cliente.repository.EnderecoClienteRepository enderecoRepository;
     private final com.neritech.saas.cliente.repository.ContatoClienteRepository contatoRepository;
     private final com.neritech.saas.empresa.repository.EnderecoEmpresaRepository enderecoEmpresaRepository;
@@ -78,6 +79,7 @@ public class RelatorioImpressaoController {
             com.neritech.saas.veiculo.repository.VeiculoRepository veiculoRepository,
             com.neritech.saas.ordemservico.repository.ItemOSProdutoRepository itemOSProdutoRepository,
             com.neritech.saas.ordemservico.repository.ItemOSServicoRepository itemOSServicoRepository,
+            com.neritech.saas.ordemservico.repository.DiagnosticoRepository diagnosticoRepository,
             com.neritech.saas.cliente.repository.EnderecoClienteRepository enderecoRepository,
             com.neritech.saas.cliente.repository.ContatoClienteRepository contatoRepository,
             com.neritech.saas.empresa.repository.EnderecoEmpresaRepository enderecoEmpresaRepository,
@@ -99,12 +101,97 @@ public class RelatorioImpressaoController {
         this.veiculoRepository = veiculoRepository;
         this.itemOSProdutoRepository = itemOSProdutoRepository;
         this.itemOSServicoRepository = itemOSServicoRepository;
+        this.diagnosticoRepository = diagnosticoRepository;
         this.enderecoRepository = enderecoRepository;
         this.contatoRepository = contatoRepository;
         this.enderecoEmpresaRepository = enderecoEmpresaRepository;
         this.fluxoCaixaRepository = fluxoCaixaRepository;
         this.contaBancariaRepository = contaBancariaRepository;
         this.pagamentoRepository = pagamentoRepository;
+    }
+
+    @GetMapping(value = "/diagnostico/{id}", produces = MediaType.APPLICATION_PDF_VALUE)
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_diagnostico_visualizar_diagnostico')")
+    @Operation(summary = "Gerar relatório PDF do diagnóstico")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> imprimirDiagnostico(@PathVariable Long id) {
+        Long empresaId = TenantContext.getCurrentTenant();
+        var diagnostico = diagnosticoRepository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new IllegalArgumentException("Diagnóstico não encontrado nesta empresa."));
+        var veiculo = diagnostico.getVeiculoId() == null ? null
+                : veiculoRepository.findByIdAndEmpresaId(diagnostico.getVeiculoId(), empresaId).orElse(null);
+        var cliente = diagnostico.getClienteId() == null ? null
+                : clienteRepository.findByIdAndEmpresaId(diagnostico.getClienteId(), empresaId).orElse(null);
+        var empresa = empresaRepository.findById(empresaId).orElse(null);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("empresaNome", empresa == null ? "NeriTech Auto" :
+                (empresa.getNomeFantasia() == null || empresa.getNomeFantasia().isBlank() ? empresa.getRazaoSocial() : empresa.getNomeFantasia()));
+        params.put("empresaCnpj", empresa == null || empresa.getCnpj() == null ? "" : empresa.getCnpj());
+        params.put("numero", diagnostico.getId().toString());
+        params.put("emitidoEm", java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        params.put("dataEntrada", diagnostico.getDataEntrada() == null ? "—" : diagnostico.getDataEntrada().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        params.put("dataDiagnostico", diagnostico.getDataDiagnostico() == null ? "—" : diagnostico.getDataDiagnostico().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        params.put("funcionario", diagnostico.getMecanicoDiagnosticoId() == null ? "Não informado" : "Responsável " + diagnostico.getMecanicoDiagnosticoId());
+        params.put("clienteNome", cliente == null ? "Não informado" :
+                (cliente.getNomeCompleto() == null || cliente.getNomeCompleto().isBlank() ? cliente.getRazaoSocial() : cliente.getNomeCompleto()));
+        params.put("clienteDocumento", cliente == null ? "" :
+                valorOuTraco(cliente.getCpf() == null || cliente.getCpf().isBlank() ? cliente.getCnpj() : cliente.getCpf()));
+        params.put("clienteTelefone", cliente == null ? "" : contatoRepository.findByClienteId(cliente.getId(), org.springframework.data.domain.Pageable.ofSize(1))
+                .getContent().stream().findFirst().map(com.neritech.saas.cliente.domain.ContatoCliente::getContato).orElse(""));
+        params.put("clienteEmail", cliente == null || cliente.getEmail() == null ? "" : cliente.getEmail());
+        params.put("clienteEndereco", cliente == null ? "" : enderecoRepository.findByClienteId(cliente.getId(), org.springframework.data.domain.PageRequest.of(0, 1))
+                .getContent().stream().findFirst().map(e -> String.format("%s, %s - %s", e.getLogradouro(), e.getNumero(), e.getCidade())).orElse(""));
+        params.put("placa", veiculo == null || veiculo.getPlaca() == null ? "—" : veiculo.getPlaca());
+        params.put("veiculo", veiculo == null ? "Não informado" : String.join(" ",
+                java.util.stream.Stream.of(veiculo.getMarca() == null ? null : veiculo.getMarca().getNome(),
+                        veiculo.getModelo() == null ? null : veiculo.getModelo().getNome())
+                        .filter(v -> v != null && !v.isBlank()).toList()));
+        params.put("veiculoAno", veiculo == null || veiculo.getAnoModelo() == null ? "" : veiculo.getAnoModelo().getAnoModelo().toString());
+        params.put("veiculoKm", veiculo == null || veiculo.getQuilometragemAtual() == null ? "" : veiculo.getQuilometragemAtual().toString());
+        params.put("veiculoChassi", veiculo == null || veiculo.getChassi() == null ? "" : veiculo.getChassi());
+        params.put("veiculoCorCombustivel", veiculo == null ? "" : String.join(" ",
+                java.util.stream.Stream.of(veiculo.getCorExterna(), veiculo.getTipoCombustivel() == null ? null : veiculo.getTipoCombustivel().getNome())
+                        .filter(v -> v != null && !v.isBlank()).toList()));
+        params.put("acessorios", veiculo == null ? "" : vazioComoNaoInformado(veiculo.getAcessorios()));
+        params.put("relato", vazioComoNaoInformado(diagnostico.getRelatoCliente()));
+        params.put("problema", vazioComoNaoInformado(diagnostico.getProblemaIdentificado()));
+        params.put("causa", vazioComoNaoInformado(diagnostico.getCausaProvavel()));
+        params.put("solucao", vazioComoNaoInformado(diagnostico.getSolucaoRecomendada()));
+        params.put("observacoes", vazioComoNaoInformado(diagnostico.getObservacoes()));
+        params.put("urgencia", diagnostico.getUrgencia() == null ? "Não definida" : diagnostico.getUrgencia().name());
+
+        java.util.List<Map<String, Object>> pecas = new java.util.ArrayList<>();
+        if (diagnostico.getPecasNecessarias() != null && !diagnostico.getPecasNecessarias().isBlank()) {
+            try {
+                var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(diagnostico.getPecasNecessarias());
+                if (json.isArray()) for (var item : json) {
+                    Map<String, Object> linha = new HashMap<>();
+                    linha.put("nome", item.path("descricao").asText("Peça"));
+                    linha.put("situacao", item.path("situacao").asText("Não informada"));
+                    pecas.add(linha);
+                }
+            } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+                pecas.clear();
+            }
+        }
+        if (pecas.isEmpty()) pecas.add(Map.of("nome", "Nenhuma peça informada", "situacao", "—"));
+        long pendentes = pecas.stream().filter(p -> !"OK".equalsIgnoreCase(String.valueOf(p.get("situacao")))
+                && !"—".equals(p.get("situacao"))).count();
+        params.put("totalPendentes", String.valueOf(pendentes));
+        byte[] pdf = jasperService.gerarRelatorioPdf("diagnostico", params, pecas);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"diagnostico-" + id + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
+    }
+
+    private String vazioComoNaoInformado(String valor) {
+        return valor == null || valor.isBlank() ? "Não informado" : valor;
+    }
+
+    private String valorOuTraco(String valor) {
+        return valor == null || valor.isBlank() ? "—" : valor;
     }
 
     @GetMapping("/os/{id}")
@@ -136,6 +223,80 @@ public class RelatorioImpressaoController {
         byte[] pdfBytes = jasperService.gerarRelatorioPdf("os", params, itens);
 
         return retornarPdf(pdfBytes, "os-" + os.numeroOS());
+    }
+
+    @GetMapping(value = "/venda-direta/{id}/a4", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Gerar comprovante A4 da venda direta")
+    public ResponseEntity<byte[]> imprimirVendaDiretaA4(@PathVariable Long id) {
+        return gerarRelatorioVendaDireta(id, "venda_direta_a4", "venda-direta-a4");
+    }
+
+    @GetMapping(value = "/venda-direta/{id}/bobina", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Gerar comprovante térmico da venda direta")
+    public ResponseEntity<byte[]> imprimirVendaDiretaBobina(@PathVariable Long id) {
+        return gerarRelatorioVendaDireta(id, "venda_direta_bobina", "venda-direta-bobina");
+    }
+
+    @GetMapping(value = "/venda-direta/{id}/termo-lgpd", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Gerar termo LGPD relacionado à venda direta")
+    public ResponseEntity<byte[]> imprimirTermoLgpdVendaDireta(@PathVariable Long id) {
+        return gerarRelatorioVendaDireta(id, "venda_direta_lgpd", "venda-direta-termo-lgpd");
+    }
+
+    private ResponseEntity<byte[]> gerarRelatorioVendaDireta(Long id, String relatorio, String nomeArquivo) {
+        Long empresaId = TenantContext.getCurrentTenant();
+        OrdemServico venda = osRepository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new IllegalArgumentException("Venda não encontrada nesta empresa."));
+        if (venda.getTipoOS() != com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
+            throw new IllegalArgumentException("O comprovante está disponível apenas para venda direta.");
+        }
+
+        var empresa = empresaRepository.findById(empresaId).orElse(null);
+        var cliente = venda.getClienteId() == null ? null : clienteRepository.findById(venda.getClienteId()).orElse(null);
+        String nomeEmpresa = empresa == null ? "NeriTech Auto" :
+                (empresa.getNomeFantasia() == null || empresa.getNomeFantasia().isBlank() ? empresa.getRazaoSocial() : empresa.getNomeFantasia());
+        String nomeCliente = cliente == null ? "Consumidor" :
+                (cliente.getNomeCompleto() != null && !cliente.getNomeCompleto().isBlank() ? cliente.getNomeCompleto() :
+                        (cliente.getNomeFantasia() == null || cliente.getNomeFantasia().isBlank() ? cliente.getRazaoSocial() : cliente.getNomeFantasia()));
+        String cpfCnpj = cliente == null ? "" : (cliente.getCpf() == null || cliente.getCpf().isBlank() ? cliente.getCnpj() : cliente.getCpf());
+        var produtos = itemProdutoService.findByOrdemServicoId(id);
+        var itens = produtos.stream().map(item -> {
+            var produto = produtoRepository.findByIdAndEmpresaId(item.produtoId(), empresaId).orElse(null);
+            String codigo = produto == null ? String.valueOf(item.produtoId()) : produto.getCodigoInterno();
+            return new com.neritech.saas.relatorios.dto.VendaDiretaItemRelatorio(
+                    codigo == null ? "" : codigo,
+                    item.descricao(),
+                    item.localizacaoEstoqueId() == null ? "" : String.valueOf(item.localizacaoEstoqueId()),
+                    item.quantidade(), item.valorUnitario(), item.descontoValor(), item.valorFinal());
+        }).toList();
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("NOME_EMPRESA", nomeEmpresa == null ? "NeriTech Auto" : nomeEmpresa);
+        params.put("CNPJ_EMPRESA", empresa == null || empresa.getCnpj() == null ? "" : empresa.getCnpj());
+        params.put("TELEFONE_EMPRESA", empresa == null || empresa.getTelefone() == null ? "" : empresa.getTelefone());
+        params.put("EMAIL_EMPRESA", empresa == null || empresa.getEmail() == null ? "" : empresa.getEmail());
+        params.put("ENDERECO_EMPRESA", enderecoEmpresaRepository.findByEmpresaId(empresaId).stream().findFirst()
+                .map(e -> String.format("%s, %s - %s - %s/%s", e.getLogradouro(), e.getNumero(), e.getBairro(), e.getCidade(), e.getEstado()))
+                .orElse(""));
+        params.put("NUMERO_VENDA", venda.getNumeroOS());
+        params.put("NOME_CLIENTE", nomeCliente);
+        params.put("CPF_CNPJ", cpfCnpj == null ? "" : cpfCnpj);
+        params.put("ENDERECO_CLIENTE", cliente == null ? "" : enderecoRepository.findByClienteId(cliente.getId(), org.springframework.data.domain.PageRequest.of(0, 1)).getContent().stream().findFirst()
+                .map(e -> String.format("%s, %s - %s - %s/%s", e.getLogradouro(), e.getNumero(), e.getBairro(), e.getCidade(), e.getEstado()))
+                .orElse(""));
+        params.put("DATA_VENDA", venda.getDataAbertura() == null ? "" : venda.getDataAbertura().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        params.put("VENDEDOR", venda.getConsultorResponsavelId() == null ? "" : "Vendedor " + venda.getConsultorResponsavelId());
+        params.put("FORMA_PAGAMENTO", venda.getFormaPagamentoId() == null ? "Não cadastrada" : "Forma de pagamento " + venda.getFormaPagamentoId());
+        params.put("OBSERVACAO", venda.getObservacoesCliente() == null ? "" : venda.getObservacoesCliente());
+        params.put("TOTAL_VENDA", venda.getValorTotal() == null ? BigDecimal.ZERO : venda.getValorTotal());
+        params.put("TOTAL_BRUTO", venda.getValorProdutos() == null ? BigDecimal.ZERO : venda.getValorProdutos());
+        params.put("DESCONTO_TOTAL", venda.getValorDesconto() == null ? BigDecimal.ZERO : venda.getValorDesconto());
+        params.put("SITUACAO", venda.getSituacaoVenda() == null ? "ABERTA" : venda.getSituacaoVenda().name());
+        byte[] pdf = jasperService.gerarRelatorioPdf(relatorio, params, itens);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + nomeArquivo + "-" + venda.getNumeroOS() + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
     }
 
     @GetMapping("/orcamento/{id}")
@@ -399,12 +560,13 @@ public class RelatorioImpressaoController {
     @GetMapping("/vendas")
     @Operation(summary = "Relatório de Vendas")
     public ResponseEntity<byte[]> relatorioVendas(@RequestParam Long empresaId) {
-        // Exemplo simplificado: Pega todas as OS
+        empresaId = com.neritech.saas.common.tenancy.TenantAccess.require(empresaId);
         var lista = osRepository.findByEmpresaId(empresaId, org.springframework.data.domain.Pageable.unpaged())
                 .getContent();
 
-        // Mapear para DTO simples (Map<String, Object>) ou criar DTO específico
-        var dados = lista.stream().map(os -> {
+        var dados = lista.stream()
+                .filter(os -> os.getTipoOS() == com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO)
+                .map(os -> {
             Map<String, Object> m = new HashMap<>();
             m.put("numeroOS", os.getNumeroOS());
             m.put("valorTotal", os.getValorTotal());
@@ -586,7 +748,7 @@ public class RelatorioImpressaoController {
                 .body(pdf);
     }
 
-    @GetMapping("/clientes")
+    @GetMapping(value = "/clientes", produces = MediaType.APPLICATION_PDF_VALUE)
     @Operation(summary = "Relatório de Clientes")
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<byte[]> relatorioClientes(

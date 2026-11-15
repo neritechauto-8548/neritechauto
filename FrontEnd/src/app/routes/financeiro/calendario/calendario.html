@@ -1,0 +1,19 @@
+<div class="min-h-screen bg-slate-50 px-6 pt-5 pb-8">
+  <nav class="mb-5 flex items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1" aria-label="Financeiro">
+    <a routerLink="/financeiro/pagar" class="rounded-md px-4 py-2 text-sm text-slate-700">Contas a pagar</a><a routerLink="/financeiro/receber" class="rounded-md px-4 py-2 text-sm text-slate-700">Contas a receber</a><a routerLink="/financeiro/calendario" class="rounded-md bg-blue-100 px-4 py-2 text-sm text-blue-900">Calendário</a><a routerLink="/financeiro/previsoes" class="rounded-md px-4 py-2 text-sm text-slate-700">Previsões</a><a routerLink="/financeiro/lancamentos-migrados" class="rounded-md px-4 py-2 text-sm text-slate-700">Lançamentos migrados</a>
+  </nav>
+  <div class="mb-5 flex items-center justify-between"><h1 class="text-2xl font-semibold">Calendário</h1><div class="inline-flex rounded-lg bg-slate-100 p-1"><button class="rounded-md px-4 py-2 text-sm" [class.bg-white]="tipo==='PAGAR'" (click)="alternar('PAGAR')">Contas a pagar</button><button class="rounded-md px-4 py-2 text-sm" [class.bg-white]="tipo==='RECEBER'" (click)="alternar('RECEBER')">Contas a receber</button></div></div>
+  <div class="mb-5 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700"><strong>{{empresaAtivaNome}}</strong><span class="ml-2 text-slate-400">{{empresaAtivaDocumento}}</span></div>
+  <div class="mb-3 flex items-center gap-4"><button type="button" (click)="anterior()" aria-label="Mês anterior">‹</button><strong class="capitalize">{{ tituloMes }}</strong><button type="button" (click)="proximo()" aria-label="Próximo mês">›</button></div>
+  <div class="grid grid-cols-7 overflow-hidden rounded-lg border border-slate-300 bg-white">
+    @for (dia of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']; track dia) { <div class="border-b border-r border-slate-300 px-2 py-2 text-center text-sm text-slate-500">{{ dia }}</div> }
+    @for (dia of dias; track $index) {
+      <div class="min-h-36 border-b border-r border-slate-300 p-2" [class.bg-slate-50]="dia.getMonth()!==mes.getMonth()"><div class="mb-1 text-sm" [class.text-rose-500]="dia.getDay()===0||dia.getDay()===6">{{ dia.getDate() }}</div>
+        @for (evento of eventosDoDia(dia); track evento.tipo + evento.id) { <button type="button" class="mb-1 w-full truncate rounded-full border border-blue-200 bg-blue-50 px-2 py-1 text-left text-xs text-blue-800" (click)="abrir(evento)">{{ evento.status }} · {{ evento.descricao }} · {{ evento.valor | currency:'BRL' }}</button> }
+      </div>
+    }
+  </div>
+</div>
+<p-dialog [(visible)]="detalheVisivel" [modal]="true" [style]="{width:'440px'}" header="Visualização da conta">
+  @if (selecionado) { <div class="space-y-4"><div class="flex justify-between"><strong>{{ selecionado.id }}/01</strong><span class="rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-800">{{ selecionado.status }}</span></div><div class="rounded-lg border p-3"><div class="text-xs text-slate-500">{{ tipo==='PAGAR' ? 'Fornecedor' : 'Cliente' }}</div><strong>{{ selecionado.favorecido }}</strong></div><div class="text-right"><span class="text-sm text-slate-500">Valor líquido</span><div class="font-semibold text-red-500">{{ selecionado.valor | currency:'BRL' }}</div></div><button type="button" class="w-full rounded-lg bg-lime-400 px-4 py-3" [routerLink]="tipo==='PAGAR' ? ['/financeiro/pagar', selecionado.id] : ['/financeiro/receber']">Detalhes　›</button></div> }
+</p-dialog>

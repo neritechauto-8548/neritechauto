@@ -22,6 +22,7 @@ export const routes: Routes = [
       { path: 'home', component: Dashboard, data: { title: 'Início' } },
       { path: 'notificacoes', component: HistoricoNotificacoes, data: { title: 'Notificações' } },
       { path: 'dashboard', redirectTo: 'home', pathMatch: 'full' },
+      { path: 'checklists-operacionais', redirectTo: 'configuracoes/checklist', pathMatch: 'full' },
       { path: '403', component: Error403 },
       { path: '404', component: Error404 },
       { path: '500', component: Error500 },
@@ -32,6 +33,10 @@ export const routes: Routes = [
       {
         path: 'cliente',
         loadChildren: () => import('./routes/cliente/cliente.routes').then(m => m.routes),
+      },
+      {
+        path: 'recepcao',
+        loadChildren: () => import('./routes/recepcao/recepcao.routes').then(m => m.routes),
       },
       {
         path: 'configuracoes',
@@ -50,9 +55,16 @@ export const routes: Routes = [
         loadChildren: () => import('./routes/os/os.routes').then(m => m.routes),
       },
       {
+        path: 'diagnostico',
+        loadChildren: () => import('./routes/diagnostico/diagnostico.routes').then(m => m.routes),
+      },
+      {
         path: 'patio',
         data: { title: 'Gestão de Pátio', requiredPermissions: ['GERAL_USUARIO', 'ADMIN'], permissionMode: 'any' },
-        loadComponent: () => import('./routes/patio/patio').then(m => m.PatioComponent),
+          children: [
+            { path: '', pathMatch: 'full', loadComponent: () => import('./routes/patio/patio-workspace').then(m => m.PatioWorkspaceComponent) },
+            { path: 'operacao', loadComponent: () => import('./routes/patio/patio').then(m => m.PatioComponent) },
+          ],
       },
       {
         path: 'pdv',
@@ -79,6 +91,12 @@ export const routes: Routes = [
         loadChildren: () => import('./routes/produtos-servicos/produtos-servicos.routes').then(m => m.routes),
       },
       {
+        path: 'kits',
+        canActivate: [permissionGuard],
+        data: { title: 'Kits', requiredPermissions: ['PS_LISTAR_PROD', 'ADMIN'], permissionMode: 'any' },
+        loadComponent: () => import('./routes/kits/kits').then(m => m.Kits),
+      },
+      {
         path: 'orcamento',
         canActivate: [permissionGuard],
         data: { requiredPermissions: 'GERAL_ORCAMENTO' },
@@ -99,5 +117,6 @@ export const routes: Routes = [
       { path: 'reset-password', component: ResetPassword },
     ],
   },
+  { path: 'proposta/:token', loadComponent: () => import('./routes/orcamento/proposta-publica').then(m => m.PropostaPublicaComponent) },
   { path: '**', redirectTo: '404' },
 ];

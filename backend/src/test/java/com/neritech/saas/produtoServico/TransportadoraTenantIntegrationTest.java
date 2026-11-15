@@ -3,7 +3,7 @@ package com.neritech.saas.produtoServico;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +24,7 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired FuncaoRepository funcoes;
+    @Autowired GrupoUsuarioRepository funcoes;
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder encoder;
 
@@ -119,16 +119,17 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isConflict());
         mvc.perform(delete("/v1/transportadoras/{id}", carrier)
                 .header("Authorization", "Bearer " + tokenViewer)).andExpect(status().isForbidden());
+        // A exclusão física é recusada quando há uma FK preenchida em pedido histórico.
         mvc.perform(delete("/v1/transportadoras/{id}", carrier)
-                .header("Authorization", "Bearer " + tokenA)).andExpect(status().isNoContent());
+                .header("Authorization", "Bearer " + tokenA)).andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT ativo FROM fornecedores WHERE id=?", Boolean.class, carrier)).isTrue();
         assertThat(jdbc.queryForObject("SELECT transportadora_ativa FROM fornecedores WHERE id=?",
-                Boolean.class, carrier)).isFalse();
+                Boolean.class, carrier)).isTrue();
         assertThat(jdbc.queryForObject("SELECT numero_nf FROM pedidos_fornecedor WHERE id=?",
                 String.class, purchase)).isEqualTo("NF-PRESERVADA");
         assertThat(jdbc.queryForObject("SELECT transportadora_id FROM pedidos_fornecedor WHERE id=?",
                 Long.class, purchase)).isEqualTo(carrier);
-        // Um novo pedido da empresa A rejeita transportadora inativa.
+        // A transportadora permanece disponível porque sua exclusão foi bloqueada pela FK.
         long novoPedido = jdbc.queryForObject("""
             INSERT INTO pedidos_fornecedor (empresa_id, fornecedor_id, numero_pedido, responsavel,
                 status, data_cadastro) VALUES (?, ?, 752, 'Comprador', 'PENDENTE', now()) RETURNING id
@@ -136,13 +137,13 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(put("/v1/transportadoras/{id}/pedidos/{pedido}", carrier, novoPedido)
                 .header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isConflict());
-        // IDs de outra empresa são proibidos mesmo após inativação (tenant precede status).
+                .andExpect(status().isOk());
+        // IDs de outra empresa continuam proibidos (tenant precede status).
         mvc.perform(put("/v1/transportadoras/{id}/pedidos/{pedido}", carrier, otherPurchase)
                 .header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
-        // Reativação por edição versionada recupera o papel logístico, sem trocar o fornecedor.
+        // Edição versionada preserva o papel logístico, sem trocar o fornecedor.
         Integer versaoAtual = jdbc.queryForObject(
                 "SELECT versao FROM fornecedores WHERE id=?", Integer.class, carrier);
         mvc.perform(put("/v1/transportadoras/{id}", carrier)
@@ -248,9 +249,9 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
             """, Long.class, tenant);
     }
     private String login(long empresa, String email, String role) throws Exception {
-        var funcao = funcoes.save(TestDataBuilder.umaFuncao().comNome(role).comEmpresaId(empresa).build());
+        var funcao = funcoes.save(TestDataBuilder.umGrupoUsuario().comNome(role).comEmpresaId(empresa).build());
         usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa).comEmail(email)
-                .comSenha(encoder.encode("senha123")).comFuncao(funcao).build());
+                .comSenha(encoder.encode("senha123")) .comGrupo(funcao).build());
         var result = mvc.perform(post("/auth/login").header("X-Tenant-Id", Long.toString(empresa))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("email", email, "senha", "senha123"))))

@@ -1,21 +1,25 @@
 export interface UsuarioRequest {
   nomeCompleto: string;
+  login?: string;
   email: string;
   senha?: string;
   ativo: boolean;
   bloqueado: boolean;
-  funcoesIds: number[];
+  grupoId?: number | null;
+  funcoesIds?: number[];
   cargo?: string;
   departamento?: string;
   telefone?: string;
   preferencias?: Record<string, any>;
   versao?: number;
+  funcionarioId?: number;
 }
 
 export interface UsuarioResponse {
   id: number;
   empresaId: number;
   nomeCompleto: string;
+  login?: string;
   email: string;
   ativo: boolean;
   bloqueado: boolean;
@@ -24,11 +28,14 @@ export interface UsuarioResponse {
   versao?: number;
   funcoes: string[];
   funcoesIds: number[];
+  grupoId?: number | null;
+  grupoNome?: string | null;
   cargo?: string;
   departamento?: string;
   telefone?: string;
   avatarUrl?: string;
   preferencias?: Record<string, any>;
+  funcionarioId?: number;
 }
 
 export interface Permissao {

@@ -131,6 +131,9 @@ export interface EnderecoClienteRequest {
   cidade: string;
   estado: string; // UF (2 letras)
   pais?: string;
+  descricao?: string;
+  enderecoEntrega?: boolean;
+  principal?: boolean;
 }
 
 export interface EnderecoClienteResponse extends EnderecoClienteRequest {

@@ -4,11 +4,11 @@ import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.common.exception.ResourceNotFoundException;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioRequest;
+import com.neritech.saas.gestaoUsuarios.dto.OpcoesCadastroUsuario;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioResponse;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
-import com.neritech.saas.gestaoUsuarios.repository.PermissaoRepository;
-import com.neritech.saas.gestaoUsuarios.domain.Funcao;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
+import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
 import com.neritech.saas.empresa.repository.AssinaturaEmpresaRepository;
 import com.neritech.saas.empresa.domain.AssinaturaEmpresa;
 import com.neritech.saas.empresa.service.StripeService;
@@ -35,8 +35,8 @@ import java.util.Locale;
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
-    private final FuncaoRepository funcaoRepository;
-    private final PermissaoRepository permissaoRepository;
+    private final GrupoUsuarioRepository grupoUsuarioRepository;
+    private final GrupoUsuarioService grupoUsuarioService;
     private final PasswordEncoder passwordEncoder;
     private final AssinaturaEmpresaRepository assinaturaEmpresaRepository;
     private final StripeService stripeService;
@@ -77,6 +77,31 @@ public class UsuarioService {
         return createInternal(request, false);
     }
 
+    @Transactional(readOnly = true)
+    public OpcoesCadastroUsuario listarOpcoesCadastro(Long usuarioId) {
+        Long empresaId = TenantAccess.requireCurrent();
+        if (usuarioId != null) {
+            Usuario usuario = usuarioRepository.findByIdAndEmpresaId(usuarioId, empresaId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+            validarAlteracaoDeUsuario(usuario);
+        }
+        var grupos = grupoUsuarioRepository.findAllByEmpresaId(empresaId).stream()
+                .filter(grupo -> Boolean.TRUE.equals(grupo.getAtivo()))
+                .filter(grupo -> callerIsAdmin() || (!grupo.administradorDoSistema()
+                        && grupoUsuarioService.podeDelegar(grupoUsuarioService.permissoesAtivas(grupo.getId(), empresaId))))
+                .map(grupo -> new OpcoesCadastroUsuario.Grupo(grupo.getId(), grupo.getDescricao()))
+                .sorted(java.util.Comparator.comparing(OpcoesCadastroUsuario.Grupo::nome, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        var funcionarios = jdbc.query("""
+                select id, nome_completo from funcionarios
+                where empresa_id = ? and status = 'ATIVO'
+                  and (usuario_id is null or usuario_id = ?)
+                order by nome_completo, id
+                """, (rs, linha) -> new OpcoesCadastroUsuario.Funcionario(rs.getLong(1), rs.getString(2)),
+                empresaId, usuarioId);
+        return new OpcoesCadastroUsuario(grupos, funcionarios);
+    }
+
     @Transactional
     public UsuarioResponse invite(UsuarioRequest request) {
         if (!emailService.isPasswordResetConfigured()) {
@@ -102,18 +127,28 @@ public class UsuarioService {
     private UsuarioResponse createInternal(UsuarioRequest request, boolean invitation) {
         Long empresaId = TenantAccess.requireCurrent();
         String email = normalizeEmail(request.getEmail());
+        String login = obterLogin(request.getLogin());
         if (usuarioRepository.existsByEmailIgnoreCaseAndEmpresaId(email, empresaId)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "E-mail já cadastrado nesta empresa");
+        }
+        if (usuarioRepository.existsByLoginIgnoreCaseAndEmpresaId(login, empresaId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Login já cadastrado nesta empresa");
         }
         if (!invitation && (request.getSenha() == null || request.getSenha().isBlank())) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Senha é obrigatória no cadastro direto");
         }
+        if (!invitation && request.getSenha().length() < 8) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Senha deve ter pelo menos 8 caracteres");
+        }
         String secret = invitation ? java.util.UUID.randomUUID() + "-" + java.util.UUID.randomUUID() : request.getSenha();
 
         Usuario usuario = Usuario.builder()
                 .nomeCompleto(request.getNomeCompleto().trim())
+                .login(login)
                 .email(email)
                 .senha(passwordEncoder.encode(secret))
                 .ativo(request.isAtivo())
@@ -130,10 +165,17 @@ public class UsuarioService {
         perfil.setTelefone(request.getTelefone());
         usuario.setPerfil(perfil);
 
-        syncFuncoes(usuario, request.getFuncoesIds());
+        usuario.setGrupo(obterGrupoSolicitado(request, empresaId));
 
         usuario = usuarioRepository.save(usuario);
-        audit(usuario, "INSERT", java.util.Map.of("email", email, "ativo", usuario.getAtivo()));
+        vincularFuncionario(usuario, request.getFuncionarioId());
+        java.util.Map<String, Object> valoresAuditoria = new java.util.LinkedHashMap<>();
+        valoresAuditoria.put("login", login);
+        valoresAuditoria.put("email", email);
+        valoresAuditoria.put("ativo", usuario.getAtivo());
+        valoresAuditoria.put("grupoId", grupoId(usuario));
+        if (request.getFuncionarioId() != null) valoresAuditoria.put("funcionarioId", request.getFuncionarioId());
+        audit(usuario, "INSERT", valoresAuditoria);
         return toResponse(usuario);
     }
 
@@ -142,46 +184,51 @@ public class UsuarioService {
         Long empresaId = com.neritech.saas.common.tenancy.TenantContext.getCurrentTenant();
         return usuarioRepository.findByIdAndEmpresaId(id, empresaId)
                 .map(this::toResponse)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado ou acesso negado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
     }
 
     @Transactional
     public UsuarioResponse update(Long id, UsuarioRequest request) {
         Long empresaId = TenantAccess.requireCurrent();
         Usuario usuario = usuarioRepository.findByIdAndEmpresaId(id, empresaId)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado ou acesso negado"));
-
-        // A permissão de configurar usuários não autoriza editar administradores,
-        // nem mesmo removendo-lhes a função ADMIN. Conferir ANTES de alterar dados.
-        if (containsAdminRole(usuario.getFuncoes()) && !callerIsAdmin()) {
-            throw new AccessDeniedException("Somente administradores podem alterar contas administrativas");
-        }
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        validarAlteracaoDeUsuario(usuario);
 
         if (request.getVersao() != null && !java.util.Objects.equals(request.getVersao(), usuario.getVersao())) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "Usuário foi alterado; recarregue antes de salvar");
         }
         String normalizedEmail = normalizeEmail(request.getEmail());
+        String normalizedLogin = request.getLogin() == null || request.getLogin().isBlank()
+                ? usuario.getLogin() : normalizeLogin(request.getLogin());
         usuarioRepository.findByEmailIgnoreCaseAndEmpresaId(normalizedEmail, empresaId)
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> { throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.CONFLICT, "E-mail já cadastrado nesta empresa"); });
+        usuarioRepository.findByLoginIgnoreCaseAndEmpresaId(normalizedLogin, empresaId)
+                .filter(other -> !other.getId().equals(id))
+                .ifPresent(other -> { throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.CONFLICT, "Login já cadastrado nesta empresa"); });
         boolean wasEnabled = Boolean.TRUE.equals(usuario.getAtivo()) && !Boolean.TRUE.equals(usuario.getBloqueado());
-        boolean wasAdmin = containsAdminRole(usuario.getFuncoes());
-        java.util.Set<Long> previousRoles = usuario.getFuncoes() == null ? java.util.Set.of()
-                : usuario.getFuncoes().stream().map(Funcao::getId).collect(java.util.stream.Collectors.toSet());
+        boolean wasAdmin = containsAdminRole(usuario.getGrupo());
+        Long grupoAnterior = usuario.getGrupo() == null ? null : usuario.getGrupo().getId();
         if (wasAdmin && (!request.isAtivo() || request.isBloqueado()
-                || !requestedAdmin(request.getFuncoesIds(), empresaId)) && isLastActiveAdmin(empresaId)) {
+                || !requestedAdmin(request.getGrupoId(), empresaId)) && isLastActiveAdmin(empresaId)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "Não é possível remover ou bloquear o último administrador");
         }
         usuario.setNomeCompleto(request.getNomeCompleto().trim());
+        usuario.setLogin(normalizedLogin);
         usuario.setEmail(normalizedEmail);
         usuario.setAtivo(request.isAtivo());
         usuario.setBloqueado(request.isBloqueado());
         usuario.setDataBloqueio(request.isBloqueado() ? LocalDateTime.now() : null);
         
         if (request.getSenha() != null && !request.getSenha().isEmpty()) {
+            if (request.getSenha().length() < 8) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Senha deve ter pelo menos 8 caracteres");
+            }
             usuario.setSenha(passwordEncoder.encode(request.getSenha()));
         }
 
@@ -196,49 +243,49 @@ public class UsuarioService {
         usuario.getPerfil().setDepartamento(request.getDepartamento());
         usuario.getPerfil().setTelefone(request.getTelefone());
 
-        syncFuncoes(usuario, request.getFuncoesIds());
+        usuario.setGrupo(obterGrupoSolicitado(request, empresaId));
 
         usuario = usuarioRepository.save(usuario);
+        vincularFuncionario(usuario, request.getFuncionarioId());
         boolean enabled = Boolean.TRUE.equals(usuario.getAtivo()) && !Boolean.TRUE.equals(usuario.getBloqueado());
-        java.util.Set<Long> currentRoles = usuario.getFuncoes().stream().map(Funcao::getId)
-                .collect(java.util.stream.Collectors.toSet());
-        if ((wasEnabled && !enabled) || !previousRoles.equals(currentRoles)) revokeSessions(usuario.getId());
-        audit(usuario, "UPDATE", java.util.Map.of("email", normalizedEmail,
-                "ativo", usuario.getAtivo(), "bloqueado", usuario.getBloqueado()));
+        Long grupoAtual = usuario.getGrupo() == null ? null : usuario.getGrupo().getId();
+        if ((wasEnabled && !enabled) || !java.util.Objects.equals(grupoAnterior, grupoAtual)) revokeSessions(usuario.getId());
+        java.util.Map<String, Object> valoresAuditoria = new java.util.LinkedHashMap<>();
+        valoresAuditoria.put("login", normalizedLogin);
+        valoresAuditoria.put("email", normalizedEmail);
+        valoresAuditoria.put("ativo", usuario.getAtivo());
+        valoresAuditoria.put("bloqueado", usuario.getBloqueado());
+        valoresAuditoria.put("grupoId", grupoId(usuario));
+        Long funcionarioAtual = funcionarioId(usuario);
+        if (funcionarioAtual != null) valoresAuditoria.put("funcionarioId", funcionarioAtual);
+        audit(usuario, "UPDATE", valoresAuditoria);
         return toResponse(usuario);
     }
 
-    private void syncFuncoes(Usuario usuario, java.util.Set<Long> funcoesIds) {
-        Long empresaId = TenantAccess.requireCurrent();
-        // Validate all FKs before mutating the entity. findAllById is global and
-        // cannot be trusted to isolate functions by the authenticated tenant.
-        List<Funcao> funcoesGerenciadas = java.util.Collections.emptyList();
-        if (funcoesIds != null && !funcoesIds.isEmpty()) {
-            funcoesGerenciadas = funcaoRepository.findAllById(funcoesIds);
-            if (funcoesGerenciadas.size() != funcoesIds.size()
-                    || funcoesGerenciadas.stream()
-                        .anyMatch(funcao -> !empresaId.equals(funcao.getEmpresaId()))) {
-                throw new ResourceNotFoundException("Função não encontrada");
-            }
+    private GrupoUsuario obterGrupoSolicitado(UsuarioRequest pedido, Long empresaId) {
+        Long grupoId = pedido.getGrupoId();
+        if (grupoId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Selecione um grupo de usuário");
+        }
+        GrupoUsuario grupo = grupoUsuarioService.obterGrupoParaAlteracao(grupoId, empresaId);
+        if (!Boolean.TRUE.equals(grupo.getAtivo())) {
+            throw new ResourceNotFoundException("Grupo de usuário não encontrado ou inativo");
         }
         // Atribuir ROLE_ADMIN (direta ou por alias) exige um ADMIN autenticado,
         // mesmo quando o solicitante possui GERAL_CONFIG_SISTEMA.
-        if (containsAdminRole(funcoesGerenciadas) && !callerIsAdmin()) {
+        if (containsAdminRole(grupo) && !callerIsAdmin()) {
             throw new AccessDeniedException("Somente administradores podem conceder funções administrativas");
         }
-        if (usuario.getFuncoes() == null) {
-            usuario.setFuncoes(new java.util.HashSet<>());
+        if (!callerIsAdmin()) {
+            grupoUsuarioService.validarDelegacao(grupoUsuarioService.permissoesAtivas(grupoId, empresaId));
         }
-        usuario.getFuncoes().clear();
-        usuario.getFuncoes().addAll(funcoesGerenciadas);
+        return grupo;
     }
 
-    private boolean containsAdminRole(java.util.Collection<Funcao> funcoes) {
-        return funcoes != null && funcoes.stream().anyMatch(funcao -> {
-            if (funcao == null || funcao.getNome() == null) return false;
-            String nome = funcao.getNome().trim().toUpperCase(java.util.Locale.ROOT);
-            return "ADMIN".equals(nome) || "ADMINISTRADOR".equals(nome) || "SUPER_ADMIN".equals(nome);
-        });
+    private boolean containsAdminRole(GrupoUsuario grupo) {
+        return grupo != null && grupo.administradorDoSistema();
     }
 
     private boolean callerIsAdmin() {
@@ -247,15 +294,21 @@ public class UsuarioService {
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 
+    private void validarAlteracaoDeUsuario(Usuario usuario) {
+        if (callerIsAdmin()) return;
+        if (containsAdminRole(usuario.getGrupo())) {
+            throw new AccessDeniedException("Somente administradores podem alterar contas administrativas");
+        }
+        grupoUsuarioService.validarDelegacao(obterPermissoesUsuario(usuario));
+    }
+
     @Transactional
     public void delete(Long id) {
         Long empresaId = TenantAccess.requireCurrent();
         Usuario usuario = usuarioRepository.findByIdAndEmpresaId(id, empresaId)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado ou acesso negado"));
-        if (containsAdminRole(usuario.getFuncoes()) && !callerIsAdmin()) {
-            throw new AccessDeniedException("Somente administradores podem inativar contas administrativas");
-        }
-        if (containsAdminRole(usuario.getFuncoes()) && isLastActiveAdmin(empresaId)) {
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        validarAlteracaoDeUsuario(usuario);
+        if (containsAdminRole(usuario.getGrupo()) && isLastActiveAdmin(empresaId)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "Não é possível inativar o último administrador");
         }
@@ -333,35 +386,12 @@ public class UsuarioService {
     }
 
     private java.util.Set<String> obterPermissoesUsuario(Usuario usuario) {
-        if (usuario.getFuncoes() == null) {
-            return java.util.Collections.emptySet();
-        }
-
-        boolean isAdmin = usuario.getFuncoes().stream()
-                .anyMatch(f -> f.getNome() != null && (
-                    "ADMIN".equalsIgnoreCase(f.getNome()) ||
-                    "ADMINISTRADOR".equalsIgnoreCase(f.getNome()) ||
-                    "SUPER_ADMIN".equalsIgnoreCase(f.getNome())
-                ));
-
-        if (isAdmin) {
-            try {
-                return permissaoRepository.findAll().stream()
-                        .filter(p -> p.getValor() != null)
-                        .map(p -> p.getValor())
-                        .collect(java.util.stream.Collectors.toSet());
-            } catch (Exception e) {
-                log.error("Erro ao carregar todas as permissões para o ADMIN", e);
-            }
-        }
-
-        return usuario.getFuncoes().stream()
-                .filter(f -> f.getPermissoes() != null)
-                .flatMap(f -> f.getPermissoes().stream())
-                .filter(p -> p.getValor() != null)
-                .map(p -> p.getValor())
-                .collect(java.util.stream.Collectors.toSet());
+        return usuario.getGrupo() == null ? java.util.Set.of()
+                : grupoUsuarioService.permissoesAtivas(usuario.getGrupo().getId(), usuario.getEmpresaId());
     }
+
+    private Long grupoId(Usuario usuario) { return usuario.getGrupo() == null ? null : usuario.getGrupo().getId(); }
+    private String grupoNome(Usuario usuario) { return usuario.getGrupo() == null ? null : usuario.getGrupo().getDescricao(); }
 
     private UsuarioResponse toResponse(Usuario usuario) {
         Long empresaId = usuario.getEmpresaId();
@@ -408,6 +438,7 @@ public class UsuarioService {
                         .id(usuario.getId())
                         .empresaId(empresaId)
                         .nomeCompleto(usuario.getNomeCompleto())
+                        .login(usuario.getLogin())
                         .email(usuario.getEmail())
                         .ativo(usuario.getAtivo())
                         .bloqueado(usuario.getBloqueado())
@@ -419,8 +450,10 @@ public class UsuarioService {
                         .telefone(usuario.getPerfil() != null ? usuario.getPerfil().getTelefone() : null)
                         .avatarUrl(usuario.getPerfil() != null ? usuario.getPerfil().getAvatarUrl() : null)
                         .preferencias(usuario.getPerfil() != null ? usuario.getPerfil().getPreferencias() : null)
-                        .funcoes(usuario.getFuncoes() != null ? usuario.getFuncoes().stream().map(f -> f.getNome()).collect(java.util.stream.Collectors.toSet()) : Collections.emptySet())
-                        .funcoesIds(usuario.getFuncoes() != null ? usuario.getFuncoes().stream().map(f -> f.getId()).collect(java.util.stream.Collectors.toSet()) : Collections.emptySet())
+                        .funcionarioId(funcionarioId(usuario))
+                        .grupoId(grupoId(usuario))
+                        .grupoNome(grupoNome(usuario))
+                        .administrador(containsAdminRole(usuario.getGrupo()) && Boolean.TRUE.equals(usuario.getGrupo().getAtivo()))
                         .permissions(obterPermissoesUsuario(usuario))
                         .assinaturaAtiva(assinaturaAtiva)
                         .subscriptionStatus(status)
@@ -448,6 +481,7 @@ public class UsuarioService {
                 .id(usuario.getId())
                 .empresaId(empresaId)
                 .nomeCompleto(usuario.getNomeCompleto())
+                .login(usuario.getLogin())
                 .email(usuario.getEmail())
                 .ativo(usuario.getAtivo())
                 .bloqueado(usuario.getBloqueado())
@@ -459,12 +493,10 @@ public class UsuarioService {
                 .telefone(usuario.getPerfil() != null ? usuario.getPerfil().getTelefone() : null)
                 .avatarUrl(usuario.getPerfil() != null ? usuario.getPerfil().getAvatarUrl() : null)
                 .preferencias(usuario.getPerfil() != null ? usuario.getPerfil().getPreferencias() : null)
-                .funcoes(usuario.getFuncoes() != null 
-                    ? usuario.getFuncoes().stream().map(f -> f.getNome()).collect(Collectors.toSet()) 
-                    : Collections.emptySet())
-                .funcoesIds(usuario.getFuncoes() != null 
-                    ? usuario.getFuncoes().stream().map(f -> f.getId()).collect(Collectors.toSet()) 
-                    : Collections.emptySet())
+                .funcionarioId(funcionarioId(usuario))
+                .grupoId(grupoId(usuario))
+                .grupoNome(grupoNome(usuario))
+                .administrador(containsAdminRole(usuario.getGrupo()) && Boolean.TRUE.equals(usuario.getGrupo().getAtivo()))
                 .permissions(obterPermissoesUsuario(usuario))
                 .planoNivel(planoNivel)
                 .assinaturaAtiva(false)
@@ -489,14 +521,44 @@ public class UsuarioService {
         return usuarioRepository.countActiveAdmins(empresaId) <= 1;
     }
 
-    private boolean requestedAdmin(java.util.Set<Long> ids, Long empresaId) {
-        if (ids == null || ids.isEmpty()) return false;
-        return funcaoRepository.findAllById(ids).stream().anyMatch(f -> empresaId.equals(f.getEmpresaId())
-                && containsAdminRole(java.util.List.of(f)));
+    private boolean requestedAdmin(Long id, Long empresaId) {
+        return id != null && grupoUsuarioRepository.findByIdAndEmpresaId(id, empresaId)
+                .map(this::containsAdminRole).orElse(false);
     }
 
     private static String normalizeEmail(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizeLogin(String login) {
+        return login == null ? "" : login.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String obterLogin(String login) {
+        if (login != null && !login.isBlank()) return normalizeLogin(login);
+        return "usuario" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
+
+    private void vincularFuncionario(Usuario usuario, Long funcionarioId) {
+        if (funcionarioId == null) return;
+        Long empresaId = TenantAccess.requireCurrent();
+        Integer elegivel = jdbc.queryForObject("""
+                select count(*) from funcionarios
+                where id = ? and empresa_id = ? and status = 'ATIVO'
+                and (usuario_id is null or usuario_id = ?)
+                """, Integer.class, funcionarioId, empresaId, usuario.getId());
+        if (elegivel == null || elegivel != 1) {
+            throw new ResourceNotFoundException("Funcionário não encontrado, inativo ou já vinculado");
+        }
+        jdbc.update("update funcionarios set usuario_id = null where empresa_id = ? and usuario_id = ?",
+                empresaId, usuario.getId());
+        jdbc.update("update funcionarios set usuario_id = ? where empresa_id = ? and id = ?",
+                usuario.getId(), empresaId, funcionarioId);
+    }
+
+    private Long funcionarioId(Usuario usuario) {
+        return jdbc.query("select id from funcionarios where empresa_id = ? and usuario_id = ?",
+                rs -> rs.next() ? rs.getLong("id") : null, usuario.getEmpresaId(), usuario.getId());
     }
 
     private static String hashToken(String token) {

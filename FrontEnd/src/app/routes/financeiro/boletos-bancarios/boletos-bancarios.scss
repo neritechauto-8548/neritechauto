@@ -1,0 +1,72 @@
+:host { display: block; }
+.boletos-page { padding: 20px 40px 40px; color: #101828; background: #f8fafc; min-height: calc(100vh - 72px); }
+.boletos-page.is-fullscreen { position: fixed; inset: 0; z-index: 21000; overflow: auto; }
+.breadcrumbs { display: flex; align-items: center; gap: 10px; color: #0f172a; font-size: 12px; margin-bottom: 22px; }
+.breadcrumbs .muted { color: #94a3b8; }
+.page-heading h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 19px; font-size: 24px; line-height: 1.25; font-weight: 650; color: #050505; }
+.help { border: 0; background: transparent; color: #0f172a; font-size: 18px; cursor: help; }
+.filters { display: grid; grid-template-columns: minmax(280px, 1fr) 200px 203px; gap: 16px; margin-bottom: 15px; }
+.search-field, .company-select, .os-filter { height: 43px; display: flex; align-items: center; gap: 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 0 13px; color: #64748b; box-shadow: 0 1px 2px #0f172a08; }
+.search-field span { font-size: 22px; line-height: 1; }
+.search-field input, .os-filter { min-width: 0; width: 100%; border: 0; outline: 0; color: #334155; font: inherit; font-size: 15px; }
+.search-field input::placeholder, .os-filter::placeholder { color: #9aa9bc; }
+.company-select { cursor: default; padding: 0 10px; }
+.company-avatar { flex: 0 0 27px; width: 27px; height: 27px; border-radius: 8px; display: grid; place-items: center; background: #f1f5f9; color: #334155; font-weight: 650; font-size: 11px; }
+.company-name { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #0f172a; font-size: 14px; }
+.company-name small { display: block; color: #94a3b8; font-size: 11px; }
+.os-filter { width: auto; }
+.table-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 1px 2px #0f172a14; overflow: visible; }
+.table-toolbar { display: flex; align-items: center; justify-content: space-between; min-height: 61px; padding: 9px 16px; border-bottom: 1px solid #e2e8f0; }
+.toolbar-left { display: flex; align-items: center; gap: 16px; }
+.icon-button, .actions-button, .columns-button { height: 42px; border: 1px solid #e2e8f0; border-radius: 8px; color: #0f172a; background: white; cursor: pointer; font-size: 15px; }
+.icon-button { width: 42px; font-size: 23px; }
+.actions-button { border-color: transparent; padding: 0 14px; font-weight: 600; }
+.actions-button span { margin-right: 6px; font-size: 21px; }
+.columns-button { padding: 0 14px; }
+.action-menu-wrap, .column-menu-wrap { position: relative; }
+.actions-menu, .columns-menu { position: absolute; top: calc(100% + 8px); z-index: 50; width: 254px; padding: 9px 7px; background: white; border: 1px solid #e2e8f0; border-radius: 9px; box-shadow: 0 12px 25px #0f172a20; }
+.actions-menu { left: 0; }
+.menu-caption { display: block; padding: 4px 9px 7px; color: #94a3b8; font-size: 11px; font-weight: 650; }
+.actions-menu button { width: 100%; height: 36px; text-align: left; border: 0; border-radius: 5px; color: #111827; background: white; cursor: pointer; padding: 0 8px; font-size: 13px; }
+.actions-menu button:hover { background: #f8fafc; }
+.menu-divider { height: 1px; margin: 6px 0; background: #e2e8f0; }
+.columns-menu { right: 0; width: 220px; max-height: 360px; overflow: auto; }
+.columns-menu label { display: flex; gap: 9px; padding: 5px 7px; align-items: center; font-size: 12px; }
+.table-scroll { width: 100%; overflow: auto; }
+table { width: 100%; min-width: 1120px; border-collapse: collapse; }
+th { padding: 17px 15px; text-align: left; white-space: nowrap; font-size: 14px; color: #718096; font-weight: 500; border-bottom: 1px solid #e2e8f0; }
+td { padding: 14px 15px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; font-size: 13px; color: #334155; }
+tbody tr[tabindex] { cursor: pointer; }
+tbody tr.selected { background: #eff6ff; }
+tbody tr:hover { background: #f8fafc; }
+td.currency { text-align: right; font-variant-numeric: tabular-nums; }
+.empty { height: 132px; text-align: center; color: #94a3b8; font-size: 14px; }
+.empty span { margin-right: 8px; color: #94a3b8; }
+.status { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11px; }
+.status[data-status='RETORNO_LIQUIDADO'] { color: #047857; background: #d1fae5; }
+.status[data-status='BAIXA_SOLICITADA'] { color: #a16207; background: #fef3c7; }
+.status[data-status='REJEITADO'] { color: #b91c1c; background: #fee2e2; }
+.pagination { display: flex; justify-content: space-between; padding: 12px 16px; color: #64748b; font-size: 13px; }
+.pagination div { display: flex; gap: 8px; align-items: center; }
+.pagination button, .dialog-secondary, .dialog-primary { border: 1px solid #cbd5e1; border-radius: 6px; background: white; padding: 9px 12px; color: #334155; cursor: pointer; }
+.pagination button:disabled { opacity: .5; cursor: default; }
+.dialog-content { display: grid; gap: 15px; color: #334155; font-size: 14px; }
+.dialog-field { display: grid; gap: 6px; color: #334155; font-weight: 550; }
+.dialog-field select { height: 40px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px; background: white; }
+.hint { margin: 0; color: #64748b; font-size: 12px; }
+.eligible-table { max-height: 390px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 7px; }
+.eligible-table table { min-width: 680px; }
+.eligible-table th { position: sticky; top: 0; background: #f8fafc; padding: 10px; font-size: 12px; }
+.eligible-table td { padding: 9px 10px; font-size: 12px; }
+.eligible-table .empty { height: 90px; }
+.dialog-primary { color: white; border-color: #4f46e5; background: #4f46e5; }
+:host ::ng-deep .p-dialog { max-width: calc(100vw - 24px); }
+:host ::ng-deep .p-dialog-footer { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 767px) {
+  .boletos-page { padding: 16px 12px 28px; }
+  .breadcrumbs { margin-bottom: 16px; }
+  .page-heading h1 { font-size: 21px; margin-bottom: 14px; }
+  .filters { grid-template-columns: 1fr; gap: 9px; }
+  .table-toolbar { padding: 8px; }
+  .toolbar-left { gap: 6px; }
+}

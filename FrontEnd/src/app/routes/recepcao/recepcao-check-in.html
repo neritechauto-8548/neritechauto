@@ -8,7 +8,7 @@
     hideBreadcrumb
   >
     <a pageHeaderActions class="nt-button nt-button--secondary" routerLink="/recepcao/fila">
-      <nt-icon name="arrow-left" [size]="16" />
+      <nt-icon name="tool" [size]="16" />
       Voltar à fila
     </a>
   </page-header>
@@ -45,7 +45,7 @@
           </label>
           <label [class.origin-selector__option--selected]="formulario.origem === 'ESPONTANEO'">
             <input type="radio" name="origem" value="ESPONTANEO" [(ngModel)]="formulario.origem" />
-            <nt-icon name="car" [size]="20" />
+            <nt-icon name="tool" [size]="20" />
             <span><strong>Atendimento espontâneo</strong><small>Registrar uma chegada sem reserva</small></span>
           </label>
         </fieldset>
@@ -140,7 +140,7 @@
       <footer class="form-actions">
         <button type="button" class="nt-button nt-button--secondary" (click)="voltar()">{{ etapaAtual === 0 ? 'Cancelar' : 'Voltar' }}</button>
         @if (etapaAtual < 3) {
-          <button type="button" class="nt-button nt-button--primary" (click)="avancar()">Continuar <nt-icon name="chevron-right" [size]="16" /></button>
+          <button type="button" class="nt-button nt-button--primary" (click)="avancar()">Continuar <nt-icon name="arrow-up-right" [size]="16" /></button>
         } @else {
           <button type="button" class="nt-button nt-button--primary" disabled>Registrar check-in</button>
         }
@@ -157,7 +157,7 @@
         <div><dt>Prioridade</dt><dd>{{ formulario.prioridade }}</dd></div>
         <div><dt>Responsável</dt><dd>{{ textoOuPendente(formulario.responsavel) }}</dd></div>
       </dl>
-      <div class="summary-card__rule"><nt-icon name="shield-check" [size]="18" /><span>O check-in não cria OS, orçamento nem execução implicitamente.</span></div>
+      <div class="summary-card__rule"><nt-icon name="check-circle" [size]="18" /><span>O check-in não cria OS, orçamento nem execução implicitamente.</span></div>
     </aside>
   </div>
 </main>

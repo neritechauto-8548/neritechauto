@@ -31,7 +31,7 @@ public class TestDataBuilder {
         private Boolean bloqueado = false;
         private Boolean deveTrocarSenha = false;
         private LocalDateTime ultimoAcesso = LocalDateTime.now();
-        private Set<Funcao> funcoes = new HashSet<>();
+        private GrupoUsuario grupo;
 
         public UsuarioBuilder comId(Long id) {
             this.id = id;
@@ -73,8 +73,8 @@ public class TestDataBuilder {
             return this;
         }
 
-        public UsuarioBuilder comFuncao(Funcao funcao) {
-            this.funcoes.add(funcao);
+        public UsuarioBuilder comGrupo(GrupoUsuario grupo) {
+            this.grupo = grupo;
             return this;
         }
 
@@ -95,7 +95,7 @@ public class TestDataBuilder {
                     .bloqueado(bloqueado)
                     .deveTrocarSenha(deveTrocarSenha)
                     .ultimoAcesso(ultimoAcesso)
-                    .funcoes(funcoes)
+                    .grupo(grupo)
                     .perfil(perfil)
                     .build();
             usuario.setEmpresaId(empresaId);
@@ -134,60 +134,51 @@ public class TestDataBuilder {
         }
     }
 
-    public static FuncaoBuilder umaFuncao() {
-        return new FuncaoBuilder();
+    public static GrupoUsuarioBuilder umGrupoUsuario() {
+        return new GrupoUsuarioBuilder();
     }
 
-    public static class FuncaoBuilder {
+    public static class GrupoUsuarioBuilder {
         private Long id = null;
         private Long empresaId = 1L;
-        private String nome = "ADMIN";
-        private String descricao = "Administrador do Sistema";
+        private String descricao = "ADMIN";
         private Boolean sistema = true;
         private Boolean ativo = true;
-        private Set<Permissao> permissoes = new HashSet<>();
 
-        public FuncaoBuilder comId(Long id) {
+
+        public GrupoUsuarioBuilder comId(Long id) {
             this.id = id;
             return this;
         }
 
-        public FuncaoBuilder comEmpresaId(Long empresaId) {
+        public GrupoUsuarioBuilder comEmpresaId(Long empresaId) {
             this.empresaId = empresaId;
             return this;
         }
 
-        public FuncaoBuilder comNome(String nome) {
-            this.nome = nome;
-            return this;
-        }
-
-        public FuncaoBuilder comDescricao(String descricao) {
+        public GrupoUsuarioBuilder comDescricao(String descricao) {
             this.descricao = descricao;
             return this;
         }
 
-        public FuncaoBuilder naoSistema() {
+        public GrupoUsuarioBuilder comNome(String descricao) {
+            return comDescricao(descricao);
+        }
+
+        public GrupoUsuarioBuilder naoSistema() {
             this.sistema = false;
             return this;
         }
 
-        public FuncaoBuilder comPermissao(Permissao permissao) {
-            this.permissoes.add(permissao);
-            return this;
-        }
-
-        public Funcao build() {
-            Funcao funcao = Funcao.builder()
+        public GrupoUsuario build() {
+            GrupoUsuario grupo = GrupoUsuario.builder()
                     .id(id)
-                    .nome(nome)
                     .descricao(descricao)
                     .sistema(sistema)
                     .ativo(ativo)
-                    .permissoes(permissoes)
                     .build();
-            funcao.setEmpresaId(empresaId);
-            return funcao;
+            grupo.setEmpresaId(empresaId);
+            return grupo;
         }
     }
 

@@ -2,139 +2,63 @@
   <header class="crm-header">
     <span class="crm-eyebrow">CRM &nbsp; › &nbsp; Oportunidades</span>
     <h1 id="crm-title">Oportunidades</h1>
-    <p>Identifique oportunidades de relacionamento e acompanhe os clientes da sua oficina.</p>
-    <a class="crm-new-message" routerLink="/cliente/crm/comunicacao">Abrir comunicação</a>
+    <button type="button" class="crm-new-message" (click)="novaComunicacao()">Nova comunicação</button>
   </header>
 
-
-  <section class="crm-opportunity-panel" aria-labelledby="crm-opportunities-title">
+  <section class="crm-opportunity-panel" aria-label="Oportunidades de relacionamento">
     <form class="crm-opportunity-filters" (submit)="$event.preventDefault()">
-      <label><span class="sr-only">Buscar oportunidade</span><input type="search" name="opportunityTerm" [(ngModel)]="opportunityTerm" placeholder="Buscar oportunidade" autocomplete="off" /></label>
-      <label><span class="sr-only">Categoria</span><select name="opportunityCategory" [(ngModel)]="opportunityCategory">
-        <option value="todas">Todas as categorias</option><option value="Clientes">Clientes</option><option value="Veículos">Veículos</option>
-      </select></label>
-    </form>
-    <div class="crm-opportunity-grid" id="crm-opportunities-title">
-      @for (card of filteredOpportunities; track card.id) {
-        <article class="crm-opportunity-card">
-          <div class="crm-opportunity-label"><span [class]="'crm-opportunity-symbol ' + card.color">▣</span><h2>{{ card.name }}</h2></div>
-          <p><strong>—</strong> {{ card.kind.toLowerCase() }} <small>Indicador ainda não integrado</small></p>
-          <div class="crm-opportunity-buttons">
-            <button type="button" disabled [title]="'Regra de negócio e consulta por período de ' + card.name + ' ainda não disponíveis'">{{ card.action }}</button>
-            <button type="button" disabled title="Lista filtrada indisponível até haver dados para este indicador">Ver lista</button>
+      <label class="crm-opportunity-search"><span class="sr-only">Buscar oportunidade</span><nt-icon name="search" [size]="18" /><input type="search" name="opportunityTerm" [(ngModel)]="opportunityTerm" placeholder="Buscar oportunidade" autocomplete="off" /></label>
+      <div class="crm-opportunity-category">
+        <button type="button" class="crm-opportunity-category-trigger" aria-label="Categoria" aria-haspopup="listbox" [attr.aria-expanded]="categoryOpen" aria-controls="crm-opportunity-categories" (click)="toggleCategories()">
+          <span>{{ categoryLabel }}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6 3-3 3 3M5 10l3 3 3-3" /></svg>
+        </button>
+        @if (categoryOpen) {
+          <div id="crm-opportunity-categories" class="crm-opportunity-category-menu" role="listbox" aria-label="Categorias de oportunidades" (keydown.escape)="categoryOpen = false">
+            @for (option of categoryOptions; track option.id) {
+              <button type="button" role="option" [attr.aria-selected]="opportunityCategory === option.id" [class.is-selected]="opportunityCategory === option.id" (click)="selectCategory(option.id)">{{ option.label }}</button>
+            }
           </div>
-        </article>
-      } @empty {
-        <div class="crm-state">Nenhuma oportunidade corresponde à pesquisa.</div>
-      }
-    </div>
-    <p class="crm-opportunity-note" role="status">Os números do UltraCar não são dados desta empresa. A API atual não fornece os cinco indicadores; as ações de campanha permanecem indisponíveis até integração e autorização.</p>
-  </section>
-
-  <section class="crm-resources" aria-label="Recursos do CRM">
-    <a class="crm-resource crm-resource-active" routerLink="/cliente/crm/comunicacao">
-      <span class="crm-resource-icon"><nt-icon name="settings" [size]="22" /></span>
-      <span class="crm-resource-copy">
-        <strong>Comunicação</strong>
-        <span>Histórico real de mensagens enviadas, entregas e falhas.</span>
-      </span>
-      <nt-icon name="arrow-up-right" [size]="18" />
-    </a>
-    <a class="crm-resource crm-resource-active" routerLink="/cliente/crm/pesquisa">
-      <span class="crm-resource-icon"><nt-icon name="file-search" [size]="22" /></span>
-      <span class="crm-resource-copy">
-        <strong>Questionário de pesquisa</strong>
-        <span>Crie perguntas e mantenha seus modelos de pesquisa organizados.</span>
-      </span>
-      <nt-icon name="arrow-up-right" [size]="18" />
-    </a>
-    <div class="crm-resource crm-resource-pending">
-      <span class="crm-resource-icon"><nt-icon name="trend-up" [size]="22" /></span>
-      <span class="crm-resource-copy">
-        <strong>Análise estatística</strong>
-        <span>Disponível quando houver resultados de pesquisas integrados.</span>
-      </span>
-      <span class="crm-pending-label">Em preparação</span>
-    </div>
-    <div class="crm-resource crm-resource-pending">
-      <span class="crm-resource-icon"><nt-icon name="users" [size]="22" /></span>
-      <span class="crm-resource-copy">
-        <strong>Análise individual</strong>
-        <span>Disponível quando houver respostas individuais integradas.</span>
-      </span>
-      <span class="crm-pending-label">Em preparação</span>
-    </div>
-  </section>
-
-  <section class="crm-clients" aria-labelledby="crm-clients-title">
-    <div class="crm-section-heading">
-      <div>
-        <span class="crm-section-kicker">BASE DE CLIENTES</span>
-        <h2 id="crm-clients-title">Filtro de clientes</h2>
-        <p>Pesquise por nome, documento ou e-mail e filtre pelo período de cadastro.</p>
-      </div>
-      <a routerLink="/cliente/listar" class="crm-text-link">Abrir cadastro de clientes <nt-icon name="arrow-up-right" [size]="16" /></a>
-    </div>
-
-    <form class="crm-filters" (ngSubmit)="buscar()">
-      <label class="crm-field crm-field-search">
-        <span>Pesquisar cliente</span>
-        <input type="search" name="cliente" [(ngModel)]="searchTerm" placeholder="Nome, CPF/CNPJ ou e-mail" autocomplete="off" />
-      </label>
-      <label class="crm-field">
-        <span>Data inicial</span>
-        <input type="date" name="dataInicio" [(ngModel)]="dataInicio" />
-      </label>
-      <label class="crm-field">
-        <span>Data final</span>
-        <input type="date" name="dataFim" [(ngModel)]="dataFim" />
-      </label>
-      <div class="crm-filter-actions">
-        <button type="submit" class="crm-button-primary"><nt-icon name="search" [size]="17" /> Filtrar</button>
-        @if (hasFilters) {
-          <button type="button" class="crm-button-secondary" (click)="limpar()">Limpar</button>
         }
       </div>
     </form>
-    @if (validationError) { <p class="crm-message crm-message-error" role="alert">{{ validationError }}</p> }
 
-    <div class="crm-results-heading">
-      <h3>Clientes encontrados</h3>
-      @if (!loading && !error) { <span aria-live="polite">{{ total }} {{ total === 1 ? 'cliente' : 'clientes' }}</span> }
-    </div>
     @if (loading) {
-      <div class="crm-state" role="status"><nt-icon name="loader" [size]="20" /> Carregando clientes…</div>
-    } @else if (error) {
-      <div class="crm-state crm-state-error" role="alert">
-        <nt-icon name="alert-circle" [size]="20" /> {{ error }}
-        <button type="button" class="crm-text-link" (click)="buscar()">Tentar novamente</button>
-      </div>
-    } @else if (clientes.length === 0) {
-      <div class="crm-state"><nt-icon name="search" [size]="20" /> Nenhum cliente encontrado para este filtro.</div>
+      <div class="crm-state" role="status"><nt-icon name="loader" [size]="20" /> Carregando oportunidades…</div>
+    } @else if (error && opportunities.length === 0) {
+      <div class="crm-state crm-state-error" role="alert">{{ error }} <button type="button" class="crm-text-link" (click)="loadSummary()">Tentar novamente</button></div>
     } @else {
-      <div class="crm-table-wrap">
-        <table class="crm-table">
-          <thead><tr><th scope="col">Cliente</th><th scope="col">Contato</th><th scope="col">Cadastro</th><th scope="col">Status</th><th scope="col">Ação</th></tr></thead>
-          <tbody>
-            @for (cliente of clientes; track cliente.id) {
-              <tr>
-                <td><strong>{{ nomeCliente(cliente) }}</strong><small>{{ cliente.cpf || cliente.cnpj || 'Documento não informado' }}</small></td>
-                <td>{{ cliente.email || 'E-mail não informado' }}</td>
-                <td>{{ cliente.dataCadastro ? (cliente.dataCadastro | date:'dd/MM/yyyy') : '—' }}</td>
-                <td><span class="crm-status" [class.is-inactive]="cliente.status !== 'ATIVO'">{{ cliente.status ? statusLabels[cliente.status] : 'Não informado' }}</span></td>
-                <td><a [routerLink]="['/cliente/editar', cliente.id]" [attr.aria-label]="'Abrir cliente ' + nomeCliente(cliente)">Abrir</a></td>
-              </tr>
-            }
-          </tbody>
-        </table>
+      <div class="crm-opportunity-grid">
+        @for (card of filteredOpportunities; track card.id) {
+          <article class="crm-opportunity-card">
+            <div class="crm-opportunity-label">
+              <span [class]="'crm-opportunity-symbol ' + card.id.toLowerCase()"><nt-icon [name]="$any(icon(card.id))" [size]="20" /></span>
+              <h2>{{ card.nome }}</h2>
+            </div>
+            <p><strong>{{ card.quantidade }}</strong> {{ card.unidade.toLowerCase() }}</p>
+            <div class="crm-opportunity-buttons">
+              <button type="button" class="crm-opportunity-action" (click)="iniciarComunicacao(card)"><nt-icon name="send" [size]="15" /> {{ card.acao }}</button>
+              <button type="button" class="crm-opportunity-list" [disabled]="card.quantidade === 0" [attr.aria-expanded]="selectedOpportunity?.id === card.id" (click)="verLista(card)">{{ selectedOpportunity?.id === card.id ? 'Fechar lista' : 'Ver lista' }}</button>
+            </div>
+          </article>
+        } @empty {
+          <div class="crm-state">Nenhuma oportunidade corresponde à pesquisa.</div>
+        }
       </div>
-      <nav class="crm-pagination" aria-label="Páginas de clientes">
-        <span>Página {{ page + 1 }} de {{ totalPages }}</span>
-        <div>
-          <button type="button" (click)="irParaPagina(page - 1)" [disabled]="page === 0">Anterior</button>
-          <button type="button" (click)="irParaPagina(page + 1)" [disabled]="page + 1 >= totalPages">Próxima</button>
-        </div>
-      </nav>
     }
   </section>
+
+  @if (selectedOpportunity) {
+    <section class="crm-opportunity-list-panel" aria-live="polite" [attr.aria-labelledby]="'opportunity-list-' + selectedOpportunity.id">
+      <header><div><h2 [id]="'opportunity-list-' + selectedOpportunity.id">{{ selectedOpportunity.nome }}</h2><p>{{ opportunityRows.length }} registros · {{ selectedOpportunity.unidade }}</p></div><button type="button" aria-label="Fechar lista" (click)="fecharLista()">×</button></header>
+      @if (loadingRows) { <div class="crm-state" role="status">Carregando lista…</div> }
+      @else if (!opportunityRows.length) { <div class="crm-state">Não há registros elegíveis para esta oportunidade.</div> }
+      @else {
+        <div class="crm-opportunity-table-wrap"><table class="crm-opportunity-table"><thead><tr><th>Cliente</th><th>Contato</th><th>Veículo</th><th>Oportunidade</th></tr></thead><tbody>
+          @for (linha of opportunityRows; track linha.clienteId + '-' + linha.veiculo + '-' + linha.detalhe) {
+            <tr><td>{{ linha.nome }}</td><td>{{ linha.email }}</td><td>{{ linha.veiculo || '—' }}</td><td>{{ linha.detalhe }}</td></tr>
+          }
+        </tbody></table></div>
+      }
+    </section>
+  }
 </main>

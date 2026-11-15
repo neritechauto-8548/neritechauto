@@ -84,6 +84,9 @@ public class MovimentacaoEstoque extends BaseEntity {
     @Column(name = "data_movimentacao")
     private LocalDateTime dataMovimentacao;
 
+    @Column(name = "data_emissao")
+    private LocalDate dataEmissao;
+
     @Column(name = "ordem_servico_id")
     private Long ordemServicoId;
 
@@ -263,6 +266,8 @@ public class MovimentacaoEstoque extends BaseEntity {
     public void setDataMovimentacao(LocalDateTime dataMovimentacao) {
         this.dataMovimentacao = dataMovimentacao;
     }
+    public LocalDate getDataEmissao() { return dataEmissao; }
+    public void setDataEmissao(LocalDate dataEmissao) { this.dataEmissao = dataEmissao; }
 
     public Long getOrdemServicoId() {
         return ordemServicoId;

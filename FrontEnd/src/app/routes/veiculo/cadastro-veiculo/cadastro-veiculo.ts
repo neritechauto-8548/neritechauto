@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, Input, Output, EventEmitter } from '@angular/core';
+import { Component, inject, OnInit, Input, Output, EventEmitter, forwardRef } from '@angular/core';
 import { environment } from '@env/environment';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -48,7 +48,7 @@ import {
     ToastModule,
     TagModule,
     SkeletonModule,
-    CadastroCliente
+    forwardRef(() => CadastroCliente)
   ],
   providers: [MessageService]
 })
@@ -63,10 +63,13 @@ export class CadastroVeiculo implements OnInit {
   private readonly permissionsService = inject(NgxPermissionsService);
 
   @Input() modalMode = false;
+  @Input() veiculoId: number | null = null;
+  @Input() clienteInicial: any | null = null;
   @Output() saved = new EventEmitter<VeiculoResponse>();
   @Output() canceled = new EventEmitter<void>();
 
   readonly isUxPreview = environment.uxPreview;
+  buscaAssistidaExpandida = false;
   searchMode: 'placa' | 'chassi' = 'placa';
   lookupState: 'idle' | 'loading' | 'found' | 'none' | 'error' | 'unavailable' = 'idle';
   lookupMessage = '';
@@ -112,11 +115,38 @@ export class CadastroVeiculo implements OnInit {
   existingVehicleId: number | null = null;
 
   get selectedModelImage(): string | undefined { return this.modelos.find(m => m.id === this.form.modeloId)?.imagemUrl; }
+  fotoArquivo: File | null = null;
+  fotoPreviaUrl: string | null = null;
+
+  selecionarFoto(evento: Event): void {
+    const arquivo = (evento.target as HTMLInputElement).files?.[0];
+    if (arquivo) this.prepararFoto(arquivo);
+  }
+
+  soltarFoto(evento: DragEvent): void {
+    evento.preventDefault();
+    const arquivo = evento.dataTransfer?.files[0];
+    if (arquivo) this.prepararFoto(arquivo);
+  }
+
+  private prepararFoto(arquivo: File): void {
+    if (!['image/png', 'image/jpeg'].includes(arquivo.type) || arquivo.size > 5 * 1024 * 1024) {
+      this.messageService.add({ severity: 'warn', summary: 'Imagem inválida', detail: 'Selecione PNG ou JPG de até 5 MB.' });
+      return;
+    }
+    if (this.fotoPreviaUrl) URL.revokeObjectURL(this.fotoPreviaUrl);
+    this.fotoArquivo = arquivo;
+    this.fotoPreviaUrl = URL.createObjectURL(arquivo);
+  }
 
   get canSaveModal(): boolean {
     return !!this.selectedCliente?.id && /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test((this.form.placa || '').trim().toUpperCase())
-      && !!this.form.marcaId && !!this.form.modeloId && !!this.form.anoModeloId
-      && !!this.form.combustivelId && !!this.form.corExterna?.trim() && !this.existingVehicleId && !this.saving && !this.isUxPreview;
+      && this.camposObrigatoriosPreenchidos() && !this.existingVehicleId && !this.saving && !this.isUxPreview;
+  }
+
+  private camposObrigatoriosPreenchidos(): boolean {
+    return !!this.form.placa?.trim() && !!this.form.marcaId && !!this.form.modeloId
+      && !!this.form.anoModeloId && !!this.form.combustivelId && !!this.form.corExterna?.trim();
   }
 
   // Estado Geral
@@ -154,6 +184,13 @@ export class CadastroVeiculo implements OnInit {
   loadingModelos = false;
   loadingAnosModelos = false;
   loadingCombustiveis = false;
+  erroMarcas = '';
+  erroModelos = '';
+  erroAnosModelos = '';
+  erroCombustiveis = '';
+  readonly coresVeiculo = ['Branco', 'Prata', 'Preto', 'Cinza', 'Vermelho', 'Azul', 'Verde', 'Amarelo', 'Bege', 'Marrom', 'Dourado', 'Laranja', 'Roxo'];
+  private sequenciaCarregamentoModelos = 0;
+  private sequenciaCarregamentoAnos = 0;
   statusOptions = getStatusVeiculoOptions();
 
   // Busca de Cliente
@@ -163,6 +200,36 @@ export class CadastroVeiculo implements OnInit {
   ngOnInit() {
     this.loadMarcas();
     this.loadCombustiveis();
+
+    if (this.clienteInicial?.id && !this.veiculoId) {
+      const cliente = this.clienteInicial;
+      this.chooseCustomer({
+        ...cliente,
+        nome: cliente.nome || cliente.nomeCompleto || cliente.nomeFantasia || cliente.razaoSocial || '',
+        cpfCnpj: cliente.cpfCnpj || cliente.cpf || cliente.cnpj || ''
+      });
+    }
+
+    if (this.modalMode && this.veiculoId) {
+      this.id = this.veiculoId;
+      this.loadVeiculo(this.id);
+      return;
+    }
+
+    if (this.modalMode) {
+      const clienteId = this.route.snapshot.queryParamMap.get('clienteId');
+      if (!this.selectedCliente && clienteId) {
+        this.form.clienteId = Number(clienteId);
+        this.clientesService.getById(Number(clienteId)).subscribe(cliente => {
+          this.chooseCustomer({
+            ...cliente,
+            nome: cliente.nomeCompleto || cliente.nomeFantasia || cliente.razaoSocial || '',
+            cpfCnpj: cliente.cpf || cliente.cnpj || ''
+          });
+        });
+      }
+      return;
+    }
 
     // Verificar se é edição (tem ID na rota)
     this.route.paramMap.subscribe(params => {
@@ -197,6 +264,15 @@ export class CadastroVeiculo implements OnInit {
     this.veiculoService.getById(id).subscribe({
       next: (res) => {
         this.form = { ...res };
+        this.selectedFabricationYear = res.anoFabricacao ?? null;
+        this.veiculoService.obterFotoVeiculo(id).subscribe({
+          next: arquivo => {
+            if (!arquivo?.size) return;
+            if (this.fotoPreviaUrl) URL.revokeObjectURL(this.fotoPreviaUrl);
+            this.fotoPreviaUrl = URL.createObjectURL(arquivo);
+          },
+          error: () => { /* Veículos antigos podem não ter foto. */ },
+        });
         // Buscar cliente para preencher o AutoComplete
         if (res.clienteId) {
             this.clientesService.getById(res.clienteId).subscribe(c => {
@@ -228,6 +304,7 @@ export class CadastroVeiculo implements OnInit {
 
   loadMarcas() {
     this.loadingMarcas = true;
+    this.erroMarcas = '';
     this.veiculoService.listMarcas({ ativo: true, size: 1000 }).subscribe({
       next: (page) => {
         this.marcas = page.content;
@@ -235,6 +312,7 @@ export class CadastroVeiculo implements OnInit {
       },
       error: (err) => {
         console.error('Erro ao carregar marcas:', err);
+        this.erroMarcas = 'Não foi possível carregar as marcas. Tente novamente.';
         this.loadingMarcas = false;
       }
     });
@@ -242,6 +320,7 @@ export class CadastroVeiculo implements OnInit {
 
   loadCombustiveis() {
     this.loadingCombustiveis = true;
+    this.erroCombustiveis = '';
     this.veiculoService.listTiposCombustivel().subscribe({
       next: (res) => {
         this.combustiveis = res;
@@ -249,21 +328,27 @@ export class CadastroVeiculo implements OnInit {
       },
       error: (err) => {
         console.error('Erro ao carregar tipos de combustível:', err);
+        this.erroCombustiveis = 'Não foi possível carregar os combustíveis.';
         this.loadingCombustiveis = false;
       }
     });
   }
 
   onMarcaChange() {
+    ++this.sequenciaCarregamentoModelos;
+    ++this.sequenciaCarregamentoAnos;
+    this.loadingModelos = false;
+    this.loadingAnosModelos = false;
+    this.form.modeloId = undefined;
+    this.modelos = [];
+    this.anosModelos = [];
+    this.form.anoModeloId = undefined;
+    this.selectedFabricationYear = null;
     if (this.form.marcaId) {
       this.loadModelos(this.form.marcaId);
     } else {
-      this.modelos = [];
-      this.form.modeloId = undefined;
+      this.loadingModelos = false;
     }
-    this.anosModelos = [];
-    this.form.anoModeloId = undefined;
-    this.selectedFabricationYear=null;
   }
 
   consultarCadastroInterno(): void {
@@ -343,20 +428,28 @@ export class CadastroVeiculo implements OnInit {
   }
 
   loadModelos(marcaId: number) {
+    const sequencia = ++this.sequenciaCarregamentoModelos;
     this.loadingModelos = true;
+    this.erroModelos = '';
+    this.modelos = [];
     this.veiculoService.listModelos(marcaId).subscribe({
       next: (data) => {
+        if (sequencia !== this.sequenciaCarregamentoModelos || marcaId !== this.form.marcaId) return;
         this.modelos = data;
         this.loadingModelos = false;
       },
       error: (err) => {
+        if (sequencia !== this.sequenciaCarregamentoModelos || marcaId !== this.form.marcaId) return;
         console.error('Erro ao carregar modelos:', err);
+        this.erroModelos = 'Não foi possível carregar os modelos desta marca.';
         this.loadingModelos = false;
       }
     });
   }
 
   onModeloChange() {
+    ++this.sequenciaCarregamentoAnos;
+    this.loadingAnosModelos = false;
     if (this.form.modeloId) {
       this.loadAnosModelos(this.form.modeloId);
     } else {
@@ -366,16 +459,22 @@ export class CadastroVeiculo implements OnInit {
   }
 
   loadAnosModelos(modeloId: number) {
+    const sequencia = ++this.sequenciaCarregamentoAnos;
     this.loadingAnosModelos = true;
+    this.erroAnosModelos = '';
+    this.anosModelos = [];
     this.veiculoService.listAnosModelo(modeloId).subscribe({
       next: (data) => {
+        if (sequencia !== this.sequenciaCarregamentoAnos || modeloId !== this.form.modeloId) return;
         this.anosModelos = data;
         const current=data.find(x=>x.id===this.form.anoModeloId);
         this.selectedFabricationYear=current?.anoFabricacao ?? null;
         this.loadingAnosModelos = false;
       },
       error: (err) => {
+        if (sequencia !== this.sequenciaCarregamentoAnos || modeloId !== this.form.modeloId) return;
         console.error('Erro ao carregar anos modelo:', err);
+        this.erroAnosModelos = 'Não foi possível carregar os anos deste modelo.';
         this.loadingAnosModelos = false;
       }
     });
@@ -416,11 +515,19 @@ export class CadastroVeiculo implements OnInit {
     return this.combustiveis.map(c => ({ label: c.nome, value: c.id }));
   }
 
+  get corOptions() {
+    return this.coresVeiculo.map(cor => ({ label: cor, value: cor }));
+  }
+
   // ========== SALVAR VEÍCULO ==========
 
   salvar() {
     if (this.modalMode && !this.canSaveModal) {
       this.messageService.add({severity:'warn',summary:'Dados obrigatórios',detail:'Selecione cliente, placa, marca, modelo, ano de fabricação/modelo, combustível e cor válidos. O modo demonstração não grava dados.'});
+      return;
+    }
+    if (!this.modalMode && !this.camposObrigatoriosPreenchidos()) {
+      this.messageService.add({severity:'warn',summary:'Dados obrigatórios',detail:'Preencha placa, marca, modelo, ano do modelo, combustível e cor.'});
       return;
     }
     const isNew = !this.id;
@@ -495,15 +602,24 @@ export class CadastroVeiculo implements OnInit {
 
     request.subscribe({
       next: (response) => {
-        this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Veículo salvo com sucesso!' });
-        
-        if (this.modalMode) { this.saved.emit(response); }
-        else if (!this.id && response.id) {
-           this.router.navigate(['/veiculo/editar', response.id], { replaceUrl: true });
-        }
-
-        this.id = response.id; 
-        this.saving = false;
+        const eraNovo = !this.id;
+        const concluir = () => {
+          this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Veículo salvo com sucesso!' });
+          if (this.modalMode) this.saved.emit(response);
+          else if (eraNovo && response.id) this.router.navigate(['/veiculo/editar', response.id], { replaceUrl: true });
+          this.id = response.id;
+          this.saving = false;
+        };
+        if (this.fotoArquivo && response.id) {
+          this.id = response.id;
+          this.veiculoService.salvarFotoVeiculo(response.id, this.fotoArquivo).subscribe({
+            next: () => { this.fotoArquivo = null; concluir(); },
+            error: () => {
+              this.messageService.add({ severity: 'error', summary: 'Foto não salva', detail: 'O veículo foi salvo. Tente enviar a foto novamente.' });
+              this.saving = false;
+            },
+          });
+        } else concluir();
       },
       error: (err) => {
         console.error('Erro ao salvar veículo:', err);

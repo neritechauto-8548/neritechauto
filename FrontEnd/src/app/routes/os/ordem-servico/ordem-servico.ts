@@ -14,7 +14,8 @@ import { InputTextModule } from 'primeng/inputtext';
 // Shared
 import { OrdemServicoService } from '../ordem-servico.service';
 import { OrdemServicoResponse } from '../models/os.models';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { NgxPermissionsService } from 'ngx-permissions';
 
 @Pipe({ name: 'min', standalone: true })
@@ -37,14 +38,17 @@ export class MinPipe implements PipeTransform {
     MatIconModule,
     MatMenuModule,
     MatButtonModule,
+    ConfirmDialogModule,
     MinPipe,
   ],
+  providers: [ConfirmationService],
 })
 export class OrdemServico implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly osService = inject(OrdemServicoService);
   private readonly messageService = inject(MessageService);
+  private readonly confirmationService = inject(ConfirmationService);
   private readonly permissionsService = inject(NgxPermissionsService);
 
   // Filtro
@@ -74,6 +78,41 @@ export class OrdemServico implements OnInit {
 
   setCurrent(row: any) {
     this.currentRow = row;
+  }
+
+  podeExcluirOS(): boolean {
+    return !!this.permissionsService.getPermission('OS_EXCLUIR');
+  }
+
+  excluirOS(row: any): void {
+    if (!this.podeExcluirOS()) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Atenção',
+        detail: 'Seu perfil não possui permissão para excluir esta ordem de serviço.',
+      });
+      return;
+    }
+
+    this.confirmationService.confirm({
+      header: 'Excluir ordem de serviço',
+      message: `Deseja excluir a OS ${row.numeroOS}? Esta ação não pode ser desfeita.`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Excluir',
+      rejectLabel: 'Cancelar',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => this.osService.delete(row.os).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'OS excluída', detail: `${row.numeroOS} foi removida.` });
+          this.load();
+        },
+        error: (err: any) => this.messageService.add({
+          severity: 'error',
+          summary: 'Não foi possível excluir a OS',
+          detail: err?.error?.message || 'Verifique os vínculos e tente novamente.',
+        }),
+      }),
+    });
   }
 
   goPrev() {
@@ -165,6 +204,11 @@ export class OrdemServico implements OnInit {
         this.orders = [];
         this.totalItems = 0;
         this.loading = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Não foi possível carregar as ordens de serviço',
+          detail: err?.error?.message || 'Verifique sua conexão e tente novamente.'
+        });
       },
     });
   }
@@ -182,9 +226,21 @@ export class OrdemServico implements OnInit {
       placa: o?.placaVeiculo || '',
       cliente: o?.nomeCliente || 'Cliente N/A',
       veiculo: o?.nomeVeiculo || '',
+      valorTotal: o?.valorTotal ?? null,
+      tipoOS: o?.tipoOS || '',
+      tipoLabel: this.getTipoLabel(o?.tipoOS),
       data, hora,
       statusNome: o?.statusNome || '',
       statusCor: o?.statusCor || ''
     };
+  }
+
+  private getTipoLabel(tipo?: string): string {
+    const labels: Record<string, string> = {
+      MANUTENCAO: 'Manutenção', REPARO: 'Reparo', REVISAO: 'Revisão',
+      DIAGNOSTICO: 'Diagnóstico', ORCAMENTO: 'Orçamento', GARANTIA: 'Garantia',
+      RECALL: 'Recall', VENDA_PRODUTO: 'Venda de produto', CORTESIA: 'Cortesia', PERDA_TOTAL: 'Perda total'
+    };
+    return tipo ? (labels[tipo] || tipo) : '—';
   }
 }

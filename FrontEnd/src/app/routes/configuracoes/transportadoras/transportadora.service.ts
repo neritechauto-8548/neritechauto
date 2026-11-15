@@ -84,7 +84,7 @@ export class TransportadoraService {
     return this.http.put<Transportadora>(`${this.base}/${id}`, data,
       { headers: { 'If-Match': String(versao) } });
   }
-  inativar(id: number): Observable<void> {
+  excluir(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
   historico(id: number, page = 0): Observable<Pagina<HistoricoTransportadora>> {

@@ -250,11 +250,15 @@
               <div class="count">{{acessorioDraft.descricao.length}}/200</div>
               <div *ngIf="!acessorioDraft.descricao" class="suggestions"><span>Sugestões: </span><button *ngFor="let s of sugeridos" (click)="escolherSugestao(s)">{{s}}</button></div>
               <div *ngIf="duplicado" class="duplicate-warning" role="alert"><strong>⚠ &nbsp; Descrição já cadastrada</strong><p>"{{acessorioDraft.descricao}}" já está na lista de acessórios. Cadastrar de novo deixa o checklist com itens repetidos.</p></div>
+              <div class="accessory-options">
+                <div class="accessory-option"><span>Padrão</span><div class="segment small-segment"><button type="button" [class.selected]="acessorioDraft.padrao" (click)="acessorioDraft.padrao=true">Sim</button><button type="button" [class.selected]="!acessorioDraft.padrao" (click)="acessorioDraft.padrao=false">Não</button></div></div>
+                <div class="accessory-option"><span>Ativo</span><div class="segment small-segment"><button type="button" [class.selected]="acessorioDraft.ativo" (click)="acessorioDraft.ativo=true">Sim</button><button type="button" [class.selected]="!acessorioDraft.ativo" (click)="acessorioDraft.ativo=false">Não</button></div></div>
+              </div>
             </section>
             <section class="nested-table padded">
               <div class="subheading"><span class="soft-icon">☷</span><div><h3>Checklist do veículo</h3><p>Define se o item entra na conferência de acessórios</p></div></div>
               <label class="check-box"><input type="checkbox" [(ngModel)]="acessorioDraft.checklist"/><span><strong>Incluir no checklist do veículo</strong><small>O atendente marca se o acessório está presente e pode registrar uma observação.</small></span></label>
-              <div *ngIf="acessorioDraft.checklist" class="check-preview"><p>Prévia na conferência do veículo</p><div><input type="checkbox" checked disabled/> {{acessorioDraft.descricao||'Nome do acessório'}} <input placeholder="Comentário (opcional)" disabled/></div></div>
+              <div *ngIf="acessorioDraft.checklist" class="check-preview"><p>Prévia na conferência do veículo</p><div><input type="checkbox" [checked]="acessorioDraft.padrao" disabled/> {{acessorioDraft.descricao||'Nome do acessório'}} <input [(ngModel)]="acessorioDraft.comentario" maxlength="500" placeholder="Comentário padrão (opcional)" aria-label="Comentário padrão do acessório"/></div></div>
             </section>
           </div>
           <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn primary" [disabled]="salvando" (click)="salvarAcessorio()">＋ &nbsp; {{acessorioDraft.id?'Salvar acessório':'Cadastrar acessório'}}</button></footer>

@@ -56,6 +56,7 @@ public class MovimentacaoEstoqueService {
         MovimentacaoEstoque entity = mapper.toEntity(request);
         entity.setProduto(produto);
         entity.setDataMovimentacao(LocalDateTime.now());
+        if (entity.getDataEmissao() == null) entity.setDataEmissao(java.time.LocalDate.now());
 
         if (request.localizacaoOrigemId() != null) {
             LocalizacaoEstoque origem = localizacaoRepository.findById(request.localizacaoOrigemId())
@@ -96,6 +97,12 @@ public class MovimentacaoEstoqueService {
         contasPagarService.create(request.empresaId(), new com.neritech.saas.financeiro.dto.ContasPagarRequest(
                 "Compra de Produto - Mov. Estoque",
                 request.fornecedorId(),
+                null, // funcionarioId
+                null, // tipoFavorecido (compatibilidade de lançamentos legados)
+                null, // tipoDocumentoId
+                java.math.BigDecimal.ZERO, // valorAcrescimoDesconto
+                null, // grupoId
+                null, // etiquetaId
                 request.documentoNumero() != null ? request.documentoNumero() : "MOV-" + System.currentTimeMillis(), // numeroDocumento
                 java.time.LocalDate.now(), // dataEmissao
                 java.time.LocalDate.now().plusDays(30), // dataVencimento

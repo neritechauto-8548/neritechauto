@@ -15,6 +15,8 @@ export interface Seguradora {
   observacoes: string | null;
   margemRefatoramento: number | null;
   site: string | null;
+  estado: string | null;
+  cidade: string | null;
   retencaoIss: boolean;
   ativo: boolean;
   versao: number;
@@ -23,7 +25,7 @@ export interface Seguradora {
 
 export type SeguradoraForm = Pick<Seguradora,
   'cnpj' | 'razaoSocial' | 'nomeFantasia' | 'inscricaoEstadual' | 'inscricaoMunicipal' |
-  'email' | 'observacoes' | 'margemRefatoramento' | 'site' | 'retencaoIss' | 'ativo'>;
+  'email' | 'observacoes' | 'margemRefatoramento' | 'site' | 'estado' | 'cidade' | 'retencaoIss' | 'ativo'>;
 
 export interface FiltrosSeguradoras {
   cnpj?: string;
@@ -81,6 +83,9 @@ export class SeguradoraService {
   }
   inativar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}`);
+  }
+  excluir(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}/excluir`);
   }
   historico(id: number, page = 0): Observable<Pagina<HistoricoSeguradora>> {
     return this.http.get<Pagina<HistoricoSeguradora>>(`${this.base}/${id}/historico`,

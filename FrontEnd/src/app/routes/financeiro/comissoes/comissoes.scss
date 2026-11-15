@@ -32,19 +32,19 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .com-crumbs span:first-child { color: #182033; }
 .com-navigation {
-  display: flex; align-items: center; gap: 4px; height: 40px;
-  padding: 3px 5px; margin-bottom: 12px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 44px;
+  padding: 4px; margin-bottom: 12px;
   background: #fff; border: 1px solid var(--com-border);
   border-radius: 9px; box-shadow: 0 1px 2px #131e3210;
   overflow-x: auto; white-space: nowrap;
 }
 .com-navigation a {
-  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
   color: #273044; text-decoration: none; border-radius: 7px;
-  font-size: 13px; line-height: 17px;
+  font-size: 14px; line-height: 20px;
 }
 .com-navigation a:hover { background: #f2f5f9; }
-.com-navigation a.active { background: var(--com-blue-soft); color: #0b265c; font-weight: 600; }
+.com-navigation a.active { background: #dbeafe; color: #1e3a8a; font-weight: 600; }
 .com-icon { display: inline-block; width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .com-icon-sm { width: 14px; height: 14px; }
 .com-heading {

@@ -24,5 +24,6 @@ public record MovimentacaoEstoqueRequest(
         String motivo,
         String observacoes,
         @NotNull Long usuarioResponsavel,
-        Long ordemServicoId) {
+        Long ordemServicoId,
+        LocalDate dataEmissao) {
 }

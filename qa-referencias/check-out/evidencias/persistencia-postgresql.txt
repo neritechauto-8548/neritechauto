@@ -1,0 +1,18 @@
+Ambiente confirmado: PostgreSQL 15.4 — banco nerisys — schema public — Flyway V368.
+Sessão Playwright: GET /api/usuarios/me = 200; empresa autenticada = 12.
+GET /api/v1/rh/funcionarios/13/foto = 200 com X-Tenant-Id: 12 na navegação do detalhe da OS.
+
+Dados sintéticos TESTE_MVP_, empresa 12:
+ordem_servico id=21, numero=OS-14217
+fin_pagamentos: id=20, ordem_servico_id=21, valor_pago=100.00, status=CONFIRMADO
+fin_contas_receber: id=22, numero_titulo=OS-14217, valor_nominal=100.00, valor_pago=100.00, valor_pendente=0.00, status=PAGO
+fin_recebimentos_titulos: id=5, conta_receber_id=22, valor_recebido=100.00
+nfe_interna: id=1, ordem_servico_id=21, empresa_id=12, status=EMITIDA; contagem para a OS após emissão repetida = 1
+
+Consultas de conferência (executadas com conexão JDBC de backend/.env):
+select current_database(), current_schema();
+select version from flyway_schema_history where success=true order by installed_rank desc limit 1;
+select id, empresa_id, ordem_servico_id, valor_pago, status from fin_pagamentos where id=20;
+select id, empresa_id, numero_titulo, valor_nominal, valor_pago, valor_pendente, status from fin_contas_receber where id=22;
+select id, empresa_id, conta_receber_id, valor_recebido from fin_recebimentos_titulos where id=5;
+select count(*) from nfe_interna where empresa_id=12 and ordem_servico_id=21;

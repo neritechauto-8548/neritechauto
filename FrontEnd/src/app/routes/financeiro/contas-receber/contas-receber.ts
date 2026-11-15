@@ -20,6 +20,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { MessageService } from 'primeng/api';
 import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { ConfirmationDialogComponent } from '../../../shared/components/confirmation-dialog/confirmation-dialog.component';
+import { RouterLink } from '@angular/router';
 
 import { FinanceiroService } from '../financeiro.service';
 import { RelatoriosService } from '../../relatorios/relatorios.service';
@@ -41,7 +42,7 @@ import {
     CommonModule, FormsModule, ButtonModule, InputTextModule, TableModule,
     TagModule, DialogModule, DatePickerModule, InputNumberModule, TextareaModule,
     AutoCompleteModule, ToastModule, SelectModule, ConfirmationDialogComponent,
-    TabsModule, DrawerModule, SplitButtonModule, CheckboxModule
+    TabsModule, DrawerModule, SplitButtonModule, CheckboxModule, RouterLink
   ],
   providers: [MessageService, ConfirmationService]
 })
@@ -55,6 +56,8 @@ export class ContasReceberComponent implements OnInit {
 
   loading = false;
   salvando = false;
+  filtersVisible = false;
+  empresaAtivaNome = '';
   rows: ContasReceberResponse[] = [];
   selectedRows: ContasReceberResponse[] = [];
   termo = '';
@@ -81,6 +84,10 @@ export class ContasReceberComponent implements OnInit {
   dialogVisible = false;
   receberDialogVisible = false;
   dialogDetalhesVisible = false;
+  grupoDialogVisible = false;
+  contasAgrupadas: ContasReceberResponse[] = [];
+  observacoesTitulo: any[] = [];
+  novaObservacao = '';
   quitarLoteDialogVisible = false;
   editandoId: number | null = null;
   receberRowSelected!: ContasReceberResponse;
@@ -149,6 +156,7 @@ export class ContasReceberComponent implements OnInit {
 
     this.carregar();
     this.carregarAuxiliares();
+    this.service.empresaAtivaFinanceira().subscribe({ next: empresa => this.empresaAtivaNome = empresa.nome || '', error: () => this.empresaAtivaNome = '' });
   }
 
   onTermoChange() {
@@ -168,6 +176,12 @@ export class ContasReceberComponent implements OnInit {
   contasBancarias: any[] = [];
   departamentos: any[] = [];
   planosConta: any[] = [];
+  seguradoras: any[] = [];
+  tiposDocumentoFinanceiro: any[] = [];
+  etiquetasFinanceiras: any[] = [];
+  tipoFavorecido: 'CLIENTE' | 'SEGURADORA' = 'CLIENTE';
+  quantidadeParcelas = 1;
+  intervaloParcelas = 30;
 
   // Autocomplete cliente
   clientesFiltrados: any[] = [];
@@ -203,6 +217,13 @@ export class ContasReceberComponent implements OnInit {
       centroCustoId: null as number | null,
       planoContasId: null as number | null,
       numeroTitulo: '',
+      numeroDocumento: '',
+      tipoFavorecido: 'CLIENTE' as 'CLIENTE' | 'SEGURADORA',
+      seguradoraId: null as number | null,
+      tipoDocumentoId: null as number | null,
+      valorAcrescimoDesconto: 0,
+      valorTarifa: 0,
+      etiquetaId: null as number | null,
     };
   }
 
@@ -238,6 +259,9 @@ export class ContasReceberComponent implements OnInit {
       },
       error: err => console.error('Erro planos conta', err)
     });
+    this.service.listSeguradoras().subscribe({ next: res => this.seguradoras = res?.content || res || [], error: () => this.seguradoras = [] });
+    this.service.listTiposDocumento().subscribe({ next: res => this.tiposDocumentoFinanceiro = res?.content || res || [], error: () => this.tiposDocumentoFinanceiro = [] });
+    this.service.listarEtiquetasReceber().subscribe({ next: res => this.etiquetasFinanceiras = res || [], error: () => this.etiquetasFinanceiras = [] });
   }
 
   carregar() {
@@ -412,11 +436,44 @@ export class ContasReceberComponent implements OnInit {
     });
   }
 
+  estornarSelecionadas(): void {
+    const quitadas = this.selectedRows.filter(row => row.status === StatusTitulo.PAGO);
+    if (!quitadas.length) { this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Selecione contas recebidas para estornar.' }); return; }
+    forkJoin(quitadas.map(row => this.service.desfazerQuitacao(row.id))).subscribe({
+      next: () => { this.selectedRows = []; this.carregar(); this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Contas estornadas.' }); },
+      error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível estornar todas as contas.' })
+    });
+  }
+
+  removerSelecionadas(): void {
+    if (!this.selectedRows.length) return;
+    this.confirmationService.confirm({ title: 'Remover contas', message: `Deseja remover ${this.selectedRows.length} contas selecionadas?`, confirmText: 'Remover', cancelText: 'Cancelar', type: 'danger' }).subscribe(confirmed => {
+      if (!confirmed) return;
+      forkJoin(this.selectedRows.map(row => this.service.deleteReceber(row.id))).subscribe({
+        next: () => { this.selectedRows = []; this.carregar(); },
+        error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível remover todas as contas.' })
+      });
+    });
+  }
+
   abrirNovo() {
     this.editandoId = null;
     this.form = this.emptyForm();
     this.clienteNome = '';
+    this.tipoFavorecido = 'CLIENTE';
+    this.quantidadeParcelas = 1;
     this.dialogVisible = true;
+  }
+
+  vencimentoParcela(index: number): Date {
+    const base = this.form.dataVencimento instanceof Date ? this.form.dataVencimento : new Date(`${this.form.dataVencimento}T00:00:00`);
+    const date = new Date(base);
+    date.setDate(date.getDate() + index * Math.max(1, Number(this.intervaloParcelas) || 30));
+    return date;
+  }
+
+  get previewParcelas(): number[] {
+    return Array.from({ length: Math.min(120, Math.max(1, Number(this.quantidadeParcelas) || 1)) }, (_, index) => index);
   }
 
   abrirEditar(row: ContasReceberResponse) {
@@ -436,6 +493,13 @@ export class ContasReceberComponent implements OnInit {
       centroCustoId: row.centroCustoId,
       planoContasId: row.planoContasId,
       numeroTitulo: row.numeroTitulo || '',
+      numeroDocumento: row.numeroDocumento || '',
+      tipoFavorecido: row.tipoFavorecido || 'CLIENTE',
+      seguradoraId: row.seguradoraId || null,
+      tipoDocumentoId: row.tipoDocumentoId || null,
+      valorAcrescimoDesconto: row.valorAcrescimoDesconto || 0,
+      valorTarifa: row.valorTarifa || 0,
+      etiquetaId: row.etiquetaId || null,
     };
     this._clienteNome = `Cliente #${row.clienteId}`;
     this.dialogVisible = true;
@@ -445,10 +509,69 @@ export class ContasReceberComponent implements OnInit {
     this.service.getReceberById(row.id).subscribe({
       next: (res) => {
         this.detalhesRowSelected = res;
+        this.novaObservacao = '';
+        this.service.listarObservacoesReceber(row.id).subscribe({ next: items => this.observacoesTitulo = items || [], error: () => this.observacoesTitulo = [] });
         this.dialogDetalhesVisible = true;
       },
       error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Erro ao carregar detalhes.' })
     });
+  }
+
+  enviarObservacao(): void {
+    if (!this.detalhesRowSelected || !this.novaObservacao.trim()) return;
+    this.service.adicionarObservacaoReceber(this.detalhesRowSelected.id, this.novaObservacao).subscribe({
+      next: item => { this.observacoesTitulo = [...this.observacoesTitulo, item]; this.novaObservacao = ''; },
+      error: err => this.messageService.add({ severity: 'error', summary: 'Erro', detail: err?.error?.message || 'Não foi possível enviar a observação.' })
+    });
+  }
+
+  agruparSelecionadas(): void {
+    if (this.selectedRows.length < 2) {
+      this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Selecione pelo menos duas contas a receber.' });
+      return;
+    }
+    this.service.agruparReceber(this.selectedRows.map(row => row.id)).subscribe({
+      next: () => { this.selectedRows = []; this.carregar(); this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Contas agrupadas.' }); },
+      error: err => this.messageService.add({ severity: 'error', summary: 'Erro', detail: err?.error?.message || 'Não foi possível agrupar as contas.' })
+    });
+  }
+
+  abrirContasAgrupadas(row: ContasReceberResponse): void {
+    this.service.listarGrupoReceber(row.id).subscribe({
+      next: result => { this.contasAgrupadas = result || []; this.grupoDialogVisible = true; },
+      error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível consultar as contas agrupadas.' })
+    });
+  }
+
+  salvarEtiqueta(row: ContasReceberResponse): void {
+    const dto: ContasReceberRequest = {
+      descricao: row.descricao, clienteId: row.clienteId, dataEmissao: row.dataEmissao, dataVencimento: row.dataVencimento,
+      valorOriginal: row.valorOriginal, tipoTitulo: row.tipoTitulo, status: row.status, observacoes: row.observacoes,
+      numeroTitulo: row.numeroTitulo, numeroDocumento: row.numeroDocumento, tipoFavorecido: row.tipoFavorecido || 'CLIENTE',
+      seguradoraId: row.seguradoraId, valorAcrescimoDesconto: row.valorAcrescimoDesconto, valorTarifa: row.valorTarifa,
+      tipoDocumentoId: row.tipoDocumentoId, etiquetaId: row.etiquetaId, contaBancariaId: row.contaBancariaId,
+      formaPagamentoId: row.formaPagamentoId, centroCustoId: row.centroCustoId, planoContasId: row.planoContasId,
+      valorRecebido: row.valorRecebido, saldoDevedor: row.saldoDevedor
+    };
+    this.service.updateReceber(row.id, dto).subscribe({ error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível salvar a etiqueta.' }) });
+  }
+
+  imprimirComprovante(row: ContasReceberResponse): void {
+    this.service.comprovanteReceber(row.id).subscribe({
+      next: blob => this.relatoriosService.abrirBlobEmNovaAba(blob),
+      error: err => this.messageService.add({ severity: 'error', summary: 'Erro', detail: err?.error?.message || 'Não foi possível gerar o comprovante.' })
+    });
+  }
+
+  exportarComprovanteCsv(row: ContasReceberResponse): void {
+    const campos: [string, unknown][] = [
+      ['Código', row.id], ['Descrição', row.descricao], ['Favorecido', row.tipoFavorecido === 'SEGURADORA' ? row.seguradoraNome : row.clienteNome],
+      ['Documento', row.numeroDocumento], ['Emissão', row.dataEmissao], ['Vencimento', row.dataVencimento],
+      ['Valor bruto', row.valorOriginal], ['Acréscimo/Desconto', row.valorAcrescimoDesconto], ['Tarifa', row.valorTarifa], ['Status', row.status]
+    ];
+    const csv = '\uFEFF' + campos.map(([chave, valor]) => `"${String(chave).replaceAll('"', '""')}","${String(valor ?? '').replaceAll('"', '""')}"`).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = `comprovante-conta-receber-${row.id}.csv`; link.click(); URL.revokeObjectURL(url);
   }
 
   getAnexoIcon(tipo: string): string {
@@ -505,8 +628,8 @@ export class ContasReceberComponent implements OnInit {
   }
 
   salvar() {
-    if (!this.form.descricao || !this.form.valorOriginal) {
-      this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Preencha Descrição e Valor.' });
+    if (!this.form.descricao || !this.form.valorOriginal || !this.form.planoContasId || (this.form.tipoFavorecido === 'CLIENTE' && !this.form.clienteId) || (this.form.tipoFavorecido === 'SEGURADORA' && !this.form.seguradoraId) || !this.form.tipoDocumentoId) {
+      this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Preencha os campos obrigatórios da conta.' });
       return;
     }
     this.salvando = true;
@@ -520,19 +643,40 @@ export class ContasReceberComponent implements OnInit {
       valorOriginal: this.form.valorOriginal,
       tipoTitulo: this.form.tipoTitulo,
       observacoes: this.form.observacoes || undefined,
-      status: this.form.receberAgora ? StatusTitulo.PAGO : StatusTitulo.ABERTO,
-      dataRecebimento: this.form.receberAgora ? toISO(new Date()) : undefined,
-      valorRecebido: this.form.receberAgora ? this.form.valorOriginal : undefined,
+      status: this.form.dataRecebimento ? StatusTitulo.PAGO : StatusTitulo.ABERTO,
+      dataRecebimento: this.form.dataRecebimento ? toISO(this.form.dataRecebimento) : undefined,
+      valorRecebido: this.form.dataRecebimento ? this.form.valorOriginal : undefined,
       formaPagamentoId: this.form.formaPagamentoId || undefined,
       contaBancariaId: this.form.contaBancariaId || undefined,
       centroCustoId: this.form.centroCustoId || undefined,
       planoContasId: this.form.planoContasId || undefined,
       numeroTitulo: this.form.numeroTitulo || undefined,
+      numeroDocumento: this.form.numeroDocumento || undefined,
+      tipoFavorecido: this.form.tipoFavorecido,
+      seguradoraId: this.form.tipoFavorecido === 'SEGURADORA' ? this.form.seguradoraId : undefined,
+      valorAcrescimoDesconto: this.form.valorAcrescimoDesconto || 0,
+      valorTarifa: this.form.valorTarifa || 0,
+      etiquetaId: this.form.etiquetaId || undefined,
+      tipoDocumentoId: this.form.tipoDocumentoId,
     };
 
-    const op$ = this.editandoId
+    const totalCentavos = Math.round(Number(this.form.valorOriginal) * 100);
+    const parcelaBaseCentavos = Math.floor(totalCentavos / this.quantidadeParcelas);
+    const parcelas = !this.editandoId && this.quantidadeParcelas > 1
+      ? Array.from({ length: this.quantidadeParcelas }, (_, index) => ({
+          ...dto,
+          descricao: this.form.descricao,
+          numeroTitulo: undefined,
+          dataVencimento: toISO(this.vencimentoParcela(index)),
+          valorOriginal: (index === this.quantidadeParcelas - 1 ? totalCentavos - parcelaBaseCentavos * index : parcelaBaseCentavos) / 100,
+          valorRecebido: undefined,
+          dataRecebimento: undefined,
+          status: StatusTitulo.ABERTO,
+        } as ContasReceberRequest))
+      : null;
+    const op$: import('rxjs').Observable<unknown> = this.editandoId
       ? this.service.updateReceber(this.editandoId, dto)
-      : this.service.createReceber(dto);
+      : parcelas ? this.service.createReceberParcelas(parcelas) : this.service.createReceber(dto);
 
     op$.subscribe({
       next: () => {
@@ -541,7 +685,7 @@ export class ContasReceberComponent implements OnInit {
         this.salvando = false;
         this.carregar();
       },
-      error: (e) => {
+      error: (e: any) => {
         this.salvando = false;
         this.messageService.add({ severity: 'error', summary: 'Erro', detail: e?.error?.message || 'Erro ao salvar.' });
       }
@@ -559,21 +703,24 @@ export class ContasReceberComponent implements OnInit {
 
     if (vencimento < hoje) {
       // Multa padrão de 2%
-      multa = row.valorOriginal * 0.02;
+      multa = (row.saldoDevedor ?? Math.max(0, row.valorOriginal - (row.valorRecebido || 0))) * 0.02;
       // Juros padrão de 0.033% ao dia (aproximadamente 1% ao mês)
       const diffTime = Math.abs(hoje.getTime() - vencimento.getTime());
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      juros = row.valorOriginal * 0.00033 * diffDays;
+      juros = (row.saldoDevedor ?? Math.max(0, row.valorOriginal - (row.valorRecebido || 0))) * 0.00033 * diffDays;
     }
 
     this.formRecebimento = {
       id: row.id,
       descricao: row.descricao,
-      valorOriginal: row.valorOriginal,
+      valorOriginal: row.saldoDevedor ?? Math.max(0, row.valorOriginal - (row.valorRecebido || 0)),
+      valorLiquidar: row.saldoDevedor ?? Math.max(0, row.valorOriginal - (row.valorRecebido || 0)),
+      tipoLiquidacao: 'TOTAL',
+      dataVencimentoNovaParcela: new Date(new Date(row.dataVencimento + 'T00:00').setDate(new Date(row.dataVencimento + 'T00:00').getDate() + 30)),
       valorJuros: Number(juros.toFixed(2)),
       valorMulta: Number(multa.toFixed(2)),
       valorDesconto: 0,
-      valorTotal: Number((row.valorOriginal + juros + multa).toFixed(2)),
+      valorTotal: Number(((row.saldoDevedor ?? Math.max(0, row.valorOriginal - (row.valorRecebido || 0))) + juros + multa).toFixed(2)),
       dataRecebimento: new Date(),
       formaPagamentoId: row.formaPagamentoId || (this.formasPagamento.length > 0 ? this.formasPagamento[0].value : null),
       contaBancariaId: row.contaBancariaId || (this.contasBancarias.length > 0 ? this.contasBancarias[0].value : null),
@@ -583,7 +730,9 @@ export class ContasReceberComponent implements OnInit {
   }
 
   recalcularTotalRecebimento() {
-    const original = this.formRecebimento.valorOriginal || 0;
+    const original = this.formRecebimento.tipoLiquidacao === 'PARCIAL'
+      ? Number(this.formRecebimento.valorLiquidar || 0)
+      : Number(this.formRecebimento.valorOriginal || 0);
     const juros = this.formRecebimento.valorJuros || 0;
     const multa = this.formRecebimento.valorMulta || 0;
     const desconto = this.formRecebimento.valorDesconto || 0;
@@ -602,7 +751,7 @@ export class ContasReceberComponent implements OnInit {
       valorOriginal: this.receberRowSelected.valorOriginal,
       tipoTitulo: this.receberRowSelected.tipoTitulo,
       observacoes: this.receberRowSelected.observacoes,
-      status: StatusTitulo.PAGO,
+      status: StatusTitulo.ABERTO,
       dataRecebimento: toISO(this.formRecebimento.dataRecebimento),
       valorRecebido: this.formRecebimento.valorTotal,
       valorJuros: this.formRecebimento.valorJuros,
@@ -612,9 +761,16 @@ export class ContasReceberComponent implements OnInit {
       contaBancariaId: this.formRecebimento.contaBancariaId,
       centroCustoId: this.receberRowSelected.centroCustoId,
       planoContasId: this.receberRowSelected.planoContasId,
+      tipoFavorecido: this.receberRowSelected.tipoFavorecido || 'CLIENTE',
+      seguradoraId: this.receberRowSelected.seguradoraId,
+      tipoDocumentoId: this.receberRowSelected.tipoDocumentoId,
+      valorAcrescimoDesconto: this.receberRowSelected.valorAcrescimoDesconto || 0,
+      valorTarifa: this.receberRowSelected.valorTarifa || 0,
+      dataVencimentoNovaParcela: this.formRecebimento.tipoLiquidacao === 'PARCIAL'
+        ? toISO(this.formRecebimento.dataVencimentoNovaParcela) : undefined,
     };
 
-    this.service.updateReceber(this.formRecebimento.id, dto).subscribe({
+    this.service.receberTitulo(this.formRecebimento.id, dto).subscribe({
       next: () => {
         this.messageService.add({ severity: 'success', summary: 'Recebido!', detail: 'Conta marcada como recebida.' });
         this.receberDialogVisible = false;

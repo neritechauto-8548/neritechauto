@@ -1,0 +1,8 @@
+2026-11-13 18:14:54 - The following 1 profile is active: "prod"
+2026-11-13 18:15:09 - Database: jdbc:postgresql://localhost:5434/nerisys (PostgreSQL 15.4)
+2026-11-13 18:15:11 - Database: jdbc:postgresql://localhost:5434/nerisys (PostgreSQL 15.4)
+2026-11-13 18:15:12 - Successfully validated 348 migrations (execution time 00:00.480s)
+2026-11-13 18:15:12 - Current version of schema "public": 367
+2026-11-13 18:15:12 - Migrating schema "public" to version "368 - adicionar status recusado agendamento"
+2026-11-13 18:15:12 - Successfully applied 1 migration to schema "public", now at version v368 (execution time 00:00.043s)
+2026-11-13 18:15:12 - Migração do Flyway concluída com sucesso

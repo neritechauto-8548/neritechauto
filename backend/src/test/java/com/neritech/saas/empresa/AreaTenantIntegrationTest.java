@@ -3,7 +3,7 @@ package com.neritech.saas.empresa;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class AreaTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate jdbc;
-    @Autowired FuncaoRepository funcoes; @Autowired UsuarioRepository usuarios; @Autowired PasswordEncoder encoder;
+    @Autowired GrupoUsuarioRepository funcoes; @Autowired UsuarioRepository usuarios; @Autowired PasswordEncoder encoder;
 
     @Test
     void protegeDuplicidadeInativacaoVinculosTenantEPermissao() throws Exception {
@@ -54,5 +54,5 @@ class AreaTenantIntegrationTest extends AbstractIntegrationTest {
         var map=new java.util.HashMap<String,Object>(); map.put("empresaId",empresa); map.put("codigo",codigo); map.put("descricao",nome); map.put("ativo",true); map.put("ordem",0); if(versao!=null)map.put("versao",versao); return json.writeValueAsString(map);
     }
     private long empresa(String s){return jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id",Long.class,s+Long.toString(System.nanoTime(),36),"Empresa "+s);}
-    private String login(long empresa,String email,String role)throws Exception{var f=funcoes.save(TestDataBuilder.umaFuncao().comEmpresaId(empresa).comNome(role).build());usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa).comEmail(email).comSenha(encoder.encode("senha123")).comFuncao(f).build());var r=mvc.perform(post("/auth/login").header("X-Tenant-Id",Long.toString(empresa)).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("email",email,"senha","senha123")))).andExpect(status().isOk()).andReturn();return json.readTree(r.getResponse().getContentAsString()).get("accessToken").asText();}
+    private String login(long empresa,String email,String role)throws Exception{var f=funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresa).comNome(role).build());usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa).comEmail(email).comSenha(encoder.encode("senha123")) .comGrupo(f).build());var r=mvc.perform(post("/auth/login").header("X-Tenant-Id",Long.toString(empresa)).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("email",email,"senha","senha123")))).andExpect(status().isOk()).andReturn();return json.readTree(r.getResponse().getContentAsString()).get("accessToken").asText();}
 }

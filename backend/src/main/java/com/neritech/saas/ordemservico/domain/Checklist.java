@@ -25,6 +25,13 @@ public class Checklist extends BaseEntity {
     @Column(name = "url_imagem", length = 500)
     private String urlImagem;
 
+    @NotBlank
+    @Column(name = "tipo_veiculo", nullable = false, length = 30)
+    private String tipoVeiculo = "CARRO";
+
+    @Column(name = "exibir_valores_compartilhamento", nullable = false)
+    private boolean exibirValoresCompartilhamento;
+
     public Long getEmpresaId() {
         return empresaId;
     }
@@ -48,5 +55,10 @@ public class Checklist extends BaseEntity {
     public void setUrlImagem(String urlImagem) {
         this.urlImagem = urlImagem;
     }
+
+    public String getTipoVeiculo() { return tipoVeiculo; }
+    public void setTipoVeiculo(String tipoVeiculo) { this.tipoVeiculo = tipoVeiculo; }
+    public boolean isExibirValoresCompartilhamento() { return exibirValoresCompartilhamento; }
+    public void setExibirValoresCompartilhamento(boolean exibirValoresCompartilhamento) { this.exibirValoresCompartilhamento = exibirValoresCompartilhamento; }
 }
 

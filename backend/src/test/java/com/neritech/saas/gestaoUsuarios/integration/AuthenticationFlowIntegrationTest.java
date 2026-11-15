@@ -6,7 +6,7 @@ import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.dto.LoginRequest;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioRequest;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +35,7 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
     private UsuarioRepository usuarioRepository;
 
     @Autowired
-    private FuncaoRepository funcaoRepository;
+    private GrupoUsuarioRepository GrupoUsuarioRepository;
 
     @Autowired
     private com.neritech.saas.gestaoUsuarios.repository.TentativaLoginRepository tentativaLoginRepository;
@@ -54,13 +54,13 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
         // 1. Criar usuário (via repository pois endpoint pode estar protegido ou não existir registro público)
         // O recurso /usuarios/{id} exige role ADMIN ou permissão GERAL_USUARIO.
         // O teste precisa autenticar um usuário com essa permissão de verdade.
-        var funcaoAdmin = funcaoRepository.save(
-                TestDataBuilder.umaFuncao().comNome("ADMIN").comEmpresaId(1L).build());
+        var funcaoAdmin = GrupoUsuarioRepository.save(
+                TestDataBuilder.umGrupoUsuario().comNome("ADMIN").comEmpresaId(1L).build());
         var usuario = TestDataBuilder.umUsuario()
                 .comEmail("integration@test.com")
                 .comSenha(passwordEncoder.encode("senha123"))
                 .comEmpresaId(1L)
-                .comFuncao(funcaoAdmin)
+                 .comGrupo(funcaoAdmin)
                 .build();
         usuarioRepository.save(usuario);
 

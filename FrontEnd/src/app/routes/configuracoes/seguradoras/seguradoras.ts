@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, finalize, firstValueFrom, Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 import {
   FiltrosSeguradoras, Seguradora, SeguradoraForm, SeguradoraService
 } from './seguradora.service';
@@ -21,9 +22,11 @@ type Situacao = '' | 'ativo' | 'inativo';
 export class SeguradorasComponent implements OnInit {
   private readonly api = inject(SeguradoraService);
   private readonly notificacoes = inject(MessageService);
+  private readonly confirmacoes = inject(ConfirmationService);
   private readonly destroyed = inject(DestroyRef);
   private readonly buscaAlterada = new Subject<string>();
   @ViewChild('cnpjInput') cnpjInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('seguradoraDialog') seguradoraDialog?: ElementRef<HTMLDialogElement>;
 
   items: Seguradora[] = [];
   page = 0;
@@ -54,7 +57,7 @@ export class SeguradorasComponent implements OnInit {
     return {
       cnpj: '', razaoSocial: '', nomeFantasia: '', inscricaoEstadual: '',
       inscricaoMunicipal: '', email: '', observacoes: '', margemRefatoramento: null,
-      site: '', retencaoIss: false, ativo: true
+      site: '', estado: '', cidade: '', retencaoIss: false, ativo: true
     };
   }
 
@@ -69,11 +72,14 @@ export class SeguradorasComponent implements OnInit {
   get formularioValido(): boolean {
     const email = (this.form.email ?? '').trim();
     const site = (this.form.site ?? '').trim();
+    const estado = (this.form.estado ?? '').trim();
+    const cidade = (this.form.cidade ?? '').trim();
     const margem = this.form.margemRefatoramento;
     return this.cnpjValido && !!this.form.razaoSocial?.trim() &&
       this.form.razaoSocial.trim().length <= 255 &&
       (!email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) &&
       (!site || /^https?:\/\/[^\s.]+(?:\.[^\s]+|:\d+)(?:\/\S*)?$/i.test(site)) &&
+      (!estado || /^[A-Za-z]{2}$/.test(estado)) && (!cidade || !!estado) &&
       (margem == null || (Number(margem) >= 0 && Number(margem) <= 100));
   }
 
@@ -134,7 +140,7 @@ export class SeguradorasComponent implements OnInit {
   novo(): void {
     this.selected = null; this.form = this.vazio();
     this.formError = ''; this.drawer = 'cadastro';
-    queueMicrotask(() => this.cnpjInput?.nativeElement.focus());
+    this.abrirDialogo();
   }
 
   editar(item: Seguradora): void {
@@ -151,21 +157,37 @@ export class SeguradorasComponent implements OnInit {
           email: value.email ?? '',
           observacoes: value.observacoes ?? '',
           margemRefatoramento: value.margemRefatoramento,
-          site: value.site ?? '', retencaoIss: !!value.retencaoIss, ativo: value.ativo
+          site: value.site ?? '', estado: value.estado ?? '', cidade: value.cidade ?? '', retencaoIss: !!value.retencaoIss, ativo: value.ativo
         };
         this.drawer = 'cadastro';
-        queueMicrotask(() => this.cnpjInput?.nativeElement.focus());
+        this.abrirDialogo();
       },
       error: err => this.error = this.descreverErro(err)
     });
   }
 
-  abrirFiltro(): void { this.formError = ''; this.drawer = 'filtro'; }
-  fechar(): void { if (!this.saving) { this.drawer = null; this.formError = ''; } }
-  aplicarFiltro(): void { this.drawer = null; this.listar(true); }
+  abrirFiltro(): void { this.formError = ''; this.drawer = 'filtro'; this.abrirDialogo(); }
+  private abrirDialogo(): void {
+    setTimeout(() => {
+      const dialogo = this.seguradoraDialog?.nativeElement;
+      if (!dialogo || !this.drawer) return;
+      if (!dialogo.open) dialogo.showModal();
+      const campoFoco = this.drawer === 'cadastro'
+        ? this.cnpjInput?.nativeElement
+        : dialogo.querySelector<HTMLInputElement>('.drawer-form input');
+      campoFoco?.focus();
+    });
+  }
+  cancelarDialogo(evento: Event): void { evento.preventDefault(); this.fechar(); }
+  fechar(): void {
+    if (this.saving) return;
+    if (this.seguradoraDialog?.nativeElement.open) this.seguradoraDialog.nativeElement.close();
+    this.drawer = null; this.formError = '';
+  }
+  aplicarFiltro(): void { this.fechar(); this.listar(true); }
   resetarFiltro(): void {
     this.filtroCnpj = ''; this.filtroNome = ''; this.filtroFantasia = ''; this.filtroSituacao = '';
-    this.drawer = null; this.listar(true);
+    this.fechar(); this.listar(true);
   }
 
   salvar(): void {
@@ -185,11 +207,31 @@ export class SeguradorasComponent implements OnInit {
       : this.api.criar(payload);
     req.pipe(finalize(() => this.saving = false)).subscribe({
       next: () => {
+        if (this.seguradoraDialog?.nativeElement.open) this.seguradoraDialog.nativeElement.close();
         this.drawer = null; this.selected = null;
         this.notificacoes.add({ severity: 'success', summary: 'Sucesso', detail: 'Seguradora salva com sucesso.' });
         this.listar(true);
       },
       error: err => this.formError = this.descreverErro(err)
+    });
+  }
+
+  excluir(item: Seguradora): void {
+    this.confirmacoes.confirm({
+      title: 'Excluir seguradora',
+      message: `Deseja excluir a seguradora “${item.nomeFantasia || item.razaoSocial}”? Esta ação é definitiva. Seguradoras vinculadas a atendimentos não podem ser excluídas.`,
+      confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.api.excluir(item.id).subscribe({
+        next: () => {
+          this.notificacoes.add({ severity: 'success', summary: 'Sucesso', detail: 'Seguradora excluída.' });
+          this.listar(true);
+        },
+        error: err => this.notificacoes.add({
+          severity: 'error', summary: 'Não foi possível excluir', detail: this.descreverErro(err)
+        })
+      });
     });
   }
 
@@ -225,7 +267,7 @@ export class SeguradorasComponent implements OnInit {
 
   private descreverErro(err: any): string {
     if (err?.status === 403) return 'Você não tem permissão para esta operação (403).';
-    if (err?.status === 409) return 'CNPJ já cadastrado ou registro alterado por outro usuário (409).';
+    if (err?.status === 409) return err.error?.detail ?? 'CNPJ já cadastrado, registro alterado ou seguradora vinculada a atendimentos (409).';
     if (err?.status === 422 || err?.status === 400) return err.error?.message ?? 'Dados inválidos. Revise os campos (422).';
     if (err?.status === 0) return 'Sem conexão com o servidor. Verifique a rede e tente novamente.';
     return 'Não foi possível concluir a operação. Tente novamente.';

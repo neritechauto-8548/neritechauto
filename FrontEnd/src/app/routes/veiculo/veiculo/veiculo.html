@@ -15,7 +15,7 @@
   </section>
   <section class="nt-vehicle-results">
     <div class="nt-vehicle-results-bar"><span>Listagem de veículos</span>
-      <a routerLink="/relatorios/relatorio-clientes" class="nt-vehicle-outline">▤ Relatórios</a>
+      <button type="button" class="nt-vehicle-outline" (click)="baixarRelatorio()">▤ Relatórios</button>
     </div>
     @if (error) {
       <div class="nt-vehicle-message" role="alert">{{ error }}
@@ -44,7 +44,14 @@
                 <td><strong>{{ row.marcaNome || 'Marca não informada' }}</strong><small class="nt-vehicle-brand-type">{{ row.combustivelNome || '—' }}</small></td>
                 <td>{{ row.anoFabricacao || '—' }}@if(row.anoModelo && row.anoModelo !== row.anoFabricacao){/{{ row.anoModelo }}}</td>
                 <td><a [routerLink]="['/cliente/editar',row.clienteId]">{{ row.clienteNome || 'Ver cliente vinculado' }}</a></td>
-                <td><button type="button" class="nt-vehicle-more" [attr.aria-label]="'Ações do veículo ' + row.placa" (click)="toggleMenu(row,$event,menu)">⋮</button></td>
+                <td class="nt-vehicle-action-cell">
+                  @if (podeExcluirVeiculo) {
+                    <button type="button" class="nt-vehicle-delete" [attr.aria-label]="'Excluir veículo ' + row.placa" title="Excluir veículo"
+                      [disabled]="excluindoVeiculoId !== null" (click)="excluirVeiculo(row)">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h12l1-13M9 7V4h6v3"/></svg>
+                    </button>
+                  }
+                </td>
               </tr>
             }
           </tbody>
@@ -56,7 +63,6 @@
     }
   </section>
 </main>
-<p-menu #menu [popup]="true" [model]="activeMenuItems" appendTo="body" />
 @if(filterOpen) {
   <div class="nt-vehicle-filter-mask" (click)="filterOpen = false">
     <section class="nt-vehicle-filter" role="dialog" aria-modal="true" aria-label="Filtro avançado de veículos" (click)="$event.stopPropagation()">
@@ -76,7 +82,7 @@
 @if(cadastroOpen) {
   <div class="nt-vehicle-filter-mask" (click)="cadastroOpen = false">
     <section class="nt-vehicle-create-panel" role="dialog" aria-modal="true" aria-label="Cadastro de veículo" (click)="$event.stopPropagation()">
-      <cadastro-veiculo [modalMode]="true" (saved)="onCreated()" (canceled)="cadastroOpen = false" />
+      <cadastro-veiculo [modalMode]="true" [veiculoId]="cadastroEdicaoId" (saved)="onCreated()" (canceled)="cadastroOpen = false; cadastroEdicaoId = null" />
     </section>
   </div>
 }

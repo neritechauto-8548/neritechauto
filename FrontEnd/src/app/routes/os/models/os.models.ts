@@ -7,7 +7,9 @@ export enum TipoOS {
   DIAGNOSTICO = 'DIAGNOSTICO',
   ORCAMENTO = 'ORCAMENTO',
   GARANTIA = 'GARANTIA',
-  RECALL = 'RECALL'
+  RECALL = 'RECALL',
+  CORTESIA = 'CORTESIA',
+  PERDA_TOTAL = 'PERDA_TOTAL'
 }
 
 export enum PrioridadeOS {
@@ -180,6 +182,7 @@ export interface OrdemServicoResponse {
   nomeVeiculo?: string;
   statusNome?: string;
   statusCor?: string;
+  situacaoVenda?: 'ABERTA' | 'AUTORIZADA' | 'CANCELADA';
 }
 
 // ========== LABELS E HELPERS ==========
@@ -191,7 +194,9 @@ export const TipoOSLabels: Record<TipoOS, string> = {
   [TipoOS.DIAGNOSTICO]: 'Diagnóstico',
   [TipoOS.ORCAMENTO]: 'Orçamento',
   [TipoOS.GARANTIA]: 'Garantia',
-  [TipoOS.RECALL]: 'Recall'
+  [TipoOS.RECALL]: 'Recall',
+  [TipoOS.CORTESIA]: 'Cortesia',
+  [TipoOS.PERDA_TOTAL]: 'Perda total'
 };
 
 export const PrioridadeOSLabels: Record<PrioridadeOS, string> = {

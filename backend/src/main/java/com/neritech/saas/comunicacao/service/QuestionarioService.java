@@ -3,6 +3,7 @@ package com.neritech.saas.comunicacao.service;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.comunicacao.domain.Questionario;
 import com.neritech.saas.comunicacao.domain.ItQuestionario;
+import com.neritech.saas.comunicacao.domain.ItQuestionarioOpcao;
 import com.neritech.saas.comunicacao.dto.QuestionarioDuplicacaoRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +14,7 @@ import com.neritech.saas.comunicacao.mapper.QuestionarioMapper;
 import com.neritech.saas.comunicacao.repository.ItQuestionarioRepository;
 import com.neritech.saas.comunicacao.repository.QuestionarioRepository;
 import com.neritech.saas.comunicacao.repository.PesquisaRespostaRepository;
+import com.neritech.saas.comunicacao.repository.ItQuestionarioOpcaoRepository;
 import java.util.Objects;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,7 @@ public class QuestionarioService {
     private final ItQuestionarioRepository itQuestionarioRepository;
     private final QuestionarioMapper mapper;
     private final PesquisaRespostaRepository respostas;
+    private final ItQuestionarioOpcaoRepository opcoes;
 
     private void validate(QuestionarioRequest request, Long id) {
         TenantAccess.require(request.empresaId());
@@ -144,25 +147,36 @@ public class QuestionarioService {
     public QuestionarioResponse duplicar(Long origemId, QuestionarioDuplicacaoRequest input) {
         Questionario original = authorized(origemId);
         Long empresaId = TenantAccess.requireCurrent();
-        validate(new QuestionarioRequest(empresaId, input.titulo(), original.getUrlImagem(), true), null);
+        validate(new QuestionarioRequest(empresaId, input.titulo(), original.getUrlImagem(),
+                original.getMensagemInicial(), original.getMensagemFinal(), true), null);
 
         Questionario novo = new Questionario();
         novo.setEmpresaId(empresaId);
         novo.setDsQuestionario(input.titulo().trim());
         novo.setUrlImagem(original.getUrlImagem());
+        novo.setMensagemInicial(original.getMensagemInicial());
+        novo.setMensagemFinal(original.getMensagemFinal());
         novo.setSnAtivo(true);
         novo.setStatusPesquisa(StatusPesquisa.DRAFT);
         Questionario salvo = repository.save(novo);
 
-        List<ItQuestionario> copias = new ArrayList<>();
         for (ItQuestionario origem : itQuestionarioRepository.findByQuestionarioId(origemId)) {
             ItQuestionario item = new ItQuestionario();
             item.setQuestionario(salvo);
             item.setDsItQuestionario(origem.getDsItQuestionario());
             item.setTpItQuestionario(origem.getTpItQuestionario());
-            copias.add(item);
+            ItQuestionario copiada = itQuestionarioRepository.save(item);
+            List<ItQuestionarioOpcao> opcoesOriginais = opcoes.findByPerguntaIdOrderBySequenciaAsc(origem.getId());
+            List<ItQuestionarioOpcao> opcoesCopiadas = new ArrayList<>();
+            for (ItQuestionarioOpcao opcaoOriginal : opcoesOriginais) {
+                ItQuestionarioOpcao opcao = new ItQuestionarioOpcao();
+                opcao.setPergunta(copiada);
+                opcao.setDescricao(opcaoOriginal.getDescricao());
+                opcao.setSequencia(opcaoOriginal.getSequencia());
+                opcoesCopiadas.add(opcao);
+            }
+            if (!opcoesCopiadas.isEmpty()) opcoes.saveAll(opcoesCopiadas);
         }
-        if (!copias.isEmpty()) itQuestionarioRepository.saveAll(copias);
         return mapper.toResponse(salvo);
     }
 

@@ -1,17 +1,11 @@
-<main class="reception-page" aria-labelledby="reception-title">
-  <page-header
-    canonical
-    title="Fila de recepção"
-    titleId="reception-title"
-    eyebrow="Operacional"
-    description="Organize chegadas, prioridades e responsáveis antes de abrir orçamento ou ordem de serviço."
-    hideBreadcrumb
-  >
-    <a pageHeaderActions class="nt-button nt-button--primary" routerLink="/recepcao/check-in">
+<main class="reception-page" aria-label="Recepção">
+  <div class="reception-heading">
+    <page-header title="Fila de recepção" hideBreadcrumb />
+    <button pageHeaderActions type="button" class="nt-button nt-button--primary" (click)="abrirEntrada()">
       <nt-icon name="plus" [size]="16" />
       Novo check-in
-    </a>
-  </page-header>
+    </button>
+  </div>
 
   <section class="flow-strip" aria-labelledby="reception-flow-title">
     <div class="flow-strip__heading">
@@ -33,7 +27,7 @@
       </div>
       @if (possuiFiltros) {
         <button type="button" class="filter-clear" (click)="limparFiltros()">
-          <nt-icon name="filter-x" [size]="16" />
+          <nt-icon name="search" [size]="16" />
           Limpar filtros
         </button>
       }
@@ -89,13 +83,36 @@
       <span>Chegada</span><span>Cliente e veículo</span><span>Origem</span><span>Prioridade</span><span>Responsável</span><span>Próxima ação</span>
     </div>
     <nt-data-view-state
-      kind="info"
-      icon="database"
+      kind="empty"
+      icon="file-search"
       title="Fila aguardando dados da recepção"
       description="A estrutura da tela está pronta. Os atendimentos serão exibidos quando a API fornecer paginação estável, prioridade, tempo de espera e responsável com isolamento por empresa e unidade."
     >
-      <a class="state-action" routerLink="/recepcao/check-in">Registrar check-in</a>
+      <button type="button" class="state-action" (click)="abrirEntrada()">Registrar check-in</button>
       <a class="state-action state-action--secondary" routerLink="/agendamentos/calendario">Abrir agenda</a>
     </nt-data-view-state>
   </section>
 </main>
+
+<ng-template #entradaDialog>
+  <section class="checkin-choice" role="dialog" aria-modal="true" aria-labelledby="entry-title" aria-describedby="entry-description" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="checkin-choice__header">
+      <div class="checkin-choice__eyebrow"><nt-icon name="clipboard-list" [size]="14" /><span>Check-in</span></div>
+      <button class="checkin-choice__close" type="button" aria-label="Fechar" (click)="fecharEntrada()">×</button>
+      <h1 id="entry-title">Entrada do veículo</h1>
+      <p id="entry-description">Selecione como você deseja registrar a entrada do veículo.</p>
+    </header>
+    <div class="checkin-choice__options">
+      @for (opcao of opcoesEntrada; track opcao.titulo) {
+        <button class="checkin-choice__option" type="button" (click)="selecionarEntrada(opcao.rota)">
+          <span class="checkin-choice__icon"><nt-icon [name]="opcao.icone" [size]="18" /></span>
+          <span class="checkin-choice__copy"><strong>{{ opcao.titulo }}</strong><small>{{ opcao.descricao }}</small></span>
+        </button>
+      }
+      <button class="checkin-choice__option checkin-choice__option--disabled" type="button" disabled aria-disabled="true">
+        <span class="checkin-choice__icon"><nt-icon name="calendar-event" [size]="18" /></span>
+        <span class="checkin-choice__copy"><strong>Gerar agendamento <span class="checkin-choice__badge">Em breve</span></strong><small>Reserve um horário futuro para recebimento do veículo na oficina.</small></span>
+      </button>
+    </div>
+  </section>
+</ng-template>

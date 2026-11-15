@@ -5,6 +5,7 @@ import com.neritech.saas.comunicacao.dto.CampanhaMarketingRequest;
 import com.neritech.saas.comunicacao.dto.CampanhaMarketingResponse;
 import com.neritech.saas.comunicacao.mapper.CampanhaMarketingMapper;
 import com.neritech.saas.comunicacao.repository.CampanhaMarketingRepository;
+import com.neritech.saas.common.tenancy.TenantAccess;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -22,25 +23,29 @@ public class CampanhaMarketingService {
 
     @Transactional(readOnly = true)
     public Page<CampanhaMarketingResponse> findAll(Long empresaId, Pageable pageable) {
-        return repository.findByEmpresaId(empresaId, pageable)
+        long tenant = TenantAccess.require(empresaId);
+        return repository.findByEmpresaId(tenant, pageable)
                 .map(mapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public CampanhaMarketingResponse findById(Long id) {
-        return repository.findById(id)
+        long tenant = TenantAccess.requireCurrent();
+        return repository.findByIdAndEmpresaId(id, tenant)
                 .map(mapper::toResponse)
                 .orElseThrow(() -> new EntityNotFoundException("Campanha nÃ£o encontrada com id: " + id));
     }
 
     public CampanhaMarketingResponse create(CampanhaMarketingRequest request) {
+        TenantAccess.require(request.empresaId());
         CampanhaMarketing entity = mapper.toEntity(request);
         CampanhaMarketing savedEntity = repository.save(entity);
         return mapper.toResponse(savedEntity);
     }
 
     public CampanhaMarketingResponse update(Long id, CampanhaMarketingRequest request) {
-        CampanhaMarketing entity = repository.findById(id)
+        long tenant = TenantAccess.require(request.empresaId());
+        CampanhaMarketing entity = repository.findByIdAndEmpresaId(id, tenant)
                 .orElseThrow(() -> new EntityNotFoundException("Campanha nÃ£o encontrada com id: " + id));
 
         mapper.updateEntity(request, entity);
@@ -49,9 +54,8 @@ public class CampanhaMarketingService {
     }
 
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new EntityNotFoundException("Campanha nÃ£o encontrada com id: " + id);
-        }
-        repository.deleteById(id);
+        CampanhaMarketing entity = repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
+                .orElseThrow(() -> new EntityNotFoundException("Campanha nÃ£o encontrada com id: " + id));
+        repository.delete(entity);
     }
 }

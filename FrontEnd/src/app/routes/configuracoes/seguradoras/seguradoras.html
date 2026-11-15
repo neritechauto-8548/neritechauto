@@ -37,7 +37,7 @@
     <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de seguradoras">
       <table>
         <thead><tr><th scope="col">Seguradora</th><th scope="col">CNPJ</th>
-          <th scope="col">E-mail</th><th scope="col">Website</th></tr></thead>
+          <th scope="col">E-mail</th><th scope="col">Website</th><th scope="col" class="action-heading">Ações</th></tr></thead>
         <tbody>
           @for (item of items; track item.id) {
             <tr (click)="editar(item)" (keydown.enter)="editar(item)" tabindex="0"
@@ -52,16 +52,20 @@
                     (click)="$event.stopPropagation()">{{item.site}}</a>
                 } @else { — }
               </td>
+              <td class="action-cell"><button type="button" class="delete-button"
+                [disabled]="loading" (click)="excluir(item);$event.stopPropagation()"
+                [attr.aria-label]="'Excluir seguradora '+(item.nomeFantasia || item.razaoSocial)"
+                title="Excluir seguradora"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></td>
             </tr>
           }
           @if (!loading && !error && !items.length) {
-            <tr><td class="empty-state" colspan="4">
+            <tr><td class="empty-state" colspan="5">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="m4 13 6 4 4-4 6 0"/></svg>
               Não há dados
             </td></tr>
           }
           @if (loading) {
-            <tr><td colspan="4" class="empty-state" role="status">Carregando seguradoras...</td></tr>
+            <tr><td colspan="5" class="empty-state" role="status">Carregando seguradoras...</td></tr>
           }
         </tbody>
       </table>
@@ -82,10 +86,10 @@
 </main>
 
 @if (drawer) {
+  <dialog #seguradoraDialog class="seguradora-dialog" (cancel)="cancelarDialogo($event)"
+    [attr.aria-label]="drawer==='cadastro'?'Cadastro de seguradora':'Filtro avançado de seguradoras'">
   <div class="drawer-backdrop" (click)="fechar()" aria-hidden="true"></div>
-  <aside class="drawer" [class.wide-drawer]="drawer==='cadastro'" role="dialog" aria-modal="true"
-    [attr.aria-label]="drawer==='cadastro'?'Cadastro de seguradora':'Filtro avançado de seguradoras'"
-    (keydown.escape)="fechar()">
+  <aside class="drawer" [class.wide-drawer]="drawer==='cadastro'">
     @if (drawer === 'cadastro') {
       <header class="drawer-heading">
         <div>
@@ -99,12 +103,12 @@
         <section class="form-panel">
           <h3>Dados gerais</h3>
           <div class="fields two-cols">
-            <label class="field full-width">CNPJ <span class="required">*</span>
+            <label class="field full-width"><span class="field-label">CNPJ <span class="required">*</span></span>
               <input #cnpjInput name="cnpj" type="text" inputmode="numeric" autocomplete="off"
                 [(ngModel)]="form.cnpj" (ngModelChange)="alterarCnpj($event)" maxlength="18"
                 placeholder="Informe um CNPJ" required [attr.aria-invalid]="form.cnpj && !cnpjValido"/>
             </label>
-            <label class="field">Razão social <span class="required">*</span>
+            <label class="field"><span class="field-label">Razão social <span class="required">*</span></span>
               <input name="razaoSocial" [(ngModel)]="form.razaoSocial" maxlength="255"
                 placeholder="Informe uma razão social" required/>
             </label>
@@ -123,6 +127,14 @@
             <label class="field full-width">Email
               <input name="email" [(ngModel)]="form.email" type="email" maxlength="255"
                 placeholder="Informe um email" email/>
+            </label>
+            <label class="field">Estado (UF)
+              <input name="estado" [(ngModel)]="form.estado" maxlength="2" pattern="[A-Za-z]{2}"
+                placeholder="UF" autocapitalize="characters"/>
+            </label>
+            <label class="field">Cidade
+              <input name="cidade" [(ngModel)]="form.cidade" maxlength="100"
+                placeholder="Informe a cidade"/>
             </label>
             <label class="field full-width">Observações
               <textarea name="observacoes" [(ngModel)]="form.observacoes" maxlength="4000"
@@ -220,4 +232,5 @@
       </footer>
     }
   </aside>
+  </dialog>
 }

@@ -12,6 +12,9 @@ import com.neritech.saas.comunicacao.dto.PesquisaResumoResponse;
 import com.neritech.saas.comunicacao.repository.*;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.*;
+import java.time.LocalDate;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -24,14 +27,16 @@ public class PesquisaRespostaService {
     private final ItQuestionarioRepository perguntas;
     private final ClienteRepository clientes;
     private final PesquisaRespostaRepository repository;
+    private final ItQuestionarioOpcaoRepository opcoes;
 
     public PesquisaRespostaService(QuestionarioRepository questionarios,
             ItQuestionarioRepository perguntas, ClienteRepository clientes,
-            PesquisaRespostaRepository repository) {
+            PesquisaRespostaRepository repository, ItQuestionarioOpcaoRepository opcoes) {
         this.questionarios = questionarios;
         this.perguntas = perguntas;
         this.clientes = clientes;
         this.repository = repository;
+        this.opcoes = opcoes;
     }
 
     private Questionario requireQuestionario(Long questionarioId) {
@@ -44,16 +49,41 @@ public class PesquisaRespostaService {
 
     @Transactional(readOnly = true)
     public PesquisaResumoResponse resumo(Long questionarioId) {
+        return resumo(questionarioId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PesquisaResumoResponse resumo(Long questionarioId, LocalDate dataInicio, LocalDate dataFim) {
         requireQuestionario(questionarioId);
-        return new PesquisaResumoResponse(questionarioId,
-            repository.countByQuestionarioIdAndEmpresaId(questionarioId, TenantAccess.requireCurrent()));
+        return new PesquisaResumoResponse(questionarioId, repository.count(filtros(questionarioId, dataInicio, dataFim)));
     }
 
     @Transactional(readOnly = true)
     public Page<PesquisaRespostaResponse> listar(Long questionarioId, Pageable pageable) {
+        return listar(questionarioId, pageable, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PesquisaRespostaResponse> listar(Long questionarioId, Pageable pageable,
+            LocalDate dataInicio, LocalDate dataFim) {
         requireQuestionario(questionarioId);
-        return repository.findByQuestionarioIdAndEmpresaId(questionarioId,
-            TenantAccess.requireCurrent(), pageable).map(PesquisaRespostaResponse::from);
+        return repository.findAll(filtros(questionarioId, dataInicio, dataFim), pageable)
+                .map(PesquisaRespostaResponse::from);
+    }
+
+    private Specification<PesquisaResposta> filtros(Long questionarioId, LocalDate dataInicio, LocalDate dataFim) {
+        if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim))
+            throw new BusinessException("A data inicial deve ser anterior ou igual à data final.");
+        Long empresaId = TenantAccess.requireCurrent();
+        return (root, query, cb) -> {
+            List<Predicate> conditions = new ArrayList<>();
+            conditions.add(cb.equal(root.get("empresaId"), empresaId));
+            conditions.add(cb.equal(root.get("questionario").get("id"), questionarioId));
+            if (dataInicio != null) conditions.add(cb.greaterThanOrEqualTo(root.get("dataCadastro"), dataInicio.atStartOfDay()));
+            if (dataFim != null) conditions.add(cb.lessThan(root.get("dataCadastro"), dataFim.plusDays(1).atStartOfDay()));
+            if (query != null) query.distinct(true);
+            return cb.and(conditions.toArray(new Predicate[0]));
+        };
     }
 
     public PesquisaRespostaResponse registrar(Long questionarioId, PesquisaRespostaRequest input) {
@@ -84,9 +114,9 @@ public class PesquisaRespostaService {
         if (input.respostas().size() != items.size()) {
             throw new BusinessException("Todas as perguntas cadastradas precisam ser respondidas.");
         }
-        Map<Long, String> values = new HashMap<>();
+        Map<Long, PesquisaRespostaRequest.Item> values = new HashMap<>();
         for (PesquisaRespostaRequest.Item answer : input.respostas()) {
-            if (values.putIfAbsent(answer.perguntaId(), answer.valor()) != null) {
+            if (values.putIfAbsent(answer.perguntaId(), answer) != null) {
                 throw new BusinessException("Pergunta respondida mais de uma vez.");
             }
         }
@@ -97,9 +127,13 @@ public class PesquisaRespostaService {
         response.setCliente(cliente);
         response.setChaveIdempotencia(normalizedKey);
         for (ItQuestionario item : items) {
-            String raw = values.get(item.getId());
-            if (raw == null) throw new BusinessException("Uma pergunta obrigatória não foi respondida.");
-            String normalized = normalize(raw, item.getTpItQuestionario());
+            PesquisaRespostaRequest.Item inputItem = values.get(item.getId());
+            if (inputItem == null) throw new BusinessException("Uma pergunta obrigatória não foi respondida.");
+            List<String> opcoesValidas = opcoes.findByPerguntaIdOrderBySequenciaAsc(item.getId()).stream()
+                    .map(ItQuestionarioOpcao::getDescricao).toList();
+            if (item.getTpItQuestionario() == TipoItemQuestionario.SN && opcoesValidas.isEmpty())
+                opcoesValidas = List.of("Sim", "Não");
+            String normalized = normalize(inputItem, item.getTpItQuestionario(), opcoesValidas);
             PesquisaRespostaItem answer = new PesquisaRespostaItem();
             answer.setPergunta(item);
             answer.setPerguntaTexto(item.getDsItQuestionario());
@@ -110,8 +144,22 @@ public class PesquisaRespostaService {
         return PesquisaRespostaResponse.from(repository.saveAndFlush(response));
     }
 
-    private String normalize(String raw, TipoItemQuestionario type) {
-        String value = raw == null ? "" : raw.trim();
+    private String normalize(PesquisaRespostaRequest.Item input, TipoItemQuestionario type, List<String> opcoesValidas) {
+        String value = input.valor() == null ? "" : input.valor().trim();
+        if (type == TipoItemQuestionario.UE) {
+            if (value.isBlank() || !opcoesValidas.contains(value))
+                throw new BusinessException("Selecione uma das opções disponíveis.");
+            return value;
+        }
+        if (type == TipoItemQuestionario.ME) {
+            List<String> selected = input.valores() == null ? List.of()
+                    : input.valores().stream().map(String::trim).filter(v -> !v.isBlank()).distinct().toList();
+            if (selected.isEmpty() || selected.size() > 20 || !opcoesValidas.containsAll(selected))
+                throw new BusinessException("Selecione uma ou mais opções disponíveis.");
+            String encoded = String.join(String.valueOf((char) 31), selected);
+            if (encoded.length() > 1000) throw new BusinessException("A resposta excede mil caracteres.");
+            return encoded;
+        }
         if (value.isBlank() || value.length() > 1000) {
             throw new BusinessException("Resposta vazia ou acima de mil caracteres.");
         }
@@ -123,7 +171,7 @@ public class PesquisaRespostaService {
                 }
                 yield answer;
             }
-            case AV -> {
+            case AV, CL -> {
                 try {
                     int valueNum = Integer.parseInt(value);
                     if (valueNum < 1 || valueNum > 10) throw new NumberFormatException();
@@ -132,7 +180,8 @@ public class PesquisaRespostaService {
                     throw new BusinessException("A avaliação deve estar entre 1 e 10.");
                 }
             }
-            case AB -> value;
+            case AB, CO -> value;
+            case UE, ME -> throw new BusinessException("Tipo de pergunta incompatível.");
         };
     }
 }

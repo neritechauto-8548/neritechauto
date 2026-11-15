@@ -18,9 +18,12 @@ export interface ComunicacaoEnviada {
   dataCadastro?: string;
   status: string;
   erroEnvio?: string;
+  usuarioEnvio?: number;
+  usuarioEnvioNome?: string;
 }
 
 export interface FiltrosComunicacao {
+  busca?: string;
   clienteId?: number;
   canal?: string;
   status?: string;

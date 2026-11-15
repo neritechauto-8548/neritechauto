@@ -12,6 +12,13 @@ public record ContasPagarRequest(
 
         Long fornecedorId,
 
+        Long funcionarioId,
+        String tipoFavorecido,
+        Long tipoDocumentoId,
+        BigDecimal valorAcrescimoDesconto,
+        Long grupoId,
+        Long etiquetaId,
+
         String numeroDocumento,
 
         @NotNull(message = "Data de emissÃ£o Ã© obrigatÃ³ria") LocalDate dataEmissao,

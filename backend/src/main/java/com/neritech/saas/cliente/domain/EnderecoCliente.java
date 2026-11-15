@@ -41,6 +41,17 @@ public class EnderecoCliente extends TenantEntity {
     @ColumnDefault("'Brasil'")
     private String pais = "Brasil";
 
+    @Column(name = "descricao", length = 255)
+    private String descricao;
+
+    @Column(name = "endereco_entrega", nullable = false)
+    @ColumnDefault("false")
+    private Boolean enderecoEntrega = false;
+
+    @Column(name = "principal", nullable = false)
+    @ColumnDefault("false")
+    private Boolean principal = false;
+
     // Getters e Setters
     public Cliente getCliente() {
         return cliente;
@@ -113,4 +124,11 @@ public class EnderecoCliente extends TenantEntity {
     public void setPais(String pais) {
         this.pais = pais;
     }
+
+    public String getDescricao() { return descricao; }
+    public void setDescricao(String descricao) { this.descricao = descricao; }
+    public Boolean getEnderecoEntrega() { return enderecoEntrega; }
+    public void setEnderecoEntrega(Boolean enderecoEntrega) { this.enderecoEntrega = enderecoEntrega; }
+    public Boolean getPrincipal() { return principal; }
+    public void setPrincipal(Boolean principal) { this.principal = principal; }
 }

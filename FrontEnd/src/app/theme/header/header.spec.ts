@@ -43,6 +43,14 @@ describe('Menu superior', () => {
     expect(roteador.navigateByUrl).toHaveBeenCalled();
   });
 
+  it('abre a tela interna de Informativos pelo acesso superior', () => {
+    const acesso = cabecalho.acessosSuperiores.find(item => item.grupo === 'Informativos');
+    expect(acesso?.rota).toBe('/configuracoes/informativos');
+    expect(acesso?.rota).not.toBe('https://neritechauto.atlassian.net/servicedesk/customer/portal/1');
+    cabecalho.navegarBusca(acesso!);
+    expect(roteador.navigateByUrl).toHaveBeenCalledWith('/configuracoes/informativos');
+  });
+
   it('mantém apenas um menu superior aberto por vez', () => {
     cabecalho.alternarMenuAplicativos();
     expect(cabecalho.menuAplicativosAberto).toBeTrue();

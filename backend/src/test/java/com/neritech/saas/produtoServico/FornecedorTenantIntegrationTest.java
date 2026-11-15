@@ -3,7 +3,7 @@ package com.neritech.saas.produtoServico;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +23,7 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired FuncaoRepository funcoes;
+    @Autowired GrupoUsuarioRepository funcoes;
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder encoder;
 
@@ -36,7 +36,8 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
 
         mvc.perform(post("/v1/fornecedores").header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(supplier(a, "11222333000181")))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.classificacao").value("OUTROS"));
         mvc.perform(post("/v1/fornecedores").header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(supplier(a, "11.222.333/0001-81")))
                 .andExpect(status().isConflict());
@@ -152,7 +153,8 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/v1/fornecedores/referencia/{id}/contatos", fornecedor)
                 .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].nome").value("Atendimento"));
+                .andExpect(jsonPath("$.data[0].nome").value("Atendimento"))
+                .andExpect(jsonPath("$.data[0].estrangeiro").value(false));
         mvc.perform(get("/v1/fornecedores/referencia/{id}/contatos", fornecedor)
                 .header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isNotFound());
@@ -206,13 +208,13 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String login(long empresa, String email, String role) throws Exception {
-        var funcao = funcoes.save(TestDataBuilder.umaFuncao()
+        var funcao = funcoes.save(TestDataBuilder.umGrupoUsuario()
                 .comNome(role).comEmpresaId(empresa).build());
         usuarios.save(TestDataBuilder.umUsuario()
                 .comEmpresaId(empresa)
                 .comEmail(email)
                 .comSenha(encoder.encode("senha123"))
-                .comFuncao(funcao).build());
+                 .comGrupo(funcao).build());
         var response = mvc.perform(post("/auth/login")
                 .header("X-Tenant-Id", Long.toString(empresa))
                 .contentType(MediaType.APPLICATION_JSON)

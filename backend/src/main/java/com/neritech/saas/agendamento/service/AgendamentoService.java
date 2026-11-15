@@ -2,6 +2,8 @@ package com.neritech.saas.agendamento.service;
 
 import com.neritech.saas.agendamento.domain.Agendamento;
 import com.neritech.saas.agendamento.domain.TipoAgendamento;
+import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
+import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.dto.AgendamentoRequest;
 import com.neritech.saas.agendamento.dto.AgendamentoResponse;
 import com.neritech.saas.agendamento.mapper.AgendamentoMapper;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Service para Agendamento
@@ -30,6 +33,40 @@ public class AgendamentoService {
     private final TipoAgendamentoRepository tipoAgendamentoRepository;
     private final AgendamentoMapper mapper;
     private final JdbcTemplate jdbc;
+
+    @Transactional(readOnly = true)
+    public List<AgendamentoResponse> listarSolicitacoes() {
+        Long tenant = TenantAccess.requireCurrent();
+        return repository.findByEmpresaIdAndCanalAgendamentoInOrderByDataAgendamentoAscHoraInicioAsc(
+                        tenant, List.of(CanalAgendamento.SITE, CanalAgendamento.APP))
+                .stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional
+    public AgendamentoResponse atualizarStatusSolicitacao(Long id, StatusAgendamento status) {
+        Set<StatusAgendamento> permitidos = Set.of(
+                StatusAgendamento.CONFIRMADO, StatusAgendamento.RECUSADO, StatusAgendamento.CANCELADO);
+        if (status == null || !permitidos.contains(status)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Status da solicitação inválido");
+        }
+        Long tenant = TenantAccess.requireCurrent();
+        Agendamento agendamento = repository.findByIdAndEmpresaId(id, tenant)
+                .orElseThrow(() -> new EntityNotFoundException("Solicitação não encontrada"));
+        if (agendamento.getCanalAgendamento() != CanalAgendamento.SITE
+                && agendamento.getCanalAgendamento() != CanalAgendamento.APP) {
+            throw new EntityNotFoundException("Solicitação não encontrada");
+        }
+        StatusAgendamento atual = agendamento.getStatus();
+        boolean pendente = atual == StatusAgendamento.AGENDADO;
+        boolean cancelavel = pendente || atual == StatusAgendamento.CONFIRMADO;
+        if ((status == StatusAgendamento.CANCELADO && !cancelavel)
+                || (status != StatusAgendamento.CANCELADO && !pendente)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A solicitação já foi tratada e não aceita essa transição de status");
+        }
+        agendamento.setStatus(status);
+        return mapper.toResponse(repository.save(agendamento));
+    }
 
     @Transactional
     public AgendamentoResponse criar(AgendamentoRequest request) {

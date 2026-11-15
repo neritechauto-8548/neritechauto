@@ -6,6 +6,9 @@ public record ItChecklistResponse(
         Long id,
         Long checkListId,
         String dsItChecklist,
+        String prioridade,
+        Long produtoId,
+        Long servicoId,
         LocalDateTime dataCadastro,
         LocalDateTime dataAtualizacao
 ) {}

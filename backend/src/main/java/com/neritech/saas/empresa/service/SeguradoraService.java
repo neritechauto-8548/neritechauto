@@ -104,6 +104,27 @@ public class SeguradoraService {
     }
 
     @Transactional
+    public void excluir(Long id) {
+        Seguradora entity = localizar(id);
+        Long totalVinculos = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM seguradoras_os WHERE empresa_id = ? AND seguradora_id = ?
+            """, Long.class, entity.getEmpresaId(), id);
+        if (totalVinculos != null && totalVinculos > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Não é possível excluir esta seguradora porque existem atendimentos vinculados.");
+        }
+        registrarExclusao(entity);
+        try {
+            repository.delete(entity);
+            repository.flush();
+        } catch (DataIntegrityViolationException vinculoCriadoDuranteExclusao) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Não é possível excluir esta seguradora porque existem registros vinculados.",
+                vinculoCriadoDuranteExclusao);
+        }
+    }
+
+    @Transactional
     public VinculoOS vincular(Long id, Long ordemId, String tipo) {
         Seguradora s = localizar(id);
         if (!Boolean.TRUE.equals(s.getAtivo())) {
@@ -228,6 +249,8 @@ public class SeguradoraService {
         s.setObservacoes(textoOpcional(r.observacoes()));
         s.setMargemRefatoramento(r.margemRefatoramento());
         s.setSite(textoOpcional(r.site()));
+        s.setEstado(r.estado() == null || r.estado().isBlank() ? null : r.estado().trim().toUpperCase(Locale.ROOT));
+        s.setCidade(textoOpcional(r.cidade()));
         s.setRetencaoIss(Boolean.TRUE.equals(r.retencaoIss()));
     }
 
@@ -245,7 +268,7 @@ public class SeguradoraService {
         return new SeguradoraResponse(s.getId(), s.getEmpresaId(), s.getCnpj(),
                 s.getRazaoSocial(), s.getNomeFantasia(), s.getInscricaoEstadual(),
                 s.getInscricaoMunicipal(), s.getEmail(), s.getObservacoes(),
-                s.getMargemRefatoramento(), s.getSite(), s.getRetencaoIss(), s.getAtivo(),
+                s.getMargemRefatoramento(), s.getSite(), s.getEstado(), s.getCidade(), s.getRetencaoIss(), s.getAtivo(),
                 s.getVersao(), total == null ? 0 : total);
     }
 
@@ -260,6 +283,8 @@ public class SeguradoraService {
         m.put("observacoes", s.getObservacoes());
         m.put("margemRefatoramento", s.getMargemRefatoramento());
         m.put("site", s.getSite());
+        m.put("estado", s.getEstado());
+        m.put("cidade", s.getCidade());
         m.put("retencaoIss", s.getRetencaoIss());
         m.put("ativo", s.getAtivo());
         return m;
@@ -281,6 +306,17 @@ public class SeguradoraService {
                     serialize(java.util.Collections.singletonMap(field, item.getValue())),
                     autor, serialize(Map.of("versao", s.getVersao() == null ? 0 : s.getVersao())));
         }
+    }
+
+    private void registrarExclusao(Seguradora s) {
+        Map<String, Object> dados = campos(s);
+        jdbc.update("""
+            INSERT INTO logs_alteracoes
+            (empresa_id, tabela_afetada, registro_id, operacao, campos_alterados, valores_antigos,
+             valores_novos, usuario_responsavel, contexto_operacao, dados_adicionais, data_alteracao)
+            VALUES (?, 'seguradoras', ?, 'DELETE', ?, ?, '{}', ?, 'ADM-009', ?, CURRENT_TIMESTAMP)
+            """, s.getEmpresaId(), s.getId(), serialize(List.copyOf(dados.keySet())), serialize(dados),
+                autor(s.getEmpresaId()), serialize(Map.of("versao", s.getVersao() == null ? 0 : s.getVersao())));
     }
 
     private void registrarVinculo(Seguradora s, Long ordem, String operation, String tipo) {

@@ -15,13 +15,15 @@
         </div>
       </div>
       <div class="hv-summary-car">
-        <div class="hv-car-icon" aria-hidden="true">▰</div>
+        <div class="hv-car-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16 6.8 9.5A2 2 0 0 1 8.7 8h6.6a2 2 0 0 1 1.9 1.5L19 16M4 12h16v6H4z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="16.5" cy="18" r="1.5"/></svg></div>
         <div><h1 id="hv-detail-title">{{veiculo.placa}} · {{veiculo.marca || 'Marca não informada'}}</h1>
           <p>{{veiculo.marca || '—'}} {{veiculo.modelo || 'Modelo não informado'}}</p>
           <div class="hv-chips">
             <span>▦ &nbsp; Ano: {{veiculo.anoFabricacao || '—'}}/{{veiculo.anoModelo || '—'}}</span>
             <span>▣ &nbsp; Combustível: {{veiculo.combustivel || 'Não informado'}}</span>
-            <span>ⓘ &nbsp; {{veiculo.cilindrada ? 'Cilindrada: '+veiculo.cilindrada : 'Não informado: cilindrada'}}</span>
+            @if(veiculo.tipoVeiculo){<span>ⓘ &nbsp; Tipo: {{veiculo.tipoVeiculo}}</span>}
+            @if(veiculo.cilindrada){<span>ⓘ &nbsp; Cilindradas: {{veiculo.cilindrada}}</span>}
+            @if(!veiculo.tipoVeiculo || !veiculo.cilindrada){<span>ⓘ &nbsp; Não informado: {{!veiculo.tipoVeiculo && !veiculo.cilindrada ? 'Tipo, Cilindradas' : !veiculo.tipoVeiculo ? 'Tipo' : 'Cilindradas'}}</span>}
           </div>
         </div>
       </div>
@@ -45,7 +47,7 @@
       <div class="hv-history-list">
         @if(carregandoOS && !rows.length){<div class="hv-status" role="status">Carregando ordens de serviço…</div>}
         @else if(erroOS){<div class="hv-status hv-error" role="alert">{{erroOS}} <button type="button" (click)="load()">Tentar novamente</button></div>}
-        @else if(!rows.length){<div class="hv-history-empty"><span aria-hidden="true">▣</span><p>Não há dados de passagem do veículo</p></div>}
+        @else if(!rows.length){<div class="hv-history-empty"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 13h4l2 3h4l2-3h4"/></svg><p>Não há dados de passagem do veículo</p></div>}
         @for(os of rows;track os.id){
           <article class="hv-os-card">
             <header>

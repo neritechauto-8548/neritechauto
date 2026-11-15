@@ -8,6 +8,8 @@ public record QuestionarioResponse(
         Long empresaId,
         String dsQuestionario,
         String urlImagem,
+        String mensagemInicial,
+        String mensagemFinal,
         Boolean snAtivo,
         StatusPesquisa statusPesquisa,
         LocalDateTime dataCadastro,

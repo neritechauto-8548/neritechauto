@@ -36,6 +36,11 @@ export function endpoint(envName: string, id?: string): string | null {
   }
   return path;
 }
+export function tokenEndpoint(envName: string, token: string): string | null {
+  const path = process.env[envName];
+  if (!path || !path.startsWith('/') || path.startsWith('//') || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) return null;
+  return path.includes('{token}') ? path.replace('{token}', encodeURIComponent(token)) : path.replace(/\/$/, '') + '/' + encodeURIComponent(token);
+}
 export async function requestBackend(
   endpointPath:string, options:{method?:'GET'|'POST';body?:unknown;token?:string}
 ):Promise<{status:number;data:unknown}> {
@@ -49,7 +54,8 @@ export async function requestBackend(
     }
     if (rootUrl.username || rootUrl.password || rootUrl.search || rootUrl.hash) return {status:503,data:null};
     if (!endpointPath.startsWith('/') || endpointPath.startsWith('//')) return {status:503,data:null};
-    const url=new URL(endpointPath,rootUrl);
+    const basePath=rootUrl.pathname.replace(/\/$/,'');
+    const url=new URL(basePath+endpointPath,rootUrl.origin);
     if (url.origin !== rootUrl.origin) return {status:503,data:null};
     const response=await fetch(url,{
       method:options.method ?? 'GET',

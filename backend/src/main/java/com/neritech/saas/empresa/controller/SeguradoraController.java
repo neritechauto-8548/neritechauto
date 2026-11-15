@@ -54,6 +54,11 @@ public class SeguradoraController {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
     public void inativar(@PathVariable Long id) { service.inativar(id); }
 
+    @DeleteMapping("/{id}/excluir")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_seguradora_excluir_seguradora')")
+    public void excluir(@PathVariable Long id) { service.excluir(id); }
+
     @GetMapping("/{id}/historico")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('OS_EDITAR')")
     public Page<SeguradoraService.Historico> historico(@PathVariable Long id,

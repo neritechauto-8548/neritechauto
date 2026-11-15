@@ -9,7 +9,7 @@ export interface HistoricoPage<T> {
 export interface HistoricoVeiculo {
   id: number; clienteId: number; cliente: string; documento?: string;
   placa: string; modelo?: string; marca?: string;
-  anoFabricacao?: number; anoModelo?: number; combustivel?: string; cilindrada?: number;
+  anoFabricacao?: number; anoModelo?: number; combustivel?: string; tipoVeiculo?: string; cilindrada?: number;
 }
 export interface HistoricoItem {
   id: number; tipo: 'SERVICO' | 'PRODUTO'; descricao: string; quantidade?: number;

@@ -220,6 +220,8 @@
 .nt-ref-category-picker{display:inline-flex;gap:6px;align-items:center;justify-content:space-between;min-width:116px;max-width:140px;height:19px;padding:0 7px;border:1px solid #cfd8e5;border-radius:20px;background:#fff;color:#a0adbd;font-size:9px;cursor:pointer}
 .nt-ref-category-picker:disabled{opacity:.65;cursor:default}
 .nt-ref-category-picker span{flex:1;text-align:left}
+.nt-ref-category-picker .nt-ref-category-color{display:block;width:7px;height:7px;flex:0 0 7px;border:1px solid #d1d8df;border-radius:2px}
+.nt-ref-category-picker .nt-ref-category-color.sem-cor{background:#fff}
 .nt-reference-type{display:inline-block;border-radius:30px;background:#81b2ff;color:#0a225a;font-size:10px!important;font-weight:550;padding:4px 10px;white-space:nowrap}
 .nt-reference-type.is-company{background:#8bee4e;color:#16460c}
 .nt-ref-date-value{font-weight:650;font-size:11px;color:#121826}
@@ -255,6 +257,41 @@
 .nt-reference-drawer-heading small{font-size:11px;font-weight:400;color:#8293a9}
 :host ::ng-deep .nt-reference-client-drawer .p-dialog-close-button{width:26px;height:26px}
 @media(max-width:700px){.nt-clients-page{padding:12px 12px 25px}.nt-ref-columns-dialog{height:min(500px,calc(100dvh - 24px))}.nt-ref-columns-content{grid-template-columns:1fr}.nt-ref-columns-content>section:first-child{border:0;border-bottom:1px solid #d9e2ea;padding-right:0}.nt-ref-columns-content>section:last-child{padding-left:0}}
+
+/* Medidas da referência de Clientes, alinhadas à escala dos controles de Veículos. */
+.nt-clients-page{gap:14px;padding:16px 36px 36px;font-size:15px;line-height:1.45}
+.nt-clients-breadcrumb{font-size:12px;margin:3px 0 2px}
+.nt-clients-heading{padding:2px 0 1px;gap:16px}
+.nt-clients-heading h1{font-size:25px;line-height:1.25;letter-spacing:-.025em}
+.nt-reference-help{font-size:17px}
+.nt-clients-heading .nt-clients-primary,.nt-clients-primary{height:42px;min-height:42px;padding:0 17px;border-radius:7px;font-size:15px}
+.nt-clients-outline{height:42px;min-height:42px;padding:0 16px;border-radius:7px;font-size:14px}
+.nt-reference-toolbar{gap:16px}
+.nt-clients-input{height:42px!important;line-height:42px!important;font-size:15px!important;border-radius:7px!important;padding-left:40px!important}
+.nt-reference-toolbar .nt-clients-search-control>.nt-icon{top:12px}
+.nt-clients-results{border-radius:9px}
+.nt-clients-results-top{height:62px;min-height:62px;padding:8px 16px}
+.nt-clients-results-top h2{font-size:15px;font-weight:450}
+.nt-ref-table-actions{gap:16px}
+.nt-ref-table-actions .nt-clients-outline{height:42px;min-height:42px;padding:0 16px;font-size:14px!important}
+.nt-clients-table thead{background:#fff}
+.nt-clients-table th{height:58px;padding:16px!important;font-size:14px!important;font-weight:450!important;letter-spacing:0}
+.nt-clients-table td{height:67px!important;padding:14px 16px!important;font-size:15px}
+.nt-clients-table th:first-child,.nt-clients-table td:first-child{width:35%;padding-left:16px!important}
+.nt-clients-person-name{font-size:15px!important;font-weight:450!important}
+.nt-clients-muted{font-size:14px}
+.nt-ref-category-picker{min-width:198px;max-width:220px;height:21px;padding:0 9px;font-size:11px}
+.nt-ref-category-picker .nt-ref-category-color{width:9px;height:9px;flex-basis:9px}
+.nt-reference-type{padding:5px 13px;font-size:12px!important}
+.nt-ref-date-value{font-size:14px}
+.nt-ref-row-actions{font-size:18px}
+.nt-clients-pagination{min-height:50px;padding:12px 16px}
+:host ::ng-deep .nt-reference-client-drawer .p-dialog-header{height:73px!important;min-height:73px!important;flex-basis:73px!important;padding:12px 16px!important}
+:host ::ng-deep .nt-reference-client-drawer .p-dialog-close-button{width:32px;height:32px}
+.nt-reference-drawer-heading{gap:2px}
+.nt-reference-drawer-heading strong{font-size:19px}
+.nt-reference-drawer-heading small{font-size:15px}
+@media(max-width:700px){.nt-clients-page{padding:14px 16px 28px}.nt-clients-table{min-width:900px}.nt-ref-table-actions{flex-wrap:wrap;gap:8px}}
 
 /* Etiquetas da referência: visualizador à direita, painel de controle à esquerda. */
 .nt-ref-label-dialog{width:min(970px,calc(100vw - 20px))!important;height:min(535px,calc(100dvh - 20px))!important;max-height:none!important}
@@ -350,6 +387,39 @@
 .nt-ref-label-config-preview>p{line-height:1.45}
 @media(max-width:800px){.nt-ref-label-config-body{grid-template-columns:minmax(220px,42%) minmax(0,1fr)}}
 
+/* Ações e categorias da listagem de clientes. */
+.nt-ref-delete-row{display:inline-grid;place-items:center;width:28px;height:30px;border:0;border-radius:5px;background:transparent;color:#ff3038;cursor:pointer}
+.nt-ref-delete-row:hover{background:#fff0f0}
+.nt-ref-delete-row svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nt-ref-category-cell{position:relative;display:inline-flex}
+.nt-ref-category-popover{position:fixed;z-index:12000;width:245px;padding:5px;border:1px solid #d8dfe7;border-radius:8px;background:#fff;box-shadow:0 8px 24px #172b4d24;color:#1b2938}
+.nt-ref-category-popover>input{box-sizing:border-box;width:100%;height:34px;padding:0 9px;border:0;border-bottom:1px solid #e2e7ed;outline:none;font-size:12px}
+.nt-ref-category-add{width:100%;height:37px;border:0;border-bottom:1px solid #e2e7ed;background:#fff;color:#173678;text-align:left;padding:0 12px;font-size:12px;cursor:pointer}
+.nt-ref-category-add:hover,.nt-ref-category-options button:hover{background:#f5f8fc}
+.nt-ref-category-message{padding:15px 10px;margin:0;color:#778596;font-size:11px}
+.nt-ref-category-options{display:flex;flex-direction:column;max-height:220px;overflow:auto;padding:3px 0}
+.nt-ref-category-options button{display:flex;align-items:center;gap:9px;min-height:34px;border:0;background:#fff;text-align:left;padding:0 9px;color:#21344d;font-size:12px;cursor:pointer}
+.nt-ref-category-options button span{width:12px;height:12px;border:1px solid #d1d8df;border-radius:3px;flex:0 0 12px}
+.nt-ref-category-empty{display:flex;align-items:center;flex-direction:column;gap:6px;padding:17px 12px;background:#f5f6f7;border:1px solid #e0e4e8;border-radius:7px;margin-top:5px;text-align:center}
+.nt-ref-category-empty>span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#edf0f2;font-size:22px;color:#313a43}
+.nt-ref-category-empty strong{font-size:12px;color:#18212a}
+.nt-ref-category-empty small{max-width:180px;font-size:10px;line-height:1.5;color:#8995a2}
+.nt-ref-category-dialog{box-sizing:border-box;width:100%;max-width:100%;padding:16px;background:#fff;border-radius:9px}
+.nt-ref-category-dialog>header{display:flex;align-items:center;justify-content:space-between;margin:-16px -16px 17px;padding:16px;border-bottom:1px solid #e0e5ea;color:#78899b}
+.nt-ref-category-dialog h2{margin:0;font-size:15px;font-weight:600}
+.nt-ref-category-dialog>header button{border:0;background:transparent;color:#536172;font-size:22px;cursor:pointer}
+.nt-ref-category-description{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650;color:#111}
+.nt-ref-category-description span,.nt-ref-category-dialog legend span{color:#f04c54}
+.nt-ref-category-description input{height:40px;padding:0 12px;border:1px solid #cbd4dd;border-radius:6px;font:inherit;font-weight:400}
+.nt-ref-category-dialog fieldset{border:0;margin:17px 0 0;padding:0}
+.nt-ref-category-dialog legend{margin-bottom:8px;font-size:13px;font-weight:650}
+.nt-ref-category-palette{display:flex;flex-wrap:wrap;gap:9px}
+.nt-ref-category-palette button{width:32px;height:32px;border:1px solid #0001;border-radius:4px;cursor:pointer}
+.nt-ref-category-palette button.selected{outline:2px solid #19398c;outline-offset:2px}
+.nt-ref-category-dialog>footer{display:flex;justify-content:flex-end;gap:9px;margin:17px -16px -16px;padding:12px 16px;border-top:1px solid #e0e5ea}
+.nt-ref-category-dialog>footer button{min-width:94px}
+@media(max-width:500px){.nt-ref-category-popover{left:auto;right:0;width:min(245px,calc(100vw - 40px))}}
+
 /* Filtro avançado de clientes, captura 13(3): drawer 464 px / 7 campos. */
 .nt-ref-filter-drawer{width:min(464px,100vw);box-shadow:-6px 0 24px #0002}
 .nt-ref-filter-drawer header{height:58px;min-height:58px;box-sizing:border-box;align-items:center;padding:10px 13px}
@@ -374,3 +444,29 @@
 .nt-ref-layout-applies{margin-top:auto;border:1px solid #dce2ea;background:#f8fbff;border-radius:7px;padding:9px;display:flex;flex-direction:column;gap:3px}
 .nt-ref-layout-applies strong{font-size:10px;color:#20334a}
 .nt-ref-layout-applies small{font-size:9px;color:#7c92a9}
+
+/* Mesma escala visual da listagem de veículos para área de conteúdo, controles e texto. */
+.nt-clients-page{max-width:none;padding:24px 36px 36px;gap:16px;font-size:14px;line-height:1.5}
+.nt-clients-breadcrumb{font-size:12px}
+.nt-clients-heading{padding:2px 0 0;gap:16px}
+.nt-clients-heading h1{font-size:30px;line-height:1.2;letter-spacing:-.02em}
+.nt-reference-help{font-size:15px}
+.nt-clients-primary,.nt-clients-search-button{height:42px;min-height:42px;padding:8px 17px;border-radius:6px;font-size:14px;font-weight:600}
+.nt-clients-toolbar.nt-reference-toolbar{gap:11px}
+.nt-reference-toolbar .nt-clients-input{height:42px!important;font-size:14px!important;border-radius:6px}
+.nt-reference-toolbar .nt-clients-outline{height:42px;min-height:42px;padding:8px 16px;border-radius:6px;font-size:14px}
+.nt-clients-results{border-radius:8px}
+.nt-clients-results-top{height:62px;min-height:62px;padding:12px 16px}
+.nt-clients-results-top>div:first-child h2{font-size:14px}
+.nt-ref-table-actions .nt-clients-outline{height:42px;min-height:42px;padding:8px 14px;font-size:14px}
+.nt-clients-table{font-size:14px}
+.nt-clients-table th{height:58px!important;padding:14px 16px!important;font-size:14px!important;font-weight:500!important;letter-spacing:0!important}
+.nt-clients-table th:first-child,.nt-clients-table td:first-child{padding-left:16px}
+.nt-clients-table td{height:67px!important;padding:12px 16px!important;font-size:14px!important}
+.nt-clients-avatar{width:30px;height:30px;flex-basis:30px;border-radius:7px;font-size:12px}
+.nt-clients-person-name,.nt-clients-person-copy strong{font-size:14px}
+.nt-clients-person-copy small{font-size:12px}
+.nt-reference-type{font-size:12px;padding:5px 12px}
+.nt-clients-pagination{min-height:46px;font-size:12px}
+@media(max-width:850px){.nt-clients-page{padding:16px;gap:13px}.nt-clients-heading h1{font-size:24px}}
+@media(max-width:560px){.nt-clients-page{padding:12px}.nt-clients-toolbar.nt-reference-toolbar{flex-wrap:wrap}.nt-reference-toolbar .nt-clients-search-control{flex:1 0 100%}}

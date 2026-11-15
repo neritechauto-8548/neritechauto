@@ -1,0 +1,37 @@
+<main class="grupos-pagina">
+  <nav class="grupos-caminho" aria-label="Caminho"><span>Sistema Ultracar</span><i class="pi pi-angle-right"></i><a routerLink="/produtos-servicos/estoque">Peças &amp; Estoque</a><i class="pi pi-angle-right"></i><span class="atual">Grupos</span></nav>
+  <nav class="grupos-abas" aria-label="Cadastros de peças e estoque">
+    <a routerLink="/produtos-servicos/estoque"><i class="pi pi-box"></i> Peças</a>
+    <a routerLink="/produtos-servicos/insumos"><i class="pi pi-mobile"></i> Insumos</a>
+    <a routerLink="/produtos-servicos/fabricantes"><i class="pi pi-building"></i> Fabricantes</a>
+    <a class="selecionada" routerLink="/produtos-servicos/grupos" aria-current="page"><i class="pi pi-th-large"></i> Grupos</a>
+  </nav>
+  <header class="grupos-titulo"><h1>Grupos <i class="pi pi-question-circle" aria-hidden="true" title="Grupos de peças"></i></h1>@if (podeAdicionar) { <button class="botao-novo" type="button" (click)="abrirNovo()"><i class="pi pi-plus"></i> Novo grupo</button> }</header>
+  <div class="grupos-busca-linha"><label class="grupos-busca"><i class="pi pi-search"></i><input type="search" [(ngModel)]="busca" (ngModelChange)="buscar()" placeholder="Pesquisar grupos" aria-label="Pesquisar grupos"></label><div class="grupos-status" role="group" aria-label="Filtrar por status"><button type="button" [class.ativo]="ativos" (click)="alternarAtivos(true)">Ativados</button><button type="button" [class.ativo]="!ativos" (click)="alternarAtivos(false)">Desativados</button></div></div>
+  <section class="grupos-cartao" aria-label="Listagem de grupos"><div class="grupos-cartao-titulo"><span>Listagem de grupos</span>@if (podeRelatorios) { <button type="button" class="botao-relatorio" (click)="relatorios()"><i class="pi pi-file"></i> Relatórios</button> }</div>
+    <div class="grupos-tabela-scroll"><table><thead><tr><th>Descrição</th><th>Subarea</th><th>Subgrupo</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>
+      @if (carregando) { <tr><td colspan="4" class="estado">Carregando grupos…</td></tr> }
+      @else if (erro) { <tr><td colspan="4" class="estado erro">{{ erro }} <button type="button" (click)="carregar()">Tentar novamente</button></td></tr> }
+      @else if (!grupos.length) { <tr><td colspan="4" class="estado">Nenhum grupo {{ ativos ? 'ativo' : 'desativado' }} encontrado.</td></tr> }
+      @else { @for (grupo of grupos; track grupo.id) { <tr><td>@if (podeEditar) { <button type="button" class="nome-grupo" (click)="editar(grupo)">{{ grupo.descricao }}</button> } @else { <span>{{ grupo.descricao }}</span> }</td><td>{{ grupo.area }}</td><td><div class="chips">@for (sub of grupo.subgrupos; track sub.id ?? $index) { <span>{{ sub.descricao }}</span> }</div></td><td class="acoes">@if (podeExcluir) { <button type="button" class="lixeira" [attr.aria-label]="'Excluir grupo ' + grupo.descricao" (click)="excluir(grupo)"><i class="pi pi-trash"></i></button> }</td></tr> } }
+    </tbody></table></div>
+  </section>
+</main>
+
+<ng-template #painelGrupo>
+  <section class="painel-grupo" role="dialog" aria-modal="true" [attr.aria-labelledby]="'titulo-painel-grupo'" cdkTrapFocus cdkTrapFocusAutoCapture>
+    <header class="painel-cabecalho"><div><h2 id="titulo-painel-grupo">{{ editandoId === null ? 'Criação de grupo' : 'Edição de grupo' }}</h2><p>{{ editandoId === null ? 'Preencha as informações para registrar um novo grupo' : 'Atualize as informações do grupo' }}</p></div><button type="button" class="fechar" aria-label="Fechar painel" (click)="fecharPainel()"><i class="pi pi-times"></i></button></header>
+    <div class="painel-corpo">
+      <label class="campo-grupo"><span>Descrição <b>*</b></span><input [(ngModel)]="descricao" maxlength="200" autocomplete="off" /></label>
+      <label class="campo-grupo"><span>Área <b>*</b></span><select [(ngModel)]="areaId"><option [ngValue]="null">Selecionar área</option>@for(area of areas; track area.id) { <option [ngValue]="area.id">{{ area.descricao }}</option> }</select></label>
+      <div class="status-edicao"><span>Status</span><div><button type="button" [class.selecionado]="statusAtivo" (click)="statusAtivo=true">Ativo</button><button type="button" [class.selecionado]="!statusAtivo" (click)="statusAtivo=false">Desativado</button></div></div>
+      <section class="subgrupos-caixa"><h3>Subgrupos</h3><div class="subgrupos-titulos"><span>Descrição</span><span>Ação</span></div>
+        @if (!subgrupos.length) { <div class="subgrupos-vazio"><div><i class="pi pi-address-book"></i></div><p>Grupo sem subgrupo cadastrado</p></div> }
+        @else { @for(sub of subgrupos; track sub.id ?? $index; let i=$index) { <div class="subgrupo-linha"><input [(ngModel)]="sub.descricao" maxlength="200" [attr.aria-label]="'Descrição do subgrupo ' + (i+1)" /><button type="button" class="lixeira" [attr.aria-label]="'Remover subgrupo ' + (i+1)" (click)="removerSubgrupo(i)"><i class="pi pi-trash"></i></button></div> } }
+        <div class="subgrupos-rodape"><button type="button" class="botao-adicionar" (click)="adicionarSubgrupo()"><i class="pi pi-plus"></i> Adicionar subgrupo</button></div>
+      </section>
+      @if (erroFormulario) { <p class="erro-formulario" role="alert">{{ erroFormulario }}</p> }
+    </div>
+    <footer class="painel-rodape"><button type="button" class="botao-cancelar" (click)="fecharPainel()">Cancelar</button><button type="button" class="botao-salvar" [disabled]="salvando" (click)="salvar()"><i class="pi pi-save"></i>{{ salvando ? 'Salvando…' : 'Salvar grupo' }}</button></footer>
+  </section>
+</ng-template>

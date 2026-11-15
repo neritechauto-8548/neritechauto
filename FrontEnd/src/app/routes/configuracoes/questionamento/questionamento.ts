@@ -1,433 +1,353 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DynamicDialogModule, DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
+import { ActivatedRoute, Router } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { DynamicDialogModule, DialogService } from 'primeng/dynamicdialog';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { NgxPermissionsService } from 'ngx-permissions';
-import { LocalStorageService } from '@shared/services/storage.service';
-import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { ConfirmationService } from '@shared/services/confirmation.service';
-import { ConfirmationDialogComponent, DataViewState, NeriTechIcon } from '@shared/components';
-
+import { ConfirmationDialogComponent, NeriTechIcon } from '@shared/components';
 import { QuestionamentoItemDialog } from './questionamento-item-dialog';
-import { QuestionamentoModeloDialog } from './questionamento-modelo-dialog';
-import { QuestionarioService, QuestionarioResponse, StatusPesquisa } from './questionario.service';
-import { ItQuestionarioService, ItQuestionarioResponse, TipoItem } from './it-questionario.service';
+import { QuestionarioRequest, QuestionarioResponse, QuestionarioService, StatusPesquisa } from './questionario.service';
+import { ItQuestionarioRequest, ItQuestionarioResponse, ItQuestionarioService, TipoItem } from './it-questionario.service';
 import { PesquisaResultados } from './pesquisa-resultados';
 
-export type TipoPergunta = 'avaliacao' | 'simnao' | 'aberta';
-
-export interface PerguntaItem {
-  id?: number;
-  texto: string;
-  tipo: TipoPergunta;
-}
-
+export type TipoPergunta = 'UE' | 'ME' | 'CL' | 'CO';
+export interface PerguntaItem { id?: number; texto: string; tipo: TipoPergunta; opcoes: string[]; }
 export interface ModeloQuestionamento {
-  id: number;
-  titulo: string;
-  perguntas: PerguntaItem[];
-  expanded?: boolean;
-  resultadosAbertos?: boolean;
-  ativo?: boolean;
-  statusPesquisa: StatusPesquisa;
-  statusUpdating?: boolean;
-  loading?: boolean;
-  erroPerguntas?: boolean;
+  id?: number; titulo: string; mensagemInicial: string; mensagemFinal: string;
+  perguntas: PerguntaItem[]; statusPesquisa: StatusPesquisa; loading?: boolean;
 }
 
 @Component({
   selector: 'app-questionamento',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    DynamicDialogModule,
-    ToastModule,
-    ConfirmationDialogComponent,
-    DataViewState,
-    NeriTechIcon,
-    PesquisaResultados,
-  ],
+  imports: [CommonModule, FormsModule, DynamicDialogModule, ToastModule,
+    ConfirmationDialogComponent, NeriTechIcon, PesquisaResultados],
   providers: [DialogService, MessageService, ConfirmationService],
   templateUrl: './questionamento.html',
   styleUrls: ['./questionamento.scss'],
 })
 export class Questionamento implements OnInit {
-  private readonly dialogService = inject(DialogService);
-  private readonly confirmationService = inject(ConfirmationService);
-  private readonly messageService = inject(MessageService);
-  private readonly storage = inject(LocalStorageService);
-  private readonly permissionsService = inject(NgxPermissionsService);
+  private readonly dialog = inject(DialogService);
+  private readonly confirmations = inject(ConfirmationService);
+  private readonly messages = inject(MessageService);
+  private readonly permissions = inject(NgxPermissionsService);
+  private readonly questionnaires = inject(QuestionarioService);
+  private readonly questions = inject(ItQuestionarioService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   get canManageResearch(): boolean {
-    return !!this.permissionsService.getPermission('GERAL_CONFIG_SISTEMA')
-      || !!this.permissionsService.getPermission('ADMIN');
+    return !!this.permissions.getPermission('GERAL_CONFIG_SISTEMA') || !!this.permissions.getPermission('ADMIN');
   }
-  private readonly questionarioService = inject(QuestionarioService);
-  private readonly itQuestionarioService = inject(ItQuestionarioService);
+  get podeEditar(): boolean { return this.canManageResearch && this.modelo?.statusPesquisa === 'DRAFT'; }
+  get filteredModelos(): ModeloQuestionamento[] {
+    const query = this.searchTerm.trim().toLocaleLowerCase('pt-BR');
+    return query ? this.modelos.filter(item => item.titulo.toLocaleLowerCase('pt-BR').includes(query)) : this.modelos;
+  }
 
+  modo: 'lista' | 'formulario' = 'lista';
+  aba: 'pesquisa' | 'sintetica' | 'individual' = 'pesquisa';
   modelos: ModeloQuestionamento[] = [];
-  searchTerm = '';
-  loading = true;
+  modelo?: ModeloQuestionamento;
+  loading = false;
+  loadingDetalhe = false;
+  saving = false;
   loadError = '';
-
-  get filteredModelos() {
-    const term = this.searchTerm.trim().toLocaleLowerCase('pt-BR');
-    if (!term) return this.modelos;
-    return this.modelos.filter(m => m.titulo.toLowerCase().includes(term));
-  }
-
-  get totalModelos() {
-    return this.modelos.length;
-  }
-
-  get totalAtivos() {
-    return this.modelos.filter(m => m.ativo).length;
-  }
-
-  get totalPerguntas() {
-    return this.modelos.reduce((acc, m) => acc + (m.perguntas?.length || 0), 0);
-  }
-
-  get tenantId(): number {
-    // A API recusará o cadastro sem uma empresa autenticada; não utilizar ID fixo.
-    return empresaIdAtual(this.storage) ?? 0;
-  }
-
-  ngOnInit() {
-    this.load();
-  }
-
-  private mapTipoItemToPergunta(tp: TipoItem): TipoPergunta {
-    if (tp === 'SN') return 'simnao';
-    if (tp === 'AB') return 'aberta';
-    return 'avaliacao';
-  }
-
-  private mapPerguntaToTipoItem(tp: TipoPergunta): TipoItem {
-    if (tp === 'simnao') return 'SN';
-    if (tp === 'aberta') return 'AB';
-    return 'AV';
-  }
-
-  load() {
-    this.loading = true;
-    this.loadError = '';
-    this.questionarioService.list({ page: 0, size: 1000, sort: 'dsQuestionario,asc' }).subscribe({
-      next: (resp) => {
-        this.modelos = (resp.content || []).map((q: QuestionarioResponse) => ({
-          id: q.id,
-          titulo: q.dsQuestionario,
-          perguntas: [],
-          expanded: false,
-          ativo: !!q.snAtivo,
-          statusPesquisa: q.statusPesquisa || 'DRAFT',
-          loading: true,
-        }));
-        this.loading = false;
-
-        // Carrega imediatamente as perguntas para cada questionário
-        this.modelos.forEach(modelo => {
-          this.itQuestionarioService.listPorQuestionario(modelo.id).subscribe({
-            next: (items: ItQuestionarioResponse[]) => {
-              modelo.perguntas = items.map(it => ({ id: it.id, texto: it.dsItQuestionario, tipo: this.mapTipoItemToPergunta(it.tpItQuestionario) }));
-              modelo.loading = false;
-              this.modelos = [...this.modelos];
-            },
-            error: (err) => {
-              console.error(`Erro ao carregar itens para o questionário ${modelo.id}:`, err);
-              modelo.erroPerguntas = true;
-              modelo.loading = false;
-              this.modelos = [...this.modelos];
-            }
-          });
-        });
-      },
-      error: (err) => {
-        console.error('Erro ao listar questionários', err);
-        this.loading = false;
-        this.loadError = err.status === 403
-          ? 'Seu perfil não tem permissão para consultar esta pesquisa.'
-          : 'Verifique a conexão e tente carregar os dados novamente.';
-      }
-    });
-  }
-
-  toggle(modelo: ModeloQuestionamento): void {
-    modelo.expanded = !modelo.expanded;
-    if (modelo.expanded && modelo.perguntas.length === 0 && !modelo.loading) {
-      modelo.loading = true;
-      modelo.erroPerguntas = false;
-      this.itQuestionarioService.listPorQuestionario(modelo.id).subscribe({
-        next: (items: ItQuestionarioResponse[]) => {
-          modelo.perguntas = items.map(it => ({ id: it.id, texto: it.dsItQuestionario, tipo: this.mapTipoItemToPergunta(it.tpItQuestionario) }));
-          modelo.loading = false;
-        },
-        error: (err) => {
-          console.error('Erro ao listar itens de questionário', err);
-          modelo.erroPerguntas = true;
-          modelo.loading = false;
-        }
-      });
-    }
-  }
-
-  incluirPergunta(modelo: ModeloQuestionamento): void {
-    if (!this.canManageResearch) {
-      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito',
-        detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
-      return;
-    }
-    const ref = this.dialogService.open(QuestionamentoItemDialog, {
-      header: 'Adicionar Pergunta',
-      width: '450px',
-      closable: true,
-      dismissableMask: true,
-      styleClass: 'modern-dialog',
-    });
-
-    ref?.onClose?.subscribe((result: PerguntaItem | undefined) => {
-      if (result && result.texto?.trim()) {
-        const payload = {
-          questionarioId: modelo.id,
-          dsItQuestionario: result.texto,
-          tpItQuestionario: this.mapPerguntaToTipoItem(result.tipo),
-        };
-        this.itQuestionarioService.create(payload).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Pergunta criada com sucesso' });
-            this.refreshPerguntas(modelo);
-          },
-          error: (err) => {
-            console.error('Erro ao criar pergunta', err);
-          }
-        });
-      }
-    });
-  }
-
-  private refreshPerguntas(modelo: ModeloQuestionamento) {
-    modelo.loading = true;
-    modelo.erroPerguntas = false;
-    this.itQuestionarioService.listPorQuestionario(modelo.id).subscribe({
-      next: items => {
-        modelo.perguntas = items.map(it => ({ id: it.id, texto: it.dsItQuestionario, tipo: this.mapTipoItemToPergunta(it.tpItQuestionario) }));
-        modelo.erroPerguntas = false;
-        modelo.loading = false;
-      },
-      error: () => {
-        modelo.erroPerguntas = true;
-        modelo.loading = false;
-      }
-    });
-  }
-
-  editarPergunta(modelo: ModeloQuestionamento, index: number): void {
-    if (!this.canManageResearch) {
-      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito',
-        detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
-      return;
-    }
-    const pergunta = modelo.perguntas[index];
-    const ref = this.dialogService.open(QuestionamentoItemDialog, {
-      header: 'Editar Pergunta',
-      width: '450px',
-      closable: true,
-      dismissableMask: true,
-      styleClass: 'modern-dialog',
-      data: pergunta,
-    });
-    ref?.onClose?.subscribe((result: PerguntaItem | undefined) => {
-      if (result && result.texto?.trim() && pergunta?.id != null) {
-        const payload = {
-          questionarioId: modelo.id,
-          dsItQuestionario: result.texto,
-          tpItQuestionario: this.mapPerguntaToTipoItem(result.tipo),
-        };
-        this.itQuestionarioService.update(pergunta.id, payload).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Pergunta atualizada com sucesso' });
-            this.refreshPerguntas(modelo);
-          },
-          error: (err) => console.error('Erro ao atualizar pergunta', err)
-        });
-      }
-    });
-  }
-
-  removerPergunta(modelo: ModeloQuestionamento, index: number): void {
-    if (!this.canManageResearch) {
-      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito',
-        detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
-      return;
-    }
-    this.confirmationService.confirm({
-      title: 'Excluir Pergunta',
-      message: 'Tem certeza que deseja excluir esta pergunta? Esta ação não pode ser desfeita.',
-      confirmText: 'Excluir Pergunta',
-      cancelText: 'Cancelar',
-      type: 'danger',
-      icon: 'delete'
-    }).subscribe(confirmed => {
-      const perguntaId = modelo.perguntas[index]?.id;
-      if (confirmed && perguntaId != null) {
-        this.itQuestionarioService.delete(perguntaId).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Pergunta apagada com sucesso' });
-            this.refreshPerguntas(modelo);
-          },
-          error: (err) => console.error('Erro ao excluir pergunta', err)
-        });
-      }
-    });
-  }
-
-  duplicarModelo(modelo: ModeloQuestionamento): void {
-    if (!this.canManageResearch) {
-      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito',
-        detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
-      return;
-    }
-    const ref = this.dialogService.open(QuestionamentoModeloDialog, {
-      header: 'Duplicar Questionário',
-      width: '450px',
-      closable: true,
-      dismissableMask: true,
-      styleClass: 'modern-dialog',
-      data: { titulo: `${modelo.titulo} (cópia)` },
-    });
-    ref?.onClose?.subscribe((result: { titulo: string } | undefined) => {
-      const titulo = result?.titulo?.trim();
-      if (titulo) {
-        this.questionarioService.duplicar(modelo.id, titulo).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Pesquisa duplicada',
-              detail: 'Novo rascunho criado com todas as perguntas; nenhuma resposta foi copiada.' });
-            this.load();
-          },
-          error: () => this.messageService.add({ severity: 'error', summary: 'Erro ao duplicar',
-            detail: 'Verifique o título (deve ser exclusivo na empresa) e tente novamente.' })
-        });
-      }
-    });
-  }
-
-  editarModelo(modelo: ModeloQuestionamento): void {
-    if (!this.canManageResearch) {
-      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito',
-        detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
-      return;
-    }
-    const ref = this.dialogService.open(QuestionamentoModeloDialog, {
-      header: 'Editar Questionário',
-      width: '450px',
-      closable: true,
-      dismissableMask: true,
-      styleClass: 'modern-dialog',
-      data: { titulo: modelo.titulo, ativo: modelo.ativo },
-    });
-
-    ref?.onClose?.subscribe((result: { titulo: string; ativo: boolean } | undefined) => {
-      const titulo = result?.titulo?.trim();
-      if (result && titulo) {
-        const payload = { empresaId: Number(this.tenantId), dsQuestionario: titulo, snAtivo: result.ativo };
-        this.questionarioService.update(modelo.id, payload).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Questionário atualizado com sucesso' });
-            this.load();
-          },
-          error: (err) => console.error('Erro ao atualizar questionário', err)
-        });
-      }
-    });
-  }
+  formError = '';
+  searchTerm = '';
+  colunasAbertas = false;
+  mostrarTitulo = true;
+  mostrarNumeroQuestoes = true;
 
   readonly statusLabels: Record<StatusPesquisa, string> = {
     DRAFT: 'Rascunho', PUBLISHED: 'Publicado', PAUSED: 'Pausado', CLOSED: 'Encerrado',
   };
 
-  mudarEtapa(modelo: ModeloQuestionamento, action: 'publicar' | 'pausar' | 'retomar' | 'encerrar'): void {
-    if (!this.canManageResearch || modelo.statusUpdating) return;
-    const executar = () => {
-      modelo.statusUpdating = true;
-      this.questionarioService.mudarStatus(modelo.id, action).subscribe({
-        next: atualizado => {
-          modelo.statusPesquisa = atualizado.statusPesquisa;
-          modelo.ativo = !!atualizado.snAtivo;
-          modelo.statusUpdating = false;
-          this.messageService.add({ severity: 'success', summary: 'Pesquisa atualizada',
-            detail: 'Novo status: ' + this.statusLabels[atualizado.statusPesquisa] + '.' });
-        },
-        error: err => {
-          modelo.statusUpdating = false;
-          this.messageService.add({ severity: 'error', summary: 'Transição não realizada',
-            detail: err.status === 403 ? 'Perfil não autorizado.'
-              : 'Verifique o estado da pesquisa e se existem perguntas cadastradas.' });
-        },
-      });
-    };
-    if (action !== 'encerrar') { executar(); return; }
-    this.confirmationService.confirm({
-      title: 'Encerrar pesquisa',
-      message: 'A pesquisa será encerrada definitivamente. As respostas ficam preservadas e uma pesquisa encerrada não pode ser reaberta.',
-      confirmText: 'Encerrar pesquisa', cancelText: 'Cancelar', type: 'danger', icon: 'warning'
-    }).subscribe(confirmed => { if (confirmed) executar(); });
+  ngOnInit(): void {
+    this.route.queryParamMap.subscribe(params => {
+      const raw = params.get('id');
+      if (raw === null) {
+        this.modo = 'lista';
+        this.modelo = undefined;
+        this.loadList();
+        return;
+      }
+      if (!/^\d+$/.test(raw) || Number(raw) <= 0 || !Number.isSafeInteger(Number(raw))) {
+        this.modo = 'formulario';
+        this.modelo = undefined;
+        this.loadError = 'O identificador da pesquisa é inválido.';
+        return;
+      }
+      this.loadDetails(Number(raw));
+    });
   }
 
-  removerModelo(modelo: ModeloQuestionamento): void {
-    if (!this.canManageResearch) {
-      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito',
-        detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
-      return;
-    }
-    this.confirmationService.confirm({
-      title: 'Excluir Questionário',
-      message: 'Tem certeza que deseja excluir este questionário e todos os seus itens? Esta ação não pode ser desfeita.',
-      confirmText: 'Excluir Todo Questionário',
-      cancelText: 'Cancelar',
-      type: 'danger',
-      icon: 'warning'
-    }).subscribe(confirmed => {
-      if (confirmed) {
-        this.questionarioService.delete(modelo.id).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Questionário apagado com sucesso' });
-            this.load();
+  private mapTipo(tipo: TipoItem): TipoPergunta {
+    if (tipo === 'SN' || tipo === 'UE') return 'UE';
+    if (tipo === 'ME') return 'ME';
+    if (tipo === 'AV' || tipo === 'CL') return 'CL';
+    return 'CO';
+  }
+
+  tipoLabel(tipo: TipoPergunta): string {
+    return ({ UE: 'Única escolha', ME: 'Múltipla escolha', CL: 'Classificação', CO: 'Comentário' })[tipo];
+  }
+
+  private mapPerguntas(items: ItQuestionarioResponse[]): PerguntaItem[] {
+    return items.map(item => ({
+      id: item.id,
+      texto: item.dsItQuestionario,
+      tipo: this.mapTipo(item.tpItQuestionario),
+      opcoes: item.opcoes || (item.tpItQuestionario === 'SN' ? ['Sim', 'Não'] : []),
+    }));
+  }
+
+  loadList(): void {
+    this.loading = true;
+    this.loadError = '';
+    this.questionnaires.list({ page: 0, size: 200, sort: 'dsQuestionario,asc' }).subscribe({
+      next: page => {
+        const models = (page.content || []).map(item => this.toModel(item));
+        if (!models.length) {
+          this.modelos = [];
+          this.loading = false;
+          return;
+        }
+        forkJoin(models.map(model => this.questions.listPorQuestionario(model.id!))).subscribe({
+          next: lists => {
+            this.modelos = models.map((model, index) => ({ ...model, perguntas: this.mapPerguntas(lists[index] || []), loading: false }));
+            this.loading = false;
           },
-          error: (err) => console.error('Erro ao excluir questionário', err)
+          error: () => {
+            this.modelos = models.map(model => ({ ...model, loading: false }));
+            this.loading = false;
+          },
         });
-      }
+      },
+      error: err => {
+        this.loading = false;
+        this.loadError = err?.status === 403 ? 'Seu perfil não tem permissão para consultar pesquisas.'
+          : 'Não foi possível carregar as pesquisas. Tente novamente.';
+      },
     });
+  }
+
+  private loadDetails(id: number): void {
+    this.modo = 'formulario';
+    this.loadingDetalhe = true;
+    this.modelo = undefined;
+    this.loadError = '';
+    this.formError = '';
+    this.aba = 'pesquisa';
+    this.questionnaires.getById(id).subscribe({
+      next: item => {
+        const modelo = this.toModel(item);
+        this.questions.listPorQuestionario(id).subscribe({
+          next: items => {
+            this.modelo = { ...modelo, perguntas: this.mapPerguntas(items) };
+            this.loadingDetalhe = false;
+          },
+          error: () => {
+            this.modelo = { ...modelo, perguntas: [] };
+            this.loadingDetalhe = false;
+            this.formError = 'Não foi possível carregar as questões desta pesquisa.';
+          },
+        });
+      },
+      error: err => {
+        this.loadingDetalhe = false;
+        this.loadError = err?.status === 403 ? 'Seu perfil não tem permissão para consultar esta pesquisa.'
+          : 'Não foi possível carregar esta pesquisa.';
+      },
+    });
+  }
+
+  private toModel(item: QuestionarioResponse): ModeloQuestionamento {
+    return {
+      id: item.id, titulo: item.dsQuestionario, mensagemInicial: item.mensagemInicial || '',
+      mensagemFinal: item.mensagemFinal || '', perguntas: [], statusPesquisa: item.statusPesquisa || 'DRAFT',
+    };
   }
 
   incluirModelo(): void {
-    if (!this.canManageResearch) {
-      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito',
-        detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
+    if (!this.canManageResearch) return this.avisoPermissao();
+    this.modelo = { titulo: '', mensagemInicial: '', mensagemFinal: '', perguntas: [], statusPesquisa: 'DRAFT' };
+    this.modo = 'formulario';
+    this.aba = 'pesquisa';
+    this.formError = '';
+    this.router.navigate([], { relativeTo: this.route, queryParams: { id: null }, queryParamsHandling: 'merge' });
+  }
+
+  abrirEditar(modelo: ModeloQuestionamento): void {
+    if (modelo.id == null) return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { id: modelo.id }, queryParamsHandling: 'merge' });
+  }
+
+  voltarLista(): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { id: null }, queryParamsHandling: 'merge' });
+  }
+
+  salvarModelo(): void {
+    const modelo = this.modelo;
+    if (!modelo || !this.podeEditar || this.saving) return;
+    const titulo = modelo.titulo.trim();
+    if (titulo.length < 2 || titulo.length > 255) {
+      this.formError = 'A descrição deve conter entre 2 e 255 caracteres.';
       return;
     }
-    const ref = this.dialogService.open(QuestionamentoModeloDialog, {
-      header: 'Novo Questionário',
-      width: '450px',
-      closable: true,
-      dismissableMask: true,
-      styleClass: 'modern-dialog',
-    });
-
-    ref?.onClose?.subscribe((result: { titulo: string; ativo?: boolean } | undefined) => {
-      const titulo = result?.titulo?.trim();
-      if (result && titulo) {
-        const ativo = result.ativo !== false;
-        this.questionarioService.create({ empresaId: Number(this.tenantId), dsQuestionario: titulo, snAtivo: ativo }).subscribe({
+    this.formError = '';
+    this.saving = true;
+    const payload: QuestionarioRequest = {
+      empresaId: 0,
+      dsQuestionario: titulo,
+      mensagemInicial: modelo.mensagemInicial.trim(),
+      mensagemFinal: modelo.mensagemFinal.trim(),
+      snAtivo: true,
+    };
+    if (modelo.id != null) {
+      this.questionnaires.update(modelo.id, payload).subscribe({
+        next: item => {
+          this.saving = false;
+          this.modelo = { ...this.toModel(item), perguntas: modelo.perguntas };
+          this.messages.add({ severity: 'success', summary: 'Pesquisa salva', detail: 'As alterações foram gravadas.' });
+          this.loadList();
+        },
+        error: err => {
+          this.saving = false;
+          this.formError = err?.error?.message || 'Não foi possível salvar a pesquisa.';
+        },
+      });
+      return;
+    }
+    this.questionnaires.create(payload).subscribe({
+      next: created => {
+        this.modelo = { ...this.toModel(created), perguntas: modelo.perguntas };
+        const requests = modelo.perguntas.map(question => this.questions.create(this.questionPayload(created.id, question)));
+        (requests.length ? forkJoin(requests) : of([])).subscribe({
           next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Questionário criado com sucesso' });
-            this.load();
+            this.saving = false;
+            this.messages.add({ severity: 'success', summary: 'Pesquisa criada', detail: 'A pesquisa e suas questões foram gravadas.' });
+            this.abrirEditar({ ...this.modelo!, id: created.id });
           },
-          error: (err) => console.error('Erro ao criar questionário', err)
+          error: err => {
+            this.saving = false;
+            this.formError = err?.error?.message || 'A pesquisa foi criada, mas uma questão não foi salva. Revise o rascunho e tente novamente.';
+            this.loadDetails(created.id);
+          },
+        });
+      },
+      error: err => {
+        this.saving = false;
+        this.formError = err?.error?.message || 'Não foi possível criar a pesquisa.';
+      },
+    });
+  }
+
+  private questionPayload(questionarioId: number, pergunta: PerguntaItem): ItQuestionarioRequest {
+    return { questionarioId, dsItQuestionario: pergunta.texto.trim(), tpItQuestionario: pergunta.tipo, opcoes: pergunta.opcoes || [] };
+  }
+
+  incluirPergunta(): void { this.abrirDialogoPergunta(); }
+
+  editarPergunta(index: number): void {
+    if (!this.podeEditar) return;
+    this.abrirDialogoPergunta(index);
+  }
+
+  private abrirDialogoPergunta(index?: number): void {
+    if (!this.podeEditar || !this.modelo) return this.avisoPermissao();
+    const pergunta = index == null ? undefined : this.modelo.perguntas[index];
+    const ref = this.dialog.open(QuestionamentoItemDialog, {
+      header: pergunta ? 'Editar questão' : 'Adicionar questão', width: '780px',
+      closable: true, dismissableMask: true, styleClass: 'research-question-dialog-shell',
+      data: pergunta,
+    });
+    ref?.onClose?.subscribe((result: PerguntaItem | undefined) => {
+      if (!result || !this.modelo) return;
+      if (index != null && pergunta) {
+        if (pergunta.id == null) {
+          this.modelo.perguntas[index] = { ...pergunta, ...result };
+          this.modelo = { ...this.modelo, perguntas: [...this.modelo.perguntas] };
+        } else {
+          this.questions.update(pergunta.id, this.questionPayload(this.modelo.id!, result)).subscribe({
+            next: saved => {
+              this.modelo!.perguntas[index] = this.mapPerguntas([saved])[0];
+              this.modelo = { ...this.modelo!, perguntas: [...this.modelo!.perguntas] };
+            },
+            error: err => this.formError = err?.error?.message || 'Não foi possível atualizar a questão.',
+          });
+        }
+        return;
+      }
+      if (this.modelo.id == null) {
+        this.modelo = { ...this.modelo, perguntas: [...this.modelo.perguntas, result] };
+      } else {
+        this.questions.create(this.questionPayload(this.modelo.id, result)).subscribe({
+          next: saved => this.modelo = { ...this.modelo!, perguntas: [...this.modelo!.perguntas, this.mapPerguntas([saved])[0]] },
+          error: err => this.formError = err?.error?.message || 'Não foi possível adicionar a questão.',
         });
       }
     });
+  }
+
+  removerPergunta(index: number): void {
+    if (!this.podeEditar || !this.modelo) return this.avisoPermissao();
+    const pergunta = this.modelo.perguntas[index];
+    this.confirmations.confirm({ title: 'Excluir questão', message: `Excluir a questão “${pergunta.texto}”?`,
+      confirmText: 'Excluir', cancelText: 'Cancelar', type: 'danger', icon: 'delete' }).subscribe(confirmado => {
+      if (!confirmado) return;
+      if (pergunta.id == null) {
+        this.modelo = { ...this.modelo!, perguntas: this.modelo!.perguntas.filter((_, i) => i !== index) };
+        return;
+      }
+      this.questions.delete(pergunta.id).subscribe({
+        next: () => this.modelo = { ...this.modelo!, perguntas: this.modelo!.perguntas.filter(item => item.id !== pergunta.id) },
+        error: err => this.formError = err?.error?.message || 'Não foi possível excluir a questão.',
+      });
+    });
+  }
+
+  removerModelo(modelo: ModeloQuestionamento): void {
+    if (!this.canManageResearch || modelo.id == null || modelo.statusPesquisa !== 'DRAFT') return this.avisoPermissao();
+    this.confirmations.confirm({ title: 'Excluir pesquisa',
+      message: 'Excluir esta pesquisa e suas questões? Pesquisas com respostas ou já publicadas não podem ser excluídas.',
+      confirmText: 'Excluir', cancelText: 'Cancelar', type: 'danger', icon: 'delete' }).subscribe(confirmado => {
+      if (!confirmado || modelo.id == null) return;
+      this.questionnaires.delete(modelo.id).subscribe({
+        next: () => {
+          this.messages.add({ severity: 'success', summary: 'Pesquisa excluída', detail: 'A pesquisa foi removida.' });
+          if (this.modelo?.id === modelo.id) this.voltarLista();
+          this.loadList();
+        },
+        error: err => this.messages.add({ severity: 'error', summary: 'Não foi possível excluir',
+          detail: err?.error?.message || 'A pesquisa pode ter respostas ou não estar em rascunho.' }),
+      });
+    });
+  }
+
+  mudarEtapa(action: 'publicar' | 'pausar' | 'retomar' | 'encerrar'): void {
+    if (!this.modelo?.id || !this.canManageResearch) return;
+    const executar = () => this.questionnaires.mudarStatus(this.modelo!.id!, action).subscribe({
+      next: item => {
+        this.modelo = { ...this.modelo!, statusPesquisa: item.statusPesquisa };
+        this.messages.add({ severity: 'success', summary: 'Status atualizado', detail: this.statusLabels[item.statusPesquisa] });
+        this.loadList();
+      },
+      error: err => this.messages.add({ severity: 'error', summary: 'Ação não concluída',
+        detail: err?.error?.message || 'Verifique as questões e o status atual da pesquisa.' }),
+    });
+    if (action !== 'encerrar') { executar(); return; }
+    this.confirmations.confirm({ title: 'Encerrar pesquisa',
+      message: 'A pesquisa será encerrada definitivamente; as respostas serão preservadas.',
+      confirmText: 'Encerrar pesquisa', cancelText: 'Cancelar', type: 'danger', icon: 'warning' })
+      .subscribe(confirmed => { if (confirmed) executar(); });
+  }
+
+  private avisoPermissao(): void {
+    this.messages.add({ severity: 'warn', summary: 'Acesso restrito', detail: 'Seu perfil pode consultar, mas não gerenciar pesquisas.' });
   }
 }

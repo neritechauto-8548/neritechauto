@@ -92,6 +92,29 @@ public class FornecedorHistoricoService {
         }
     }
 
+    /** Guarda o retrato do fornecedor antes da exclusão física, sem auditar dados bancários. */
+    public void registrarExclusao(Fornecedor f) {
+        Long tenant = TenantAccess.require(f.getEmpresaId());
+        String subject = SecurityContextHolder.getContext().getAuthentication() == null
+                ? null : SecurityContextHolder.getContext().getAuthentication().getName();
+        Long autor = subject == null ? null : usuarios.findByEmailIgnoreCaseAndEmpresaId(subject, tenant)
+                .map(u -> u.getId()).orElse(null);
+        if (autor == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Autor da exclusão não identificado");
+        }
+        Map<String, Object> dados = new LinkedHashMap<>();
+        dados.put("versao", f.getVersao() == null ? 0 : f.getVersao());
+        dados.put("tipoPessoa", f.getTipoPessoa());
+        jdbc.update("""
+            INSERT INTO logs_alteracoes
+              (empresa_id, tabela_afetada, registro_id, operacao, campos_alterados,
+               valores_antigos, valores_novos, usuario_responsavel,
+               contexto_operacao, dados_adicionais, data_alteracao)
+            VALUES (?, 'fornecedores', ?, 'DELETE', ?, ?, '{}', ?, 'ADM-008', ?, CURRENT_TIMESTAMP)
+            """, tenant, f.getId(), encode(new java.util.ArrayList<>(campos(f).keySet())),
+                encode(campos(f)), autor, encode(dados));
+    }
+
     public Page<Alteracao> historico(Long tenant, Long fornecedorId, int page, int size) {
         TenantAccess.require(tenant);
         if (page < 0 || !List.of(20, 50, 100).contains(size)) {

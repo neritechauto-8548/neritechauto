@@ -15,7 +15,7 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
     api.acessorios.and.returnValue(of([]));
     api.empresasPreco.and.returnValue(of([]));
     api.criarArea.and.returnValue(of({ id: 1, descricao: 'Pintura', ativo: true, versao: 0, subareas: [] }));
-    api.criarAcessorio.and.returnValue(of({ id: 1, descricao: 'Estepe', checklist: true, padrao: false, ativo: true, versao: 0 }));
+    api.criarAcessorio.and.returnValue(of({ id: 1, descricao: 'Estepe', checklist: true, padrao: false, ativo: true, comentario: null, versao: 0 }));
     TestBed.configureTestingModule({
       imports: [RecursosComponent],
       providers: [
@@ -77,5 +77,25 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
 
     expect(api.acessorios).toHaveBeenCalledWith({ busca: '', ativo: null, checklist: null });
     expect(fixture.componentInstance.aba).toBe('acessorios');
+  });
+
+  it('inicia acessório como padrão e inativo e envia comentário ao salvar', () => {
+    const { fixture, api } = montar('recursos');
+    const componente = fixture.componentInstance;
+
+    componente.abrirNovoAcessorio();
+    expect(componente.acessorioDraft.padrao).toBeTrue();
+    expect(componente.acessorioDraft.ativo).toBeFalse();
+    expect(componente.acessorioDraft.checklist).toBeFalse();
+
+    componente.acessorioDraft.descricao = 'Estepe';
+    componente.acessorioDraft.checklist = true;
+    componente.acessorioDraft.comentario = 'Conferir estado do pneu';
+    componente.salvarAcessorio();
+
+    expect(api.criarAcessorio).toHaveBeenCalledWith(jasmine.objectContaining({
+      descricao: 'Estepe', checklist: true, padrao: true, ativo: false,
+      comentario: 'Conferir estado do pneu',
+    }));
   });
 });

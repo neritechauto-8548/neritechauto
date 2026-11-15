@@ -179,6 +179,16 @@ export class VeiculoService {
 
   // ========== FOTOS ==========
 
+  salvarFotoVeiculo(veiculoId: number, arquivo: File): Observable<void> {
+    const dados = new FormData();
+    dados.append('arquivo', arquivo);
+    return this.http.post<void>(`${this.base}/v1/veiculos/${veiculoId}/foto`, dados);
+  }
+
+  obterFotoVeiculo(veiculoId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/v1/veiculos/${veiculoId}/foto`, { responseType: 'blob' });
+  }
+
   listFotos(veiculoId: number): Observable<FotoVeiculoResponse[]> {
     const url = `${this.base}/v1/fotos-veiculos`;
     const params = new HttpParams().set('veiculoId', String(veiculoId));

@@ -1,12 +1,15 @@
 import { Routes } from '@angular/router';
 import { Cliente } from './cliente/cliente';
 import { CadastroCliente } from './cadastro-cliente/cadastro-cliente';
+import { permissionGuard } from '@core';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'listar', pathMatch: 'full' },
   { path: 'listar', component: Cliente, data: { title: 'Clientes' } },
   { path: 'cadastro', component: CadastroCliente, data: { title: 'Novo Cliente' } },
   { path: 'editar/:uuid', component: CadastroCliente, data: { title: 'Editar Cliente' } },
+  { path: 'solicitacoes', loadComponent: () => import('./solicitacoes/solicitacoes').then(m => m.SolicitacoesAgendamento),
+    canActivate: [permissionGuard], data: { title: 'Solicitações de agendamento', requiredPermissions: 'GERAL_AGENDAMENTO_VISUALIZAR' } },
   { path: 'historico-veiculos', loadComponent: () => import('./historico-veiculos/historico-veiculos').then(m => m.HistoricoVeiculos),
     data: { title: 'Histórico de veículos', requiredPermissions: ['GERAL_USUARIO','ADMIN'], permissionMode: 'any' } },
   { path: 'historico-veiculos/:id', loadComponent: () => import('./historico-veiculos/historico-veiculo-detalhe').then(m => m.HistoricoVeiculoDetalhe),
@@ -25,6 +28,16 @@ export const routes: Routes = [
         path: 'comunicacao',
         loadComponent: () => import('./crm/comunicacao/comunicacao').then(m => m.Comunicacao),
         data: { title: 'Comunicação' },
+      },
+      {
+        path: 'templates-email',
+        loadComponent: () => import('./crm/templates-email/templates-email').then(m => m.TemplatesEmailCrm),
+        data: { title: 'Templates de e-mail' },
+      },
+      {
+        path: 'campanhas',
+        loadComponent: () => import('./crm/campanhas/campanhas').then(m => m.CampanhasCrm),
+        data: { title: 'Campanhas' },
       },
       {
         path: 'pesquisa',

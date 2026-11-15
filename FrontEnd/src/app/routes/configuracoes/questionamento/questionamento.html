@@ -2,140 +2,139 @@
   <p-toast [style]="{top: '90px'}" [baseZIndex]="99999" />
   <app-confirmation-dialog />
 
-  <header class="research-header">
-    <div>
-      <span class="research-eyebrow">CLIENTES <span aria-hidden="true">/</span> CRM</span>
-      <h1 id="research-title">Questionário de pesquisa</h1>
-      <p>Crie questionários e organize as perguntas para colher a opinião dos seus clientes.</p>
-    </div>
-    @if (canManageResearch) {
-      <button type="button" class="research-primary" (click)="incluirModelo()">
-        <nt-icon name="plus" [size]="17" /> Novo questionário
-      </button>
-    }
-  </header>
-
-  <section class="research-toolbar" aria-label="Pesquisar questionários">
+  @if (modo === 'lista') {
+    <div class="research-breadcrumb"><span>CRM</span><span>›</span><span>Pesquisas</span></div>
+    <header class="research-list-heading-main"><h1 id="research-title">Pesquisas</h1></header>
     <label class="research-search" for="questionnaire-search">
       <nt-icon name="search" [size]="18" />
-      <input id="questionnaire-search" type="search" aria-label="Buscar por nome do questionário" [(ngModel)]="searchTerm"
-        placeholder="Buscar por nome do questionário" autocomplete="off" />
+      <input id="questionnaire-search" type="search" aria-label="Pesquisar por título" [(ngModel)]="searchTerm"
+        placeholder="Pesquisar por título" autocomplete="off" />
     </label>
-    <span class="research-count" aria-live="polite">{{ filteredModelos.length }} de {{ modelos.length }} questionários</span>
-  </section>
 
-  @if (loading) {
-    <section class="research-surface" aria-label="Carregamento dos questionários">
-      <nt-data-view-state kind="loading" title="Carregando questionários" description="Buscando os modelos disponíveis para sua empresa." />
-    </section>
-  } @else if (loadError) {
-    <section class="research-surface">
-      <nt-data-view-state kind="error" title="Não foi possível carregar os questionários"
-        [description]="loadError" [retryAvailable]="true" (retry)="load()" />
-    </section>
-  } @else if (filteredModelos.length) {
-    <section class="research-list" aria-label="Questionários cadastrados">
-      <div class="research-list-heading" aria-hidden="true">
-        <span>Título</span>
-        <span>Número de questões</span>
-        <span>Status</span>
-        <span>Ações</span>
-      </div>
-      @for (modelo of filteredModelos; track modelo.id) {
-        <article class="research-card" [class.is-expanded]="modelo.expanded">
-          <div class="research-card-header">
-            <button type="button" class="research-card-toggle"
-              [id]="'questionnaire-trigger-' + modelo.id"
-              [attr.aria-expanded]="!!modelo.expanded"
-              [attr.aria-controls]="'questionnaire-panel-' + modelo.id"
-              (click)="toggle(modelo)">
-              <span class="research-card-mark"><nt-icon name="file-search" [size]="20" /></span>
-              <span class="research-card-copy">
-                <strong>{{ modelo.titulo }}</strong>
-                <span>{{ modelo.expanded ? 'Recolher perguntas' : 'Ver perguntas' }}</span>
-              </span>
+    <section class="research-card" aria-labelledby="research-list-title">
+      <div class="research-card-heading">
+        <div><h2 id="research-list-title">Listagem de pesquisas</h2><p>Consulte e crie as pesquisas de satisfação do CRM.</p></div>
+        <div class="research-list-actions">
+          <div class="research-columns-wrap">
+            <button class="research-secondary" type="button" (click)="colunasAbertas = !colunasAbertas" [attr.aria-expanded]="colunasAbertas">
+              <span aria-hidden="true">▥</span> Colunas
             </button>
-            <span class="research-question-count" [attr.aria-label]="'Número de questões: ' + modelo.perguntas.length">
-              {{ modelo.loading ? '…' : (modelo.erroPerguntas ? '—' : modelo.perguntas.length) }}
-            </span>
-            <span class="research-status" [class.is-inactive]="modelo.statusPesquisa !== 'PUBLISHED'">
-              <i aria-hidden="true"></i>{{ statusLabels[modelo.statusPesquisa] }}
-            </span>
-
-            @if (canManageResearch) { <div class="research-card-actions" aria-label="Ações do questionário">
-              <button type="button" class="research-action" (click)="modelo.resultadosAbertos = !modelo.resultadosAbertos; modelo.expanded = true" [attr.aria-expanded]="!!modelo.resultadosAbertos">
-                {{ modelo.resultadosAbertos ? 'Ocultar respostas' : 'Ver respostas' }}
-              </button>
-              @if (modelo.statusPesquisa === 'DRAFT') {
-                <button type="button" class="research-action" (click)="incluirPergunta(modelo)" [attr.aria-label]="'Adicionar pergunta a ' + modelo.titulo">Adicionar pergunta</button>
-              }
-              <button type="button" class="research-action" (click)="duplicarModelo(modelo)" [attr.aria-label]="'Duplicar ' + modelo.titulo">Duplicar</button>
-              @if (modelo.statusPesquisa === 'DRAFT') {
-                <button type="button" class="research-action" (click)="editarModelo(modelo)" [attr.aria-label]="'Editar ' + modelo.titulo">Editar</button>
-                <button type="button" class="research-action" [disabled]="modelo.statusUpdating || modelo.loading"
-                  (click)="mudarEtapa(modelo, 'publicar')" [attr.aria-label]="'Publicar ' + modelo.titulo">Publicar</button>
-                <button type="button" class="research-action is-danger" (click)="removerModelo(modelo)" [attr.aria-label]="'Excluir ' + modelo.titulo">Excluir</button>
-              } @else if (modelo.statusPesquisa === 'PUBLISHED') {
-                <button type="button" class="research-action" [disabled]="modelo.statusUpdating" (click)="mudarEtapa(modelo, 'pausar')">Pausar</button>
-                <button type="button" class="research-action is-danger" [disabled]="modelo.statusUpdating" (click)="mudarEtapa(modelo, 'encerrar')">Encerrar</button>
-              } @else if (modelo.statusPesquisa === 'PAUSED') {
-                <button type="button" class="research-action" [disabled]="modelo.statusUpdating" (click)="mudarEtapa(modelo, 'retomar')">Retomar</button>
-                <button type="button" class="research-action is-danger" [disabled]="modelo.statusUpdating" (click)="mudarEtapa(modelo, 'encerrar')">Encerrar</button>
-              }
-            </div> }
-          </div>
-
-          @if (modelo.expanded) {
-            <section class="research-questions" [id]="'questionnaire-panel-' + modelo.id"
-              [attr.aria-labelledby]="'questionnaire-trigger-' + modelo.id">
-              @if (modelo.loading) {
-                <nt-data-view-state kind="loading" title="Carregando perguntas" />
-              } @else if (modelo.erroPerguntas) {
-                <nt-data-view-state kind="error" title="Não foi possível carregar as perguntas"
-                  description="Tente recolher e abrir o questionário novamente." />
-              } @else if (modelo.perguntas.length) {
-                @for (pergunta of modelo.perguntas; track $index) {
-                  <div class="research-question-row">
-                    <div class="research-question-type" aria-hidden="true">{{ pergunta.tipo === 'avaliacao' ? '1–10' : (pergunta.tipo === 'simnao' ? 'S/N' : 'Aa') }}</div>
-                    <div class="research-question-copy">
-                      <strong>{{ pergunta.texto }}</strong>
-                      <span>{{ pergunta.tipo === 'avaliacao' ? 'Avaliação de 1 a 10' : (pergunta.tipo === 'simnao' ? 'Sim ou Não' : 'Resposta aberta') }}</span>
-                    </div>
-                    @if (canManageResearch) {
-                      @if (modelo.statusPesquisa === 'DRAFT') { <div class="research-card-actions">
-                        <button type="button" class="research-action" (click)="editarPergunta(modelo, $index)" [attr.aria-label]="'Editar pergunta: ' + pergunta.texto">Editar</button>
-                        <button type="button" class="research-action is-danger" (click)="removerPergunta(modelo, $index)" [attr.aria-label]="'Excluir pergunta: ' + pergunta.texto">Excluir</button>
-                      </div> }
-                    }
-                  </div>
-                }
-              } @else {
-                <div class="research-empty-inline">
-                  <p>Este questionário ainda não tem perguntas.</p>
-                  @if (canManageResearch && modelo.statusPesquisa === 'DRAFT') {
-                    <button type="button" class="research-text-button" (click)="incluirPergunta(modelo)">Adicionar primeira pergunta</button>
-                  }
-                </div>
-              }
-            @if (canManageResearch && modelo.resultadosAbertos && !modelo.loading && !modelo.erroPerguntas) {
-              <app-pesquisa-resultados [questionarioId]="modelo.id"
-                [perguntas]="modelo.perguntas" [titulo]="modelo.titulo" [statusPesquisa]="modelo.statusPesquisa" />
+            @if (colunasAbertas) {
+              <div class="research-columns-menu" role="group" aria-label="Colunas visíveis">
+                <label><input type="checkbox" [(ngModel)]="mostrarTitulo" /> Título</label>
+                <label><input type="checkbox" [(ngModel)]="mostrarNumeroQuestoes" /> Número de Questões</label>
+              </div>
             }
-            </section>
+          </div>
+          @if (canManageResearch) { <button class="research-primary" type="button" (click)="incluirModelo()"><nt-icon name="plus" [size]="17" /> Criar pesquisa</button> }
+        </div>
+      </div>
+      <div class="research-table-heading" [class.only-title]="!mostrarNumeroQuestoes" [class.only-count]="!mostrarTitulo">
+        @if (mostrarTitulo) { <span>Título</span> }
+        @if (mostrarNumeroQuestoes) { <span>Número de Questões</span> }
+        <span class="research-actions-heading" aria-label="Ações"></span>
+      </div>
+      @if (loading) {
+        <div class="research-empty" role="status">Carregando pesquisas…</div>
+      } @else if (loadError) {
+        <div class="research-empty research-error" role="alert">{{ loadError }} <button type="button" (click)="loadList()">Tentar novamente</button></div>
+      } @else if (!filteredModelos.length) {
+        <div class="research-empty">
+          <strong>{{ searchTerm.trim() ? 'Nenhuma pesquisa encontrada' : 'Nenhuma pesquisa ainda' }}</strong>
+          <span>{{ searchTerm.trim() ? 'Tente outro título.' : 'Crie a primeira pesquisa de satisfação do CRM.' }}</span>
+          @if (!searchTerm.trim() && canManageResearch) { <button class="research-primary" type="button" (click)="incluirModelo()"><nt-icon name="plus" [size]="16" /> Criar pesquisa</button> }
+        </div>
+      } @else {
+        <div class="research-rows">
+          @for (modelo of filteredModelos; track modelo.id) {
+            <div class="research-row" [class.only-title]="!mostrarNumeroQuestoes" [class.only-count]="!mostrarTitulo">
+              <button type="button" class="research-row-main" [class.only-title]="!mostrarNumeroQuestoes" [class.only-count]="!mostrarTitulo" (click)="abrirEditar(modelo)" [attr.aria-label]="'Editar pesquisa ' + modelo.titulo">
+                @if (mostrarTitulo) { <span class="research-row-title">{{ modelo.titulo }}</span> }
+                @if (mostrarNumeroQuestoes) { <span class="research-row-count">{{ modelo.loading ? '…' : modelo.perguntas.length }}</span> }
+              </button>
+              <button class="research-row-delete" type="button" [disabled]="modelo.statusPesquisa !== 'DRAFT' || !canManageResearch"
+                [attr.aria-label]="'Excluir pesquisa ' + modelo.titulo" [title]="modelo.statusPesquisa === 'DRAFT' ? 'Excluir pesquisa' : 'Somente rascunhos podem ser excluídos'"
+                (click)="removerModelo(modelo); $event.stopPropagation()"><nt-icon name="trash" [size]="18" /></button>
+            </div>
           }
-        </article>
+        </div>
       }
     </section>
   } @else {
-    <section class="research-surface research-empty">
-      <span class="research-empty-mark"><nt-icon [name]="searchTerm.trim() ? 'search' : 'file-search'" [size]="22" /></span>
-      <h2>{{ searchTerm.trim() ? 'Nenhum resultado para esta busca' : 'Nenhum questionário cadastrado' }}</h2>
-      <p>{{ searchTerm.trim() ? 'Tente outro termo ou limpe a busca.' : 'Crie um modelo para organizar as perguntas da sua pesquisa.' }}</p>
-      @if (searchTerm.trim()) {
-        <button type="button" class="research-secondary" (click)="searchTerm = ''">Limpar busca</button>
-      } @else if (canManageResearch) {
-        <button type="button" class="research-primary" (click)="incluirModelo()"><nt-icon name="plus" [size]="16" /> Criar questionário</button>
+    <div class="research-breadcrumb"><span>CRM</span><span>›</span><button type="button" (click)="voltarLista()">Pesquisas</button><span>›</span><span>{{ modelo?.id ? 'Editar pesquisa' : 'Nova pesquisa' }}</span></div>
+    <header class="research-form-heading"><h1 id="research-title">{{ modelo?.id ? (modelo?.titulo || 'Editar pesquisa') : 'Nova pesquisa' }}</h1></header>
+    @if (loadError) { <p class="research-form-error" role="alert">{{ loadError }} <button type="button" (click)="modelo?.id ? abrirEditar(modelo!) : voltarLista()">Tentar novamente</button></p> }
+    @if (loadingDetalhe) { <div class="research-empty" role="status">Carregando pesquisa…</div> }
+    @if (modelo) {
+      <nav class="research-tabs" aria-label="Seções da pesquisa">
+        <button type="button" [class.active]="aba === 'pesquisa'" (click)="aba = 'pesquisa'"><span aria-hidden="true">▤</span> Pesquisa</button>
+        <button type="button" [class.active]="aba === 'sintetica'" (click)="aba = 'sintetica'"><span aria-hidden="true">◷</span> Análise Sintética</button>
+        <button type="button" [class.active]="aba === 'individual'" (click)="aba = 'individual'"><span aria-hidden="true">♙</span> Análise Individual</button>
+        @if (modelo.id) {
+          <div class="research-status-actions"><span class="research-status-chip">{{ statusLabels[modelo.statusPesquisa] }}</span>
+            @if (canManageResearch && modelo.statusPesquisa === 'DRAFT') { <button type="button" (click)="mudarEtapa('publicar')">Publicar</button> }
+            @if (canManageResearch && modelo.statusPesquisa === 'PUBLISHED') { <button type="button" (click)="mudarEtapa('pausar')">Pausar</button><button type="button" (click)="mudarEtapa('encerrar')">Encerrar</button> }
+            @if (canManageResearch && modelo.statusPesquisa === 'PAUSED') { <button type="button" (click)="mudarEtapa('retomar')">Retomar</button><button type="button" (click)="mudarEtapa('encerrar')">Encerrar</button> }
+          </div>
+        }
+      </nav>
+
+      @if (aba === 'pesquisa') {
+        <form class="research-form" (ngSubmit)="salvarModelo()">
+          <section class="research-info-card">
+            <label class="research-field"><span>Descrição <b>*</b></span>
+              <input name="descricaoPesquisa" [(ngModel)]="modelo.titulo" [disabled]="!podeEditar" required minlength="2" maxlength="255" />
+            </label>
+            <div class="research-message-grid">
+              <label class="research-field"><span>Mensagem inicial</span>
+                <textarea name="mensagemInicial" [(ngModel)]="modelo.mensagemInicial" [disabled]="!podeEditar" maxlength="2000" rows="3" placeholder="Mensagem exibida no início da pesquisa"></textarea>
+              </label>
+              <label class="research-field"><span>Mensagem final</span>
+                <textarea name="mensagemFinal" [(ngModel)]="modelo.mensagemFinal" [disabled]="!podeEditar" maxlength="2000" rows="3" placeholder="Mensagem exibida ao concluir a pesquisa"></textarea>
+              </label>
+            </div>
+          </section>
+
+          <section class="research-questions-section" aria-labelledby="questions-title">
+            <div class="research-section-heading"><h2 id="questions-title">Questões</h2>
+              @if (podeEditar) { <button type="button" class="research-add-question" (click)="incluirPergunta()"><nt-icon name="plus" [size]="16" /> Adicionar questão</button> }
+            </div>
+            <div class="research-question-table">
+              <div class="research-question-table-head"><span>Sequência</span><span>Descrição</span><span>Tipo</span><span aria-label="Ações"></span></div>
+              @if (!modelo.perguntas.length) {
+                <div class="research-question-empty">Nenhuma questão adicionada</div>
+              } @else {
+                @for (pergunta of modelo.perguntas; track pergunta.id || $index; let i = $index) {
+                  <div class="research-question-table-row">
+                    <span>{{ i + 1 }}</span><span class="research-question-description">{{ pergunta.texto }}</span>
+                    <span><span class="research-type-pill">{{ tipoLabel(pergunta.tipo) }}</span></span>
+                    <div class="research-question-actions">
+                      @if (podeEditar) {
+                        <button type="button" aria-label="Editar questão" title="Editar questão" (click)="editarPergunta(i)"><nt-icon name="edit" [size]="17" /></button>
+                        <button type="button" aria-label="Excluir questão" title="Excluir questão" class="danger" (click)="removerPergunta(i)"><nt-icon name="trash" [size]="17" /></button>
+                      }
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          </section>
+
+          @if (formError) { <p class="research-form-error" role="alert">{{ formError }}</p> }
+          <footer class="research-form-footer">
+            <button type="button" class="research-secondary" (click)="voltarLista()">{{ modelo.id ? 'Voltar' : 'Cancelar' }}</button>
+            <div>
+              @if (modelo.id && modelo.statusPesquisa === 'DRAFT' && canManageResearch) {
+                <button type="button" class="research-delete-survey" (click)="removerModelo(modelo)"><nt-icon name="trash" [size]="16" /> Excluir</button>
+              }
+              @if (podeEditar) { <button type="submit" class="research-primary" [disabled]="saving"><nt-icon name="plus" [size]="16" /> {{ saving ? 'Salvando…' : (modelo.id ? 'Salvar' : 'Criar pesquisa') }}</button> }
+            </div>
+          </footer>
+        </form>
+      } @else {
+        <app-pesquisa-resultados [questionarioId]="modelo.id!" [perguntas]="modelo.perguntas" [titulo]="modelo.titulo"
+          [statusPesquisa]="modelo.statusPesquisa" [modo]="aba" />
       }
-    </section>
+    }
   }
 </main>

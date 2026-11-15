@@ -1,0 +1,36 @@
+<section class="faturamento-report">
+  <section class="abc-card">
+    <header class="card-head"><span class="icon date">▣</span><div><h2>Escopo</h2><p>Defina um período de até 12 meses e a empresa considerada</p></div></header>
+    <div class="card-body">
+      <label class="field-label">Filtrar período</label>
+      <div class="presets" role="group" aria-label="Período"><button type="button" (click)="setPeriodo('HOJE')">Hoje</button><button type="button" (click)="setPeriodo('ONTEM')">Ontem</button><button type="button" (click)="setPeriodo('7')">Últimos 7 dias</button><button type="button" (click)="setPeriodo('30')">Últimos 30 dias</button><button type="button" (click)="setPeriodo('MES')">Este mês</button><button type="button" class="selected">Personalizado</button></div>
+      <div class="period-row"><label>Período<input type="date" [(ngModel)]="dataInicio" aria-label="Data inicial" /></label><span>até</span><label><span class="sr-only">Data final</span><input type="date" [(ngModel)]="dataFim" aria-label="Data final" /></label></div>
+      <label class="field-label required">Empresas</label><div class="company-scope">▦ <strong>Empresa vinculada à sessão</strong><span class="company-chip">Empresa {{empresaId}}</span><span class="lock" title="A empresa é definida pela autenticação">🔒</span></div>
+    </div>
+  </section>
+
+  <section class="abc-card">
+    <header class="card-head"><span class="icon analysis">▥</span><div><h2>Conteúdo do relatório</h2><p>Escolha o comparativo e os filtros específicos</p></div></header>
+    <div class="card-body">
+      <label class="field-label required">Tipo de relatório <small>Selecione o comparativo desejado</small></label>
+      <div class="report-types" role="radiogroup" aria-label="Tipo de relatório">
+        @for(tipo of tipos;track tipo.value){
+          <label class="report-type" [class.active]="tipoRelatorio===tipo.value"><input type="radio" name="tipoRelatorio" [value]="tipo.value" [(ngModel)]="tipoRelatorio"/><span class="type-radio"></span><span><strong>{{tipo.label}}</strong><small>{{tipo.descricao}}</small></span></label>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if(erro){<p class="report-error" role="alert">{{erro}}</p>}
+  @if(consultado){
+    <section class="abc-card results-card" aria-label="Resultado do faturamento">
+      <header class="card-head"><span class="icon content">▤</span><div><h2>Resultado do Faturamento</h2><p>{{periodo}}</p></div></header>
+      @if(linhas.length){<div class="table-scroll"><table><thead><tr><th>Mês</th>@for(col of colunas;track col.campo){<th>{{col.titulo}}</th>}</tr></thead><tbody>@for(linha of linhas;track linha.mes){<tr><td>{{linha.mes}}</td>@for(col of colunas;track col.campo){<td class="numeric">@if(col.moeda){ {{valor(linha,col) | currency:'BRL':'symbol':'1.2-2':'pt-BR'}} }@else{ {{valor(linha,col) | number:'1.0-0':'pt-BR'}} }</td>}</tr>}</tbody></table></div>}
+      @else{<p class="empty-result">Nenhum movimento encontrado no período selecionado.</p>}
+    </section>
+  }
+</section>
+
+<ng-template #pdfPortal>
+  @if(pdfUrl){<section class="pdf-dialog" role="dialog" aria-modal="true" aria-label="Visualização do Faturamento" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"><header><div><strong>Relatório de Faturamento</strong><small>Confira o documento antes de imprimir ou baixar.</small></div><button type="button" aria-label="Fechar visualização" (click)="fecharPdf()">×</button></header><iframe [src]="pdfSeguro" title="PDF do Faturamento"></iframe><footer><button type="button" (click)="fecharPdf()">Fechar</button><a [href]="pdfUrl" download="relatorio-faturamento.pdf">Baixar PDF</a></footer></section>}
+</ng-template>

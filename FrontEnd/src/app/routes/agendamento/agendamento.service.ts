@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LocalStorageService } from '@shared/services/storage.service';
 
@@ -73,7 +73,7 @@ export class AgendamentoService {
     this.preview(5, 'AGD-0005', 5, 5, '2026-10-09', '10:00:00', '12:00:00', 'AGENDADO', 'Revisão dos 50.000 km'),
     this.preview(6, 'AGD-0006', 6, 6, '2026-10-10', '08:00:00', '09:00:00', 'AGENDADO', 'Troca de pastilhas'),
     this.preview(7, 'AGD-0007', 7, 7, '2026-10-12', '14:00:00', '16:30:00', 'CONFIRMADO', 'Inspeção completa'),
-    this.preview(8, 'AGD-0008', 8, 8, '2026-10-13', '09:00:00', '10:30:00', 'PENDENTE', 'Avaliação do veículo'),
+    this.preview(8, 'AGD-0008', 8, 8, '2026-10-13', '09:00:00', '10:30:00', 'AGENDADO', 'Avaliação do veículo', 'SITE'),
     this.preview(9, 'AGD-0009', 1, 1, '2026-10-15', '15:00:00', '16:00:00', 'CONCLUIDO', 'Retorno pós-serviço'),
     this.preview(10, 'AGD-0010', 2, 2, '2026-10-16', '11:00:00', '12:30:00', 'CANCELADO', 'Serviço cancelado pelo cliente'),
   ];
@@ -87,7 +87,8 @@ export class AgendamentoService {
     horaInicio: string,
     horaFim: string,
     status: string,
-    problemaRelatado: string
+    problemaRelatado: string,
+    canalAgendamento = 'WHATSAPP'
   ): AgendamentoResponse {
     return {
       id, empresaId: 1, numeroAgendamento, clienteId, veiculoId,
@@ -100,7 +101,7 @@ export class AgendamentoService {
       dataConfirmacao: '', metodoConfirmacao: '', lembreteEnviado: false, dataLembrete: '',
       chegadaCliente: '', inicioAtendimento: '', fimAtendimento: '',
       avaliacaoAtendimento: 0, comentarioAvaliacao: '', ordemServicoGeradaId: 0,
-      valorEstimado: 0, formaPagamentoPreferidaId: 0, canalAgendamento: 'WHATSAPP',
+      valorEstimado: 0, formaPagamentoPreferidaId: 0, canalAgendamento,
       dataCadastro: '2026-10-01T10:00:00'
     };
   }
@@ -116,6 +117,21 @@ export class AgendamentoService {
   listPorEmpresa(): Observable<AgendamentoResponse[]> {
     if (environment.uxPreview) return of([...this.previewAgendamentos]);
     return this.http.get<AgendamentoResponse[]>(`${this.api}/empresa/${this.tenantId}`);
+  }
+
+  listarSolicitacoes(): Observable<AgendamentoResponse[]> {
+    if(environment.uxPreview) return of(this.previewAgendamentos.filter(a=>a.canalAgendamento==='SITE'||a.canalAgendamento==='APP'));
+    return this.http.get<AgendamentoResponse[]>(`${this.api}/solicitacoes`);
+  }
+
+  atualizarStatusSolicitacao(id:number,status:'CONFIRMADO'|'RECUSADO'|'CANCELADO'):Observable<AgendamentoResponse>{
+    if(environment.uxPreview){
+      const item=this.previewAgendamentos.find(a=>a.id===id);
+      if(!item)return throwError(()=>({status:404}));
+      item.status=status;
+      return of({...item});
+    }
+    return this.http.patch<AgendamentoResponse>(`${this.api}/solicitacoes/${id}/status`,{status});
   }
 
   getById(id: number): Observable<AgendamentoResponse> {

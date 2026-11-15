@@ -33,6 +33,8 @@ interface LinhaCaixa {
   dataVencimentoFmt?: string;
   dataPagamentoFmt?: string;
   formaPagamento: string;
+  documentoNumero?: string;
+  codigoParcela?: string;
 }
 
 @Component({
@@ -176,6 +178,17 @@ export class CaixaComponent implements OnInit {
   getSaldoFinalDestino(): number {
     const atual = this.getSaldoAtual(this.transfDestino);
     return atual + (this.transfValor || 0);
+  }
+
+  definirPeriodo(periodo: 'HOJE'|'ONTEM'|'SETE_DIAS'|'TRINTA_DIAS'|'MES'|'PERSONALIZADO') {
+    if (periodo === 'PERSONALIZADO') return;
+    const fim = new Date(); fim.setHours(0, 0, 0, 0);
+    const inicio = new Date(fim);
+    if (periodo === 'ONTEM') { inicio.setDate(inicio.getDate() - 1); fim.setDate(fim.getDate() - 1); }
+    else if (periodo === 'SETE_DIAS') inicio.setDate(inicio.getDate() - 6);
+    else if (periodo === 'TRINTA_DIAS') inicio.setDate(inicio.getDate() - 29);
+    else if (periodo === 'MES') inicio.setDate(1);
+    this.dataInicial = inicio; this.dataFinal = fim; this.buscar();
   }
 
   fazerTransferencia() {
@@ -356,6 +369,8 @@ export class CaixaComponent implements OnInit {
             dataVencimentoFmt: fmtDate(r.dataVencimento),
             dataPagamentoFmt: fmtDate(r.dataPagamento),
             formaPagamento: r.formaPagamentoNome || 'SEM ESPECIFICAR'
+            ,documentoNumero: r.documentoNumero || ''
+            ,codigoParcela: r.pagamentoId ? `${r.pagamentoId}` : r.recebimentoId ? `${r.recebimentoId}` : ''
           } as LinhaCaixa;
         });
 

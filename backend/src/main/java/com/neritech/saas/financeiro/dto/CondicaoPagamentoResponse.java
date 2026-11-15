@@ -3,6 +3,7 @@ package com.neritech.saas.financeiro.dto;
 import com.neritech.saas.financeiro.domain.enums.TipoCondicaoPagamento;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record CondicaoPagamentoResponse(
         Long id,
@@ -21,5 +22,6 @@ public record CondicaoPagamentoResponse(
         Boolean ativo,
         String observacoes,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt) {
+        LocalDateTime updatedAt,
+        List<CondicaoPagamentoParcelaResponse> parcelas) {
 }

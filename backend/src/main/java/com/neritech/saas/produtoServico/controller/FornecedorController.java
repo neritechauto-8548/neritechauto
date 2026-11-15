@@ -76,7 +76,7 @@ public class FornecedorController {
 
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('PS_EDIT_FORN') or hasAuthority('FORNECEDOR_EDITAR') or hasAuthority('FORN_EDIT_PEDIDOS')")
     @DeleteMapping("/{id}")
-    @Operation(summary = "Inativar fornecedor")
+    @Operation(summary = "Excluir fornecedor")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         service.delete(id);

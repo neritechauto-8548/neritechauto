@@ -35,32 +35,33 @@ export interface FuncaoRequest {
 export class PermissaoService {
   private http = inject(HttpClient);
   private readonly base = environment.baseUrl;
+  private readonly gruposUrl = `${this.base}/v1/grupos-usuarios`;
 
   listFuncoes(): Observable<FuncaoResponse[]>;
   listFuncoes(params: Record<string, string | number | boolean | undefined>): Observable<Page<FuncaoResponse>>;
   listFuncoes(params?: Record<string, string | number | boolean | undefined>): Observable<Page<FuncaoResponse> | FuncaoResponse[]> {
     if (!params) {
-      return this.http.get<Page<FuncaoResponse>>(`${this.base}/v1/funcoes`, { params: { page: 0, size: 100 } })
+      return this.http.get<Page<FuncaoResponse>>(this.gruposUrl, { params: { page: 0, size: 100 } })
         .pipe(map(page => page.content ?? []));
     }
     const clean = Object.fromEntries(Object.entries(params ?? {}).filter(([,v]) => v !== undefined));
-    return this.http.get<Page<FuncaoResponse>>(`${this.base}/v1/funcoes`, { params: clean as any });
+    return this.http.get<Page<FuncaoResponse>>(this.gruposUrl, { params: clean as any });
   }
 
   getFuncao(id: number): Observable<FuncaoResponse> {
-    return this.http.get<FuncaoResponse>(`${this.base}/v1/funcoes/${id}`);
+    return this.http.get<FuncaoResponse>(`${this.gruposUrl}/${id}`);
   }
 
   createFuncao(req: FuncaoRequest): Observable<FuncaoResponse> {
-    return this.http.post<FuncaoResponse>(`${this.base}/v1/funcoes`, req);
+    return this.http.post<FuncaoResponse>(this.gruposUrl, req);
   }
 
   updateFuncao(id: number, req: FuncaoRequest): Observable<FuncaoResponse> {
-    return this.http.put<FuncaoResponse>(`${this.base}/v1/funcoes/${id}`, req);
+    return this.http.put<FuncaoResponse>(`${this.gruposUrl}/${id}`, req);
   }
 
   deleteFuncao(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/v1/funcoes/${id}`);
+    return this.http.delete<void>(`${this.gruposUrl}/${id}`);
   }
 
   listPermissoes(): Observable<PermissaoResponse[]> {
@@ -68,6 +69,6 @@ export class PermissaoService {
   }
 
   historico(id: number): Observable<Page<any>> {
-    return this.http.get<Page<any>>(`${this.base}/v1/funcoes/${id}/historico`, { params: { page: 0, size: 20 } });
+    return this.http.get<Page<any>>(`${this.gruposUrl}/${id}/historico`, { params: { page: 0, size: 20 } });
   }
 }

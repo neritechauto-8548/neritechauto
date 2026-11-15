@@ -1,0 +1,85 @@
+<main class="crm-email-page">
+  <div class="crm-email-breadcrumb"><span>CRM</span><span>›</span><span>Templates de e-mail</span></div>
+  <header class="crm-email-heading">
+    <div><h1>Templates de e-mail</h1><p>Configure o assunto e o conteúdo utilizado nas comunicações de cada público.</p></div>
+  </header>
+
+  <section class="crm-email-card" aria-labelledby="lista-templates-title">
+    <div class="crm-email-card-head">
+      <div><h2 id="lista-templates-title">Listagem de templates</h2><p>Consulte e gerencie os templates de comunicação do CRM.</p></div>
+      <button class="crm-email-create" type="button" (click)="abrirNovo()"><span aria-hidden="true">✉</span> Criar template</button>
+    </div>
+    <div class="crm-email-table-head"><span>Assunto / Conteúdo</span><span>Público</span><span aria-label="Ações"></span></div>
+    @if (carregando) {
+      <div class="crm-email-empty" role="status">Carregando templates…</div>
+    } @else if (erro) {
+      <div class="crm-email-empty crm-email-error" role="alert">{{ erro }} <button type="button" (click)="carregar()">Tentar novamente</button></div>
+    } @else if (!templates.length) {
+      <div class="crm-email-empty"><strong>Nenhum template encontrado</strong><span>Crie o primeiro template de e-mail do CRM.</span></div>
+    } @else {
+      <div class="crm-email-rows">
+        @for (template of templates; track template.id) {
+          <article class="crm-email-row">
+            <button class="crm-email-row-main" type="button" (click)="abrirEditar(template)">
+              <span class="crm-email-row-copy"><strong>{{ template.assunto }}</strong><span>{{ resumo(template.conteudo) }}</span></span>
+              <span class="crm-email-audience">{{ publicoLabel(template.publico) }}</span>
+            </button>
+            <div class="crm-email-row-actions">
+              <button class="crm-email-delete" type="button" (click)="excluir(template)" [attr.aria-label]="'Excluir ' + template.assunto" title="Excluir template">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"/></svg>
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</main>
+
+<ng-template cdkPortal #drawerPortal="cdkPortal">
+  <section class="crm-email-drawer" cdkTrapFocus cdkTrapFocusAutoCapture role="dialog" aria-modal="true" aria-labelledby="drawer-title" (keydown.escape)="fechar()">
+    <header class="crm-email-drawer-head">
+      <div><h2 id="drawer-title">{{ templateEditando ? 'Editar template de e-mail' : 'Cadastro de template de e-mail' }}</h2><p>Defina o público, o assunto e o conteúdo da comunicação.</p></div>
+      <button class="crm-email-close" type="button" aria-label="Fechar" (click)="fechar()">×</button>
+    </header>
+    <form class="crm-email-form" (ngSubmit)="salvar()" #form="ngForm">
+      <label class="crm-email-field"><span>Tipo de público <b>*</b></span>
+        <select name="publico" [(ngModel)]="rascunho.publico" required>
+          @for (publico of publicos; track publico.value) { <option [value]="publico.value">{{ publico.label }}</option> }
+        </select>
+      </label>
+      <label class="crm-email-field" [class.crm-email-invalid]="tentouSalvar && !rascunho.assunto.trim()"><span>Assunto <b>*</b></span>
+        <input #assuntoInput name="assunto" [(ngModel)]="rascunho.assunto" required maxlength="255" placeholder="Informe o assunto do e-mail" />
+        @if (tentouSalvar && !rascunho.assunto.trim()) { <small class="crm-email-field-error">Campo obrigatório</small> }
+      </label>
+      <div class="crm-email-field crm-email-content-field"><span>Conteúdo do e-mail <b>*</b></span>
+        <div class="crm-email-editor" [class.crm-email-editor-invalid]="tentouSalvar && !!rascunho.assunto.trim() && !conteudoHtml.trim()">
+          <div class="crm-email-toolbar" role="toolbar" aria-label="Formatação do conteúdo">
+            <button class="crm-email-tags" type="button" (click)="tagsAbertas = !tagsAbertas">&#123; &#125; &nbsp; Tags</button>
+            <span class="crm-email-tool-sep"></span>
+            <button type="button" title="Negrito" (click)="formatar('bold')"><b>B</b></button><button type="button" title="Itálico" (click)="formatar('italic')"><i>I</i></button><button type="button" title="Sublinhado" (click)="formatar('underline')"><u>U</u></button><button type="button" title="Tachado" (click)="formatar('strikeThrough')"><s>S</s></button><button type="button" title="Limpar formatação" (click)="formatar('removeFormat')">Tₓ</button><button type="button" title="Inserir link" (click)="inserirLink()">↗</button>
+            <span class="crm-email-tool-sep"></span>
+            <button type="button" title="Título 1" (click)="formatar('formatBlock','h1')">H₁</button><button type="button" title="Título 2" (click)="formatar('formatBlock','h2')">H₂</button><button type="button" title="Título 3" (click)="formatar('formatBlock','h3')">H₃</button><button type="button" title="Parágrafo" (click)="formatar('formatBlock','p')">¶</button>
+            <span class="crm-email-tool-sep"></span>
+            <button type="button" title="Lista com marcadores" (click)="formatar('insertUnorderedList')">☷</button><button type="button" title="Lista numerada" (click)="formatar('insertOrderedList')">1.</button>
+            <span class="crm-email-tool-sep"></span>
+            <button type="button" title="Alinhar à esquerda" (click)="formatar('justifyLeft')">☰</button><button type="button" title="Centralizar" (click)="formatar('justifyCenter')">≡</button><button type="button" title="Alinhar à direita" (click)="formatar('justifyRight')">☷</button>
+          </div>
+          <div #editor class="crm-email-editable" contenteditable="true" role="textbox" aria-label="Conteúdo do e-mail" aria-multiline="true" (input)="capturarConteudo()"></div>
+          @if (tagsAbertas) {
+            <div class="crm-email-tag-menu" role="menu">
+              <span>Cliente</span>
+              @for (tag of tags; track tag.value) { <button type="button" role="menuitem" (click)="inserirTag(tag.value)">{{ tag.label }}</button> }
+            </div>
+          }
+        </div>
+        @if (tentouSalvar && !!rascunho.assunto.trim() && !conteudoHtml.trim()) { <small class="crm-email-field-error">Campo obrigatório</small> }
+      </div>
+      @if (mensagemErro) { <p class="crm-email-save-error" role="alert">{{ mensagemErro }}</p> }
+      <footer class="crm-email-drawer-footer">
+        <button class="crm-email-cancel" type="button" (click)="fechar()">Cancelar</button>
+        <button class="crm-email-save" type="submit" [disabled]="salvando"><span aria-hidden="true">▣</span> {{ salvando ? 'Salvando…' : 'Salvar' }}</button>
+      </footer>
+    </form>
+  </section>
+</ng-template>

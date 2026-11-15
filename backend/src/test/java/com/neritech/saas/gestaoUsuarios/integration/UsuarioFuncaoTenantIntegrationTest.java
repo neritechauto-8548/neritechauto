@@ -3,11 +3,11 @@ package com.neritech.saas.gestaoUsuarios.integration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
-import com.neritech.saas.gestaoUsuarios.domain.Funcao;
+import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
 import com.neritech.saas.gestaoUsuarios.domain.Permissao;
 import com.neritech.saas.gestaoUsuarios.repository.PermissaoRepository;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
@@ -36,7 +36,7 @@ class UsuarioFuncaoTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired FuncaoRepository funcoes;
+    @Autowired GrupoUsuarioRepository funcoes;
     @Autowired UsuarioRepository usuarios;
     @Autowired PermissaoRepository permissoes;
     @Autowired PasswordEncoder encoder;
@@ -48,9 +48,9 @@ class UsuarioFuncaoTenantIntegrationTest extends AbstractIntegrationTest {
     void jwtARejeitaFuncaoAdminDeBEFazRollbackSemBloquearFuncaoLocal() throws Exception {
         long a = empresa("A");
         long b = empresa("B");
-        Funcao adminA = funcao(a, "ADMIN");
-        Funcao leitorA = funcao(a, "LEITOR");
-        Funcao adminB = funcao(b, "ADMIN");
+        GrupoUsuario adminA = funcao(a, "ADMIN");
+        GrupoUsuario leitorA = funcao(a, "LEITOR");
+        GrupoUsuario adminB = funcao(b, "ADMIN");
         Usuario alvoA = usuario(a, "alvo" + a + "@t.co", leitorA);
         String tokenA = login(a, "admin" + a + "@t.co", adminA);
         String novoEmail = "novo" + a + "@t.co";
@@ -120,8 +120,8 @@ class UsuarioFuncaoTenantIntegrationTest extends AbstractIntegrationTest {
     @Test
     void inativacaoRevogaSessoesEProtegeUltimoAdministrador() throws Exception {
         long a = empresa("R");
-        Funcao admin = funcao(a, "ADMIN");
-        Funcao leitor = funcao(a, "LEITOR");
+        GrupoUsuario admin = funcao(a, "ADMIN");
+        GrupoUsuario leitor = funcao(a, "LEITOR");
         String adminToken = login(a, "admin" + a + "@t.co", admin);
         String targetEmail = "target" + a + "@t.co";
         String targetToken = login(a, targetEmail, leitor);
@@ -146,12 +146,12 @@ class UsuarioFuncaoTenantIntegrationTest extends AbstractIntegrationTest {
     @Test
     void configuradorNaoConcedeAdminNemAlteraUsuariosAdministradores() throws Exception {
         long a = empresa("C");
-        Funcao admin = funcao(a, "ADMIN");
-        Funcao leitor = funcao(a, "LEITOR");
+        GrupoUsuario admin = funcao(a, "ADMIN");
+        GrupoUsuario leitor = funcao(a, "LEITOR");
         Permissao configuracao = permissoes.save(TestDataBuilder.umaPermissao()
                 .comChave("GERAL_CONFIG_SISTEMA").comValor("GERAL_CONFIG_SISTEMA").build());
         fixturePermissions.add(configuracao.getId());
-        Funcao gestor = funcao(a, "CONFIGURADOR");
+        GrupoUsuario gestor = funcao(a, "CONFIGURADOR");
         // A associação de teste é persistida sem atualizar a entidade tenant
         // fora de uma requisição JWT (o teste não altera validações de produção).
         jdbc.update("insert into funcoes_permissoes (funcao_id, permissao_id) values (?, ?)",
@@ -168,7 +168,7 @@ class UsuarioFuncaoTenantIntegrationTest extends AbstractIntegrationTest {
         String proibidoEmail = "proibido" + a + "@t.co";
 
         for (String alias : List.of("ADMIN", "ADMINISTRADOR", "SUPER_ADMIN")) {
-            Funcao elevada = "ADMIN".equals(alias) ? admin : funcao(a, alias);
+            GrupoUsuario elevada = "ADMIN".equals(alias) ? admin : funcao(a, alias);
             mvc.perform(post("/usuarios").header("X-Tenant-Id", Long.toString(a)).with(delegado)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(payload("Fraude", proibidoEmail, "senha123", Set.of(elevada.getId()))))
@@ -259,20 +259,20 @@ class UsuarioFuncaoTenantIntegrationTest extends AbstractIntegrationTest {
                 Long.class, prefix + Long.toString(System.nanoTime(), 36), "Tenant " + prefix);
     }
 
-    private Funcao funcao(long empresaId, String nome) {
-        return funcoes.save(TestDataBuilder.umaFuncao().comEmpresaId(empresaId)
+    private GrupoUsuario funcao(long empresaId, String nome) {
+        return funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresaId)
                 .comNome(nome).build());
     }
 
-    private Usuario usuario(long empresaId, String email, Funcao role) {
+    private Usuario usuario(long empresaId, String email, GrupoUsuario role) {
         Usuario novo = usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresaId)
                 .comEmail(email).comSenha(encoder.encode("senha123"))
-                .comFuncao(role).build());
+                 .comGrupo(role).build());
         fixtureUsers.add(novo.getId());
         return novo;
     }
 
-    private String login(long empresaId, String email, Funcao role) throws Exception {
+    private String login(long empresaId, String email, GrupoUsuario role) throws Exception {
         usuario(empresaId, email, role);
         var response = mvc.perform(post("/auth/login")
                 .header("X-Tenant-Id", Long.toString(empresaId))

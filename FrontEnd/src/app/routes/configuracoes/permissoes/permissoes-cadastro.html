@@ -1,142 +1,105 @@
-<div class="min-h-screen bg-slate-50 pb-12">
-  
-  <!-- Sticky top bar -->
-  <div class="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="flex items-center justify-between px-6 py-4">
-      <div class="flex items-center gap-4">
-        <button type="button" aria-label="Voltar para perfis" (click)="voltar()" class="p-2 rounded-full hover:bg-slate-100 text-slate-500 transition-colors">
-          <mat-icon>arrow_back</mat-icon>
-        </button>
-        <div>
-          <h1 class="text-base font-bold text-slate-900">
-            {{ funcaoId ? 'Editar Perfil de Acesso' : 'Novo Perfil de Acesso' }}
-          </h1>
-          <p class="text-xs text-slate-500">Configure o nome e as permissões deste perfil</p>
+<main class="pagina-grupo" [formGroup]="form">
+  <div class="conteudo-grupo">
+    <nav class="trilha" aria-label="Navegação estrutural">
+      <a routerLink="/">Comercial Ultracar</a>
+      <span aria-hidden="true">›</span>
+      <a routerLink="/configuracoes/permissoes">Grupos de usuários</a>
+      <span aria-hidden="true">›</span>
+      <span>{{ funcaoId ? 'Edição' : 'Criação' }}</span>
+    </nav>
+
+    <p *ngIf="loadError" class="aviso-erro" role="alert">{{ loadError }}</p>
+
+    <input
+      class="entrada-nome"
+      id="nome-grupo"
+      type="text"
+      formControlName="nomePerfil"
+      [readonly]="isAdmin"
+      maxlength="50"
+      placeholder="Nome do grupo de usuário"
+      aria-label="Nome do grupo de usuário"
+    />
+    <p *ngIf="form.get('nomePerfil')?.touched && form.get('nomePerfil')?.invalid" class="erro-campo" role="alert">
+      Informe o nome do grupo de usuário.
+    </p>
+
+    <section class="cartao-permissoes" aria-label="Permissões do grupo">
+      <div class="barra-busca">
+        <span class="icone-busca" aria-hidden="true">⌕</span>
+        <input
+          type="search"
+          [(ngModel)]="buscaPermissao"
+          [ngModelOptions]="{standalone: true}"
+          (ngModelChange)="filtrarPermissoes()"
+          placeholder="Pesquisar permissão"
+          aria-label="Pesquisar permissão"
+        />
+      </div>
+
+      <div *ngIf="loading && grupos.length === 0" class="estado-carregamento" role="status">Carregando permissões...</div>
+      <div *ngIf="loadError && grupos.length === 0" class="estado-vazio" role="alert">{{ loadError }}</div>
+
+      <div *ngIf="gruposVisiveis.length" class="lista-permissoes" formGroupName="permissoesSelecionadas">
+        <div class="linha-permissao linha-cabecalho">
+          <input
+            type="checkbox"
+            aria-label="Selecionar todas as permissões"
+            [checked]="todasSelecionadas()"
+            [indeterminate]="algumasSelecionadas()"
+            [disabled]="isAdmin"
+            (change)="alternarTodasPermissoes($any($event.target).checked)"
+          />
+          <strong>Permissões</strong>
         </div>
-      </div>
 
-      <div class="flex items-center gap-3">
-        <button (click)="voltar()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
-          Cancelar
-        </button>
-        <button (click)="salvar()" [disabled]="isAdmin || loading"
-          class="flex items-center gap-2 px-6 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-lg hover:bg-emerald-700 transition-all shadow-sm hover:shadow disabled:opacity-50 disabled:cursor-not-allowed">
-          <mat-icon *ngIf="!loading" class="!text-[18px]">save</mat-icon>
-          <mat-icon *ngIf="loading" class="animate-spin !text-[18px]">refresh</mat-icon>
-          {{ loading ? 'Salvando...' : 'Salvar Perfil' }}
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <div class="max-w-[98%] mx-auto px-6 py-8 space-y-8" [formGroup]="form">
-    <p *ngIf="loadError" role="alert" class="p-4 rounded-lg bg-red-50 text-red-700">{{ loadError }}</p>
-    
-    <!-- Info Section -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="p-6 border-b border-slate-100 bg-slate-50/50">
-        <h3 class="font-bold text-slate-800 text-sm">Informações Básicas</h3>
-        <p class="text-xs text-slate-500 mt-1">Defina o nome de identificação para este grupo de permissões</p>
-      </div>
-      
-      <div class="p-6">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
-          <!-- Nome -->
-          <div class="md:col-span-3 space-y-2">
-            <label for="nome-perfil" class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Nome do Perfil</label>
-            <div class="relative">
-              <input id="nome-perfil" type="text" formControlName="nomePerfil" [readonly]="isAdmin" maxlength="50"
-                placeholder="Ex: Gerente..."
-                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400" />
-              <mat-icon *ngIf="isAdmin" class="absolute right-3 top-3 text-amber-500 !text-[20px]">lock</mat-icon>
-            </div>
+        <ng-container *ngFor="let grupo of gruposVisiveis">
+          <div class="linha-permissao linha-grupo">
+            <input
+              type="checkbox"
+              [attr.aria-label]="'Selecionar todas as permissões de ' + grupo.chave"
+              [checked]="grupoSelecionado(grupo)"
+              [indeterminate]="grupoParcialmenteSelecionado(grupo)"
+              [disabled]="isAdmin"
+              (change)="alternarPermissoesGrupo(grupo, $any($event.target).checked)"
+            />
+            <button type="button" class="botao-grupo" [attr.aria-expanded]="grupoExpandido(grupo.chave)" (click)="alternarGrupo(grupo.chave)">
+              <span class="seta-grupo" [class.recolhida]="!grupoExpandido(grupo.chave)" aria-hidden="true">⌃</span>
+              <strong>{{ grupo.chave }}</strong>
+            </button>
           </div>
 
-          <!-- Descrição -->
-          <div class="md:col-span-7 space-y-2">
-            <label for="descricao-perfil" class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Descrição Detalhada</label>
-            <input id="descricao-perfil" type="text" formControlName="descricao" [readonly]="isAdmin" maxlength="255"
-              placeholder="Explique a finalidade deste perfil..."
-              class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400" />
-          </div>
-
-          <!-- Ativo -->
-          <div class="md:col-span-2 pb-3">
-            <label class="flex items-center gap-3 cursor-pointer group">
-              <mat-checkbox formControlName="ativo" [disabled]="isAdmin" color="primary"></mat-checkbox>
-              <div class="flex flex-col">
-                <span class="text-sm font-bold text-slate-700">Ativo</span>
-              </div>
-            </label>
-          </div>
-          
-          <div *ngIf="isAdmin" class="md:col-span-12 flex items-start gap-2 p-3 bg-amber-50 border border-amber-100 rounded-lg">
-            <mat-icon class="text-amber-600 !text-[18px]">info</mat-icon>
-            <p class="text-[11px] text-amber-700 leading-tight">
-              <strong>Perfil de Sistema:</strong> Este perfil não pode ser alterado.
-            </p>
-          </div>
-        </div>
+          <label *ngFor="let permissao of grupo.permissoes" class="linha-permissao linha-item" [hidden]="!grupoExpandido(grupo.chave)">
+            <input
+              type="checkbox"
+              [formControlName]="permissao.valor"
+              [disabled]="isAdmin"
+              (change)="aoAlterarPermissao()"
+            />
+            <span>{{ permissao.descricao }}</span>
+          </label>
+        </ng-container>
       </div>
-    </div>
 
-    <section *ngIf="historico.length" aria-labelledby="historico-perfil" class="bg-white rounded-xl border p-5">
-      <h3 id="historico-perfil" class="font-semibold">Alterações recentes</h3>
-      <ul class="text-sm text-slate-600"><li *ngFor="let item of historico">{{ item.data | date:'short' }} — {{ item.operacao }}</li></ul>
+      <div *ngIf="!loading && !loadError && gruposVisiveis.length === 0" class="estado-vazio">Nenhuma permissão encontrada.</div>
+      <p *ngIf="erroPermissao" class="erro-permissao" role="alert">{{ erroPermissao }}</p>
     </section>
 
-    <!-- Permissions Section -->
-    <div class="space-y-4">
-      <div class="flex items-end justify-between px-2">
-        <div>
-          <h3 class="font-bold text-slate-800 text-sm">Módulos & Permissões</h3>
-          <p class="text-xs text-slate-500 mt-1">Selecione quais funcionalidades estarão liberadas</p>
-        </div>
-        <div *ngIf="!loading" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-          {{ todasPermissoes.length }} Permissões Disponíveis
-        </div>
+    <section *ngIf="historico.length" class="historico-grupo" aria-label="Alterações recentes">
+      <strong>Alterações recentes</strong>
+      <p *ngFor="let item of historico">{{ item.data | date:'short' }} — {{ item.operacao }}</p>
+    </section>
+
+    <footer class="acoes-grupo">
+      <button type="button" class="botao-resetar" (click)="resetar()" [disabled]="loading || isAdmin">
+        <mat-icon aria-hidden="true">refresh</mat-icon> Resetar
+      </button>
+      <div class="acoes-direita">
+        <button type="button" class="botao-cancelar" (click)="voltar()">Cancelar</button>
+        <button type="button" class="botao-salvar" (click)="salvar()" [disabled]="loading || isAdmin">
+          <mat-icon aria-hidden="true">save</mat-icon> {{ loading ? 'Salvando...' : 'Salvar' }}
+        </button>
       </div>
-
-      <!-- Loading State -->
-      <div *ngIf="loading && grupos.length === 0" class="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-dashed border-slate-300">
-        <mat-icon class="animate-spin text-slate-300 !text-[40px] !w-[40px] !h-[40px] mb-4">refresh</mat-icon>
-        <p class="text-sm text-slate-500 font-medium">Sincronizando módulos do sistema...</p>
-      </div>
-
-      <div *ngIf="!loading || grupos.length > 0" formGroupName="permissoesSelecionadas" 
-        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
-        
-        <div *ngFor="let grupo of grupos" class="group bg-white rounded-2xl border border-slate-200 shadow-sm hover:border-emerald-500/30 hover:shadow-md transition-all overflow-hidden">
-          <!-- Group Header -->
-          <div class="bg-slate-50 px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-500 group-hover:text-emerald-600 group-hover:border-emerald-100 transition-colors shadow-sm">
-                <mat-icon class="!text-[18px]">account_tree</mat-icon>
-              </div>
-              <span class="font-bold text-slate-700 text-sm">{{ grupo.chave }}</span>
-            </div>
-          </div>
-          
-          <!-- Checkboxes list -->
-          <div class="p-5 grid gap-3">
-            <label *ngFor="let p of grupo.permissoes" 
-              class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors group/item"
-              [class.opacity-50]="isAdmin">
-              <mat-checkbox [formControlName]="p.valor" 
-                            [disabled]="isAdmin"
-                            color="primary"
-                            class="custom-checkbox">
-              </mat-checkbox>
-              <div class="flex flex-col">
-                <span class="text-sm font-medium text-slate-700 group-hover/item:text-slate-900 transition-colors">{{ p.descricao }}</span>
-                <span class="text-[10px] text-slate-400 font-mono">{{ p.valor }}</span>
-              </div>
-            </label>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
+    </footer>
   </div>
-</div>
+</main>

@@ -7,7 +7,9 @@ export type NeriTechIconName =
   | 'home' | 'users' | 'settings' | 'search' | 'alert-circle'
   | 'check-circle' | 'info-circle' | 'wifi-off' | 'file-search'
   | 'lock' | 'loader' | 'eye' | 'eye-off' | 'calendar' | 'arrow-up-right'
-  | 'trend-up' | 'trend-down' | 'currency-dollar' | 'plus';
+  | 'trend-up' | 'trend-down' | 'currency-dollar' | 'plus' | 'trash' | 'edit'
+  | 'mail' | 'send' | 'message-circle' | 'clock' | 'check'
+  | 'gift' | 'shopping-cart' | 'clipboard-list' | 'calendar-event' | 'tool';
 
 @Component({
   selector: 'nt-icon',
@@ -76,6 +78,42 @@ export type NeriTechIconName =
         }
         @case ('plus') {
           <path d="M12 5v14M5 12h14"/>
+        }
+        @case ('trash') {
+          <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/>
+        }
+        @case ('edit') {
+          <path d="m4 16.5-.8 4.3 4.3-.8L19.7 7.8a2.1 2.1 0 0 0-3-3L4 16.5Z"/><path d="m14.8 6.8 3 3"/>
+        }
+        @case ('mail') {
+          <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>
+        }
+        @case ('send') {
+          <path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>
+        }
+        @case ('message-circle') {
+          <path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9.5 9.5 0 0 1-4-.9L3 21l1.7-4A8.5 8.5 0 1 1 20.5 11.5Z"/>
+        }
+        @case ('clock') {
+          <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+        }
+        @case ('check') {
+          <path d="m5 12 4 4L19 6"/>
+        }
+        @case ('gift') {
+          <rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8H7.5a2.5 2.5 0 1 1 2.4-3.2L12 8Zm0 0h4.5a2.5 2.5 0 1 0-2.4-3.2L12 8Z"/>
+        }
+        @case ('shopping-cart') {
+          <circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M3 4h2l2.5 11h11l2-8H6"/>
+        }
+        @case ('clipboard-list') {
+          <rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1ZM9 10h6m-6 4h6m-6 4h4"/>
+        }
+        @case ('calendar-event') {
+          <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-11 4h4v4h-4z"/>
+        }
+        @case ('tool') {
+          <path d="M14.5 6.5a5 5 0 0 0-6.3 6.3L3 18a2.1 2.1 0 0 0 3 3l5.2-5.2a5 5 0 0 0 6.3-6.3l-3 3-3-3 3-3Z"/>
         }
       }
     </svg>

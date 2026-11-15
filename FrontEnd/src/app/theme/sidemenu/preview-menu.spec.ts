@@ -35,7 +35,7 @@ describe('Navegação lateral aprovada', () => {
   it('mantém a ordem e a hierarquia lateral aprovadas', () => {
     const itens = (startup as any).obterMenuPadrao() as Menu[];
     expect(itens.map(item => item.name)).toEqual([
-      'Visão geral', 'Gestão de pátio', 'Agendamentos', 'Área do cliente',
+      'Visão geral', 'Gestão de pátio', 'Recepção', 'Agendamentos', 'Área do cliente',
       'Orçamentos & Serviços', 'Clientes', 'Gestão de pessoas', 'Gestão de recursos',
       'Peças & Estoque', 'Financeiro', 'Fiscal', 'Importações', 'Relatórios', 'Venda direta',
     ]);
@@ -63,19 +63,22 @@ describe('Navegação lateral aprovada', () => {
       ['Visão geral', '/home'], ['Gestão de pátio', '/patio'],
       ['Checklist', '/configuracoes/checklist'], ['Orçamentos', '/orcamento/orcamento'],
       ['Ordens de serviço', '/os'], ['Gerenciar clientes', '/cliente/listar'],
+      ['Solicitações', '/cliente/solicitacoes'],
       ['Histórico de veículos', '/cliente/historico-veiculos'],
-      ['Produtos', '/produtos-servicos/estoque'], ['Compras', '/fornecedor/compras'],
+      ['Produtos', '/produtos-servicos/estoque'], ['Consulta de peças', '/produtos-servicos/consulta-pecas'],
+      ['Kits', '/kits'],
+      ['Compras', '/fornecedor/compras'],
       ['Contas', '/financeiro/contas'], ['Pagar & Receber', '/financeiro/receber'],
       ['Nota fiscal', '/fiscal/nfe/nfe-lista'],
       ['Inutilizar faixa de numeração', '/fiscal/nfe/inutilizar-numeracao'],
-      ['Relatórios', '/relatorios/relatorio-vendas'], ['Venda direta', '/pdv'],
+      ['Relatórios', '/relatorios/curva-abc'], ['Venda direta', '/pdv'],
     ]) {
       const encontrado = localizar(itens, nome);
       expect(encontrado?.caminho).withContext(nome).toBe(caminho);
       expect(encontrado?.item.disabled).withContext(nome).toBeFalse();
     }
     for (const nome of [
-      'Agendamentos', 'Solicitações', 'Diagnósticos', 'Consulta de peças', 'Kits', 'Cotações',
+      'Agendamentos', 'Diagnósticos',
       'Entregas & Devoluções', 'Correções de estoque', 'Transferências de estoque',
       'Boletos bancários', 'Conciliação bancária', 'Manifestação do destinatário',
       'Sintegra', 'NCM', 'Importações',

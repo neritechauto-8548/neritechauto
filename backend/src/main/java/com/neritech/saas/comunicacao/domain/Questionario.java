@@ -28,6 +28,12 @@ public class Questionario extends BaseEntity {
     @Column(name = "url_imagem", length = 500)
     private String urlImagem;
 
+    @Column(name = "mensagem_inicial", columnDefinition = "TEXT")
+    private String mensagemInicial;
+
+    @Column(name = "mensagem_final", columnDefinition = "TEXT")
+    private String mensagemFinal;
+
     @Column(name = "sn_ativo")
     private Boolean snAtivo = true;
 
@@ -58,6 +64,11 @@ public class Questionario extends BaseEntity {
     public void setUrlImagem(String urlImagem) {
         this.urlImagem = urlImagem;
     }
+
+    public String getMensagemInicial() { return mensagemInicial; }
+    public void setMensagemInicial(String mensagemInicial) { this.mensagemInicial = mensagemInicial; }
+    public String getMensagemFinal() { return mensagemFinal; }
+    public void setMensagemFinal(String mensagemFinal) { this.mensagemFinal = mensagemFinal; }
 
     public StatusPesquisa getStatusPesquisa() { return statusPesquisa; }
     public void setStatusPesquisa(StatusPesquisa statusPesquisa) { this.statusPesquisa = statusPesquisa; }

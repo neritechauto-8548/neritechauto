@@ -1,6 +1,7 @@
 package com.neritech.saas.gestaoUsuarios.controller;
 
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioRequest;
+import com.neritech.saas.gestaoUsuarios.dto.OpcoesCadastroUsuario;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioResponse;
 import com.neritech.saas.gestaoUsuarios.service.UsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,14 +24,14 @@ public class UsuarioController {
     private final UsuarioService usuarioService;
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_visualizar_usuarios')")
     @Operation(summary = "Listar usuários", description = "Retorna todos os usuários da empresa")
     public ResponseEntity<List<UsuarioResponse>> findAll() {
         return ResponseEntity.ok(usuarioService.findAll());
     }
 
     @GetMapping("/pagina")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_visualizar_usuarios')")
     public ResponseEntity<org.springframework.data.domain.Page<UsuarioResponse>> search(
             @RequestParam(required = false) String q, @RequestParam(required = false) Boolean ativo,
             @org.springframework.data.web.PageableDefault(size = 20, sort = "nomeCompleto")
@@ -39,14 +40,14 @@ public class UsuarioController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('perm_usuario_visualizar_usuarios', 'perm_usuario_editar_usuarios')")
     @Operation(summary = "Buscar usuário", description = "Busca um usuário pelo ID")
     public ResponseEntity<UsuarioResponse> findById(@PathVariable Long id) {
         return ResponseEntity.ok(usuarioService.findById(id));
     }
 
     @GetMapping("/{id}/historico")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_visualizar_usuarios')")
     public ResponseEntity<org.springframework.data.domain.Page<com.neritech.saas.gestaoUsuarios.dto.UsuarioAlteracaoResponse>> history(
             @PathVariable Long id, @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -54,32 +55,44 @@ public class UsuarioController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
+    @PreAuthorize("hasAuthority('perm_usuario_adicionar_usuarios')")
     @Operation(summary = "Criar usuário", description = "Cria um novo usuário")
     public ResponseEntity<UsuarioResponse> create(@RequestBody @Valid UsuarioRequest request) {
         return ResponseEntity.ok(usuarioService.create(request));
     }
 
     @PostMapping("/convites")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
+    @PreAuthorize("hasAuthority('perm_usuario_adicionar_usuarios')")
     @Operation(summary = "Convidar usuário", description = "Cria a identidade e envia link de uso único")
     public ResponseEntity<UsuarioResponse> invite(@RequestBody @Valid UsuarioRequest request) {
         return ResponseEntity.accepted().body(usuarioService.invite(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_editar_usuarios')")
     @Operation(summary = "Atualizar usuário", description = "Atualiza os dados de um usuário")
     public ResponseEntity<UsuarioResponse> update(@PathVariable Long id, @RequestBody @Valid UsuarioRequest request) {
         return ResponseEntity.ok(usuarioService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_excluir_usuarios')")
     @Operation(summary = "Inativar usuário", description = "Inativa um usuário (soft delete)")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         usuarioService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/opcoes-cadastro")
+    @PreAuthorize("hasAuthority('perm_usuario_adicionar_usuarios')")
+    public OpcoesCadastroUsuario listarOpcoesCadastro() {
+        return usuarioService.listarOpcoesCadastro(null);
+    }
+
+    @GetMapping("/{id}/opcoes-edicao")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_editar_usuarios')")
+    public OpcoesCadastroUsuario listarOpcoesEdicao(@PathVariable Long id) {
+        return usuarioService.listarOpcoesCadastro(id);
     }
 
     @GetMapping("/me")

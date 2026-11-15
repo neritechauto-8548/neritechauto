@@ -8,6 +8,7 @@ import com.neritech.saas.cliente.dto.ClienteRequest;
 import com.neritech.saas.cliente.mapper.ClienteMapper;
 import com.neritech.saas.cliente.repository.ClienteRepository;
 import com.neritech.saas.cliente.repository.ContatoClienteRepository;
+import com.neritech.saas.cliente.repository.DocumentoClienteRepository;
 import com.neritech.saas.cliente.repository.EnderecoClienteRepository;
 import com.neritech.saas.veiculo.repository.VeiculoRepository;
 import com.neritech.saas.common.exception.BusinessException;
@@ -19,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ClienteService {
@@ -26,15 +30,18 @@ public class ClienteService {
     private final ClienteRepository repository;
     private final ContatoClienteRepository contatoRepository;
     private final EnderecoClienteRepository enderecoRepository;
+    private final DocumentoClienteRepository documentoRepository;
     private final VeiculoRepository veiculoRepository;
 
     public ClienteService(ClienteRepository repository,
                           ContatoClienteRepository contatoRepository,
                           EnderecoClienteRepository enderecoRepository,
+                          DocumentoClienteRepository documentoRepository,
                           VeiculoRepository veiculoRepository) {
         this.repository = repository;
         this.contatoRepository = contatoRepository;
         this.enderecoRepository = enderecoRepository;
+        this.documentoRepository = documentoRepository;
         this.veiculoRepository = veiculoRepository;
     }
 
@@ -104,6 +111,13 @@ public class ClienteService {
         return repository.save(current);
     }
 
+    @Transactional
+    public Cliente atualizarCategoria(Long id, String categoria) {
+        Cliente cliente = findById(id);
+        cliente.setCategoria(categoria == null || categoria.isBlank() ? null : categoria.trim());
+        return repository.save(cliente);
+    }
+
     private void validateDocumento(Cliente c) {
         if (c.getTipoCliente() == TipoCliente.PESSOA_FISICA) {
             if (c.getCpf() != null && !c.getCpf().isBlank()) {
@@ -139,20 +153,26 @@ public class ClienteService {
      */
     @Transactional
     public void delete(Long id) {
-        // Verifica existÃªncia restrita ao tenant
         if (!repository.existsByIdScoped(id)) {
             throw new ResourceNotFoundException("Cliente", "ID", id);
         }
+        if (veiculoRepository.existePorClienteNoEscopo(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Não é possível excluir o cliente enquanto houver veículos vinculados.");
+        }
 
-        // Remove filhos vinculados ao cliente no banco de dados para evitar FK constraint
-        veiculoRepository.deleteByClienteIdScoped(id);
+        // Dados anexos ao cadastro são removidos; veículos e históricos são preservados.
         contatoRepository.deleteByClienteIdScoped(id);
         enderecoRepository.deleteByClienteIdScoped(id);
-
-        // Executa deleÃ§Ã£o restrita ao tenant e valida que ocorreu
-        int affected = repository.deleteByIdScoped(id);
-        if (affected == 0) {
-            throw new ResourceNotFoundException("Cliente", "ID", id);
+        documentoRepository.excluirPorClienteNoEscopo(id);
+        try {
+            int afetados = repository.deleteByIdScoped(id);
+            if (afetados == 0) {
+                throw new ResourceNotFoundException("Cliente", "ID", id);
+            }
+        } catch (DataIntegrityViolationException vinculoExistente) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Não é possível excluir o cliente porque existem registros históricos vinculados.", vinculoExistente);
         }
     }
 

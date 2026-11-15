@@ -1,0 +1,112 @@
+<main class="solicitacoes-page" aria-labelledby="solicitacoes-title">
+  <nav class="breadcrumbs" aria-label="Caminho de navegação">
+    <span>Sistema NeriTech</span><span aria-hidden="true">›</span><span>Área do cliente</span><span aria-hidden="true">›</span><span aria-current="page">Solicitações de agendamento</span>
+  </nav>
+  <header class="page-heading">
+    <h1 id="solicitacoes-title">Solicitações de agendamento <span class="help-mark" title="Solicitações enviadas pelos canais digitais dos clientes">ⓘ</span></h1>
+  </header>
+
+  <section class="filters-panel" aria-label="Filtros das solicitações">
+    <div class="filter-row">
+      <div class="view-switch" role="group" aria-label="Modo de visualização">
+        <button type="button" [class.active]="modo==='calendario'" [attr.aria-pressed]="modo==='calendario'" (click)="modo='calendario'">
+          <span aria-hidden="true">▦</span> Calendário
+        </button>
+        <button type="button" [class.active]="modo==='lista'" [attr.aria-pressed]="modo==='lista'" (click)="modo='lista'">
+          <span aria-hidden="true">☷</span> Lista
+        </button>
+      </div>
+      <label class="company-filter">
+        <span aria-hidden="true">▤</span>
+        <select aria-label="Empresa atual" disabled><option>{{empresaAtual}}</option></select>
+      </label>
+      <div class="status-filters" role="group" aria-label="Filtrar por status">
+        @for(status of statusOptions;track status.id){
+          <button type="button"
+            [class]="'status-filter '+status.cor+(filtroStatus===status.id?' selected':'')"
+            [attr.aria-pressed]="filtroStatus===status.id" (click)="filtroStatus=status.id">
+            @if(status.id!=='TODOS'){<i aria-hidden="true"></i>}
+            {{status.label}}
+          </button>
+        }
+      </div>
+    </div>
+    <label class="search-box">
+      <span aria-hidden="true">⌕</span>
+      <input type="search" [(ngModel)]="busca" aria-label="Buscar solicitação" placeholder="Placa, veículo ou cliente" />
+      @if(busca){<button type="button" aria-label="Limpar busca" (click)="busca=''">×</button>}
+    </label>
+  </section>
+
+  @if(carregando){<section class="state-panel" role="status">Carregando solicitações…</section>}
+  @else if(erro){<section class="state-panel error-state"><strong>Não foi possível carregar as solicitações.</strong><button type="button" (click)="carregar()">Tentar novamente</button></section>}
+  @else if(modo==='calendario'){
+    <section class="calendar-panel" aria-label="Calendário de solicitações">
+      <header class="calendar-heading">
+        <div class="month-navigation">
+          <button type="button" aria-label="Mês anterior" (click)="mudarMes(-1)">‹</button>
+          <h2>{{rotuloMes}}</h2>
+          <button type="button" aria-label="Próximo mês" (click)="mudarMes(1)">›</button>
+        </div>
+      </header>
+      <div class="calendar-grid" aria-label="Solicitações por dia">
+        @for(dia of diasSemana;track dia){<div class="weekday">{{dia}}</div>}
+        @for(dia of diasCalendario;track dia.toISOString()){
+          <div class="day-cell" [class.outside-month]="!pertenceAoMes(dia)" [attr.aria-label]="dia | date:'d MMMM'">
+            @if(pertenceAoMes(dia)){<span class="day-number">{{dia.getDate()}}</span>}
+            <div class="day-events">
+              @for(item of itensDoDia(dia);track item.id){
+                <button type="button" [class]="'calendar-event '+classeStatus(item.status)"
+                  (click)="abrir(item)" [attr.aria-label]="hora(item)+' '+item.nomeCliente+' '+nomeStatus(item.status)">
+                  <span>{{hora(item)}}</span><span class="event-name">{{item.nomeCliente}}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="list-panel" aria-label="Lista de solicitações">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Data / Hora</th><th scope="col">Veículo / Cliente</th><th scope="col">Empresa</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            @for(item of solicitacoesVisiveis;track item.id){
+              <tr tabindex="0" (click)="abrir(item)" (keydown.enter)="abrir(item)" [attr.data-testid]="'solicitacao-'+item.id">
+                <td><strong>{{item.dataAgendamento | date:'dd/MM/yyyy'}}</strong><small>{{hora(item)}}</small></td>
+                <td><strong>{{item.nomeVeiculo}}</strong><small>{{item.nomeCliente}}</small></td>
+                <td>{{empresaAtual}}</td>
+                <td><span class="status-badge" [class]="'status-badge '+classeStatus(item.status)"><i></i>{{nomeStatus(item.status)}}</span></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="empty-row"><span aria-hidden="true">▤</span>Não há dados</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</main>
+
+<p-dialog [(visible)]="mostrarDetalhe" [modal]="true" [draggable]="false" [resizable]="false"
+  [appendTo]="'body'" [style]="{width:'min(620px, calc(100vw - 24px))'}" styleClass="solicitacao-dialog"
+  header="Detalhes da solicitação" (onHide)="fecharDetalhe()">
+  @if(selecionada){
+    <div class="request-details">
+      <div class="detail-status"><span class="status-badge" [class]="'status-badge '+classeStatus(selecionada.status)"><i></i>{{nomeStatus(selecionada.status)}}</span><span>{{selecionada.numeroAgendamento}}</span></div>
+      <dl>
+        <div><dt>Cliente</dt><dd>{{selecionada.nomeCliente}}</dd></div>
+        <div><dt>Veículo</dt><dd>{{selecionada.nomeVeiculo}}</dd></div>
+        <div><dt>Data e hora</dt><dd>{{selecionada.dataAgendamento | date:'dd/MM/yyyy'}} às {{hora(selecionada)}}</dd></div>
+        <div><dt>Serviço solicitado</dt><dd>{{selecionada.problemaRelatado||selecionada.servicosSolicitados||'Não informado'}}</dd></div>
+        @if(selecionada.observacoesCliente){<div><dt>Observações do cliente</dt><dd>{{selecionada.observacoesCliente}}</dd></div>}
+      </dl>
+      @if(statusNormalizado(selecionada.status)==='PENDENTE'){
+        <footer><button type="button" class="button-danger" [disabled]="salvandoStatus" (click)="tratar('RECUSADO')">Recusar</button><button type="button" class="button-primary" [disabled]="salvandoStatus" (click)="tratar('CONFIRMADO')">Confirmar solicitação</button></footer>
+      } @else if(statusNormalizado(selecionada.status)==='CONFIRMADO'){
+        <footer><button type="button" class="button-danger" [disabled]="salvandoStatus" (click)="tratar('CANCELADO')">Cancelar agendamento</button></footer>
+      }
+    </div>
+  }
+</p-dialog>

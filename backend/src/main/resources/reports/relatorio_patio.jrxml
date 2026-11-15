@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="relatorio_patio" pageWidth="842" pageHeight="595" orientation="Landscape" columnWidth="802" leftMargin="20" rightMargin="20" topMargin="18" bottomMargin="20" whenNoDataType="AllSectionsNoDetail">
+  <parameter name="NOME_EMPRESA" class="java.lang.String"/><parameter name="PERIODO" class="java.lang.String"/><parameter name="DATA_REFERENCIA" class="java.lang.String"/><parameter name="EMISSAO" class="java.lang.String"/><parameter name="HORA" class="java.lang.String"/><parameter name="TOTAL" class="java.lang.Integer"/>
+  <field name="numeroOrcamento" class="java.lang.String"/><field name="placa" class="java.lang.String"/><field name="veiculo" class="java.lang.String"/><field name="cliente" class="java.lang.String"/><field name="orcamentista" class="java.lang.String"/><field name="situacao" class="java.lang.String"/><field name="status" class="java.lang.String"/><field name="funcionario" class="java.lang.String"/><field name="servicos" class="java.lang.String"/><field name="pecas" class="java.lang.String"/><field name="duracao" class="java.lang.String"/>
+  <title><band height="70">
+    <textField><reportElement x="240" y="0" width="322" height="20"/><textElement textAlignment="Center"><font size="13" isBold="true"/></textElement><textFieldExpression><![CDATA["Relatório de Gestão de Pátio"]]></textFieldExpression></textField>
+    <textField><reportElement x="0" y="21" width="540" height="16"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{DATA_REFERENCIA} + ": " + $P{PERIODO}]]></textFieldExpression></textField>
+    <textField><reportElement x="632" y="19" width="170" height="16"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Emissão: " + $P{EMISSAO}]]></textFieldExpression></textField>
+    <textField><reportElement x="632" y="34" width="170" height="16"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Hora: " + $P{HORA}]]></textFieldExpression></textField>
+    <textField><reportElement x="0" y="40" width="802" height="16"/><textElement><font size="8" isItalic="true"/></textElement><textFieldExpression><![CDATA["Filtros aplicados: Empresa(s)"]]></textFieldExpression></textField>
+  </band></title>
+  <columnHeader><band height="18">
+    <staticText><reportElement x="0" y="0" width="68" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Orçamento]]></text></staticText>
+    <staticText><reportElement x="68" y="0" width="56" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Placa]]></text></staticText>
+    <staticText><reportElement x="124" y="0" width="70" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Veículo]]></text></staticText>
+    <staticText><reportElement x="194" y="0" width="94" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Cliente]]></text></staticText>
+    <staticText><reportElement x="288" y="0" width="78" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Orçamentista]]></text></staticText>
+    <staticText><reportElement x="366" y="0" width="60" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Situação]]></text></staticText>
+    <staticText><reportElement x="426" y="0" width="72" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Status]]></text></staticText>
+    <staticText><reportElement x="498" y="0" width="76" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Mecânico]]></text></staticText>
+    <staticText><reportElement x="574" y="0" width="112" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Serviço]]></text></staticText>
+    <staticText><reportElement x="686" y="0" width="84" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Peça]]></text></staticText>
+    <staticText><reportElement x="770" y="0" width="32" height="18" mode="Opaque" backcolor="#E3E3E3"/><textElement verticalAlignment="Middle"><font size="6" isBold="true"/></textElement><text><![CDATA[Duração]]></text></staticText>
+  </band></columnHeader>
+  <detail><band height="23" splitType="Stretch">
+    <textField isBlankWhenNull="true"><reportElement x="0" y="0" width="68" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{numeroOrcamento}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="68" y="0" width="56" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{placa}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="124" y="0" width="70" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{veiculo}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="194" y="0" width="94" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{cliente}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="288" y="0" width="78" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{orcamentista}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="366" y="0" width="60" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{situacao}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="426" y="0" width="72" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{status}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="498" y="0" width="76" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{funcionario}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="574" y="0" width="112" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{servicos}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="686" y="0" width="84" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{pecas}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="770" y="0" width="32" height="23"/><textElement verticalAlignment="Top"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{duracao}]]></textFieldExpression></textField>
+    <line><reportElement x="0" y="22" width="802" height="1" forecolor="#D2D2D2"/></line>
+  </band></detail>
+  <pageFooter><band height="16"><textField><reportElement x="740" y="0" width="62" height="14"/><textElement textAlignment="Right"><font size="7"/></textElement><textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression></textField></band></pageFooter>
+</jasperReport>
+

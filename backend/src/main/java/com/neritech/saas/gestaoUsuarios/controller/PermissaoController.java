@@ -20,12 +20,9 @@ public class PermissaoController {
     private final PermissaoService permissaoService;
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('perm_matriz_visualizar_grupos_usuarios', 'perm_matriz_adicionar_grupos_usuarios', 'perm_matriz_gerenciar_permissoes_grupo')")
     @Operation(summary = "Listar permissões", description = "Retorna todas as permissões disponíveis")
     public ResponseEntity<List<PermissaoResponse>> findAll() {
-        return ResponseEntity.ok(permissaoService.findAll().stream()
-                .map(p -> new PermissaoResponse(p.getId(), p.getChave(), p.getDescricao(), p.getValor()))
-                .sorted(java.util.Comparator.comparing(PermissaoResponse::chave).thenComparing(PermissaoResponse::valor))
-                .toList());
+        return ResponseEntity.ok(permissaoService.listarCatalogoDeGrupos());
     }
 }

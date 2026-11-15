@@ -19,7 +19,8 @@ class ItQuestionarioServiceTenantTest {
     private final QuestionarioRepository questionarios = mock(QuestionarioRepository.class);
     private final ItQuestionarioService service = new ItQuestionarioService(
             repo, questionarios, mock(ItQuestionarioMapper.class),
-            mock(com.neritech.saas.comunicacao.repository.PesquisaRespostaRepository.class));
+            mock(com.neritech.saas.comunicacao.repository.PesquisaRespostaRepository.class),
+            mock(com.neritech.saas.comunicacao.repository.ItQuestionarioOpcaoRepository.class));
 
     @AfterEach void clearContext() { TenantContext.clear(); }
 

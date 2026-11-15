@@ -7,7 +7,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.Set;
 
 @Data
 @Builder
@@ -18,6 +17,9 @@ public class UsuarioRequest {
     @NotBlank(message = "Nome é obrigatório")
     @jakarta.validation.constraints.Size(max = 255)
     private String nomeCompleto;
+
+    @jakarta.validation.constraints.Pattern(regexp = "[a-zA-Z0-9._-]{3,80}", message = "Login deve ter 3 a 80 caracteres e usar letras, números, ponto, hífen ou sublinhado")
+    private String login;
 
     @NotBlank(message = "Email é obrigatório")
     @Email(message = "Email inválido")
@@ -30,7 +32,8 @@ public class UsuarioRequest {
     private boolean ativo;
     private boolean bloqueado;
 
-    private Set<Long> funcoesIds;
+    /** Grupo único de permissões atribuído ao usuário. */
+    private Long grupoId;
     
     // Perfil data
     private String cargo;
@@ -38,4 +41,6 @@ public class UsuarioRequest {
     private String telefone;
     private java.util.Map<String, Object> preferencias;
     private Integer versao;
+
+    private Long funcionarioId;
 }

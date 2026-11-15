@@ -40,7 +40,7 @@
                 <td class="optional-data">{{row.emailPrincipal||'Não informado'}}</td>
                 <td class="optional-data">{{row.telefonePrincipal||'Não informado'}}</td>
                 <td class="delete-col">
-                  <button type="button" class="danger-icon" [disabled]="!row.ativo" (click)="removerLista(row)" title="Desativar fornecedor" aria-label="Remover fornecedor">
+                  <button type="button" class="danger-icon" [disabled]="saving" (click)="removerLista(row)" title="Excluir fornecedor" aria-label="Excluir fornecedor">
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
                   </button>
                 </td>
@@ -69,7 +69,7 @@
           <button type="button" [class.chosen]="form.ativo" (click)="alterarSituacao(true)">Ativado</button>
           <button type="button" [class.chosen]="form.ativo===false" (click)="alterarSituacao(false)">Desativado</button>
         </div>
-        <button class="btn remove" type="button" [disabled]="!form.ativo" (click)="excluir()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg> Remover</button>
+        <button class="btn remove" type="button" [disabled]="saving" (click)="excluir()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg> Excluir fornecedor</button>
       </div>
     </header>
     <nav class="tabs" aria-label="Informações de fornecedor">

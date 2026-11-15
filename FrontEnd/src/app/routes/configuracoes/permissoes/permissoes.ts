@@ -7,6 +7,9 @@ import { ToastModule } from 'primeng/toast';
 import { PermissaoService, FuncaoResponse, PermissaoResponse } from './permissao.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgxPermissionsService } from 'ngx-permissions';
+import { environment } from '@env/environment';
+import { ACESSO_USUARIOS } from '../usuarios/acesso-usuarios';
 
 
 
@@ -23,6 +26,17 @@ export class Permissoes implements OnInit {
 
   private readonly router = inject(Router);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly permissoes = inject(NgxPermissionsService);
+
+  get podeAdicionar(): boolean { return this.temAcesso(ACESSO_USUARIOS.adicionarGrupos); }
+  get podeExcluir(): boolean { return this.temAcesso(ACESSO_USUARIOS.excluirGrupos); }
+  get podeAbrirUsuarios(): boolean {
+    return this.temAcesso(ACESSO_USUARIOS.visualizar) || this.temAcesso(ACESSO_USUARIOS.adicionar);
+  }
+
+  private temAcesso(permissao: string): boolean {
+    return environment.uxPreview || !!this.permissoes.getPermission('ADMIN') || !!this.permissoes.getPermission(permissao);
+  }
 
   funcoes:  FuncaoResponse[] = [];
   loading = false;
@@ -34,6 +48,8 @@ export class Permissoes implements OnInit {
   totalPaginas = 1;
 
   ngOnInit() { this.carregar(); }
+
+  abrirUsuarios() { this.router.navigateByUrl('/configuracoes/usuarios'); }
 
   carregar() {
     this.loading = true;
@@ -76,10 +92,12 @@ export class Permissoes implements OnInit {
 
   excluirFuncao(id: number) {
     if (this.deletingId !== null) return;
+    const grupo = this.funcoes.find(item => item.id === id);
+    if (!grupo || grupo.sistema || !grupo.ativo) return;
     this.confirmationService.confirm({
-      title: 'Confirmar inativação',
-      message: 'Inativar este perfil? Usuários e histórico permanecerão vinculados.',
-      confirmText: 'Sim, inativar',
+      title: 'Excluir grupo',
+      message: `Deseja excluir permanentemente o grupo <strong>${grupo.nome}</strong>? Esta ação não pode ser desfeita.`,
+      confirmText: 'Excluir grupo',
       cancelText: 'Cancelar',
       type: 'danger',
       icon: 'delete_forever'
@@ -89,12 +107,12 @@ export class Permissoes implements OnInit {
         this.service.deleteFuncao(id).subscribe({
           next: () => {
             this.deletingId = null;
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Perfil inativado; vínculos preservados' });
+            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Grupo excluído com sucesso.' });
             this.carregar();
           },
           error: (error: HttpErrorResponse) => { this.deletingId = null; this.messageService.add({ severity: 'error', summary: 'Erro', detail:
             error.status === 409 ? (error.error?.message || 'Conflito: o último administrador não pode ser removido.')
-              : error.status === 403 ? 'Operação não autorizada.' : 'Erro ao inativar perfil' }); }
+              : error.status === 403 ? 'Operação não autorizada.' : 'Erro ao excluir grupo' }); }
         });
       }
     });

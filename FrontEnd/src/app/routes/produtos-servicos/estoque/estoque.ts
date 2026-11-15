@@ -5,10 +5,10 @@ import { RouterModule, Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { InputTextModule } from 'primeng/inputtext';
+import { TextareaModule } from 'primeng/textarea';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { MenuItem, MessageService } from 'primeng/api';
-import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 
@@ -17,19 +17,26 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ProdutoService } from '../produto.service';
 import { ProdutoResponse } from '../models/produto.models';
+import { ConfirmationService } from '../../../shared/services/confirmation.service';
+import { CadastroProduto } from '../cadastro-produto/cadastro-produto';
 
 interface EstoqueItem {
   codigo: number;
   descricao: string;
+  fabricante?: string;
+  fotoUrl?: string;
+  codigoBarras?: string;
+  codigoInterno?: string;
   codOriginal?: string;
   codFab?: string;
+  categoria?: string;
+  ativo?: boolean;
   preco: number;
   end?: string;
   estoqueAtual: number;
   estoqueMin: number;
   estoqueMax: number;
 }
-
 @Component({
   selector: 'app-estoque',
   standalone: true,
@@ -39,16 +46,16 @@ interface EstoqueItem {
     FormsModule,
     RouterModule,
     InputTextModule,
+    TextareaModule,
     TagModule,
     TooltipModule,
     MatMenuModule,
     MatButtonModule,
     MatIconModule,
-    ToastModule,
     DialogModule,
-    ButtonModule
+    ButtonModule,
+    CadastroProduto
   ],
-  providers: [MessageService],
   templateUrl: './estoque.html',
   styleUrls: ['./estoque.scss'],
 })
@@ -57,7 +64,9 @@ export class Estoque implements OnInit {
   private readonly produtoService = inject(ProdutoService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly messageService = inject(MessageService);
+  private readonly confirmacao = inject(ConfirmationService);
   private readonly searchSubject = new Subject<string>();
+  tipoProduto: 'PECA' | 'INSUMO' = 'PECA';
   // Barra superior
   imprimirItems: MenuItem[] = [
     { label: 'Imprimir', icon: 'pi pi-print', command: () => this.onImprimir() },
@@ -73,23 +82,66 @@ export class Estoque implements OnInit {
   ];
 
   // Filtros
-  ordenarPor = 'NOME';
+  ordenarPor = 'asc';
   ordenarOptions = [
-    { label: 'NOME', value: 'NOME' },
-    { label: 'CODIGO', value: 'CODIGO' },
-    { label: 'PREÇO', value: 'PRECO' },
+    { label: 'Ascendente', value: 'asc' },
+    { label: 'Descendente', value: 'desc' },
   ];
 
-  buscaTipo = 'BUSCA GERAL';
+  buscaTipo = '';
   buscaOptions = [
-    { label: 'BUSCA GERAL', value: 'BUSCA GERAL' },
-    { label: 'CODIGO', value: 'CODIGO' },
-    { label: 'DESCRIÇÃO', value: 'DESCRICAO' },
-    { label: 'COD ORIGINAL', value: 'COD_ORIGINAL' },
-    { label: 'COD FAB', value: 'COD_FAB' },
+    { label: 'Campo - Livre', value: 'BUSCA GERAL' },
+    { label: 'Código de barras', value: 'CODIGO' },
+    { label: 'Descrição', value: 'DESCRICAO' },
+    { label: 'Código do fabricante', value: 'COD_FAB' },
+    { label: 'Código da empresa', value: 'COD_EMPRESA' },
   ];
 
   termo = '';
+  painelFiltrosAberto = false;
+  modalColunasAberto = false;
+  painelCadastroAberto = false;
+  insumosTabelaExpandida = false;
+  produtoSelecionadoId: number | null = null;
+  filtroDescricao = '';
+  filtroObservacoes = '';
+  filtroCodigoBarras = '';
+  filtroCodigoInterno = '';
+  filtroCodigoFabricante = '';
+  filtroCodigoEmpresa = '';
+  filtroFabricante = '';
+  filtroGrupo = '';
+  filtroLocalizacao = '';
+  filtroAtivo: boolean | null = true;
+  filtroComEstoque = false;
+  filtroMostrarSubstitutas = true;
+  buscaColunasOpcoes = '';
+  buscaColunasSelecionadas = '';
+  colunasRascunho = this.criarColunasPadrao();
+  private colunaEmArraste: string | null = null;
+  selecionados: number[] = [];
+  colunaOrdenada = 'descricao';
+  direcaoOrdenacao: 'asc' | 'desc' = 'asc';
+  colunasDisponiveis = [
+    { chave: 'descricao', titulo: 'Descrição', selecionada: true, fixa: true },
+    { chave: 'codigoBarras', titulo: 'Cód. barras', selecionada: true, fixa: false },
+    { chave: 'codigoInterno', titulo: 'Cód. interno', selecionada: true, fixa: false },
+    { chave: 'codFab', titulo: 'Cód. fabric.', selecionada: true, fixa: false }
+  ];
+
+  get colunasVisiveis() { return this.colunasDisponiveis.filter(coluna => coluna.selecionada); }
+  get colunasRascunhoVisiveis() { return this.colunasRascunho.filter(coluna => coluna.selecionada); }
+  get colunasRascunhoFiltradas() {
+    const busca = this.buscaColunasOpcoes.trim().toLocaleLowerCase('pt-BR');
+    return this.colunasRascunho.filter(coluna => !busca || coluna.titulo.toLocaleLowerCase('pt-BR').includes(busca));
+  }
+  get colunasSelecionadasFiltradas() {
+    const busca = this.buscaColunasSelecionadas.trim().toLocaleLowerCase('pt-BR');
+    return this.colunasRascunhoVisiveis.filter(coluna => !busca || coluna.titulo.toLocaleLowerCase('pt-BR').includes(busca));
+  }
+  get todasSelecionadasNaPagina() {
+    return this.items.length > 0 && this.items.every(item => this.selecionados.includes(item.codigo));
+  }
 
   // Tabela e paginação (mock)
   items: EstoqueItem[] = [];
@@ -230,6 +282,9 @@ export class Estoque implements OnInit {
   }
 
   ngOnInit() {
+    this.tipoProduto = this.router.url.includes('/insumos') ? 'INSUMO' : 'PECA';
+    if (this.tipoProduto === 'INSUMO') this.filtroAtivo = null;
+    this.carregarPreferenciaColunas();
     // Debounce de 300ms para não disparar uma chamada por tecla digitada
     this.searchSubject.pipe(
       debounceTime(300),
@@ -245,20 +300,35 @@ export class Estoque implements OnInit {
     this.searchSubject.next(this.termo);
   }
 
+  alternarExpansaoInsumos() {
+    this.insumosTabelaExpandida = !this.insumosTabelaExpandida;
+  }
+
   buscar() {
     this.loading = true;
     const page = Math.floor(this.first / this.rows);
-    const params: Record<string, any> = { page, size: this.rows, sort: this.getSortParam() };
-    // Envia apenas um parâmetro de busca dependendo do tipo selecionado
-    if (this.termo?.trim()) {
-      switch (this.buscaTipo) {
-        case 'CODIGO':    params['codigoInterno'] = this.termo; break;
-        case 'DESCRICAO': params['nome'] = this.termo; break;
-        case 'COD_ORIGINAL': params['codigoBarras'] = this.termo; break;
-        case 'COD_FAB':   params['codigoFabricante'] = this.termo; break;
-        default:          params['search'] = this.termo; // busca geral
-      }
-    }
+    const params: Record<string, any> = { page, size: this.rows, sort: this.getSortParam(), tipoProduto: this.tipoProduto };
+    const busca = this.termo.trim();
+    if (busca && (!this.buscaTipo || this.buscaTipo === 'BUSCA GERAL')) params['search'] = busca;
+    const filtrosTexto: Record<string, string> = {
+      descricao: this.filtroDescricao || (this.buscaTipo === 'DESCRICAO' ? busca : ''),
+      observacoes: this.filtroObservacoes,
+      codigoBarras: this.filtroCodigoBarras,
+      codigoInterno: this.filtroCodigoInterno || (this.buscaTipo === 'CODIGO' ? busca : ''),
+      codigoFabricante: this.filtroCodigoFabricante || (this.buscaTipo === 'COD_FAB' ? busca : ''),
+      codigoEmpresa: this.filtroCodigoEmpresa || (this.buscaTipo === 'COD_EMPRESA' ? busca : ''),
+      fabricante: this.filtroFabricante,
+      grupo: this.filtroGrupo,
+      localizacao: this.filtroLocalizacao,
+    };
+    if (this.buscaTipo === 'CODIGO') filtrosTexto.codigoBarras = this.filtroCodigoBarras || busca;
+    Object.entries(filtrosTexto).forEach(([chave, valor]) => {
+      const filtro = valor.trim();
+      if (filtro) params[chave] = filtro;
+    });
+    if (this.filtroAtivo !== null) params['ativo'] = this.filtroAtivo;
+    if (this.filtroComEstoque) params['comEstoque'] = true;
+    if (this.tipoProduto === 'PECA' && this.filtroMostrarSubstitutas) params['somenteSubstitutas'] = true;
     this.produtoService.list(params).subscribe({
       next: (res) => {
         this.items = (res?.content || []).map(p => this.mapProdutoToItem(p));
@@ -276,24 +346,127 @@ export class Estoque implements OnInit {
   }
 
   private getSortParam(): string {
-    switch (this.ordenarPor) {
-      case 'CODIGO':
-        return 'codigoInterno,asc';
-      case 'PREÇO':
-      case 'PRECO':
-        return 'precoVenda,asc';
-      case 'NOME':
-      default:
-        return 'nome,asc';
+    const propriedades: Record<string, string> = {
+      descricao: 'nome',
+      codigoBarras: 'codigoBarras',
+      codigoInterno: 'codigoInterno',
+      codFab: 'codigoFabricante',
+      preco: 'precoVenda'
+    };
+    return `${propriedades[this.colunaOrdenada] || 'nome'},${this.direcaoOrdenacao}`;
+  }
+
+  ordenarColuna(chave: string) {
+    if (this.colunaOrdenada === chave) {
+      this.direcaoOrdenacao = this.direcaoOrdenacao === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.colunaOrdenada = chave;
+      this.direcaoOrdenacao = 'asc';
     }
+    this.first = 0;
+    this.buscar();
+  }
+
+  private criarColunasPadrao() {
+    return [
+      { chave: 'descricao', titulo: 'Descrição', selecionada: true, fixa: true },
+      { chave: 'codigoBarras', titulo: 'Cód. barras', selecionada: true, fixa: false },
+      { chave: 'codigoInterno', titulo: 'Cód. interno', selecionada: true, fixa: false },
+      { chave: 'codFab', titulo: 'Cód. fabric.', selecionada: true, fixa: false }
+    ];
+  }
+
+  abrirModalColunas() {
+    this.colunasRascunho = this.colunasDisponiveis.map(coluna => ({ ...coluna }));
+    this.buscaColunasOpcoes = '';
+    this.buscaColunasSelecionadas = '';
+    this.modalColunasAberto = true;
+  }
+
+  cancelarModalColunas() {
+    this.modalColunasAberto = false;
+  }
+
+  salvarColunas() {
+    this.colunasDisponiveis = this.colunasRascunho.map(coluna => ({ ...coluna }));
+    try {
+      localStorage.setItem('colunas-produtos-estoque', JSON.stringify(this.colunasDisponiveis.map(coluna => ({ chave: coluna.chave, selecionada: coluna.selecionada }))));
+    } catch {
+      // A preferência continua aplicada durante esta sessão quando o armazenamento local está indisponível.
+    }
+    this.modalColunasAberto = false;
+    this.cdr.markForCheck();
+  }
+
+  restaurarColunasPadrao() {
+    this.colunasRascunho = this.criarColunasPadrao();
+    this.buscaColunasOpcoes = '';
+    this.buscaColunasSelecionadas = '';
+  }
+
+  private carregarPreferenciaColunas() {
+    try {
+      const preferencias = JSON.parse(localStorage.getItem('colunas-produtos-estoque') || '[]') as Array<{ chave: string; selecionada: boolean }>;
+      if (!Array.isArray(preferencias) || preferencias.length === 0) return;
+      const ordem = new Map(preferencias.map((preferencia, indice) => [preferencia.chave, indice]));
+      this.colunasDisponiveis = this.colunasDisponiveis
+        .map(coluna => ({ ...coluna, selecionada: coluna.fixa || (preferencias.find(item => item.chave === coluna.chave)?.selecionada ?? coluna.selecionada) }))
+        .sort((a, b) => (ordem.get(a.chave) ?? Number.MAX_SAFE_INTEGER) - (ordem.get(b.chave) ?? Number.MAX_SAFE_INTEGER));
+    } catch {
+      // Preferências inválidas são ignoradas e a tabela mantém a configuração padrão.
+    }
+  }
+
+  alternarColuna(chave: string) {
+    const coluna = this.colunasRascunho.find(item => item.chave === chave);
+    if (coluna && !coluna.fixa) coluna.selecionada = !coluna.selecionada;
+  }
+
+  iniciarArrasteColuna(evento: DragEvent, chave: string) {
+    this.colunaEmArraste = chave;
+    evento.dataTransfer?.setData('text/plain', chave);
+    if (evento.dataTransfer) evento.dataTransfer.effectAllowed = 'move';
+  }
+
+  soltarColuna(evento: DragEvent, destino: string) {
+    evento.preventDefault();
+    const origem = this.colunaEmArraste || evento.dataTransfer?.getData('text/plain');
+    this.colunaEmArraste = null;
+    if (!origem || origem === destino) return;
+    const indiceOrigem = this.colunasRascunho.findIndex(coluna => coluna.chave === origem);
+    const indiceDestino = this.colunasRascunho.findIndex(coluna => coluna.chave === destino);
+    if (indiceOrigem < 0 || indiceDestino < 0) return;
+    const colunas = [...this.colunasRascunho];
+    const [movida] = colunas.splice(indiceOrigem, 1);
+    colunas.splice(indiceDestino, 0, movida);
+    this.colunasRascunho = colunas;
+  }
+
+  alternarSelecaoItem(codigo: number, selecionado: boolean) {
+    this.selecionados = selecionado
+      ? Array.from(new Set([...this.selecionados, codigo]))
+      : this.selecionados.filter(item => item !== codigo);
+  }
+
+  selecionarTodosDaPagina(selecionado: boolean) {
+    const codigosPagina = this.items.map(item => item.codigo);
+    this.selecionados = selecionado
+      ? Array.from(new Set([...this.selecionados, ...codigosPagina]))
+      : this.selecionados.filter(codigo => !codigosPagina.includes(codigo));
   }
 
   private mapProdutoToItem(p: ProdutoResponse): EstoqueItem {
     return {
       codigo: p.id,
-      descricao: p.descricao ? `${p.nome} - ${p.descricao}` : p.nome,
+      descricao: p.nome,
+      fabricante: p.marca || '',
+      fotoUrl: p.fotoPrincipalUrl ? this.produtoService.getFotoUrl(p.id) : undefined,
+      codigoBarras: p.codigoBarras || '',
+      codigoInterno: p.codigoInterno || '',
       codOriginal: p.codigoBarras || '',
       codFab: p.codigoFabricante || '',
+      categoria: p.categoriaNome || '',
+      ativo: p.ativo,
       preco: p.precoVenda || 0,
       end: '',
       estoqueAtual: p.quantidadeEstoque || 0,
@@ -303,7 +476,8 @@ export class Estoque implements OnInit {
   }
 
   cadastrarNovoProduto() {
-    this.router.navigate(['/produtos-servicos/cadastro-produto']);
+    this.produtoSelecionadoId = null;
+    this.painelCadastroAberto = true;
   }
   onImprimir() {
     this.produtoService.printEstoque().subscribe({
@@ -326,7 +500,67 @@ export class Estoque implements OnInit {
   }
 
   editarItem(codigo: number) {
-    this.router.navigate(['/produtos-servicos/cadastro-produto', codigo]);
+    this.produtoSelecionadoId = codigo;
+    this.painelCadastroAberto = true;
+  }
+
+  abrirDetalheItem(codigo: number) {
+    this.router.navigate(['/produtos-servicos/produto', codigo]);
+  }
+
+  fecharCadastro() {
+    this.painelCadastroAberto = false;
+    this.produtoSelecionadoId = null;
+  }
+
+  aoSalvarProduto() {
+    this.fecharCadastro();
+    this.messageService.add({ severity: 'success', summary: 'Produto salvo', detail: 'Produto salvo com sucesso.' });
+    this.buscar();
+  }
+
+  confirmarExclusao(item: EstoqueItem) {
+    this.confirmacao.confirm({
+      title: 'Excluir peça',
+      message: `Deseja excluir a peça “${item.descricao}”?`,
+      confirmText: 'Sim, excluir',
+      cancelText: 'Cancelar',
+      type: 'danger',
+      icon: 'delete'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.produtoService.delete(item.codigo).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Peça excluída', detail: 'A peça foi excluída com sucesso.' });
+          this.buscar();
+        },
+        error: (erro) => this.messageService.add({ severity: 'error', summary: 'Não foi possível excluir', detail: erro?.error?.message || 'A peça pode estar vinculada a outros registros.' })
+      });
+    });
+  }
+
+  aplicarFiltros() {
+    this.painelFiltrosAberto = false;
+    this.direcaoOrdenacao = this.ordenarPor === 'desc' ? 'desc' : 'asc';
+    this.first = 0;
+    this.buscar();
+  }
+
+  limparFiltros() {
+    this.filtroDescricao = '';
+    this.filtroObservacoes = '';
+    this.filtroCodigoBarras = '';
+    this.filtroCodigoInterno = '';
+    this.filtroCodigoFabricante = '';
+    this.filtroCodigoEmpresa = '';
+    this.filtroFabricante = '';
+    this.filtroGrupo = '';
+    this.filtroLocalizacao = '';
+    this.filtroAtivo = this.tipoProduto === 'INSUMO' ? null : true;
+    this.filtroComEstoque = false;
+    this.filtroMostrarSubstitutas = true;
+    this.termo = '';
+    this.aplicarFiltros();
   }
 
   duplicarItem(row: EstoqueItem) {

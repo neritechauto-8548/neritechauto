@@ -38,5 +38,16 @@ public record ContasReceberResponse(
         java.util.List<AnexoTituloDTO> anexos,
         java.util.List<LogAlteracaoDTO> historico,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt) {
+        LocalDateTime updatedAt,
+        String tipoFavorecido,
+        Long seguradoraId,
+        String seguradoraNome,
+        String numeroDocumento,
+        BigDecimal valorAcrescimoDesconto,
+        BigDecimal valorTarifa,
+        Long grupoId,
+        Long etiquetaId,
+        Long tipoDocumentoId,
+        String tipoDocumentoNome,
+        String clienteNome) {
 }

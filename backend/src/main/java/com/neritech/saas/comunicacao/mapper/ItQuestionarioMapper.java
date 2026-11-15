@@ -18,6 +18,7 @@ public interface ItQuestionarioMapper {
     ItQuestionario toEntity(ItQuestionarioRequest request);
 
     @Mapping(source = "questionario.id", target = "questionarioId")
+    @Mapping(target = "opcoes", ignore = true)
     ItQuestionarioResponse toResponse(ItQuestionario entity);
 
     @Mapping(target = "id", ignore = true)

@@ -201,8 +201,8 @@
 /* Referência HOME V3 — isolamento em classes master-* para as demais visões. */
 .home-shell{min-height:calc(100dvh - 100px);background:#f7f8fa}
 .home-container{box-sizing:border-box;max-width:none;width:100%;padding:24px 33px 50px}
-.master-home-header{display:flex;align-items:flex-start;justify-content:space-between;gap:25px;position:relative;margin:0 0 17px}
-.master-home-path{display:flex;gap:10px;align-items:center;margin-bottom:20px;font-size:11px;color:#9aa6b4}
+.master-home-header{display:flex;align-items:flex-start;justify-content:space-between;gap:25px;position:relative;margin:0 0 10px}
+.master-home-path{display:flex;gap:10px;align-items:center;margin-bottom:13px;font-size:11px;color:#9aa6b4}
 .master-home-path span:first-child{color:#1c2638}
 .master-home-intro h1{margin:0 0 4px;font:700 23px/30px Inter,system-ui,sans-serif;letter-spacing:-.02em;color:#080c17}
 .master-help-mark{color:#122a72;font-size:17px;vertical-align:middle}
@@ -223,8 +223,8 @@
 .master-view-options select{min-height:35px;border:1px solid #d8e0e7;border-radius:6px;padding:4px 9px;background:#fff}
 .master-view-options .view-switcher{height:auto}
 .master-view-options .view-switcher button.active{background:#d9e8ff;color:#193c83;box-shadow:none}
-.master-widget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-.master-widget{min-width:0;min-height:299px;border:1px solid #dce1e6;border-radius:9px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.09);overflow:hidden}
+.master-widget-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+.master-widget{display:block;min-width:0;min-height:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
 .master-widget-title{display:flex;align-items:center;gap:10px;min-height:55px;padding:10px 12px;border-bottom:1px solid #e0e5ea;box-sizing:border-box}
 .master-widget-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:7px;background:#dbe8ff;color:#173b7d;font-size:21px;font-weight:700}
 .master-widget-title>div:nth-child(2){min-width:0;flex:1}
@@ -249,8 +249,8 @@
 .master-mini-metric strong{display:block;margin-top:5px;color:#090e18;font-size:20px;font-weight:700;line-height:24px;letter-spacing:-.02em;white-space:nowrap}
 .master-no-components{grid-column:1/-1;padding:32px 25px;border:1px dashed #a9b9d1;border-radius:9px;background:#fff;color:#64748b;font-size:13px}
 .master-home-actions button:focus-visible,.master-widget-tools button:focus-visible,.master-add-popover input:focus-visible{outline:3px solid #2f5dc5;outline-offset:2px}
-@media(max-width:1100px){.master-widget-grid{grid-template-columns:1fr}.master-home-header{align-items:flex-start}.master-home-actions{align-self:flex-start}}
-@media(max-width:700px){.home-container{padding:18px 14px 30px}.master-home-header{flex-direction:column;align-items:stretch;gap:15px}.master-home-path{margin-bottom:13px}.master-home-actions{align-self:flex-start;flex-wrap:wrap;margin-top:0}.master-widget{min-height:0}.master-widget-title p{font-size:11px}.master-os-metrics{grid-template-columns:1fr}.master-mini-metric{min-height:68px}.master-finance-lines span{white-space:normal}}
+@media(max-width:1100px){.master-widget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.master-widget-grid nt-dashboard-dynamic-widget{grid-column:span 2!important}.master-home-header{align-items:flex-start}.master-home-actions{align-self:flex-start}}
+@media(max-width:700px){.home-container{padding:18px 14px 30px}.master-home-header{flex-direction:column;align-items:stretch;gap:15px}.master-home-path{margin-bottom:13px}.master-home-actions{align-self:flex-start;flex-wrap:wrap;margin-top:0}.master-widget-grid{grid-template-columns:1fr}.master-widget-grid nt-dashboard-dynamic-widget{grid-column:span 1!important}.master-widget{min-height:0}.master-widget-title p{font-size:11px}.master-os-metrics{grid-template-columns:1fr}.master-mini-metric{min-height:68px}.master-finance-lines span{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.master-add-button,.master-view-button{transition:none}}
 
 /* O painel inicial acompanha o tema persistido no perfil, junto com o shell. */

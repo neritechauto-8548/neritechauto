@@ -1,0 +1,131 @@
+:host { display: block; }
+
+.crm-campaign-page { padding: 20px 40px 40px; color: #101828; }
+.campaign-breadcrumb { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; color: #7d8da3; font-size: 12px; }
+.campaign-breadcrumb span:first-child { color: #172334; }
+.campaign-breadcrumb button { padding: 0; border: 0; background: transparent; color: #172334; cursor: pointer; }
+.campaign-page-heading { margin-bottom: 14px; }
+.campaign-page-heading h1 { margin: 0; color: #111827; font-size: 26px; font-weight: 650; line-height: 1.25; }
+
+.campaign-filter-panel, .campaign-list-card, .campaign-form-card, .campaign-preview-card { border: 1px solid #d6dde6; border-radius: 9px; background: #fff; box-shadow: 0 1px 2px #1018280d; }
+.campaign-filter-panel { display: flex; gap: 16px; margin-bottom: 16px; padding: 12px; }
+.campaign-filter-panel label { width: min(420px, 26%); }
+.campaign-filter-panel select, .campaign-field select { width: 100%; min-height: 42px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 0 12px; color: #182433; font: inherit; }
+.campaign-filter-panel select { color: #75859a; }
+.campaign-list-card { min-width: 0; overflow: visible; }
+.campaign-list-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 66px; padding: 12px 16px; border-bottom: 1px solid #d7dfe8; }
+.campaign-list-card-heading h2 { margin: 0 0 5px; font-size: 16px; font-weight: 650; }
+.campaign-list-card-heading p { margin: 0; color: #8190a5; font-size: 12px; }
+.campaign-list-actions { display: flex; align-items: center; gap: 14px; }
+.campaign-columns-anchor { position: relative; }
+.campaign-columns-menu { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; display: grid; gap: 10px; min-width: 220px; padding: 14px; border: 1px solid #d6dde6; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px #1018281c; }
+.campaign-columns-menu label { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+.campaign-columns-menu input { accent-color: #2563eb; }
+.campaign-button-primary, .campaign-button-secondary, .campaign-button-danger, .campaign-button-publish { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 16px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; transition: background-color .15s, border-color .15s, box-shadow .15s; }
+.campaign-button-primary { border: 1px solid #80ec43; background: #80ec43; color: #07130a; }
+.campaign-button-primary:hover { background: #70de34; }
+.campaign-button-primary:disabled, .campaign-button-publish:disabled { cursor: wait; opacity: .62; }
+.campaign-button-secondary { border: 1px solid #cbd5e1; background: #fff; color: #172334; }
+.campaign-button-secondary:hover { background: #f8fafc; }
+.campaign-button-danger { border: 1px solid #fecaca; background: #fff1f2; color: #b42318; }
+.campaign-button-publish { border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; }
+.campaign-button-publish:hover { background: #1e40af; }
+
+.campaign-table-scroll { width: 100%; min-width: 0; overflow-x: auto; }
+.campaign-table-head, .campaign-row { display: grid; grid-template-columns: var(--campaign-columns); align-items: center; }
+.campaign-table-head { min-height: 56px; padding: 0 16px; border-bottom: 1px solid #d7dfe8; color: #7b8ba1; font-size: 14px; }
+.campaign-rows { min-width: 1000px; }
+.campaign-row { min-width: 1000px; min-height: 59px; padding: 0 16px; border-bottom: 1px solid #e7ebf0; }
+.campaign-row:last-child { border-bottom: 0; }
+.campaign-row-main { display: grid; grid-template-columns: var(--campaign-columns); align-items: center; grid-column: 1 / -2; grid-row: 1; width: 100%; min-height: 58px; padding: 0; border: 0; background: transparent; color: #182433; text-align: left; cursor: pointer; }
+.campaign-row-main:hover { background: #f8fafc; }
+.campaign-row-main:focus-visible, .campaign-row-delete:focus-visible, .campaign-button-primary:focus-visible, .campaign-button-secondary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.campaign-row-main > span { overflow: hidden; padding-right: 10px; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.campaign-row-subject { font-weight: 600; }
+.campaign-status { display: inline-flex; border-radius: 999px; background: #f1f5f9; padding: 5px 10px; color: #64748b; font-size: 12px; }
+.campaign-status.is-done { background: #dcfce7; color: #15803d; }
+.campaign-row-delete { z-index: 1; grid-column: 2; grid-row: 1; justify-self: center; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 7px; background: transparent; color: #7b8797; cursor: pointer; }
+.campaign-row-delete:hover:not(:disabled) { background: #fff1f2; color: #c62828; }
+.campaign-row-delete:disabled { color: #cbd5e1; cursor: not-allowed; }
+.campaign-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-height: 215px; padding: 30px; color: #8290a4; text-align: center; font-size: 14px; }
+.campaign-empty strong { color: #111827; font-size: 16px; font-weight: 550; }
+.campaign-empty .campaign-button-primary { margin-top: 10px; }
+.campaign-error { color: #b42318; }
+.campaign-error button { border: 0; background: transparent; color: #1d4ed8; text-decoration: underline; cursor: pointer; }
+.campaign-pagination { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid #e7ebf0; color: #64748b; font-size: 13px; }
+.campaign-pagination div { display: flex; gap: 8px; }
+.campaign-pagination button { min-height: 34px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #172334; cursor: pointer; }
+.campaign-pagination button:disabled { color: #a8b2c0; cursor: not-allowed; }
+
+.campaign-form-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(350px, .94fr); align-items: start; gap: 16px; }
+.campaign-form-card { min-width: 0; padding: 20px; }
+.campaign-form-section { padding: 0 0 20px; margin: 0 0 20px; border-bottom: 1px solid #d7dfe8; }
+.campaign-last-section { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.campaign-section-heading { margin-bottom: 12px; }
+.campaign-section-heading h2 { margin: 0 0 5px; color: #111827; font-size: 15px; font-weight: 650; }
+.campaign-section-heading p { margin: 0; color: #8190a5; font-size: 12px; }
+.campaign-field { display: grid; gap: 7px; margin-bottom: 12px; }
+.campaign-field > span { color: #1f2937; font-size: 14px; font-weight: 550; }
+.campaign-field b { color: #dc2626; }
+.campaign-field select:disabled { color: #172334; background: #fff; opacity: 1; }
+.campaign-audience-card { display: flex; align-items: center; gap: 13px; min-height: 70px; padding: 10px 12px; border: 1px solid #d7dfe8; border-radius: 8px; }
+.campaign-audience-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 9px; background: #eee7ff; color: #7845db; }
+.campaign-audience-name { display: grid; gap: 2px; flex: 1; color: #111827; }
+.campaign-audience-name strong { font-size: 15px; font-weight: 600; }
+.campaign-audience-name span { color: #8290a4; font-size: 12px; }
+.campaign-audience-name b { color: #111827; font-size: 17px; }
+.campaign-audience-picker { display: grid; gap: 8px; margin-top: 8px; padding: 8px; border: 1px solid #d7dfe8; border-radius: 8px; background: #fff; }
+.campaign-audience-picker button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px; border: 1px solid #1d4ed8; border-radius: 7px; background: #eff6ff; color: #1d4ed8; text-align: left; cursor: pointer; }
+.campaign-audience-picker span { display: grid; gap: 4px; }
+.campaign-audience-picker strong { color: #172334; font-size: 13px; }
+.campaign-audience-picker small { color: #64748b; font-size: 12px; }
+.campaign-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.campaign-choice { position: relative; display: flex; align-items: center; gap: 12px; min-height: 74px; padding: 12px; border: 1px solid #d7dfe8; border-radius: 8px; color: #101828; }
+.campaign-choice > span { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 8px; background: #f1f3f5; color: #202b38; }
+.campaign-choice strong { font-size: 13px; font-weight: 600; }
+.campaign-choice.is-selected { border-color: #1947d0; background: #e8f2ff; }
+.campaign-choice.is-disabled { color: #475569; }
+.campaign-choice.is-disabled > small, .campaign-choice > div > small { display: block; margin-top: 4px; color: #8190a5; font-size: 11px; }
+.campaign-choice.is-disabled > small.campaign-coming-soon { position: absolute; top: 14px; right: 12px; margin: 0; padding: 4px 8px; border-radius: 999px; background: #f1f3f5; color: #64748b; }
+.campaign-inline-note, .campaign-inline-error, .campaign-form-error { margin: 10px 0 0; color: #66768a; font-size: 12px; }
+.campaign-inline-note a { color: #1d4ed8; text-decoration: underline; }
+.campaign-inline-error, .campaign-form-error { color: #b42318; }
+.campaign-form-error { padding: 10px 12px; border-radius: 7px; background: #fff1f2; }
+.campaign-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 0; padding: 12px; border: 1px solid #d7dfe8; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px #1018280d; }
+.campaign-form-footer > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.campaign-preview-card { position: sticky; top: 16px; overflow: hidden; }
+.campaign-preview-card > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; }
+.campaign-preview-card h2 { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
+.campaign-preview-card header p { margin: 0; color: #8190a5; font-size: 12px; }
+.campaign-edit-template { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 10px; border: 1px solid #e4e7ec; border-radius: 7px; background: #f2f4f7; color: #98a2b3; font-size: 12px; }
+.campaign-preview-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 130px; margin: 0 16px 16px; padding: 18px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; color: #8290a4; text-align: center; font-size: 13px; }
+.campaign-preview-empty nt-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: #f1f3f5; color: #344054; }
+.campaign-preview { display: grid; gap: 0; max-height: min(70vh, 700px); margin: 0 16px 16px; overflow: auto; border: 1px solid #d7dfe8; border-radius: 8px; background: #fff; }
+.campaign-preview-subject { display: grid; gap: 5px; padding: 12px 14px; border-bottom: 1px solid #e7ebf0; }
+.campaign-preview-subject small { color: #8290a4; font-size: 11px; }
+.campaign-preview-subject strong { color: #172334; font-size: 13px; }
+.campaign-preview-content { padding: 14px; overflow-wrap: anywhere; color: #344054; font-size: 13px; line-height: 1.55; }
+.campaign-preview-content :first-child { margin-top: 0; }
+.campaign-preview-content :last-child { margin-bottom: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 1100px) {
+  .campaign-form-layout { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); }
+  .campaign-table-head, .campaign-row { min-width: 1000px; }
+  .campaign-list-card { overflow: visible; }
+}
+@media (max-width: 767px) {
+  .crm-campaign-page { padding: 16px 12px 28px; }
+  .campaign-page-heading h1 { font-size: 23px; }
+  .campaign-filter-panel { flex-direction: column; gap: 9px; }
+  .campaign-filter-panel label { width: 100%; }
+  .campaign-list-card-heading { align-items: flex-start; flex-direction: column; }
+  .campaign-list-actions { width: 100%; justify-content: flex-end; }
+  .campaign-form-layout { grid-template-columns: minmax(0, 1fr); }
+  .campaign-preview-card { position: static; }
+  .campaign-form-card { padding: 14px; }
+  .campaign-choice-grid { grid-template-columns: 1fr; }
+  .campaign-form-footer { align-items: stretch; flex-direction: column; }
+  .campaign-form-footer > div { display: grid; grid-template-columns: 1fr; }
+  .campaign-form-footer > div > button { width: 100%; }
+}

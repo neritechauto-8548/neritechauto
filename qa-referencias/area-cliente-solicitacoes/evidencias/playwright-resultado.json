@@ -1,0 +1,75 @@
+{
+  "autenticacao": {
+    "usuarioId": 14,
+    "empresaId": 12,
+    "http": 200
+  },
+  "imagens": [
+    "REF-001-calendario.png",
+    "REF-002-lista.png"
+  ],
+  "estadoVisual": "Capturas 1:1 em estado vazio; para REF-002 o endpoint de solicitações foi temporariamente interceptado com lista vazia durante a captura. Persistência e operações foram testadas em seguida contra o PostgreSQL real.",
+  "solicitacoesSinteticas": [
+    {
+      "id": 9,
+      "numero": "TESTE_MVP_SC01",
+      "data": "2026-11-15"
+    },
+    {
+      "id": 10,
+      "numero": "TESTE_MVP_SC02",
+      "data": "2026-11-16"
+    },
+    {
+      "id": 11,
+      "numero": "TESTE_MVP_SC03",
+      "data": "2026-11-17"
+    }
+  ],
+  "leitura": {
+    "http": 200,
+    "registrosEncontrados": 3
+  },
+  "statusFinais": [
+    {
+      "numero": "TESTE_MVP_SC01",
+      "status": "CONFIRMADO"
+    },
+    {
+      "numero": "TESTE_MVP_SC02",
+      "status": "RECUSADO"
+    },
+    {
+      "numero": "TESTE_MVP_SC03",
+      "status": "CANCELADO"
+    }
+  ],
+  "busca": {
+    "porCliente": true,
+    "porNumero": true,
+    "porPlaca": "coberta por teste unitário de filtro com ABC1D23"
+  },
+  "falhasHttpLocais": [],
+  "avisosHttpAmbiente": [
+    "400 /api/v1/rh/funcionarios/13/foto",
+    "400 /api/v1/rh/funcionarios/13/foto",
+    "400 /api/v1/rh/funcionarios/13/foto",
+    "400 /api/v1/rh/funcionarios/13/foto"
+  ],
+  "errosJavaScript": [],
+  "avisosConsole": [
+    "Access to script at 'https://embed.tawk.to/6a42ce3ad118e21d49b241b4/1jsafb5hm' from origin 'http://localhost:4200' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "Access to script at 'https://embed.tawk.to/6a42ce3ad118e21d49b241b4/1jsafb5hm' from origin 'http://localhost:4200' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "Access to script at 'https://embed.tawk.to/6a42ce3ad118e21d49b241b4/1jsafb5hm' from origin 'http://localhost:4200' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "Access to script at 'https://embed.tawk.to/6a42ce3ad118e21d49b241b4/1jsafb5hm' from origin 'http://localhost:4200' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "exclusao": "Não aplicável à tela de solicitações: as ações de negócio mantêm o histórico; validar cancelamento em vez de apagar fisicamente."
+}

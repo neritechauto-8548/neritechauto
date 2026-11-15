@@ -6,7 +6,7 @@ import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioRequest;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioResponse;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
-import com.neritech.saas.gestaoUsuarios.repository.FuncaoRepository;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.empresa.domain.AssinaturaEmpresa;
 import com.neritech.saas.empresa.domain.enums.StatusAssinatura;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +35,7 @@ class UsuarioServiceTest {
     @Mock
     private UsuarioRepository usuarioRepository;
     @Mock
-    private FuncaoRepository funcaoRepository;
+    private GrupoUsuarioRepository GrupoUsuarioRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
@@ -67,6 +67,9 @@ class UsuarioServiceTest {
     void setUp() {
         usuario = TestDataBuilder.umUsuario().comId(1L).build();
         usuarioRequest = TestDataBuilder.umUsuarioRequest().build();
+        usuarioRequest.setGrupoId(1L);
+        var grupoUsuario = TestDataBuilder.umGrupoUsuario().comId(1L).build();
+        lenient().when(GrupoUsuarioRepository.findAllById(anyIterable())).thenReturn(java.util.List.of(grupoUsuario));
         TenantContext.setCurrentTenant(1L);
         var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
                 usuario.getEmail(), "n/a", java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN")));
@@ -118,6 +121,19 @@ class UsuarioServiceTest {
                     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                     .hasMessageContaining("E-mail já cadastrado");
             
+            verify(usuarioRepository, never()).save(any(Usuario.class));
+        }
+
+        @Test
+        @DisplayName("Deve exigir um grupo de usuário")
+        void deveExigirUmGrupoDeUsuario() {
+            when(usuarioRepository.existsByEmailIgnoreCaseAndEmpresaId(anyString(), eq(1L))).thenReturn(false);
+            usuarioRequest.setGrupoId(null);
+
+            assertThatThrownBy(() -> usuarioService.create(usuarioRequest))
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .hasMessageContaining("Selecione um grupo de usuário");
+
             verify(usuarioRepository, never()).save(any(Usuario.class));
         }
     }

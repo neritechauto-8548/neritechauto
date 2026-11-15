@@ -1,0 +1,31 @@
+{
+  "status": 200,
+  "linhas": [
+    {
+      "numeroOS": "TESTE_MVP_MD09_1114",
+      "data": "2026-11-14",
+      "descricao": "TESTE_MVP_MD09_PRODUTO",
+      "quantidade": 2,
+      "custo": 20,
+      "venda": 50,
+      "tipo": "PRODUTO"
+    },
+    {
+      "numeroOS": "TESTE_MVP_MD09_1114",
+      "data": "2026-11-14",
+      "descricao": "TESTE_MVP_MD09_SERVICO",
+      "quantidade": 1,
+      "custo": null,
+      "venda": 125.5,
+      "tipo": "SERVICO"
+    }
+  ],
+  "total": 175.5,
+  "pdfStatus": 200,
+  "pdfBytes": 3680,
+  "limpeza": {
+    "status": 0,
+    "stdout": "BEGIN\r\nDELETE 1\r\nDELETE 1\r\nDELETE 1\r\nCOMMIT\r\n residuos \r\n----------\r\n        0\r\n(1 row)\r\n\r\n",
+    "stderr": ""
+  }
+}

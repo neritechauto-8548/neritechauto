@@ -20,6 +20,12 @@ public class ContaBancaria extends TenantEntity {
     @Column(name = "banco_nome", nullable = false, length = 100)
     private String bancoNome;
 
+    @Column(name = "codigo_beneficiario", length = 30)
+    private String codigoBeneficiario;
+
+    @Column(name = "cedente_id")
+    private Long cedenteId;
+
     @Column(name = "agencia", nullable = false, length = 10)
     private String agencia;
 
@@ -28,6 +34,33 @@ public class ContaBancaria extends TenantEntity {
 
     @Column(name = "digito_conta", length = 2)
     private String digitoConta;
+
+    @Column(name = "operacao", length = 20)
+    private String operacao;
+
+    @Column(name = "descricao", length = 255)
+    private String descricao;
+
+    @Column(name = "cep", length = 9)
+    private String cep;
+
+    @Column(name = "logradouro", length = 255)
+    private String logradouro;
+
+    @Column(name = "numero", length = 20)
+    private String numero;
+
+    @Column(name = "bairro", length = 100)
+    private String bairro;
+
+    @Column(name = "estado", length = 2)
+    private String estado;
+
+    @Column(name = "cidade", length = 100)
+    private String cidade;
+
+    @Column(name = "complemento", length = 255)
+    private String complemento;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_conta", length = 20)

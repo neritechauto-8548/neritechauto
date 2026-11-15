@@ -63,6 +63,12 @@ export interface LogAlteracaoDTO {
 export interface ContasPagarRequest {
     descricao: string;
     fornecedorId?: number;
+    funcionarioId?: number;
+    tipoFavorecido?: 'FORNECEDOR' | 'FUNCIONARIO';
+    tipoDocumentoId?: number;
+    valorAcrescimoDesconto?: number;
+    grupoId?: number;
+    etiquetaId?: number;
     numeroDocumento?: string;
     dataEmissao: string; // yyyy-MM-dd
     dataVencimento: string; // yyyy-MM-dd
@@ -90,6 +96,12 @@ export interface ContasPagarResponse {
     empresaId: number;
     descricao: string;
     fornecedorId?: number;
+    funcionarioId?: number;
+    tipoFavorecido?: 'FORNECEDOR' | 'FUNCIONARIO';
+    tipoDocumentoId?: number;
+    valorAcrescimoDesconto?: number;
+    grupoId?: number;
+    etiquetaId?: number;
     numeroDocumento?: string;
     dataEmissao: string;
     dataVencimento: string;
@@ -139,6 +151,14 @@ export interface ContasReceberRequest {
     planoContasId?: number;
     observacoes?: string;
     numeroTitulo?: string;
+    numeroDocumento?: string;
+    tipoFavorecido?: 'CLIENTE' | 'SEGURADORA';
+    seguradoraId?: number;
+    valorAcrescimoDesconto?: number;
+    valorTarifa?: number;
+    etiquetaId?: number;
+    tipoDocumentoId?: number;
+    dataVencimentoNovaParcela?: string;
 }
 
 export interface ContasReceberResponse {
@@ -170,6 +190,16 @@ export interface ContasReceberResponse {
   planoContasNome?: string;
   observacoes?: string;
   numeroTitulo?: string;
+  numeroDocumento?: string;
+  tipoFavorecido?: 'CLIENTE' | 'SEGURADORA';
+  seguradoraId?: number;
+  seguradoraNome?: string;
+  valorAcrescimoDesconto?: number;
+  valorTarifa?: number;
+  grupoId?: number;
+  etiquetaId?: number;
+  tipoDocumentoId?: number;
+  tipoDocumentoNome?: string;
   recebimentos?: any[];
   anexos?: any[];
   historico?: any[];

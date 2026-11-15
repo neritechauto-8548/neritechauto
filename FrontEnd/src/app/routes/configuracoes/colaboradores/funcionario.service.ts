@@ -131,12 +131,21 @@ export class FuncionarioService {
     return this.withEmpresa(() => this.http.get<FuncionarioResponse>(`${this.base}/usuario/${usuarioId}`, { params, headers: this.headers }));
   }
 
-  create(dto: FuncionarioRequest): Observable<FuncionarioResponse> {
-    return this.withEmpresa(() => this.http.post<FuncionarioResponse>(this.base, { ...dto, empresaId: Number(this.tenantId) }, { headers: this.headers }));
+  getFoto(id: number): Observable<Blob> {
+    return this.withEmpresa(() => this.http.get(`${this.base}/${id}/foto`, {
+      headers: this.headers,
+      responseType: 'blob'
+    }));
   }
 
-  update(id: number, dto: FuncionarioRequest): Observable<FuncionarioResponse> {
-    return this.withEmpresa(() => this.http.put<FuncionarioResponse>(`${this.base}/${id}`, { ...dto, empresaId: Number(this.tenantId) }, { headers: this.headers }));
+  create(dto: FuncionarioRequest, ignorarToastGlobal = false): Observable<FuncionarioResponse> {
+    const headers = ignorarToastGlobal ? this.headers.set('X-Skip-Toast', 'true') : this.headers;
+    return this.withEmpresa(() => this.http.post<FuncionarioResponse>(this.base, { ...dto, empresaId: Number(this.tenantId) }, { headers }));
+  }
+
+  update(id: number, dto: FuncionarioRequest, ignorarToastGlobal = false): Observable<FuncionarioResponse> {
+    const headers = ignorarToastGlobal ? this.headers.set('X-Skip-Toast', 'true') : this.headers;
+    return this.withEmpresa(() => this.http.put<FuncionarioResponse>(`${this.base}/${id}`, { ...dto, empresaId: Number(this.tenantId) }, { headers }));
   }
 
   delete(id: number): Observable<void> {
@@ -148,11 +157,12 @@ export class FuncionarioService {
       `${this.base}/${id}/historico`, { params: { page: '0', size: '20' }, headers: this.headers }));
   }
 
-  uploadFoto(id: number, file: File): Observable<FuncionarioResponse> {
+  uploadFoto(id: number, file: File, ignorarToastGlobal = false): Observable<FuncionarioResponse> {
     const formData = new FormData();
     formData.append('file', file);
     // Don't set Content-Type header for FormData, browser will set it with boundary
-    const headers = new HttpHeaders({ 'X-Tenant-Id': this.tenantId, 'Accept': 'application/json' });
+    let headers = new HttpHeaders({ 'X-Tenant-Id': this.tenantId, 'Accept': 'application/json' });
+    if (ignorarToastGlobal) headers = headers.set('X-Skip-Toast', 'true');
     return this.withEmpresa(() => this.http.post<FuncionarioResponse>(`${this.base}/${id}/foto`, formData, { headers }));
   }
 

@@ -2,6 +2,7 @@ package com.neritech.saas.comunicacao.repository;
 
 import com.neritech.saas.comunicacao.domain.TemplateComunicacao;
 import com.neritech.saas.comunicacao.domain.enums.TipoTemplate;
+import com.neritech.saas.comunicacao.domain.enums.PublicoCrmTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,6 +17,18 @@ public interface TemplateComunicacaoRepository extends JpaRepository<TemplateCom
 
     Page<TemplateComunicacao> findByEmpresaIdAndTipoTemplate(Long empresaId, TipoTemplate tipoTemplate,
             Pageable pageable);
+
+    Page<TemplateComunicacao> findByEmpresaIdAndTipoTemplateAndPublicoCrmIsNotNullAndAtivoTrue(
+            Long empresaId, TipoTemplate tipoTemplate, Pageable pageable);
+
+    java.util.Optional<TemplateComunicacao> findByIdAndEmpresaIdAndTipoTemplateAndPublicoCrmIsNotNull(
+            Long id, Long empresaId, TipoTemplate tipoTemplate);
+
+    boolean existsByEmpresaIdAndTipoTemplateAndPublicoCrmAndAtivoTrueAndNomeIgnoreCase(
+            Long empresaId, TipoTemplate tipoTemplate, PublicoCrmTemplate publicoCrm, String nome);
+
+    boolean existsByEmpresaIdAndTipoTemplateAndPublicoCrmAndAtivoTrueAndNomeIgnoreCaseAndIdNot(
+            Long empresaId, TipoTemplate tipoTemplate, PublicoCrmTemplate publicoCrm, String nome, Long id);
 
     boolean existsByEmpresaIdAndNome(Long empresaId, String nome);
 

@@ -26,5 +26,18 @@ public record FluxoCaixaResponse(
         LocalDateTime updatedAt,
         LocalDate dataVencimento,
         LocalDate dataPagamento,
-        String formaPagamentoNome) {
+        String formaPagamentoNome,
+        Long tipoDocumentoId,
+        String tipoDocumentoNome,
+        String documentoNumero,
+        BigDecimal tarifa,
+        Long contaDestinoId,
+        String contaDestinoNome,
+        Long estornoDeId,
+        Boolean estornado,
+        Long transferenciaId,
+        Long funcionarioId,
+        Long clienteId,
+        Long fornecedorId,
+        LocalDateTime dataConciliacao) {
 }

@@ -22,8 +22,10 @@ class QuestionarioRespostasImutaveisTest {
     private final PesquisaRespostaRepository respostas = mock(PesquisaRespostaRepository.class);
     private final QuestionarioMapper qMapper = mock(QuestionarioMapper.class);
     private final ItQuestionarioMapper itMapper = mock(ItQuestionarioMapper.class);
-    private final QuestionarioService questionarios = new QuestionarioService(qRepo, itens, qMapper, respostas);
-    private final ItQuestionarioService perguntas = new ItQuestionarioService(itens, qRepo, itMapper, respostas);
+    private final QuestionarioService questionarios = new QuestionarioService(qRepo, itens, qMapper, respostas,
+            mock(ItQuestionarioOpcaoRepository.class));
+    private final ItQuestionarioService perguntas = new ItQuestionarioService(itens, qRepo, itMapper, respostas,
+            mock(ItQuestionarioOpcaoRepository.class));
 
     @AfterEach void clear() { TenantContext.clear(); }
 

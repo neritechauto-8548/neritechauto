@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, Input, Output, EventEmitter, ElementRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { LocalStorageService } from '@shared/services/storage.service';
@@ -16,7 +16,7 @@ import { CertificadoProtegido, ConfiguracaoSmtp, ConfiguracoesSegurasService } f
 import { TemplateComunicacaoResponse, TemplateComunicacaoService } from '../../configuracoes/modelos-mensagens/template-comunicacao.service';
 import { SituacaoService, SituacaoResponse } from '../../configuracoes/situacao/situacao.service';
 
-@Component({ selector: 'app-profile-overview', templateUrl: './overview.html', styleUrl: './overview.scss', imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink] })
+@Component({ selector: 'app-profile-overview', templateUrl: './overview.html', styleUrl: './overview.scss', imports: [CommonModule, FormsModule, ReactiveFormsModule] })
 export class ProfileOverview implements OnInit {
   @Input() modal = false;
   @Input() abaInicial: 'perfil' | 'matriz' = 'perfil';

@@ -68,6 +68,7 @@
     "@angular/compiler-cli": "20.3.7",
     "@commitlint/cli": "^19.8.0",
     "@commitlint/config-conventional": "^19.8.0",
+    "@playwright/test": "^1.65.0",
     "@tailwindcss/postcss": "^4.1.16",
     "@types/jasmine": "~5.1.0",
     "@types/node": "^24.5.0",

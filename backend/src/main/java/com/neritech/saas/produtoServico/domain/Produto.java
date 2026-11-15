@@ -39,6 +39,24 @@ public class Produto extends TenantEntity {
     @Column(name = "codigo_fabricante", length = 50)
     private String codigoFabricante;
 
+    @Column(name = "codigo_empresa", length = 50)
+    private String codigoEmpresa;
+
+    @Column(name = "codigo_localiza", length = 50)
+    private String codigoLocaliza;
+
+    @Column(name = "quilometragem_manutencao")
+    private Integer quilometragemManutencao;
+
+    @Column(name = "unidade_alternativa", length = 10)
+    private String unidadeAlternativa;
+
+    @Column(name = "fator_conversao", precision = 15, scale = 4)
+    private BigDecimal fatorConversao;
+
+    @Column(name = "disponivel_diagnostico", nullable = false)
+    private Boolean disponivelDiagnostico = false;
+
     @NotBlank
     @Size(max = 255)
     @Column(name = "nome", nullable = false, length = 255)
@@ -135,6 +153,9 @@ public class Produto extends TenantEntity {
     @Column(name = "ativo")
     private Boolean ativo = true;
 
+    @Column(name = "tipo_produto", nullable = false, length = 20)
+    private String tipoProduto = "PECA";
+
     @Column(name = "destaque")
     private Boolean destaque = false;
 
@@ -206,6 +227,19 @@ public class Produto extends TenantEntity {
     public void setCodigoFabricante(String codigoFabricante) {
         this.codigoFabricante = codigoFabricante;
     }
+
+    public String getCodigoEmpresa() { return codigoEmpresa; }
+    public void setCodigoEmpresa(String codigoEmpresa) { this.codigoEmpresa = codigoEmpresa; }
+    public String getCodigoLocaliza() { return codigoLocaliza; }
+    public void setCodigoLocaliza(String codigoLocaliza) { this.codigoLocaliza = codigoLocaliza; }
+    public Integer getQuilometragemManutencao() { return quilometragemManutencao; }
+    public void setQuilometragemManutencao(Integer quilometragemManutencao) { this.quilometragemManutencao = quilometragemManutencao; }
+    public String getUnidadeAlternativa() { return unidadeAlternativa; }
+    public void setUnidadeAlternativa(String unidadeAlternativa) { this.unidadeAlternativa = unidadeAlternativa; }
+    public BigDecimal getFatorConversao() { return fatorConversao; }
+    public void setFatorConversao(BigDecimal fatorConversao) { this.fatorConversao = fatorConversao; }
+    public Boolean getDisponivelDiagnostico() { return disponivelDiagnostico; }
+    public void setDisponivelDiagnostico(Boolean disponivelDiagnostico) { this.disponivelDiagnostico = disponivelDiagnostico; }
 
     public String getNome() {
         return nome;
@@ -446,6 +480,9 @@ public class Produto extends TenantEntity {
     public void setAtivo(Boolean ativo) {
         this.ativo = ativo;
     }
+
+    public String getTipoProduto() { return tipoProduto; }
+    public void setTipoProduto(String tipoProduto) { this.tipoProduto = tipoProduto; }
 
     public Boolean getDestaque() {
         return destaque;

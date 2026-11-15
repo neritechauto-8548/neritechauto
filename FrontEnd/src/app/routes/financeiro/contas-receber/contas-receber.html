@@ -2,6 +2,14 @@
   <p-toast [style]="{top: '90px'}" [baseZIndex]="99999" />
   <app-confirmation-dialog />
 
+  <nav class="mx-6 mt-5 mb-2 flex items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 shadow-sm" aria-label="Financeiro">
+    <a routerLink="/financeiro/pagar" class="px-4 py-2 text-sm rounded-md text-slate-700">Contas a pagar</a>
+    <a routerLink="/financeiro/receber" class="px-4 py-2 text-sm rounded-md bg-blue-100 text-blue-900">Contas a receber</a>
+    <a routerLink="/financeiro/calendario" class="px-4 py-2 text-sm rounded-md text-slate-700">Calendário</a>
+    <a routerLink="/financeiro/previsoes" class="px-4 py-2 text-sm rounded-md text-slate-700">Previsões</a>
+    <a routerLink="/financeiro/lancamentos-migrados" class="px-4 py-2 text-sm rounded-md text-slate-700">Lançamentos migrados</a>
+  </nav>
+
   <!-- Page Header -->
   <div class="bg-white border-b border-slate-200 px-6 py-1.5 sticky top-0 z-20 shadow-sm">
     <div class="flex items-center justify-between gap-3">
@@ -11,7 +19,8 @@
       </div>
       <div class="flex items-center gap-2">
         <button pButton type="button" label="Imprimir" icon="pi pi-print" (click)="imprimir('pdf')" class="p-button-info p-button-sm shadow-sm"></button>
-        <button pButton type="button" icon="pi pi-plus" label="Incluir conta" (click)="abrirNovo()" class="p-button-info p-button-sm shadow-sm"></button>
+        <button pButton type="button" icon="pi pi-clone" label="Agrupar contas" (click)="agruparSelecionadas()" [disabled]="selectedRows.length < 2" class="p-button-outlined p-button-sm shadow-sm"></button>
+        <button pButton type="button" icon="pi pi-plus" label="Novo contas a receber" (click)="abrirNovo()" class="p-button-success p-button-sm shadow-sm"></button>
         <button pButton type="button" icon="pi pi-arrow-circle-up" label="Quitar" (click)="quitarContas()" [disabled]="!selectedRows.length" class="p-button-success p-button-sm shadow-sm"></button>
       </div>
     </div>
@@ -20,7 +29,8 @@
   <!-- Content Area -->
   <div class="px-6 py-4 flex flex-col gap-4">
 
-    <!-- KPI Totais Cards (Dashboard) -->
+    <!-- Mantido para painéis futuros, fora do layout desta referência. -->
+    <div class="hidden">
     @if (dashboard) {
       <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
         <!-- A Receber -->
@@ -62,9 +72,17 @@
     } @else {
       <div class="h-24 bg-slate-100 rounded-xl animate-pulse"></div>
     }
+    </div>
 
     <!-- Barra de Filtros -->
-    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col gap-4">
+    <div class="flex gap-3">
+      <div class="relative flex-1">
+        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+        <input [(ngModel)]="termo" (ngModelChange)="onTermoChange()" placeholder="Pesquisar contas a receber" class="w-full rounded-lg border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm" />
+      </div>
+      <button pButton type="button" icon="pi pi-filter" label="Filtrar" (click)="filtersVisible = !filtersVisible" class="p-button-outlined"></button>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col gap-4" [class.hidden]="!filtersVisible">
       <div class="grid grid-cols-12 gap-3 items-end">
         <!-- Search bar -->
         <div class="col-span-12 md:col-span-4">
@@ -110,6 +128,10 @@
       </div>
     </div>
 
+    <div class="flex items-center justify-between rounded-t-lg border border-slate-200 bg-white px-4 py-2">
+      <div class="flex items-center gap-2"><span class="text-sm font-medium">Ações</span><button pButton type="button" icon="pi pi-check" label="Liquidar múltiplos" class="p-button-text p-button-sm" [disabled]="!selectedRows.length" (click)="quitarContas()"></button><button pButton type="button" icon="pi pi-replay" label="Estornar múltiplos" class="p-button-text p-button-sm" [disabled]="!selectedRows.length" (click)="estornarSelecionadas()"></button><button pButton type="button" icon="pi pi-trash" label="Remover múltiplos" class="p-button-text p-button-danger p-button-sm" [disabled]="!selectedRows.length" (click)="removerSelecionadas()"></button></div>
+      <div class="flex gap-2"><button pButton type="button" icon="pi pi-file" label="Relatórios" (click)="imprimir('pdf')" class="p-button-outlined"></button><button pButton type="button" icon="pi pi-table" label="Colunas" class="p-button-outlined"></button></div>
+    </div>
     <!-- Tabela de Contas -->
     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
       
@@ -130,16 +152,11 @@
           <ng-template pTemplate="header">
             <tr class="bg-slate-50 border-b border-slate-200">
               <th class="w-12 py-3 px-4"><p-tableHeaderCheckbox /></th>
-              <th class="w-16 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Cod</th>
-              <th class="w-24 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Tipo</th>
-              <th class="w-28 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Nº Doc</th>
-              <th class="py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Descricao</th>
-              <th class="w-36 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Origem / Documento</th>
-              <th class="w-32 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Vencimento</th>
-              <th class="w-28 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Pagamento</th>
-              <th class="w-32 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-left">Status</th>
-              <th class="w-32 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-right">Valor</th>
-              <th class="w-32 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-right">Valor pg</th>
+              <th class="w-24 py-3 px-4 text-sm font-medium text-slate-500 text-left">Código</th>
+              <th class="w-36 py-3 px-4 text-sm font-medium text-slate-500 text-left">Etiqueta</th>
+              <th class="w-56 py-3 px-4 text-sm font-medium text-slate-500 text-left">Empresa</th>
+              <th class="py-3 px-4 text-sm font-medium text-slate-500 text-left">Descrição</th>
+              <th class="w-56 py-3 px-4 text-sm font-medium text-slate-500 text-left">Devedor</th>
               <th alignFrozen="right" pFrozenColumn class="w-32 py-3 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider text-center bg-slate-50 border-l border-slate-200">Ações</th>
             </tr>
           </ng-template>
@@ -148,66 +165,11 @@
             <tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50/70 transition-colors group">
               <td class="py-3 px-4"><p-tableCheckbox [value]="row" /></td>
               
-              <!-- Cod -->
-              <td class="py-3 px-4 text-xs text-slate-700 font-semibold">
-                {{ row.id }}
-              </td>
-
-              <!-- Tipo -->
-              <td class="py-3 px-4">
-                <p-tag value="Receita" severity="info" />
-              </td>
-
-              <!-- Nº Doc -->
-              <td class="py-3 px-4 text-xs font-mono text-slate-600">
-                {{ row.numeroTitulo || '-' }}
-              </td>
-
-              <!-- Descricao -->
-              <td class="py-3 px-4 text-xs text-slate-800 font-semibold truncate max-w-[200px]" [title]="row.descricao">
-                {{ row.descricao }}
-              </td>
-
-              <!-- Origem / Documento -->
-              <td class="py-3 px-4 text-xs text-slate-600 font-medium">
-                {{ row.tipoTitulo || '-' }}
-                @if (row.faturaNumero) {
-                  <span class="text-slate-400 font-mono ml-1">#{{ row.faturaNumero }}</span>
-                }
-              </td>
-
-              <!-- Vencimento -->
-              <td class="py-3 px-4 text-xs text-slate-600 font-medium">
-                {{ formatDate(row.dataVencimento) }}
-              </td>
-
-              <!-- Pagamento -->
-              <td class="py-3 px-4 text-xs text-slate-600 font-medium">
-                {{ formatDate(row.dataRecebimento) }}
-              </td>
-
-              <!-- Status -->
-              <td class="py-3 px-4 text-left">
-                @if (getStatusClass(row.status, row.dataVencimento) === 'status-aberto') {
-                  <span class="nt-badge nt-badge--info">A receber</span>
-                } @else if (getStatusClass(row.status, row.dataVencimento) === 'status-vencido') {
-                  <span class="nt-badge nt-badge--danger">Vencido</span>
-                } @else if (getStatusClass(row.status, row.dataVencimento) === 'status-pago') {
-                  <span class="nt-badge nt-badge--success">Recebido</span>
-                } @else if (getStatusClass(row.status, row.dataVencimento) === 'status-cancelado') {
-                  <span class="nt-badge nt-badge--neutral">Cancelado</span>
-                }
-              </td>
-
-              <!-- Valor -->
-              <td class="py-3 px-4 text-right text-xs font-bold text-slate-800">
-                {{ formatCurrency(row.valorOriginal) }}
-              </td>
-
-              <!-- Valor pg -->
-              <td class="py-3 px-4 text-right text-xs font-bold text-emerald-600">
-                {{ row.valorRecebido ? formatCurrency(row.valorRecebido) : '-' }}
-              </td>
+              <td class="py-3 px-4 text-sm text-blue-900 font-medium cursor-pointer" (click)="abrirDetalhes(row)">{{ row.numeroTitulo || row.id }}</td>
+              <td class="py-3 px-4"><p-select [options]="etiquetasFinanceiras" optionLabel="descricao" optionValue="id" [(ngModel)]="row.etiquetaId" (onChange)="salvarEtiqueta(row)" placeholder="Selecionar etiqueta" styleClass="w-full" appendTo="body" /></td>
+              <td class="py-3 px-4 text-sm text-slate-800">{{ empresaAtivaNome }}</td>
+              <td class="py-3 px-4 text-sm text-slate-900">{{ row.descricao }}</td>
+              <td class="py-3 px-4 text-sm text-slate-900">{{ row.tipoFavorecido === 'SEGURADORA' ? row.seguradoraNome : row.clienteNome }}</td>
 
               <!-- Ações -->
               <td alignFrozen="right" pFrozenColumn class="py-3 px-4 text-center bg-white border-l border-slate-100 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.05)]">
@@ -239,20 +201,18 @@
 <!-- ═══════════════════════════════════════════════════════ -->
 <!-- Dialog: Novo / Editar Lançamento                        -->
 <!-- ═══════════════════════════════════════════════════════ -->
-<p-dialog [(visible)]="dialogVisible" [modal]="true" [closable]="false" [dismissableMask]="true"
-  [showHeader]="false" [style]="{ width: '95vw', maxWidth: '640px', maxHeight: '90vh' }"
-  [contentStyle]="{'padding':'0','overflow':'hidden'}"
-  styleClass="!rounded-2xl overflow-hidden !p-0" [baseZIndex]="99999" appendTo="body">
+<p-drawer [(visible)]="dialogVisible" position="right" [modal]="true" [style]="{ width: 'min(93vw, 1120px)', height: '100dvh' }"
+  styleClass="!rounded-none !p-0 overflow-hidden" [baseZIndex]="99999" appendTo="body">
 
   <!-- Header -->
-  <div class="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+  <div class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
     <div class="flex items-center gap-3">
       <div class="w-10 h-10 bg-slate-200/60 rounded-xl flex items-center justify-center text-slate-700">
         <i class="text-slate-600 text-lg" [class]="editandoId ? 'pi pi-pencil' : 'pi pi-plus-circle'"></i>
       </div>
       <div>
-        <h2 class="text-base font-bold text-slate-900">{{ editandoId ? 'Editar Lançamento' : 'Novo Lançamento de Receita' }}</h2>
-        <p class="text-xs text-slate-500 mt-0.5">Preencha os detalhes do recebimento da oficina</p>
+        <h2 class="text-base font-bold text-slate-900">{{ editandoId ? 'Editar contas a receber' : 'Cadastro de contas a receber' }}</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Preencha as informações para registrar {{ editandoId ? 'a conta' : 'um novo contas a receber' }}</p>
       </div>
     </div>
     <button (click)="dialogVisible = false" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors">
@@ -261,107 +221,67 @@
   </div>
 
   <!-- Body (Grid-12 layout) -->
-  <div class="px-6 py-5 bg-white overflow-y-auto" style="max-height: calc(90vh - 140px)">
-    <div class="grid grid-cols-12 gap-4">
-      
-      <!-- Descrição -->
-      <div class="col-span-12">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Descrição <span class="text-rose-500">*</span></label>
-        <input pInputText [(ngModel)]="form.descricao" placeholder="Ex: OS #1234 - Reparo Motor..." class="w-full text-sm font-medium border-slate-300" />
+  <div class="px-6 py-5 bg-slate-50 overflow-y-auto" style="height: calc(100dvh - 136px)">
+    <section class="rounded-lg border border-slate-200 bg-white p-4 mb-4">
+      <h3 class="font-semibold text-slate-900 mb-4">Dados da conta</h3>
+      <div class="flex gap-1 bg-slate-100 rounded-lg p-1 w-fit mb-4">
+        <button type="button" class="px-4 py-2 rounded-md text-sm" [class.bg-white]="form.tipoFavorecido === 'CLIENTE'" (click)="form.tipoFavorecido='CLIENTE'; form.seguradoraId=null">Cliente</button>
+        <button type="button" class="px-4 py-2 rounded-md text-sm" [class.bg-white]="form.tipoFavorecido === 'SEGURADORA'" (click)="form.tipoFavorecido='SEGURADORA'; form.clienteId=null; clienteNome=''">Seguradora</button>
       </div>
-
-      <!-- Cliente (Autocomplete) -->
-      <div class="col-span-12 md:col-span-6">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cliente</label>
-        <p-autoComplete [(ngModel)]="clienteNome" [suggestions]="clientesFiltrados"
-          (completeMethod)="filtrarClientes($event)"
-          field="nome" dataKey="id"
-          placeholder="Pesquisar cliente por nome..."
-          [dropdown]="true" styleClass="w-full"
-          inputStyleClass="w-full text-sm font-medium border-slate-300">
-          <ng-template let-c pTemplate="item">
-            <div class="flex items-center gap-2">
-              <span class="font-semibold text-slate-800 text-sm">{{ c.nome || c.nomeCompleto || c.pessoaNome }}</span>
-              <span class="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">{{ c.cpf || c.cnpj || 'Sem Documento' }}</span>
-            </div>
-          </ng-template>
-        </p-autoComplete>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @if (form.tipoFavorecido === 'CLIENTE') {
+          <div><label class="block text-sm font-medium mb-1">Cliente <span class="text-rose-500">*</span></label><p-autoComplete [(ngModel)]="clienteNome" [suggestions]="clientesFiltrados" (completeMethod)="filtrarClientes($event)" field="nome" dataKey="id" placeholder="Selecionar cliente" [dropdown]="true" styleClass="w-full" inputStyleClass="w-full" /></div>
+        } @else {
+          <div><label class="block text-sm font-medium mb-1">Seguradora <span class="text-rose-500">*</span></label><p-select [options]="seguradoras" optionLabel="nomeFantasia" optionValue="id" [(ngModel)]="form.seguradoraId" placeholder="Selecionar seguradora" styleClass="w-full" appendTo="body" /></div>
+        }
+        <div class="md:col-span-2"><label class="block text-sm font-medium mb-1">Empresa <span class="text-rose-500">*</span></label><input pInputText disabled [value]="empresaAtivaNome" class="w-full" /></div>
+        <div><label class="block text-sm font-medium mb-1">Plano de contas <span class="text-rose-500">*</span></label><p-select [options]="planosConta" optionLabel="label" optionValue="value" [(ngModel)]="form.planoContasId" placeholder="Selecionar plano de contas" styleClass="w-full" appendTo="body" /></div>
+        <div><label class="block text-sm font-medium mb-1">Centro de custo</label><p-select [options]="departamentos" optionLabel="label" optionValue="value" [(ngModel)]="form.centroCustoId" placeholder="Selecionar centro de custo" styleClass="w-full" appendTo="body" /></div>
       </div>
-
-      <!-- Número do Documento -->
-      <div class="col-span-12 md:col-span-3">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nº do Documento</label>
-        <input pInputText [(ngModel)]="form.numeroTitulo" placeholder="Ex: 12345..." class="w-full text-sm font-medium border-slate-300" />
+    </section>
+    <section class="rounded-lg border border-slate-200 bg-white p-4 mb-4">
+      <h3 class="font-semibold text-slate-900 mb-4">Dados da parcela</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div><label class="block text-sm font-medium mb-1">Descrição <span class="text-rose-500">*</span></label><input pInputText [(ngModel)]="form.descricao" class="w-full" /></div>
+        <div><label class="block text-sm font-medium mb-1">Nº documento</label><input pInputText [(ngModel)]="form.numeroDocumento" class="w-full" /></div>
+        <div><label class="block text-sm font-medium mb-1">Conta bancária</label><p-select [options]="contasBancarias" optionLabel="label" optionValue="value" [(ngModel)]="form.contaBancariaId" placeholder="Selecionar conta bancária" styleClass="w-full" appendTo="body" /></div>
+        <div><label class="block text-sm font-medium mb-1">Tipo de documento <span class="text-rose-500">*</span></label><p-select [options]="tiposDocumentoFinanceiro" optionLabel="descricao" optionValue="id" [(ngModel)]="form.tipoDocumentoId" placeholder="Selecionar tipo de documento" styleClass="w-full" appendTo="body" /></div>
       </div>
-
-      <!-- Tipo de Documento -->
-      <div class="col-span-12 md:col-span-3">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Origem / Documento</label>
-        <p-select [options]="tiposDocumento" optionLabel="label" optionValue="value" [(ngModel)]="form.tipoTitulo" styleClass="w-full font-medium" appendTo="body" />
+    </section>
+    <section class="rounded-lg border border-slate-200 bg-white p-4 mb-4">
+      <h3 class="font-semibold text-slate-900 mb-4">Datas da parcela</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div><label class="block text-sm font-medium mb-1">Data de emissão <span class="text-rose-500">*</span></label><p-datepicker [(ngModel)]="form.dataEmissao" dateFormat="dd/mm/yy" [showIcon]="true" styleClass="w-full" inputStyleClass="w-full" /></div>
+        <div><label class="block text-sm font-medium mb-1">Data de vencimento <span class="text-rose-500">*</span></label><p-datepicker [(ngModel)]="form.dataVencimento" dateFormat="dd/mm/yy" [showIcon]="true" styleClass="w-full" inputStyleClass="w-full" /></div>
+        <div><label class="block text-sm font-medium mb-1">Data de pagamento</label><p-datepicker [(ngModel)]="form.dataRecebimento" dateFormat="dd/mm/yy" [showIcon]="true" styleClass="w-full" inputStyleClass="w-full" /></div>
       </div>
-
-      <!-- Data de Emissão -->
-      <div class="col-span-6 md:col-span-3">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Data Emissão</label>
-        <p-datepicker [(ngModel)]="form.dataEmissao" dateFormat="dd/mm/yy" [showIcon]="true" styleClass="w-full" inputStyleClass="font-medium border-slate-300 w-full" />
+    </section>
+    <section class="rounded-lg border border-slate-200 bg-white p-4 mb-4">
+      <h3 class="font-semibold text-slate-900 mb-4">Valores da parcela</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div><label class="block text-sm font-medium mb-1">Valor <span class="text-rose-500">*</span></label><p-inputnumber [(ngModel)]="form.valorOriginal" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full" /></div>
+        <div><label class="block text-sm font-medium mb-1">Acrésc./Desc.</label><p-inputnumber [(ngModel)]="form.valorAcrescimoDesconto" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full" /></div>
+        <div><label class="block text-sm font-medium mb-1">Tarifa</label><p-inputnumber [(ngModel)]="form.valorTarifa" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full" /></div>
       </div>
-
-      <!-- Data de Vencimento -->
-      <div class="col-span-6 md:col-span-3">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Vencimento <span class="text-rose-500">*</span></label>
-        <p-datepicker [(ngModel)]="form.dataVencimento" dateFormat="dd/mm/yy" [showIcon]="true" styleClass="w-full" inputStyleClass="font-medium border-slate-300 w-full" />
-      </div>
-
-      <!-- Valor Original -->
-      <div class="col-span-12 md:col-span-6">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Valor Original <span class="text-rose-500">*</span></label>
-        <p-inputnumber [(ngModel)]="form.valorOriginal" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="font-bold border-slate-300 text-slate-800 w-full" />
-      </div>
-
-      <!-- Conta Bancária de Destino -->
-      <div class="col-span-12 md:col-span-6">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Conta Bancária Destino</label>
-        <p-select [options]="contasBancarias" optionLabel="label" optionValue="value" [(ngModel)]="form.contaBancariaId" placeholder="Selecionar conta..." styleClass="w-full font-medium" appendTo="body" />
-      </div>
-
-      <!-- Forma de Pagamento -->
-      <div class="col-span-12 md:col-span-6">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Forma de Pagamento Padrão</label>
-        <p-select [options]="formasPagamento" optionLabel="label" optionValue="value" [(ngModel)]="form.formaPagamentoId" placeholder="Selecionar forma..." styleClass="w-full font-medium" appendTo="body" />
-      </div>
-
-      <!-- Departamento -->
-      <div class="col-span-12 md:col-span-6">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Departamento</label>
-        <p-select [options]="departamentos" optionLabel="label" optionValue="value" [(ngModel)]="form.centroCustoId" placeholder="Selecionar departamento..." styleClass="w-full font-medium" appendTo="body" />
-      </div>
-
-
-      <!-- Observações -->
-      <div class="col-span-12">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Observações</label>
-        <textarea pTextarea [(ngModel)]="form.observacoes" rows="2" class="w-full text-sm font-medium resize-none border-slate-300" placeholder="Observações internas..."></textarea>
-      </div>
-
-      <!-- Receber agora -->
-      @if (!editandoId) {
-        <div class="col-span-12 flex items-center gap-2 py-3.5 px-4 bg-emerald-50 border border-emerald-100 rounded-lg">
-          <input type="checkbox" id="receberAgora" [(ngModel)]="form.receberAgora" class="w-4 h-4 accent-emerald-600 rounded" />
-          <label for="receberAgora" class="text-sm font-bold text-emerald-800 cursor-pointer select-none">
-            Registrar pagamento como RECEBIDO agora
-          </label>
+    </section>
+    @if (!editandoId) {
+      <section class="rounded-lg border border-slate-200 bg-white p-4">
+        <h3 class="font-semibold text-slate-900 mb-4">Parcelamento</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label class="block text-sm font-medium mb-1">Número de parcelas</label><p-inputnumber [(ngModel)]="quantidadeParcelas" [min]="1" [max]="120" [showButtons]="true" styleClass="w-full" inputStyleClass="w-full" /></div>
+          <div><label class="block text-sm font-medium mb-1">Intervalo de dias</label><p-inputnumber [(ngModel)]="intervaloParcelas" [min]="1" [max]="365" [showButtons]="true" styleClass="w-full" inputStyleClass="w-full" /></div>
         </div>
-      }
-
-    </div>
+        <div class="mt-4 border border-slate-200 rounded-lg overflow-hidden"><div class="px-4 py-3 font-semibold border-b">Demonstrativo de parcelas</div><div class="grid grid-cols-3 px-4 py-3 text-sm text-slate-500"><span>Parcela</span><span>Data de venc.</span><span>Valor bruto</span></div>@for (parcela of previewParcelas; track $index) {<div class="grid grid-cols-3 px-4 py-3 text-sm border-t"><span>{{ $index + 1 }}</span><span>{{ vencimentoParcela($index) | date:'dd/MM/yyyy' }}</span><span>{{ (form.valorOriginal || 0) / quantidadeParcelas | currency:'BRL' }}</span></div>}</div>
+      </section>
+    }
   </div>
 
   <!-- Footer Actions -->
-  <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex gap-3 justify-end items-center">
+  <div class="bg-white px-6 py-4 border-t border-slate-200 flex gap-3 justify-end items-center sticky bottom-0">
     <button pButton type="button" label="Cancelar" (click)="dialogVisible = false" class="p-button-outlined p-button-secondary"></button>
-    <button pButton type="button" icon="pi pi-check" [label]="salvando ? 'Salvando...' : 'Salvar Lançamento'" [loading]="salvando" (click)="salvar()" class="p-button-emerald shadow-sm"></button>
+    <button pButton type="button" icon="pi pi-save" [label]="salvando ? 'Salvando...' : 'Cadastrar conta'" [loading]="salvando" (click)="salvar()" class="p-button-emerald shadow-sm"></button>
   </div>
-</p-dialog>
+</p-drawer>
 
 <!-- ═══════════════════════════════════════════════════════ -->
 <!-- Dialog: Baixar Título (Registrar Recebimento)             -->
@@ -390,6 +310,10 @@
   <!-- Body (Grid-12 layout) -->
   <div class="px-6 py-5 bg-white overflow-y-auto" style="max-height: calc(90vh - 140px)">
     <div class="grid grid-cols-12 gap-4">
+      <div class="col-span-12 grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+        <button type="button" class="rounded-md py-2 text-sm" [class.bg-white]="formRecebimento.tipoLiquidacao === 'TOTAL'" (click)="formRecebimento.tipoLiquidacao='TOTAL'; recalcularTotalRecebimento()">Liquidação completa</button>
+        <button type="button" class="rounded-md py-2 text-sm" [class.bg-white]="formRecebimento.tipoLiquidacao === 'PARCIAL'" (click)="formRecebimento.tipoLiquidacao='PARCIAL'; recalcularTotalRecebimento()">Liquidação parcial</button>
+      </div>
 
       <!-- Detalhes do Título -->
       @if (receberRowSelected) {
@@ -414,9 +338,20 @@
 
       <!-- Data Recebimento -->
       <div class="col-span-12 md:col-span-6">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Data de Recebimento</label>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Data de pagamento <span class="text-rose-500">*</span></label>
         <p-datepicker [(ngModel)]="formRecebimento.dataRecebimento" dateFormat="dd/mm/yy" [showIcon]="true" styleClass="w-full" inputStyleClass="font-medium border-slate-300 w-full" />
       </div>
+
+      @if (formRecebimento.tipoLiquidacao === 'PARCIAL') {
+        <div class="col-span-12">
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Data de venc. da nova parcela <span class="text-rose-500">*</span></label>
+          <p-datepicker [(ngModel)]="formRecebimento.dataVencimentoNovaParcela" dateFormat="dd/mm/yy" [showIcon]="true" styleClass="w-full" inputStyleClass="font-medium border-slate-300 w-full" />
+        </div>
+        <div class="col-span-12">
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Valor que será liquidado <span class="text-rose-500">*</span></label>
+          <p-inputnumber [(ngModel)]="formRecebimento.valorLiquidar" (onInput)="recalcularTotalRecebimento()" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="font-semibold border-slate-300 w-full" />
+        </div>
+      }
 
       <!-- Multa (2% atraso) -->
       <div class="col-span-6 md:col-span-3">
@@ -517,7 +452,8 @@
       <p-tabs value="0" class="flex-1 overflow-hidden flex flex-col">
         <p-tablist class="bg-white px-4 border-b border-slate-200">
           <p-tab value="0" class="text-xs font-semibold"><i class="pi pi-info-circle mr-1.5"></i> Geral</p-tab>
-          <p-tab value="1" class="text-xs font-semibold"><i class="pi pi-paperclip mr-1.5"></i> Anexos</p-tab>
+          <p-tab value="1" class="text-xs font-semibold"><i class="pi pi-comment mr-1.5"></i> Observações</p-tab>
+          <p-tab value="2" class="text-xs font-semibold"><i class="pi pi-paperclip mr-1.5"></i> Anexos</p-tab>
         </p-tablist>
 
         <p-tabpanels class="flex-1 overflow-y-auto p-0 bg-slate-50">
@@ -579,8 +515,20 @@
             </div>
           </p-tabpanel>
 
-          <!-- Aba Anexos -->
           <p-tabpanel value="1">
+            <div class="p-5">
+              <div class="bg-white border border-slate-200 rounded-lg p-4">
+                <div class="flex justify-between items-center mb-3"><span class="text-sm text-slate-500">Adicione uma observação</span></div>
+                <textarea pTextarea [(ngModel)]="novaObservacao" rows="4" placeholder="Escreva uma observação..." class="w-full"></textarea>
+                <div class="flex justify-end mt-3"><button pButton type="button" label="Enviar" icon="pi pi-send" (click)="enviarObservacao()" [disabled]="!novaObservacao.trim()" class="p-button-text"></button></div>
+              </div>
+              @if (observacoesTitulo.length === 0) { <div class="mt-4 rounded-lg bg-slate-100 p-8 text-center text-sm text-slate-500">Não há observações</div> }
+              @for (observacao of observacoesTitulo; track observacao.id) { <div class="mt-3 rounded-lg border border-slate-200 bg-white p-4"><p class="text-sm text-slate-800 whitespace-pre-wrap">{{ observacao.texto }}</p><time class="mt-2 block text-xs text-slate-400">{{ observacao.dataCadastro | date:'dd/MM/yyyy HH:mm' }}</time></div> }
+            </div>
+          </p-tabpanel>
+
+          <!-- Aba Anexos -->
+          <p-tabpanel value="2">
             <div class="p-5">
               <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:bg-slate-50 transition-colors mb-4 cursor-pointer" (click)="fileInput.click()">
                 <i class="pi pi-cloud-upload text-2xl text-emerald-500 mb-2"></i>
@@ -620,8 +568,22 @@
   }
 
   <!-- Footer Actions -->
-  <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex gap-3 justify-end items-center">
+  <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-wrap gap-3 justify-between items-center">
+    <div class="flex flex-wrap gap-2">
+      <button pButton type="button" label="Contas agrupadas" icon="pi pi-clone" (click)="abrirContasAgrupadas(detalhesRowSelected!)" class="p-button-outlined p-button-sm"></button>
+      <button pButton type="button" label="Comprovante (PDF)" icon="pi pi-file-pdf" (click)="imprimirComprovante(detalhesRowSelected!)" class="p-button-outlined p-button-sm"></button>
+      <button pButton type="button" label="Comprovante (CSV)" icon="pi pi-file" (click)="exportarComprovanteCsv(detalhesRowSelected!)" class="p-button-outlined p-button-sm"></button>
+    </div>
     <button pButton type="button" label="Fechar" (click)="dialogDetalhesVisible = false" class="p-button-secondary p-button-outlined"></button>
+  </div>
+</p-dialog>
+
+<p-dialog [(visible)]="grupoDialogVisible" [modal]="true" [style]="{ width: 'min(92vw, 650px)' }" header="Contas agrupadas" appendTo="body">
+  <p class="text-sm text-slate-500 mb-4">Contas que foram agrupadas e geraram as parcelas</p>
+  <div class="rounded-lg border border-slate-200 overflow-hidden">
+    <div class="grid grid-cols-5 px-4 py-3 text-sm text-slate-500 border-b"><span>Código</span><span>Descrição</span><span>Vencimento</span><span>Situação</span><span>Valor</span></div>
+    @if (contasAgrupadas.length === 0) { <div class="m-3 rounded-lg bg-slate-50 py-8 text-center text-slate-500">Conta não foi gerada a partir de agrupamento</div> }
+    @for (conta of contasAgrupadas; track conta.id) { <div class="grid grid-cols-5 px-4 py-3 text-sm border-b last:border-0"><span>{{ conta.numeroTitulo || conta.id }}</span><span>{{ conta.descricao }}</span><span>{{ formatDate(conta.dataVencimento) }}</span><span>{{ getStatusLabel(conta.status, conta.dataVencimento) }}</span><span>{{ formatCurrency(conta.valorOriginal) }}</span></div> }
   </div>
 </p-dialog>
 

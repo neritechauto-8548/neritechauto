@@ -15,6 +15,8 @@ import { MessageService } from 'primeng/api';
 })
 export class ChecklistModeloDialog implements OnInit {
   titulo = '';
+  tipoVeiculo = 'CARRO';
+  exibirValoresCompartilhamento = false;
   isEdit = false;
 
   constructor(
@@ -26,6 +28,8 @@ export class ChecklistModeloDialog implements OnInit {
   ngOnInit() {
     if (this.config?.data && this.config.data.titulo) {
       this.titulo = this.config.data.titulo;
+      this.tipoVeiculo = this.config.data.tipoVeiculo || 'CARRO';
+      this.exibirValoresCompartilhamento = !!this.config.data.exibirValoresCompartilhamento;
       this.isEdit = true;
     }
   }
@@ -44,6 +48,6 @@ export class ChecklistModeloDialog implements OnInit {
       this.messageService.add({ severity: 'error', summary: 'Validação', detail: 'O título do checklist deve ter pelo menos 2 caracteres.' });
       return;
     }
-    this.ref.close({ titulo: valor });
+    this.ref.close({ titulo: valor, tipoVeiculo: this.tipoVeiculo, exibirValoresCompartilhamento: this.exibirValoresCompartilhamento });
   }
 }

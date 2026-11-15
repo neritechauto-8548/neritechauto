@@ -39,5 +39,10 @@ public record DashboardDTO(
         Long abertosPeriodoAnterior,
         Long autorizadosPeriodoAnterior,
         Long canceladosPeriodoAnterior,
-        Long fechadosPeriodoAnterior) {
+        Long fechadosPeriodoAnterior,
+        BigDecimal ticketMedioPeriodo,
+        BigDecimal recebiveisDoDia,
+        BigDecimal contasPagarVencidas,
+        BigDecimal contasPagarMes,
+        BigDecimal recebiveisMes) {
 }

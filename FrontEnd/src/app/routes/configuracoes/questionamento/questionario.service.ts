@@ -10,6 +10,8 @@ export interface QuestionarioRequest {
   empresaId: number;
   dsQuestionario: string;
   urlImagem?: string;
+  mensagemInicial?: string;
+  mensagemFinal?: string;
   snAtivo?: boolean;
 }
 export type StatusPesquisa = 'DRAFT' | 'PUBLISHED' | 'PAUSED' | 'CLOSED';
@@ -19,6 +21,8 @@ export interface QuestionarioResponse {
   empresaId: number;
   dsQuestionario: string;
   urlImagem?: string;
+  mensagemInicial?: string;
+  mensagemFinal?: string;
   snAtivo?: boolean;
   statusPesquisa: StatusPesquisa;
   dataCadastro?: string;

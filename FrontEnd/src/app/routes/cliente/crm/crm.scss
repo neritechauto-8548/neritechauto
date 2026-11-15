@@ -95,4 +95,86 @@
 .crm-resources{margin-top:15px}
 .crm-resource{min-height:100px}
 @media(max-width:1250px){.crm-opportunity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* CRM · Oportunidades: cards conectados aos segmentos reais do backend. */
+.crm-page{box-sizing:border-box;width:100%;max-width:none;padding:27px 50px 40px 36px;gap:14px}
+.crm-header{position:relative;padding:0 0 3px}
+.crm-header .crm-eyebrow{color:#7b8b9e;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none}
+.crm-header .crm-eyebrow{transform:translateY(7px)}
+.crm-header h1{margin:22px 0 4px;color:#0a0e16;font-size:26px;transform:translateY(5px)}
+.crm-header>p{display:none}
+.crm-new-message{position:absolute;top:43px;right:0;width:183px;min-height:42px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:#8bf14f;color:#0b1320;text-decoration:none;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.crm-new-message:hover{background:#a3ff6c}
+.crm-opportunity-panel{display:grid;gap:16px}
+.crm-opportunity-filters{display:grid;grid-template-columns:minmax(0,1fr) 228px;gap:15px;padding:12px;border:1px solid #dce1e8;border-radius:9px;background:#fff}
+.crm-opportunity-filters label{display:flex;align-items:center;min-width:0}
+.crm-opportunity-search{position:relative;color:#8290a2}
+.crm-opportunity-search nt-icon{position:absolute;left:12px;pointer-events:none}
+.crm-opportunity-filters input,.crm-opportunity-filters select{box-sizing:border-box;width:100%;height:42px;border:1px solid #d4dce5;border-radius:8px;padding:0 13px;background:#fff;color:#172033;font:400 13px Inter,system-ui,sans-serif}
+.crm-opportunity-filters input{padding-left:40px}
+.crm-opportunity-filters input::placeholder{color:#97a6b9}
+.crm-opportunity-category{position:relative;min-width:0}
+.crm-opportunity-category-trigger{box-sizing:border-box;width:100%;height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 13px;border:1px solid #d4dce5;border-radius:8px;background:#fff;color:#172033;font:400 14px/20px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.crm-opportunity-category-trigger:hover{border-color:#9aa9bc}
+.crm-opportunity-category-trigger[aria-expanded="true"]{border-color:#254fb7;box-shadow:0 0 0 1px #254fb7}
+.crm-opportunity-category-trigger svg{width:16px;height:16px;flex:none;fill:none;stroke:#8795a6;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.crm-opportunity-category-menu{position:absolute;z-index:20;top:calc(100% + 7px);left:0;width:100%;max-height:260px;overflow-y:auto;display:grid;gap:0;padding:5px;border:1px solid #dbe2e9;border-radius:9px;background:#fff;box-shadow:0 10px 25px #1420331c}
+.crm-opportunity-category-menu button{min-height:40px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:#182333;font:400 14px/20px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.crm-opportunity-category-menu button:hover,.crm-opportunity-category-menu button.is-selected{background:#d9e8ff;color:#102548}
+.crm-opportunity-category-menu button:focus-visible{outline:2px solid #315fc0;outline-offset:-2px}
+.crm-opportunity-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.crm-opportunity-card{display:flex;min-width:0;flex-direction:column;gap:8px;min-height:138px;padding:9px 12px 11px;border:1px solid #dae1e9;border-radius:9px;background:#fff}
+.crm-opportunity-label{display:flex;align-items:center;gap:12px}
+.crm-opportunity-label h2{margin:0;font-size:14px;font-weight:650;line-height:19px;color:#0e1827}
+.crm-opportunity-symbol{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9px;background:#f1e3ff;color:#7447c5}
+.crm-opportunity-symbol.vendas_sem_movimento,.crm-opportunity-symbol.os_sem_movimento{background:#fff1cc;color:#ed9209}
+.crm-opportunity-symbol.proximas_revisoes{background:#c9f6fa;color:#07718a}
+.crm-opportunity-symbol.servicos_futuros{background:#d5eeff;color:#156aa1}
+.crm-opportunity-card>p{margin:0;font-size:12px;color:#9aa7b9}
+.crm-opportunity-card>p strong{color:#101820;font-size:20px;font-weight:650}
+.crm-opportunity-buttons{display:flex;gap:10px;margin-top:auto}
+.crm-opportunity-buttons button{min-height:36px;border:0;border-radius:7px;padding:4px 10px;font:500 12px/18px Inter,system-ui,sans-serif;cursor:pointer}
+.crm-opportunity-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1;background:#8bf14f;color:#1e3020}
+.crm-opportunity-action:hover{background:#a3ff6c}
+.crm-opportunity-list{flex:0 0 74px;background:#f0f3f6;color:#344254}
+.crm-opportunity-list:disabled{color:#a3adba;cursor:not-allowed}
+.crm-opportunity-list-panel{overflow:hidden;border:1px solid #dae1e9;border-radius:9px;background:white}
+.crm-opportunity-list-panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #e4e9ef}
+.crm-opportunity-list-panel h2{margin:0;color:#172033;font-size:15px;font-weight:650}
+.crm-opportunity-list-panel p{margin:4px 0 0;color:#7b8797;font-size:11px}
+.crm-opportunity-list-panel>header button{width:32px;height:32px;border:0;border-radius:7px;background:#f1f4f7;color:#4b5563;font-size:22px;cursor:pointer}
+.crm-opportunity-table-wrap{width:100%;overflow-x:auto}
+.crm-opportunity-table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+.crm-opportunity-table th{padding:12px 16px;color:#78879a;font-size:11px;font-weight:600}
+.crm-opportunity-table td{padding:12px 16px;border-top:1px solid #edf0f4;color:#263241;font-size:12px}
+.crm-opportunity-filters input:focus-visible,.crm-opportunity-category-trigger:focus-visible,.crm-opportunity-buttons button:focus-visible,.crm-new-message:focus-visible,.crm-opportunity-list-panel button:focus-visible{outline:3px solid #2563eb55;outline-offset:2px}
+@media(max-width:1250px){.crm-opportunity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){.crm-page{padding:16px 12px 28px}.crm-opportunity-filters{grid-template-columns:1fr}.crm-opportunity-grid{grid-template-columns:1fr}.crm-header{padding-bottom:55px}.crm-new-message{top:auto;bottom:0;left:0;right:auto}.crm-opportunity-card{min-height:142px}}
+
+/* CRM · E-mails enviados — listagem de histórico conforme referência. */
+.crm-emails-page{gap:0;padding-top:20px}
+.crm-emails-page .crm-email-breadcrumb{display:flex;align-items:center;gap:10px;color:#8996a8;font-size:12px;line-height:18px}
+.crm-emails-page .crm-email-breadcrumb span:first-child{color:#17202b}
+.crm-emails-heading{padding:0;margin:10px 0 13px}
+.crm-emails-heading h1{margin:0;color:#090d14;font-size:26px;line-height:32px}
+.crm-emails-search{position:relative;margin-bottom:15px}
+.crm-emails-search-form{display:flex;align-items:center;gap:16px}
+.crm-emails-search-box{box-sizing:border-box;min-width:0;height:43px;flex:1;display:flex;align-items:center;gap:11px;padding:0 12px;border:1px solid #cfd7e1;border-radius:9px;background:#fff;color:#8290a2}
+.crm-emails-search-box input{width:100%;height:100%;padding:0;border:0;outline:0;background:transparent;color:#17202b;font:400 14px Inter,system-ui,sans-serif}
+.crm-emails-search-box input::placeholder{color:#99a7b9}
+.crm-emails-search-box:focus-within{border-color:#315fc0;box-shadow:0 0 0 3px #315fc01c}
+.crm-emails-filter-button,.crm-emails-columns-button{height:43px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 15px;border:1px solid #cfd7e1;border-radius:9px;background:#fff;color:#101820;font:500 14px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.crm-emails-filter-button{min-width:108px}.crm-emails-filter-button svg,.crm-emails-columns-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.crm-emails-filter-button:hover,.crm-emails-columns-button:hover{background:#f7f9fc;border-color:#aeb9c7}
+.crm-emails-filter-panel{position:absolute;z-index:15;top:calc(100% + 8px);right:0;width:min(760px,calc(100vw - 32px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:12px;padding:16px;border:1px solid #d8dfe7;border-radius:10px;background:white;box-shadow:0 12px 30px #17202b20}
+.crm-emails-filter-panel label{display:grid;gap:6px;color:#475569;font:600 12px Inter,system-ui,sans-serif}.crm-emails-filter-panel input,.crm-emails-filter-panel select{box-sizing:border-box;width:100%;height:40px;padding:0 10px;border:1px solid #cfd7e1;border-radius:7px;background:#fff;color:#202b38;font:400 12px Inter,system-ui,sans-serif}.crm-emails-filter-panel>div{grid-column:1/-1;display:flex;justify-content:flex-end;gap:9px}.crm-emails-filter-panel>p{grid-column:1/-1;margin:0;color:#b42318;font-size:12px}.crm-emails-clear,.crm-emails-apply{min-height:38px;padding:0 13px;border:1px solid #cbd4de;border-radius:7px;background:white;color:#334155;font-size:12px;font-weight:600;cursor:pointer}.crm-emails-apply{border-color:#8bf14f;background:#8bf14f;color:#101820}
+.crm-emails-card{overflow:visible;border:1px solid #d9e0e7;border-radius:9px;background:#fff;box-shadow:0 1px 2px #0f172a0d}
+.crm-emails-card-head{min-height:65px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px 16px;border-bottom:1px solid #d9e0e7}
+.crm-emails-card-head h2{margin:0 0 3px;color:#121922;font-size:15px;font-weight:650;line-height:20px}.crm-emails-card-head p{margin:0;color:#8794a5;font-size:11px;line-height:16px}
+.crm-emails-columns-wrap{position:relative}.crm-emails-columns-button{height:42px;min-width:125px}
+.crm-emails-columns-menu{position:absolute;z-index:16;top:calc(100% + 7px);right:0;width:196px;display:grid;gap:3px;padding:9px;border:1px solid #dbe2e9;border-radius:9px;background:white;box-shadow:0 10px 25px #1420331c}.crm-emails-columns-menu label{display:flex;align-items:center;gap:9px;min-height:31px;padding:0 6px;color:#344254;font-size:12px;cursor:pointer}.crm-emails-columns-menu input{accent-color:#2454ae}
+.crm-emails-table-wrap{width:100%;overflow-x:auto}.crm-emails-table{width:100%;border-collapse:collapse;text-align:left}.crm-emails-table th{height:57px;padding:0 16px;border-bottom:1px solid #d9e0e7;color:#7f8da0;font-size:14px;font-weight:400;white-space:nowrap}.crm-emails-table td{padding:13px 16px;border-top:1px solid #edf0f4;color:#263241;font-size:12px;line-height:18px;vertical-align:middle}.crm-emails-table td:first-child,.crm-emails-table th:first-child{padding-left:16px}.crm-emails-table td strong,.crm-emails-table td small{display:block}.crm-emails-table td strong{font-weight:600}.crm-emails-table td small{margin-top:2px;color:#78879a;font-size:11px}.crm-emails-table th:nth-child(1){width:11%}.crm-emails-table th:nth-child(2){width:21%}.crm-emails-table th:nth-child(3){width:25%}.crm-emails-table th:nth-child(4){width:16%}.crm-emails-table th:nth-child(5){width:14%}.crm-emails-table th:nth-child(6){width:13%}
+.crm-emails-empty{min-height:133px;display:flex;align-items:center;justify-content:center;gap:10px;padding:20px;color:#8794a5;font-size:14px;text-align:center}.crm-emails-empty-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.crm-emails-error{color:#b42318}.crm-emails-error button{border:0;background:transparent;color:#1d4ed8;text-decoration:underline;cursor:pointer}
+.crm-emails-search-form button:focus-visible,.crm-emails-columns-button:focus-visible,.crm-emails-columns-menu input:focus-visible,.crm-emails-filter-panel button:focus-visible{outline:3px solid #2563eb55;outline-offset:2px}
+@media(max-width:767px){.crm-emails-page{padding:16px 12px 28px}.crm-emails-heading{margin:10px 0 14px}.crm-emails-search-form{gap:8px}.crm-emails-filter-button{min-width:auto;padding-inline:10px}.crm-emails-filter-panel{grid-template-columns:repeat(2,minmax(0,1fr));right:0}.crm-emails-card-head{padding:10px 12px}.crm-emails-table th,.crm-emails-table td{padding-inline:12px}.crm-emails-empty{min-height:110px}}
 @media(max-width:850px){.crm-page{padding:19px 16px 30px}.crm-opportunity-grid{grid-template-columns:1fr}.crm-opportunity-filters{grid-template-columns:1fr}.crm-header{padding-bottom:55px}.crm-new-message{top:auto;bottom:0;left:0;right:auto}}

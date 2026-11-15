@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, OnInit, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, OnInit, inject, forwardRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -17,11 +17,12 @@ import { TagModule } from 'primeng/tag';
 import { InputMaskModule } from 'primeng/inputmask';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ClientesService, ClienteRequestDTO, ClienteResponseDTO } from '../cliente/cliente.service';
-import { TipoCliente, StatusCliente, TipoContato, TipoEndereco, TipoDocumento, ContatoClienteRequest, ContatoClienteResponse, EnderecoClienteRequest, DocumentoClienteRequest, DocumentoClienteResponse, getTipoContatoOptions, TipoContatoLabels, getStatusClienteOptions, StatusClienteLabels,
+import { TipoCliente, StatusCliente, TipoContato, TipoEndereco, TipoDocumento, ContatoClienteRequest, ContatoClienteResponse, EnderecoClienteRequest, EnderecoClienteResponse, DocumentoClienteRequest, DocumentoClienteResponse, getTipoContatoOptions, TipoContatoLabels, getStatusClienteOptions, StatusClienteLabels,
   Sexo, EstadoCivil, OrigemCliente, getSexoOptions, getEstadoCivilOptions, getOrigemClienteOptions
 } from '../models/cliente.models';
 import { VeiculoService } from '../../veiculo/veiculo/veiculo.service';
-import { VeiculoRequest, VeiculoResponse, MarcaVeiculoResponse, ModeloVeiculoResponse, AnoModeloResponse, TipoCombustivelResponse, StatusVeiculo } from '../../veiculo/models/veiculo.models';
+import { CadastroVeiculo } from '../../veiculo/cadastro-veiculo/cadastro-veiculo';
+import { VeiculoResponse } from '../../veiculo/models/veiculo.models';
 import { forkJoin } from 'rxjs';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { ConfirmationService } from '@shared/services/confirmation.service';
@@ -29,6 +30,7 @@ import { isValidCpf, isValidCnpj } from '@shared/utils/validators';
 import { UtilService } from '@shared/services/util.service';
 import { CnpjMaskDirective } from '@shared/directives/cnpj-mask';
 import { environment } from '../../../../environments/environment';
+import { ItensConfiguracaoService, ItemConfiguracao } from '../../configuracoes/preferencias/itens-configuracao.service';
 
 interface ContatoExtra {
   tipoContato: string;
@@ -69,11 +71,13 @@ interface DocumentoExtra {
     TagModule,
     InputMaskModule,
     AutoCompleteModule,
-    CnpjMaskDirective
+    CnpjMaskDirective,
+    forwardRef(() => CadastroVeiculo)
   ],
 })
 export class CadastroCliente implements OnInit {
   readonly isUxPreview = environment.uxPreview;
+  readonly StatusCliente = StatusCliente;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly clientesService = inject(ClientesService);
@@ -83,6 +87,7 @@ export class CadastroCliente implements OnInit {
   private readonly veiculoService = inject(VeiculoService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly permissionsService = inject(NgxPermissionsService);
+  private readonly itensConfiguracao = inject(ItensConfiguracaoService);
 
   @Input() modalMode = false;
   @Output() saved = new EventEmitter<any>();
@@ -172,12 +177,24 @@ export class CadastroCliente implements OnInit {
     const y=value.getFullYear(),m=String(value.getMonth()+1).padStart(2,'0'),d=String(value.getDate()).padStart(2,'0');
     return [y,m,d].join('-');
   }
+
+  private formatDate(data: Date | null): string | undefined {
+    if (!data || Number.isNaN(data.getTime())) return undefined;
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, '0');
+    const dia = String(data.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+  }
+
   onBirthDateInput(value: string): void {
     this.model.dataNascimento = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + 'T00:00:00') : null;
   }
 
   // Contatos (Lista local ser salva posteriormente)
   contatosList: ContatoClienteRequest[] = [];
+  enderecosCliente: EnderecoClienteResponse[] = [];
+  enderecoNovoAberto = false;
+  enderecoFormulario: EnderecoClienteRequest = this.novoEnderecoVazio();
   showContatoDialog = false;
   contatoForm: ContatoClienteRequest = this.getEmptyContato();
   contatoChannelOpen = false;
@@ -200,6 +217,11 @@ export class CadastroCliente implements OnInit {
     return Math.max(1, Math.ceil(this.documentosTotal / this.documentosPageSize));
   }
   isSavingDocuments = false;
+  showAnexosDialog = false;
+  categoriasCliente: ItemConfiguracao[] = [];
+  categoriaAberta = false;
+  carregandoCategoriasCliente = false;
+  erroCategoriasCliente = '';
   get canManageDocuments(): boolean {
     return !this.isUxPreview && !!this.permissionsService.getPermission('CLIENTE_EDITAR');
   }
@@ -208,26 +230,92 @@ export class CadastroCliente implements OnInit {
   veiculosList: VeiculoResponse[] = [];
   veiculosLoading = false;
   veiculosError = false;
-  veiculoModel: Partial<VeiculoRequest> = {};
-  marcasOptions: MarcaVeiculoResponse[] = [];
-  modelosOptions: ModeloVeiculoResponse[] = [];
-  anosModeloOptions: AnoModeloResponse[] = [];
-  get anoModeloSelectOptions() {
-    return this.anosModeloOptions.map(ano => ({ label: `${ano.anoFabricacao} / ${ano.anoModelo}`, value: ano.id }));
-  }
-  combustiveisOptions: TipoCombustivelResponse[] = [];
   showVeiculoDialog = false;
-  isSavingVehicle = false;
-  vehicleFormError = '';
-  vehiclePreviewFailed = false;
+  veiculoEdicaoId: number | null = null;
   readonly vehicleImageFailures = new Set<number>();
+  buscaVeiculoRascunho = '';
+  private buscaVeiculoAplicada = '';
+  get veiculosFiltrados(): VeiculoResponse[] {
+    if (!this.buscaVeiculoAplicada) return this.veiculosList;
+    return this.veiculosList.filter(veiculo => (veiculo.placa || '').toLocaleLowerCase('pt-BR').includes(this.buscaVeiculoAplicada));
+  }
+  get podeExcluirVeiculo(): boolean {
+    return !this.isUxPreview && !!this.permissionsService.getPermission('VEICULO_EXCLUIR');
+  }
 
-  get selectedModeloImage(): string | undefined {
-    return this.modelosOptions.find(modelo => modelo.id === this.veiculoModel.modeloId)?.imagemUrl || undefined;
+  get clienteInicialVeiculo(): any {
+    return {
+      id: Number(this.savedClienteId),
+      nome: this.nomeExibicaoCliente,
+      cpfCnpj: this.model.cpfCnpj || '',
+      nomeCompleto: this.model.nomeRazao,
+      nomeFantasia: this.model.nomeFantasia,
+      razaoSocial: this.model.razaoSocial
+    };
   }
 
   get pageTitle(): string {
     return this.isEditMode ? 'Editar Cliente' : 'Novo Cliente';
+  }
+
+  get nomeExibicaoCliente(): string {
+    return this.model.tipoPessoa === 'Jurídica'
+      ? (this.model.nomeFantasia || this.model.razaoSocial || this.model.nomeRazao || 'Cliente')
+      : (this.model.nomeRazao || 'Cliente');
+  }
+
+  get iniciaisCliente(): string {
+    return this.nomeExibicaoCliente.trim().split(/\s+/).slice(0, 2).map(parte => parte.charAt(0)).join('').toLocaleUpperCase('pt-BR') || 'CL';
+  }
+
+  alterarSituacaoCliente(situacao: StatusCliente): void {
+    if (!this.isEditMode || this.isSaving || this.model.situacao === situacao) return;
+    this.model.situacao = situacao;
+  }
+
+  alternarCategoriasCliente(): void {
+    this.categoriaAberta = !this.categoriaAberta;
+    if (this.categoriaAberta && !this.categoriasCliente.length) this.carregarCategoriasCliente();
+  }
+
+  carregarCategoriasCliente(): void {
+    this.carregandoCategoriasCliente = true;
+    this.erroCategoriasCliente = '';
+    this.itensConfiguracao.listar('CLIENTE_CATEGORIA', '').subscribe({
+      next: itens => { this.categoriasCliente = itens; this.carregandoCategoriasCliente = false; },
+      error: erro => {
+        this.carregandoCategoriasCliente = false;
+        this.erroCategoriasCliente = erro?.status === 403 ? 'Seu perfil não pode consultar categorias.' : 'Não foi possível carregar as categorias.';
+      }
+    });
+  }
+
+  obterCorCategoriaCliente(): string | null {
+    return this.categoriasCliente.find(categoria => categoria.descricao.toLocaleLowerCase('pt-BR') === this.model.categoria.toLocaleLowerCase('pt-BR'))?.cor ?? null;
+  }
+
+  selecionarCategoriaCliente(categoria: ItemConfiguracao | null): void {
+    this.model.categoria = categoria?.descricao ?? '';
+    this.categoriaAberta = false;
+  }
+
+  abrirAnexos(): void {
+    if (!this.savedClienteId || !this.canManageDocuments) {
+      this.messageService.add({ severity: 'warn', summary: 'Anexos indisponíveis', detail: 'Salve o cliente e confira sua permissão para acessar os anexos.' });
+      return;
+    }
+    this.showAnexosDialog = true;
+    this.documentosPage = 0;
+    this.loadDocumentos(this.savedClienteId);
+  }
+
+  selecionarArquivosAnexos(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    const arquivos = Array.from(entrada.files ?? []);
+    if (!arquivos.length) return;
+    this.model.documentosExtras = arquivos.map(arquivo => ({ tipoDocumento: 'OUTROS', descricao: arquivo.name, arquivoFile: arquivo }));
+    this.salvarDocumentosExtras();
+    entrada.value = '';
   }
 
   get canSaveForm(): boolean {
@@ -236,7 +324,7 @@ export class CadastroCliente implements OnInit {
     if(!this.modalMode)return true;
     return this.model.tipoPessoa==='Física'
       ? !!this.model.nomeRazao.trim()
-      : !!this.model.razaoSocial.trim() && !!this.model.nomeFantasia.trim();
+      : !!this.model.razaoSocial.trim();
   }
 
   get canDeleteClient(): boolean {
@@ -277,7 +365,6 @@ export class CadastroCliente implements OnInit {
   }
 
   ngOnInit() {
-    if (!this.isUxPreview) { this.loadMarcas(); this.loadCombustiveis(); } // Não exigir backend para homologar o cadastro
     // Verifica se há ID na rota para edição
     const uuid = this.route.snapshot.paramMap.get('uuid');
     if (uuid) {
@@ -366,6 +453,7 @@ export class CadastroCliente implements OnInit {
   loadEnderecos(id: string | number) {
     this.clientesService.listarEnderecos(id).subscribe(res => {
       const addresses = res.content || [];
+      this.enderecosCliente = addresses;
       this.model.enderecosExtras = addresses.map((e: any) => ({
         logradouro: e.logradouro || '',
         numero: e.numero || '',
@@ -390,6 +478,88 @@ export class CadastroCliente implements OnInit {
           this.model.pais = principal.pais || 'Brasil';
       }
     });
+  }
+
+  private novoEnderecoVazio(): EnderecoClienteRequest {
+    return { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', pais: 'Brasil', descricao: '', enderecoEntrega: false, principal: false };
+  }
+
+  abrirCadastroEndereco(): void {
+    this.enderecoFormulario = this.novoEnderecoVazio();
+    this.enderecoNovoAberto = true;
+  }
+
+  cancelarCadastroEndereco(): void {
+    this.enderecoNovoAberto = false;
+    this.enderecoFormulario = this.novoEnderecoVazio();
+  }
+
+  buscarCepNovoEndereco(): void {
+    const cep = (this.enderecoFormulario.cep || '').replace(/\D/g, '');
+    if (cep.length !== 8) return;
+    this.utilService.buscarCep(cep).subscribe({
+      next: dados => {
+        if (dados.erro) {
+          this.messageService.add({ severity: 'warn', summary: 'CEP não encontrado', detail: 'Confira o CEP ou preencha o endereço manualmente.' });
+          return;
+        }
+        this.enderecoFormulario.logradouro ||= dados.logradouro || '';
+        this.enderecoFormulario.bairro ||= dados.bairro || '';
+        this.enderecoFormulario.cidade ||= dados.localidade || '';
+        this.enderecoFormulario.estado ||= dados.uf || '';
+      },
+      error: () => this.messageService.add({ severity: 'warn', summary: 'Busca indisponível', detail: 'Preencha o endereço manualmente.' })
+    });
+  }
+
+  salvarNovoEndereco(): void {
+    if (!this.savedClienteId) return;
+    const endereco = this.enderecoFormulario;
+    if (![endereco.cep, endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade, endereco.estado].every(valor => !!valor?.trim())) {
+      this.messageService.add({ severity: 'warn', summary: 'Campos obrigatórios', detail: 'Preencha os dados obrigatórios do endereço.' });
+      return;
+    }
+    this.clientesService.criarEndereco(this.savedClienteId, endereco).subscribe({
+      next: () => {
+        this.messageService.add({ severity: 'success', summary: 'Endereço cadastrado', detail: 'Endereço salvo com sucesso.' });
+        this.enderecoNovoAberto = false;
+        this.enderecoFormulario = this.novoEnderecoVazio();
+        this.loadEnderecos(this.savedClienteId!);
+      },
+      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível cadastrar', detail: 'Confira os dados do endereço e tente novamente.' })
+    });
+  }
+
+  excluirEnderecoCliente(endereco: EnderecoClienteResponse): void {
+    if (!this.savedClienteId) return;
+    this.confirmationService.confirm({
+      title: 'Excluir endereço', message: 'Deseja excluir este endereço do cliente?',
+      confirmText: 'Excluir endereço', cancelText: 'Cancelar', type: 'danger', icon: 'warning'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.clientesService.excluirEndereco(this.savedClienteId!, endereco.id).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Endereço excluído', detail: 'Endereço removido com sucesso.' });
+          this.loadEnderecos(this.savedClienteId!);
+        },
+        error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível excluir', detail: 'Tente novamente.' })
+      });
+    });
+  }
+
+  formatarEnderecoCliente(endereco: EnderecoClienteResponse): string {
+    return [endereco.logradouro, endereco.numero, endereco.cidade, endereco.estado, endereco.cep].filter(Boolean).join(' • ');
+  }
+
+  abrirMapaEndereco(endereco: EnderecoClienteResponse): void {
+    const consulta = encodeURIComponent([endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade, endereco.estado, endereco.cep].filter(Boolean).join(', '));
+    window.open(`https://www.google.com/maps/search/?api=1&query=${consulta}`, '_blank', 'noopener');
+  }
+
+  copiarEnderecoCliente(endereco: EnderecoClienteResponse): void {
+    navigator.clipboard.writeText([endereco.logradouro, endereco.numero, endereco.complemento, endereco.bairro, endereco.cidade, endereco.estado, endereco.cep, endereco.pais].filter(Boolean).join(', ')).then(() => {
+      this.messageService.add({ severity: 'success', summary: 'Endereço copiado', detail: 'Endereço copiado para a área de transferência.' });
+    }).catch(() => this.messageService.add({ severity: 'error', summary: 'Não foi possível copiar', detail: 'Verifique a permissão da área de transferência.' }));
   }
 
   loadDocumentos(id: string | number) {
@@ -459,8 +629,25 @@ export class CadastroCliente implements OnInit {
   }
 
   ufs: string[] = [];
+  readonly estadosBrasil = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 
   // Tipo de Pessoa change
+  alterarTipoPessoa(tipo: 'Física' | 'Jurídica') {
+    if (this.model.tipoPessoa === tipo) return;
+
+    if (tipo === 'Jurídica') {
+      this.model.razaoSocial = this.model.razaoSocial || this.model.nomeRazao;
+      this.model.nomeFantasia = this.model.nomeFantasia || this.model.nomeRazao;
+    } else {
+      this.model.nomeRazao = this.model.nomeRazao || this.model.razaoSocial || this.model.nomeFantasia;
+    }
+
+    // CPF e CNPJ têm formatos distintos; solicita o documento correto para o novo tipo.
+    this.model.cpfCnpj = '';
+    this.model.tipoPessoa = tipo;
+    this.onTipoPessoaChange();
+  }
+
   onTipoPessoaChange() {
     // Limpa campos de acordo com tipo
     if (this.model.tipoPessoa === 'Física') {
@@ -584,13 +771,9 @@ export class CadastroCliente implements OnInit {
     this.submitted = true; // Ativa validação visual imediatamente
 
     // Validação simples alinhada ao backend
-    const obrigatorios = this.modalMode
-      ? (this.model.tipoPessoa === 'Física'
-        ? [this.model.nomeRazao] : [this.model.razaoSocial, this.model.nomeFantasia])
-      : (this.model.tipoPessoa === 'Física'
-        ? [this.model.nomeRazao, this.model.cpfCnpj] : [this.model.razaoSocial, this.model.cpfCnpj]);
+    const obrigatorios = [this.model.tipoPessoa === 'Física' ? this.model.nomeRazao : this.model.razaoSocial];
 
-    const invalid = obrigatorios.some(v => !v);
+    const invalid = obrigatorios.some(v => !v.trim());
     if (invalid) {
       this.messageService.add({ severity: 'error', summary: 'Erro de Validação', detail: 'Preencha os campos obrigatórios indicados no formulário.' });
       return;
@@ -614,16 +797,6 @@ export class CadastroCliente implements OnInit {
       return;
     }
 
-    // Validação Obrigatória de Endereço
-    if (!this.modalMode && !this.validateEndereco()) {
-        this.messageService.add({ severity: 'error', summary: 'Erro de Validação', detail: 'Preencha todos os campos obrigatórios do endereço.' });
-        // Se a aba não for a de endereço, talvez redirecionar?
-        if (this.activeIndex !== 1) {
-             this.activeIndex = 1; // Vai para aba endereço
-        }
-        return;
-    }
-
     this.isSaving = true;
 
     // Preparar DTO (reaproveita lógica existente)
@@ -632,8 +805,8 @@ export class CadastroCliente implements OnInit {
       nomeCompleto: this.model.tipoPessoa === 'Física' ? (this.model.nomeRazao || undefined) : (this.model.razaoSocial || undefined),
       nomeFantasia: this.model.tipoPessoa === 'Jurídica' ? (this.model.nomeFantasia || undefined) : undefined,
       razaoSocial: this.model.tipoPessoa === 'Jurídica' ? (this.model.razaoSocial || undefined) : undefined,
-      cpf: this.model.tipoPessoa === 'Física' ? this.stripNonDigits(this.model.cpfCnpj) : undefined,
-      cnpj: this.model.tipoPessoa === 'Jurídica' ? this.stripNonAlphanumeric(this.model.cpfCnpj) : undefined,
+      cpf: this.model.tipoPessoa === 'Física' ? (this.stripNonDigits(this.model.cpfCnpj) || undefined) : undefined,
+      cnpj: this.model.tipoPessoa === 'Jurídica' ? (this.stripNonAlphanumeric(this.model.cpfCnpj) || undefined) : undefined,
       inscricaoEstadual: this.model.inscricaoEstadual || undefined,
       inscricaoMunicipal: this.model.inscricaoMunicipal || undefined,
       dataNascimento: this.model.tipoPessoa === 'Física' ? this.formatDate(this.model.dataNascimento) : undefined,
@@ -901,22 +1074,24 @@ export class CadastroCliente implements OnInit {
   removerContatoLista(index: number) {
     const contato = this.contatosList[index] as any;
 
-    if (this.savedClienteId && contato.id) {
-       // Auto-delete logic (Edição)
-       // Simples confirmação via confirm nativo ou direto (usuário pediu agilidade)
-       if (confirm('Tem certeza que deseja excluir este contato permanentemente?')) {
-          this.clientesService.excluirContato(this.savedClienteId, contato.id).subscribe({
+    const idClienteSalvo = this.savedClienteId;
+    if (idClienteSalvo !== null && contato.id) {
+       this.confirmationService.confirm({
+          title: 'Excluir contato',
+          message: `Deseja excluir o contato “${contato.nome || contato.contato || 'contato'}”?`,
+          confirmText: 'Excluir contato', cancelText: 'Cancelar', type: 'danger', icon: 'delete'
+       }).subscribe(confirmado => {
+        if (confirmado) {
+          this.clientesService.excluirContato(idClienteSalvo, contato.id).subscribe({
             next: () => {
               this.contatosList.splice(index, 1);
               this.contatosList = [...this.contatosList];
-              this.messageService.add({ severity: 'success', summary: 'Excluído', detail: 'Contato removido do servidor.' });
+              this.messageService.add({ severity: 'success', summary: 'Contato excluído', detail: 'Contato removido com sucesso.' });
             },
-            error: (err) => {
-              console.error(err);
-              // Interceptor trata o erro de rede
-            }
+            error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível excluir o contato', detail: 'Atualize o cadastro e tente novamente.' })
           });
-       }
+        }
+       });
     } else {
        // Local remove
        this.contatosList.splice(index, 1);
@@ -1053,8 +1228,8 @@ export class CadastroCliente implements OnInit {
 
       this.confirmationService.confirm({
           title: 'Excluir Cliente',
-          message: `Tem certeza que deseja excluir <span class="font-semibold text-slate-900">${this.model.nomeRazao || 'este cliente'}</span>? Esta ação não pode ser desfeita. Todos os contatos, endereços e veículos deste cliente também serão excluídos.`,
-          confirmText: 'Excluir Definitivamente',
+          message: `Deseja excluir o cliente “${this.model.nomeRazao || 'este cliente'}”? Endereços, contatos e anexos do cadastro serão removidos. Veículos e históricos vinculados impedem a exclusão.`,
+          confirmText: 'Excluir cliente',
           cancelText: 'Cancelar',
           type: 'danger',
           icon: 'warning'
@@ -1062,7 +1237,7 @@ export class CadastroCliente implements OnInit {
           if (confirmed) {
               this.clientesService.deleteCliente(this.savedClienteId as number).subscribe({
                   next: () => {
-                      this.messageService.add({ severity: 'success', summary: 'Excluído', detail: 'Cliente deletado com sucesso!' });
+                      this.messageService.add({ severity: 'success', summary: 'Cliente excluído', detail: 'Cadastro removido com sucesso.' });
                       if (!this.modalMode) {
                           this.voltarParaLista();
                       } else {
@@ -1070,8 +1245,9 @@ export class CadastroCliente implements OnInit {
                       }
                   },
                   error: (err: unknown) => {
-                      console.error('Erro ao excluir cliente:', err);
-                      // Interceptor trata o erro de rede
+                      const erro = err as { status?: number };
+                      this.messageService.add({ severity: 'error', summary: 'Não foi possível excluir o cliente',
+                        detail: erro?.status === 409 ? 'Existem veículos ou registros históricos vinculados a este cliente.' : 'Tente novamente.' });
                   }
               });
           }
@@ -1254,10 +1430,11 @@ export class CadastroCliente implements OnInit {
       this.messageService.add({ severity: 'warn', summary: 'Sem permissão', detail: 'Seu perfil não pode editar veículos.' });
       return;
     }
-    this.router.navigate(['/veiculo/editar', vehicle.id]);
+    this.veiculoEdicaoId = vehicle.id;
+    this.showVeiculoDialog = true;
   }
 
-  addVehicle() {
+  addVehicle(): void {
     if (this.isUxPreview) {
       this.messageService.add({ severity: 'info', summary: 'Modo demonstrativo', detail: 'O cadastro de veículos não está disponível na prévia.' });
       return;
@@ -1266,137 +1443,55 @@ export class CadastroCliente implements OnInit {
       this.messageService.add({ severity: 'info', summary: 'Salve o cliente primeiro', detail: 'Depois do cadastro, você poderá vincular um veículo.' });
       return;
     }
-    if (!this.isUxPreview && !this.permissionsService.getPermission('VEICULO_CRIAR')) {
+    if (!this.permissionsService.getPermission('VEICULO_CRIAR')) {
       this.messageService.add({ severity: 'warn', summary: 'Sem permissão', detail: 'Seu perfil não pode cadastrar veículos.' });
       return;
     }
-    this.veiculoModel = {};
-    this.modelosOptions = [];
-    this.vehicleFormError = '';
-    this.vehiclePreviewFailed = false;
+    this.veiculoEdicaoId = null;
     this.showVeiculoDialog = true;
   }
 
-  loadMarcas() {
-      this.veiculoService.listMarcas({ ativo: true, size: 1000 }).subscribe(res => {
-          this.marcasOptions = res.content || [];
-      });
+  aplicarBuscaVeiculos(): void {
+    this.buscaVeiculoAplicada = this.buscaVeiculoRascunho.trim().toLocaleLowerCase('pt-BR');
   }
 
-  loadCombustiveis() {
-    this.veiculoService.listTiposCombustivel().subscribe({
-      next: res => this.combustiveisOptions = res || [],
-      error: () => this.vehicleFormError = 'Não foi possível carregar os combustíveis.'
+  gerarRelatorioVeiculosCliente(): void {
+    const escapar = (valor: unknown): string => `"${String(valor ?? '').replaceAll('"', '""')}"`;
+    const linhas = [
+      ['Modelo do veículo', 'Placa', 'Marca', 'Ano de fabricação', 'Ano do modelo'],
+      ...this.veiculosFiltrados.map(veiculo => [veiculo.modeloNome, veiculo.placa, veiculo.marcaNome, veiculo.anoFabricacao, veiculo.anoModelo]),
+    ];
+    const conteudo = '\uFEFF' + linhas.map(linha => linha.map(escapar).join(';')).join('\r\n');
+    const endereco = URL.createObjectURL(new Blob([conteudo], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = endereco;
+    link.download = 'relatorio-veiculos-cliente.csv';
+    link.click();
+    URL.revokeObjectURL(endereco);
+  }
+
+  excluirVeiculoVinculado(veiculo: VeiculoResponse): void {
+    if (!this.podeExcluirVeiculo) return;
+    this.confirmationService.confirm({
+      title: 'Excluir veículo',
+      message: `Deseja excluir o veículo “${veiculo.modeloNome || veiculo.placa}”?`,
+      confirmText: 'Excluir veículo', cancelText: 'Cancelar', type: 'danger', icon: 'delete'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.veiculoService.delete(veiculo.id).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Veículo excluído', detail: 'Veículo removido do cadastro.' });
+          this.loadVeiculos(Number(this.savedClienteId));
+        },
+        error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível excluir', detail: 'Verifique se o veículo possui vínculos e tente novamente.' })
+      });
     });
   }
 
-  onMarcaChange() {
-      this.vehicleFormError = '';
-      const marcaId = this.veiculoModel.marcaId;
-      this.veiculoModel.modeloId = undefined;
-      this.veiculoModel.anoModeloId = undefined;
-      this.modelosOptions = [];
-      this.anosModeloOptions = [];
-      this.vehiclePreviewFailed = false;
-      if (marcaId) {
-          this.veiculoService.listModelos(marcaId).subscribe({
-            next: res => {
-              if (this.veiculoModel.marcaId === marcaId) this.modelosOptions = res || [];
-            },
-            error: () => this.vehicleFormError = 'Não foi possível carregar os modelos. Tente selecionar a marca novamente.'
-          });
-      }
-  }
-
-  onModeloChange() {
-    this.vehicleFormError = '';
-    this.vehiclePreviewFailed = false;
-    const modeloId = this.veiculoModel.modeloId;
-    this.veiculoModel.anoModeloId = undefined;
-    this.anosModeloOptions = [];
-    if (modeloId) this.veiculoService.listAnosModelo(modeloId).subscribe({
-      next: res => { if (this.veiculoModel.modeloId === modeloId) this.anosModeloOptions = res || []; },
-      error: () => this.vehicleFormError = 'Não foi possível carregar os anos do modelo.'
-    });
-  }
-
-  // ========== HELPERS ==========
-
-  private formatDate(date: any): string | undefined {
-      if (!date) return undefined;
-      if (date instanceof Date) {
-          const year = date.getFullYear();
-          const month = String(date.getMonth() + 1).padStart(2, '0');
-          const day = String(date.getDate()).padStart(2, '0');
-          return `${year}-${month}-${day}`;
-      }
-      if (typeof date === 'string' && date.trim()) {
-           return date.split('T')[0];
-      }
-      return undefined;
-  }
-
-
-  salvarVeiculo() {
-      if (this.isSavingVehicle) return;
-      this.vehicleFormError = '';
-      if (this.isUxPreview) {
-          this.vehicleFormError = 'O cadastro de veículos não está disponível no modo demonstrativo.';
-          return;
-      }
-      if (!this.permissionsService.getPermission('VEICULO_CRIAR')) {
-          this.vehicleFormError = 'Seu perfil não tem permissão para cadastrar veículos.';
-          return;
-      }
-      const clienteId = Number(this.savedClienteId);
-      if (!Number.isSafeInteger(clienteId) || clienteId <= 0) {
-          this.vehicleFormError = 'Salve um cliente válido antes de adicionar veículos.';
-          return;
-      }
-      const placa = (this.veiculoModel.placa || '').trim().toUpperCase();
-      if (!placa || !this.veiculoModel.marcaId || !this.veiculoModel.modeloId) {
-           this.vehicleFormError = 'Preencha placa, marca e modelo.';
-           return;
-      }
-
-      if (!this.modelosOptions.some(modelo => modelo.id === this.veiculoModel.modeloId && modelo.marcaId === this.veiculoModel.marcaId)) {
-          this.vehicleFormError = 'Selecione um modelo da marca escolhida.';
-          return;
-      }
-
-      const dto: VeiculoRequest = {
-          clienteId,
-          placa,
-          marcaId: this.veiculoModel.marcaId,
-          modeloId: this.veiculoModel.modeloId,
-          anoModeloId: this.veiculoModel.anoModeloId,
-          combustivelId: this.veiculoModel.combustivelId,
-          renavam: this.veiculoModel.renavam,
-          chassi: this.veiculoModel.chassi,
-          numeroMotor: this.veiculoModel.numeroMotor,
-          corExterna: this.veiculoModel.corExterna,
-          direcao: this.veiculoModel.direcao,
-          cambio: this.veiculoModel.cambio,
-          arCondicionado: this.veiculoModel.arCondicionado,
-          portas: this.veiculoModel.portas,
-          observacoes: this.veiculoModel.observacoes,
-          status: StatusVeiculo.ATIVO // Default
-          // Adicionar outros campos conforme necessário do form
-      };
-
-      this.isSavingVehicle = true;
-      this.veiculoService.create(dto).subscribe({
-          next: () => {
-              this.isSavingVehicle = false;
-              this.showVeiculoDialog = false;
-              this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Veículo adicionado!' });
-              this.veiculoModel = {}; // Reset
-              this.loadVeiculos(this.savedClienteId!);
-          },
-          error: (err) => {
-              this.isSavingVehicle = false;
-              this.vehicleFormError = err.status === 409 ? 'Já existe um veículo com esta placa.' : 'Não foi possível salvar o veículo. Confira os dados e tente novamente.';
-          }
-      });
+  aoSalvarVeiculo(): void {
+    this.showVeiculoDialog = false;
+    this.veiculoEdicaoId = null;
+    const clienteId = Number(this.savedClienteId);
+    if (Number.isSafeInteger(clienteId) && clienteId > 0) this.loadVeiculos(clienteId);
   }
 }

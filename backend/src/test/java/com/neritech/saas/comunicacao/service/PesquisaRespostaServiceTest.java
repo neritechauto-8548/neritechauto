@@ -22,7 +22,8 @@ class PesquisaRespostaServiceTest {
     private final ItQuestionarioRepository perguntas = mock(ItQuestionarioRepository.class);
     private final ClienteRepository clientes = mock(ClienteRepository.class);
     private final PesquisaRespostaRepository repo = mock(PesquisaRespostaRepository.class);
-    private final PesquisaRespostaService service = new PesquisaRespostaService(questionarios, perguntas, clientes, repo);
+    private final PesquisaRespostaService service = new PesquisaRespostaService(questionarios, perguntas, clientes, repo,
+            mock(ItQuestionarioOpcaoRepository.class));
     @AfterEach void clearTenant() { TenantContext.clear(); }
     private Questionario q(Long empresaId) {
         Questionario q = new Questionario();

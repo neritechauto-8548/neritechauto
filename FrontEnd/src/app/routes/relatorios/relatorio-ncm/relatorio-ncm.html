@@ -1,0 +1,21 @@
+<main class="ncm-page">
+  <header><div><h1>NCM</h1><p>Consulte o catálogo fiscal de Nomenclatura Comum do Mercosul.</p></div></header>
+  <section class="ncm-card">
+    <h2>Filtros</h2>
+    <div class="filters">
+      <label>Descrição<input type="search" [(ngModel)]="descricao" placeholder="Digite parte da descrição"></label>
+      <label>Código NCM<input type="search" [(ngModel)]="codigo" placeholder="Digite o código"></label>
+    </div>
+    <p class="hint">Deixe os campos vazios para listar todo o catálogo.</p>
+  </section>
+  @if (erro) { <p class="error" role="alert">{{ erro }}</p> }
+  @if (consultado) {
+    <section class="ncm-card results">
+      <header><div><h2>Resultado do relatório</h2><p>{{ linhas.length }} classificação(ões)</p></div></header>
+      <div class="table-wrap"><table><thead><tr><th>Código NCM</th><th>Descrição</th><th>Alíquota IPI nacional</th><th>Situação</th></tr></thead>
+        <tbody>@for (linha of linhas; track linha.codigo) { <tr><td>{{ linha.codigo }}</td><td>{{ linha.descricao }}</td><td>{{ linha.aliquotaIpi == null ? '—' : (linha.aliquotaIpi | number:'1.2-2') + '%' }}</td><td>{{ linha.ativo ? 'Ativo' : 'Inativo' }}</td></tr> }
+          @if (!linhas.length) { <tr><td colspan="4" class="empty">Nenhum NCM encontrado para os filtros.</td></tr> }
+        </tbody></table></div>
+    </section>
+  }
+</main>

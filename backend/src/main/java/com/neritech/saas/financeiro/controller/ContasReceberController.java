@@ -3,6 +3,8 @@ package com.neritech.saas.financeiro.controller;
 import com.neritech.saas.financeiro.dto.ContasReceberRequest;
 import com.neritech.saas.financeiro.dto.ContasReceberResponse;
 import com.neritech.saas.financeiro.service.ContasReceberService;
+import com.neritech.saas.financeiro.service.AnexoContaReceberService;
+import com.neritech.saas.financeiro.service.ComprovanteContaReceberService;
 import com.neritech.saas.gestaoUsuarios.service.UsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,6 +16,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
+import org.springframework.core.io.Resource;
 import com.neritech.saas.financeiro.dto.DashboardFinanceiroDTO;
 import com.neritech.saas.financeiro.dto.RecebimentoTituloDTO;
 import com.neritech.saas.financeiro.dto.AnexoTituloDTO;
@@ -26,6 +31,8 @@ public class ContasReceberController {
 
     private final ContasReceberService service;
     private final UsuarioService usuarioService;
+    private final AnexoContaReceberService anexoService;
+    private final ComprovanteContaReceberService comprovanteService;
 
     @GetMapping
     @Operation(summary = "Listar contas a receber")
@@ -60,6 +67,15 @@ public class ContasReceberController {
             @Valid @RequestBody ContasReceberRequest request) {
         Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(empresa, request));
+    }
+
+    @PostMapping("/parcelas")
+    @Operation(summary = "Criar parcelas de uma conta a receber")
+    public ResponseEntity<java.util.List<ContasReceberResponse>> createParcelas(
+            @RequestParam(required = false) Long empresaId,
+            @RequestBody java.util.List<@Valid ContasReceberRequest> requests) {
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createParcelas(empresa, requests));
     }
 
     @PutMapping("/{id}")
@@ -97,8 +113,36 @@ public class ContasReceberController {
             @RequestParam(required = false) Long empresaId,
             @RequestBody ContasReceberRequest request) {
         Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
-        // Fallback: usar o update convencional para MVP
-        return ResponseEntity.ok(service.update(id, empresa, request));
+        return ResponseEntity.ok(service.registrarRecebimento(id, empresa, request));
+    }
+
+    @PostMapping("/agrupar")
+    public ResponseEntity<java.util.List<ContasReceberResponse>> agrupar(
+            @RequestParam(required = false) Long empresaId, @RequestBody java.util.List<Long> ids) {
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        return ResponseEntity.ok(service.agrupar(empresa, ids));
+    }
+
+    @GetMapping("/{id}/grupo")
+    public ResponseEntity<java.util.List<ContasReceberResponse>> listarGrupo(
+            @PathVariable Long id, @RequestParam(required = false) Long empresaId) {
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        return ResponseEntity.ok(service.listarGrupo(empresa, id));
+    }
+
+    @GetMapping("/{id}/observacoes")
+    public ResponseEntity<java.util.List<com.neritech.saas.financeiro.dto.ObservacaoContaReceberResponse>> listarObservacoes(
+            @PathVariable Long id, @RequestParam(required = false) Long empresaId) {
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        return ResponseEntity.ok(service.listarObservacoes(empresa, id));
+    }
+
+    @PostMapping("/{id}/observacoes")
+    public ResponseEntity<com.neritech.saas.financeiro.dto.ObservacaoContaReceberResponse> adicionarObservacao(
+            @PathVariable Long id, @RequestParam(required = false) Long empresaId,
+            @jakarta.validation.Valid @RequestBody com.neritech.saas.financeiro.dto.ObservacaoContaReceberRequest request) {
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.adicionarObservacao(empresa, id, request.texto()));
     }
 
     @PostMapping("/{id}/desfazer-quitacao")
@@ -108,6 +152,14 @@ public class ContasReceberController {
             @RequestParam(required = false) Long empresaId) {
         Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
         return ResponseEntity.ok(service.desfazerQuitacao(id, empresa));
+    }
+
+    @GetMapping(value = "/{id}/comprovante", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> comprovante(@PathVariable Long id, @RequestParam(required = false) Long empresaId) {
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        byte[] pdf = comprovanteService.gerar(empresa, id);
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"comprovante-conta-receber-" + id + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
     }
 
     @PostMapping("/{id}/renegociar")
@@ -125,20 +177,19 @@ public class ContasReceberController {
             @PathVariable Long id,
             @RequestParam(required = false) Long empresaId,
             @RequestParam("file") MultipartFile file) {
-        AnexoTituloDTO dto = new AnexoTituloDTO();
-        dto.setId(1L);
-        dto.setNomeArquivo(file.getOriginalFilename());
-        dto.setTipoArquivo(file.getContentType());
-        dto.setTamanhoBytes(file.getSize());
-        return ResponseEntity.ok(dto);
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        return ResponseEntity.status(HttpStatus.CREATED).body(anexoService.armazenar(empresa, id, file));
     }
 
     @GetMapping("/{id}/anexos/{anexoId}/download")
     @Operation(summary = "Download de anexo")
-    public ResponseEntity<byte[]> downloadAnexo(
+    public ResponseEntity<Resource> downloadAnexo(
             @PathVariable Long id,
             @PathVariable Long anexoId,
             @RequestParam(required = false) Long empresaId) {
-        return ResponseEntity.ok(new byte[0]);
+        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Resource arquivo = anexoService.obter(empresa, id, anexoId);
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + arquivo.getFilename() + "\"")
+                .body(arquivo);
     }
 }

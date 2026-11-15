@@ -1,16 +1,21 @@
 package com.neritech.saas.ordemservico.service;
 
+import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.ordemservico.domain.Orcamento;
+import com.neritech.saas.ordemservico.domain.enums.StatusOrcamento;
+import com.neritech.saas.ordemservico.domain.enums.TipoOS;
 import com.neritech.saas.ordemservico.dto.OrcamentoRequest;
 import com.neritech.saas.ordemservico.dto.OrcamentoResponse;
 import com.neritech.saas.ordemservico.mapper.OrcamentoMapper;
 import com.neritech.saas.ordemservico.repository.OrcamentoRepository;
 import com.neritech.saas.ordemservico.repository.OrdemServicoRepository;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -28,43 +33,72 @@ public class OrcamentoService {
     }
 
     public OrcamentoResponse create(OrcamentoRequest request) {
-        if (request.numeroOrcamento() != null && repository.existsByNumeroOrcamento(request.numeroOrcamento())) {
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "NÃºmero de orÃ§amento jÃ¡ existe");
+        Long empresaId = TenantAccess.requireCurrent();
+        var ordem = ordemServicoRepository.findByIdAndEmpresaId(request.ordemServicoId(), empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Ordem de servico nao encontrada"));
+        validarTipoOrcamento(ordem.getTipoOS());
+        if (request.numeroOrcamento() != null
+                && repository.existsByNumeroOrcamentoAndOrdemServicoEmpresaId(request.numeroOrcamento(), empresaId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Numero de orcamento ja existe nesta empresa");
         }
 
         Orcamento entity = mapper.toEntity(request);
-        entity.setOrdemServico(ordemServicoRepository.findById(request.ordemServicoId())
-                .orElseThrow(() -> new EntityNotFoundException("Ordem de ServiÃ§o nÃ£o encontrada")));
+        entity.setOrdemServico(ordem);
+        if (entity.getStatus() == null) {
+            entity.setStatus(StatusOrcamento.RASCUNHO);
+        }
         Orcamento saved = repository.save(entity);
+        if (saved.getNumeroOrcamento() == null || saved.getNumeroOrcamento().isBlank()) {
+            // A chave gerada pelo banco fornece um número único sem sequência concorrente em memória.
+            saved.setNumeroOrcamento("ORC-" + String.format("%06d", saved.getId()));
+            saved = repository.save(saved);
+        }
         return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
     public OrcamentoResponse findById(Long id) {
-        Orcamento entity = repository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("OrÃ§amento nÃ£o encontrado"));
-        return mapper.toResponse(entity);
+        return mapper.toResponse(findOwned(id));
     }
 
     @Transactional(readOnly = true)
     public List<OrcamentoResponse> findByOrdemServicoId(Long ordemServicoId) {
-        return repository.findByOrdemServicoId(ordemServicoId).stream()
-                .map(mapper::toResponse)
-                .collect(Collectors.toList());
+        Long empresaId = TenantAccess.requireCurrent();
+        ordemServicoRepository.findByIdAndEmpresaId(ordemServicoId, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Ordem de servico nao encontrada"));
+        return repository.findByOrdemServicoIdAndOrdemServicoEmpresaId(ordemServicoId, empresaId)
+                .stream().map(mapper::toResponse).toList();
     }
 
     public OrcamentoResponse update(Long id, OrcamentoRequest request) {
-        Orcamento entity = repository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("OrÃ§amento nÃ£o encontrado"));
+        Long empresaId = TenantAccess.requireCurrent();
+        Orcamento entity = findOwned(id);
+        var ordem = ordemServicoRepository.findByIdAndEmpresaId(request.ordemServicoId(), empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Ordem de servico nao encontrada"));
+        validarTipoOrcamento(ordem.getTipoOS());
         mapper.updateEntityFromRequest(request, entity);
-        Orcamento updated = repository.save(entity);
-        return mapper.toResponse(updated);
+        entity.setOrdemServico(ordem);
+        return mapper.toResponse(repository.save(entity));
     }
 
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new EntityNotFoundException("OrÃ§amento nÃ£o encontrado");
+        Orcamento entity = findOwned(id);
+        if (entity.getStatus() != StatusOrcamento.RASCUNHO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Somente orcamentos em rascunho podem ser excluidos; preserve os enviados e aprovados.");
         }
-        repository.deleteById(id);
+        repository.delete(entity);
+    }
+
+    private Orcamento findOwned(Long id) {
+        return repository.findByIdAndOrdemServicoEmpresaId(id, TenantAccess.requireCurrent())
+                .orElseThrow(() -> new EntityNotFoundException("Orcamento nao encontrado"));
+    }
+
+    private void validarTipoOrcamento(TipoOS tipoOS) {
+        if (tipoOS != TipoOS.ORCAMENTO) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "A ordem vinculada nao e do tipo orcamento");
+        }
     }
 }

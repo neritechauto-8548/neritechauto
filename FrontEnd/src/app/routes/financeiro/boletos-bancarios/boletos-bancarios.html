@@ -1,0 +1,84 @@
+<main class="boletos-page" [class.is-fullscreen]="fullscreen">
+  <nav class="breadcrumbs" aria-label="Navegação estrutural"><span>Sistema Ultracar</span><span>›</span><span>Financeiro</span><span>›</span><span class="muted">Boletos bancários</span></nav>
+  <header class="page-heading"><h1>Boletos bancários <button class="help" type="button" aria-label="Ajuda sobre boletos">ⓘ</button></h1></header>
+
+  <section class="filters" aria-label="Pesquisa de boletos">
+    <label class="search-field"><span aria-hidden="true">⌕</span><input [(ngModel)]="termo" (keyup.enter)="buscar()" placeholder="Pesquisar boletos bancários" aria-label="Pesquisar boletos bancários" /></label>
+    <div class="company-select" [title]="companyDocument"><span class="company-avatar">Co</span><span class="company-name">{{ companyName || 'Empresa ativa' }}<small>{{ companyDocument }}</small></span><span>⌄</span></div>
+    <input class="os-filter" [(ngModel)]="numeroOs" (keyup.enter)="buscar()" placeholder="Número da O.S" aria-label="Número da ordem de serviço" />
+  </section>
+
+  <section class="table-card">
+    <div class="table-toolbar">
+      <div class="toolbar-left">
+        <button type="button" class="icon-button" (click)="alternarFullscreen()" [attr.aria-label]="fullscreen ? 'Sair da tela cheia' : 'Tela cheia'">⛶</button>
+        <div class="action-menu-wrap">
+          <button type="button" class="actions-button" (click)="menuAberto = !menuAberto" [attr.aria-expanded]="menuAberto"><span>⋮</span> Ações</button>
+          @if (menuAberto) {
+            <div class="actions-menu" role="menu">
+              <span class="menu-caption">Ações</span>
+              <button type="button" role="menuitem" (click)="abrirGeracao()">⇧ &nbsp; Gerar arquivo remessa</button>
+              <button type="button" role="menuitem" (click)="abrirLeituraRetorno()">⇩ &nbsp; Leitura do arquivo de retorno</button>
+              <button type="button" role="menuitem" (click)="abrirConsultaRetorno()">⌕ &nbsp; Consulta arquivo de retorno</button>
+              <div class="menu-divider"></div><span class="menu-caption">Ações de baixa</span>
+              <button type="button" role="menuitem" (click)="solicitarBaixa()">➤ &nbsp; Solicitar baixa</button>
+              <button type="button" role="menuitem" (click)="consultarBaixa()">⌕ &nbsp; Consultar baixa</button>
+            </div>
+          }
+        </div>
+      </div>
+      <div class="column-menu-wrap">
+        <button type="button" class="columns-button" (click)="colunasAberto = !colunasAberto">▥ &nbsp; Colunas</button>
+        @if (colunasAberto) { <div class="columns-menu">@for (col of colunas; track col.key) { <label><input type="checkbox" [(ngModel)]="col.visible" /> {{ col.label }}</label> }</div> }
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          @if (mostrarColuna('empresa')) { <th>Empresa</th> } @if (mostrarColuna('banco')) { <th>Banco</th> }
+          @if (mostrarColuna('devedor')) { <th>Devedor</th> } @if (mostrarColuna('situacao')) { <th>Situação</th> }
+          @if (mostrarColuna('parcela')) { <th>Cód. parcela</th> } @if (mostrarColuna('numero')) { <th>N. número</th> }
+          @if (mostrarColuna('documento')) { <th>Nº. documento</th> } @if (mostrarColuna('emissao')) { <th>Data emissão</th> }
+          @if (mostrarColuna('vencimento')) { <th>Data venc.</th> } @if (mostrarColuna('valor')) { <th>Valor</th> }
+          @if (mostrarColuna('remessa')) { <th>Remessa gerada?</th> }
+        </tr></thead>
+        <tbody>
+          @if (loading) { <tr><td class="empty" [attr.colspan]="quantidadeColunasVisiveis">Carregando boletos…</td></tr> }
+          @else if (!rows.length) { <tr><td class="empty" [attr.colspan]="quantidadeColunasVisiveis"><span>▣</span> Não há dados</td></tr> }
+          @else { @for (b of rows; track b.id) {
+            <tr (click)="alternarSelecao(b.id)" [class.selected]="selectedId === b.id" [attr.aria-selected]="selectedId === b.id" tabindex="0" (keyup.enter)="alternarSelecao(b.id)">
+              @if (mostrarColuna('empresa')) { <td>{{ b.empresaNome || companyName }}</td> } @if (mostrarColuna('banco')) { <td>{{ b.banco }}</td> }
+              @if (mostrarColuna('devedor')) { <td>{{ b.devedor }}</td> } @if (mostrarColuna('situacao')) { <td><span class="status" [attr.data-status]="b.situacao">{{ b.situacao }}</span></td> }
+              @if (mostrarColuna('parcela')) { <td>{{ b.codigoParcela || '—' }}</td> } @if (mostrarColuna('numero')) { <td>{{ b.nossoNumero }}</td> }
+              @if (mostrarColuna('documento')) { <td>{{ b.numeroDocumento || '—' }}</td> } @if (mostrarColuna('emissao')) { <td>{{ formatarData(b.dataEmissao) }}</td> }
+              @if (mostrarColuna('vencimento')) { <td>{{ formatarData(b.dataVencimento) }}</td> } @if (mostrarColuna('valor')) { <td class="currency">{{ formatarValor(b.valor) }}</td> }
+              @if (mostrarColuna('remessa')) { <td>{{ b.remessaGerada ? 'Sim' : 'Não' }}</td> }
+            </tr>
+          } }
+        </tbody>
+      </table>
+    </div>
+    @if (total > pageSize) { <footer class="pagination"><span>{{ total }} boleto(s)</span><div><button type="button" [disabled]="page === 0" (click)="page = page - 1; carregar()">Anterior</button><span>{{ page + 1 }}</span><button type="button" [disabled]="(page + 1) * pageSize >= total" (click)="page = page + 1; carregar()">Próxima</button></div></footer> }
+  </section>
+</main>
+
+<p-dialog [(visible)]="geracaoAberta" [modal]="true" [appendTo]="'body'" [style]="{width:'min(900px, 96vw)'}" header="Gerar arquivo remessa" [draggable]="false" [resizable]="false">
+  <div class="dialog-content">
+    <label class="dialog-field">Conta bancária<select [(ngModel)]="contaBancariaId"><option [ngValue]="null">Selecione</option>@for (c of contasBancarias; track c.id) { <option [ngValue]="c.id">{{ c.bancoNome }} · {{ c.agencia }}/{{ c.conta }}</option> }</select></label>
+    <p class="hint">Selecione os títulos em aberto que receberão boleto. O CSV gerado é um arquivo interno de conferência, sem transmissão ou confirmação bancária.</p>
+    <div class="eligible-table"><table><thead><tr><th></th><th>Devedor</th><th>Descrição</th><th>Cód. parcela</th><th>Documento</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>
+      @for (t of titulos; track t.id) { <tr><td><input type="checkbox" [checked]="titulosSelecionados.has(t.id)" (change)="marcarTitulo(t.id, $any($event.target).checked)" /></td><td>{{ t.devedor }}</td><td>{{ t.descricao }}</td><td>{{ t.codigoParcela }}</td><td>{{ t.numeroDocumento || '—' }}</td><td>{{ formatarData(t.dataVencimento) }}</td><td>{{ formatarValor(t.valor) }}</td></tr> }
+      @if (!titulos.length) { <tr><td colspan="7" class="empty">Não há títulos em aberto sem boleto.</td></tr> }
+    </tbody></table></div>
+  </div>
+  <ng-template pTemplate="footer"><button type="button" class="dialog-secondary" (click)="geracaoAberta = false">Cancelar</button><button type="button" class="dialog-primary" (click)="gerarRemessa()" [disabled]="!titulos.length">Gerar e baixar CSV</button></ng-template>
+</p-dialog>
+
+<p-dialog [(visible)]="retornoAberto" [modal]="true" [appendTo]="'body'" [style]="{width:'min(560px, 94vw)'}" header="Leitura do arquivo de retorno" [draggable]="false" [resizable]="false">
+  <div class="dialog-content"><p>Importe um CSV de retorno com as colunas <code>NossoNumero;Situacao</code>. A leitura atualiza os estados locais dos boletos e não liquida títulos automaticamente.</p><input type="file" accept=".csv,text/csv" (change)="selecionarArquivo($event)" /><small>Arquivo CSV até 10 MB.</small></div>
+  <ng-template pTemplate="footer"><button type="button" class="dialog-secondary" (click)="retornoAberto = false">Cancelar</button><button type="button" class="dialog-primary" (click)="lerRetorno()">Ler arquivo</button></ng-template>
+</p-dialog>
+
+<p-dialog [(visible)]="arquivosRetornoAberto" [modal]="true" [appendTo]="'body'" [style]="{width:'min(760px, 96vw)'}" header="Consulta arquivo de retorno" [draggable]="false" [resizable]="false">
+  <div class="dialog-content"><div class="eligible-table"><table><thead><tr><th>Arquivo</th><th>Data</th><th>Registros</th><th>Resultado</th></tr></thead><tbody>@for (a of arquivosRetorno; track a.id) { <tr><td>{{ a.nomeArquivo }}</td><td>{{ a.dataCadastro | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ a.quantidadeRegistros }}</td><td>{{ a.resumo }}</td></tr> } @if (!arquivosRetorno.length) { <tr><td colspan="4" class="empty">Nenhum retorno processado.</td></tr> }</tbody></table></div></div>
+</p-dialog>

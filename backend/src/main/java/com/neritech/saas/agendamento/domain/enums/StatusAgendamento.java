@@ -11,5 +11,6 @@ public enum StatusAgendamento {
     CONCLUIDO, // Atendimento concluÃ­do
     CANCELADO, // Cancelado
     NAO_COMPARECEU, // Cliente nÃ£o compareceu
-    REAGENDADO // Foi reagendado
+    REAGENDADO, // Foi reagendado
+    RECUSADO // Solicitação recusada pela oficina
 }

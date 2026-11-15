@@ -1,0 +1,49 @@
+<main class="kits-pagina">
+  <nav class="kits-caminho" aria-label="Caminho"><span>Sistema Ultracar</span><i class="pi pi-angle-right"></i><a routerLink="/produtos-servicos/estoque">Peças &amp; Estoque</a><i class="pi pi-angle-right"></i><span class="atual">Kits</span></nav>
+  <header class="kits-titulo"><h1>Kits <i class="pi pi-question-circle" title="Kits de peças e serviços"></i></h1>@if(podeCriar){<button type="button" class="botao-novo" (click)="novo()"><i class="pi pi-plus"></i> Novo kit</button>}</header>
+  <label class="kits-busca"><i class="pi pi-search"></i><input type="search" [(ngModel)]="busca" (ngModelChange)="aoBuscar()" placeholder="Pesquisar kits" aria-label="Pesquisar kits"></label>
+  <section class="kits-cartao" aria-label="Listagem de kits">
+    <header><span>Listagem de kits</span><div class="acoes"><button type="button" (click)="relatorio()"><i class="pi pi-file"></i> Relatórios</button><div class="colunas-wrap"><button type="button" (click)="colunasAberto=!colunasAberto"><i class="pi pi-table"></i> Colunas</button>@if(colunasAberto){<div class="colunas-menu"><label><input type="checkbox" [(ngModel)]="mostrarDescricao"> Descrição</label></div>}</div></div></header>
+    <div class="kits-tabela-rolagem"><table><thead><tr>@if(mostrarDescricao){<th>Descrição</th>}@if(podeEditar||podeExcluir){<th class="coluna-acoes" aria-label="Ações"></th>}</tr></thead><tbody>
+      @if(carregando){<tr><td [attr.colspan]="quantidadeColunas" class="estado">Carregando kits…</td></tr>}
+      @else if(erro){<tr><td [attr.colspan]="quantidadeColunas" class="estado erro">{{erro}} <button type="button" (click)="carregar()">Tentar novamente</button></td></tr>}
+      @else if(!kits.length){<tr><td [attr.colspan]="quantidadeColunas" class="estado vazio"><i class="pi pi-inbox"></i> Não há dados</td></tr>}
+      @else{@for(kit of kits;track kit.id){<tr>
+        @if(mostrarDescricao){<td>@if(podeEditar){<button type="button" class="kit-editar" (click)="editar(kit)" [disabled]="carregandoKitId===kit.id" [attr.aria-label]="'Editar kit '+kit.descricao">{{kit.descricao}}</button>}@else { {{kit.descricao}} }</td>}
+        @if(podeEditar||podeExcluir){<td class="celula-acoes">@if(podeExcluir){<button type="button" class="kit-excluir" (click)="excluir(kit)" [disabled]="excluindoKitId===kit.id" [attr.aria-label]="'Excluir kit '+kit.descricao" title="Excluir kit"><i class="pi pi-trash"></i></button>}</td>}
+      </tr>}}
+    </tbody></table></div>
+  </section>
+</main>
+
+<ng-template #painelCriacao>
+  <section class="kit-drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-criacao-kit" cdkTrapFocus cdkTrapFocusAutoCapture>
+    <header class="drawer-cabecalho"><h2 id="titulo-criacao-kit">{{kitEditandoId===null?'Criação do kit':'Edição do kit'}}</h2><button type="button" aria-label="Fechar" (click)="fecharCriacao()"><i class="pi pi-times"></i></button></header>
+    <div class="drawer-corpo">
+      <div class="campos-topo"><label class="campo"><span>Descrição</span><div class="campo-icone"><i class="pi pi-font"></i><input [(ngModel)]="descricao" maxlength="255" placeholder="Informe a descrição do kit"></div></label><label class="campo"><span>Acréscimo/Decréscimo</span><div class="campo-icone"><i class="pi pi-percentage"></i><input type="number" min="-100" max="100" step="0.01" [(ngModel)]="acrescimo" aria-label="Acréscimo ou decréscimo percentual"></div></label></div>
+      <section class="itens-caixa"><header><span>Itens</span><div class="adicionar-wrap"><button type="button" class="botao-adicionar" [attr.aria-expanded]="menuAdicionar" (click)="menuAdicionar=!menuAdicionar"><i class="pi pi-plus"></i> Adicionar item</button>@if(menuAdicionar){<div class="menu-adicionar"><button type="button" (click)="abrirSelecao('PECA')"><i class="pi pi-box"></i> Adicionar peças</button><button type="button" (click)="abrirSelecao('SERVICO')"><i class="pi pi-wrench"></i> Adicionar serviços</button></div>}</div></header>
+        <div class="itens-scroll"><table><thead><tr><th>Descrição</th><th>Cód. interno</th><th>Tipo</th><th>Fabricante</th><th>Qtde./Tempo</th><th>Acréscimo</th><th aria-label="Ações"></th></tr></thead><tbody>
+          @for(item of itens;track item.tipoItem+':'+item.itemId;let i=$index){<tr><td><span class="descricao-item"><button type="button" class="detalhe-item" [attr.aria-label]="(item.expandido?'Ocultar':'Exibir')+' detalhes de '+item.nome" (click)="alternarDetalhe(item)"><i [class]="item.expandido?'pi pi-minus':'pi pi-plus'"></i></button><span>{{item.nome}}</span></span></td><td>{{item.codigoInterno||'—'}}</td><td><span class="tipo-item" [class.servico]="item.tipoItem==='SERVICO'">{{item.tipoItem==='PECA'?'Peça':'Serviço'}}</span></td><td>{{item.fabricante||'—'}}</td><td><input class="numero-tabela" type="number" min="0.001" step="0.01" [(ngModel)]="item.quantidade" [attr.aria-label]="item.tipoItem==='PECA'?'Quantidade':'Tempo do serviço'"></td><td><div class="numero-percentual"><i class="pi pi-percentage"></i><input type="number" min="-100" max="100" step="0.01" [(ngModel)]="item.acrescimoPercentual" aria-label="Acréscimo do item"></div></td><td><button type="button" class="excluir-item" [attr.aria-label]="'Remover '+item.nome" (click)="removerItem(i)"><i class="pi pi-trash"></i></button></td></tr>@if(item.expandido){<tr class="detalhe-linha"><td colspan="7">{{item.nome}} · {{item.tipoItem==='PECA'?'Peça':'Serviço'}} · Código interno: {{item.codigoInterno||'Não definido'}} · Fabricante: {{item.fabricante||'Não definido'}}</td></tr>}}
+          @if(!itens.length){<tr><td colspan="7" class="sem-itens">Adicione peças ou serviços ao kit</td></tr>}
+        </tbody></table></div>
+      </section>
+      @if(erro){<p class="kit-erro" role="alert">{{erro}}</p>}
+    </div>
+    <footer class="drawer-rodape"><button type="button" class="botao-cancelar" (click)="fecharCriacao()">Cancelar</button><button type="button" class="botao-salvar" [disabled]="salvando" (click)="salvar()">{{salvando?'Salvando…':kitEditandoId===null?'Salvar':'Salvar alterações'}}</button></footer>
+  </section>
+</ng-template>
+
+<ng-template #painelSelecao>
+  <section class="kit-drawer drawer-selecao" role="dialog" aria-modal="true" aria-labelledby="titulo-selecao-kit" cdkTrapFocus cdkTrapFocusAutoCapture>
+    <header class="drawer-cabecalho drawer-cabecalho-duplo"><div><h2 id="titulo-selecao-kit"><i class="pi pi-box"></i> Seleção de {{tipoSelecao==='PECA'?'peças':'serviços'}}</h2><p>Selecione {{tipoSelecao==='PECA'?'as peças':'os serviços'}} que serão incluídas no kit</p></div><button type="button" aria-label="Fechar" (click)="fecharSelecao()"><i class="pi pi-times"></i></button></header>
+    <div class="drawer-corpo selecao-corpo">
+      <div class="busca-catalogo"><label class="kits-busca"><i class="pi pi-search"></i><input type="search" [(ngModel)]="buscaCatalogo" (keyup.enter)="pesquisarCatalogo()" placeholder="Pesquisar {{tipoSelecao==='PECA'?'peças':'serviços'}}"></label><button type="button" class="botao-filtro" (click)="filtrosAbertos=!filtrosAbertos"><i class="pi pi-filter"></i> Filtrar</button></div>
+      @if(filtrosAbertos){<label class="filtro-codigo">Código interno, barras ou fabricante<input [(ngModel)]="codigoFiltro" placeholder="Informe um código"></label>}
+      <div class="selecao-tabela"><table><thead><tr><th><input type="checkbox" [checked]="todosSelecionados()" [indeterminate]="selecionados.size>0&&!todosSelecionados()" (change)="alternarTodos()" aria-label="Selecionar todos"></th><th>Descrição</th><th>{{tipoSelecao==='PECA'?'Cód. barras':'Código'}}</th><th>Cód. interno</th><th>Cód. fabric.</th></tr></thead><tbody>
+        @for(item of catalogoVisivel;track item.tipoItem+':'+item.id){<tr [class.selecionada]="selecionados.has(chave(item))" (click)="alternarItem(item)"><td><input type="checkbox" [checked]="selecionados.has(chave(item))" (click)="$event.stopPropagation()" (change)="alternarItem(item)" [attr.aria-label]="'Selecionar '+item.nome"></td><td><span class="produto-celula"><span class="produto-icone"><i [class]="item.tipoItem==='PECA'?'pi pi-box':'pi pi-wrench'"></i></span>{{item.nome}}</span></td><td>{{item.codigoBarras||'—'}}</td><td>{{item.codigoInterno||'—'}}</td><td>{{item.codigoFabricante||'Não definido'}}</td></tr>}
+        @if(!catalogoVisivel.length){<tr><td colspan="5" class="sem-catalogo">Nenhum item encontrado</td></tr>}
+      </tbody></table></div>
+    </div>
+    <footer class="drawer-rodape"><button type="button" class="botao-cancelar" (click)="fecharSelecao()">Cancelar</button><button type="button" class="botao-salvar" (click)="incluirSelecionados()">Incluir {{tipoSelecao==='PECA'?'peças':'serviços'}}</button></footer>
+  </section>
+</ng-template>

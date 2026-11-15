@@ -10,6 +10,9 @@ import com.neritech.saas.comunicacao.mapper.ItQuestionarioMapper;
 import com.neritech.saas.comunicacao.repository.ItQuestionarioRepository;
 import com.neritech.saas.comunicacao.repository.QuestionarioRepository;
 import com.neritech.saas.comunicacao.repository.PesquisaRespostaRepository;
+import com.neritech.saas.comunicacao.repository.ItQuestionarioOpcaoRepository;
+import com.neritech.saas.comunicacao.domain.ItQuestionarioOpcao;
+import com.neritech.saas.comunicacao.domain.enums.TipoItemQuestionario;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -30,6 +33,7 @@ public class ItQuestionarioService {
     private final QuestionarioRepository questionarioRepository;
     private final ItQuestionarioMapper mapper;
     private final PesquisaRespostaRepository respostas;
+    private final ItQuestionarioOpcaoRepository opcoes;
 
     private void validate(ItQuestionarioRequest request, Long id) {
         if (request.questionarioId() == null) {
@@ -47,6 +51,15 @@ public class ItQuestionarioService {
         }
         if (request.tpItQuestionario() == null) {
             throw new BusinessException("O tipo de resposta da pergunta é obrigatório.");
+        }
+        List<String> valoresOpcoes = opcoesNormalizadas(request.opcoes());
+        if ((request.tpItQuestionario() == TipoItemQuestionario.UE || request.tpItQuestionario() == TipoItemQuestionario.ME)
+                && (valoresOpcoes.size() < 2 || valoresOpcoes.size() > 20)) {
+            throw new BusinessException("Perguntas de escolha precisam ter de 2 a 20 opções.");
+        }
+        if (request.tpItQuestionario() != TipoItemQuestionario.UE && request.tpItQuestionario() != TipoItemQuestionario.ME
+                && !valoresOpcoes.isEmpty()) {
+            throw new BusinessException("Somente perguntas de escolha podem ter opções cadastradas.");
         }
 
         boolean exists;
@@ -88,7 +101,8 @@ public class ItQuestionarioService {
         entity.setQuestionario(questionario);
 
         ItQuestionario saved = repository.save(entity);
-        return mapper.toResponse(saved);
+        salvarOpcoes(saved, request.opcoes());
+        return response(saved);
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +110,7 @@ public class ItQuestionarioService {
         ItQuestionario entity = repository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Pergunta não encontrada com ID: " + id));
         TenantAccess.require(entity.getQuestionario().getEmpresaId());
-        return mapper.toResponse(entity);
+        return response(entity);
     }
 
     @Transactional(readOnly = true)
@@ -110,7 +124,7 @@ public class ItQuestionarioService {
                 .orElseThrow(() -> new EntityNotFoundException("Questionário não encontrado com ID: " + questionarioId));
         TenantAccess.require(questionario.getEmpresaId());
         return repository.findByQuestionarioId(questionarioId)
-                .stream().map(mapper::toResponse).toList();
+                .stream().map(this::response).toList();
     }
 
     public ItQuestionarioResponse update(Long id, ItQuestionarioRequest request) {
@@ -134,7 +148,9 @@ public class ItQuestionarioService {
 
         mapper.updateEntityFromRequest(request, entity);
         ItQuestionario updated = repository.save(entity);
-        return mapper.toResponse(updated);
+        opcoes.deleteByPerguntaId(updated.getId());
+        salvarOpcoes(updated, request.opcoes());
+        return response(updated);
     }
 
     public void delete(Long id) {
@@ -143,5 +159,39 @@ public class ItQuestionarioService {
         TenantAccess.require(entity.getQuestionario().getEmpresaId());
         assertEditable(entity.getQuestionario().getId());
         repository.delete(entity);
+    }
+
+    private List<String> opcoesNormalizadas(List<String> informadas) {
+        if (informadas == null) return List.of();
+        List<String> valores = informadas.stream().map(v -> v == null ? "" : v.trim())
+                .filter(v -> !v.isBlank()).toList();
+        long distintos = valores.stream().map(v -> v.toLowerCase(java.util.Locale.ROOT)).distinct().count();
+        if (distintos != valores.size()) throw new BusinessException("As opções não podem se repetir.");
+        if (valores.stream().anyMatch(v -> v.length() > 120 || v.indexOf('\u001f') >= 0))
+            throw new BusinessException("Cada opção deve ter até 120 caracteres.");
+        return valores;
+    }
+
+    private void salvarOpcoes(ItQuestionario pergunta, List<String> valores) {
+        List<String> normalizadas = opcoesNormalizadas(valores);
+        List<ItQuestionarioOpcao> novas = new java.util.ArrayList<>();
+        for (int i = 0; i < normalizadas.size(); i++) {
+            ItQuestionarioOpcao opcao = new ItQuestionarioOpcao();
+            opcao.setPergunta(pergunta);
+            opcao.setDescricao(normalizadas.get(i));
+            opcao.setSequencia(i + 1);
+            novas.add(opcao);
+        }
+        if (!novas.isEmpty()) opcoes.saveAll(novas);
+    }
+
+    private ItQuestionarioResponse response(ItQuestionario item) {
+        List<String> valores = opcoes.findByPerguntaIdOrderBySequenciaAsc(item.getId())
+                .stream().map(ItQuestionarioOpcao::getDescricao).toList();
+        if (valores.isEmpty() && item.getTpItQuestionario() == TipoItemQuestionario.SN) {
+            valores = List.of("Sim", "Não");
+        }
+        return new ItQuestionarioResponse(item.getId(), item.getQuestionario().getId(), item.getDsItQuestionario(),
+                item.getTpItQuestionario(), valores, item.getDataCadastro(), item.getDataAtualizacao());
     }
 }

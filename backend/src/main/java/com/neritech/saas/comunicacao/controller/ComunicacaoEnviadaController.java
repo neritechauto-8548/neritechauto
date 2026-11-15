@@ -32,13 +32,14 @@ public class ComunicacaoEnviadaController {
     public ResponseEntity<Page<ComunicacaoEnviadaResponse>> findAll(
             @RequestParam Long empresaId,
             @RequestParam(required = false) Long clienteId,
+            @RequestParam(required = false) String busca,
             @RequestParam(required = false) TipoComunicacao canal,
             @RequestParam(required = false) StatusComunicacao status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             Pageable pageable) {
         return ResponseEntity.ok(service.findAll(empresaId, pageable, clienteId,
-            canal, status, dataInicio, dataFim));
+            canal, status, dataInicio, dataFim, busca));
     }
 
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")

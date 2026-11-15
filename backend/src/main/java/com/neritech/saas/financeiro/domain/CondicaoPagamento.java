@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import lombok.Getter;
 import lombok.Setter;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "fin_condicoes_pagamento")
@@ -52,6 +54,10 @@ public class CondicaoPagamento extends TenantEntity {
 
     @Column(name = "observacoes", columnDefinition = "TEXT")
     private String observacoes;
+
+    @OneToMany(mappedBy = "condicaoPagamento", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("ordem ASC")
+    private List<CondicaoPagamentoParcela> parcelas = new ArrayList<>();
 
     @Column(name = "criado_por")
     private Long criadoPor;

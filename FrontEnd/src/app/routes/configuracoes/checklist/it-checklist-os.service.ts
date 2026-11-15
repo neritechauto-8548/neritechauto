@@ -8,12 +8,18 @@ import { Page } from '../categoria/categoria-produto.service';
 export interface ItChecklistOsRequest {
   checkListId: number;
   dsItChecklist: string;
+  prioridade?: 'ALTA' | 'MEDIA' | 'BAIXA';
+  produtoId?: number;
+  servicoId?: number;
 }
 
 export interface ItChecklistOsResponse {
   id: number;
   checkListId: number;
   dsItChecklist: string;
+  prioridade?: 'ALTA' | 'MEDIA' | 'BAIXA';
+  produtoId?: number;
+  servicoId?: number;
   dataCadastro?: string;
   dataAtualizacao?: string;
 }
@@ -24,11 +30,15 @@ export class ItChecklistOsService {
   private readonly storage = inject(LocalStorageService);
   private readonly base = environment.baseUrl + '/v1/ordens-servico/it-checklist';
 
+  private getTenantId(): string {
+    const value = this.storage.has('tenantId') ? this.storage.get('tenantId') : null;
+    if (!value || typeof value === 'object' || !/^\d+$/.test(String(value))) throw new Error('Contexto da empresa não encontrado.');
+    return String(value);
+  }
+
   private getHeaders(): HttpHeaders {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') tenantId = '1';
     return new HttpHeaders({
-      'X-Tenant-Id': String(tenantId),
+      'X-Tenant-Id': this.getTenantId(),
       'Accept': 'application/json',
       'Content-Type': 'application/json',
     });

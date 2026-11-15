@@ -1,0 +1,46 @@
+<main class="em-page">
+  <header class="em-title"><h1>Entrega de materiais</h1><p>Entregas, devoluções e consumo de materiais por funcionário no período.</p></header>
+
+  <section class="em-card">
+    <header><span class="icon">▣</span><div><h2>Escopo</h2><p>Defina o período e as empresas consideradas</p></div></header>
+    <div class="em-inner">
+      <b>Filtrar período</b>
+      <div class="em-presets">
+        <button type="button" (click)="dataInicio=dataFim=hoje()">Hoje</button><button type="button" (click)="ontem()">Ontem</button>
+        <button type="button" (click)="periodoRapido(7)">Últimos 7 dias</button><button type="button" (click)="periodoRapido(30)">Últimos 30 dias</button>
+        <button type="button" (click)="esteMes()">Este mês</button><button type="button" class="selected">Personalizado</button>
+      </div>
+      <div class="em-dates"><label>Período — De<input type="date" [(ngModel)]="dataInicio"></label><label>Até<input type="date" [(ngModel)]="dataFim"></label></div>
+      <label class="em-company">Empresas <em>*</em><select disabled><option>{{opcoes.empresaNome || 'Empresa da sessão'}}</option></select><small>Relatório limitado à empresa autenticada.</small></label>
+    </div>
+  </section>
+
+  <section class="em-card">
+    <header><span class="icon purple">⬡</span><div><h2>Conteúdo do relatório</h2><p>Escolha o modelo, o agrupamento e os responsáveis exibidos</p></div></header>
+    <div class="em-inner">
+      <b>Modelo <em>*</em></b><small>Selecione o formato do relatório</small>
+      <div class="em-models">
+        <label [class.selected]="modelo==='ENTREGA'"><input type="radio" name="modelo" [checked]="modelo==='ENTREGA'" (change)="selecionarModelo('ENTREGA')"><span><strong>Entrega</strong><small>Materiais entregues aos funcionários no período.</small></span></label>
+        <label [class.selected]="modelo==='DEVOLUCAO'"><input type="radio" name="modelo" [checked]="modelo==='DEVOLUCAO'" (change)="selecionarModelo('DEVOLUCAO')"><span><strong>Devolução</strong><small>Materiais devolvidos pelos funcionários no período.</small></span></label>
+        <label [class.selected]="modelo==='FUNCIONARIO_INSUMOS'"><input type="radio" name="modelo" [checked]="modelo==='FUNCIONARIO_INSUMOS'" (change)="selecionarModelo('FUNCIONARIO_INSUMOS')"><span><strong>Funcionário x insumos</strong><small>Consumo de materiais agrupado por funcionário ou data.</small></span></label>
+      </div>
+      <label class="em-check"><input type="checkbox" [(ngModel)]="exibirFuncionario"><span><strong>Mostrar funcionário</strong><small>Exibe o funcionário responsável nos itens impressos.</small></span></label>
+      <div class="em-type"><b>Tipo <em>*</em> <span title="Define a pessoa usada nos filtros e no agrupamento">ⓘ</span></b><small>Defina como o filtro de funcionários será interpretado</small>
+        <div><label [class.selected]="tipoResponsavel==='FUNCIONARIO'"><input type="radio" name="tipoResponsavel" value="FUNCIONARIO" [(ngModel)]="tipoResponsavel" (change)="funcionariosSelecionados=[];estoquistasSelecionados=[]">Funcionário</label><label [class.selected]="tipoResponsavel==='ESTOQUISTA'"><input type="radio" name="tipoResponsavel" value="ESTOQUISTA" [(ngModel)]="tipoResponsavel" (change)="funcionariosSelecionados=[];estoquistasSelecionados=[]">Estoquista</label></div>
+      </div>
+      @if(modelo==='FUNCIONARIO_INSUMOS'){<label class="em-group">Agrupar por <select [(ngModel)]="agrupamento"><option value="FUNCIONARIO">Funcionário</option><option value="DATA">Data</option></select></label>}
+    </div>
+  </section>
+
+  <section class="em-card advanced"><header><span class="icon">☷</span><div><h2>Filtros avançados</h2><p>Use apenas quando precisar restringir os resultados</p></div></header>
+    <div class="em-advanced-fields"><label>Número da O.S.<input type="search" [(ngModel)]="numeroOs" placeholder="Informe o número da O.S."></label>
+      <label>{{tipoResponsavel==='FUNCIONARIO'?'Funcionários':'Estoquistas'}}<select multiple [(ngModel)]="responsaveisSelecionados"><option *ngFor="let nome of responsaveis" [ngValue]="nome">{{nome}}</option></select><small>Use Ctrl/Cmd para selecionar mais de um nome.</small></label>
+    </div>
+  </section>
+
+  @if(erro){<p class="em-error" role="alert">{{erro}}</p>}
+  @if(consultado){<section class="em-card em-result"><header><div><h2>Resultado</h2><p>{{linhas.length}} item(ns) · {{opcoes.empresaNome}} · {{modelo}}</p></div></header>
+    @if(linhas.length){<div class="em-table"><table><thead><tr><th>Data</th><th>Operação</th><th>Funcionário</th><th>Estoquista</th><th>O.S.</th><th>Tipo</th><th>Código</th><th>Material</th><th>Qtd.</th><th>Valor unit.</th><th>Total</th></tr></thead><tbody>@for(l of linhas;track l.operacaoId+'-'+l.codigo+'-'+l.descricao){<tr><td>{{l.data|date:'dd/MM/yyyy'}}</td><td>{{l.operacao}}</td><td>{{l.funcionario||'—'}}</td><td>{{l.estoquista}}</td><td>{{l.numeroOs||'—'}}</td><td>{{l.tipoProduto}}</td><td>{{l.codigo||'—'}}</td><td>{{l.descricao}}</td><td>{{l.quantidade|number:'1.2-2'}}</td><td>{{l.valorUnitario|currency:'BRL'}}</td><td>{{l.valorTotal|currency:'BRL'}}</td></tr>}</tbody></table></div>}@else{<p class="em-empty">Nenhum registro no período informado.</p>}
+  </section>}
+  <footer class="em-actions"><button type="button" class="reset" (click)="resetar()">♧ &nbsp; Resetar filtros</button><span></span><button type="button" class="secondary" (click)="visualizar()" [disabled]="carregando">◉ &nbsp; {{carregando?'Consultando…':'Visualizar'}}</button><button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado">▣ &nbsp; Exportar CSV</button><button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado||carregando">▧ &nbsp; Baixar PDF</button></footer>
+</main>

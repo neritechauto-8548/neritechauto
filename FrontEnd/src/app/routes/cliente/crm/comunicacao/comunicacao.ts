@@ -1,14 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Component, inject, OnInit } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { NeriTechIcon } from '@shared/components';
 import { ComunicacaoEnviada, ComunicacaoService, FiltrosComunicacao } from './comunicacao.service';
 
 @Component({
   selector: 'app-crm-comunicacao',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, NeriTechIcon],
+  imports: [CommonModule, FormsModule, NeriTechIcon],
   templateUrl: './comunicacao.html',
   styleUrls: ['../crm.scss'],
 })
@@ -23,6 +23,9 @@ export class Comunicacao implements OnInit {
   loading = false;
   error = '';
   filterError = '';
+  termoBusca = '';
+  filtrosAbertos = false;
+  colunasAbertas = false;
   canal = '';
   status = '';
   dataInicio = '';
@@ -32,10 +35,18 @@ export class Comunicacao implements OnInit {
 
   readonly canais = ['EMAIL', 'SMS', 'WHATSAPP', 'PUSH_NOTIFICATION', 'LIGACAO'];
   readonly statuses = ['AGENDADA', 'ENVIADA', 'ENTREGUE', 'LIDA', 'CLICADA', 'FALHOU', 'CANCELADA'];
+  readonly colunas: { id: 'tipo' | 'destinatario' | 'usuario' | 'assunto' | 'status' | 'data'; nome: string; visivel: boolean }[] = [
+    { id: 'tipo', nome: 'Tipo', visivel: true },
+    { id: 'destinatario', nome: 'Destinatário', visivel: true },
+    { id: 'usuario', nome: 'Usuário enviou', visivel: true },
+    { id: 'assunto', nome: 'Assunto', visivel: true },
+    { id: 'status', nome: 'Status', visivel: true },
+    { id: 'data', nome: 'Data', visivel: true },
+  ];
 
   private validarClienteDaRota(): boolean {
     const raw = this.route.snapshot.queryParamMap.get('clienteId');
-    if (raw !== null && (!/^\\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0)) {
+    if (raw !== null && (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0)) {
       ++this.requestVersion;
       this.registros = [];
       this.total = 0;
@@ -59,8 +70,11 @@ export class Comunicacao implements OnInit {
       return;
     }
     this.filterError = '';
+    this.filtrosAbertos = false;
+    this.colunasAbertas = false;
     this.page = 0;
     this.filters = {
+      ...(this.termoBusca.trim() ? { busca: this.termoBusca.trim() } : {}),
       ...(this.clienteId ? { clienteId: this.clienteId } : {}),
       ...(this.canal ? { canal: this.canal } : {}),
       ...(this.status ? { status: this.status } : {}),
@@ -75,6 +89,7 @@ export class Comunicacao implements OnInit {
     this.status = '';
     this.dataInicio = '';
     this.dataFim = '';
+    this.termoBusca = '';
     this.aplicarFiltros();
   }
 
@@ -110,5 +125,19 @@ export class Comunicacao implements OnInit {
     if (pagina < 0 || pagina >= this.paginas || pagina === this.page) return;
     this.page = pagina;
     this.carregar();
+  }
+
+  colunaVisivel(id: string): boolean { return !!this.colunas.find(coluna => coluna.id === id)?.visivel; }
+
+  get quantidadeColunasVisiveis(): number { return this.colunas.filter(coluna => coluna.visivel).length; }
+
+  alternarColuna(id: string): void {
+    const coluna = this.colunas.find(item => item.id === id);
+    if (!coluna || (coluna.visivel && this.quantidadeColunasVisiveis === 1)) return;
+    coluna.visivel = !coluna.visivel;
+  }
+
+  canalLabel(canal: string): string {
+    return canal === 'EMAIL' ? 'E-mail' : canal === 'PUSH_NOTIFICATION' ? 'Notificação push' : canal;
   }
 }

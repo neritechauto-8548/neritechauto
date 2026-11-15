@@ -17,7 +17,10 @@ import org.springframework.data.jpa.domain.Specification;
 import com.neritech.saas.comunicacao.domain.enums.DestinatarioTipo;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.stream.Collectors;
 import jakarta.persistence.criteria.Predicate;
+import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +32,7 @@ public class ComunicacaoEnviadaService {
     private final ComunicacaoEnviadaRepository repository;
     private final ComunicacaoEnviadaMapper mapper;
     private final EmailSenderService emailSenderService;
+    private final UsuarioRepository usuarioRepository;
 
     @Transactional(readOnly = true)
     public Page<ComunicacaoEnviadaResponse> findAll(Long empresaId, Pageable pageable) {
@@ -39,6 +43,13 @@ public class ComunicacaoEnviadaService {
     public Page<ComunicacaoEnviadaResponse> findAll(
             Long empresaId, Pageable pageable, Long clienteId, TipoComunicacao canal,
             StatusComunicacao status, LocalDate dataInicio, LocalDate dataFim) {
+        return findAll(empresaId, pageable, clienteId, canal, status, dataInicio, dataFim, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ComunicacaoEnviadaResponse> findAll(
+            Long empresaId, Pageable pageable, Long clienteId, TipoComunicacao canal,
+            StatusComunicacao status, LocalDate dataInicio, LocalDate dataFim, String busca) {
         TenantAccess.require(empresaId);
         if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
             throw new BusinessException("A data inicial deve ser anterior ou igual à data final.");
@@ -61,9 +72,20 @@ public class ComunicacaoEnviadaService {
                 conditions.add(cb.lessThan(root.get("dataCadastro"),
                     dataFim.plusDays(1).atStartOfDay()));
             }
+            if (busca != null && !busca.isBlank()) {
+                String termo = "%" + busca.trim().toLowerCase(java.util.Locale.ROOT)
+                        .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                conditions.add(cb.like(cb.lower(root.get("assunto")), termo, '\\'));
+            }
             return cb.and(conditions.toArray(new Predicate[0]));
         };
-        return repository.findAll(filtros, pageable).map(mapper::toResponse);
+        Page<ComunicacaoEnviadaResponse> page = repository.findAll(filtros, pageable).map(mapper::toResponse);
+        var ids = page.getContent().stream().map(ComunicacaoEnviadaResponse::usuarioEnvio)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return page;
+        Map<Long, String> nomes = usuarioRepository.findNomesCompletosByIdsAndEmpresaId(ids, empresaId).stream()
+                .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(), row -> (String) row[1]));
+        return page.map(item -> item.comNomeUsuarioEnvio(nomes.get(item.usuarioEnvio())));
     }
 
     @Transactional(readOnly = true)

@@ -7,6 +7,7 @@ import { LocalStorageService } from '@shared/services/storage.service';
 import { environment } from '@env/environment';
 import { ProfileAvatarService } from './profile-avatar.service';
 import { ProfileOverview } from '../../routes/profile/overview/overview';
+import { FuncionarioService } from '../../routes/configuracoes/colaboradores/funcionario.service';
 
 @Component({
   selector: 'app-user',
@@ -19,6 +20,7 @@ import { ProfileOverview } from '../../routes/profile/overview/overview';
 export class UserButton implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly settings = inject(SettingsService);
+  private readonly funcionarios = inject(FuncionarioService);
   readonly siteUrl = 'https://neritechauto.com.br';
   activeDialog: 'shortcuts' | 'about' | 'account' | 'settings' | null = null;
   get theme(): string { return this.settings.options.theme; }
@@ -76,6 +78,23 @@ export class UserButton implements OnInit {
   ngOnInit(): void {
     this.auth.user().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(user => {
       this.user = user ?? {};
+      const usuarioId = Number(this.user?.id);
+      this.avatar.setFuncionarioPhoto(null);
+      if (Number.isSafeInteger(usuarioId) && usuarioId > 0 && this.auth.check()) {
+        this.funcionarios.getByUsuarioId(usuarioId).subscribe({
+          next: funcionario => {
+            if (Number(this.user?.id) !== usuarioId) return;
+            if (!funcionario.fotoFuncionarioUrl) return;
+            this.funcionarios.getFoto(funcionario.id).subscribe({
+              next: foto => {
+                if (Number(this.user?.id) === usuarioId) this.avatar.setFuncionarioPhoto(URL.createObjectURL(foto));
+              },
+              error: () => { if (Number(this.user?.id) === usuarioId) this.avatar.setFuncionarioPhoto(null); }
+            });
+          },
+          error: () => { if (Number(this.user?.id) === usuarioId) this.avatar.setFuncionarioPhoto(null); }
+        });
+      }
       this.cdr.markForCheck();
     });
   }

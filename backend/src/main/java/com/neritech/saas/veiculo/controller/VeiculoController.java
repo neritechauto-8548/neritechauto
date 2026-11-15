@@ -3,11 +3,16 @@ package com.neritech.saas.veiculo.controller;
 import com.neritech.saas.veiculo.dto.VeiculoRequest;
 import com.neritech.saas.veiculo.dto.VeiculoResponse;
 import com.neritech.saas.veiculo.service.VeiculoService;
+import com.neritech.saas.veiculo.service.ArmazenamentoFotoVeiculo;
+import com.neritech.saas.common.tenancy.TenantAccess;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -16,9 +21,11 @@ import java.util.List;
 public class VeiculoController {
 
     private final VeiculoService service;
+    private final ArmazenamentoFotoVeiculo fotos;
 
-    public VeiculoController(VeiculoService service) {
+    public VeiculoController(VeiculoService service, ArmazenamentoFotoVeiculo fotos) {
         this.service = service;
+        this.fotos = fotos;
     }
 
     @PostMapping
@@ -37,6 +44,27 @@ public class VeiculoController {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
     public ResponseEntity<VeiculoResponse> findById(@PathVariable Long id) {
         return ResponseEntity.ok(service.findById(id));
+    }
+
+    @PostMapping(value = "/{id}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EDITAR')")
+    public ResponseEntity<Void> salvarFoto(@PathVariable Long id, @RequestParam("arquivo") MultipartFile arquivo) {
+        service.findById(id);
+        fotos.salvar(TenantAccess.requireCurrent(), id, arquivo);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(value = "/{id}/foto")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    public ResponseEntity<Resource> obterFoto(@PathVariable Long id) throws java.io.IOException {
+        service.findById(id);
+        Long empresaId = TenantAccess.requireCurrent();
+        if (!fotos.existe(empresaId, id)) {
+            return ResponseEntity.noContent().build();
+        }
+        Resource arquivo = fotos.carregar(empresaId, id);
+        String tipo = java.net.URLConnection.guessContentTypeFromStream(arquivo.getInputStream());
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(tipo == null ? "application/octet-stream" : tipo)).body(arquivo);
     }
 
     @GetMapping
@@ -67,6 +95,7 @@ public class VeiculoController {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EXCLUIR')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
+        fotos.excluir(TenantAccess.requireCurrent(), id);
         return ResponseEntity.noContent().build();
     }
 }

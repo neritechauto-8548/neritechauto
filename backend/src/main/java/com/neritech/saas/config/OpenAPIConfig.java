@@ -310,7 +310,7 @@ public class OpenAPIConfig {
                 .pathsToMatch(
                         "/auth/**",
                         "/usuarios/**",
-                        "/funcoes/**",
+                        "/v1/grupos-usuarios/**",
                         "/permissoes/**",
                         "/auditoria/**"
                 )

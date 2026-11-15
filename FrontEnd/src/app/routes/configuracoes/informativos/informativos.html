@@ -1,0 +1,51 @@
+<main class="nt-info-page">
+  <div class="nt-info-breadcrumb"><span>Comercial Ultracar</span><span aria-hidden="true">›</span><span>Informativos</span></div>
+  <div class="nt-info-heading">
+    <h1>Informativos</h1>
+    <button class="nt-info-primary" type="button" (click)="abrirNovo()" [disabled]="carregandoOpcoes">
+      <span aria-hidden="true">＋</span> Novo informativo
+    </button>
+  </div>
+
+  <section class="nt-info-filters" aria-label="Filtros de informativos">
+    <label class="nt-info-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Pesquisar pela mensagem" [(ngModel)]="busca" (ngModelChange)="carregar()" aria-label="Pesquisar pela mensagem"></label>
+    <label><span>Criado por</span><select [(ngModel)]="criadorId" (ngModelChange)="carregar()"><option [ngValue]="null">Selecionar funcionário</option><option *ngFor="let usuario of opcoes.usuarios" [ngValue]="usuario.id">{{ usuario.nome }}</option></select></label>
+    <label><span>Data</span><input type="date" [(ngModel)]="dataFiltro" (ngModelChange)="carregar()" aria-label="Filtrar por data"></label>
+  </section>
+
+  <section class="nt-info-table-wrap" aria-label="Lista de informativos">
+    <table>
+      <thead><tr><th>Data</th><th>Criado por</th><th>Mensagem</th><th><span class="sr-only">Ações</span></th></tr></thead>
+      <tbody *ngIf="linhas.length">
+        <tr *ngFor="let item of linhas"><td>{{ formatarData(item.data) }}</td><td>{{ item.criadorNome }}</td><td>{{ item.mensagem }}</td><td class="nt-info-actions">
+          <button type="button" class="nt-info-view" (click)="detalhe = item" [attr.aria-label]="'Visualizar informativo de ' + formatarData(item.data)" title="Visualizar informativo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button>
+          <button type="button" class="nt-info-delete" (click)="excluir(item)" [attr.aria-label]="'Excluir informativo de ' + formatarData(item.data)" title="Excluir informativo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13m-8 3v7m4-7v7"/></svg></button>
+        </td></tr>
+      </tbody>
+    </table>
+    <div class="nt-info-empty" *ngIf="!carregando && linhas.length === 0"><span aria-hidden="true">▣</span> Nenhum informativo cadastrado</div>
+    <div class="nt-info-empty" *ngIf="carregando">Carregando informativos…</div>
+  </section>
+</main>
+
+<ng-template #drawerPortal>
+  <div class="nt-info-drawer-layout">
+    <section class="nt-info-drawer" role="dialog" aria-modal="true" aria-labelledby="nt-info-drawer-title" cdkTrapFocus cdkTrapFocusAutoCapture>
+    <header class="nt-info-drawer-header"><div><h2 id="nt-info-drawer-title">Novo informativo</h2><p>Envie uma mensagem para os usuários selecionados</p></div><button type="button" aria-label="Fechar" (click)="fecharDrawer()">×</button></header>
+    <form class="nt-info-form" (ngSubmit)="salvar()">
+      <div class="nt-info-form-grid">
+        <label><span>Data <b>*</b></span><input type="date" name="data" [(ngModel)]="data" required></label>
+        <label><span>Responsável <b>*</b></span><p-select name="responsavel" [options]="opcoes.usuarios" optionLabel="nome" optionValue="id" [(ngModel)]="responsavelId" placeholder="Selecione o responsável" [filter]="true"></p-select></label>
+      </div>
+      <label class="nt-info-message"><span>Mensagem <b>*</b></span><textarea name="mensagem" [(ngModel)]="mensagem" maxlength="1000" required></textarea><small>Máximo de 1000 caracteres</small></label>
+      <label class="nt-info-recipient"><span>Grupos de usuário</span><p-multiselect name="grupos" [options]="opcoes.grupos" optionLabel="nome" optionValue="id" [(ngModel)]="grupoIds" placeholder="Selecione os grupos de usuário" display="chip" [filter]="true"></p-multiselect></label>
+      <label class="nt-info-recipient"><span>Usuários <b>*</b></span><p-multiselect name="usuarios" [options]="opcoes.usuarios" optionLabel="nome" optionValue="id" [(ngModel)]="usuarioIds" placeholder="Selecione os usuários" display="chip" [filter]="true"></p-multiselect></label>
+    </form>
+    <footer class="nt-info-drawer-footer"><button type="button" class="nt-info-secondary" (click)="fecharDrawer()">Cancelar</button><button type="button" class="nt-info-primary" (click)="salvar()" [disabled]="salvando"><span aria-hidden="true">＋</span> {{ salvando ? 'Cadastrando…' : 'Cadastrar informativo' }}</button></footer>
+    </section>
+  </div>
+</ng-template>
+
+<p-dialog [visible]="detalhe !== null" (visibleChange)="!$event && (detalhe = null)" [modal]="true" [appendTo]="'body'" [draggable]="false" [resizable]="false" [header]="'Informativo'" styleClass="nt-info-detail" (onHide)="detalhe = null">
+  <ng-container *ngIf="detalhe as item"><header class="nt-info-detail-header"><div><h2>Informativo</h2><p>Visualização da mensagem enviada aos usuários</p></div><button type="button" aria-label="Fechar" (click)="detalhe = null">×</button></header><div class="nt-info-detail-grid"><div><span>Data</span><strong>{{ formatarData(item.data) }}</strong></div><div><span>Responsável</span><strong>{{ item.responsavelNome }}</strong></div></div><div class="nt-info-detail-message"><span>Mensagem</span><p>{{ item.mensagem }}</p></div></ng-container>
+</p-dialog>

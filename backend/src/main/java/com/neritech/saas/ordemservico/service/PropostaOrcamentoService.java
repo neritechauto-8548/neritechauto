@@ -1,0 +1,309 @@
+package com.neritech.saas.ordemservico.service;
+
+import com.neritech.saas.common.tenancy.TenantAccess;
+import com.neritech.saas.ordemservico.domain.*;
+import com.neritech.saas.ordemservico.dto.*;
+import com.neritech.saas.ordemservico.repository.PropostaOrcamentoRepository;
+import com.neritech.saas.ordemservico.repository.OrdemServicoRepository;
+import com.neritech.saas.ordemservico.domain.enums.TipoOS;
+import com.neritech.saas.cliente.repository.ClienteRepository;
+import com.neritech.saas.veiculo.repository.VeiculoRepository;
+import com.neritech.saas.produtoServico.repository.ServicoRepository;
+import com.neritech.saas.produtoServico.repository.ProdutoRepository;
+import jakarta.persistence.EntityNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import java.util.Map;
+import java.text.NumberFormat;
+import java.util.Locale;
+import java.time.format.DateTimeFormatter;
+import com.neritech.saas.empresa.repository.EmpresaRepository;
+import com.neritech.saas.relatorios.service.JasperRelatorioService;
+
+@Service @Transactional
+public class PropostaOrcamentoService {
+    private final PropostaOrcamentoRepository propostas;
+    private final ClienteRepository clientes;
+    private final VeiculoRepository veiculos;
+    private final ServicoRepository servicos;
+    private final ProdutoRepository produtos;
+    private final OrdemServicoService ordens;
+    private final ItemOSServicoService itensServicoOS;
+    private final ItemOSProdutoService itensProdutoOS;
+    private final OrdemServicoRepository ordensRepositorio;
+    private final EmpresaRepository empresas;
+    private final JasperRelatorioService jasper;
+    private final SecureRandom aleatorio = new SecureRandom();
+
+    public PropostaOrcamentoService(PropostaOrcamentoRepository propostas, ClienteRepository clientes,
+            VeiculoRepository veiculos, ServicoRepository servicos, ProdutoRepository produtos,
+            OrdemServicoService ordens, ItemOSServicoService itensServicoOS, ItemOSProdutoService itensProdutoOS,
+            OrdemServicoRepository ordensRepositorio, EmpresaRepository empresas, JasperRelatorioService jasper) {
+        this.propostas = propostas; this.clientes = clientes; this.veiculos = veiculos;
+        this.servicos = servicos; this.produtos = produtos;
+        this.ordens = ordens; this.itensServicoOS = itensServicoOS; this.itensProdutoOS = itensProdutoOS;
+        this.ordensRepositorio = ordensRepositorio;
+        this.empresas = empresas; this.jasper = jasper;
+    }
+
+    public PropostaOrcamentoResponse criar(PropostaOrcamentoRequest request) {
+        Long empresaId = TenantAccess.requireCurrent();
+        var cliente = clientes.findByIdAndEmpresaId(request.clienteId(), empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Cliente não encontrado nesta empresa."));
+        var veiculo = veiculos.findByIdAndEmpresaId(request.veiculoId(), empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Veículo não encontrado nesta empresa."));
+        if (!cliente.getId().equals(veiculo.getCliente().getId())) throw new IllegalArgumentException("O veículo não pertence ao cliente selecionado.");
+        var p = new PropostaOrcamento();
+        p.setEmpresaId(empresaId); p.setCliente(cliente); p.setVeiculo(veiculo);
+        p.setNumeroProposta("ORC-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase());
+        p.setProblemaRelatado(request.problemaRelatado());
+        return resposta(propostas.save(p));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PropostaOrcamentoResponse> listar(Pageable pageable, String busca, String status) {
+        // Use empty strings for optional filters: PostgreSQL otherwise infers a null
+        // JPQL parameter used by lower()/concat() as bytea and rejects the query.
+        String termo = busca == null || busca.isBlank() ? "" : busca.trim();
+        String filtroStatus = status == null || status.isBlank() ? "" : status.trim().toUpperCase();
+        return propostas.pesquisar(TenantAccess.requireCurrent(), filtroStatus, termo, pageable).map(this::resposta);
+    }
+
+    public PropostaOrcamentoResponse atualizarProblema(Long id, String problemaRelatado) {
+        var p = proposta(id); exigirRascunho(p);
+        p.setProblemaRelatado(problemaRelatado == null || problemaRelatado.isBlank() ? null : problemaRelatado.trim());
+        return resposta(propostas.save(p));
+    }
+
+    @Transactional(readOnly = true)
+    public PropostaOrcamentoResponse obter(Long id) { return resposta(proposta(id)); }
+
+    public PropostaOrcamentoResponse adicionarItem(Long id, ItemPropostaRequest request) {
+        var p = proposta(id); exigirRascunho(p);
+        ItemPropostaOrcamento item = new ItemPropostaOrcamento();
+        item.setProposta(p); item.setTipoItem(request.tipoItem()); item.setQuantidade(request.quantidade());
+        item.setDescontoPercentual(nuloZero(request.descontoPercentual())); item.setDescontoValor(nuloZero(request.descontoValor()));
+        item.setTemporario(request.temporario()); item.setOrdem(p.getItens().size());
+        if (request.temporario()) {
+            if (request.servicoId() != null || request.produtoId() != null) throw new IllegalArgumentException("Itens digitados não podem declarar vínculo de catálogo.");
+            if (request.descricao() == null || request.descricao().isBlank()) throw new IllegalArgumentException("Informe a descrição do item temporário.");
+            item.setDescricao(request.descricao().trim()); item.setValorUnitario(nuloZero(request.valorUnitario()));
+        } else if ("SERVICO".equals(request.tipoItem())) {
+            if (request.servicoId() == null || request.produtoId() != null) throw new IllegalArgumentException("Selecione um serviço válido do catálogo.");
+            var servico = servicos.findByIdAndEmpresaId(request.servicoId(), p.getEmpresaId())
+                    .orElseThrow(() -> new EntityNotFoundException("Serviço não encontrado no catálogo da empresa."));
+            item.setServico(servico); item.setDescricao(servico.getNome()); item.setValorUnitario(servico.getPrecoBase());
+            item.setTempoPrevistoMinutos(request.tempoPrevistoMinutos() == null
+                    ? servico.getTempoPrevistoHoras().multiply(new BigDecimal("60")).setScale(0, RoundingMode.CEILING).intValue()
+                    : request.tempoPrevistoMinutos());
+        } else {
+            if (request.produtoId() == null || request.servicoId() != null) throw new IllegalArgumentException("Selecione uma peça válida do catálogo.");
+            var produto = produtos.findByIdAndEmpresaId(request.produtoId(), p.getEmpresaId())
+                    .orElseThrow(() -> new EntityNotFoundException("Peça não encontrada no catálogo da empresa."));
+            item.setProduto(produto); item.setDescricao(produto.getNome()); item.setValorUnitario(produto.getPrecoVenda());
+        }
+        if (request.itemPaiId() != null) {
+            var pai = p.getItens().stream().filter(i -> i.getId().equals(request.itemPaiId())).findFirst()
+                    .orElseThrow(() -> new EntityNotFoundException("Serviço associado não encontrado nesta proposta."));
+            if (!"SERVICO".equals(pai.getTipoItem())) throw new IllegalArgumentException("A peça deve ser associada a um serviço.");
+            item.setItemPai(pai);
+        }
+        recalcularItem(item); p.getItens().add(item); recalcular(p);
+        return resposta(propostas.save(p));
+    }
+
+    public PropostaOrcamentoResponse excluir(Long id) {
+        var p = proposta(id); exigirRascunho(p); propostas.delete(p); return resposta(p);
+    }
+
+    public PropostaOrcamentoResponse excluirItem(Long id, Long itemId) {
+        var p = proposta(id); exigirRascunho(p);
+        var item = p.getItens().stream().filter(i -> itemId.equals(i.getId())).findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Item não encontrado nesta proposta."));
+        if ("SERVICO".equals(item.getTipoItem()) && p.getItens().stream().anyMatch(i -> i.getItemPai() != null && itemId.equals(i.getItemPai().getId())))
+            throw new IllegalStateException("Remova primeiro as peças vinculadas a este serviço.");
+        p.getItens().remove(item); recalcular(p);
+        return resposta(propostas.save(p));
+    }
+
+    public PropostaOrcamentoResponse atualizarItem(Long id, Long itemId, AtualizarItemPropostaRequest request) {
+        var p = proposta(id); exigirRascunho(p);
+        var item = p.getItens().stream().filter(i -> itemId.equals(i.getId())).findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Item não encontrado nesta proposta."));
+        item.setQuantidade(request.quantidade());
+        item.setDescontoPercentual(nuloZero(request.descontoPercentual()));
+        item.setDescontoValor(nuloZero(request.descontoValor()));
+        if (request.tempoPrevistoMinutos() != null && "SERVICO".equals(item.getTipoItem())) {
+            if (request.tempoPrevistoMinutos() < 0) throw new IllegalArgumentException("O tempo previsto não pode ser negativo.");
+            item.setTempoPrevistoMinutos(request.tempoPrevistoMinutos());
+        }
+        if ("PECA".equals(item.getTipoItem())) {
+            if (request.itemPaiId() == null) item.setItemPai(null);
+            else {
+                var pai = p.getItens().stream().filter(i -> request.itemPaiId().equals(i.getId())).findFirst()
+                        .orElseThrow(() -> new EntityNotFoundException("Serviço associado não encontrado nesta proposta."));
+                if (!"SERVICO".equals(pai.getTipoItem())) throw new IllegalArgumentException("A peça deve ser associada a um serviço.");
+                item.setItemPai(pai);
+            }
+        }
+        recalcularItem(item); recalcular(p);
+        return resposta(propostas.save(p));
+    }
+
+    public String enviar(Long id) {
+        var p = proposta(id); exigirRascunho(p);
+        if (p.getItens().isEmpty()) throw new IllegalArgumentException("Adicione ao menos um serviço ou peça antes de enviar.");
+        byte[] bytes = new byte[32]; aleatorio.nextBytes(bytes);
+        String token = HexFormat.of().formatHex(bytes);
+        p.setTokenClienteHash(hash(token)); p.setTokenExpiraEm(LocalDateTime.now().plusDays(7));
+        p.setDataEnvio(LocalDateTime.now()); p.setStatus("ENVIADO"); propostas.save(p);
+        return token;
+    }
+
+    public PropostaOrcamentoResponse finalizar(Long id, FinalizarPropostaOrcamentoRequest request) {
+        var p = proposta(id);
+        if (!"APROVADO".equals(p.getStatus())) throw new IllegalStateException("A proposta precisa ter resposta do cliente antes de gerar a OS.");
+        if (p.getOrdemServico() != null) throw new IllegalStateException("Esta proposta já foi convertida em Ordem de Serviço.");
+        if (request.previsaoSaida().isBefore(request.dataEntrada())) throw new IllegalArgumentException("A previsão de saída não pode ser anterior à entrada.");
+        var aprovados = p.getItens().stream().filter(i -> "APROVADO".equals(i.getRespostaCliente())).toList();
+        BigDecimal servicosValor = aprovados.stream().filter(i -> "SERVICO".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal pecasValor = aprovados.stream().filter(i -> "PECA".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal desconto = aprovados.stream().map(ItemPropostaOrcamento::getDescontoValor).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Long empresaId = TenantAccess.requireCurrent();
+        String numeroOS = "OS-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
+        String autorizacao = request.autorizacaoComplementar() == null || request.autorizacaoComplementar().isBlank() ? null : request.autorizacaoComplementar().trim();
+        var os = ordens.create(new OrdemServicoRequest(empresaId, numeroOS, p.getCliente().getId(), p.getVeiculo().getId(), null,
+                TipoOS.MANUTENCAO, null, request.dataEntrada().atStartOfDay(), request.previsaoSaida().atStartOfDay(),
+                request.quilometragemEntrada(), null, null, null, null, p.getProblemaRelatado(), null, null,
+                autorizacao == null ? "Autorização do cliente registrada na proposta " + p.getNumeroProposta() : autorizacao,
+                null, servicosValor, pecasValor, desconto, BigDecimal.ZERO, servicosValor.add(pecasValor), null, null,
+                null, true, null, null));
+        var entidadeOS = ordensRepositorio.findByIdAndEmpresaId(os.id(), empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("A Ordem de Serviço criada não foi localizada."));
+        int ordem = 0;
+        for (var item : aprovados) {
+            BigDecimal bruto = item.getValorUnitario().multiply(item.getQuantidade());
+            if ("SERVICO".equals(item.getTipoItem())) {
+                itensServicoOS.create(new ItemOSServicoRequest(os.id(), item.getServico() == null ? null : item.getServico().getId(), item.getDescricao(),
+                        item.getQuantidade(), item.getValorUnitario(), bruto, item.getDescontoPercentual(), item.getDescontoValor(), item.getValorFinal(),
+                        null, item.getTempoPrevistoMinutos(), null, null, "Aprovado pelo cliente na proposta " + p.getNumeroProposta(), true, null, ordem++));
+            } else {
+                itensProdutoOS.create(new ItemOSProdutoRequest(os.id(), item.getProduto() == null ? null : item.getProduto().getId(), item.getDescricao(),
+                        item.getQuantidade(), item.getValorUnitario(), bruto, item.getDescontoPercentual(), item.getDescontoValor(), item.getValorFinal(),
+                        null, null, null, null, null, null, "Aprovado pelo cliente na proposta " + p.getNumeroProposta(), true));
+            }
+        }
+        p.setOrdemServico(entidadeOS);
+        return resposta(propostas.save(p));
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] gerarPdf(Long id) {
+        var p = proposta(id);
+        Long empresaId = TenantAccess.requireCurrent();
+        var empresa = empresas.findById(empresaId).orElseThrow(() -> new EntityNotFoundException("Empresa autenticada não encontrada."));
+        NumberFormat moeda = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+        Map<String, Object> parametros = new java.util.HashMap<>();
+        parametros.put("empresaNome", java.util.Objects.toString(empresa.getNomeFantasia(), java.util.Objects.toString(empresa.getRazaoSocial(), "Empresa")));
+        parametros.put("empresaCnpj", java.util.Objects.toString(empresa.getCnpj(), ""));
+        parametros.put("numeroProposta", p.getNumeroProposta());
+        parametros.put("emitidoEm", (p.getDataCadastro() == null ? LocalDateTime.now() : p.getDataCadastro()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        parametros.put("clienteNome", p.getCliente().getNomeCompleto());
+        parametros.put("veiculo", java.util.stream.Stream.of(p.getVeiculo().getMarca() == null ? null : p.getVeiculo().getMarca().getNome(), p.getVeiculo().getModelo() == null ? null : p.getVeiculo().getModelo().getNome()).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(" ")));
+        parametros.put("placa", p.getVeiculo().getPlaca()); parametros.put("problema", java.util.Objects.toString(p.getProblemaRelatado(), ""));
+        parametros.put("totalServicos", moeda.format(p.getTotalServicos())); parametros.put("totalPecas", moeda.format(p.getTotalPecas()));
+        parametros.put("totalDesconto", moeda.format(p.getTotalDesconto())); parametros.put("totalGeral", moeda.format(p.getValorTotal()));
+        var linhas = new java.util.ArrayList<Map<String, Object>>();
+        var servicosProposta = p.getItens().stream().filter(i -> "SERVICO".equals(i.getTipoItem())).toList();
+        for (var servico : servicosProposta) {
+            linhas.add(linhaPdf("SERVICO_TITULO", servico.getDescricao(), "", "", ""));
+            linhas.add(linhaPdf("ROTULO", "", "MÃO DE OBRA", "", ""));
+            linhas.add(linhaPdf("ITEM", "", "", "Valor da mão de obra", moeda.format(servico.getValorFinal())));
+            var pecasDoServico = p.getItens().stream().filter(i -> "PECA".equals(i.getTipoItem())
+                    && i.getItemPai() != null && servico.getId().equals(i.getItemPai().getId())).toList();
+            if (!pecasDoServico.isEmpty()) {
+                linhas.add(linhaPdf("ROTULO", "", "PEÇAS", "", ""));
+                for (var peca : pecasDoServico) linhas.add(linhaPdf("ITEM", "", "", quantidadePdf(peca) + "x " + peca.getDescricao(), moeda.format(peca.getValorFinal())));
+                var subtotalPecasServico = pecasDoServico.stream().map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add);
+                linhas.add(linhaPdf("SUBTOTAL", "", "", "Subtotal peças", moeda.format(subtotalPecasServico)));
+            }
+            var totalServico = servico.getValorFinal().add(pecasDoServico.stream().map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add));
+            linhas.add(linhaPdf("TOTAL_SERVICO", "", "", "Total do serviço", moeda.format(totalServico)));
+        }
+        var pecasAvulsas = p.getItens().stream().filter(i -> "PECA".equals(i.getTipoItem()) && i.getItemPai() == null).toList();
+        if (!pecasAvulsas.isEmpty()) {
+            linhas.add(linhaPdf("OUTRAS_PECAS", "Outras peças", "", "", ""));
+            for (var peca : pecasAvulsas) linhas.add(linhaPdf("ITEM", "", "", quantidadePdf(peca) + "x " + peca.getDescricao(), moeda.format(peca.getValorFinal())));
+            var subtotalPecas = pecasAvulsas.stream().map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            linhas.add(linhaPdf("SUBTOTAL", "", "", "Subtotal peças", moeda.format(subtotalPecas)));
+        }
+        return jasper.gerarRelatorioPdf("proposta_orcamento", parametros, linhas);
+    }
+
+    private Map<String, Object> linhaPdf(String tipo, String cabecalho, String rotulo, String descricao, String valor) {
+        return Map.of("tipoLinha", tipo, "cabecalho", cabecalho, "rotulo", rotulo, "descricao", descricao, "valor", valor);
+    }
+
+    private String quantidadePdf(ItemPropostaOrcamento item) {
+        return item.getQuantidade().stripTrailingZeros().toPlainString();
+    }
+
+    @Transactional(readOnly = true)
+    public PropostaOrcamentoResponse publico(String token) { return resposta(propostaPorToken(token)); }
+
+    public PropostaOrcamentoResponse responder(String token, RespostaPropostaRequest request, String ip) {
+        var p = propostaPorToken(token);
+        if (!"ENVIADO".equals(p.getStatus())) throw new IllegalStateException("Esta proposta não está aguardando resposta.");
+        var respostas = request.itens().stream().collect(java.util.stream.Collectors.toMap(RespostaPropostaRequest.ItemResposta::itemId, x -> x));
+        if (request.itens().size() != p.getItens().size() || respostas.size() != p.getItens().size() || p.getItens().stream().anyMatch(i -> !respostas.containsKey(i.getId())))
+            throw new IllegalArgumentException("A resposta deve incluir todos os itens da proposta.");
+        for (var item : p.getItens()) {
+            var r = respostas.get(item.getId());
+            if (r.aprovado() && item.getItemPai() != null && !Boolean.TRUE.equals(respostas.get(item.getItemPai().getId()).aprovado()))
+                throw new IllegalArgumentException("Uma peça só pode ser aprovada quando o serviço associado também for aprovado.");
+        }
+        for (var item : p.getItens()) { var r = respostas.get(item.getId()); item.setRespostaCliente(r.aprovado() ? "APROVADO" : "REJEITADO"); item.setMotivoRejeicao(r.aprovado() ? null : r.motivo()); }
+        p.setStatus(p.getItens().stream().anyMatch(i -> "APROVADO".equals(i.getRespostaCliente())) ? "APROVADO" : "REJEITADO");
+        p.setDataResposta(LocalDateTime.now()); p.setAprovadoPorCliente(request.nome()); p.setDocumentoCliente(request.documento()); p.setIpResposta(ip);
+        return resposta(propostas.save(p));
+    }
+
+    private PropostaOrcamento proposta(Long id) { return propostas.findByIdAndEmpresaId(id, TenantAccess.requireCurrent()).orElseThrow(() -> new EntityNotFoundException("Proposta não encontrada nesta empresa.")); }
+    private PropostaOrcamento propostaPorToken(String token) {
+        var p = propostas.findByTokenClienteHash(hash(token)).orElseThrow(() -> new EntityNotFoundException("Link da proposta inválido."));
+        if (p.getTokenExpiraEm() == null || p.getTokenExpiraEm().isBefore(LocalDateTime.now())) throw new IllegalStateException("O link da proposta expirou.");
+        return p;
+    }
+    private void exigirRascunho(PropostaOrcamento p) { if (!"RASCUNHO".equals(p.getStatus())) throw new IllegalStateException("Somente propostas em rascunho podem ser alteradas ou excluídas."); }
+    private BigDecimal nuloZero(BigDecimal n) { return n == null ? BigDecimal.ZERO : n; }
+    private void recalcularItem(ItemPropostaOrcamento i) {
+        BigDecimal bruto = i.getValorUnitario().multiply(i.getQuantidade());
+        BigDecimal desconto = bruto.multiply(i.getDescontoPercentual()).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP).add(i.getDescontoValor());
+        i.setDescontoValor(desconto.min(bruto)); i.setValorFinal(bruto.subtract(i.getDescontoValor()).max(BigDecimal.ZERO));
+    }
+    private void recalcular(PropostaOrcamento p) {
+        p.setTotalServicos(p.getItens().stream().filter(i -> "SERVICO".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add));
+        p.setTotalPecas(p.getItens().stream().filter(i -> "PECA".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add));
+        p.setTotalDesconto(p.getItens().stream().map(ItemPropostaOrcamento::getDescontoValor).reduce(BigDecimal.ZERO, BigDecimal::add));
+        p.setValorTotal(p.getTotalServicos().add(p.getTotalPecas()));
+    }
+    private String hash(String token) { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); } catch (Exception e) { throw new IllegalStateException(e); } }
+    private PropostaOrcamentoResponse resposta(PropostaOrcamento p) {
+        String veiculoNome = java.util.stream.Stream.of(p.getVeiculo().getMarca() == null ? null : p.getVeiculo().getMarca().getNome(), p.getVeiculo().getModelo() == null ? null : p.getVeiculo().getModelo().getNome()).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(" "));
+        String empresaNome = empresas.findById(p.getEmpresaId()).map(e -> java.util.Objects.toString(e.getNomeFantasia(), java.util.Objects.toString(e.getRazaoSocial(), "Empresa"))).orElse("Empresa");
+        List<PropostaOrcamentoResponse.Item> itens = p.getItens().stream().map(i -> new PropostaOrcamentoResponse.Item(i.getId(), i.getItemPai() == null ? null : i.getItemPai().getId(), i.getTipoItem(), i.getServico() == null ? null : i.getServico().getId(), i.getProduto() == null ? null : i.getProduto().getId(), i.getDescricao(), i.getQuantidade(), i.getValorUnitario(), i.getDescontoPercentual(), i.getDescontoValor(), i.getValorFinal(), i.getTempoPrevistoMinutos(), i.isTemporario(), i.getRespostaCliente(), i.getMotivoRejeicao())).toList();
+        return new PropostaOrcamentoResponse(p.getId(), p.getNumeroProposta(), p.getCliente().getId(), p.getCliente().getNomeCompleto(), empresaNome, p.getVeiculo().getId(), p.getVeiculo().getPlaca(), veiculoNome, p.getStatus(), p.getProblemaRelatado(), p.getTotalServicos(), p.getTotalPecas(), p.getTotalDesconto(), p.getValorTotal(), p.getDataCadastro(), p.getDataEnvio(), p.getDataResposta(), p.getOrdemServico() == null ? null : p.getOrdemServico().getId(), p.getOrdemServico() == null ? null : p.getOrdemServico().getNumeroOS(), itens);
+    }
+}

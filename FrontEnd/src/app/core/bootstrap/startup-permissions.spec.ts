@@ -62,6 +62,14 @@ describe('Application Shell roles and navigation', () => {
     expect(roles.addRole).toHaveBeenCalledWith('ADMIN', loaded);
   });
 
+  it('recognizes the signed ROLE_ADMIN claim from the authenticated session', () => {
+    (startup as any).setPermissions({ roles: ['ROLE_ADMIN'], permissions: ['OS_VISUALIZAR'] });
+    const loaded = permissions.loadPermissions.calls.mostRecent().args[0] as string[];
+    expect(loaded).toContain('GERAL_CONFIG_SISTEMA');
+    expect(loaded).toContain('OS_VISUALIZAR');
+    expect(roles.addRole).toHaveBeenCalledWith('ROLE_ADMIN', loaded);
+  });
+
   it('hides restricted menu entries for a profile without grants', () => {
     permissions.getPermission.and.returnValue(undefined);
     const menu: any[] = [

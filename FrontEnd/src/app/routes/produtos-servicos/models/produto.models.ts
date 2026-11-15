@@ -162,6 +162,7 @@ export interface UnidadeMedidaResponse {
 
 export interface ProdutoRequest {
   empresaId: number;
+  tipoProduto?: 'PECA' | 'INSUMO';
   categoriaId?: number;
   unidadeMedidaId?: number;
 
@@ -169,6 +170,12 @@ export interface ProdutoRequest {
   codigoInterno: string;
   codigoBarras?: string;
   codigoFabricante?: string;
+  codigoEmpresa?: string;
+  codigoLocaliza?: string;
+  quilometragemManutencao?: number;
+  unidadeAlternativa?: string;
+  fatorConversao?: number;
+  disponivelDiagnostico?: boolean;
   nome: string;
   descricao?: string;
   descricaoDetalhada?: string;
@@ -217,8 +224,8 @@ export interface ProdutoRequest {
   enderecoEstoque?: string;
   setor?: string;
   dataVencimento?: string; // LocalDate is string in TS (ISO format yyyy-MM-dd)
-  codigoSubstituto1?: string;
-  codigoSubstituto2?: string;
+  codigoSubstituto1?: string | null;
+  codigoSubstituto2?: string | null;
   descontoFornecedorPercentual?: number;
   
   dadosFiscais?: ProdutoFiscal;
@@ -228,5 +235,6 @@ export interface ProdutoResponse extends ProdutoRequest {
   id: number;
   categoriaNome?: string;
   unidadeMedidaSigla?: string;
+  dadosFiscais: ProdutoFiscal;
 }
 
