@@ -1,73 +1,89 @@
 <p-confirmDialog appendTo="body" />
 
-<div class="flex flex-col h-full gap-6">
+<div class="pagina-os flex flex-col h-full gap-6">
+
+  <nav class="abas-os" aria-label="Orçamentos e serviços">
+    <a routerLink="/os" aria-current="page"><i class="pi pi-clipboard"></i> Ordem de serviços</a>
+    <span aria-disabled="true"><i class="pi pi-calendar"></i> Acompanhamento</span>
+    <span aria-disabled="true"><i class="pi pi-chart-line"></i> Indicadores</span>
+    <span aria-disabled="true"><i class="pi pi-upload"></i> Importação</span>
+    <span aria-disabled="true"><i class="pi pi-database"></i> Orçamentos migrados</span>
+  </nav>
+
+  <header class="cabecalho-os">
+    <h1>Ordens de serviço <i class="pi pi-question-circle" aria-hidden="true"></i></h1>
+    <div class="acoes-os">
+      <button type="button" class="botao-os" disabled title="Importação de OS ainda sem tela correspondente"><i class="pi pi-upload"></i> Importar OS</button>
+      <button type="button" class="botao-os principal" aria-label="Abrir OS" (click)="onCadastrar()"><i class="pi pi-plus" aria-hidden="true"></i> Abrir OS</button>
+    </div>
+  </header>
 
   <!-- Actions Bar — padrão Stripe/Veículo -->
   <div class="flex flex-row gap-3 justify-between items-center bg-white p-2 rounded-xl border border-slate-200 shadow-sm flex-wrap">
 
     <!-- Search -->
-    <div class="relative w-full sm:max-w-md group">
+    <div class="pesquisa-os relative w-full sm:max-w-md group">
       <mat-icon class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-600 transition-colors !text-[18px] !w-[18px] !h-[18px] pointer-events-none">search</mat-icon>
       <input pInputText [(ngModel)]="search" (keyup.enter)="onBuscar()"
-        placeholder="Buscar por OS, cliente, placa..."
-        class="w-full !pl-12 pr-4 py-2.5 bg-transparent border-0 ring-0 focus:ring-0 text-sm text-slate-800 placeholder:text-slate-400 outline-none" />
+        placeholder="Pesquisar ordens de serviço"
+        class="entrada-pesquisa-os" />
     </div>
 
     <!-- Right buttons -->
     <div class="flex gap-2 items-center">
       <button (click)="onBuscar()"
         class="px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-sm font-medium flex items-center gap-1.5 transition-colors shadow-sm">
-        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">refresh</mat-icon>
-        <span class="hidden sm:inline">Atualizar</span>
-      </button>
-      <button (click)="onCadastrar()"
-        class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2 text-sm whitespace-nowrap">
-        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
-        <span>Nova OS</span>
-      </button>
-      <button (click)="onCadastrarOrcamento()"
-        class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2 text-sm whitespace-nowrap">
-        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">request_quote</mat-icon>
-        <span class="hidden sm:inline">Novo Orçamento</span>
+        <i class="pi pi-filter" aria-hidden="true"></i>
+        <span class="hidden sm:inline">Filtrar</span>
       </button>
     </div>
   </div>
 
   <!-- Data Table -->
-  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col h-full">
+  <div #tabelaOs class="tabela-os bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col h-full">
+    <div class="barra-tabela-os">
+      <button type="button" class="botao-os botao-icone" (click)="alternarTelaCheia(tabelaOs)" aria-label="Ampliar tabela"><i class="pi pi-expand"></i></button>
+      <button type="button" class="alternar-selecao-os" (click)="alternarModoSelecao()"><i [class]="selecaoHabilitada ? 'pi pi-check-square' : 'pi pi-stop'"></i> {{ selecaoHabilitada ? 'Desabilitar seleção' : 'Habilitar seleção' }}</button>
+      <span class="espaco-barra-os"></span>
+      <button type="button" class="botao-os envio-os" disabled><i class="pi pi-whatsapp"></i> Enviar</button>
+      <button type="button" class="botao-os" disabled title="Relatórios da listagem indisponíveis"><i class="pi pi-file"></i> Relatórios</button>
+      <button type="button" class="botao-os" aria-label="Colunas" [matMenuTriggerFor]="menuColunas"><i class="pi pi-table" aria-hidden="true"></i> Colunas</button>
+      <button type="button" class="botao-os" [matMenuTriggerFor]="opcoesListagem" aria-label="Mais opções da listagem"><i class="pi pi-ellipsis-v"></i></button>
+    </div>
     <div class="overflow-x-auto flex-1">
       <table class="w-full text-left border-collapse">
         <thead class="bg-gray-50 border-b border-gray-200">
           <tr>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-left align-middle">Nº OS</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-left align-middle">Veículo</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-left align-middle">Cliente</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-right align-middle">Valor</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-left align-middle">Situação</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-left align-middle">Tipo</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-left align-middle">Status</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-left align-middle">Etiqueta</th>
-            <th class="py-3 px-4 text-xs font-semibold text-gray-500 text-right align-middle">Ações</th>
+            <th *ngIf="selecaoHabilitada" class="celula-selecao"><input type="checkbox" aria-label="Selecionar ordens desta página" [checked]="todasSelecionadas" [indeterminate]="selecionadas.size > 0 && !todasSelecionadas" (change)="selecionarPagina()" /></th>
+            <th [hidden]="!colunaVisivel(0)" class="coluna-numero">Nº OS <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
+            <th [hidden]="!colunaVisivel(1)" class="coluna-veiculo">Veículo <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
+            <th [hidden]="!colunaVisivel(2)" class="coluna-cliente">Cliente <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
+            <th [hidden]="!colunaVisivel(3)" class="coluna-preco">Preço</th>
+            <th [hidden]="!colunaVisivel(4)" class="coluna-situacao">Situação <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
+            <th [hidden]="!colunaVisivel(5)" class="coluna-tipo">Tipo <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
+            <th [hidden]="!colunaVisivel(6)" class="coluna-status">Status <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
+            <th [hidden]="!colunaVisivel(7)" class="coluna-etiqueta">Etiqueta <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
+            <th class="coluna-acoes"><span class="sr-only">Ações</span></th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100 bg-white">
 
           <!-- Rows -->
-          <tr *ngFor="let row of orders" class="group hover:bg-gray-50 transition-colors duration-200">
+          <tr *ngFor="let row of orders" class="group hover:bg-gray-50 transition-colors duration-200" [class.linha-selecionada]="selecionadas.has(row.os)">
+            <td *ngIf="selecaoHabilitada" class="celula-selecao"><input type="checkbox" [attr.aria-label]="'Selecionar OS ' + row.numeroOS" [checked]="selecionadas.has(row.os)" (change)="alternarSelecao(row.os)" /></td>
 
             <!-- OS / Tipo -->
-            <td class="py-3 px-4 align-middle">
+            <td [hidden]="!colunaVisivel(0)" class="coluna-numero py-3 px-4 align-middle">
               <div class="flex items-center gap-3">
                 <div class="flex flex-col">
                   <button type="button" class="font-semibold text-blue-700 text-sm hover:underline text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 rounded"
                     (click)="visualizarOS(row)" [attr.aria-label]="'Abrir ordem de serviço ' + (row.numeroOS || row.os)">{{ row.numeroOS || '#' + row.os }}</button>
-                  <span class="text-[11px] text-slate-500">{{ row.data || '—' }} {{ row.hora }}</span>
                 </div>
               </div>
             </td>
 
             <!-- Veículo -->
-            <td class="py-3 px-4 align-middle">
+            <td [hidden]="!colunaVisivel(1)" class="coluna-veiculo py-3 px-4 align-middle">
               <div class="flex flex-col">
                 <span class="font-mono text-xs font-semibold text-slate-700">{{ row.placa || '—' }}</span>
                 <span *ngIf="row.veiculo" class="text-[11px] text-slate-500">{{ row.veiculo }}</span>
@@ -75,30 +91,29 @@
             </td>
 
             <!-- Cliente -->
-            <td class="py-3 px-4 align-middle">
+            <td [hidden]="!colunaVisivel(2)" class="coluna-cliente py-3 px-4 align-middle">
               <div class="flex items-center gap-2 text-sm text-slate-700 font-medium">
-                <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-slate-400 shrink-0">person</mat-icon>
                 <span class="truncate max-w-[160px]">{{ row.cliente || 'Sem cliente' }}</span>
               </div>
             </td>
 
             <!-- Valor -->
-            <td class="py-3 px-4 align-middle text-right text-sm font-medium text-slate-700">
+            <td [hidden]="!colunaVisivel(3)" class="coluna-preco py-3 px-4 align-middle text-sm font-medium text-slate-700">
               {{ row.valorTotal === null ? '—' : (row.valorTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}
             </td>
 
             <!-- Situação -->
-            <td class="py-3 px-4 align-middle text-sm text-slate-600">
+            <td [hidden]="!colunaVisivel(4)" class="coluna-situacao py-3 px-4 align-middle text-sm text-slate-600">
               {{ row.situacao || '—' }}
             </td>
 
             <!-- Tipo -->
-            <td class="py-3 px-4 align-middle text-sm text-slate-600">
-              {{ row.tipoLabel || '—' }}
+            <td [hidden]="!colunaVisivel(5)" class="coluna-tipo py-3 px-4 align-middle text-sm text-slate-600">
+              <span class="tipo-os">{{ row.tipoLabel || '—' }}</span>
             </td>
 
             <!-- Status -->
-            <td class="py-3 px-4 align-middle">
+            <td [hidden]="!colunaVisivel(6)" class="coluna-status py-3 px-4 align-middle">
               <span *ngIf="row.statusNome"
                 class="font-medium text-[10px] px-2.5 py-1 rounded-full border"
                 [ngClass]="row.statusCor ? '' : getStatusClass(row.statusNome, '')"
@@ -111,10 +126,10 @@
             </td>
 
             <!-- Etiqueta -->
-            <td class="py-3 px-4 align-middle text-sm text-slate-500">—</td>
+            <td [hidden]="!colunaVisivel(7)" class="coluna-etiqueta py-3 px-4 align-middle text-sm text-slate-500">—</td>
 
             <!-- Actions -->
-            <td class="py-3 px-4 align-middle text-right">
+            <td class="coluna-acoes py-3 px-4 align-middle text-right">
               <button mat-icon-button [matMenuTriggerFor]="actionsMenu" (click)="setCurrent(row)"
                 class="text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors w-8 h-8 flex items-center justify-center">
                 <mat-icon class="!text-[20px] !w-[20px] !h-[20px]">more_vert</mat-icon>
@@ -124,7 +139,7 @@
 
           <!-- Empty State -->
           <tr *ngIf="orders.length === 0 && !loading">
-            <td colspan="9" class="py-12 text-center">
+            <td [attr.colspan]="9 - colunasOcultas.size + (selecaoHabilitada ? 1 : 0)" class="py-12 text-center">
               <div class="flex flex-col items-center gap-3 text-slate-400">
                 <div class="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
                   <mat-icon class="!text-2xl text-slate-400">assignment</mat-icon>
@@ -139,7 +154,7 @@
 
           <!-- Loading -->
           <tr *ngIf="loading">
-            <td colspan="9" class="py-12 text-center text-slate-500 text-sm">
+            <td [attr.colspan]="9 - colunasOcultas.size + (selecaoHabilitada ? 1 : 0)" class="py-12 text-center text-slate-500 text-sm">
               <i class="pi pi-spin pi-spinner mr-2 text-blue-600"></i> Carregando...
             </td>
           </tr>
@@ -169,6 +184,14 @@
 </div>
 
 <!-- Actions Menu -->
+<mat-menu #menuColunas="matMenu">
+  @for (coluna of colunas; track coluna; let indice = $index) {
+    <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="colunaVisivel(indice)" (click)="$event.stopPropagation(); alternarColuna(indice)"><mat-icon>{{ colunaVisivel(indice) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ coluna }}</button>
+  }
+</mat-menu>
+<mat-menu #opcoesListagem="matMenu">
+  <button mat-menu-item (click)="onCadastrarOrcamento()"><mat-icon>request_quote</mat-icon> Novo Orçamento</button>
+</mat-menu>
 <mat-menu #actionsMenu="matMenu" class="!rounded-xl !border !border-slate-100 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.1)] !py-1.5 min-w-[200px] !bg-white" xPosition="before">
   <button mat-menu-item (click)="currentRow && visualizarOS(currentRow)"
     class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">

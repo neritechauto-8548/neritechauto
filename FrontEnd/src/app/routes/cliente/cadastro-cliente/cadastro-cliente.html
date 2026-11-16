@@ -1,4 +1,7 @@
-<main class="nt-client-form-page" [class.nt-client-record-page]="isEditMode && !modalMode" [class.nt-client-vehicles-active]="isEditMode && !modalMode && activeIndex === 3">
+<main class="nt-client-form-page" [class.nt-client-record-page]="isEditMode && !modalMode" [class.nt-client-vehicles-active]="isEditMode && !modalMode && activeIndex === 3" [class.cliente-em-painel-os]="emPainelOS">
+  @if (emPainelOS) {
+    <header class="cabecalho-cliente-painel-os"><h2 id="titulo-cliente-painel-os">Editar cliente</h2><button type="button" (click)="cancelar()" aria-label="Fechar edição do cliente">×</button></header>
+  }
 
   @if (modalMode) {
     <div class="nt-ref-client-modal">
@@ -121,6 +124,7 @@
       <div class="nt-client-record-identity">
         <span class="nt-client-record-avatar" aria-hidden="true">{{ iniciaisCliente }}</span>
         <div class="nt-client-record-name"><strong>{{ nomeExibicaoCliente }}</strong>
+          @if (emPainelOS) { <small class="documento-cliente-painel-os">{{ model.cpfCnpj || 'Sem documento' }}</small> }
           <div class="nt-client-record-category">
             <button type="button" class="nt-client-category-trigger" (click)="alternarCategoriasCliente()" [attr.aria-expanded]="categoriaAberta">
               <span class="nt-client-category-color" [class.sem-cor]="!obterCorCategoriaCliente()" [style.backgroundColor]="obterCorCategoriaCliente()" aria-hidden="true"></span>{{ model.categoria || 'Selecionar' }}⌄
@@ -208,7 +212,7 @@
           @else if (i === 1) { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> }
           @else if (i === 2) { <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6.5 16c.5-2 4.5-2 5 0m2-5h3m-3 3h3"/></svg> }
           @else { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h2l2-5h9l4 5h1a1 1 0 0 1 1 1v4h-2"/><path d="M3 13v5h3m12 0h2m-14 0a2 2 0 1 0 4 0m8 0a2 2 0 1 0 4 0M7 8l1-3h7l2 3"/></svg> }
-          <span>{{ tab.label }}</span>
+          <span>{{ emPainelOS && i === 0 ? 'Geral' : (emPainelOS && i === 2 ? 'Contato' : tab.label) }}</span>
         </button>
       }
     </nav>
@@ -233,7 +237,7 @@
                     <input pInputText ntCnpjMask [(ngModel)]="model.cpfCnpj" (blur)="onDocumentoBlur()" maxlength="18" placeholder="Informe um CNPJ" />
                   }
                 </label>
-                <label>Doc. identificação estrangeiro
+                <label [hidden]="emPainelOS">Doc. identificação estrangeiro
                   <input pInputText [(ngModel)]="model.documentoEstrangeiro" maxlength="80" placeholder="Informe um Doc. identificação estrangeiro" />
                 </label>
                 @if (model.tipoPessoa === 'Física') {
@@ -465,7 +469,7 @@
             <span class="nt-client-form-spinner" aria-hidden="true"></span> Salvando...
           } @else {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>
-            Salvar cliente
+            {{ emPainelOS ? 'Salvar' : 'Salvar cliente' }}
           }
         </button>
       </footer>

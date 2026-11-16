@@ -1,0 +1,46 @@
+[
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.ts",
+    "sha256": "9143f48254df5261dac861820d864cc0bc78593261fc388eea6433842edb0e4d"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.html",
+    "sha256": "e36a6cf81ef8472e5268003694d12acd9094d5dfd88bb7b22d7c0a258b471edc"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.scss",
+    "sha256": "52cebb347428424d54979130e4a64c1738eae71d1556c76d256528a2916e6ced"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/cliente/cadastro-cliente/cadastro-cliente.ts",
+    "sha256": "f6d1a65a4381ea6c41712a099e575ce22df8a066a0ccec5f8d3381362cfc5d00"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/cliente/cadastro-cliente/cadastro-cliente.html",
+    "sha256": "17d2599f4469e6db3e2e9d2c08241235ebd08f024adaed1b61e0c5901b5ecbca"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/cliente/cadastro-cliente/cadastro-cliente.scss",
+    "sha256": "074fdb62ffb4217fd48df8d9ac33980e56e30d9dffcb99ef84c3167823257664"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/veiculo/cadastro-veiculo/cadastro-veiculo.ts",
+    "sha256": "0246dcac1e10d0549a7d42edfb8cd592e608f2d9dfe139fe47eba101cd60a875"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/veiculo/cadastro-veiculo/cadastro-veiculo.html",
+    "sha256": "c90ee613ea559efc620a2d255014248d48bf0f2458d55544808b0aea69e83bdf"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/veiculo/cadastro-veiculo/cadastro-veiculo.scss",
+    "sha256": "144a0d24c81e6a34bf20af66d0849c1c30d5e9628e03d85b58ea28e0928f3f1c"
+  },
+  {
+    "arquivo": "FrontEnd/src/styles.scss",
+    "sha256": "866bee9259c82fe92bfbaaa1d61583f8aa21e736306ad787a353c2a980639b64"
+  },
+  {
+    "arquivo": "FrontEnd/playwright/capturar-os-vinculos.cjs",
+    "sha256": "c93521a7b7e4c0efd6ef67ae771e38dbeed3413bb0760e803551b6e2c7163a20"
+  }
+]

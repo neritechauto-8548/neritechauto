@@ -1,0 +1,26 @@
+[
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/ordem-servico/ordem-servico.html",
+    "sha256": "fd42822983d907d3779edeaaf4311dc9bcffcd5f811125964986e30896561aa6"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/ordem-servico/ordem-servico.scss",
+    "sha256": "cc6cd3291ca0f2d088d4ea89107e1af1a2171b99c591faa07127c6043953fda9"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/os.routes.ts",
+    "sha256": "fd011743653e085919709e1869db034db72702793f7af1122b9637e6db2c3ef9"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.html",
+    "sha256": "c8efd9dedba8eb4bc712935f04999d5153ae32fa73636b178f370b8ae264eb3b"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.scss",
+    "sha256": "2f96b95cbc49a52ec917948b8ccfe18296e2c4c8452f1d8b29f1802c695f58ce"
+  },
+  {
+    "arquivo": "FrontEnd/src/styles.scss",
+    "sha256": "b4df65a94bc73a1c6dd0a3b96c19ed134590009027451bf952d0f3ac1b965b25"
+  }
+]

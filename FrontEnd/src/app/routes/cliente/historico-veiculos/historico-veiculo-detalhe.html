@@ -1,5 +1,6 @@
-<main class="hv-page hv-detail" aria-labelledby="hv-detail-title">
-  <nav class="hv-breadcrumb" aria-label="Caminho da página">
+<main class="hv-page hv-detail" [class.hv-drawer-os]="emPainelOS" [attr.aria-labelledby]="emPainelOS ? 'titulo-historico-painel-os' : 'hv-detail-title'">
+  @if (emPainelOS) { <header class="hv-drawer-header"><h2 id="titulo-historico-painel-os">Histórico do veículo</h2><button type="button" (click)="fechar.emit()" aria-label="Fechar histórico do veículo">×</button></header> }
+  <nav *ngIf="!emPainelOS" class="hv-breadcrumb" aria-label="Caminho da página">
     <a routerLink="/home">NERITECH AUTO</a><span>›</span>
     <a routerLink="/cliente/listar">Clientes</a><span>›</span>
     <a routerLink="/cliente/historico-veiculos">Histórico de veículos</a><span>›</span><span>Detalhes</span>
@@ -7,7 +8,13 @@
   @if(carregandoVeiculo){<div class="hv-status" role="status">Carregando dados do veículo…</div>}
   @else if(erroVeiculo){<div class="hv-status hv-error" role="alert">{{erroVeiculo}} <a routerLink="/cliente/historico-veiculos">Voltar</a></div>}
   @else if(veiculo){
-    <section class="hv-summary" aria-label="Resumo do cliente e veículo">
+    @if(emPainelOS) {
+      <section class="hv-drawer-summary" aria-label="Veículo e cliente atual">
+        <div class="hv-drawer-car"><h3>{{veiculo.placa}} · {{veiculo.marca || 'Marca não informada'}}</h3><p>{{veiculo.modelo || 'Modelo não informado'}}</p><div class="hv-drawer-photo">@if(fotoUrl){<img [src]="fotoUrl" alt="Imagem do veículo vinculado" />} @else {<svg viewBox="0 0 80 50" aria-label="Sem imagem do veículo"><path d="M8 31h64l-8-15H17L8 31Zm0 0v10h12m40 0h12V31"/><circle cx="23" cy="41" r="6"/><circle cx="57" cy="41" r="6"/></svg>}</div><div class="hv-drawer-meta"><div><small>Cor</small><strong>{{corVeiculo || 'Não informada'}}</strong></div><div><small>Combustível</small><strong>{{veiculo.combustivel || 'Não informado'}}</strong></div><div><small>Fabricação/Modelo</small><strong>{{veiculo.anoFabricacao || '—'}}/{{veiculo.anoModelo || '—'}}</strong></div><div><small>Tipo de veículo</small><strong>{{veiculo.tipoVeiculo || '—'}}</strong></div></div></div>
+        <div class="hv-drawer-client"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M5 22v-4a7 7 0 0 1 14 0v4"/></svg><div><small>Cliente atual</small><strong>{{veiculo.cliente}}</strong></div></div>
+      </section>
+    }
+    <section *ngIf="!emPainelOS" class="hv-summary" aria-label="Resumo do cliente e veículo">
       <div class="hv-summary-client">
         <div class="hv-avatar" aria-hidden="true">{{initials}}</div>
         <div><a [routerLink]="['/cliente/editar',veiculo.clienteId]">{{veiculo.cliente}}</a><small>{{veiculo.documento || 'Sem documento'}}</small>
@@ -32,11 +39,11 @@
     </section>
     @if(erroImpressao){<p class="hv-error" role="alert">{{erroImpressao}}</p>}
     <section class="hv-history-panel" aria-label="Históricos">
-      <h2>Históricos</h2>
+      <h2 *ngIf="!emPainelOS">Históricos</h2>
       <div class="hv-detail-filters">
         <input type="search" [ngModel]="busca" (ngModelChange)="buscaAlterada($event)"
           placeholder="Pesquisar pela descrição dos itens" aria-label="Pesquisar descrições e OS" />
-        <select [(ngModel)]="ordenar" (ngModelChange)="reload()" aria-label="Ordenar por">
+        <select *ngIf="!emPainelOS" [(ngModel)]="ordenar" (ngModelChange)="reload()" aria-label="Ordenar por">
           <option value="OS">OS</option><option value="ENTRADA">Data de entrada</option>
         </select>
         <div class="hv-segmented" role="group" aria-label="Situação das ordens">

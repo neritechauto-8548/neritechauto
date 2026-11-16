@@ -172,7 +172,7 @@ export class StartupService {
         { route: 'ncm', name: 'NCM', type: 'link', icon: 'number', disabled: true },
         { route: 'nfe/inutilizar-numeracao', name: 'Inutilizar faixa de numeração', type: 'link', icon: 'document' },
       ] },
-      { route: 'importacoes', name: 'Importações', type: 'link', icon: 'import', disabled: true, badge: { color: 'novo', value: 'Novo' } },
+      { route: 'importacoes/visual', name: 'Importações', type: 'link', icon: 'import', badge: { color: 'novo', value: 'Novo' } },
       { route: 'relatorios/curva-abc', name: 'Relatórios', type: 'link', icon: 'analytics' },
       { route: 'pdv', name: 'Venda direta', type: 'link', icon: 'pdv' },
     ];
@@ -187,7 +187,7 @@ export class StartupService {
       '/configuracoes/transportadoras', '/produtos-servicos/estoque', '/produtos-servicos/consulta-pecas', '/produtos-servicos/cotacoes', '/fornecedor/compras',
       '/configuracoes/inventario', '/financeiro/contas', '/financeiro/receber',
       '/financeiro/caixa', '/fiscal/nfe/nfe-lista', '/fiscal/nfe/inutilizar-numeracao',
-      '/relatorios/curva-abc', '/pdv',
+      '/relatorios/curva-abc', '/pdv', '/importacoes/visual',
     ]);
     const markUnavailable = (items: Array<Menu | MenuChildrenItem>, parents: string[] = []) => {
       for (const item of items) {

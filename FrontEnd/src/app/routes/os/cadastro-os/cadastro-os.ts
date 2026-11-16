@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -54,6 +55,7 @@ import { ConfirmationService } from 'primeng/api';
   styleUrls: ['./cadastro-os.scss'],
   imports: [
     CommonModule,
+    A11yModule,
     FormsModule,
     ReactiveFormsModule,
     RouterModule,
@@ -78,6 +80,9 @@ import { ConfirmationService } from 'primeng/api';
   providers: [ConfirmationService, MessageService]
 })
 export class CadastroOS implements OnInit {
+  @Input() emPainel = false;
+  @Output() readonly fecharPainel = new EventEmitter<void>();
+  etapaAbertura = 1;
   private osService = inject(OrdemServicoService);
   private seguradoraService = inject(SeguradoraService);
   private itemService = inject(ItemOSService);
@@ -753,6 +758,7 @@ export class CadastroOS implements OnInit {
   }
 
   voltar() {
+     if (this.emPainel) { this.fecharPainel.emit(); return; }
      this.router.navigate([this.isOrcamento ? '/orcamento' : '/os']);
   }
 }

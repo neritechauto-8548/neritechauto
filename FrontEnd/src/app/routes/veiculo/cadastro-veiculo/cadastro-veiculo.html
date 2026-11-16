@@ -1,6 +1,6 @@
 
 @if (modalMode) {
-  <section class="nt-ref-vehicle-drawer" [attr.aria-label]="id ? 'Edição do veículo' : 'Criação do veículo'">
+  <section class="nt-ref-vehicle-drawer" [class.veiculo-em-painel-os]="emPainelOS" [attr.aria-label]="id ? 'Edição do veículo' : 'Criação do veículo'">
     <p-toast />
     <header class="nt-ref-vehicle-header"><h2>{{ id ? 'Edição do veículo' : 'Criação do veículo' }}</h2><button type="button" (click)="cancelar()" aria-label="Fechar cadastro">×</button></header>
     <div class="nt-ref-vehicle-scroll">

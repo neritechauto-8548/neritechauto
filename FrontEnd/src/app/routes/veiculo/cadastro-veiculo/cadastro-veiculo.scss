@@ -193,3 +193,12 @@
 .nt-ref-vehicle-footer{height:66px;min-height:66px;padding:12px 28px}
 .nt-ref-vehicle-footer button{height:42px;min-height:42px;font-size:14px}
 @media(max-width:610px){.nt-ref-vehicle-scroll{padding:14px}.nt-ref-vehicle-footer{padding:10px 14px}}
+/* O drawer aberto da OS mantém o foco nos dados do veículo já vinculado. */
+.veiculo-em-painel-os .nt-ref-customer-card,.veiculo-em-painel-os .nt-ref-vehicle-scroll > .nt-ref-vehicle-block:nth-child(2) { display:none; }
+.veiculo-em-painel-os .nt-ref-vehicle-image { min-height:292px; height:292px; }
+.veiculo-em-painel-os .nt-ref-vehicle-image img { max-height:240px; object-fit:contain; }
+.veiculo-em-painel-os .nt-ref-vehicle-scroll { padding-top:24px; }
+.veiculo-em-painel-os .nt-ref-vehicle-block:has(.nt-ref-vehicle-image) > h3 { margin:-16px -16px 0; padding:10px 12px 0; min-height:36px; background:#f8f9fa; }
+.veiculo-em-painel-os .nt-ref-vehicle-block:has(.nt-ref-vehicle-image) > p { margin:0 -16px 12px; padding:0 12px 12px 56px; border-bottom:1px solid #d8dee7; background:#f8f9fa; }
+.veiculo-em-painel-os .nt-ref-vehicle-fields { gap:18px 16px; }
+.veiculo-em-painel-os .nt-ref-vehicle-fields input,.veiculo-em-painel-os .nt-ref-vehicle-fields select { min-height:42px; }

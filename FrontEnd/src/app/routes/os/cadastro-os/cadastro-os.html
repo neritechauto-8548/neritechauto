@@ -1,25 +1,26 @@
-<div class="flex flex-col h-full bg-slate-50 relative min-h-screen">
+<div class="cadastro-os-pagina flex flex-col h-full bg-slate-50 relative min-h-screen" [class.em-painel]="emPainel" [cdkTrapFocus]="emPainel" [cdkTrapFocusAutoCapture]="emPainel" [attr.role]="emPainel ? 'dialog' : null" [attr.aria-modal]="emPainel ? 'true' : null" aria-labelledby="titulo-cadastro-os">
 
   <p-confirmDialog [style]="{width: '450px'}" />
   <p-toast [style]="{top: '90px'}" [baseZIndex]="99999" />
 
   <!-- Action Bar (Sticky Top) — padrão cadastro-veiculo -->
-  <div class="bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-sm">
+  <div class="cabecalho-cadastro-os bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-sm">
     <div class="flex items-center gap-4">
-      <button (click)="voltar()" class="w-8 h-8 rounded-md hover:bg-slate-100 flex items-center justify-center transition-colors text-slate-600">
+      <button *ngIf="!emPainel" (click)="voltar()" class="w-8 h-8 rounded-md hover:bg-slate-100 flex items-center justify-center transition-colors text-slate-600">
         <i class="pi pi-arrow-left text-sm"></i>
       </button>
       <div>
-        <h1 class="text-base font-semibold text-slate-900 leading-tight">
-          {{ osId ? ('Editando OS #' + (osData?.numeroOS || '')) : (isCriarOrcamento ? 'Novo Orçamento' : 'Nova Ordem de Serviço') }}
+        <h1 id="titulo-cadastro-os" class="text-base font-semibold text-slate-900 leading-tight">
+          {{ osId ? ('Editando OS #' + (osData?.numeroOS || '')) : (isCriarOrcamento ? 'Novo Orçamento' : 'Abrir ordem de serviço') }}
         </h1>
         <span class="text-xs text-slate-500 font-normal">
-          {{ osId ? 'Editando registro #' + osId : 'Preencha os dados abaixo' }}
+          {{ osId ? 'Editando registro #' + osId : 'Preencha as informações para abrir a ordem de serviço' }}
         </span>
       </div>
     </div>
 
-    <div class="flex gap-3 items-center">
+    <button *ngIf="emPainel" type="button" class="fechar-cadastro-os" aria-label="Fechar abertura de ordem de serviço" cdkFocusInitial (click)="voltar()"><i class="pi pi-times"></i></button>
+    <div *ngIf="!emPainel" class="flex gap-3 items-center">
       <!-- Excluir (apenas edição) -->
       <button *ngIf="osId" (click)="excluirOS()"
         class="px-3.5 py-1.5 rounded-md border border-rose-200 bg-white text-rose-600 font-medium hover:bg-rose-50 hover:border-rose-300 transition-colors text-sm flex items-center gap-1.5 shadow-sm">
@@ -45,12 +46,12 @@
     </div>
   </div>
 
-  <div [formGroup]="osForm" class="p-6 w-full space-y-6 mx-auto">
+  <div [formGroup]="osForm" class="conteudo-cadastro-os p-6 w-full space-y-6 mx-auto">
 
     <!-- Seção: Identificação -->
-    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+    <div #complemento class="secao-complemento bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm" [class.etapa-inativa]="emPainel && etapaAbertura === 1">
       <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100">
-        <h3 class="font-bold text-slate-800 text-sm">Identificação da OS</h3>
+        <h3 class="font-bold text-slate-800 text-sm">{{ emPainel ? 'Dados do complemento' : 'Identificação da OS' }}</h3>
       </div>
       <div class="p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
 
@@ -86,9 +87,9 @@
     </div>
 
     <!-- Seção: Cliente e Veículo -->
-    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+    <div #dadosVeiculo class="secao-veiculo bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm" [class.etapa-inativa]="emPainel && etapaAbertura === 2">
       <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100">
-        <h3 class="font-bold text-slate-800 text-sm">Cliente e Veículo</h3>
+        <h3 class="font-bold text-slate-800 text-sm">{{ emPainel ? 'Dados do veículo' : 'Cliente e Veículo' }}</h3>
       </div>
       <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -144,10 +145,13 @@
           </div>
         </div>
       </div>
+      @if (emPainel) {
+        <div class="continuar-abertura-os"><button type="button" (click)="etapaAbertura = 2; complemento.scrollIntoView({ block: 'start', behavior: 'smooth' })">Continuar <i class="pi pi-arrow-right" aria-hidden="true"></i></button></div>
+      }
     </div>
 
     <!-- Seção: Datas -->
-    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+    <div class="secao-datas bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm" [class.etapa-inativa]="emPainel && etapaAbertura === 1">
       <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100">
         <h3 class="font-bold text-slate-800 text-sm">Datas e Horários</h3>
       </div>
@@ -184,7 +188,7 @@
     </div>
 
     <!-- Seção: Observações -->
-    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+    <div class="secao-observacoes bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm" [class.etapa-inativa]="emPainel && etapaAbertura === 1">
       <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100">
         <h3 class="font-bold text-slate-800 text-sm">Observações</h3>
       </div>
@@ -206,6 +210,12 @@
 
   </div>
 
+  @if (emPainel && etapaAbertura === 2) {
+    <footer class="rodape-cadastro-os">
+      <button type="button" (click)="etapaAbertura = 1; dadosVeiculo.scrollIntoView({ block: 'start', behavior: 'smooth' })"><i class="pi pi-angle-left"></i> Voltar</button>
+      <button type="button" class="salvar-cadastro-os" (click)="salvarHeader()" [disabled]="loading">{{ loading ? 'Salvando...' : 'Salvar ordem de serviço' }} <i class="pi pi-save"></i></button>
+    </footer>
+  }
   @if (osId && !isOrcamento) {
     <section class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 mx-4 mb-6 space-y-4"
       aria-labelledby="os-seguradora-titulo">

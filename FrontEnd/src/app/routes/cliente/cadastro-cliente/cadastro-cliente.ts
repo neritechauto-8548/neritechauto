@@ -90,6 +90,8 @@ export class CadastroCliente implements OnInit {
   private readonly itensConfiguracao = inject(ItensConfiguracaoService);
 
   @Input() modalMode = false;
+  @Input() emPainelOS = false;
+  @Input() clienteId: string | number | null = null;
   @Output() saved = new EventEmitter<any>();
   @Output() canceled = new EventEmitter<void>();
 
@@ -366,7 +368,7 @@ export class CadastroCliente implements OnInit {
 
   ngOnInit() {
     // Verifica se há ID na rota para edição
-    const uuid = this.route.snapshot.paramMap.get('uuid');
+    const uuid = this.clienteId ?? this.route.snapshot.paramMap.get('uuid');
     if (uuid) {
       this.isEditMode = true;
       this.savedClienteId = uuid; // Pode ser string ou numérico
@@ -1259,7 +1261,7 @@ export class CadastroCliente implements OnInit {
   }
 
   cancelar() {
-    if (this.modalMode) {
+    if (this.modalMode || this.emPainelOS) {
       this.canceled.emit();
     } else {
       this.voltarParaLista();

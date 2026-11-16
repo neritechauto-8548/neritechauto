@@ -1,0 +1,42 @@
+[
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/ordem-servico/ordem-servico.html",
+    "sha256": "85edf6e5c5c9378059b964a9d581c60dd69bf035d9aa434ae50554a1f33190e4"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/ordem-servico/ordem-servico.scss",
+    "sha256": "ff253e9fd7a9fd6976582c9bc2f5fb6b43d10aaf19930623ac4f7615d3b3d676"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/ordem-servico/ordem-servico.ts",
+    "sha256": "b50ab88f5a48a72c7c4724cadb43307d2459c7952eeae51f987f7d1e2f0b5ac2"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/cadastro-os/cadastro-os.html",
+    "sha256": "6cbc74e21c814807d3aab60e975e784260989d92272692b9a0902de884e00a52"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/cadastro-os/cadastro-os.scss",
+    "sha256": "025eb047395a514498d0ef30ede8c82ffad068bfd163bbf80ef51b596ad1b4bb"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/cadastro-os/cadastro-os.ts",
+    "sha256": "13d70f42fc4eb7d13bfd8712d8bd160b46ab85d17947ef837068445d6d97d6fa"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.html",
+    "sha256": "7c1c8847f7cfd92fd78120fb3a8bbba225a387caad625d93c0e29ed647ace29d"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.scss",
+    "sha256": "8b21c0e5b49a8095c36f9abda89741db3f3603575e1cda62a9afd5fee2d5c071"
+  },
+  {
+    "arquivo": "FrontEnd/src/app/routes/os/visualizar-os/visualizar-os.ts",
+    "sha256": "58f9d7cbe2a14581d53ce791e8518995a1ffca1cd60f8148c86bf0de41b24c00"
+  },
+  {
+    "arquivo": "FrontEnd/src/styles.scss",
+    "sha256": "2dec5f2a016f7af537f8122ae338e8cbb1a87cc41ce574c32c894adc6d675ea8"
+  }
+]

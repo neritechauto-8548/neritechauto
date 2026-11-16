@@ -71,6 +71,7 @@ describe('Navegação lateral aprovada', () => {
       ['Contas', '/financeiro/contas'], ['Pagar & Receber', '/financeiro/receber'],
       ['Nota fiscal', '/fiscal/nfe/nfe-lista'],
       ['Inutilizar faixa de numeração', '/fiscal/nfe/inutilizar-numeracao'],
+      ['Importações', '/importacoes/visual'],
       ['Relatórios', '/relatorios/curva-abc'], ['Venda direta', '/pdv'],
     ]) {
       const encontrado = localizar(itens, nome);
@@ -81,7 +82,7 @@ describe('Navegação lateral aprovada', () => {
       'Agendamentos', 'Diagnósticos',
       'Entregas & Devoluções', 'Correções de estoque', 'Transferências de estoque',
       'Boletos bancários', 'Conciliação bancária', 'Manifestação do destinatário',
-      'Sintegra', 'NCM', 'Importações',
+      'Sintegra', 'NCM',
     ]) {
       expect(localizar(itens, nome)?.item.disabled).withContext(nome).toBeTrue();
     }

@@ -884,9 +884,42 @@ mat-sidenav-content:has(.nt-vehicle-filter-mask) {
 .cdk-overlay-pane.patio-workspace-modal { max-width: min(560px, 94vw) !important; }
 .patio-workspace-modal .workspace-dialog { border-radius: 12px; box-shadow: 0 18px 50px #0f172a33; }
 .cdk-overlay-backdrop.patio-workspace-backdrop { background: rgba(16, 24, 40, .48); }
+/* Importações cobre o shell conforme o diálogo de tela cheia das referências. */
+.cdk-overlay-container:has(.nt-importacoes-fullscreen-pane) { z-index: 25000 !important; }
+.cdk-overlay-pane.nt-importacoes-fullscreen-pane { max-width: 100vw !important; max-height: 100dvh !important; }
+.cdk-overlay-container:has(.nt-os-abertura-painel) { z-index: 25000 !important; }
+.nt-os-abertura-fundo.cdk-overlay-backdrop { background: transparent; }
+.cdk-overlay-pane.nt-os-abertura-painel { max-width: 100vw; background: #fff; border-left: 1px solid #cbd3df; box-shadow: -4px 0 12px #1018280a; }
+.nt-os-abertura-painel cadastro-os { display: block; width: 100%; height: 100%; }
+body:has(.nt-os-abertura-painel) :is(.p-select-overlay, .p-autocomplete-overlay, .p-datepicker-panel) { z-index: 26000 !important; }
+
+/* Apresentação dos canais de envio da OS, sem alterar o contrato de envio. */
+.dialogo-envio-os.p-dialog { max-width: 100vw; border: 1px solid #d8dee7; border-radius: 8px; background: #fff; color: #101828; font-family: Inter, Arial, sans-serif; }
+.dialogo-envio-os .p-dialog-header { min-height: 72px; padding: 16px; border-bottom: 1px solid #d8dee7; background: #fff; }
+.dialogo-envio-os .p-dialog-header h3 { margin: 0; font-size: 18px; line-height: 24px; }
+.dialogo-envio-os .p-dialog-header p { margin: 0; color: #8993a0; font-size: 13px; }
+.dialogo-envio-os .p-dialog-content { padding: 20px 24px; background: #fff; }
+.dialogo-envio-os .p-dialog-footer { margin-top: auto; padding: 16px 24px; border-top: 1px solid #d8dee7; background: #fff; }
+.mascara-envio-whatsapp-os.p-dialog-mask { --p-mask-background: transparent; background: transparent !important; }
+.mascara-envio-email-os.p-dialog-mask { --p-mask-background: #000c; background: #000c !important; }
+.dialogo-envio-os.envio-whatsapp-os { border-radius: 0; }
+.dialogo-envio-os.envio-whatsapp-os .p-dialog-header { min-height: 66px; padding: 12px 16px; }
+.dialogo-envio-os.envio-email-os .p-dialog-header { border-bottom: 0; }
+.menu-adicionar-item-os { min-width: 180px; width: 180px; padding: 4px; border: 1px solid #d8dee7; border-radius: 7px; background: #fff; }
+.menu-adicionar-item-os [role=menuitem] { padding: 0; color: #475467; font: 14px/20px Inter, Arial, sans-serif; }
+.menu-adicionar-item-os .p-tieredmenu-item-link { padding: 8px 10px; font: inherit; white-space: nowrap; }
+.menu-adicionar-item-os .pi { font-size: 14px; }
+.cdk-overlay-backdrop.nt-importacoes-fullscreen-backdrop { background: rgba(17, 24, 39, .44) !important; }
 @media (max-width: 767px) {
   .matero-page-content:has(app-cotacoes) { padding: 16px 12px 24px !important; }
   .cdk-overlay-pane.nt-cotacoes-edicao,
   .cdk-overlay-pane.nt-cotacoes-selecao { width: 100vw !important; }
   .cdk-overlay-pane.nt-inspecao-drawer { width: 100vw !important; }
 }
+/* Edição contextual de cliente/veículo sobre a OS, no overlay global CDK. */
+.cdk-overlay-container:has(.nt-os-edicao-painel, .nt-os-diagnosticos-painel) { z-index:25000!important; }
+.nt-os-edicao-painel { background:#fff; border-left:1px solid #cbd3df; box-shadow:-6px 0 20px #10182814; }
+.nt-os-edicao-fundo { background:transparent; }
+body:has(.nt-os-edicao-painel) :is(.p-select-overlay,.p-autocomplete-overlay,.p-datepicker-panel) { z-index:26000!important; }
+.nt-os-historico-fundo { background:rgba(0,0,0,.6); }
+.cdk-overlay-backdrop.nt-os-diagnosticos-fundo { background:transparent; }

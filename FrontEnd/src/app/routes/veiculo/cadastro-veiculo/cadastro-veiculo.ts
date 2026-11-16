@@ -63,6 +63,7 @@ export class CadastroVeiculo implements OnInit {
   private readonly permissionsService = inject(NgxPermissionsService);
 
   @Input() modalMode = false;
+  @Input() emPainelOS = false;
   @Input() veiculoId: number | null = null;
   @Input() clienteInicial: any | null = null;
   @Output() saved = new EventEmitter<VeiculoResponse>();

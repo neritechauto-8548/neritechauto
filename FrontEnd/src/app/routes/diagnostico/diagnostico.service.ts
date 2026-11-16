@@ -10,6 +10,7 @@ export interface Diagnostico {
   clienteId: number;
   dataEntrada: string;
   dataDiagnostico?: string;
+  dataCadastro?: string;
   relatoCliente?: string;
   problemaIdentificado?: string;
   causaProvavel?: string;

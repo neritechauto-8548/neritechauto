@@ -78,7 +78,7 @@
         { "name": "Inutilizar faixa de numeração", "route": "nfe/inutilizar-numeracao", "type": "link", "icon": "document" }
       ]
     },
-    { "name": "Importações", "route": "importacoes", "type": "link", "icon": "import", "disabled": true, "badge": { "color": "novo", "value": "Novo" } },
+    { "name": "Importações", "route": "importacoes/visual", "type": "link", "icon": "import", "badge": { "color": "novo", "value": "Novo" } },
     { "name": "Relatórios", "route": "relatorios/curva-abc", "type": "link", "icon": "analytics" },
     { "name": "Venda direta", "route": "pdv", "type": "link", "icon": "pdv" }
   ]

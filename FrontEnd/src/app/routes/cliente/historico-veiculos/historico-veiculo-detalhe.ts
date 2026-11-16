@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, finalize, takeUntil } from 'rxjs';
@@ -13,6 +13,11 @@ import { HistoricoOS, HistoricoPage, HistoricoVeiculo, HistoricoVeiculosService 
   styleUrl: './historico-veiculos.scss'
 })
 export class HistoricoVeiculoDetalhe implements OnInit {
+  @Input() emPainelOS = false;
+  @Input() veiculoId: number | null = null;
+  @Input() fotoUrl?: string;
+  @Input() corVeiculo?: string;
+  @Output() fechar = new EventEmitter<void>();
   private readonly api = inject(HistoricoVeiculosService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -41,7 +46,7 @@ export class HistoricoVeiculoDetalhe implements OnInit {
     this.destroyRef.onDestroy(()=>{this.until$.next();this.until$.complete();});
   }
   ngOnInit():void {
-    this.id=Number(this.route.snapshot.paramMap.get('id'));
+    this.id=this.veiculoId ?? Number(this.route.snapshot.paramMap.get('id'));
     if(!Number.isSafeInteger(this.id)||this.id<=0){this.erroVeiculo='Veículo inválido.';return;}
     this.carregandoVeiculo=true;
     this.api.veiculo(this.id).pipe(finalize(()=>this.carregandoVeiculo=false)).subscribe({

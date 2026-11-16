@@ -20,6 +20,8 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'home', pathMatch: 'full' },
       { path: 'home', component: Dashboard, data: { title: 'Início' } },
+      { path: 'importacoes', redirectTo: 'importacoes/visual', pathMatch: 'full' },
+      { path: 'importacoes/visual', loadComponent: () => import('./routes/importacoes/importacoes-visual').then(m => m.ImportacoesVisual), data: { title: 'Importações' } },
       { path: 'notificacoes', component: HistoricoNotificacoes, data: { title: 'Notificações' } },
       { path: 'dashboard', redirectTo: 'home', pathMatch: 'full' },
       { path: 'checklists-operacionais', redirectTo: 'configuracoes/checklist', pathMatch: 'full' },

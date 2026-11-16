@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, OnDestroy, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, OnDestroy, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -41,8 +42,16 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
-import { take } from 'rxjs';
+import { EMPTY, expand, reduce, take } from 'rxjs';
 import { OrdemServicoResponse, OrdemServicoRequest, ItemOSProdutoRequest, ItemOSServicoRequest, DiagnosticoRequest, TipoOS, StatusOSResponse } from '../models/os.models';
+import { ClientesService, ClienteResponseDTO } from '../../cliente/cliente/cliente.service';
+import { CadastroCliente } from '../../cliente/cadastro-cliente/cadastro-cliente';
+import { CadastroVeiculo } from '../../veiculo/cadastro-veiculo/cadastro-veiculo';
+import { VeiculoService } from '../../veiculo/veiculo/veiculo.service';
+import { VeiculoResponse } from '../../veiculo/models/veiculo.models';
+import { NgxPermissionsService } from 'ngx-permissions';
+import { HistoricoVeiculoDetalhe } from '../../cliente/historico-veiculos/historico-veiculo-detalhe';
+import { Diagnostico, DiagnosticoApi } from '../../diagnostico/diagnostico.service';
 
 interface ViewItem {
   id: number;
@@ -60,6 +69,7 @@ interface ViewItem {
   standalone: true,
   templateUrl: './visualizar-os.html',
   styleUrls: ['./visualizar-os.scss'],
+  host: { '[class.gerais-os]': "secaoAtual === 'gerais'" },
   imports: [
     CommonModule,
     FormsModule,
@@ -94,10 +104,179 @@ interface ViewItem {
     InputNumberModule,
     OverlayModule,
     CdkTrapFocus,
+    CadastroCliente,
+    CadastroVeiculo,
+    HistoricoVeiculoDetalhe,
   ],
   providers: [MessageService, ConfirmationService]
 })
 export class VisualizarOS implements OnInit, OnDestroy {
+  private readonly clientesService = inject(ClientesService);
+  private readonly veiculosService = inject(VeiculoService);
+  private readonly permissoes = inject(NgxPermissionsService);
+  private readonly destroyRef = inject(DestroyRef);
+  @ViewChild('edicaoClienteOS') private edicaoClienteOS?: TemplateRef<unknown>;
+  @ViewChild('edicaoVeiculoOS') private edicaoVeiculoOS?: TemplateRef<unknown>;
+  @ViewChild('historicoVeiculoOS') private historicoVeiculoOS?: TemplateRef<unknown>;
+  private readonly diagnosticosApi = inject(DiagnosticoApi);
+  diagnosticosVisiveis = false;
+  carregandoDiagnosticos = false;
+  erroDiagnosticos = '';
+  buscaDiagnosticos = '';
+  diagnosticosVeiculo: Diagnostico[] = [];
+  private sequenciaDiagnosticos = 0;
+  private painelEdicao?: OverlayRef;
+  clienteDetalhado?: ClienteResponseDTO;
+  veiculoDetalhado?: VeiculoResponse;
+  fotoVeiculoUrl?: string;
+  carregandoCliente = false;
+  carregandoVeiculo = false;
+  erroCliente = false;
+  erroVeiculo = false;
+  enderecoCliente = '';
+  contatosCliente = '';
+  dadosVinculadosExpandidos = true;
+
+  get podeEditarCliente(): boolean { return !!this.permissoes.getPermission('CLIENTE_EDITAR'); }
+  get podeEditarVeiculo(): boolean { return !!this.permissoes.getPermission('VEICULO_EDITAR'); }
+  get podeVerDiagnosticos(): boolean { return !!this.permissoes.getPermission('perm_diagnostico_visualizar_diagnostico'); }
+
+  get diagnosticosFiltrados(): Diagnostico[] {
+    const termo = this.buscaDiagnosticos.trim().toLocaleLowerCase('pt-BR');
+    return this.diagnosticosVeiculo.filter(item => !termo || [item.relatoCliente, item.problemaIdentificado, String(item.id), this.placa].some(valor => valor?.toLocaleLowerCase('pt-BR').includes(termo)));
+  }
+
+  abrirHistoricoDiagnosticos(): void {
+    const veiculoId = this.currentOS?.veiculoId;
+    if (!veiculoId || !this.podeVerDiagnosticos) return;
+    this.diagnosticosVisiveis = !this.diagnosticosVisiveis;
+    if (!this.diagnosticosVisiveis) return;
+    this.carregandoDiagnosticos = true; this.erroDiagnosticos = '';
+    const sequencia = ++this.sequenciaDiagnosticos;
+    this.buscaDiagnosticos = ''; this.diagnosticosVeiculo = [];
+    this.diagnosticosApi.listar(0, 100).pipe(
+      expand(pagina => pagina.number + 1 < pagina.totalPages ? this.diagnosticosApi.listar(pagina.number + 1, 100) : EMPTY),
+      reduce((itens, pagina) => itens.concat(pagina.content.filter(item => item.veiculoId === veiculoId)), [] as Diagnostico[]),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: itens => { if (sequencia === this.sequenciaDiagnosticos && this.currentOS?.veiculoId === veiculoId) { this.diagnosticosVeiculo = itens; this.carregandoDiagnosticos = false; } },
+      error: () => { if (sequencia === this.sequenciaDiagnosticos) { this.carregandoDiagnosticos = false; this.erroDiagnosticos = 'Não foi possível carregar o histórico de diagnósticos.'; } },
+    });
+  }
+
+  abrirHistoricoVeiculo(): void {
+    if (!this.currentOS?.veiculoId || !this.historicoVeiculoOS) return;
+    this.anexarPainelVinculado(this.historicoVeiculoOS, 'historico', '1000px');
+  }
+
+  abrirEdicaoVinculada(tipo: 'cliente' | 'veiculo'): void {
+    const permitido = tipo === 'cliente' ? this.podeEditarCliente : this.podeEditarVeiculo;
+    const id = tipo === 'cliente' ? this.currentOS?.clienteId : this.currentOS?.veiculoId;
+    const template = tipo === 'cliente' ? this.edicaoClienteOS : this.edicaoVeiculoOS;
+    if (!permitido || !id || !template) return;
+    this.anexarPainelVinculado(template, tipo, '780px');
+  }
+
+  private anexarPainelVinculado(template: TemplateRef<unknown>, tipo: string, largura: string): void {
+    if (this.painelEdicao) return;
+    this.diagnosticosVisiveis = false;
+    const foco = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const painel = this.overlay.create({
+      width: largura, maxWidth: '100vw', height: '100dvh',
+      panelClass: ['nt-os-edicao-painel', `nt-os-edicao-${tipo}`],
+      hasBackdrop: true, backdropClass: tipo === 'historico' ? 'nt-os-historico-fundo' : 'nt-os-edicao-fundo',
+      positionStrategy: this.overlay.position().global().right('0').top('0'),
+      scrollStrategy: this.overlay.scrollStrategies.block(), disposeOnNavigation: true,
+    });
+    this.painelEdicao = painel;
+    painel.attach(new TemplatePortal(template, this.viewContainer));
+    painel.backdropClick().subscribe(() => this.fecharEdicaoVinculada());
+    painel.keydownEvents().subscribe(evento => {
+      if (evento.key === 'Escape' && !(evento.target as HTMLElement)?.closest('.p-select-overlay, .p-datepicker-panel, .p-autocomplete-overlay')) {
+        evento.preventDefault(); this.fecharEdicaoVinculada();
+      }
+    });
+    painel.detachments().pipe(take(1)).subscribe(() => {
+      if (this.painelEdicao === painel) this.painelEdicao = undefined;
+      foco?.focus();
+    });
+  }
+
+  fecharEdicaoVinculada(): void { this.painelEdicao?.dispose(); }
+
+  atualizarDadosVinculados(): void {
+    const clienteId = this.currentOS?.clienteId;
+    const veiculoId = this.currentOS?.veiculoId;
+    this.clienteDetalhado = undefined; this.veiculoDetalhado = undefined;
+    if (this.fotoVeiculoUrl) URL.revokeObjectURL(this.fotoVeiculoUrl);
+    this.fotoVeiculoUrl = undefined;
+    this.erroCliente = false; this.erroVeiculo = false;
+    this.enderecoCliente = ''; this.contatosCliente = '';
+    this.carregandoCliente = !!clienteId; this.carregandoVeiculo = !!veiculoId;
+    if (clienteId) this.clientesService.getById(clienteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: cliente => { if (this.currentOS?.clienteId === clienteId) { this.clienteDetalhado = cliente; this.carregandoCliente = false; } },
+      error: () => { if (this.currentOS?.clienteId === clienteId) { this.carregandoCliente = false; this.erroCliente = true; this.messageService.add({ severity: 'error', summary: 'Dados do cliente', detail: 'Não foi possível carregar o cliente vinculado à OS.' }); } },
+    });
+    if (veiculoId) this.veiculosService.getById(veiculoId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: veiculo => {
+        if (this.currentOS?.veiculoId !== veiculoId) return;
+        this.veiculoDetalhado = veiculo; this.carregandoVeiculo = false;
+        this.veiculosService.obterFotoVeiculo(veiculoId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: arquivo => {
+            if (this.currentOS?.veiculoId !== veiculoId || !arquivo?.size) return;
+            if (this.fotoVeiculoUrl) URL.revokeObjectURL(this.fotoVeiculoUrl);
+            this.fotoVeiculoUrl = URL.createObjectURL(arquivo);
+          },
+          error: erro => {
+            if (erro.status !== 404 && this.currentOS?.veiculoId === veiculoId) this.messageService.add({ severity: 'error', summary: 'Foto do veículo', detail: 'Não foi possível carregar a foto cadastrada.' });
+          },
+        });
+      },
+      error: () => { if (this.currentOS?.veiculoId === veiculoId) { this.carregandoVeiculo = false; this.erroVeiculo = true; this.messageService.add({ severity: 'error', summary: 'Dados do veículo', detail: 'Não foi possível carregar o veículo vinculado à OS.' }); } },
+    });
+    if (clienteId) {
+      this.enderecoCliente = 'Carregando…'; this.contatosCliente = 'Carregando…';
+      this.clientesService.listarEnderecos(clienteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: pagina => {
+          if (this.currentOS?.clienteId !== clienteId) return;
+          const endereco = pagina.content.find(item => item.principal) ?? pagina.content[0];
+          this.enderecoCliente = endereco ? [endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade, endereco.estado].filter(Boolean).join(', ') : '';
+        },
+        error: () => { if (this.currentOS?.clienteId === clienteId) this.enderecoCliente = 'Não foi possível carregar o endereço'; },
+      });
+      this.clientesService.listarContatos(clienteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: pagina => { if (this.currentOS?.clienteId === clienteId) this.contatosCliente = pagina.content.map(item => item.valor).filter(Boolean).join(' · '); },
+        error: () => { if (this.currentOS?.clienteId === clienteId) this.contatosCliente = 'Não foi possível carregar os contatos'; },
+      });
+    }
+  }
+  secaoAtual: 'gerais' | 'itens' | 'observacoes' | 'financeiro' = 'gerais';
+  readonly itensSelecionadosVisuais = new Set<string>();
+  acoesItemVisual: MenuItem[] = [];
+  readonly opcoesAdicionarItens: MenuItem[] = [
+    { label: 'Adicionar peças', icon: 'pi pi-box', command: () => { this.abrirIncluirDialog(); this.incluirTabIndex = 3; } },
+    { label: 'Adicionar serviços', icon: 'pi pi-wrench', command: () => { this.abrirIncluirDialog(); this.incluirTabIndex = 1; } },
+    { label: 'Adicionar kits', icon: 'pi pi-objects-column', disabled: true },
+  ];
+  chaveItemVisual(item: ViewItem): string { return `${item.tipo}:${item.id}`; }
+  alternarItemVisual(item: ViewItem): void {
+    const chave = this.chaveItemVisual(item);
+    if (this.itensSelecionadosVisuais.has(chave)) this.itensSelecionadosVisuais.delete(chave);
+    else this.itensSelecionadosVisuais.add(chave);
+  }
+  get todosItensVisuaisSelecionados(): boolean {
+    return this.filteredItens.length > 0 && this.filteredItens.every(item => this.itensSelecionadosVisuais.has(this.chaveItemVisual(item)));
+  }
+  alternarTodosItensVisuais(): void {
+    const limpar = this.todosItensVisuaisSelecionados;
+    this.filteredItens.forEach(item => limpar ? this.itensSelecionadosVisuais.delete(this.chaveItemVisual(item)) : this.itensSelecionadosVisuais.add(this.chaveItemVisual(item)));
+  }
+  prepararAcoesItemVisual(item: ViewItem): void {
+    this.acoesItemVisual = [
+      { label: 'Editar item', icon: 'pi pi-pencil', command: () => this.editarItem(item) },
+      { label: 'Excluir item', icon: 'pi pi-trash', command: () => this.removerItem(item) },
+    ];
+  }
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly osService = inject(OrdemServicoService);
@@ -278,6 +457,8 @@ export class VisualizarOS implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.fotoVeiculoUrl) URL.revokeObjectURL(this.fotoVeiculoUrl);
+    this.painelEdicao?.dispose();
     this.checkOutOverlay?.dispose();
   }
 
@@ -1046,10 +1227,11 @@ export class VisualizarOS implements OnInit, OnDestroy {
   }
 
   private scrollToFotos() {
-    try {
+    this.secaoAtual = 'gerais';
+    requestAnimationFrame(() => {
       const el = document.getElementById('os-fotos-panel');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch {}
+    });
   }
 
   visualizarFotoOS(f: any) {
@@ -1277,6 +1459,7 @@ export class VisualizarOS implements OnInit, OnDestroy {
 
   private applyOS(os: OrdemServicoResponse) {
     this.currentOS = os;
+    this.atualizarDadosVinculados();
     this.isOrcamento = os?.tipoOS === TipoOS.ORCAMENTO;
     this.placa = os?.placaVeiculo || '';
     this.veiculo = os?.nomeVeiculo || '';

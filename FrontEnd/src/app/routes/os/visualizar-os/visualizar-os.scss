@@ -2,8 +2,9 @@
 
 :host {
   display: block;
-  background: #f8fafc; /* Very light slate for good contrast */
-  padding: 1.5rem;
+  background: #f7f8fa;
+  padding: 20px 40px;
+  font-family: Inter, Arial, sans-serif;
   min-height: 100vh;
 }
 
@@ -68,8 +69,8 @@ input.p-inputtext, textarea.p-textarea {
 }
 .btn-stripe-purple:hover { background: #7e22ce !important; }
 
-.btn-success { background: #00d66f !important; border-color: #00d66f !important; color: #fff !important; }
-.btn-success:hover { background: #00c265 !important; }
+.btn-success { background: #91f143 !important; border-color: #91f143 !important; color: #10245f !important; }
+.btn-success:hover { background: #80e632 !important; }
 
 .btn-secondary { background: #fff !important; border: 1px solid #cbd5e1 !important; color: #334155 !important; }
 
@@ -230,3 +231,99 @@ textarea:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 1px #3b
 .checkout-choice__copy { display: grid; min-width: 0; gap: 2px; }
 .checkout-choice__copy strong { font-size: 13px; font-weight: 500; line-height: 16px; }
 .checkout-choice__copy small { color: #7b8795; font-size: 10px; line-height: 13px; }
+
+.acoes-detalhe-os { position: relative; gap: 16px; flex-wrap: wrap; min-height: 54px; margin-bottom: 20px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.acoes-detalhe-os h1 { margin: 0 16px 0 0; color: #000; font-size: 24px; font-weight: 650; line-height: 32px; }
+.resumo-detalhe-os { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; min-height: 108px; margin-bottom: 20px; padding: 20px; border: 1px solid #e7e9ec; border-radius: 9px; background: #fff; box-shadow: 0 1px 2px #10182814; }
+.cliente-resumo-os,.veiculo-resumo-os { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.veiculo-resumo-os { padding-left: 20px; border-left: 1px solid #d8dee7; }
+.veiculo-resumo-os > i { font-size: 28px; color: #475467; }
+.resumo-detalhe-os strong { display: block; overflow: hidden; color: #1d3d99; font-size: 15px; font-weight: 600; text-overflow: ellipsis; }
+.resumo-detalhe-os small { display: block; margin-top: 4px; color: #8993a0; font-size: 14px; }
+.avatar-resumo-os { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: #8a967c; color: #fff; font-size: 15px; font-weight: 600; }
+.secoes-detalhe-os { display: flex; gap: 4px; overflow-x: auto; min-height: 42px; margin-bottom: 20px; padding: 4px; border: 1px solid #e7e9ec; border-radius: 9px; background: #fff; box-shadow: 0 1px 2px #10182814; }
+.secoes-detalhe-os button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; border: 0; border-radius: 7px; background: transparent; color: #475467; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.secoes-detalhe-os button.ativa { background: #d8e7ff; color: #10245f; }
+.secoes-detalhe-os button:disabled { cursor: default; }
+.secoes-detalhe-os button:focus-visible { outline: 2px solid #1d3d99; outline-offset: -2px; }
+.painel-detalhe-os[hidden] { display: none !important; }
+.painel-detalhe-os { margin-bottom: 20px; border: 1px solid #e7e9ec; border-radius: 9px; box-shadow: 0 1px 2px #10182814; }
+:host ::ng-deep .tabela-itens-os .p-datatable-table { min-width: 1200px; }
+:host ::ng-deep .tabela-itens-os .p-datatable-thead > tr > th { height: 54px; padding: 12px; background: #fff; color: #8993a0; font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: normal; border-bottom: 1px solid #d8dee7; }
+:host ::ng-deep .tabela-itens-os .p-datatable-tbody > tr > td { height: 66px; padding: 12px; border-bottom: 1px solid #d8dee7; color: #101828; font-size: 13px; }
+:host ::ng-deep .tabela-itens-os .descricao-item-os { max-width: 390px; overflow: hidden; color: #1d3d99 !important; text-overflow: ellipsis; white-space: nowrap; }
+:host ::ng-deep .tabela-itens-os small { display: block; color: #8993a0; font-size: 11px; }
+:host ::ng-deep .tabela-itens-os input[type=checkbox] { width: 18px; height: 18px; border-radius: 6px; accent-color: #1d3d99; cursor: pointer; }
+:host ::ng-deep .tabela-itens-os .item-selecionado-os > td { background: #d8e7ff; }
+.acoes-item-os { width: 28px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #475467; cursor: pointer; }
+.tipo-item-os { display: inline-block; padding: 3px 10px; border: 1px solid #2995ff; border-radius: 14px; background: #d2eaff; color: #1685ef; font-size: 12px; white-space: nowrap; }
+.tipo-item-os.servico { border-color: #ffb400; background: #fff2c2; color: #b77900; }
+.resumo-itens-os { gap: 16px; padding: 16px; background: #fff; font-size: 13px; }
+:host ::ng-deep .adicionar-item-os .p-button { min-height: 40px; border-color: #d8e7ff; background: #d8e7ff; color: #10245f; font-size: 14px; font-weight: 400; }
+:host ::ng-deep .adicionar-item-os .p-button:is(:hover, :focus, :active), :host ::ng-deep .adicionar-item-os .p-button[aria-expanded=true] { border-color: #d8e7ff !important; background: #d8e7ff !important; color: #10245f !important; }
+:host ::ng-deep .tabela-itens-os input[type=checkbox] { appearance: none; display: block; width: 18px; height: 18px; border: 1px solid #cbd3df; border-radius: 6px; background: #fff; }
+:host ::ng-deep .tabela-itens-os input[type=checkbox]:checked { border-color: #1d3d99; background: #1d3d99; }
+:host ::ng-deep .tabela-itens-os input[type=checkbox]:checked::after { content: '✓'; display: block; color: #fff; font-size: 13px; line-height: 16px; text-align: center; }
+:host ::ng-deep .tabela-itens-os input[type=checkbox]:focus-visible { outline: 2px solid #2995ff; outline-offset: 2px; }
+@media(max-width: 768px) { :host { padding: 20px 16px; } .resumo-detalhe-os { grid-template-columns: 1fr; } .veiculo-resumo-os { padding: 16px 0 0; border-top: 1px solid #d8dee7; border-left: 0; } }
+.dados-vinculados-os { padding: 20px; background: #fff; }
+.cabecalho-dados-vinculados-os,.titulo-vinculo-os { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.cabecalho-dados-vinculados-os { margin-bottom:28px; }
+.cabecalho-dados-vinculados-os h2,.titulo-vinculo-os h3 { margin:0; color:#8993a0; font-size:15px; font-weight:600; }
+.dados-vinculados-os button { display:inline-flex; align-items:center; gap:10px; padding:6px 10px; border:0; border-radius:5px; background:transparent; color:#1d3d99; font:inherit; font-size:14px; cursor:pointer; }
+.dados-vinculados-os button:disabled { color:#8993a0; cursor:default; }
+.dados-vinculados-os button:focus-visible { outline:2px solid #1d3d99; outline-offset:2px; }
+.titulo-vinculo-os { margin:0 0 20px; }
+.titulo-vinculo-os > div { display:flex; gap:12px; }
+.grade-cliente-os { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:26px; }
+.cartao-vinculo-os { display:flex; align-items:center; gap:18px; min-width:0; min-height:76px; padding:16px 18px; border:1px solid #d8dee7; border-radius:8px; background:#fff; }
+.cartao-vinculo-os > i { flex:0 0 20px; font-size:20px; color:#101828; }
+.cartao-vinculo-os > div { min-width:0; overflow-wrap:anywhere; }
+.cartao-vinculo-os small { display:block; margin-bottom:3px; font-size:12px; line-height:15px; font-weight:500; color:#8993a0; }
+.cartao-vinculo-os strong { display:block; color:#101828; font-size:15px; line-height:20px; font-weight:400; }
+.cartao-vinculo-os span { display:block; color:#8993a0; font-size:14px; line-height:20px; }
+.grade-cliente-os .cartao-vinculo-os:first-child { min-height:90px; }
+.grade-veiculo-os { display:grid; grid-template-columns:350px minmax(0,1fr); gap:32px; }
+.cartao-foto-veiculo-os { display:flex; flex-direction:column; min-width:0; padding:20px; border-radius:9px; background:linear-gradient(#a8a8a8,#d0d0d0 68%,#9d9d9d); color:#fff; box-shadow:0 3px 6px #10182814; }
+.cartao-foto-veiculo-os h4 { margin:0 0 4px; font-size:20px; line-height:24px; font-weight:700; overflow-wrap:anywhere; }
+.cartao-foto-veiculo-os > p { margin:0; font-size:16px; }
+.imagem-veiculo-os { display:grid; flex:1; min-height:170px; place-items:center; }
+.imagem-veiculo-os img { width:100%; max-height:180px; object-fit:contain; }
+.imagem-veiculo-os > i { font-size:80px; opacity:.7; }
+.metadados-veiculo-os { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:14px; }
+.metadados-veiculo-os > div { display:flex; align-items:center; gap:12px; min-width:0; }
+.metadados-veiculo-os i { font-size:22px; }
+.metadados-veiculo-os small { font-size:11px; line-height:14px; }
+.metadados-veiculo-os strong { display:block; font-size:14px; font-weight:600; }
+.grade-tecnica-veiculo-os { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; gap:16px; }
+.grade-tecnica-veiculo-os .cartao-vinculo-os { min-height:66px; padding:12px 18px; }
+.acessorios-veiculo-os { grid-column:1/-1; }
+.dados-vinculados-os [hidden] { display:none!important; }
+.conteudo-edicao-vinculada-os { width:100%; height:100%; min-height:0; background:#fff; }
+.conteudo-edicao-vinculada-os > cadastro-cliente,.conteudo-edicao-vinculada-os > cadastro-veiculo { display:block; height:100%; min-height:0; }
+@media(max-width:1250px) { .grade-veiculo-os { grid-template-columns:280px minmax(0,1fr); gap:20px; } .grade-tecnica-veiculo-os { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:768px) { .grade-cliente-os,.grade-veiculo-os { grid-template-columns:1fr; } .titulo-vinculo-os { align-items:flex-start; flex-direction:column; } .titulo-vinculo-os > div { flex-wrap:wrap; } .dados-vinculados-os { padding:16px; } }
+@media(max-width:420px) { .grade-tecnica-veiculo-os { grid-template-columns:1fr; } }
+.ferramentas-gerais-os { float:left; display:flex; flex-direction:column; width:54px; gap:4px; padding:4px; border:1px solid #e7e9ec; border-radius:9px; background:#fff; box-shadow:0 1px 2px #10182814; }
+.ferramentas-gerais-os[hidden] { display:none; }
+.ferramentas-gerais-os button { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:7px; background:transparent; color:#101828; cursor:pointer; }
+.ferramentas-gerais-os button i { font-size:20px; }
+.ferramentas-gerais-os button.ativa { background:#e8ecef; }
+.ferramentas-gerais-os button:disabled { color:#a1adbd; cursor:default; }
+.ferramentas-gerais-os button:focus-visible { outline:2px solid #1d3d99; }
+:host(.gerais-os) .painel-detalhe-os { margin-left:72px; }
+.historico-diagnosticos-os { width:534px; max-width:calc(100vw - 16px); padding:12px 16px; border:1px solid #e7e9ec; border-radius:8px; background:#fff; box-shadow:0 4px 12px #1018281f; font:400 14px/1.45 Inter,Arial,sans-serif; color:#101828; }
+.historico-diagnosticos-os h2 { margin:0 0 14px; font-size:14px; font-weight:600; }
+.busca-diagnosticos-os { display:flex; align-items:center; gap:8px; height:36px; margin-bottom:16px; padding:0 10px; border:1px solid #cbd3df; border-radius:8px; color:#8993a0; }
+.busca-diagnosticos-os input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#101828; font:inherit; }
+.busca-diagnosticos-os input::placeholder { color:#a1adbd; }
+.lista-diagnosticos-os { overflow:hidden; padding-bottom:12px; border:1px solid #d8dee7; border-radius:9px; }
+.colunas-diagnosticos-os,.linha-diagnostico-os { display:grid; grid-template-columns:1fr 1fr .7fr; gap:12px; padding:18px 16px; border-bottom:1px solid #d8dee7; }
+.colunas-diagnosticos-os { color:#8993a0; font-size:16px; }
+.linha-diagnostico-os { font-size:13px; overflow-wrap:anywhere; }
+.vazio-diagnosticos-os { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; min-height:124px; margin:16px 16px 0; padding:20px; border:1px solid #d8dee7; border-radius:8px; background:linear-gradient(#f8f9fa,#f0f2f4); color:#8993a0; text-align:center; font-size:15px; }
+.vazio-diagnosticos-os > i { display:grid; place-items:center; width:48px; height:48px; border-radius:50%; background:#f0f2f4; color:#252a2e; font-size:24px; }
+@media(max-width:600px) { :host(.gerais-os) .painel-detalhe-os { margin-left:0; } .ferramentas-gerais-os { float:none; flex-direction:row; width:fit-content; margin-bottom:16px; } }
+.conteudo-edicao-vinculada-os > nt-historico-veiculo-detalhe { display:block; height:100%; min-height:0; }
+.secoes-detalhe-os { height:42px; min-height:42px; }
+.secoes-detalhe-os button { min-height:32px; padding-top:6px; padding-bottom:6px; line-height:20px; }

@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, Pipe, PipeTransform } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, Pipe, PipeTransform, ViewContainerRef } from '@angular/core';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
+import { CadastroOS } from '../cadastro-os/cadastro-os';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
@@ -43,7 +46,44 @@ export class MinPipe implements PipeTransform {
   ],
   providers: [ConfirmationService],
 })
-export class OrdemServico implements OnInit {
+export class OrdemServico implements OnInit, OnDestroy {
+  private readonly sobreposicao = inject(Overlay);
+  private readonly contextoVisual = inject(ViewContainerRef);
+  private painelAbertura?: OverlayRef;
+  selecaoHabilitada = true;
+  readonly selecionadas = new Set<number>();
+  readonly colunas = ['Nº OS', 'Veículo', 'Cliente', 'Preço', 'Situação', 'Tipo', 'Status', 'Etiqueta'];
+  readonly colunasOcultas = new Set<number>();
+
+  colunaVisivel(indice: number): boolean { return !this.colunasOcultas.has(indice); }
+  alternarColuna(indice: number): void {
+    if (this.colunasOcultas.has(indice)) this.colunasOcultas.delete(indice);
+    else this.colunasOcultas.add(indice);
+  }
+  alternarSelecao(id: number): void {
+    if (this.selecionadas.has(id)) this.selecionadas.delete(id);
+    else this.selecionadas.add(id);
+  }
+  get todasSelecionadas(): boolean {
+    return this.orders.length > 0 && this.orders.every(row => this.selecionadas.has(row.os));
+  }
+  selecionarPagina(): void {
+    const limpar = this.todasSelecionadas;
+    this.orders.forEach(row => limpar ? this.selecionadas.delete(row.os) : this.selecionadas.add(row.os));
+  }
+  alternarModoSelecao(): void {
+    this.selecaoHabilitada = !this.selecaoHabilitada;
+    if (!this.selecaoHabilitada) this.selecionadas.clear();
+  }
+  async alternarTelaCheia(elemento: HTMLElement): Promise<void> {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await elemento.requestFullscreen();
+    } catch {
+      this.messageService.add({ severity: 'warn', summary: 'Tela cheia indisponível', detail: 'O navegador não permitiu ampliar a tabela.' });
+    }
+  }
+  ngOnDestroy(): void { this.painelAbertura?.dispose(); }
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly osService = inject(OrdemServicoService);
@@ -138,7 +178,24 @@ export class OrdemServico implements OnInit {
       });
       return;
     }
-    this.router.navigate(['/os/cadastro']);
+    if (this.painelAbertura?.hasAttached()) return;
+    const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const painel = this.sobreposicao.create({
+      hasBackdrop: true,
+      backdropClass: 'nt-os-abertura-fundo',
+      panelClass: 'nt-os-abertura-painel',
+      width: '900px', maxWidth: '100vw', height: '100dvh',
+      positionStrategy: this.sobreposicao.position().global().right('0').top('0'),
+      scrollStrategy: this.sobreposicao.scrollStrategies.block(),
+      disposeOnNavigation: true,
+    });
+    this.painelAbertura = painel;
+    const fechar = () => { painel.dispose(); this.painelAbertura = undefined; focoAnterior?.focus(); };
+    const componente = painel.attach(new ComponentPortal(CadastroOS, this.contextoVisual));
+    componente.setInput('emPainel', true);
+    componente.instance.fecharPainel.subscribe(fechar);
+    painel.backdropClick().subscribe(fechar);
+    painel.keydownEvents().subscribe(evento => { if (evento.key === 'Escape') { evento.preventDefault(); fechar(); } });
   }
 
   onCadastrarOrcamento() {

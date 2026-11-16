@@ -4,6 +4,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { Sidemenu } from '../sidemenu/sidemenu';
 import { SettingsService } from '@core';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-sidebar',
@@ -14,6 +15,10 @@ import { SettingsService } from '@core';
 })
 export class Sidebar {
   public readonly settings = inject(SettingsService);
+  private readonly router = inject(Router);
+
+  abrirCheckIn(): void { void this.router.navigate(['/recepcao/check-in']); }
+  abrirCheckOut(): void { void this.router.navigate(['/os']); }
 
   @Input() showToggle = true;
   @Input() showUser = true;

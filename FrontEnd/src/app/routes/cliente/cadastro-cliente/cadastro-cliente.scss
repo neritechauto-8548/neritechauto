@@ -421,3 +421,25 @@
 .nt-client-form-bottom-actions button:disabled{border-color:#e8ecef;background:#e8ecef;color:#a1adbd;cursor:not-allowed;opacity:1}
 .nt-client-form-bottom-actions .nt-client-form-spinner{border-color:#10220b55;border-top-color:#10220b}
 @media(max-width:520px){.nt-client-form-bottom-actions{width:calc(100% - 20px);min-height:60px;padding:9px 10px}.nt-client-form-bottom-actions button{flex:1;padding:0 10px}}
+/* Apresentação contextual da edição aberta pela ordem de serviço. */
+.nt-client-form-page.cliente-em-painel-os { display:flex; flex-direction:column; height:100%; min-height:0; margin:0; padding:0; max-width:none; background:#fff; border:0; }
+.cliente-em-painel-os .cabecalho-cliente-painel-os { display:flex; flex:0 0 66px; align-items:center; justify-content:space-between; padding:16px; border-bottom:1px solid #cbd3df; }
+.cliente-em-painel-os .cabecalho-cliente-painel-os h2 { margin:0; font-size:20px; font-weight:600; color:#101828; }
+.cliente-em-painel-os .cabecalho-cliente-painel-os button { width:32px; height:32px; border:0; border-radius:5px; background:transparent; color:#475467; font-size:24px; cursor:pointer; }
+.cliente-em-painel-os .nt-client-record-breadcrumb { display:none; }
+.cliente-em-painel-os .nt-client-record-heading { margin:0; padding:16px 32px; border:0; border-bottom:1px solid #d8dee7; border-radius:0; height:108px; min-height:108px; flex:0 0 108px; }
+.cliente-em-painel-os .nt-client-record-identity { min-width:0; }
+.cliente-em-painel-os .nt-client-record-name { min-width:0; }
+.cliente-em-painel-os .nt-client-record-name > strong { max-width:280px; font-size:15px; }
+.cliente-em-painel-os .documento-cliente-painel-os { display:block; color:#8993a0; font-size:14px; line-height:20px; }
+.cliente-em-painel-os .nt-client-record-avatar { width:40px; height:40px; flex-basis:40px; }
+.cliente-em-painel-os .nt-client-form-body { display:flex; flex:1; flex-direction:column; min-height:0; overflow:hidden; padding:20px 32px 0; margin:0; }
+.cliente-em-painel-os .nt-client-form-tabs { flex-shrink:0; margin:0 0 20px; min-height:42px; padding:4px; }
+.cliente-em-painel-os #nt-client-form-panel { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding-bottom:20px; }
+.cliente-em-painel-os .cliente-edicao-secao { margin:0; padding:24px 20px; border:1px solid #d8dee7; border-radius:9px; }
+.cliente-em-painel-os .cliente-edicao-grade { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 16px; }
+.cliente-em-painel-os [hidden] { display:none!important; }
+.cliente-em-painel-os .nt-client-form-bottom-actions { position:static; transform:none; flex:0 0 70px; width:calc(100% + 64px); margin:0 -32px; padding:14px 16px; border:0; border-top:1px solid #d8dee7; border-radius:0; box-shadow:none; background:#fff; display:flex; justify-content:space-between; }
+.cliente-em-painel-os .cliente-edicao-alternancia { width:328px; max-width:100%; }
+.cliente-em-painel-os .nt-client-form-bottom-actions button { min-height:42px; border-radius:7px; }
+@media(max-width:600px) { .cliente-em-painel-os .nt-client-record-heading { flex-wrap:wrap; gap:16px; padding:20px 16px; } .cliente-em-painel-os .nt-client-form-body { padding:16px 16px 0; } .cliente-em-painel-os .nt-client-form-bottom-actions { width:calc(100% + 32px); margin:0 -16px; } .cliente-em-painel-os .cliente-edicao-grade { grid-template-columns:1fr; } }

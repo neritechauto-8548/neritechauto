@@ -1,8 +1,24 @@
 <p-toast [style]="{ marginTop: '80px' }" />
 <p-confirmDialog />
+<ng-template #edicaoClienteOS>
+  <section class="conteudo-edicao-vinculada-os" role="dialog" aria-modal="true" aria-labelledby="titulo-cliente-painel-os" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <cadastro-cliente [emPainelOS]="true" [clienteId]="currentOS?.clienteId ?? null" (canceled)="fecharEdicaoVinculada()" />
+  </section>
+</ng-template>
+<ng-template #historicoVeiculoOS>
+  <section class="conteudo-edicao-vinculada-os" role="dialog" aria-modal="true" aria-labelledby="titulo-historico-painel-os" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <nt-historico-veiculo-detalhe [emPainelOS]="true" [veiculoId]="currentOS?.veiculoId ?? null" [fotoUrl]="fotoVeiculoUrl || veiculoDetalhado?.modeloImagemUrl" [corVeiculo]="veiculoDetalhado?.corExterna" (fechar)="fecharEdicaoVinculada()" />
+  </section>
+</ng-template>
+<ng-template #edicaoVeiculoOS>
+  <section class="conteudo-edicao-vinculada-os" role="dialog" aria-modal="true" aria-label="Edição do veículo" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <cadastro-veiculo [modalMode]="true" [emPainelOS]="true" [veiculoId]="currentOS?.veiculoId ?? null" (canceled)="fecharEdicaoVinculada()" (saved)="fecharEdicaoVinculada(); atualizarDadosVinculados()" />
+  </section>
+</ng-template>
 <!-- Barra de Ações Superior (Sticky Top) -->
-<div class="bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/90 mb-6">
+<div class="acoes-detalhe-os bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/90 mb-6">
   <div class="flex flex-wrap items-center gap-2">
+    <h1>{{ currentOS?.numeroOS || orcamentoNumero }}</h1>
     <button pButton [label]="isOrcamento ? 'Salvar Orçamento' : 'Salvar OS'" icon="pi pi-check" class="btn-success px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm flex items-center gap-2" (click)="onAction('salvar')"></button>
   </div>
   <div class="flex flex-wrap items-center gap-2">
@@ -17,53 +33,40 @@
 </div>
 
 <!-- Cabeçalho da OS -->
-<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
-  <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shadow-sm">
-        <i class="pi pi-file-edit text-sm"></i>
-      </div>
-      <div>
-        <h2 class="text-base font-bold text-slate-800 tracking-tight m-0">
-          {{ isOrcamento ? 'Orçamento' : 'Ordem de Serviço' }} 
-          <span class="text-slate-400 font-medium ml-1">#{{ orcamentoNumero }}</span>
-        </h2>
-        <p class="text-[11px] text-slate-500 font-medium">Informações do cliente e do veículo</p>
-      </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <div *ngIf="isPagamentoPago()" class="text-xs font-bold text-emerald-600 flex items-center gap-1.5 bg-emerald-50 px-3 py-1.5 rounded border border-emerald-200 shadow-sm">
-        <i class="pi pi-check-circle"></i> Pago em: <span class="text-emerald-800">{{ dataPagamentoRealizado }}</span>
-      </div>
-      <div class="text-xs font-bold text-slate-500 flex items-center gap-2 bg-white px-3 py-1.5 rounded border border-slate-200 shadow-sm">
-        <i class="pi pi-calendar"></i> Entrada: <span class="text-slate-800">{{ dataEntrada.data }} às {{ dataEntrada.hora }}</span>
-      </div>
-    </div>
-  </div>
+<section class="resumo-detalhe-os" aria-label="Cliente e veículo da ordem de serviço">
+  <div class="cliente-resumo-os"><span class="avatar-resumo-os" aria-hidden="true">{{ cliente.slice(0, 2).toUpperCase() }}</span><div><strong>{{ cliente || 'Cliente não informado' }}</strong><small *ngIf="clienteDetalhado?.cpf || clienteDetalhado?.cnpj">{{ clienteDetalhado?.cpf || clienteDetalhado?.cnpj }}</small><small>Entrada: {{ dataEntrada.data }} {{ dataEntrada.hora }}</small><small *ngIf="isPagamentoPago()">Pago em {{ dataPagamentoRealizado }}</small></div></div>
+  <div class="veiculo-resumo-os"><i class="pi pi-car" aria-hidden="true"></i><div><strong>{{ placa || 'Sem placa' }}</strong><small>{{ veiculo || 'Veículo não informado' }}</small></div></div>
+</section>
 
-  <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-    <div class="space-y-1">
-      <label class="text-xs font-bold text-slate-700">Placa do Veículo</label>
-      <div class="flex items-center gap-2 w-full modern-input bg-slate-50 cursor-not-allowed">
-        <i class="pi pi-id-card text-slate-400"></i> <span class="font-mono font-bold">{{ placa || 'N/A' }}</span>
-      </div>
-    </div>
-    <div class="space-y-1">
-      <label class="text-xs font-bold text-slate-700">Veículo</label>
-      <div class="flex items-center gap-2 w-full modern-input bg-slate-50 cursor-not-allowed">
-        <i class="pi pi-car text-slate-400"></i> <span class="font-medium">{{ veiculo }}</span>
-      </div>
-    </div>
-    <div class="space-y-1">
-      <label class="text-xs font-bold text-slate-700">Cliente</label>
-      <div class="flex items-center gap-2 w-full modern-input bg-slate-50">
-        <i class="pi pi-user text-slate-400"></i> <a href="#" class="text-blue-600 hover:text-blue-800 font-bold transition-colors cursor-pointer" [pTooltip]="'Abrir cadastro do cliente'">{{ cliente }}</a>
-      </div>
-    </div>
-  </div>
-</div>
+<nav class="secoes-detalhe-os" aria-label="Seções da ordem de serviço">
+  <button type="button" [class.ativa]="secaoAtual === 'gerais'" (click)="secaoAtual = 'gerais'"><i class="pi pi-file" aria-hidden="true"></i> Dados gerais</button>
+  <button type="button" [class.ativa]="secaoAtual === 'itens'" (click)="secaoAtual = 'itens'"><i class="pi pi-list" aria-hidden="true"></i> Itens</button>
+  <button type="button" [class.ativa]="secaoAtual === 'observacoes'" (click)="secaoAtual = 'observacoes'"><i class="pi pi-comment" aria-hidden="true"></i> Observações</button>
+  <button type="button" disabled><i class="pi pi-dollar" aria-hidden="true"></i> Comissão</button>
+  <button type="button" disabled><i class="pi pi-envelope" aria-hidden="true"></i> E-mails</button>
+  <button type="button" [class.ativa]="secaoAtual === 'financeiro'" [disabled]="isOrcamento" (click)="secaoAtual = 'financeiro'"><i class="pi pi-wallet" aria-hidden="true"></i> Financeiro</button>
+  <button type="button" disabled><i class="pi pi-file" aria-hidden="true"></i> Nota fiscal</button>
+</nav>
 
-<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<aside class="ferramentas-gerais-os" [hidden]="secaoAtual !== 'gerais'" aria-label="Ferramentas da ordem de serviço">
+  <button type="button" disabled aria-label="Cesta de produtos da OS" title="Integração de cotação de peças ainda sem mapeamento"><i class="pi pi-shopping-bag" aria-hidden="true"></i></button>
+  <button type="button" (click)="abrirHistoricoVeiculo()" [disabled]="!currentOS?.veiculoId" aria-label="Histórico do veículo" title="Histórico do veículo"><i class="pi pi-history" aria-hidden="true"></i></button>
+  <button type="button" cdkOverlayOrigin #origemDiagnosticos="cdkOverlayOrigin" (click)="abrirHistoricoDiagnosticos()" [disabled]="!currentOS?.veiculoId || !podeVerDiagnosticos" [class.ativa]="diagnosticosVisiveis" [attr.aria-expanded]="diagnosticosVisiveis" aria-controls="historico-diagnosticos-os" aria-label="Histórico de diagnósticos" title="Histórico de diagnósticos"><i class="pi pi-wave-pulse" aria-hidden="true"></i></button>
+</aside>
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origemDiagnosticos" [cdkConnectedOverlayOpen]="diagnosticosVisiveis && secaoAtual === 'gerais'" [cdkConnectedOverlayHasBackdrop]="true" [cdkConnectedOverlayBackdropClass]="'nt-os-diagnosticos-fundo'" [cdkConnectedOverlayPanelClass]="'nt-os-diagnosticos-painel'" [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8" [cdkConnectedOverlayPositions]="[{originX:'end',originY:'top',overlayX:'start',overlayY:'top',offsetX:8,offsetY:-96}]" (backdropClick)="diagnosticosVisiveis = false" (overlayKeydown)="$event.key === 'Escape' && (diagnosticosVisiveis = false)">
+  <section id="historico-diagnosticos-os" class="historico-diagnosticos-os" role="dialog" aria-label="Histórico de diagnósticos" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <h2>Histórico de diagnósticos</h2>
+    <label class="busca-diagnosticos-os"><i class="pi pi-search" aria-hidden="true"></i><input type="search" [(ngModel)]="buscaDiagnosticos" placeholder="Pesquise os diagnósticos" aria-label="Pesquise os diagnósticos" /></label>
+    <div class="lista-diagnosticos-os"><div class="colunas-diagnosticos-os"><span>Cliente</span><span>Criação</span><span>Placa</span></div>
+      <div *ngIf="carregandoDiagnosticos" class="vazio-diagnosticos-os" role="status">Carregando diagnósticos…</div>
+      <div *ngIf="erroDiagnosticos" class="vazio-diagnosticos-os" role="alert">{{ erroDiagnosticos }}</div>
+      <div *ngIf="!carregandoDiagnosticos && !erroDiagnosticos && !diagnosticosFiltrados.length" class="vazio-diagnosticos-os"><i class="pi pi-wave-pulse" aria-hidden="true"></i><span>{{ buscaDiagnosticos ? 'Nenhum diagnóstico corresponde à pesquisa' : ('Nenhum diagnóstico encontrado para o veículo ' + placa) }}</span></div>
+      <div *ngFor="let diagnostico of diagnosticosFiltrados" class="linha-diagnostico-os"><span>{{ diagnostico.clienteId === currentOS?.clienteId ? cliente : ('Cliente #' + diagnostico.clienteId) }}</span><span>{{ diagnostico.dataCadastro ? (diagnostico.dataCadastro | date:'dd/MM/yyyy') : '—' }}</span><span>{{ placa }}</span></div>
+    </div>
+  </section>
+</ng-template>
+
+<div [hidden]="secaoAtual !== 'gerais'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center gap-3">
      <div class="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center shadow-sm">
         <i class="pi pi-chart-pie text-sm"></i>
@@ -120,8 +123,38 @@
   </div>
 </div>
 
+<section [hidden]="secaoAtual !== 'gerais'" class="painel-detalhe-os dados-vinculados-os" aria-label="Dados do cliente e veículo">
+  <header class="cabecalho-dados-vinculados-os"><h2>Dados do cliente / veículo</h2><button type="button" (click)="dadosVinculadosExpandidos = !dadosVinculadosExpandidos" [attr.aria-expanded]="dadosVinculadosExpandidos" aria-controls="conteudo-dados-vinculados-os">{{ dadosVinculadosExpandidos ? 'Esconder' : 'Mostrar' }}</button></header>
+  <div id="conteudo-dados-vinculados-os" [hidden]="!dadosVinculadosExpandidos">
+    <div class="titulo-vinculo-os"><h3>Dados do cliente</h3><div><button type="button" disabled><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i> Alterar cliente</button><button type="button" (click)="abrirEdicaoVinculada('cliente')" [disabled]="!currentOS?.clienteId || !podeEditarCliente"><i class="pi pi-pen-to-square" aria-hidden="true"></i> Editar cliente</button></div></div>
+    <p *ngIf="carregandoCliente" role="status">Carregando dados do cliente…</p>
+    <div class="grade-cliente-os" [attr.aria-busy]="carregandoCliente">
+      <div class="cartao-vinculo-os"><i class="pi pi-user" aria-hidden="true"></i><div><small>Cliente</small><strong>{{ cliente || 'Cliente não informado' }}</strong><span>{{ erroCliente ? 'Dados indisponíveis' : ('CPF/CNPJ: ' + (clienteDetalhado?.cpf || clienteDetalhado?.cnpj || 'Não informado')) }}</span></div></div>
+      <div class="cartao-vinculo-os"><i class="pi pi-envelope" aria-hidden="true"></i><div><small>E-mail</small><span>{{ erroCliente ? 'Dados indisponíveis' : (clienteDetalhado?.email || 'Sem e-mail') }}</span></div></div>
+      <div class="cartao-vinculo-os"><i class="pi pi-map-marker" aria-hidden="true"></i><div><small>Endereço</small><span>{{ enderecoCliente || 'Sem endereço' }}</span></div></div>
+      <div class="cartao-vinculo-os"><i class="pi pi-address-book" aria-hidden="true"></i><div><small>Outros contatos</small><span>{{ contatosCliente || clienteDetalhado?.outrosContatos || 'Sem informações' }}</span></div></div>
+    </div>
+    <div class="titulo-vinculo-os"><h3>Dados do veículo</h3><div><button type="button" disabled><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i> Alterar veículo</button><button type="button" (click)="abrirEdicaoVinculada('veiculo')" [disabled]="!currentOS?.veiculoId || !podeEditarVeiculo"><i class="pi pi-pen-to-square" aria-hidden="true"></i> Editar veículo</button></div></div>
+    <p *ngIf="carregandoVeiculo" role="status">Carregando dados do veículo…</p>
+    <p *ngIf="erroVeiculo" role="status">Os dados do veículo estão indisponíveis.</p>
+    <div class="grade-veiculo-os" [attr.aria-busy]="carregandoVeiculo">
+      <div class="cartao-foto-veiculo-os"><h4>{{ placa || 'Sem placa' }}<span *ngIf="veiculoDetalhado?.marcaNome"> · {{ veiculoDetalhado?.marcaNome }}</span></h4><p>{{ veiculoDetalhado?.modeloNome || veiculo || 'Veículo não informado' }}</p><div class="imagem-veiculo-os"><img *ngIf="fotoVeiculoUrl || veiculoDetalhado?.modeloImagemUrl; else semFotoVeiculo" [src]="fotoVeiculoUrl || veiculoDetalhado?.modeloImagemUrl" alt="Imagem do veículo vinculado" /><ng-template #semFotoVeiculo><i class="pi pi-car" aria-label="Sem imagem do veículo"></i></ng-template></div><div class="metadados-veiculo-os"><div><i class="pi pi-palette" aria-hidden="true"></i><small>Cor<strong>{{ veiculoDetalhado?.corExterna || 'Não informada' }}</strong></small></div><div><i class="pi pi-gauge" aria-hidden="true"></i><small>Combustível<strong>{{ veiculoDetalhado?.combustivelNome || 'Não informado' }}</strong></small></div><div><i class="pi pi-calendar" aria-hidden="true"></i><small>Fabricação/Modelo<strong>{{ veiculoDetalhado?.anoFabricacao || '—' }}/{{ veiculoDetalhado?.anoModelo || '—' }}</strong></small></div><div><i class="pi pi-car" aria-hidden="true"></i><small>Tipo de veículo<strong>{{ veiculoDetalhado?.tipoVeiculo || '—' }}</strong></small></div></div></div>
+      <div class="grade-tecnica-veiculo-os">
+        <div class="cartao-vinculo-os"><i class="pi pi-fingerprint" aria-hidden="true"></i><div><small>Chassi</small><strong>{{ veiculoDetalhado?.chassi || 'Não informado' }}</strong></div></div>
+        <div class="cartao-vinculo-os"><i class="pi pi-gauge" aria-hidden="true"></i><div><small>Cilindradas</small><strong>{{ veiculoDetalhado?.cilindrada ?? '—' }}</strong></div></div>
+        <div class="cartao-vinculo-os"><i class="pi pi-cog" aria-hidden="true"></i><div><small>Nº de válvulas</small><strong>{{ veiculoDetalhado?.quantidadeValvulas ?? '—' }}</strong></div></div>
+        <div class="cartao-vinculo-os"><i class="pi pi-cog" aria-hidden="true"></i><div><small>Nº de cilindros</small><strong>{{ veiculoDetalhado?.quantidadeCilindros ?? '—' }}</strong></div></div>
+        <div class="cartao-vinculo-os"><i class="pi pi-cog" aria-hidden="true"></i><div><small>Nome do motor</small><strong>{{ veiculoDetalhado?.nomeMotor || 'Não informado' }}</strong></div></div>
+        <div class="cartao-vinculo-os"><i class="pi pi-barcode" aria-hidden="true"></i><div><small>Cód. do motor</small><strong>{{ veiculoDetalhado?.codigoMotor || 'Não informado' }}</strong></div></div>
+        <div class="cartao-vinculo-os"><i class="pi pi-bolt" aria-hidden="true"></i><div><small>Potência CV</small><strong>{{ veiculoDetalhado?.potenciasCv || 'Não informada' }}</strong></div></div>
+        <div class="cartao-vinculo-os acessorios-veiculo-os"><i class="pi pi-key" aria-hidden="true"></i><div><small>Acessórios</small><span>{{ veiculoDetalhado?.acessorios || 'Sem informações' }}</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- Produtos e Serviços -->
-<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<div [hidden]="secaoAtual !== 'itens'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex flex-row items-center justify-between gap-4 w-full">
     
     <!-- Esquerda: Título -->
@@ -130,8 +163,7 @@
           <i class="pi pi-box text-sm"></i>
       </div>
       <div class="hidden sm:block">
-          <h3 class="font-bold text-slate-800 text-sm whitespace-nowrap">Produtos e Serviços</h3>
-          <p class="text-[11px] text-slate-500 font-medium hidden lg:block whitespace-nowrap">Itens e serviços lançados na ordem de serviço</p>
+          <h3 class="font-bold text-slate-800 text-sm whitespace-nowrap">Itens do complemento</h3>
       </div>
     </div>
     
@@ -145,38 +177,30 @@
 
     <!-- Direita: Botão -->
     <div class="flex items-center justify-end flex-1 shrink-0">
-      <button pButton label="Incluir Item" icon="pi pi-plus" class="p-button-info px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm whitespace-nowrap" (click)="abrirIncluirDialog()"></button>
+      <p-splitButton label="Adicionar item" icon="pi pi-plus" [model]="opcoesAdicionarItens" (onClick)="abrirIncluirDialog()" appendTo="body" styleClass="adicionar-item-os" menuStyleClass="menu-adicionar-item-os" />
     </div>
 
   </div>
 
-  <p-table [value]="filteredItens" styleClass="p-datatable-sm" [paginator]="true" [rows]="10" responsiveLayout="scroll">
+  <p-menu #menuItemVisual [popup]="true" [model]="acoesItemVisual" appendTo="body" />
+  <p-table [value]="filteredItens" styleClass="p-datatable-sm tabela-itens-os" [paginator]="true" [rows]="10" responsiveLayout="scroll">
     <ng-template pTemplate="header">
       <tr>
-        <th class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold !py-1.5" style="width:100px">Ações</th>
-        <th class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold !py-1.5" style="width:100px">Tipo</th>
-        <th class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold !py-1.5">Código / Descrição</th>
-        <th class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold !py-1.5 text-center" style="width:100px">Qtd</th>
-        <th class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold !py-1.5 text-right" style="width:140px">Valor Unitário</th>
-        <th class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold !py-1.5 text-right" style="width:140px">Total</th>
-        <th class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold !py-1.5 text-center" style="width:80px">Status</th>
+        <th style="width:40px"><input type="checkbox" aria-label="Selecionar itens" [checked]="todosItensVisuaisSelecionados" (change)="alternarTodosItensVisuais()" /></th>
+        <th>Descrição</th><th style="width:110px">Cód. interno</th><th style="width:120px">Tipo</th>
+        <th style="width:80px">Status</th><th style="width:100px">Qtde./Temp.</th><th style="width:130px">Preço Uni.</th><th style="width:120px">Desc. (%/$)</th><th style="width:130px">Total</th><th style="width:50px"><span class="sr-only">Ações</span></th>
       </tr>
     </ng-template>
     <ng-template pTemplate="body" let-i>
-      <tr class="hover:bg-slate-50/50 transition-colors">
+      <tr class="hover:bg-slate-50/50 transition-colors" [class.item-selecionado-os]="itensSelecionadosVisuais.has(chaveItemVisual(i))">
+        <td><input type="checkbox" [attr.aria-label]="'Selecionar ' + i.descricao" [checked]="itensSelecionadosVisuais.has(chaveItemVisual(i))" (change)="alternarItemVisual(i)" /></td>
+        <td class="descricao-item-os">{{ i.descricao }}</td>
+        <td>{{ i.original?.codigoProduto || i.original?.codigoServico || '—' }}</td>
         <td class="!py-0.5">
-          <button pButton icon="pi pi-pencil" class="p-button-text p-button-sm text-slate-500 hover:text-blue-600 h-6 w-6 p-0" [pTooltip]="'Editar item'" (click)="editarItem(i)"></button>
-          <button pButton icon="pi pi-trash" class="p-button-text p-button-sm text-slate-500 hover:text-red-600 h-6 w-6 p-0" [pTooltip]="'Excluir item'" (click)="removerItem(i)"></button>
-        </td>
-        <td class="!py-0.5">
-          <span class="px-2 py-0.5 text-[9px] font-bold rounded-md shadow-sm" [ngClass]="{'bg-indigo-50 text-indigo-700 border border-indigo-200': i.tipo === 'servico', 'bg-amber-50 text-amber-700 border border-amber-200': i.tipo === 'produto'}">
-            {{ i.tipo === 'servico' ? 'SERVIÇO' : 'PRODUTO' }}
+          <span class="tipo-item-os" [class.servico]="i.tipo === 'servico'">
+            {{ i.tipo === 'servico' ? 'Serviço' : 'Peça' }}
           </span>
         </td>
-        <td class="font-medium text-slate-800 text-[12px] !py-0.5">{{ i.descricao }}</td>
-        <td class="text-center font-medium text-slate-700 text-[12px] !py-0.5">{{ i.qtd }}</td>
-        <td class="text-right font-medium text-slate-700 text-[12px] !py-0.5">{{ i.preco | currency:'BRL' }}</td>
-        <td class="text-right font-medium text-slate-800 text-[12px] !py-0.5">{{ i.total | currency:'BRL' }}</td>
         <td class="text-center !py-0.5">
           <button pButton 
             [icon]="i.status === 'aprovado' ? 'pi pi-check-circle' : i.status === 'aguardando' ? 'pi pi-clock' : 'pi pi-times-circle'" 
@@ -185,34 +209,40 @@
                i.status === 'aguardando' ? 'text-orange-500 hover:bg-orange-50' : 
                'text-red-500 hover:bg-red-50')"
             [pTooltip]="i.status | uppercase"
+            [attr.aria-label]="'Aprovação do item: ' + i.status"
             (click)="alternarStatusItem(i)">
           </button>
         </td>
+        <td>{{ i.qtd | number:'1.2-3':'pt-BR' }}</td>
+        <td>{{ i.preco | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+        <td>{{ (i.original?.descontoValor || 0) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}<small *ngIf="i.original?.descontoPercentual">{{ i.original.descontoPercentual | number:'1.2-2':'pt-BR' }}%</small></td>
+        <td>{{ i.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+        <td><button type="button" class="acoes-item-os" [attr.aria-label]="'Ações de ' + i.descricao" (click)="prepararAcoesItemVisual(i); menuItemVisual.toggle($event)"><i class="pi pi-ellipsis-v" aria-hidden="true"></i></button></td>
       </tr>
     </ng-template>
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td colspan="7" class="text-center py-4 text-slate-500 font-medium text-[12px]">Nenhum item encontrado.</td>
+        <td colspan="10" class="text-center py-4 text-slate-500 font-medium text-[12px]">Nenhum item encontrado.</td>
       </tr>
     </ng-template>
   </p-table>
 
-  <div class="bg-slate-50 border-t border-slate-100 p-1.5 flex flex-wrap items-center justify-between text-[11px]">
+  <div class="resumo-itens-os bg-slate-50 border-t border-slate-100 p-1.5 flex flex-wrap items-center justify-between text-[11px]">
     <div class="flex gap-3">
-      <div class="flex items-center gap-1.5 text-slate-600 font-medium"><i class="pi pi-times-circle text-red-500 text-[10px]"></i> Negado: {{ totalNegado | currency:'BRL' }}</div>
-      <div class="flex items-center gap-1.5 text-slate-600 font-medium"><i class="pi pi-clock text-orange-500 text-[10px]"></i> Aguardando: {{ totalAguardando | currency:'BRL' }}</div>
-      <div class="flex items-center gap-1.5 text-slate-800 font-bold"><i class="pi pi-check-circle text-emerald-500 text-[10px]"></i> Aprovado: {{ totalAprovado | currency:'BRL' }}</div>
+      <div class="flex items-center gap-1.5 text-slate-600 font-medium"><i class="pi pi-times-circle text-red-500 text-[10px]"></i> Negado: {{ totalNegado | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</div>
+      <div class="flex items-center gap-1.5 text-slate-600 font-medium"><i class="pi pi-clock text-orange-500 text-[10px]"></i> Aguardando: {{ totalAguardando | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</div>
+      <div class="flex items-center gap-1.5 text-slate-800 font-bold"><i class="pi pi-check-circle text-emerald-500 text-[10px]"></i> Aprovado: {{ totalAprovado | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</div>
     </div>
     <div class="flex items-center gap-4">
-      <div class="text-slate-600 font-medium">Serviços: {{ totalServicos | currency:'BRL' }}</div>
-      <div class="text-slate-600 font-medium">Produtos: {{ totalProdutos | currency:'BRL' }}</div>
-      <div class="text-[15px] font-bold text-slate-900 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-sm">Total: {{ total | currency:'BRL' }}</div>
+      <div class="text-slate-600 font-medium">Serviços: {{ totalServicos | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</div>
+      <div class="text-slate-600 font-medium">Produtos: {{ totalProdutos | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</div>
+      <div class="text-[15px] font-bold text-slate-900 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-sm">Total: {{ total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</div>
     </div>
   </div>
 </div>
 
 <!-- Solicitações -->
-<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<div [hidden]="secaoAtual !== 'itens'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
     <div class="flex items-center gap-3">
        <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-sm">
@@ -256,7 +286,7 @@
 </div>
 
 <!-- Checklist -->
-<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<div [hidden]="secaoAtual !== 'gerais'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
     <div class="flex items-center gap-3">
        <div class="w-8 h-8 rounded-lg bg-purple-500 text-white flex items-center justify-center shadow-sm">
@@ -291,7 +321,7 @@
 </div>
 
 <!-- Pagamentos -->
-<div *ngIf="!isOrcamento" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<div *ngIf="!isOrcamento" [hidden]="secaoAtual !== 'financeiro'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
     <div class="flex items-center gap-3">
        <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm">
@@ -336,7 +366,7 @@
 </div>
 
 <!-- Fotos -->
-<div id="os-fotos-panel" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<div id="os-fotos-panel" [hidden]="secaoAtual !== 'gerais'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
     <div class="flex items-center gap-3">
        <div class="w-8 h-8 rounded-lg bg-orange-500 text-white flex items-center justify-center shadow-sm">
@@ -442,7 +472,7 @@
 </p-dialog>
 
 <!-- Observações / Sempre Visíveis -->
-<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<div [hidden]="secaoAtual !== 'observacoes'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center gap-3">
     <div class="w-8 h-8 rounded-lg bg-slate-700 text-white flex items-center justify-center shadow-sm">
       <i class="pi pi-file-edit text-sm"></i>
@@ -485,7 +515,7 @@
 </div>
 
 <!-- Comentarios -->
-<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
+<div [hidden]="secaoAtual !== 'observacoes'" class="painel-detalhe-os bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-md mb-6">
   <div class="bg-slate-50/50 px-6 py-4 border-b border-slate-100 flex items-center gap-3">
      <div class="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shadow-sm">
         <i class="pi pi-comments text-sm"></i>
@@ -519,15 +549,12 @@
 </div>
 
 <!-- Modal: Enviar Orçamento/OS -->
-<p-dialog [(visible)]="enviarDialogVisible" [modal]="true" [closable]="true" [dismissableMask]="true" [style]="{ width: '480px' }" styleClass="modern-dialog">
+<p-dialog [(visible)]="enviarDialogVisible" [modal]="true" [closable]="true" [dismissableMask]="true" appendTo="body" [baseZIndex]="26000" [position]="enviarCanal === 'whatsapp' ? 'right' : 'top'" [style]="enviarCanal === 'whatsapp' ? { width: '780px', height: '100dvh', maxHeight: '100dvh', margin: '0' } : { width: '780px', marginTop: '40px' }" [styleClass]="enviarCanal === 'whatsapp' ? 'dialogo-envio-os envio-whatsapp-os' : 'dialogo-envio-os envio-email-os'" [maskStyleClass]="enviarCanal === 'whatsapp' ? 'mascara-envio-whatsapp-os' : 'mascara-envio-email-os'">
   <ng-template pTemplate="header">
     <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm">
-        <i class="pi pi-send text-white text-sm"></i>
-      </div>
       <div>
-        <h3 class="font-bold text-slate-800 text-base m-0">Enviar {{ isOrcamento ? 'Orçamento' : 'OS' }}</h3>
-        <p class="text-[11px] text-slate-400 m-0">Escolha o canal de envio para o cliente</p>
+        <h3 class="font-bold text-slate-800 text-base m-0">{{ enviarCanal === 'whatsapp' ? 'Enviar dados por WhatsApp' : 'Enviar e-mail' }}</h3>
+        <p class="text-[11px] text-slate-400 m-0">Preencha as informações para enviar os dados para o seu cliente</p>
       </div>
     </div>
   </ng-template>
