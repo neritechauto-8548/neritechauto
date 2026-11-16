@@ -153,3 +153,9 @@ html.theme-dark .nt-search-dialog-result,html.theme-dark .nt-company-select{back
 html.theme-dark .nt-search-dialog-result:hover,html.theme-dark .nt-search-dialog-result[aria-selected='true'],html.theme-dark .nt-search-dialog-result:first-child:not([aria-selected='true']){background:#26364c;border-color:#476bad}
 html.theme-dark .nt-user-tabs{background:#303030}
 html.theme-dark .nt-user-tabs button.selected{background:#222;color:#f3f4f6}
+.nt-company-utility-button{display:flex;align-items:center;gap:7px;height:36px;padding:0 10px;border:1px solid #d8dee8;border-radius:8px;background:#fff;color:#334155;font:500 12px Inter,system-ui,sans-serif;cursor:pointer}
+.nt-company-utility-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nt-company-utility-button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.nt-topbar-left{flex:0 0 auto;width:auto;min-width:0}
+.nt-topbar-left .branding .logo-box{display:block}
+@media(max-width:599px){.nt-company-utility-button span{display:none}}

@@ -1,6 +1,6 @@
 import { Component, ViewEncapsulation, inject } from '@angular/core';
-import { Router, NavigationEnd, ActivatedRoute, RouterLink } from '@angular/router';
-import { filter, map, mergeMap } from 'rxjs/operators';
+import { Router, NavigationEnd, RouterLink } from '@angular/router';
+import { filter } from 'rxjs/operators';
 import { AsyncPipe, TitleCasePipe } from '@angular/common';
 
 @Component({
@@ -33,25 +33,24 @@ import { AsyncPipe, TitleCasePipe } from '@angular/common';
 })
 export class BreadcrumbComponent {
   private readonly router = inject(Router);
-  private readonly activatedRoute = inject(ActivatedRoute);
 
   pageTitle = '';
 
   constructor() {
     this.router.events
-      .pipe(
-        filter(event => event instanceof NavigationEnd),
-        map(() => this.activatedRoute),
-        map(route => {
-          while (route.firstChild) {
-            route = route.firstChild;
-          }
-          return route;
-        }),
-        mergeMap(route => route.data)
-      )
-      .subscribe(event => {
-        this.pageTitle = event['title'] || '';
-      });
+      .pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe(() => this.atualizarTitulo());
+    this.atualizarTitulo();
+  }
+
+  private atualizarTitulo(): void {
+    let rota = this.router.routerState.snapshot.root;
+    let titulo = '';
+    while (rota) {
+      titulo = rota.data['title'] || titulo;
+      if (!rota.firstChild) break;
+      rota = rota.firstChild;
+    }
+    this.pageTitle = titulo;
   }
 }

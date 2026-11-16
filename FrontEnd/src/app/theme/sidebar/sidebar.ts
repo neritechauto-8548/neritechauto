@@ -4,21 +4,17 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { Sidemenu } from '../sidemenu/sidemenu';
 import { SettingsService } from '@core';
-import { Router } from '@angular/router';
+import { Branding } from '../widgets/branding';
 
 @Component({
   selector: 'app-sidebar',
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
   encapsulation: ViewEncapsulation.None,
-  imports: [CommonModule, MatTooltipModule, Sidemenu],
+  imports: [CommonModule, MatTooltipModule, Sidemenu, Branding],
 })
 export class Sidebar {
   public readonly settings = inject(SettingsService);
-  private readonly router = inject(Router);
-
-  abrirCheckIn(): void { void this.router.navigate(['/recepcao/check-in']); }
-  abrirCheckOut(): void { void this.router.navigate(['/os']); }
 
   @Input() showToggle = true;
   @Input() showUser = true;

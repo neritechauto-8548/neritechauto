@@ -1,4 +1,4 @@
-<header class="nt-topbar">
+<header class="nt-topbar" aria-label="Barra de ferramentas">
   <div class="nt-topbar-left">
     @if (showToggle) {
       <button class="nt-topbar-icon" type="button" (click)="toggleSidenav.emit()"
@@ -10,112 +10,13 @@
     @if (showBranding) { <app-branding [showName]="true" /> }
   </div>
 
-  <nav class="nt-reference-navigation" aria-label="Acessos principais">
-    <div class="nt-apps-wrap" #ancoraAplicativos>
-      <button type="button" (click)="alternarMenuAplicativos()" [attr.aria-expanded]="menuAplicativosAberto"
-        aria-controls="nt-apps-popover" [class.acesso-superior-ativo]="menuAplicativosAberto">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="5" height="5" rx=".5"/><rect x="15" y="4" width="5" height="5" rx=".5"/><rect x="4" y="15" width="5" height="5" rx=".5"/><rect x="15" y="15" width="5" height="5" rx=".5"/></svg><span>Aplicativos</span>
-      </button>
-    </div>
-
-    <div class="nt-company-wrap" #ancoraEmpresas>
-      @if (acessoEmpresas) {
-        <button type="button" (click)="alternarMenuEmpresas()" [attr.aria-expanded]="menuEmpresasAberto"
-          aria-controls="nt-company-popover" [class.acesso-superior-ativo]="menuEmpresasAberto"
-          aria-label="Empresas — Cadastro e gestão de empresas">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V8l5-4v16m0-12h9v12M7 10h1m-1 3h1m-1 3h1m6-4h2m-2 3h2"/></svg><span>Empresas</span>
-        </button>
-      } @else {
-        <button type="button" disabled aria-label="Empresas — acesso não autorizado" title="Seu perfil não tem acesso à gestão de empresas">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V8l5-4v16m0-12h9v12"/></svg><span>Empresas</span>
-        </button>
-      }
-    </div>
-
-    <div class="nt-user-wrap" #ancoraUsuarios>
-      @if (acessoUsuarios) {
-        <button type="button" (click)="alternarMenuUsuarios()" [attr.aria-expanded]="menuUsuariosAberto"
-          aria-controls="nt-user-popover" [class.acesso-superior-ativo]="menuUsuariosAberto"
-          aria-label="Usuários — Gerenciamento de usuários">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zm13-10a3 3 0 1 0 0-6m2 10a5 5 0 0 1 3 5"/></svg><span>Usuários</span>
-        </button>
-      } @else {
-        <button type="button" disabled aria-label="Usuários — acesso não autorizado" title="Seu perfil não tem acesso ao gerenciamento de usuários">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1z"/></svg><span>Usuários</span>
-        </button>
-      }
-    </div>
-
-    @if (temPermissao('GERAL_CONFIG_SISTEMA', 'ADMIN') || preVisualizacao) {
-      <a routerLink="/configuracoes/integracoes" routerLinkActive="acesso-superior-ativo" aria-label="Integrações — Configurações de integrações">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M7 17l-2 2a3 3 0 0 1-4-4l5-5a3 3 0 0 1 4 0m3-3 2-2a3 3 0 1 1 4 4l-5 5a3 3 0 0 1-4 0"/></svg><span>Integrações</span>
-      </a>
-    } @else {
-      <button type="button" disabled aria-label="Integrações — acesso não autorizado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-8 8-2 2a3 3 0 0 1-4-4l5-5a3 3 0 0 1 4 0"/></svg><span>Integrações</span></button>
-    }
-
-    @if (temPermissao('perm_informativo_informativos', 'ADMIN') || preVisualizacao) {
-      <a class="nt-info-link" routerLink="/configuracoes/informativos" routerLinkActive="acesso-superior-ativo"
-        aria-label="Informativos — Comunicados internos">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>Informativos</span>
-      </a>
-    } @else {
-      <button type="button" class="nt-info-link" disabled aria-label="Informativos — acesso não autorizado">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>Informativos</span>
+  <div class="nt-company-wrap nt-company-utility">
+    @if (acessoEmpresas) {
+      <button type="button" class="nt-company-utility-button" (click)="alternarMenuEmpresas()" [attr.aria-expanded]="menuEmpresasAberto" aria-controls="nt-company-popover" aria-label="Empresa ativa e troca de empresa autorizada">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V8l5-4v16m0-12h9v12M7 10h1m-1 3h1m-1 3h1m6-4h2m-2 3h2"/></svg><span>Empresa</span>
       </button>
     }
-    <div class="nt-plan-wrap" #ancoraPlano>
-      <button type="button" class="nt-master-link" (click)="alternarMenuPlano()" [attr.aria-expanded]="menuPlanoAberto"
-        aria-controls="nt-plan-popover" [class.acesso-superior-ativo]="menuPlanoAberto">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 9-9 9-9-9z"/><circle cx="12" cy="12" r="2"/></svg><span>Master</span>
-      </button>
-    </div>
-  </nav>
-
-  @if (menuAplicativosAberto) {
-    <section id="nt-apps-popover" class="nt-apps-popover" [style.left.px]="posicaoPainel('aplicativos')" role="dialog" aria-label="Aplicativos" aria-modal="false">
-      <nav class="nt-apps-rail" aria-label="Selecionar aplicativo">
-        <button type="button" [class.selected]="categoriaAplicativo === 'sistema'" [attr.aria-current]="categoriaAplicativo === 'sistema' ? 'page' : null"
-          (click)="selecionarCategoriaAplicativo('sistema')">Sistema de Gestão</button>
-        <button type="button" [class.selected]="categoriaAplicativo === 'crm'" [attr.aria-current]="categoriaAplicativo === 'crm' ? 'page' : null"
-          (click)="selecionarCategoriaAplicativo('crm')">CRM</button>
-      </nav>
-      <div class="nt-apps-content">
-        @if (categoriaAplicativo === 'sistema') {
-          <header class="nt-apps-heading"><strong>Sistema de Gestão</strong><button type="button" (click)="navegarAplicativo({nome:'Visão geral',rota:'/home',grupo:'Sistema de Gestão',icone:'dashboard',desabilitado:false})">Navegar <span aria-hidden="true">→</span></button></header>
-          <div class="nt-apps-grid">
-            @if (gruposAplicativo.length === 0) { <p class="nt-popover-state">Nenhum aplicativo disponível para este perfil.</p> }
-            @for (grupo of gruposAplicativo; track grupo.nome) {
-              <h3 class="nt-apps-group">{{ grupo.nome }}</h3>
-              @for (item of grupo.itens; track item.nome) {
-                <button type="button" class="nt-apps-item" [class.nt-apps-item-disabled]="item.desabilitado"
-                  [disabled]="item.desabilitado" [attr.aria-label]="item.nome + (item.desabilitado ? ', indisponível' : '')"
-                  (click)="navegarAplicativo(item)">
-                  <span class="nt-apps-item-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></span>
-                  <span class="nt-apps-item-text"><strong>{{ item.nome }}</strong>@if (item.aviso) {<small>{{ item.aviso }}</small>}</span>
-                </button>
-              }
-            }
-          </div>
-        } @else {
-          <header class="nt-apps-heading"><strong>CRM</strong><button type="button" [disabled]="itensCrm[0].desabilitado" (click)="navegarAplicativo(itensCrm[0])">Navegar <span aria-hidden="true">→</span></button></header>
-          <div class="nt-apps-grid">
-            @for (item of itensCrm; track item.nome) {
-              <h3 class="nt-apps-group">{{ item.grupo }}</h3>
-              <button type="button" class="nt-apps-item" [class.nt-apps-item-disabled]="item.desabilitado"
-                [disabled]="item.desabilitado" [attr.aria-label]="item.nome + (item.aviso ? ', ' + item.aviso : item.desabilitado ? ', indisponível' : '')"
-                (click)="navegarAplicativo(item)">
-                <span class="nt-apps-item-icon nt-apps-item-icon-crm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg></span>
-                <span class="nt-apps-item-text"><strong>{{ item.nome }}</strong>@if (item.aviso) {<small>{{ item.aviso }}</small>}</span>
-              </button>
-            }
-          </div>
-        }
-      </div>
-    </section>
-  }
-
-  @if (menuEmpresasAberto) {
+  </div>  @if (menuEmpresasAberto) {
     <section id="nt-company-popover" class="nt-company-popover" [style.left.px]="posicaoPainel('empresas')" role="dialog" aria-label="Empresas autorizadas">
       <header class="nt-popover-heading"><span><strong>Empresas</strong><small>{{ empresas.length }} de {{ totalEmpresasAutorizadas }} desbloqueadas</small></span>
         <a routerLink="/configuracoes/empresa" (click)="fecharMenus()">Ver todas <span aria-hidden="true">›</span></a></header>
@@ -139,45 +40,6 @@
       @if (!empresasCarregando && !empresasErro && empresasFiltradas.length === 0) { <p class="nt-popover-state">Nenhuma empresa autorizada encontrada.</p> }
       @if (verificacaoEmpresa) { <p class="nt-popover-state" role="status">{{ verificacaoEmpresa }}</p> }
       <footer class="nt-company-footer"><button type="button" disabled title="A criação de novas empresas não está disponível nesta sessão"><span aria-hidden="true">＋</span> Nova empresa</button></footer>
-    </section>
-  }
-
-  @if (menuUsuariosAberto) {
-    <section id="nt-user-popover" class="nt-user-popover" [style.left.px]="posicaoPainel('usuarios')" role="dialog" aria-label="Usuários e acessos">
-      <header class="nt-popover-heading"><span><strong>Usuários e acessos</strong></span>@if (abaUsuarios === 'grupos' ? podeConsultarGrupos : podeConsultarUsuarios) { <button type="button" (click)="irParaUsuarios()">Ver todos <span aria-hidden="true">›</span></button> }</header>
-      <div class="nt-user-tabs" role="tablist" aria-label="Tipo de acesso">
-        @if (podeConsultarUsuarios) { <button type="button" role="tab" [attr.aria-selected]="abaUsuarios === 'usuarios'" [class.selected]="abaUsuarios === 'usuarios'" (click)="selecionarAbaUsuarios('usuarios')">Usuários</button> }
-        @if (podeConsultarGrupos) { <button type="button" role="tab" [attr.aria-selected]="abaUsuarios === 'grupos'" [class.selected]="abaUsuarios === 'grupos'" (click)="selecionarAbaUsuarios('grupos')">Grupos</button> }
-      </div>
-      @if (abaUsuarios === 'usuarios' && podeConsultarUsuarios) {
-        @if (usuariosCarregando) { <p class="nt-popover-state" role="status">Consultando usuários da empresa…</p> }
-        @if (usuariosErro) { <p class="nt-popover-state nt-popover-error" role="alert">{{ usuariosErro }}</p> }
-        @for (usuario of usuariosFiltrados; track usuario.id) {
-          <button type="button" class="nt-user-row" [disabled]="!podeEditarUsuario" (click)="irParaUsuario(usuario.id)">
-            <span class="nt-user-avatar" aria-hidden="true">{{ (usuario.nomeCompleto || 'U').slice(0, 1).toUpperCase() }}</span>
-            <span><strong>{{ usuario.nomeCompleto }}</strong><small>{{ usuario.grupoNome || 'Usuário' }}</small></span>
-          </button>
-        }
-        @if (!usuariosCarregando && !usuariosErro && usuariosFiltrados.length === 0) { <p class="nt-popover-state">Nenhum usuário encontrado.</p> }
-      } @else if (abaUsuarios === 'grupos' && podeConsultarGrupos) {
-        @if (gruposCarregando) { <p class="nt-popover-state" role="status">Consultando grupos de acesso…</p> }
-        @if (gruposErro) { <p class="nt-popover-state nt-popover-error" role="alert">{{ gruposErro }}</p> }
-        @for (grupo of gruposUsuario; track nomeGrupo(grupo)) {
-          <button type="button" class="nt-user-row" (click)="irParaGrupo(grupo)"><span class="nt-user-avatar nt-group-avatar" aria-hidden="true"><i class="pi pi-users"></i></span><span class="nt-group-name"><strong>{{ nomeGrupo(grupo) }}</strong></span>@if (grupo.sistema) { <small class="nt-group-badge">Sistema</small> }</button>
-        }
-        @if (!gruposCarregando && !gruposErro && gruposUsuario.length === 0) { <p class="nt-popover-state">Nenhum grupo de acesso disponível.</p> }
-      }
-      <footer class="nt-user-footer">
-        @if (podeCadastrarUsuario) { <button type="button" (click)="irParaNovoUsuario()"><i class="pi pi-user-plus" aria-hidden="true"></i> Novo usuário</button> }
-        @if (podeCadastrarGrupo) { <button type="button" (click)="irParaNovoGrupoUsuario()"><i class="pi pi-users" aria-hidden="true"></i> Novo grupo de usuário</button> }
-      </footer>
-    </section>
-  }
-
-  @if (menuPlanoAberto) {
-    <section id="nt-plan-popover" class="nt-plan-popover" [style.left.px]="posicaoPainel('plano')" role="dialog" aria-label="Plano e assinatura">
-      <span>Plano</span>
-      <a routerLink="/configuracoes/assinatura" (click)="fecharMenus()"><span class="nt-plan-icon" aria-hidden="true">◇</span><span><strong>Assinatura</strong><small>Plano atual</small></span><span aria-hidden="true">›</span></a>
     </section>
   }
 

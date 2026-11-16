@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild, ViewEncapsulation, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, filter, map, mergeMap, of, take } from 'rxjs';
@@ -48,7 +48,7 @@ interface GrupoAplicativo {
   styleUrl: './header.scss',
   host: { class: 'matero-header' },
   encapsulation: ViewEncapsulation.None,
-  imports: [CommonModule, FormsModule, MatTooltipModule, Branding, RouterLink, RouterLinkActive, NotificationButton, UserButton],
+  imports: [CommonModule, FormsModule, MatTooltipModule, Branding, RouterLink, NotificationButton, UserButton],
 })
 export class Header {
   @Input() showToggle = true;

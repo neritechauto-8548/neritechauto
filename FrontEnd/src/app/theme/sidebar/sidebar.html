@@ -1,16 +1,5 @@
+<header class="nt-sidebar-header"><div class="nt-sidebar-brand-link"><app-branding [showName]="true" /></div></header>
 <div class="nt-sidebar-scroll">
-  <div class="nt-attendance" role="group" aria-label="Controle de presença">
-    <button type="button" class="nt-attendance-action nt-attendance-in" (click)="abrirCheckIn()"
-      title="Abrir o check-in de veículos da recepção"
-      aria-label="Abrir check-in de veículos">
-      <svg class="icone-presenca" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10v18H5zM9 12h11m-4-4 4 4-4 4"/></svg><span class="nt-attendance-label">Check-in</span>
-    </button>
-    <button type="button" class="nt-attendance-action nt-attendance-out" (click)="abrirCheckOut()"
-      title="Selecione uma ordem finalizada para continuar o check-out do veículo"
-      aria-label="Abrir ordens para check-out de veículos">
-      <svg class="icone-presenca" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10v18H5zM20 12H9m4-4-4 4 4 4"/></svg><span class="nt-attendance-label">Check-out</span>
-    </button>
-  </div>
   <div class="nt-sidebar-menu"><app-sidemenu /></div>
 </div>
 <footer class="nt-sidebar-footer">

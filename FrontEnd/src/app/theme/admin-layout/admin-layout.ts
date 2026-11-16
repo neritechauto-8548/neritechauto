@@ -13,7 +13,6 @@ import { AppSettings, SettingsService } from '@core';
 import { Header } from '../header/header';
 import { SidebarNotice } from '../sidebar-notice/sidebar-notice';
 import { Sidebar } from '../sidebar/sidebar';
-import { Topmenu } from '../topmenu/topmenu';
 import { BreadcrumbComponent } from '../widgets/breadcrumb';
 
 const MOBILE_MEDIAQUERY = 'screen and (max-width: 599px)';
@@ -34,7 +33,6 @@ const MONITOR_MEDIAQUERY = 'screen and (min-width: 960px)';
     NgProgressbar,
     NgProgressRouter,
     Header,
-    Topmenu,
     Sidebar,
     SidebarNotice,
     BreadcrumbComponent,
@@ -106,6 +104,8 @@ export class AdminLayout implements OnDestroy {
   private collapsedStatePending = false;
 
   constructor() {
+    this.options.navPos = 'side';
+    this.settings.setOptions(this.options);
     this.settings.notify.subscribe(options => { Object.assign(this.options, options); });
     this.layoutChangesSubscription = this.breakpointObserver
       .observe([MOBILE_MEDIAQUERY, TABLET_MEDIAQUERY, MONITOR_MEDIAQUERY])

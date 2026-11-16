@@ -30,12 +30,12 @@
     <div class="nt-empresa-abas" role="tablist" aria-label="Seções da empresa">
       <button type="button" role="tab" [attr.aria-selected]="activeTab === 'dados'" [class.selecionado]="activeTab === 'dados'" (click)="activeTab = 'dados'"><i class="pi pi-file"></i> Dados gerais</button>
       <button type="button" role="tab" [attr.aria-selected]="activeTab === 'transacoes'" [class.selecionado]="activeTab === 'transacoes'" (click)="activeTab = 'transacoes'"><i class="pi pi-credit-card"></i> Transações</button>
+      <button type="button" role="tab" [attr.aria-selected]="activeTab !== 'dados' && activeTab !== 'transacoes'" [class.selecionado]="activeTab !== 'dados' && activeTab !== 'transacoes'" (click)="activeTab = 'configuracoes'"><i class="pi pi-cog"></i> Configurações</button>
     </div>
   </div>
 
   @if (activeTab !== 'dados' && activeTab !== 'transacoes') {
     <nav class="nt-empresa-subabas" role="tablist" aria-label="Configurações da empresa">
-      <button type="button" role="tab" [attr.aria-selected]="activeTab === 'configuracoes'" [class.selecionado]="activeTab === 'configuracoes'" (click)="activeTab = 'configuracoes'">Configurações</button>
       <button type="button" role="tab" [attr.aria-selected]="activeTab === 'horarios'" [class.selecionado]="activeTab === 'horarios'" (click)="activeTab = 'horarios'">Horários</button>
       <button type="button" role="tab" [attr.aria-selected]="activeTab === 'fiscal'" [class.selecionado]="activeTab === 'fiscal'" (click)="activeTab = 'fiscal'">Dados fiscais</button>
       <button type="button" role="tab" [attr.aria-selected]="activeTab === 'email'" [class.selecionado]="activeTab === 'email'" (click)="activeTab = 'email'">E-mail</button>

@@ -1,85 +1,467 @@
 {
   "menu": [
-    { "name": "Visão geral", "route": "home", "type": "link", "icon": "dashboard" },
-    { "name": "Gestão de pátio", "route": "patio", "type": "link", "icon": "patio", "permissions": { "only": ["GERAL_USUARIO", "ADMIN"] } },
-    { "name": "Recepção", "route": "recepcao/fila", "type": "link", "icon": "oficina", "permissions": { "only": ["GERAL_USUARIO", "ADMIN"] } },
-    { "name": "Agendamentos", "route": "agendamento/calendario", "type": "link", "icon": "calendar", "disabled": true, "label": { "color": "em-breve", "value": "Em breve" } },
     {
-      "name": "Área do cliente", "route": "", "type": "sub", "icon": "clientes",
+      "name": "Início",
+      "route": "home",
+      "type": "link",
+      "icon": "home"
+    },
+    {
+      "name": "ATENDIMENTO",
+      "route": "",
+      "type": "sub",
+      "icon": "calendar",
       "children": [
-        { "name": "Solicitações", "route": "cliente/solicitacoes", "type": "link", "icon": "calendar", "permissions": { "only": ["GERAL_AGENDAMENTO_VISUALIZAR", "ADMIN"] } }
+        {
+          "name": "Agenda",
+          "route": "agendamento/calendario",
+          "type": "link",
+          "icon": "calendar",
+          "disabled": true,
+          "label": {
+            "color": "em-breve",
+            "value": "Em breve"
+          }
+        },
+        {
+          "name": "Recepção / Check-in",
+          "route": "recepcao/check-in",
+          "type": "link",
+          "icon": "clipboard",
+          "permissions": {
+            "only": [
+              "GERAL_USUARIO",
+              "ADMIN"
+            ]
+          }
+        },
+        {
+          "name": "Solicitações dos clientes",
+          "route": "cliente/solicitacoes",
+          "type": "link",
+          "icon": "calendar",
+          "permissions": {
+            "only": [
+              "GERAL_AGENDAMENTO_VISUALIZAR",
+              "ADMIN"
+            ]
+          }
+        },
+        {
+          "name": "Entrega / Check-out",
+          "route": "os",
+          "type": "link",
+          "icon": "oficina",
+          "permissions": {
+            "only": [
+              "GERAL_USUARIO",
+              "ADMIN"
+            ]
+          }
+        }
       ]
     },
     {
-      "name": "Orçamentos & Serviços", "route": "", "type": "sub", "icon": "oficina",
+      "name": "OFICINA",
+      "route": "",
+      "type": "sub",
+      "icon": "oficina",
       "children": [
-        { "name": "Checklist", "route": "configuracoes/checklist", "type": "link", "icon": "clipboard" },
-        { "name": "Diagnósticos", "route": "diagnostico", "type": "link", "icon": "pulse" },
-        { "name": "Orçamentos", "route": "orcamento/orcamento", "type": "link", "icon": "document" },
-        { "name": "Ordens de serviço", "route": "os", "type": "link", "icon": "oficina" }
+        {
+          "name": "Gestão de pátio",
+          "route": "patio",
+          "type": "link",
+          "icon": "patio",
+          "permissions": {
+            "only": [
+              "GERAL_USUARIO",
+              "ADMIN"
+            ]
+          }
+        },
+        {
+          "name": "Inspeções e checklists",
+          "route": "configuracoes/checklist",
+          "type": "link",
+          "icon": "clipboard"
+        },
+        {
+          "name": "Diagnósticos",
+          "route": "diagnostico",
+          "type": "link",
+          "icon": "pulse"
+        },
+        {
+          "name": "Orçamentos",
+          "route": "orcamento/orcamento",
+          "type": "link",
+          "icon": "document"
+        },
+        {
+          "name": "Ordens de serviço",
+          "route": "os",
+          "type": "link",
+          "icon": "oficina"
+        }
       ]
     },
     {
-      "name": "Clientes", "route": "", "type": "sub", "icon": "clientes",
+      "name": "CLIENTES",
+      "route": "",
+      "type": "sub",
+      "icon": "clientes",
       "children": [
-        { "name": "Gerenciar clientes", "route": "cliente/listar", "type": "link", "icon": "clientes" },
-        { "name": "Histórico de veículos", "route": "cliente/historico-veiculos", "type": "link", "icon": "car" },
-        { "name": "CRM", "route": "cliente/crm", "type": "link", "icon": "dashboard" },
-        { "name": "Templates de e-mail", "route": "cliente/crm/templates-email", "type": "link", "icon": "email" }
-      ]
-    },
-    { "name": "Gestão de pessoas", "route": "configuracoes/colaboradores", "type": "link", "icon": "users" },
-    { "name": "Informativos", "route": "configuracoes/informativos", "type": "link", "icon": "document", "permissions": { "only": ["perm_informativo_informativos", "ADMIN"] } },
-    {
-      "name": "Gestão de recursos", "route": "", "type": "sub", "icon": "settings",
-      "children": [
-        { "name": "Cadastros", "route": "produtos-servicos/recursos", "type": "link", "icon": "clipboard" },
-        { "name": "Seguradoras", "route": "configuracoes/seguradoras", "type": "link", "icon": "recursos" },
-        { "name": "Fornecedores", "route": "fornecedor/lista", "type": "link", "icon": "recursos", "permissions": { "only": ["PS_LISTAR_FORN", "FORNECEDOR_VISUALIZAR", "GERAL_CONFIG_SISTEMA", "ADMIN"] } },
-        { "name": "Transportadoras", "route": "configuracoes/transportadoras", "type": "link", "icon": "truck" }
-      ]
-    },
-    {
-      "name": "Peças & Estoque", "route": "", "type": "sub", "icon": "estoque",
-      "children": [
-        { "name": "Produtos", "route": "produtos-servicos/estoque", "type": "link", "icon": "estoque" },
-        { "name": "Consulta de peças", "route": "produtos-servicos/consulta-pecas", "type": "link", "icon": "search" },
-        { "name": "Kits", "route": "kits", "type": "link", "icon": "estoque" },
-        { "name": "Cotações", "route": "produtos-servicos/cotacoes", "type": "link", "icon": "search" },
-        { "name": "Compras", "route": "fornecedor/compras", "type": "link", "icon": "bag" },
-        { "name": "Entregas & Devoluções", "route": "produtos-servicos/entregas-devolucoes", "type": "link", "icon": "bag" },
-        { "name": "Inventários", "route": "configuracoes/inventario", "type": "link", "icon": "clipboard" },
-        { "name": "Correções de estoque", "route": "correcoes-estoque", "type": "link", "icon": "estoque", "disabled": true },
-        { "name": "Transferências de estoque", "route": "transferencias-estoque", "type": "link", "icon": "transfer", "disabled": true }
+        {
+          "name": "Gerenciar clientes",
+          "route": "cliente/listar",
+          "type": "link",
+          "icon": "clientes"
+        },
+        {
+          "name": "Veículos e histórico",
+          "route": "cliente/historico-veiculos",
+          "type": "link",
+          "icon": "car"
+        }
       ]
     },
     {
-      "name": "Financeiro", "route": "financeiro", "type": "sub", "icon": "financeiro",
+      "name": "CRM",
+      "route": "",
+      "type": "sub",
+      "icon": "dashboard",
       "children": [
-        { "name": "Contas", "route": "contas", "type": "link", "icon": "financeiro" },
-        { "name": "Contas bancárias", "route": "financeiro/contas-bancarias", "type": "link", "icon": "financeiro", "permissions": { "only": ["perm_conta_bancaria_visualizar_contas_bancarias", "ADMIN"] } },
-        { "name": "Plano de contas", "route": "financeiro/plano-contas", "type": "link", "icon": "financeiro", "permissions": { "only": ["perm_plano_contas_visualizar_planos_contas", "ADMIN"] } },
-        { "name": "Tipos de documentos", "route": "financeiro/tipos-documentos", "type": "link", "icon": "document", "permissions": { "only": ["perm_tipo_documento_visualizar_tipos_documentos", "ADMIN"] } },
-        { "name": "Condições de pagamentos", "route": "financeiro/condicoes-pagamento", "type": "link", "icon": "financeiro", "permissions": { "only": ["perm_pagamento_visualizar_condicoes_pagamento", "ADMIN"] } },
-        { "name": "Centro de custo", "route": "financeiro/centros-custo", "type": "link", "icon": "financeiro", "permissions": { "only": ["perm_centro_custo_visualizar_centro_custo", "ADMIN"] } },
-        { "name": "Pagar & Receber", "route": "receber", "type": "link", "icon": "financeiro" },
-        { "name": "Movimentação financeira", "route": "caixa", "type": "link", "icon": "financeiro", "permissions": { "only": ["FIN_VIS_CAIXA", "ADMIN"] } },
-        { "name": "Boletos bancários", "route": "boletos", "type": "link", "icon": "document", "disabled": true },
-        { "name": "Conciliação bancária", "route": "conciliacao", "type": "link", "icon": "financeiro", "disabled": true }
+        {
+          "name": "Visão geral",
+          "route": "cliente/crm",
+          "type": "link",
+          "icon": "dashboard",
+          "disabled": true,
+          "label": {
+            "color": "em-breve",
+            "value": "Em breve"
+          }
+        },
+        {
+          "name": "Oportunidades",
+          "route": "cliente/crm",
+          "type": "link",
+          "icon": "clientes"
+        },
+        {
+          "name": "Campanhas",
+          "route": "cliente/crm/campanhas",
+          "type": "link",
+          "icon": "document"
+        },
+        {
+          "name": "Pesquisas",
+          "route": "cliente/crm/pesquisa",
+          "type": "link",
+          "icon": "search"
+        },
+        {
+          "name": "E-mails",
+          "route": "cliente/crm/comunicacao",
+          "type": "link",
+          "icon": "email"
+        },
+        {
+          "name": "Modelos de e-mail",
+          "route": "cliente/crm/templates-email",
+          "type": "link",
+          "icon": "email"
+        }
       ]
     },
     {
-      "name": "Fiscal", "route": "fiscal", "type": "sub", "icon": "fiscal",
+      "name": "ESTOQUE & COMPRAS",
+      "route": "",
+      "type": "sub",
+      "icon": "estoque",
       "children": [
-        { "name": "Nota fiscal", "route": "nfe/nfe-lista", "type": "link", "icon": "document" },
-        { "name": "Manifestação do destinatário", "route": "manifestacao", "type": "link", "icon": "document", "disabled": true },
-        { "name": "Sintegra", "route": "sintegra", "type": "link", "icon": "refresh", "disabled": true },
-        { "name": "NCM", "route": "ncm", "type": "link", "icon": "number", "disabled": true },
-        { "name": "Inutilizar faixa de numeração", "route": "nfe/inutilizar-numeracao", "type": "link", "icon": "document" }
+        {
+          "name": "Produtos",
+          "route": "produtos-servicos/estoque",
+          "type": "link",
+          "icon": "estoque"
+        },
+        {
+          "name": "Consulta de peças",
+          "route": "produtos-servicos/consulta-pecas",
+          "type": "link",
+          "icon": "search"
+        },
+        {
+          "name": "Kits",
+          "route": "kits",
+          "type": "link",
+          "icon": "estoque"
+        },
+        {
+          "name": "Cotações",
+          "route": "produtos-servicos/cotacoes",
+          "type": "link",
+          "icon": "search"
+        },
+        {
+          "name": "Compras",
+          "route": "fornecedor/compras",
+          "type": "link",
+          "icon": "bag"
+        },
+        {
+          "name": "Entregas e devoluções",
+          "route": "produtos-servicos/entregas-devolucoes",
+          "type": "link",
+          "icon": "bag"
+        },
+        {
+          "name": "Inventários",
+          "route": "configuracoes/inventario",
+          "type": "link",
+          "icon": "clipboard"
+        },
+        {
+          "name": "Ajustes de estoque",
+          "route": "correcoes-estoque",
+          "type": "link",
+          "icon": "estoque",
+          "disabled": true
+        },
+        {
+          "name": "Transferências de estoque",
+          "route": "transferencias-estoque",
+          "type": "link",
+          "icon": "transfer",
+          "disabled": true
+        }
       ]
     },
-    { "name": "Importações", "route": "importacoes/visual", "type": "link", "icon": "import", "badge": { "color": "novo", "value": "Novo" } },
-    { "name": "Relatórios", "route": "relatorios/curva-abc", "type": "link", "icon": "analytics" },
-    { "name": "Venda direta", "route": "pdv", "type": "link", "icon": "pdv" }
+    {
+      "name": "VENDAS",
+      "route": "",
+      "type": "sub",
+      "icon": "pdv",
+      "children": [
+        {
+          "name": "Venda direta",
+          "route": "pdv",
+          "type": "link",
+          "icon": "pdv"
+        }
+      ]
+    },
+    {
+      "name": "FINANCEIRO",
+      "route": "",
+      "type": "sub",
+      "icon": "financeiro",
+      "children": [
+        {
+          "name": "Contas",
+          "route": "financeiro/contas",
+          "type": "link",
+          "icon": "financeiro"
+        },
+        {
+          "name": "Contas a pagar e receber",
+          "route": "receber",
+          "type": "link",
+          "icon": "financeiro"
+        },
+        {
+          "name": "Movimentações financeiras",
+          "route": "caixa",
+          "type": "link",
+          "icon": "financeiro",
+          "permissions": {
+            "only": [
+              "FIN_VIS_CAIXA",
+              "ADMIN"
+            ]
+          }
+        },
+        {
+          "name": "Boletos bancários",
+          "route": "boletos",
+          "type": "link",
+          "icon": "document",
+          "disabled": true
+        },
+        {
+          "name": "Conciliação bancária",
+          "route": "conciliacao",
+          "type": "link",
+          "icon": "financeiro",
+          "disabled": true
+        }
+      ]
+    },
+    {
+      "name": "FISCAL",
+      "route": "",
+      "type": "sub",
+      "icon": "fiscal",
+      "children": [
+        {
+          "name": "Notas fiscais",
+          "route": "nfe/nfe-lista",
+          "type": "link",
+          "icon": "document"
+        },
+        {
+          "name": "Manifestação do destinatário",
+          "route": "manifestacao",
+          "type": "link",
+          "icon": "document",
+          "disabled": true
+        },
+        {
+          "name": "SINTEGRA",
+          "route": "sintegra",
+          "type": "link",
+          "icon": "refresh",
+          "disabled": true
+        },
+        {
+          "name": "NCM",
+          "route": "ncm",
+          "type": "link",
+          "icon": "number",
+          "disabled": true
+        },
+        {
+          "name": "Inutilização de numeração",
+          "route": "nfe/inutilizar-numeracao",
+          "type": "link",
+          "icon": "document"
+        }
+      ]
+    },
+    {
+      "name": "RELATÓRIOS",
+      "route": "",
+      "type": "sub",
+      "icon": "analytics",
+      "children": [
+        {
+          "name": "Central de relatórios",
+          "route": "relatorios/curva-abc",
+          "type": "link",
+          "icon": "analytics"
+        }
+      ]
+    },
+    {
+      "name": "ADMINISTRAÇÃO",
+      "route": "",
+      "type": "sub",
+      "icon": "settings",
+      "children": [
+        {
+          "name": "Empresa",
+          "route": "configuracoes/empresa",
+          "type": "link",
+          "icon": "empresa"
+        },
+        {
+          "name": "Pessoas e acessos",
+          "route": "",
+          "type": "sub",
+          "icon": "users",
+          "children": [
+            {
+              "name": "Funcionários",
+              "route": "configuracoes/colaboradores",
+              "type": "link",
+              "icon": "users"
+            },
+            {
+              "name": "Usuários",
+              "route": "configuracoes/usuarios",
+              "type": "link",
+              "icon": "users",
+              "disabled": true
+            },
+            {
+              "name": "Cargos e permissões",
+              "route": "configuracoes/grupos",
+              "type": "link",
+              "icon": "users",
+              "disabled": true
+            },
+            {
+              "name": "Gestão de pessoas",
+              "route": "configuracoes/colaboradores",
+              "type": "link",
+              "icon": "users"
+            }
+          ]
+        },
+        {
+          "name": "Recursos e parceiros",
+          "route": "",
+          "type": "sub",
+          "icon": "settings",
+          "children": [
+            {
+              "name": "Cadastros",
+              "route": "produtos-servicos/recursos",
+              "type": "link",
+              "icon": "clipboard"
+            },
+            {
+              "name": "Seguradoras",
+              "route": "configuracoes/seguradoras",
+              "type": "link",
+              "icon": "clientes"
+            },
+            {
+              "name": "Fornecedores",
+              "route": "fornecedor/lista",
+              "type": "link",
+              "icon": "clientes",
+              "permissions": {
+                "only": [
+                  "PS_LISTAR_FORN",
+                  "FORNECEDOR_VISUALIZAR",
+                  "GERAL_CONFIG_SISTEMA",
+                  "ADMIN"
+                ]
+              }
+            },
+            {
+              "name": "Transportadoras",
+              "route": "configuracoes/transportadoras",
+              "type": "link",
+              "icon": "truck"
+            }
+          ]
+        },
+        {
+          "name": "Integrações",
+          "route": "configuracoes/integracoes",
+          "type": "link",
+          "icon": "settings",
+          "permissions": {
+            "only": [
+              "GERAL_CONFIG_SISTEMA",
+              "ADMIN"
+            ]
+          }
+        },
+        {
+          "name": "Importações",
+          "route": "importacoes/visual",
+          "type": "link",
+          "icon": "import",
+          "badge": {
+            "color": "novo",
+            "value": "Novo"
+          }
+        }
+      ]
+    }
   ]
 }

@@ -12,13 +12,13 @@ export const routes: Routes = [
   {
     path: 'check-in',
     canActivate: [permissionGuard],
-    data: { title: 'Entrada do veículo', permissions: ['GERAL_USUARIO'], abrirSeletor: true },
-    loadComponent: () => import('./recepcao-fila').then(m => m.RecepcaoFila),
+    data: { title: 'Entrada do veículo', permissions: ['GERAL_USUARIO'] },
+    loadComponent: () => import('./recepcao-check-in').then(m => m.RecepcaoCheckIn),
   },
   {
     path: 'check-in/:agendamentoId',
     canActivate: [permissionGuard],
-    data: { title: 'Entrada do veículo', permissions: ['GERAL_USUARIO'], abrirSeletor: true },
-    loadComponent: () => import('./recepcao-fila').then(m => m.RecepcaoFila),
+    data: { title: 'Entrada do veículo', permissions: ['GERAL_USUARIO'] },
+    loadComponent: () => import('./recepcao-check-in').then(m => m.RecepcaoCheckIn),
   },
 ];
