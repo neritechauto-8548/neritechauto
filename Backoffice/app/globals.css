@@ -154,6 +154,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .audit-panel .data-table { min-width: 1020px; }
 .audit-reason { min-width: 210px; max-width: 360px; white-space: normal; }
 .audit-panel td small { display: block; max-width: 240px; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.finance-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.finance-currency-card { display: flex; flex-direction: column; gap: 13px; padding: 17px; }
+.finance-currency-card > strong { color: var(--text); font-size: 25px; font-weight: 700; letter-spacing: -.03em; }
+.finance-summary-stats { display: grid; gap: 7px; color: var(--muted); font-size: 11px; }
+.finance-summary-note { margin-bottom: 14px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 11px; line-height: 1.6; }
+.finance-date { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 10px; }
+.finance-date input { min-height: 39px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--text); font-size: 11px; }
+.finance-subscription-id { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
 .company-detail-panel h2 { margin: 0 0 18px; color: #34475e; font-size: 14px; font-weight: 650; }
 .detail-tabs { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .detail-tabs button { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #64778d; cursor: pointer; font-size: 11px; font-weight: 600; }

@@ -262,7 +262,7 @@ public class StripeAssinaturaService {
         String subscriptionId = invoice.getSubscription();
         AssinaturaEmpresa assinatura = subscriptionId == null ? null
                 : assinaturaRepository.findByStripeSubscriptionId(subscriptionId).orElse(null);
-        Long valorEmCentavos = pagamentoFalhou ? invoice.getAmountDue() : invoice.getAmountPaid();
+        Long valorEmCentavos = valorEmCentavosDaFatura(invoice, pagamentoFalhou);
         BigDecimal valor = valorEmCentavos == null ? BigDecimal.ZERO : BigDecimal.valueOf(valorEmCentavos, 2);
         String estado = pagamentoFalhou ? "RECUSADO" : "paid".equalsIgnoreCase(invoice.getStatus()) ? "PAGO"
                 : "void".equalsIgnoreCase(invoice.getStatus()) ? "CANCELADO" : "PENDENTE";
@@ -330,5 +330,12 @@ public class StripeAssinaturaService {
                 INSERT INTO notificacoes_assinatura (empresa_id, evento, referencia, canal, estado)
                 VALUES (?, ?, ?, 'SISTEMA', 'PENDENTE') ON CONFLICT DO NOTHING
                 """, empresaId, evento, referencia);
+    }
+
+    static Long valorEmCentavosDaFatura(com.stripe.model.Invoice invoice, boolean pagamentoFalhou) {
+        boolean paga = !pagamentoFalhou && "paid".equalsIgnoreCase(invoice.getStatus());
+        Long valor = paga ? invoice.getAmountPaid() : invoice.getAmountDue();
+        if (valor == null) valor = paga ? invoice.getAmountDue() : invoice.getAmountPaid();
+        return valor == null ? 0L : valor;
     }
 }

@@ -117,6 +117,25 @@ export type BackofficeAuditEvent = {
   criadoEm: string;
 };
 
+export type BackofficeFinanceSummary = {
+  quantidade: number;
+  porMoeda: { moeda: string; pagos: number; recebido: number; pendentes: number; pendente: number; recusados: number; recusado: number }[];
+};
+
+export type BackofficeFinancePayment = {
+  id: number;
+  empresaId: number;
+  empresa: string;
+  invoiceId: string;
+  subscriptionId: string | null;
+  status: string;
+  valor: number;
+  moeda: string;
+  urlFatura: string | null;
+  pagoEm: string | null;
+  atualizadoEm: string;
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;
