@@ -310,12 +310,29 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .report-title h2 { margin: 0 0 3px; color: #34475e; font-size: 13px; font-weight: 650; }
 .report-title p { margin: 0; color: #8795a5; font-size: 10px; }
 .report-footnote { padding: 11px 15px; border-top: 1px solid var(--line); color: #8291a3; font-size: 10px; line-height: 1.5; }
+.communication-panel { overflow: hidden; }
+.communication-toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-bottom: 1px solid var(--line); }
+.communication-toolbar .report-tabs { flex: 0 0 auto; padding: 0; border: 0; }
+.communication-search { width: min(430px, 100%); margin-left: auto; }
+.communication-form { margin: 13px; padding: 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-muted); }
+.communication-form-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+.communication-form-heading h2 { margin: 0 0 4px; color: #24354a; font-size: 14px; }
+.communication-form-heading p { margin: 0; color: var(--ink-muted); font-size: 11px; }
+.communication-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.communication-fields label { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #52647a; font-size: 11px; font-weight: 620; }
+.communication-fields input, .communication-fields select, .communication-fields textarea { width: 100%; min-height: 37px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: #26364b; font: inherit; font-weight: 450; }
+.communication-fields textarea { resize: vertical; line-height: 1.55; }
+.communication-fields label small { color: var(--ink-muted); font-weight: 450; }
+.communication-wide { grid-column: 1 / -1; }
+.communication-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 13px; }
+.communication-panel .data-table { min-width: 850px; }
 
 @media (max-width: 1050px) { .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .page-content { padding-inline: 24px; } }
 @media (max-width: 760px) { .sidebar { width: 72px; } .brand-row { justify-content: center; padding: 0; } .brand-name, .nav-group h2, .nav-item span, .nav-item small, .admin-badge div { display: none; } .main-nav { padding-inline: 10px; } .nav-group { margin-bottom: 13px; } .nav-item { justify-content: center; padding: 0; } .sidebar-bottom { flex-direction: column; padding: 11px 8px; } .admin-badge { flex: none; } .workspace { margin-left: 72px; } .topbar { min-height: 58px; padding-inline: 15px; } .topbar .environment-tag { display: none; } .page-content { padding: 23px 16px 34px; } .page-heading h1 { font-size: 22px; } }
 @media (max-width: 560px) { .metrics-grid { grid-template-columns: 1fr; gap: 9px; } .metric-card { min-height: 120px; } .phase-watermark { display: none; } .empty-dashboard { align-items: flex-start; flex-wrap: wrap; } .text-link { width: 100%; margin: 0 0 0 57px; } .table-toolbar { align-items: flex-start; flex-direction: column; } .table-toolbar > span { padding-left: 2px; } .table-pagination { align-items: flex-start; flex-direction: column; } .login-card { padding: 23px 19px; } .crumb { gap: 6px; font-size: 10px; } }
 
 @media (max-width: 560px) { .page-heading:has(> button) { align-items: flex-start; flex-direction: column; } .report-footnote { font-size: 9px; } }
+@media (max-width: 760px) { .communication-toolbar { align-items: stretch; flex-direction: column; } .communication-search { width: 100%; margin: 0; } .communication-fields { grid-template-columns: 1fr; } .communication-wide { grid-column: auto; } }
 
 @media (max-width: 1050px) { .catalog-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .catalog-source-panel { flex-direction: column; } .source-status-list { align-items: flex-start; } .catalog-toolbar { align-items: stretch; flex-direction: column; } .catalog-search { max-width: none; margin: 0; } .catalog-select { width: 100%; } }

@@ -185,6 +185,17 @@ export type BackofficeReports = {
   telemetriaUtilizacaoDisponivel: boolean;
 };
 
+export type BackofficeCommunicationOptions = { planos: { id: number; nome: string }[]; empresas: { id: number; nome: string }[] };
+export type BackofficeAnnouncement = {
+  id: number; titulo: string; conteudo: string; audiencia: 'TODAS_EMPRESAS' | 'PLANO' | 'EMPRESA';
+  planoId: number | null; plano: string | null; empresaId: number | null; empresa: string | null;
+  status: 'RASCUNHO' | 'ARQUIVADO'; versao: number; criadoEm: string; atualizadoEm: string;
+};
+export type BackofficeEmailTemplate = {
+  id: number; codigo: string; nome: string; assunto: string; corpoTexto: string; ativo: boolean;
+  versao: number; criadoEm: string; atualizadoEm: string;
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;
