@@ -5,9 +5,12 @@ import com.neritech.saas.cliente.domain.enums.StatusCliente;
 import com.neritech.saas.cliente.domain.enums.TipoCliente;
 import org.springframework.data.jpa.domain.Specification;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.time.LocalDate;
 import com.neritech.saas.common.tenancy.TenantContext;
 
@@ -21,15 +24,9 @@ public class ClienteSpecification {
             // Enforce Multi-tenant isolation
             predicates.add(criteriaBuilder.equal(root.get("empresaId"), TenantContext.getCurrentTenant()));
 
-            // Adiciona fetch opcional para os contatos e endereços somente em queries de listagem
-            if (Long.class != query.getResultType() && long.class != query.getResultType()) {
-                // Aqui não precisamos necessariamente fazer fetch de contatos/enderecos, a não ser que a DTO demande.
-                // Como não sabemos exatamente, deixamos apenas os joins normais ou nada se forem lazy.
-            }
-
             if (busca != null && !busca.isBlank()) {
-                String term = "%" + busca.trim().toLowerCase() + "%";
-                String termDoc = busca.replaceAll("[^a-zA-Z0-9]", "");
+                String term = "%" + busca.trim().toLowerCase(Locale.ROOT) + "%";
+                String termDoc = normalizarDocumento(busca);
 
                 List<Predicate> searchPredicates = new ArrayList<>();
                 searchPredicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("nomeCompleto")), term));
@@ -38,31 +35,34 @@ public class ClienteSpecification {
                 searchPredicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), term));
 
                 if (!termDoc.isBlank()) {
-                    searchPredicates.add(criteriaBuilder.equal(root.get("cpf"), termDoc));
-                    searchPredicates.add(criteriaBuilder.equal(root.get("cnpj"), termDoc));
+                    searchPredicates.add(criteriaBuilder.equal(documentoSemMascara(criteriaBuilder, root.get("cpf")), termDoc));
+                    searchPredicates.add(criteriaBuilder.equal(documentoSemMascara(criteriaBuilder, root.get("cnpj")), termDoc));
                 }
 
                 predicates.add(criteriaBuilder.or(searchPredicates.toArray(new Predicate[0])));
             }
-            // Independent advanced filters must be applied WITH the global search,
-            // not silently discarded when busca is present.
-            {
-                if (nomeCompleto != null && !nomeCompleto.isBlank()) {
-                    String term = "%" + nomeCompleto.toLowerCase() + "%";
-                    predicates.add(criteriaBuilder.or(
-                            criteriaBuilder.like(criteriaBuilder.lower(root.get("nomeCompleto")), term),
-                            criteriaBuilder.like(criteriaBuilder.lower(root.get("razaoSocial")), term),
-                            criteriaBuilder.like(criteriaBuilder.lower(root.get("nomeFantasia")), term)
-                    ));
-                }
-
-                if (cpf != null && !cpf.isBlank()) {
-                    String termDoc = cpf.replaceAll("[^a-zA-Z0-9]", "");
-                    predicates.add(criteriaBuilder.or(
-                            criteriaBuilder.equal(root.get("cpf"), termDoc),
-                            criteriaBuilder.equal(root.get("cnpj"), termDoc)
-                    ));
-                }
+            if (nomeCompleto != null && !nomeCompleto.isBlank()) {
+                String term = "%" + nomeCompleto.trim().toLowerCase(Locale.ROOT) + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("nomeCompleto")), term),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("razaoSocial")), term),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("nomeFantasia")), term)
+                ));
+            }
+            if (razaoSocial != null && !razaoSocial.isBlank()) {
+                predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("razaoSocial")),
+                        "%" + razaoSocial.trim().toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (cpf != null && !cpf.isBlank()) {
+                String documento = normalizarDocumento(cpf);
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.equal(documentoSemMascara(criteriaBuilder, root.get("cpf")), documento),
+                        criteriaBuilder.equal(documentoSemMascara(criteriaBuilder, root.get("cnpj")), documento)
+                ));
+            }
+            if (cnpj != null && !cnpj.isBlank()) {
+                predicates.add(criteriaBuilder.equal(documentoSemMascara(criteriaBuilder, root.get("cnpj")),
+                        normalizarDocumento(cnpj)));
             }
 
             // Filtros avançados independentes com isolamento da empresa em subconsultas.
@@ -114,6 +114,25 @@ public class ClienteSpecification {
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
     }
+
+    public static String normalizarDocumento(String documento) {
+        return documento.replaceAll("[^a-zA-Z0-9]", "").toUpperCase(Locale.ROOT);
+    }
+
+    public static Specification<Cliente> documentoDeOutroCliente(String documento, boolean juridica, Long id) {
+        return (cliente, consulta, criterios) -> {
+            Predicate mesmoDocumento = criterios.and(
+                    criterios.equal(cliente.get("empresaId"), TenantContext.getCurrentTenant()),
+                    criterios.equal(documentoSemMascara(criterios, cliente.get(juridica ? "cnpj" : "cpf")), documento));
+            return id == null ? mesmoDocumento : criterios.and(mesmoDocumento, criterios.notEqual(cliente.get("id"), id));
+        };
+    }
+
+    private static Expression<String> documentoSemMascara(CriteriaBuilder criterios, Expression<String> coluna) {
+        return criterios.upper(criterios.function("regexp_replace", String.class, coluna,
+                criterios.literal("[^a-zA-Z0-9]"), criterios.literal(""), criterios.literal("g")));
+    }
+
     /** API de filtros anterior, mantida para compatibilidade. */
     public static Specification<Cliente> buildSpecification(String busca, String nomeCompleto, String razaoSocial,
         String cpf, String cnpj, TipoCliente tipoCliente, StatusCliente status, LocalDate dataInicio, LocalDate dataFim) {

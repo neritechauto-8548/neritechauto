@@ -143,6 +143,12 @@
 }
 
 /* Confirmação de configurações: cartão compacto como a referência aprovada. */
+body:has(.nt-reference-client-drawer, .nt-client-vehicle-dialog, .nt-client-attachments-dialog) .p-toast.nt-toast-config {
+  z-index: 31001 !important;
+  top: 24px !important;
+  bottom: auto !important;
+}
+
 .p-toast.nt-toast-config {
   left: auto !important;
   right: 28px !important;

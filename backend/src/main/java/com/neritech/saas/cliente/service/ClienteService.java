@@ -7,6 +7,7 @@ import com.neritech.saas.cliente.domain.enums.TipoCliente;
 import com.neritech.saas.cliente.dto.ClienteRequest;
 import com.neritech.saas.cliente.mapper.ClienteMapper;
 import com.neritech.saas.cliente.repository.ClienteRepository;
+import com.neritech.saas.cliente.repository.ClienteSpecification;
 import com.neritech.saas.cliente.repository.ContatoClienteRepository;
 import com.neritech.saas.cliente.repository.DocumentoClienteRepository;
 import com.neritech.saas.cliente.repository.EnderecoClienteRepository;
@@ -68,7 +69,7 @@ public class ClienteService {
      */
     @Transactional
     public Cliente create(Cliente c) {
-        validateDocumento(c);
+        normalizarDocumentos(c, null);
         return repository.save(c);
     }
 
@@ -83,8 +84,8 @@ public class ClienteService {
      */
     @Transactional
     public Cliente update(Long id, Cliente c) {
-        validateDocumento(c);
         Cliente current = findById(id);
+        normalizarDocumentos(c, id);
         // Garante que o id e o empresaId do registro nÃ£o sejam alterados
         c.setId(current.getId());
         c.setEmpresaId(current.getEmpresaId());
@@ -103,11 +104,11 @@ public class ClienteService {
     @Transactional
     public Cliente update(Long id, ClienteRequest request) {
         Cliente current = findById(id);
-        // Aplica as alteraÃ§Ãµes do request na entidade carregada do banco
+        boolean juridica = request.getTipoCliente() == TipoCliente.PESSOA_JURIDICA;
+        String documento = validarDocumento(juridica ? request.getCnpj() : request.getCpf(), juridica, id);
         ClienteMapper.updateEntity(current, request);
-        // Garante que empresaId nÃ£o serÃ¡ modificado por payload
-        current.setEmpresaId(current.getEmpresaId());
-        validateDocumento(current);
+        current.setCpf(juridica ? null : documento);
+        current.setCnpj(juridica ? documento : null);
         return repository.save(current);
     }
 
@@ -118,30 +119,27 @@ public class ClienteService {
         return repository.save(cliente);
     }
 
-    private void validateDocumento(Cliente c) {
-        if (c.getTipoCliente() == TipoCliente.PESSOA_FISICA) {
-            if (c.getCpf() != null && !c.getCpf().isBlank()) {
-                if (!DocumentoValidator.isValidCpf(c.getCpf())) {
-                    throw new BusinessException("O CPF informado (" + c.getCpf() + ") é inválido.");
-                }
-                repository.findByCpf(c.getCpf()).ifPresent(existing -> {
-                    if (!existing.getId().equals(c.getId())) {
-                        throw new BusinessException("Já existe um cliente cadastrado com este CPF (" + c.getCpf() + ").");
-                    }
-                });
-            }
-        } else if (c.getTipoCliente() == TipoCliente.PESSOA_JURIDICA) {
-            if (c.getCnpj() != null && !c.getCnpj().isBlank()) {
-                if (!DocumentoValidator.isValidCnpj(c.getCnpj())) {
-                    throw new BusinessException("O CNPJ informado (" + c.getCnpj() + ") é inválido.");
-                }
-                repository.findByCnpj(c.getCnpj()).ifPresent(existing -> {
-                    if (!existing.getId().equals(c.getId())) {
-                        throw new BusinessException("Já existe um cliente cadastrado com este CNPJ (" + c.getCnpj() + ").");
-                    }
-                });
-            }
+    private void normalizarDocumentos(Cliente cliente, Long id) {
+        boolean juridica = cliente.getTipoCliente() == TipoCliente.PESSOA_JURIDICA;
+        String documento = validarDocumento(juridica ? cliente.getCnpj() : cliente.getCpf(), juridica, id);
+        cliente.setCpf(juridica ? null : documento);
+        cliente.setCnpj(juridica ? documento : null);
+    }
+
+    private String validarDocumento(String valor, boolean juridica, Long id) {
+        if (valor == null || valor.isBlank()) {
+            return null;
         }
+        String tipo = juridica ? "CNPJ" : "CPF";
+        boolean valido = juridica ? DocumentoValidator.isValidCnpj(valor) : DocumentoValidator.isValidCpf(valor);
+        if (!valido) {
+            throw new BusinessException("O " + tipo + " informado é inválido.");
+        }
+        String documento = ClienteSpecification.normalizarDocumento(valor);
+        if (repository.exists(ClienteSpecification.documentoDeOutroCliente(documento, juridica, id))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um cliente com este " + tipo + ".");
+        }
+        return documento;
     }
 
     /**

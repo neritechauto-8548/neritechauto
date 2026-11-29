@@ -1,0 +1,152 @@
+html.theme-dark {
+  :is(.nt-clients-page, .nt-ref-filter-drawer, .nt-reference-client-drawer, cadastro-cliente .nt-client-form-page) {
+    --cliente-texto: #e5e7eb;
+    --cliente-secundario: #b2bbc8;
+    --cliente-borda: #454545;
+    --cliente-painel: #262626;
+    --cliente-campo: #2c2c2c;
+    --cliente-link: #c3d4ff;
+    color: var(--cliente-texto);
+  }
+
+  .nt-clients-page {
+    background: var(--body-background-color, #1f1f1f);
+
+    :is(.nt-clientes-tabs, .nt-clients-results, .nt-clients-table thead, .nt-clients-mobile-card,
+      .nt-clients-page-size select, .nt-clients-page-navigation button, .nt-ref-category-popover) {
+      background: var(--cliente-painel);
+      border-color: var(--cliente-borda);
+      color: var(--cliente-texto);
+    }
+
+    :is(h1, .nt-clients-results-top h2, .nt-clients-table td, .nt-clients-person-copy strong) {
+      color: var(--cliente-texto);
+    }
+
+    :is(.nt-clients-breadcrumb, .nt-clients-results-top p, .nt-clients-table th,
+      .nt-ref-date-value, .nt-clients-pagination, .nt-clients-empty p) {
+      color: var(--cliente-secundario);
+    }
+
+    .nt-clients-muted {
+      color: var(--cliente-secundario) !important;
+    }
+
+    :is(.nt-clients-table td, .nt-clients-table th, .nt-clients-results-top, .nt-clients-pagination) {
+      border-color: var(--cliente-borda);
+    }
+
+    .nt-clientes-tabs a {
+      color: var(--cliente-texto);
+    }
+
+    .nt-clientes-tabs a.active {
+      background: #263754;
+      color: var(--cliente-link);
+    }
+
+    :is(.nt-clients-outline, .nt-ref-category-picker) {
+      background: var(--cliente-painel) !important;
+      border-color: var(--cliente-borda) !important;
+      color: var(--cliente-texto) !important;
+    }
+
+    .nt-clients-table tbody tr:hover,
+    .nt-clientes-tabs a:hover:not(.active) {
+      background: var(--cliente-campo);
+    }
+
+    .nt-clients-outline:hover {
+      background: var(--cliente-campo) !important;
+    }
+
+    :is(.nt-clients-person-name, .nt-reference-help) {
+      color: var(--cliente-link) !important;
+    }
+  }
+
+  .nt-ref-filter-drawer {
+    &,
+    :is(header, footer) {
+      background: var(--cliente-painel);
+      border-color: var(--cliente-borda);
+    }
+
+    :is(h2, label) {
+      color: var(--cliente-texto);
+    }
+
+    header p {
+      color: var(--cliente-secundario);
+    }
+  }
+
+  :is(.nt-clients-page .nt-clients-input, .nt-clients-page .nt-ref-category-popover input,
+    .nt-ref-filter-drawer :is(input, select)) {
+    background: var(--cliente-campo) !important;
+    border-color: var(--cliente-borda) !important;
+    color: var(--cliente-texto) !important;
+  }
+
+  .nt-reference-client-drawer {
+    .p-dialog-header {
+      background: var(--cliente-painel);
+      border-bottom-color: var(--cliente-borda) !important;
+    }
+
+    .nt-reference-drawer-heading strong {
+      color: var(--cliente-texto);
+    }
+
+    .nt-reference-drawer-heading small {
+      color: var(--cliente-secundario);
+    }
+  }
+
+  cadastro-cliente .nt-client-form-page:has(.nt-ref-client-modal) {
+    background: var(--cliente-painel) !important;
+  }
+
+  :is(cadastro-cliente .nt-client-form-page, .nt-reference-client-drawer .nt-ref-contact-layout) {
+    :is(.nt-ref-client-scroll, .nt-ref-client-section, .nt-ref-client-footer, .nt-ref-client-modal, .nt-ref-contact-scroll,
+      .nt-ref-contact-footer, .cliente-edicao-secao, .nt-client-form-tabs, .nt-client-form-footer, .nt-client-vehicle-list-panel) {
+      background: var(--cliente-painel);
+      border-color: var(--cliente-borda) !important;
+      color: var(--cliente-texto);
+    }
+
+    :is(.nt-ref-form-grid, .cliente-edicao-grade) label {
+      color: var(--cliente-texto);
+    }
+
+    :is(.nt-ref-client-section h2, .cliente-edicao-secao h2, .nt-ref-client-note, .nt-ref-contact-row small,
+      .nt-client-form-tabs button:not(.active)) {
+      color: var(--cliente-secundario) !important;
+    }
+
+    :is(.nt-ref-form-grid, .cliente-edicao-grade) :is(input:not([type=checkbox]), select, textarea) {
+      background: var(--cliente-campo) !important;
+      border-color: var(--cliente-borda) !important;
+      color: var(--cliente-texto) !important;
+    }
+
+    :is(.nt-ref-segment, .nt-ref-choices, .cliente-edicao-alternancia) {
+      background: var(--cliente-campo);
+
+      button {
+        color: var(--cliente-secundario);
+      }
+
+      button:is(.active, .ativa) {
+        background: #263754;
+        color: var(--cliente-link);
+      }
+    }
+
+    :is(.nt-ref-add-contact, .nt-ref-client-footer button:not(.nt-ref-save), .nt-ref-contact-footer button:not(.nt-ref-save)) {
+      background: var(--cliente-campo);
+      border-color: var(--cliente-borda);
+      color: var(--cliente-texto);
+    }
+  }
+}

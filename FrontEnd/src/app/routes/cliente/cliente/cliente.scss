@@ -219,7 +219,7 @@
 .nt-clients-muted{font-size:11px;color:#8998ab}
 .nt-ref-category-picker{display:inline-flex;gap:6px;align-items:center;justify-content:space-between;min-width:116px;max-width:140px;height:19px;padding:0 7px;border:1px solid #cfd8e5;border-radius:20px;background:#fff;color:#a0adbd;font-size:9px;cursor:pointer}
 .nt-ref-category-picker:disabled{opacity:.65;cursor:default}
-.nt-ref-category-picker span{flex:1;text-align:left}
+.nt-ref-category-picker span{flex:1;min-width:0;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .nt-ref-category-picker .nt-ref-category-color{display:block;width:7px;height:7px;flex:0 0 7px;border:1px solid #d1d8df;border-radius:2px}
 .nt-ref-category-picker .nt-ref-category-color.sem-cor{background:#fff}
 .nt-reference-type{display:inline-block;border-radius:30px;background:#81b2ff;color:#0a225a;font-size:10px!important;font-weight:550;padding:4px 10px;white-space:nowrap}
@@ -280,7 +280,7 @@
 .nt-clients-table th:first-child,.nt-clients-table td:first-child{width:35%;padding-left:16px!important}
 .nt-clients-person-name{font-size:15px!important;font-weight:450!important}
 .nt-clients-muted{font-size:14px}
-.nt-ref-category-picker{min-width:198px;max-width:220px;height:21px;padding:0 9px;font-size:11px}
+.nt-ref-category-picker{width:min(198px,100%);min-width:0;max-width:220px;height:21px;padding:0 9px;font-size:11px}
 .nt-ref-category-picker .nt-ref-category-color{width:9px;height:9px;flex-basis:9px}
 .nt-reference-type{padding:5px 13px;font-size:12px!important}
 .nt-ref-date-value{font-size:14px}
