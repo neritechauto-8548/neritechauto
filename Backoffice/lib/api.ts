@@ -50,6 +50,24 @@ export type BackofficeFeatureFlag = {
   atualizadoEm: string | null;
 };
 
+export type BackofficeSubscriptionSummary = {
+  id: number;
+  empresaId: number;
+  empresa: string;
+  documento: string | null;
+  email: string | null;
+  plano: string;
+  statusInterno: string;
+  statusStripe: string | null;
+  situacao: string;
+  periodicidade: string | null;
+  moeda: string;
+  valorMensal: number;
+  proximaCobranca: string | null;
+  stripeSubscriptionId: string | null;
+  cancelamentoAgendado: boolean;
+};
+
 export type DashboardMetrics = {
   totalOficinas: number;
   oficinasOperacionalmenteAtivas: number;

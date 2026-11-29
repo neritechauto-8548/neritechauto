@@ -16,7 +16,7 @@ const navigation = [
   { title: 'Início', items: [{ label: 'Visão geral', href: '/', icon: IconLayoutDashboard, permission: 'dashboard.visualizar', active: true }] },
   { title: 'Plataforma', items: [
     { label: 'Empresas', href: '/empresas', icon: IconBuilding, permission: 'empresas.visualizar', active: true },
-    { label: 'Assinaturas', href: '/assinaturas', icon: IconCreditCard, permission: 'assinaturas.visualizar' },
+    { label: 'Assinaturas', href: '/assinaturas', icon: IconCreditCard, permission: 'assinaturas.visualizar', active: true },
     { label: 'Financeiro SaaS', href: '/financeiro', icon: IconChartBar, permission: 'financeiro.visualizar', active: true },
     { label: 'Catálogo automotivo', href: '/catalogo', icon: IconCar, permission: 'catalogo.visualizar', active: true },
     { label: 'Administradores', href: '/usuarios', icon: IconUsers, permission: 'usuarios.visualizar', active: true },
@@ -65,7 +65,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
             {!collapsed && <h2>{group.title}</h2>}
             {group.items.filter(item => identity.data.permissoes.includes(item.permission)).map(item => {
               const Icon = item.icon;
-              const selected = pathname === item.href || (['/suporte', '/integracoes', '/monitoramento', '/comunicacao', '/usuarios'].includes(item.href) && pathname.startsWith(`${item.href}/`));
+              const selected = pathname === item.href || (['/suporte', '/integracoes', '/monitoramento', '/comunicacao', '/usuarios', '/assinaturas'].includes(item.href) && pathname.startsWith(`${item.href}/`));
               if (!item.active) return <div className="nav-item disabled" key={item.href} title="Módulo previsto para uma próxima fase" aria-disabled="true">
                 <Icon size={18} stroke={1.7} /><span>{item.label}</span>{!collapsed && <small>Fase futura</small>}
               </div>;
