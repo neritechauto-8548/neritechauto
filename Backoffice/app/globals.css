@@ -162,8 +162,16 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .finance-date { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 10px; }
 .finance-date input { min-height: 39px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--text); font-size: 11px; }
 .finance-subscription-id { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
-.admin-users-panel .data-table { min-width: 940px; }
+.admin-users-panel .data-table { min-width: 1040px; }
 .admin-email { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.admin-access-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; overflow: auto; padding: 22px; background: rgb(12 20 32 / 58%); }
+.admin-access-dialog { width: min(100%, 520px); padding: 20px; box-shadow: 0 22px 60px rgb(0 0 0 / 25%); }
+.admin-access-dialog form { display: grid; gap: 9px; }
+.admin-access-dialog h2 { margin: 0; color: var(--text); font-size: 16px; }
+.admin-access-dialog p { margin: 0 0 5px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.admin-access-dialog label { color: var(--text); font-size: 11px; font-weight: 650; }
+.admin-access-dialog input, .admin-access-dialog textarea { width: 100%; min-height: 38px; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; }
+.admin-access-dialog textarea { min-height: 86px; resize: vertical; }
 .company-detail-panel h2 { margin: 0 0 18px; color: #34475e; font-size: 14px; font-weight: 650; }
 .detail-tabs { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .detail-tabs button { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #64778d; cursor: pointer; font-size: 11px; font-weight: 600; }
