@@ -34,21 +34,27 @@ test('abre chamado, registra nota interna e atualiza o estado com histórico', {
     chamadoCriado = true;
     await route.fulfill({ status: 201, json: 501 });
   });
-  await page.route('**/v1/backoffice/suporte/chamados/501', route => route.fulfill({ json: {
-    chamado: { id: 501, empresaId: 42, empresa: 'Oficina QA', solicitanteNome: 'Pessoa QA', solicitanteEmail: 'pessoa@example.test', assunto: 'Falha de acesso', categoria: 'ACESSO', prioridade: 'ALTA', status, responsavelId, responsavel, slaVenceEm: '2026-11-29T18:00:00', criadoEm: '2026-11-29T10:00:00', atualizadoEm: '2026-11-29T10:00:00' },
-    interacoes,
-  } }));
-  await page.route('**/v1/backoffice/suporte/chamados/501/interacoes', async route => {
-    const payload = route.request().postDataJSON();
-    if (payload.tipo === 'MUDANCA_STATUS') status = payload.novoStatus;
-    interacoes = [...interacoes, { id: interacoes.length + 1, administradorId: 17, administrador: 'Administradora QA', tipo: payload.tipo, statusAnterior: payload.tipo === 'MUDANCA_STATUS' ? 'ABERTO' : null, statusNovo: payload.tipo === 'MUDANCA_STATUS' ? payload.novoStatus : null, conteudo: payload.conteudo, criadoEm: '2026-11-29T11:00:00' }];
-    await route.fulfill({ status: 204 });
-  });
-  await page.route('**/v1/backoffice/suporte/chamados/501/responsavel', async route => {
-    responsavelId = route.request().postDataJSON().responsavelId;
-    responsavel = responsavelId === 17 ? 'Administradora QA' : null;
-    interacoes = [...interacoes, { id: interacoes.length + 1, administradorId: 17, administrador: 'Administradora QA', tipo: 'MUDANCA_RESPONSAVEL', statusAnterior: null, statusNovo: null, conteudo: `Responsável alterado de sem responsável para ${responsavel ?? 'sem responsável'}.`, criadoEm: '2026-11-29T10:30:00' }];
-    await route.fulfill({ status: 204 });
+  await page.route(/\/v1\/backoffice\/suporte\/chamados\/501(?:\/interacoes|\/responsavel)?(?:\?.*)?$/, async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/interacoes')) {
+      const payload = route.request().postDataJSON();
+      const statusAnterior = status;
+      if (payload.tipo === 'MUDANCA_STATUS') status = payload.novoStatus;
+      interacoes = [...interacoes, { id: interacoes.length + 1, administradorId: 17, administrador: 'Administradora QA', tipo: payload.tipo, statusAnterior: payload.tipo === 'MUDANCA_STATUS' ? statusAnterior : null, statusNovo: payload.tipo === 'MUDANCA_STATUS' ? payload.novoStatus : null, conteudo: payload.conteudo, criadoEm: '2026-11-29T11:00:00' }];
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    if (url.pathname.endsWith('/responsavel')) {
+      responsavelId = route.request().postDataJSON().responsavelId;
+      responsavel = responsavelId === 17 ? 'Administradora QA' : null;
+      interacoes = [...interacoes, { id: interacoes.length + 1, administradorId: 17, administrador: 'Administradora QA', tipo: 'MUDANCA_RESPONSAVEL', statusAnterior: null, statusNovo: null, conteudo: `Responsável alterado de sem responsável para ${responsavel ?? 'sem responsável'}.`, criadoEm: '2026-11-29T10:30:00' }];
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    await route.fulfill({ json: {
+      chamado: { id: 501, empresaId: 42, empresa: 'Oficina QA', solicitanteNome: 'Pessoa QA', solicitanteEmail: 'pessoa@example.test', assunto: 'Falha de acesso', categoria: 'ACESSO', prioridade: 'ALTA', status, responsavelId, responsavel, slaVenceEm: '2026-11-29T18:00:00', criadoEm: '2026-11-29T10:00:00', atualizadoEm: '2026-11-29T10:00:00' },
+      interacoes,
+    } });
   });
 
   await page.goto('/suporte', { waitUntil: 'domcontentloaded' });
