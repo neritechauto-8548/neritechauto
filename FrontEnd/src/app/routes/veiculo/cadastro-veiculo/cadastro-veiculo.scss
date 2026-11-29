@@ -99,7 +99,7 @@
 @media(max-width:610px){.nt-ref-vehicle-scroll{padding:12px 14px}.nt-ref-vehicle-footer{padding:7px 14px}}
 @media(max-width:400px){.nt-ref-capability-grid{grid-template-columns:1fr}.nt-ref-vehicle-fields{grid-template-columns:1fr}}
 
-/* Referência 20–23: seleção de cliente com popover, Fraga apenas informativo,
+/* Referência 20–23: seleção de cliente com popover, consulta interna,
    busca interna e formulário técnico revelados depois da seleção. */
 .nt-ref-customer-card{position:relative;z-index:5;background:#fff!important;border-top:3px solid #1e3d94!important;padding:12px 13px!important;overflow:visible}
 .nt-ref-customer-card.nt-ref-customer-empty{background:#d9e7ff!important;border-color:#d9e7ff!important;border-top:0!important;min-height:109px}
@@ -202,3 +202,42 @@
 .veiculo-em-painel-os .nt-ref-vehicle-block:has(.nt-ref-vehicle-image) > p { margin:0 -16px 12px; padding:0 12px 12px 56px; border-bottom:1px solid #d8dee7; background:#f8f9fa; }
 .veiculo-em-painel-os .nt-ref-vehicle-fields { gap:18px 16px; }
 .veiculo-em-painel-os .nt-ref-vehicle-fields input,.veiculo-em-painel-os .nt-ref-vehicle-fields select { min-height:42px; }
+.nt-veiculo-modo,
+.nt-veiculo-manual,
+.nt-veiculo-km {
+  grid-column: 1 / -1;
+}
+
+.nt-veiculo-manual {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+}
+
+.nt-veiculo-manual label,
+.nt-veiculo-km,
+.nt-veiculo-modo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nt-veiculo-manual input,
+.nt-veiculo-km input {
+  width: 100%;
+  min-width: 0;
+}
+
+.nt-veiculo-movimentos li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+}
+
+:host-context(html.tema-texto-negrito) .nt-ref-vehicle-drawer :is(input, select, textarea, p, small) {
+  font-weight: var(--neritech-weight-normal);
+}
+
+:host-context(html.tema-texto-negrito) .nt-ref-vehicle-drawer :is(button, label, b, strong) {
+  font-weight: var(--neritech-weight-medium);
+}

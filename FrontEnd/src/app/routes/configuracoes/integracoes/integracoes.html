@@ -13,7 +13,7 @@
           <button *ngIf="item.explicacao && item.nome === 'Catálogo Fraga'" type="button" class="link-informacao" (click)="abrirAcao(item)">Saiba mais</button>
           <button *ngIf="item.nome !== 'Catálogo Fraga'" type="button" class="link-informacao" (click)="abrirAcao(item)">Saiba mais</button>
           <p *ngIf="item.nome === 'Catálogo Fraga'" class="disponivel">Disponível</p>
-          <p *ngIf="item.nome === 'Catálogo Fraga'" class="observacao">Use na busca de veículo por placa, no drawer de veículo e no Catálogo Fraga do modal Adicionar peças da OS.</p>
+          <p *ngIf="item.nome === 'Catálogo Fraga'" class="observacao">Catálogo de peças para ordens de serviço.</p>
         </div>
         <footer *ngIf="item.acao"><button type="button" (click)="abrirAcao(item)"><i class="pi" [ngClass]="item.acao === 'vinculo' ? 'pi-link' : item.acao === 'contas' ? 'pi-cog' : 'pi-list'"></i>{{ item.acao === 'vinculo' ? 'Gerenciar vínculo' : item.acao === 'contas' ? 'Gerenciar contas' : 'Ver situação' }}</button></footer>
       </article>

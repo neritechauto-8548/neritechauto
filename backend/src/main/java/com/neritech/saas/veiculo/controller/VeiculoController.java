@@ -2,10 +2,13 @@ package com.neritech.saas.veiculo.controller;
 
 import com.neritech.saas.veiculo.dto.VeiculoRequest;
 import com.neritech.saas.veiculo.dto.VeiculoResponse;
+import com.neritech.saas.veiculo.dto.FiltroVeiculos;
 import com.neritech.saas.veiculo.service.VeiculoService;
+import com.neritech.saas.veiculo.service.HistoricoCadastroVeiculo;
 import com.neritech.saas.veiculo.service.ArmazenamentoFotoVeiculo;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -36,8 +39,15 @@ public class VeiculoController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EDITAR')")
-    public ResponseEntity<VeiculoResponse> update(@PathVariable Long id, @RequestBody @Valid VeiculoRequest request) {
-        return ResponseEntity.ok(service.update(id, request));
+    public ResponseEntity<VeiculoResponse> update(@PathVariable Long id, @RequestBody @Valid VeiculoRequest request,
+            @RequestHeader(name = "If-Match", required = false) Integer versao) {
+        return ResponseEntity.ok(service.update(id, request, versao));
+    }
+
+    @GetMapping("/{id}/movimentos")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EDITAR')")
+    public List<HistoricoCadastroVeiculo.Movimento> listarMovimentos(@PathVariable Long id) {
+        return service.movimentos(id);
     }
 
     @GetMapping("/{id}")
@@ -63,8 +73,11 @@ public class VeiculoController {
             return ResponseEntity.noContent().build();
         }
         Resource arquivo = fotos.carregar(empresaId, id);
-        String tipo = java.net.URLConnection.guessContentTypeFromStream(arquivo.getInputStream());
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(tipo == null ? "application/octet-stream" : tipo)).body(arquivo);
+        try (var leitura = new java.io.BufferedInputStream(arquivo.getInputStream())) {
+            String tipo = java.net.URLConnection.guessContentTypeFromStream(leitura);
+            return ResponseEntity.ok().header("X-Content-Type-Options", "nosniff")
+                    .contentType(MediaType.parseMediaType(tipo == null ? "application/octet-stream" : tipo)).body(arquivo);
+        }
     }
 
     @GetMapping
@@ -76,17 +89,26 @@ public class VeiculoController {
         return ResponseEntity.ok(service.findAll());
     }
 
-    @GetMapping("/interno/placa/{placa}")
+    @GetMapping({"/interno/placa/{placa}", "/placa/{placa}"})
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
     public ResponseEntity<VeiculoResponse> consultarCadastroInterno(@PathVariable String placa) {
         return service.findInternoByPlaca(placa).map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @GetMapping("/placa/{placa}")
+    @GetMapping("/pagina")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
-    public ResponseEntity<VeiculoResponse> findByPlaca(@PathVariable String placa) {
-        return service.findByPlaca(placa)
+    public Page<VeiculoResponse> listarPagina(@ModelAttribute FiltroVeiculos filtro,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "recentes") String ordem) {
+        return service.paginar(filtro, page, size, ordem);
+    }
+
+    @GetMapping("/interno/chassi/{chassi}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    public ResponseEntity<VeiculoResponse> consultarCadastroInternoPorChassi(@PathVariable String chassi) {
+        return service.findInternoByChassi(chassi)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

@@ -42,6 +42,28 @@ public class Veiculo extends TenantEntity {
     @Column(name = "placa", nullable = false, length = 10)
     private String placa;
 
+    @Column(name = "marca_informada", length = 100)
+    private String marcaInformada;
+    @Column(name = "modelo_informado", length = 120)
+    private String modeloInformado;
+    @Column(name = "versao_informada", length = 120)
+    private String versaoInformada;
+    @Column(name = "ano_fabricacao_informado")
+    private Integer anoFabricacaoInformado;
+    @Column(name = "ano_modelo_informado")
+    private Integer anoModeloInformado;
+
+    public String getMarcaInformada() { return marcaInformada; }
+    public void setMarcaInformada(String marca) { this.marcaInformada = marca; }
+    public String getModeloInformado() { return modeloInformado; }
+    public void setModeloInformado(String modelo) { this.modeloInformado = modelo; }
+    public String getVersaoInformada() { return versaoInformada; }
+    public void setVersaoInformada(String versaoModelo) { this.versaoInformada = versaoModelo; }
+    public Integer getAnoFabricacaoInformado() { return anoFabricacaoInformado; }
+    public void setAnoFabricacaoInformado(Integer ano) { this.anoFabricacaoInformado = ano; }
+    public Integer getAnoModeloInformado() { return anoModeloInformado; }
+    public void setAnoModeloInformado(Integer ano) { this.anoModeloInformado = ano; }
+
     @Size(max = 11, message = "O Renavam deve ter no mÃ¡ximo 11 caracteres")
     @Column(name = "renavam", length = 11)
     private String renavam;

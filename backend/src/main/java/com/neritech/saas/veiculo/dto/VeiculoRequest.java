@@ -29,10 +29,10 @@ public record VeiculoRequest(
                 Boolean arCondicionado,
                 @jakarta.validation.constraints.Min(2) @jakarta.validation.constraints.Max(6) Integer portas,
 
-                Integer quilometragemAtual,
-                Integer quilometragemCadastro,
+                @jakarta.validation.constraints.PositiveOrZero Integer quilometragemAtual,
+                @jakarta.validation.constraints.PositiveOrZero Integer quilometragemCadastro,
                 LocalDate dataUltimaRevisao,
-                Integer proximaRevisaoKm,
+                @jakarta.validation.constraints.PositiveOrZero Integer proximaRevisaoKm,
                 LocalDate proximaRevisaoData,
                 StatusVeiculo status,
                 String observacoes,
@@ -53,11 +53,13 @@ public record VeiculoRequest(
                 @jakarta.validation.constraints.Size(max = 80) String sistemaInjecao,
                 @jakarta.validation.constraints.Size(max = 80) String configuracaoMotor,
                 @jakarta.validation.constraints.Size(max = 80) String freioDianteiro,
-                @jakarta.validation.constraints.Size(max = 80) String freioTraseiro
+                @jakarta.validation.constraints.Size(max = 80) String freioTraseiro,
+                @jakarta.validation.Valid DadosManuaisVeiculo dadosManuais,
+                @Size(max = 300) String justificativaQuilometragem
 ) {
     /** Compatibilidade com chamadas existentes que não informam os campos técnicos avançados. */
     public VeiculoRequest(Long clienteId, Long marcaId, Long modeloId, Long anoModeloId, Long combustivelId, String placa, String renavam, String chassi, String numeroMotor, String corExterna, String direcao, String cambio, Boolean arCondicionado, Integer portas, Integer quilometragemAtual, Integer quilometragemCadastro, LocalDate dataUltimaRevisao, Integer proximaRevisaoKm, LocalDate proximaRevisaoData, StatusVeiculo status, String observacoes) {
-        this(clienteId, marcaId, modeloId, anoModeloId, combustivelId, placa, renavam, chassi, numeroMotor, corExterna, direcao, cambio, arCondicionado, portas, quilometragemAtual, quilometragemCadastro, dataUltimaRevisao, proximaRevisaoKm, proximaRevisaoData, status, observacoes, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        this(clienteId, marcaId, modeloId, anoModeloId, combustivelId, placa, renavam, chassi, numeroMotor, corExterna, direcao, cambio, arCondicionado, portas, quilometragemAtual, quilometragemCadastro, dataUltimaRevisao, proximaRevisaoKm, proximaRevisaoData, status, observacoes, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
 }

@@ -8,7 +8,7 @@ describe('Criação de veículo — fluxo do drawer', () => {
   beforeEach(() => {
     subject = Object.create(CadastroVeiculo.prototype) as CadastroVeiculo;
     subject.modalMode = true;
-    subject.form = { clienteId: 4, placa:'ABC1D23', marcaId:1, modeloId:2, anoModeloId:3, combustivelId:4 };
+    subject.form = { clienteId: 4, placa:'ABC1D23', marcaId:1, modeloId:2, anoModeloId:3, combustivelId:4, corExterna:'Branco' };
     subject.selectedCliente = {id:4,nome:'Oficina de Exemplo'};
     subject.existingVehicleId = null;
     subject.saving = false;
@@ -40,10 +40,14 @@ describe('Criação de veículo — fluxo do drawer', () => {
     expect(subject.canSaveModal).toBeFalse();
   });
 
-  it('não faz consulta externa por chassi', () => {
+  it('consulta chassi somente na base interna', () => {
+    const chassi = jasmine.createSpy('getByChassiInterno').and.returnValue(throwError(() => ({status:404})));
+    (subject as any).veiculoService.getByChassiInterno = chassi;
     subject.searchMode = 'chassi';
+    subject.form.chassi = '9BWZZZ377VT004251';
     subject.consultarCadastroInterno();
-    expect(subject.lookupState).toBe('unavailable');
+    expect(chassi).toHaveBeenCalledOnceWith('9BWZZZ377VT004251');
+    expect(subject.lookupState).toBe('none');
     expect(lookup).not.toHaveBeenCalled();
   });
 });

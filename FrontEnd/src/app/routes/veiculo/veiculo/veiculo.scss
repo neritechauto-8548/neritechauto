@@ -60,6 +60,27 @@
 @media(max-width:850px){.nt-vehicle-page{padding:14px 16px 26px}.nt-vehicle-head h1{font-size:20px}.nt-vehicle-filter-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.nt-vehicle-toolbar{flex-wrap:wrap}.nt-vehicle-toolbar input{flex:1 0 100%}.nt-vehicle-table{min-width:750px}.nt-vehicle-head{flex-wrap:wrap}}
 
+.nt-vehicle-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.nt-vehicle-sort select {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid #cfd9e4;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.nt-vehicle-paging { flex-wrap: wrap; }
+
+::ng-deep body:has(.nt-vehicle-create-panel) .p-toast.nt-toast-config {
+  z-index: 100000 !important;
+}
+
 /* Referência de Gerenciar veículos: alinhamentos e densidade do screenshot 1366px. */
 .nt-vehicle-page{gap:11px;padding:14px 24px 28px;background:#f7f8fa;font-size:11px}
 .nt-vehicle-path{font-size:10px;color:#8292a6}
@@ -125,3 +146,11 @@
 .nt-vehicle-filter footer{height:72px;min-height:72px;padding:14px 20px}
 .nt-vehicle-filter footer button{height:42px;font-size:14px}
 @media(max-width:700px){.nt-vehicle-page{padding:14px}.nt-vehicle-head h1{font-size:22px}.nt-vehicle-model img,.nt-vehicle-no-image{width:68px;height:68px}}
+
+:host-context(html.tema-texto-negrito) :is(.nt-vehicle-page, .nt-vehicle-filter) :is(input, select, th, td, small, p) {
+  font-weight: var(--neritech-weight-normal);
+}
+
+:host-context(html.tema-texto-negrito) :is(.nt-vehicle-page, .nt-vehicle-filter) :is(button, label, a, strong) {
+  font-weight: var(--neritech-weight-medium);
+}

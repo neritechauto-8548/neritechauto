@@ -1,4 +1,5 @@
-import { Component, inject, OnInit, Input, Output, EventEmitter, forwardRef } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, Input, Output, EventEmitter, forwardRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '@env/environment';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +11,6 @@ import { TextareaModule } from 'primeng/textarea';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { TabsModule } from 'primeng/tabs'; // Importando TabsModule completo para garantir compatibilidade
 import { TableModule } from 'primeng/table';
-import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { FileUploadModule } from 'primeng/fileupload';
 import { TagModule } from 'primeng/tag';
@@ -25,6 +25,9 @@ import { CadastroCliente } from '../../cliente/cadastro-cliente/cadastro-cliente
 import {
   VeiculoRequest,
   VeiculoResponse,
+  DadosManuaisVeiculo,
+  MovimentoVeiculo,
+  StatusVeiculo,
   MarcaVeiculoResponse,
   ModeloVeiculoResponse,
   AnoModeloResponse,
@@ -45,12 +48,10 @@ import {
     ButtonModule,
     TextareaModule,
     AutoCompleteModule,
-    ToastModule,
     TagModule,
     SkeletonModule,
     forwardRef(() => CadastroCliente)
   ],
-  providers: [MessageService]
 })
 export class CadastroVeiculo implements OnInit {
   private readonly router = inject(Router);
@@ -59,6 +60,7 @@ export class CadastroVeiculo implements OnInit {
   private readonly veiculoService = inject(VeiculoService);
   private readonly clientesService = inject(ClientesService);
   private readonly messageService = inject(MessageService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly permissionsService = inject(NgxPermissionsService);
 
@@ -115,7 +117,39 @@ export class CadastroVeiculo implements OnInit {
   }
   existingVehicleId: number | null = null;
 
-  get selectedModelImage(): string | undefined { return this.modelos.find(m => m.id === this.form.modeloId)?.imagemUrl; }
+  modoManual = false;
+  dadosManuais: DadosManuaisVeiculo = { marca: '', modelo: '' };
+  versao?: number;
+  kmOriginal?: number;
+  private proprietarioOriginal?: number;
+  private statusOriginal?: StatusVeiculo;
+  movimentosAbertos = false;
+  movimentos: MovimentoVeiculo[] = [];
+  carregandoMovimentos = false;
+  erroMovimentos = false;
+
+  get quilometragemReduzida(): boolean {
+    return this.kmOriginal != null && this.form.quilometragemAtual != null
+      && this.form.quilometragemAtual < this.kmOriginal;
+  }
+
+  consultarMovimentos(): void {
+    if (!this.id) return;
+    this.movimentosAbertos = !this.movimentosAbertos;
+    if (!this.movimentosAbertos || this.carregandoMovimentos) return;
+    this.erroMovimentos = false;
+    this.carregandoMovimentos = true;
+    this.veiculoService.movimentos(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: movimentos => {
+        this.movimentos = movimentos;
+        this.carregandoMovimentos = false;
+      },
+      error: () => {
+        this.erroMovimentos = true;
+        this.carregandoMovimentos = false;
+      },
+    });
+  }
   fotoArquivo: File | null = null;
   fotoPreviaUrl: string | null = null;
 
@@ -141,13 +175,21 @@ export class CadastroVeiculo implements OnInit {
   }
 
   get canSaveModal(): boolean {
-    return !!this.selectedCliente?.id && /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test((this.form.placa || '').trim().toUpperCase())
+    return !!this.selectedCliente?.id
       && this.camposObrigatoriosPreenchidos() && !this.existingVehicleId && !this.saving && !this.isUxPreview;
   }
 
   private camposObrigatoriosPreenchidos(): boolean {
-    return !!this.form.placa?.trim() && !!this.form.marcaId && !!this.form.modeloId
-      && !!this.form.anoModeloId && !!this.form.combustivelId && !!this.form.corExterna?.trim();
+    const identificacao = this.modoManual
+      ? !!this.dadosManuais.marca.trim() && !!this.dadosManuais.modelo.trim()
+      : !!this.form.marcaId && !!this.form.modeloId;
+    return /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(this.placaNormalizada())
+      && identificacao && (this.form.quilometragemAtual == null || this.form.quilometragemAtual >= 0)
+      && (!this.quilometragemReduzida || !!this.form.justificativaQuilometragem?.trim());
+  }
+
+  private placaNormalizada(): string {
+    return (this.form.placa ?? '').replace(/[\s-]/g, '').toUpperCase();
   }
 
   // Estado Geral
@@ -265,6 +307,20 @@ export class CadastroVeiculo implements OnInit {
     this.veiculoService.getById(id).subscribe({
       next: (res) => {
         this.form = { ...res };
+        this.versao = res.versao;
+        this.statusOriginal = res.status;
+        this.proprietarioOriginal = res.clienteId;
+        this.kmOriginal = res.quilometragemAtual;
+        this.modoManual = !res.marcaId && !res.modeloId && !!(res.marcaNome || res.modeloNome);
+        if (this.modoManual) {
+          this.dadosManuais = {
+            marca: res.marcaNome ?? '',
+            modelo: res.modeloNome ?? '',
+            versaoModelo: res.versaoModelo,
+            anoFabricacao: res.anoFabricacao,
+            anoModelo: res.anoModelo,
+          };
+        }
         this.selectedFabricationYear = res.anoFabricacao ?? null;
         this.veiculoService.obterFotoVeiculo(id).subscribe({
           next: arquivo => {
@@ -274,16 +330,17 @@ export class CadastroVeiculo implements OnInit {
           },
           error: () => { /* Veículos antigos podem não ter foto. */ },
         });
-        // Buscar cliente para preencher o AutoComplete
         if (res.clienteId) {
-            this.clientesService.getById(res.clienteId).subscribe(c => {
-                this.selectedCliente = {
-                    ...c,
-                    nome: c.nomeCompleto || c.nomeFantasia || c.razaoSocial || '',
-                    cpfCnpj: c.cpf || c.cnpj || ''
-                };
-                this.customerQuery=this.selectedCliente.nome;
-            });
+          const clienteVinculado = { id: res.clienteId, nome: res.clienteNome || 'Cliente vinculado' };
+          this.selectedCliente = clienteVinculado;
+          this.customerQuery = clienteVinculado.nome;
+          this.clientesService.getById(res.clienteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: cliente => {
+              if (this.selectedCliente !== clienteVinculado) return;
+              this.selectedCliente = { ...clienteVinculado, cpfCnpj: cliente.cpf || cliente.cnpj || '' };
+            },
+            error: () => { /* A edição usa o vínculo autorizado entregue no próprio cadastro. */ },
+          });
         }
         // Carregar modelos se houver marca
         if (res.marcaId) {
@@ -352,20 +409,22 @@ export class CadastroVeiculo implements OnInit {
     }
   }
 
-  consultarCadastroInterno(): void {
+  alterarBuscaInterna(): void {
+    this.lookupState = 'idle';
     this.lookupMessage = '';
-    this.foundVehicle=null;
+    this.foundVehicle = null;
     this.existingVehicleId = null;
-    if (this.searchMode === 'chassi') {
-      this.lookupState = 'unavailable';
-      this.lookupMessage = 'A consulta por chassi não possui endpoint integrado. Preencha manualmente.';
-      return;
-    }
-    const plate = (this.form.placa || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    this.form.placa = plate;
-    if (!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(plate)) {
+  }
+
+  consultarCadastroInterno(): void {
+    this.alterarBuscaInterna();
+    const modo = this.searchMode;
+    const placa = this.form.placa.trim().replace(/[\s-]/g, '').toUpperCase();
+    const chassi = (this.form.chassi ?? '').trim().toUpperCase();
+    if (modo === 'placa' ? !/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(placa) :
+        !/^(?:[A-Z0-9]{5,16}|[A-HJ-NPR-Z0-9]{17})$/.test(chassi)) {
       this.lookupState = 'error';
-      this.lookupMessage = 'Informe uma placa válida com sete caracteres.';
+      this.lookupMessage = modo === 'placa' ? 'Informe uma placa brasileira válida.' : 'Informe um chassi válido.';
       return;
     }
     if (this.isUxPreview) {
@@ -373,59 +432,33 @@ export class CadastroVeiculo implements OnInit {
       this.lookupMessage = 'Consulta indisponível na demonstração sem login.';
       return;
     }
+    if (modo === 'placa') this.form.placa = placa;
+    else this.form.chassi = chassi;
+    const valor = modo === 'placa' ? placa : chassi;
+    const atual = () => modo === this.searchMode && this.lookupState === 'loading' &&
+      valor === (modo === 'placa' ? this.form.placa : this.form.chassi);
+    const consulta = modo === 'placa'
+      ? this.veiculoService.getByPlacaInterna(placa)
+      : this.veiculoService.getByChassiInterno(chassi);
     this.lookupState = 'loading';
-    this.veiculoService.getByPlacaInterna(plate).subscribe({
+    consulta.subscribe({
       next: vehicle => {
+        if (!atual()) return;
         this.lookupState = 'found';
         this.foundVehicle = vehicle;
-        this.existingVehicleId = vehicle.id;
-        this.lookupMessage = 'Veículo já cadastrado na empresa. Abra o registro existente para editar.';
+        this.existingVehicleId = vehicle.id === this.id ? null : vehicle.id;
+        this.lookupMessage = 'Veículo encontrado no cadastro da oficina.';
       },
       error: err => {
+        if (!atual()) return;
         this.lookupState = err.status === 404 ? 'none' : 'error';
         this.lookupMessage = err.status === 404
           ? 'Veículo não encontrado. Continue o cadastro manual.'
-          : 'Não foi possível consultar a base da oficina. Nenhum serviço externo foi acionado.';
+          : err.status === 409
+            ? 'Há mais de um cadastro para este chassi. Consulte pela placa.'
+            : 'Não foi possível consultar os veículos da oficina. Tente novamente.';
       }
     });
-  }
-
-  onPlacaBlur() {
-    if (this.id || this.modalMode) return; // Não busca se já estamos editando um veículo existente
-    
-    const placa = this.form.placa?.trim();
-    if (!placa || placa.length < 7) return;
-
-    this.veiculoService.getByPlaca(placa).subscribe({
-      next: (res) => {
-        if (res) {
-          this.aplicarDadosVeiculo(res);
-        }
-      },
-      error: (err) => {
-          // 404 é esperado se for um veículo novo no sistema
-          if (err.status !== 404) {
-              console.error('Erro ao buscar placa no servidor', err);
-          }
-      }
-    });
-  }
-
-  private aplicarDadosVeiculo(res: VeiculoResponse) {
-      this.form.marcaId = res.marcaId;
-      this.form.modeloId = res.modeloId;
-      this.form.anoModeloId = res.anoModeloId;
-      this.form.combustivelId = res.combustivelId;
-      this.form.chassi = res.chassi || this.form.chassi;
-      this.form.renavam = res.renavam || this.form.renavam;
-      this.form.corExterna = res.corExterna || this.form.corExterna;
-      this.form.numeroMotor = res.numeroMotor || this.form.numeroMotor;
-      
-      // Carregar dependências (modelos e anos) para popular os selects
-      if (res.marcaId) this.loadModelos(res.marcaId);
-      if (res.modeloId) this.loadAnosModelos(res.modeloId);
-      
-      this.messageService.add({ severity: 'success', summary: 'Dados Carregados', detail: `Informações do veículo ${res.placa} foram preenchidas.` });
   }
 
   loadModelos(marcaId: number) {
@@ -522,13 +555,14 @@ export class CadastroVeiculo implements OnInit {
 
   // ========== SALVAR VEÍCULO ==========
 
-  salvar() {
+  salvar(confirmado = false): void {
+    if (this.saving || this.isUxPreview) return;
     if (this.modalMode && !this.canSaveModal) {
-      this.messageService.add({severity:'warn',summary:'Dados obrigatórios',detail:'Selecione cliente, placa, marca, modelo, ano de fabricação/modelo, combustível e cor válidos. O modo demonstração não grava dados.'});
+      this.messageService.add({ severity: 'warn', summary: 'Confira o cadastro', detail: 'Informe cliente, placa, marca e modelo. Justifique uma redução de quilometragem.' });
       return;
     }
     if (!this.modalMode && !this.camposObrigatoriosPreenchidos()) {
-      this.messageService.add({severity:'warn',summary:'Dados obrigatórios',detail:'Preencha placa, marca, modelo, ano do modelo, combustível e cor.'});
+      this.messageService.add({ severity: 'warn', summary: 'Confira o cadastro', detail: 'Informe placa, marca e modelo. Justifique uma redução de quilometragem.' });
       return;
     }
     const isNew = !this.id;
@@ -546,17 +580,28 @@ export class CadastroVeiculo implements OnInit {
       this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Selecione um cliente.' });
       return;
     }
-    this.form.clienteId = this.selectedCliente.id;
-
-    if (!this.form.placa || this.form.placa.trim() === '') {
-      this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'A placa é obrigatória.' });
+    const transferencia = !!this.id && this.proprietarioOriginal !== this.selectedCliente.id;
+    const inativacao = !!this.id && this.statusOriginal !== StatusVeiculo.INATIVO && this.form.status === StatusVeiculo.INATIVO;
+    if (!confirmado && (transferencia || inativacao)) {
+      this.saving = true;
+      this.confirmationService.confirm({
+        title: 'Confirmar alteração do veículo',
+        message: `Confirme a alteração em ${this.form.placa}. O histórico dos atendimentos será preservado.`,
+        confirmText: transferencia ? 'Confirmar transferência' : 'Inativar veículo',
+        cancelText: 'Cancelar',
+        type: 'warning',
+      }).subscribe(aceito => {
+        this.saving = false;
+        if (aceito) this.salvar(true);
+      });
       return;
     }
 
+    this.form.clienteId = this.selectedCliente.id;
     this.saving = true;
 
     const requestBody: VeiculoRequest = {
-      placa: this.form.placa,
+      placa: this.placaNormalizada(),
       chassi: this.form.chassi,
       renavam: this.form.renavam,
       corExterna: this.form.corExterna,
@@ -564,9 +609,11 @@ export class CadastroVeiculo implements OnInit {
       quilometragemAtual: this.form.quilometragemAtual,
       status: this.form.status,
       clienteId: this.form.clienteId,
-      marcaId: this.form.marcaId,
-      modeloId: this.form.modeloId,
-      anoModeloId: this.form.anoModeloId,
+      marcaId: this.modoManual ? undefined : this.form.marcaId,
+      modeloId: this.modoManual ? undefined : this.form.modeloId,
+      anoModeloId: this.modoManual ? undefined : this.form.anoModeloId,
+      dadosManuais: this.modoManual ? this.dadosManuais : undefined,
+      justificativaQuilometragem: this.quilometragemReduzida ? this.form.justificativaQuilometragem : undefined,
       combustivelId: this.form.combustivelId,
       quilometragemCadastro: this.form.quilometragemCadastro,
       dataUltimaRevisao: this.form.dataUltimaRevisao,
@@ -598,12 +645,16 @@ export class CadastroVeiculo implements OnInit {
     };
 
     const request = this.id
-        ? this.veiculoService.update(this.id, requestBody)
+        ? this.veiculoService.update(this.id, requestBody, this.versao)
         : this.veiculoService.create(requestBody);
 
     request.subscribe({
       next: (response) => {
         const eraNovo = !this.id;
+        this.versao = response.versao;
+        this.kmOriginal = response.quilometragemAtual;
+        this.proprietarioOriginal = response.clienteId;
+        this.statusOriginal = response.status;
         const concluir = () => {
           this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Veículo salvo com sucesso!' });
           if (this.modalMode) this.saved.emit(response);

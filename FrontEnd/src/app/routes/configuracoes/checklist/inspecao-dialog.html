@@ -12,7 +12,7 @@
       <section class="drawer-section">
         <header><span class="section-icon">🚘</span><div><h3>Veículo</h3><p>Selecione um veículo da empresa com cliente vinculado.</p></div></header>
         <div class="search-line"><input [(ngModel)]="buscaVeiculo" (keydown.enter)="$event.preventDefault(); buscarVeiculos()" placeholder="Placa, chassi, modelo ou cliente" aria-label="Buscar veículo"/><button type="button" class="outline-button" (click)="buscarVeiculos()">Buscar</button></div>
-        <p class="integration-note">Busca externa Fraga não configurada neste ambiente. A busca acima consulta os veículos já cadastrados.</p>
+        <p class="integration-note">A busca consulta os veículos cadastrados na oficina.</p>
         <div class="vehicle-options">
           @for (veiculo of veiculos; track veiculo.id) {
             <button type="button" class="vehicle-option" [class.selected]="selecionado?.id === veiculo.id" (click)="selecionado=veiculo">

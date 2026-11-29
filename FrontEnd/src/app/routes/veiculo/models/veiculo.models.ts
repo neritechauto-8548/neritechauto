@@ -85,6 +85,22 @@ export interface Page<T> {
 
 // ========== INTERFACES - VEÍCULO ==========
 
+export interface DadosManuaisVeiculo {
+  marca: string;
+  modelo: string;
+  versaoModelo?: string;
+  anoFabricacao?: number;
+  anoModelo?: number;
+}
+
+export interface MovimentoVeiculo {
+  data: string;
+  tipo: 'TRANSFERENCIA' | 'QUILOMETRAGEM';
+  quilometragem?: number;
+  justificativa?: string;
+  usuarioResponsavelId: number;
+}
+
 export interface VeiculoRequest {
   clienteId: number;
   marcaId?: number;
@@ -125,6 +141,8 @@ export interface VeiculoRequest {
   configuracaoMotor?: string;
   freioDianteiro?: string;
   freioTraseiro?: string;
+  dadosManuais?: DadosManuaisVeiculo;
+  justificativaQuilometragem?: string;
 }
 
 export interface VeiculoResponse extends VeiculoRequest {
@@ -136,6 +154,8 @@ export interface VeiculoResponse extends VeiculoRequest {
   anoFabricacao?: number;
   anoModelo?: number;
   combustivelNome?: string;
+  versaoModelo?: string;
+  versao?: number;
 }
 
 export interface TipoCombustivelResponse {

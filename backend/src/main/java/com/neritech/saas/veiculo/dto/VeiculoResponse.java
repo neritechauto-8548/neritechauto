@@ -51,11 +51,13 @@ public record VeiculoResponse(
                 @jakarta.validation.constraints.Size(max = 80) String sistemaInjecao,
                 @jakarta.validation.constraints.Size(max = 80) String configuracaoMotor,
                 @jakarta.validation.constraints.Size(max = 80) String freioDianteiro,
-                @jakarta.validation.constraints.Size(max = 80) String freioTraseiro
+                @jakarta.validation.constraints.Size(max = 80) String freioTraseiro,
+                String versaoModelo,
+                Integer versao
 ) {
     /** Compatibilidade com chamadas existentes que não informam os campos técnicos avançados. */
     public VeiculoResponse(Long id, Long clienteId, String clienteNome, Long marcaId, String marcaNome, Long modeloId, String modeloNome, String modeloImagemUrl, Long anoModeloId, Integer anoFabricacao, Integer anoModelo, Long combustivelId, String combustivelNome, String placa, String renavam, String chassi, String numeroMotor, String corExterna, String direcao, String cambio, Boolean arCondicionado, Integer portas, Integer quilometragemAtual, Integer quilometragemCadastro, LocalDate dataUltimaRevisao, Integer proximaRevisaoKm, LocalDate proximaRevisaoData, StatusVeiculo status, String observacoes) {
-        this(id, clienteId, clienteNome, marcaId, marcaNome, modeloId, modeloNome, modeloImagemUrl, anoModeloId, anoFabricacao, anoModelo, combustivelId, combustivelNome, placa, renavam, chassi, numeroMotor, corExterna, direcao, cambio, arCondicionado, portas, quilometragemAtual, quilometragemCadastro, dataUltimaRevisao, proximaRevisaoKm, proximaRevisaoData, status, observacoes, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        this(id, clienteId, clienteNome, marcaId, marcaNome, modeloId, modeloNome, modeloImagemUrl, anoModeloId, anoFabricacao, anoModelo, combustivelId, combustivelNome, placa, renavam, chassi, numeroMotor, corExterna, direcao, cambio, arCondicionado, portas, quilometragemAtual, quilometragemCadastro, dataUltimaRevisao, proximaRevisaoKm, proximaRevisaoData, status, observacoes, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
 }

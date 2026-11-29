@@ -15,6 +15,7 @@ describe('Veículos — filtros da listagem', () => {
     component.draftCliente = component.draftMarca = component.draftModelo = component.draftPlaca = '';
     component.first = 10;
     component.filterOpen = true;
+    spyOn(component, 'loadVehicles');
   });
 
   it('filtra cliente, marca, modelo e placa no conjunto retornado', () => {
@@ -43,7 +44,6 @@ describe('Veículos — filtros da listagem', () => {
   it('exclui apenas após confirmação e recarrega a listagem', () => {
     const confirmar = jasmine.createSpy('confirmar').and.returnValue(of(true));
     const excluir = jasmine.createSpy('excluir').and.returnValue(of(void 0));
-    const recarregar = spyOn(component, 'loadVehicles');
     (component as any).permissionsService = { getPermission: () => true };
     (component as any).confirmationService = { confirm: confirmar };
     (component as any).veiculoService = { delete: excluir };
@@ -52,7 +52,7 @@ describe('Veículos — filtros da listagem', () => {
     component.excluirVeiculo(component.vehicles[0]);
     expect(confirmar).toHaveBeenCalled();
     expect(excluir).toHaveBeenCalledOnceWith(1);
-    expect(recarregar).toHaveBeenCalled();
+    expect(component.loadVehicles).toHaveBeenCalled();
     expect(component.excluindoVeiculoId).toBeNull();
   });
 

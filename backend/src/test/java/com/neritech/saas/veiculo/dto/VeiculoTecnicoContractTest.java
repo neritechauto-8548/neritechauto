@@ -15,7 +15,7 @@ class VeiculoTecnicoContractTest {
             "G5", "Frota 1", "Hatch", "Ar-condicionado",
             new BigDecimal("1.60"), 8, 4, "EA111", "CCRA",
             "101,104", "Hatch", "Natural", "ABS", "Dianteira",
-            "Multiponto", "Inline 4", "Disco ventilado", "Tambor");
+            "Multiponto", "Inline 4", "Disco ventilado", "Tambor", null, null);
         assertEquals("G5", request.geracao());
         assertEquals(new BigDecimal("1.60"), request.cilindrada());
         assertEquals(8, request.quantidadeValvulas());

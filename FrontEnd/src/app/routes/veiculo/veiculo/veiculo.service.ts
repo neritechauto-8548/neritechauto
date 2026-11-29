@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -7,6 +7,7 @@ import {
   Page,
   VeiculoRequest,
   VeiculoResponse,
+  MovimentoVeiculo,
   MarcaVeiculoRequest,
   MarcaVeiculoResponse,
   ModeloVeiculoRequest,
@@ -53,6 +54,23 @@ export class VeiculoService {
     return this.http.get<VeiculoResponse[]>(url, { params });
   }
 
+  paginar(filtros: {
+    clienteId?: number;
+    busca: string;
+    cliente: string;
+    marca: string;
+    modelo: string;
+    placa: string;
+    situacao?: StatusVeiculo;
+    ordem: string;
+  }, page: number, size: number): Observable<Page<VeiculoResponse>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    for (const [chave, valor] of Object.entries(filtros)) {
+      if (valor !== undefined && valor !== '') params = params.set(chave, valor);
+    }
+    return this.http.get<Page<VeiculoResponse>>(`${this.base}/v1/veiculos/pagina`, { params });
+  }
+
   getById(id: number | string): Observable<VeiculoResponse> {
     if (environment.uxPreview) return of(this.previewVeiculos.find(v => v.id === Number(id)) || this.previewVeiculos[0]);
     const url = `${this.base}/v1/veiculos/${id}`;
@@ -64,9 +82,14 @@ export class VeiculoService {
     return this.http.post<VeiculoResponse>(url, dto);
   }
 
-  update(id: number | string, dto: VeiculoRequest): Observable<VeiculoResponse> {
+  update(id: number | string, dto: VeiculoRequest, versao?: number): Observable<VeiculoResponse> {
     const url = `${this.base}/v1/veiculos/${id}`;
-    return this.http.put<VeiculoResponse>(url, dto);
+    const headers = new HttpHeaders(versao == null ? {} : { 'If-Match': String(versao) });
+    return this.http.put<VeiculoResponse>(url, dto, { headers });
+  }
+
+  movimentos(id: number): Observable<MovimentoVeiculo[]> {
+    return this.http.get<MovimentoVeiculo[]>(`${this.base}/v1/veiculos/${id}/movimentos`);
   }
 
   delete(id: number | string): Observable<void> {
@@ -83,9 +106,8 @@ export class VeiculoService {
     return this.http.get<VeiculoResponse>(`${this.base}/v1/veiculos/interno/placa/${encodeURIComponent(placa)}`);
   }
 
-  getByPlaca(placa: string): Observable<VeiculoResponse> {
-    const url = `${this.base}/v1/veiculos/placa/${placa}`;
-    return this.http.get<VeiculoResponse>(url);
+  getByChassiInterno(chassi: string): Observable<VeiculoResponse> {
+    return this.http.get<VeiculoResponse>(`${this.base}/v1/veiculos/interno/chassi/${encodeURIComponent(chassi)}`);
   }
 
   // ========== MARCAS ==========

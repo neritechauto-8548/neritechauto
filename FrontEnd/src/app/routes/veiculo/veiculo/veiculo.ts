@@ -1,4 +1,6 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime, EMPTY, expand, finalize, reduce, Subject } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute } from '@angular/router';
@@ -6,7 +8,6 @@ import { RouterModule, ActivatedRoute } from '@angular/router';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
-import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { SkeletonModule } from 'primeng/skeleton';
 import { NgxPermissionsService } from 'ngx-permissions';
@@ -29,13 +30,11 @@ import { VeiculoResponse, StatusVeiculo } from '../models/veiculo.models';
     InputTextModule,
     ButtonModule,
     TooltipModule,
-    ToastModule,
     SkeletonModule,
     RouterModule,
     ClientesNav,
     CadastroVeiculo,
   ],
-  providers: [MessageService]
 })
 export class Veiculo implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -43,11 +42,16 @@ export class Veiculo implements OnInit {
   private readonly messageService = inject(MessageService);
   private readonly permissionsService = inject(NgxPermissionsService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly buscaAlterada = new Subject<void>();
+  private requisicao = 0;
 
   // Estado
   loading = false;
   error: string | null = null;
   searchTerm = '';
+  ordem = 'recentes';
+  exportando = false;
   readonly isUxPreview = environment.uxPreview;
   filterOpen = false;
   cadastroOpen = false;
@@ -66,12 +70,37 @@ export class Veiculo implements OnInit {
   openCreate(): void {
     if (this.canCreateVehicle) { this.cadastroEdicaoId = null; this.cadastroOpen = true; }
   }
-  onCreated(): void { this.cadastroOpen = false; this.cadastroEdicaoId = null; this.loadVehicles(this.filterByCustomerId); }
+  onCreated(): void {
+    if (this.cadastroEdicaoId === null) this.first = 0;
+    this.cadastroOpen = false;
+    this.cadastroEdicaoId = null;
+    this.loadVehicles();
+  }
   baixarRelatorio(): void {
+    if (this.isUxPreview) {
+      this.exportarLinhas(this.filtered);
+      return;
+    }
+    if (this.exportando) return;
+    this.exportando = true;
+    const filtros = this.parametros();
+    this.veiculoService.paginar(filtros, 0, 100).pipe(
+      expand(res => res.number + 1 < res.totalPages
+        ? this.veiculoService.paginar(filtros, res.number + 1, 100) : EMPTY),
+      reduce((dados, res) => { dados.push(...res.content); return dados; }, [] as VeiculoResponse[]),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.exportando = false),
+    ).subscribe({
+      next: dados => this.exportarLinhas(dados),
+      error: () => this.messageService.add({ severity: 'error', summary: 'Relatório indisponível', detail: 'Tente exportar novamente.' }),
+    });
+  }
+
+  private exportarLinhas(veiculos: VeiculoResponse[]): void {
     const escapar = (valor: unknown): string => `"${String(valor ?? '').replaceAll('"', '""')}"`;
     const linhas = [
       ['Modelo do veículo', 'Placa', 'Marca', 'Ano de fabricação', 'Ano do modelo', 'Cliente'],
-      ...this.filtered.map(veiculo => [veiculo.modeloNome, veiculo.placa, veiculo.marcaNome,
+      ...veiculos.map(veiculo => [veiculo.modeloNome, veiculo.placa, veiculo.marcaNome,
         veiculo.anoFabricacao, veiculo.anoModelo, veiculo.clienteNome]),
     ];
     const conteudo = '\uFEFF' + linhas.map(linha => linha.map(escapar).join(';')).join('\r\n');
@@ -87,32 +116,33 @@ export class Veiculo implements OnInit {
     this.filterMarca = this.draftMarca.trim().toLocaleLowerCase('pt-BR');
     this.filterModelo = this.draftModelo.trim().toLocaleLowerCase('pt-BR');
     this.filterPlaca = this.draftPlaca.trim().toLocaleLowerCase('pt-BR');
-    this.first = 0; this.visibleCount = 10; this.filterOpen = false;
+    this.first = 0;
+    this.filterOpen = false;
+    if (!this.isUxPreview) this.loadVehicles();
   }
   resetFilters(): void {
     this.draftCliente = this.draftMarca = this.draftModelo = this.draftPlaca = '';
     this.filterCliente = this.filterMarca = this.filterModelo = this.filterPlaca = '';
-    this.first = 0; this.visibleCount = 10;
+    this.first = 0;
+    if (!this.isUxPreview) this.loadVehicles();
   }
   filterByCustomerId?: number;
 
   // Dados
   vehicles: VeiculoResponse[] = [];
+  totalApi = 0;
 
   // Paginação
   rows = 10;
   first = 0;
-  visibleCount = 10;
 
   get totalRecords() {
-    return this.filtered.length;
+    return this.isUxPreview ? this.filtered.length : this.totalApi;
   }
 
   get currentPage() {
     return Math.floor(this.first / this.rows) + 1;
   }
-
-  jumpPageInput = '';
 
   get rangeStart() {
     return this.totalRecords === 0 ? 0 : this.first + 1;
@@ -122,38 +152,58 @@ export class Veiculo implements OnInit {
     return Math.min(this.first + this.rows, this.totalRecords);
   }
 
-  ngOnInit() {
-    const clienteIdParam = this.route.snapshot.queryParamMap.get('clienteId');
-    const clienteId = clienteIdParam ? Number(clienteIdParam) : null;
-    this.filterByCustomerId = Number.isFinite(clienteId) && clienteId !== null ? clienteId : undefined;
-    this.loadVehicles(this.filterByCustomerId);
+  ngOnInit(): void {
+    const clienteId = Number(this.route.snapshot.queryParamMap.get('clienteId'));
+    this.filterByCustomerId = Number.isSafeInteger(clienteId) && clienteId > 0 ? clienteId : undefined;
+    this.buscaAlterada.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadVehicles());
+    this.loadVehicles();
   }
 
-  loadVehicles(clienteId?: number) {
+  private parametros(clienteId = this.filterByCustomerId) {
+    return {
+      clienteId,
+      busca: this.searchTerm.trim(),
+      cliente: this.filterCliente,
+      marca: this.filterMarca,
+      modelo: this.filterModelo,
+      placa: this.filterPlaca,
+      ordem: this.ordem,
+    };
+  }
+
+  loadVehicles(clienteId = this.filterByCustomerId): void {
     this.loading = true;
     this.error = null;
-    this.veiculoService.list(clienteId).subscribe({
-      next: (res: any) => {
-        let list: VeiculoResponse[] = [];
-        if (Array.isArray(res)) {
-          list = res;
-        } else if (res && Array.isArray(res.content)) {
-          list = res.content;
-        } else if (res && Array.isArray(res.items)) {
-          list = res.items;
-        } else if (res && res.data && Array.isArray(res.data)) {
-          list = res.data;
-        }
-        this.vehicles = list;
-        this.visibleCount=10;
+    if (this.isUxPreview) {
+      this.veiculoService.list(clienteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(vehicles => {
+        this.vehicles = vehicles;
         this.loading = false;
-      },
-      error: (err) => {
-        console.error('Erro ao carregar veículos:', err);
-        this.error = 'Erro ao carregar veículos. Tente novamente.';
-        this.loading = false;
-      }
-    });
+      });
+      return;
+    }
+    const requisicao = ++this.requisicao;
+    this.veiculoService.paginar(this.parametros(clienteId), this.currentPage - 1, this.rows)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: res => {
+          if (requisicao !== this.requisicao) return;
+          this.totalApi = res.totalElements;
+          if (this.first > 0 && this.first >= this.totalApi) {
+            this.first = Math.max(0, Math.floor((this.totalApi - 1) / this.rows) * this.rows);
+            this.loadVehicles(clienteId);
+            return;
+          }
+          this.vehicles = res.content;
+          this.loading = false;
+        },
+        error: () => {
+          if (requisicao !== this.requisicao) return;
+          this.vehicles = [];
+          this.totalApi = 0;
+          this.error = 'Erro ao carregar veículos. Tente novamente.';
+          this.loading = false;
+        },
+      });
   }
 
   // Filtrados
@@ -171,36 +221,33 @@ export class Veiculo implements OnInit {
     });
   }
 
-  get pagedData() {
-    const data = Array.isArray(this.filtered) ? this.filtered : [];
-    return data.slice(0, this.visibleCount);
+  get pagedData(): VeiculoResponse[] {
+    return this.isUxPreview ? this.filtered.slice(this.first, this.first + this.rows) : this.vehicles;
   }
 
-  onSearch() {
+  onSearch(): void {
     this.first = 0;
-    this.visibleCount = 10;
-  }
-  loadMore(): void {
-    this.visibleCount = Math.min(this.totalRecords, this.visibleCount + 10);
-  }
-
-  goPrev() {
-    this.first = Math.max(0, this.first - this.rows);
+    if (this.isUxPreview) return;
+    this.requisicao++;
+    this.loading = true;
+    this.buscaAlterada.next();
   }
 
-  goNext() {
-    if (this.first + this.rows < this.totalRecords) {
-      this.first = this.first + this.rows;
-    }
+  alterarOrdenacao(): void {
+    this.first = 0;
+    if (!this.isUxPreview) this.loadVehicles();
   }
 
-  jumpToPage() {
-    const page = Number(this.jumpPageInput);
-    if (!isNaN(page) && page >= 1) {
-      const maxPage = Math.max(1, Math.ceil(this.totalRecords / this.rows));
-      const clamped = Math.min(page, maxPage);
-      this.first = (clamped - 1) * this.rows;
-    }
+  goPrev(): void {
+    if (this.loading || this.first === 0) return;
+    this.first -= this.rows;
+    if (!this.isUxPreview) this.loadVehicles();
+  }
+
+  goNext(): void {
+    if (this.loading || this.rangeEnd >= this.totalRecords) return;
+    this.first += this.rows;
+    if (!this.isUxPreview) this.loadVehicles();
   }
 
   excluirVeiculo(veiculo: VeiculoResponse): void {

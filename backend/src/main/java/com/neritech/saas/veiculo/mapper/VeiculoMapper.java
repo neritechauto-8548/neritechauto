@@ -10,10 +10,10 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface VeiculoMapper {
 
-    @Mapping(target = "cliente.id", source = "clienteId")
-    @Mapping(target = "marca.id", source = "marcaId")
-    @Mapping(target = "modelo.id", source = "modeloId")
-    @Mapping(target = "anoModelo.id", source = "anoModeloId")
+    @Mapping(target = "cliente", ignore = true)
+    @Mapping(target = "marca", ignore = true)
+    @Mapping(target = "modelo", ignore = true)
+    @Mapping(target = "anoModelo", ignore = true)
     @Mapping(target = "tipoCombustivel", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCadastro", ignore = true)
@@ -25,23 +25,32 @@ public interface VeiculoMapper {
     Veiculo toEntity(VeiculoRequest request);
 
     @Mapping(target = "clienteId", source = "cliente.id")
-    @Mapping(target = "clienteNome", source = "cliente.nomeCompleto")
+    @Mapping(target = "clienteNome", expression = "java(nomeCliente(entity))")
     @Mapping(target = "marcaId", source = "marca.id")
-    @Mapping(target = "marcaNome", source = "marca.nome")
+    @Mapping(target = "marcaNome", expression = "java(entity.getMarca() == null ? entity.getMarcaInformada() : entity.getMarca().getNome())")
     @Mapping(target = "modeloId", source = "modelo.id")
-    @Mapping(target = "modeloNome", source = "modelo.nome")
+    @Mapping(target = "modeloNome", expression = "java(entity.getModelo() == null ? entity.getModeloInformado() : entity.getModelo().getNome())")
     @Mapping(target = "modeloImagemUrl", source = "modelo.imagemUrl")
     @Mapping(target = "anoModeloId", source = "anoModelo.id")
-    @Mapping(target = "anoFabricacao", source = "anoModelo.anoFabricacao")
-    @Mapping(target = "anoModelo", source = "anoModelo.anoModelo")
+    @Mapping(target = "anoFabricacao", expression = "java(entity.getAnoModelo() == null ? entity.getAnoFabricacaoInformado() : entity.getAnoModelo().getAnoFabricacao())")
+    @Mapping(target = "anoModelo", expression = "java(entity.getAnoModelo() == null ? entity.getAnoModeloInformado() : entity.getAnoModelo().getAnoModelo())")
+    @Mapping(target = "versaoModelo", source = "versaoInformada")
     @Mapping(target = "combustivelId", source = "tipoCombustivel.id")
     @Mapping(target = "combustivelNome", source = "tipoCombustivel.nome")
     VeiculoResponse toResponse(Veiculo entity);
 
-    @Mapping(target = "cliente.id", source = "clienteId")
-    @Mapping(target = "marca.id", source = "marcaId")
-    @Mapping(target = "modelo.id", source = "modeloId")
-    @Mapping(target = "anoModelo.id", source = "anoModeloId")
+    default String nomeCliente(Veiculo entity) {
+        var cliente = entity.getCliente();
+        if (cliente == null) return null;
+        if (cliente.getNomeCompleto() != null && !cliente.getNomeCompleto().isBlank()) return cliente.getNomeCompleto();
+        if (cliente.getNomeFantasia() != null && !cliente.getNomeFantasia().isBlank()) return cliente.getNomeFantasia();
+        return cliente.getRazaoSocial();
+    }
+
+    @Mapping(target = "cliente", ignore = true)
+    @Mapping(target = "marca", ignore = true)
+    @Mapping(target = "modelo", ignore = true)
+    @Mapping(target = "anoModelo", ignore = true)
     @Mapping(target = "tipoCombustivel", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCadastro", ignore = true)
