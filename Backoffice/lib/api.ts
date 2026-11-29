@@ -42,9 +42,20 @@ export type BackofficeIdentity = {
 
 export type DashboardMetrics = {
   totalOficinas: number;
-  oficinasHabilitadas: number;
+  oficinasOperacionalmenteAtivas: number;
+  oficinasComAcessoLiberado: number;
+  oficinasEmAvaliacao: number;
+  oficinasPagantes: number;
+  oficinasInadimplentes: number;
+  oficinasSuspensas: number;
+  oficinasCanceladas: number;
   novosCadastrosHoje: number;
   novosCadastrosNoMes: number;
+  assinaturasProximasVencimento: number;
+  mrrBrl: number;
+  arrBrl: number;
+  receitaRecebidaBrl: number;
+  ticketMedioBrl: number;
   metricasComerciaisDisponiveis: boolean;
 };
 
@@ -55,8 +66,33 @@ export type EmpresaResumo = {
   documento: string | null;
   email: string | null;
   telefone: string | null;
-  habilitada: boolean;
+  cidade: string;
+  estado: string;
+  plano: string | null;
+  statusOperacional: string;
+  statusAssinatura: string;
+  bloqueioAdministrativo: boolean;
+  acessoLiberado: boolean;
+  inicioAvaliacao: string | null;
+  fimAvaliacao: string | null;
+  proximaCobranca: string | null;
+  quantidadeUsuarios: number;
+  ultimoAcessoEm: string | null;
   cadastradaEm: string | null;
+};
+
+export type BackofficeAssinatura = {
+  id: number; plano: string; statusInterno: string | null; statusStripe: string | null; periodicidade: string | null;
+  moeda: string; valorMensal: number; valorAnual: number | null; descontoPercentual: number | null;
+  stripeCustomerId: string | null; stripeSubscriptionId: string | null; stripeProductId: string | null;
+  stripePriceId: string | null; ultimaFaturaId: string | null; inicio: string; fim: string;
+  cancelamentoEm: string | null; fimAvaliacao: string | null; cancelamentoAgendado: boolean;
+};
+
+export type BackofficeInvoice = {
+  id: number; invoiceId: string; subscriptionId: string | null; status: string; valor: number;
+  moeda: string; urlFatura: string | null; periodoInicio: string | null; periodoFim: string | null;
+  pagoEm: string | null; atualizadoEm: string;
 };
 
 export type PageResponse<T> = {

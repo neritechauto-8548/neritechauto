@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconShieldLock } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError, api, type BackofficeIdentity } from '@/lib/api';
@@ -17,6 +18,10 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (formRef.current) formRef.current.dataset.clientReady = 'true';
+  }, []);
   const form = useForm<LoginForm>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', senha: '', codigoMfa: '' } });
   const login = useMutation({
     mutationFn: (data: LoginForm) => api<BackofficeIdentity>('/v1/backoffice/auth/login', { method: 'POST', body: JSON.stringify(data) }),
@@ -27,7 +32,7 @@ export default function LoginPage() {
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-brand"><span className="brand-mark">N</span><div><b>NERITECH AUTO</b><small>BACKOFFICE</small></div></div>
       <div className="login-heading"><span className="login-icon"><IconShieldLock size={21} /></span><div><h1 id="login-title">Acesso administrativo</h1><p>Entre com sua conta e confirme o código MFA.</p></div></div>
-      <form onSubmit={form.handleSubmit(values => login.mutate(values))} noValidate>
+      <form ref={formRef} onSubmit={form.handleSubmit(values => login.mutate(values))} noValidate>
         <label htmlFor="email">E-mail administrativo</label>
         <input id="email" type="email" autoComplete="username" autoFocus {...form.register('email')} aria-invalid={!!form.formState.errors.email} />
         {form.formState.errors.email && <small className="field-error">{form.formState.errors.email.message}</small>}

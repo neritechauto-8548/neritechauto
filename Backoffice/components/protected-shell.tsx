@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconActivity, IconBuilding, IconChartBar, IconChevronLeft, IconCreditCard,
-  IconFileAnalytics, IconGauge, IconHelpCircle, IconLayoutDashboard, IconLogout,
+  IconFileAnalytics, IconHelpCircle, IconLayoutDashboard, IconLogout,
   IconMenu2, IconMessage, IconPlugConnected, IconSettings, IconShieldLock,
   IconUsers, IconCar,
 } from '@tabler/icons-react';
@@ -90,4 +90,4 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
 
 function initials(name: string) { return name.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join(''); }
 function profileLabel(profile: string) { return profile.toLocaleLowerCase('pt-BR').replaceAll('_', ' '); }
-function routeName(path: string) { return path.split('/').filter(Boolean).at(-1)?.replaceAll('-', ' ') ?? 'Visão geral'; }
+function routeName(path: string) { return path.startsWith('/empresas/') ? 'Empresa' : path.split('/').filter(Boolean).at(-1)?.replaceAll('-', ' ') ?? 'Visão geral'; }

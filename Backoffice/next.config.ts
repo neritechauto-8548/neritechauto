@@ -3,6 +3,8 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  distDir: process.env.BACKOFFICE_NEXT_DIST_DIR || '.next',
+  turbopack: { root: process.cwd() },
   async headers() {
     return [{
       source: '/:path*',
