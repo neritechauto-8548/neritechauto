@@ -68,6 +68,26 @@ export type BackofficeSubscriptionSummary = {
   cancelamentoAgendado: boolean;
 };
 
+export type BackofficePlanSummary = {
+  id: number;
+  codigo: string;
+  nome: string;
+  descricao: string | null;
+  ativo: boolean;
+  precoMensal: number;
+  precoAnual: number | null;
+  moeda: string;
+  stripePrecoMensalId: string | null;
+  stripePrecoAnualId: string | null;
+  limiteUnidades: number | null;
+  maxUsuarios: number | null;
+  maxClientes: number | null;
+  maxVeiculos: number | null;
+  maxOsMes: number | null;
+  storageGb: number | null;
+  oficinasAtivas: number;
+};
+
 export type DashboardMetrics = {
   totalOficinas: number;
   oficinasOperacionalmenteAtivas: number;

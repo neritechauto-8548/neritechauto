@@ -21,6 +21,7 @@ export default function AssinaturasPage() {
 
   return <>
     <div className="page-heading"><div><span className="eyebrow">PLATAFORMA · GESTÃO COMERCIAL</span><h1>Assinaturas</h1><p>Uma assinatura atual por oficina, consolidada com o estado registrado no Stripe.</p></div></div>
+    <nav className="report-tabs admin-user-tabs" aria-label="Gestão de assinaturas"><Link className="selected" href="/assinaturas" aria-current="page">Assinaturas</Link><Link href="/assinaturas/planos">Planos e preços</Link></nav>
     <section className="panel company-panel">
       <div className="table-toolbar subscription-toolbar">
         <form className="search-form" onSubmit={pesquisar}><IconSearch size={16} /><input aria-label="Pesquisar assinaturas" placeholder="Buscar oficina, documento, e-mail ou ID Stripe" value={busca} onChange={event => setBusca(event.target.value)} maxLength={100} /><button type="submit">Buscar</button></form>

@@ -340,7 +340,24 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .subscription-cycle { display: block; margin-top: 4px; color: var(--ink-subtle); font-size: 9px; }
 .subscription-stripe-id { display: block; max-width: 190px; overflow: hidden; color: var(--ink-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .subscription-detail-link { min-height: 30px; font-size: 10px; }
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 15px; }
+.plan-card { display: grid; align-content: start; gap: 16px; padding: 20px; }
+.plan-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.plan-card h2 { margin: 4px 0 0; color: var(--ink); font-size: 19px; font-weight: 650; }
+.plan-description { margin: -8px 0 0; color: var(--ink-muted); font-size: 12px; line-height: 1.55; }
+.plan-prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.plan-prices > div { display: grid; min-width: 0; gap: 7px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
+.plan-prices span { color: var(--ink-muted); font-size: 10px; font-weight: 650; }
+.plan-prices strong { color: var(--ink); font-size: 17px; }
+.plan-prices strong small { color: var(--ink-muted); font-size: 10px; font-weight: 450; }
+.plan-prices code { overflow: hidden; color: var(--ink-subtle); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.plan-limits h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; color: var(--ink-muted); font-size: 11px; font-weight: 650; }
+.plan-limits dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 12px; margin: 0; }
+.plan-limits dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 10px; }
+.plan-limits dt { color: var(--ink-muted); }
+.plan-limits dd { margin: 0; color: var(--ink); font-weight: 650; }
 @media (max-width: 850px) { .admin-flags-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .plan-prices, .plan-limits dl { grid-template-columns: 1fr; } }
 .communication-fields label small { color: var(--ink-muted); font-weight: 450; }
 .communication-wide { grid-column: 1 / -1; }
 .communication-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 13px; }
