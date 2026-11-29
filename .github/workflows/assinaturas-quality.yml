@@ -11,14 +11,18 @@ on:
       - 'backend/src/main/resources/**'
       - 'backend/src/test/**'
       - 'landpage/**'
-      - 'FrontEnd/playwright/trial-landing.*'
+      - 'FrontEnd/tests/15-landing-page/**'
+      - 'FrontEnd/playwright.config.ts'
+      - 'FrontEnd/playwright/**'
       - '.github/workflows/assinaturas-quality.yml'
   pull_request:
     branches: [master]
     paths:
       - 'backend/**'
       - 'landpage/**'
-      - 'FrontEnd/playwright/trial-landing.*'
+      - 'FrontEnd/tests/15-landing-page/**'
+      - 'FrontEnd/playwright.config.ts'
+      - 'FrontEnd/playwright/**'
       - '.github/workflows/assinaturas-quality.yml'
   workflow_dispatch:
 
@@ -62,5 +66,7 @@ jobs:
         working-directory: FrontEnd
       - run: yarn playwright install --with-deps chromium
         working-directory: FrontEnd
-      - run: yarn playwright test --config playwright/trial-landing.config.ts
+      - run: yarn playwright test --project=landing-dev-chromium
         working-directory: FrontEnd
+        env:
+          PLAYWRIGHT_START_LANDING: '1'

@@ -71,3 +71,5 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+/playwright/results/
+/playwright/reports/
