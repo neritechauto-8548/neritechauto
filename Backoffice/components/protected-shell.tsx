@@ -30,7 +30,7 @@ const navigation = [
   ] },
   { title: 'Administração', items: [
     { label: 'Auditoria', href: '/auditoria', icon: IconHistory, permission: 'auditoria.visualizar', active: true },
-    { label: 'Configurações', href: '/administracao', icon: IconSettings, permission: 'administracao.editar' },
+    { label: 'Configurações', href: '/administracao', icon: IconSettings, permission: 'administracao.editar', active: true },
   ] },
 ];
 

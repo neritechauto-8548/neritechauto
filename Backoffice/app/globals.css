@@ -322,6 +322,19 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .communication-fields label { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #52647a; font-size: 11px; font-weight: 620; }
 .communication-fields input, .communication-fields select, .communication-fields textarea { width: 100%; min-height: 37px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: #26364b; font: inherit; font-weight: 450; }
 .communication-fields textarea { resize: vertical; line-height: 1.55; }
+.admin-flags-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.flag-create-form, .flag-confirm-form { display: grid; gap: 11px; }
+.flag-create-form > div:first-child h2, .flag-confirm-form > div:first-child h2 { margin: 0 0 4px; font-size: 14px; }
+.flag-create-form > div:first-child p, .flag-confirm-form > div:first-child p { margin: 0; color: var(--ink-muted); font-size: 11px; }
+.flag-create-form label, .flag-confirm-form label { display: grid; gap: 5px; color: var(--ink); font-size: 11px; font-weight: 650; }
+.flag-create-form input, .flag-create-form textarea, .flag-confirm-form textarea { width: 100%; min-height: 37px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 11px; }
+.flag-create-form textarea, .flag-confirm-form textarea { resize: vertical; }
+.admin-flags-panel .table-toolbar { padding: 13px 15px; }
+.flag-name { display: flex; min-width: 250px; flex-direction: column; gap: 4px; }
+.flag-name strong { color: var(--ink); font-size: 11px; }
+.flag-name code { color: #426c9e; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; }
+.flag-name small { max-width: 600px; color: var(--ink-muted); font-size: 10px; white-space: normal; }
+@media (max-width: 850px) { .admin-flags-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .communication-fields label small { color: var(--ink-muted); font-weight: 450; }
 .communication-wide { grid-column: 1 / -1; }
 .communication-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 13px; }

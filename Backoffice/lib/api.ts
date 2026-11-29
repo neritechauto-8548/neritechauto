@@ -40,6 +40,16 @@ export type BackofficeIdentity = {
   permissoes: string[];
 };
 
+export type BackofficeFeatureFlag = {
+  id: number;
+  codigo: string;
+  nome: string;
+  descricao: string;
+  habilitada: boolean;
+  versao: number;
+  atualizadoEm: string | null;
+};
+
 export type DashboardMetrics = {
   totalOficinas: number;
   oficinasOperacionalmenteAtivas: number;
