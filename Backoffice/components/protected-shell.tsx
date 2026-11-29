@@ -26,7 +26,7 @@ const navigation = [
     { label: 'Comunicação', href: '/comunicacao', icon: IconMessage, permission: 'comunicacao.editar' },
     { label: 'Integrações', href: '/integracoes', icon: IconPlugConnected, permission: 'integracoes.visualizar', active: true },
     { label: 'Monitoramento', href: '/monitoramento', icon: IconActivity, permission: 'monitoramento.visualizar', active: true },
-    { label: 'Relatórios', href: '/relatorios', icon: IconFileAnalytics, permission: 'relatorios.visualizar' },
+    { label: 'Relatórios', href: '/relatorios', icon: IconFileAnalytics, permission: 'relatorios.visualizar', active: true },
   ] },
   { title: 'Administração', items: [
     { label: 'Auditoria', href: '/auditoria', icon: IconHistory, permission: 'auditoria.visualizar', active: true },

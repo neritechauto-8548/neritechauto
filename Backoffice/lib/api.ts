@@ -177,6 +177,14 @@ export type BackofficeMonitoring = {
   filaSuporte: { emAberto: number; slaVencido: number; disponivel: boolean };
 };
 
+export type BackofficeReports = {
+  empresas: { situacao: string; quantidade: number }[];
+  assinaturas: { plano: string; situacao: string; quantidade: number }[];
+  receitaMensal: { competencia: string; moeda: string; pagamentos: number; recebido: number }[];
+  catalogo: { tipoVeiculo: string; marcas: number; modelos: number; versoes: number; anosModelo: number; imagensAprovadas: number }[];
+  telemetriaUtilizacaoDisponivel: boolean;
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;
