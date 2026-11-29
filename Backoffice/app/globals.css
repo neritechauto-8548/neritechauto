@@ -150,6 +150,10 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .back-link:hover { color: #2d6fcd; }
 .company-detail-metrics .detail-value { font-size: 17px; letter-spacing: 0; }
 .company-detail-panel { padding: 18px; }
+.audit-panel .table-scroll { overflow-x: auto; }
+.audit-panel .data-table { min-width: 1020px; }
+.audit-reason { min-width: 210px; max-width: 360px; white-space: normal; }
+.audit-panel td small { display: block; max-width: 240px; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .company-detail-panel h2 { margin: 0 0 18px; color: #34475e; font-size: 14px; font-weight: 650; }
 .detail-tabs { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .detail-tabs button { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #64778d; cursor: pointer; font-size: 11px; font-weight: 600; }

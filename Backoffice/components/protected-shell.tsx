@@ -7,7 +7,7 @@ import {
   IconActivity, IconBuilding, IconChartBar, IconChevronLeft, IconCreditCard,
   IconFileAnalytics, IconHelpCircle, IconLayoutDashboard, IconLogout,
   IconMenu2, IconMessage, IconPlugConnected, IconSettings, IconShieldLock,
-  IconUsers, IconCar,
+  IconUsers, IconCar, IconHistory,
 } from '@tabler/icons-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type BackofficeIdentity } from '@/lib/api';
@@ -27,6 +27,7 @@ const navigation = [
     { label: 'Integrações', href: '/integracoes', icon: IconPlugConnected, permission: 'integracoes.visualizar' },
     { label: 'Monitoramento', href: '/monitoramento', icon: IconActivity, permission: 'monitoramento.visualizar' },
     { label: 'Relatórios', href: '/relatorios', icon: IconFileAnalytics, permission: 'relatorios.visualizar' },
+    { label: 'Auditoria', href: '/auditoria', icon: IconHistory, permission: 'auditoria.visualizar', active: true },
     { label: 'Administração', href: '/administracao', icon: IconSettings, permission: 'administracao.editar' },
   ] },
 ];

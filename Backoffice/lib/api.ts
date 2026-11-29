@@ -103,6 +103,20 @@ export type PageResponse<T> = {
   totalPaginas: number;
 };
 
+export type BackofficeAuditEvent = {
+  id: number;
+  administradorId: number | null;
+  administrador: string | null;
+  acao: string;
+  recurso: string;
+  recursoId: string | null;
+  resultado: 'SUCESSO' | 'NEGADO' | 'FALHA';
+  justificativa: string | null;
+  ipProtegido: boolean;
+  userAgent: string | null;
+  criadoEm: string;
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;
