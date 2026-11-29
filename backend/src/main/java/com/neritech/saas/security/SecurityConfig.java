@@ -23,6 +23,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.core.annotation.Order;
+import com.neritech.saas.backoffice.security.BackofficeSessionFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -38,8 +40,29 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final UserDetailsService userDetailsService;
+    private final BackofficeSessionFilter backofficeSessionFilter;
 
     @Bean
+    @Order(1)
+    public SecurityFilterChain backofficeSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher("/v1/backoffice/**")
+            .csrf(AbstractHttpConfigurer::disable)
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/v1/backoffice/auth/login").permitAll()
+                .anyRequest().authenticated()
+            )
+            .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(backofficeSessionFilter, UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -122,12 +145,16 @@ public class SecurityConfig {
             "http://127.0.0.1:4200",
             "http://localhost:5173",
             "http://localhost:5174",
+            "http://localhost:3001",
+            "http://127.0.0.1:3001",
             // Produção (Site e Dashboard)
             "https://www.neritechauto.com.br",
             "https://neritechauto.com.br",
             "https://neritechauto.vercel.app",
             "https://api.neritechauto.com.br",
-            "https://sistema.neritechauto.com.br"
+            "https://sistema.neritechauto.com.br",
+            "https://backoffice-hml.neritechauto.com.br",
+            "https://backoffice.neritechauto.com.br"
         ));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "X-Tenant-Id", "X-Tenant-Header"));

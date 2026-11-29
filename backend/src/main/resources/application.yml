@@ -85,6 +85,18 @@ stripe:
 neritech:
   platform-admin:
     email: ${NERITECH_PLATFORM_ADMIN_EMAIL:}
+  backoffice:
+    jwt-secret: ${BACKOFFICE_JWT_SECRET:}
+    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY:}
+    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY:}
+    allowed-origin: ${BACKOFFICE_ORIGIN:http://localhost:3001}
+    cookie-secure: ${BACKOFFICE_COOKIE_SECURE:false}
+    sessao-duracao: PT30M
+    bootstrap:
+      nome: ${BACKOFFICE_BOOTSTRAP_NAME:}
+      email: ${BACKOFFICE_BOOTSTRAP_EMAIL:}
+      senha: ${BACKOFFICE_BOOTSTRAP_PASSWORD:}
+      totp-segredo: ${BACKOFFICE_BOOTSTRAP_TOTP_SECRET:}
   identidade:
     hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY:${NERITECH_IDENTIDADE_HMAC_CHAVE:}}
     chave-aes: ${NERITECH_IDENTITY_AES_KEY:${NERITECH_IDENTIDADE_CHAVE_AES:}}

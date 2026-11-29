@@ -1,0 +1,33 @@
+# NERITECH AUTO Backoffice
+
+Aplicação React independente do SaaS Angular, da Landing Page e do Portal do Cliente. Utiliza Next.js App Router, TypeScript strict, Tailwind CSS 4, padrões de componentes shadcn/ui, TanStack Query/Table, React Hook Form, Zod e ícones Tabler.
+
+## Fundação disponível
+
+- Login administrativo independente com senha + TOTP MFA.
+- Sessão curta em cookie `HttpOnly`, `SameSite=Strict`, hash do token persistido e revogação no logout.
+- Perfis/permissões normalizados no PostgreSQL e verificados no servidor.
+- Dashboard com contagens reais de empresas.
+- Listagem pesquisável e paginada de empresas.
+- Módulos previstos ficam visualmente marcados como fases futuras enquanto suas APIs não estiverem prontas.
+
+## Inicialização local
+
+1. Configure o PostgreSQL da aplicação e execute o backend normalmente. A migration `V374__fundacao_backoffice.sql` cria as estruturas administrativas.
+2. Gere três chaves distintas com 32 bytes aleatórios em Base64: `BACKOFFICE_JWT_SECRET`, `BACKOFFICE_MFA_AES_KEY` e `BACKOFFICE_AUDIT_HMAC_KEY`. Não reutilize a chave JWT do SaaS.
+3. Para criar o primeiro superadministrador, configure externamente `BACKOFFICE_BOOTSTRAP_NAME`, `BACKOFFICE_BOOTSTRAP_EMAIL`, `BACKOFFICE_BOOTSTRAP_PASSWORD` (14 ou mais caracteres) e `BACKOFFICE_BOOTSTRAP_TOTP_SECRET` (segredo TOTP em Base32) antes de iniciar o backend. O segredo TOTP também é criptografado antes da gravação. Sem essas variáveis, nenhum administrador padrão é criado.
+4. Em desenvolvimento, mantenha `BACKOFFICE_COOKIE_SECURE=false` e `BACKOFFICE_ORIGIN=http://localhost:3001`. Em HML/PRD, use HTTPS, `BACKOFFICE_COOKIE_SECURE=true` e a origem exata do ambiente.
+5. Copie `.env.example` para `.env.local` somente se precisar alterar `NEXT_PUBLIC_BACKOFFICE_API_URL` (padrão `http://localhost:8080`).
+6. Execute `npm install` e `npm run dev`. A aplicação fica em `http://localhost:3001`.
+
+As chaves TOTP e AES são necessárias para validar sessões já criadas. Proteja-as no gerenciador de segredos do ambiente e inclua sua rotação no processo de recuperação. Não guarde cópias de senhas ou segredos dentro do repositório.
+
+## Testes
+
+- `npm run typecheck`
+- `npm run lint`
+- `npm run test:e2e` inicia o Backoffice na porta local 3101 e executa os cenários de `FrontEnd/tests/16-backoffice/`.
+- `npm run test:e2e:ui` abre a interface oficial do Playwright para os mesmos cenários.
+- No backend: `mvn -Dtest=BackofficeTokenServiceTest,BackofficeMfaServiceTest test`.
+
+Os testes Playwright da fundação cobrem validações locais do formulário. Fluxos com persistência, MFA, Stripe e catálogo necessitam do backend e serão adicionados com suas respectivas fases.
