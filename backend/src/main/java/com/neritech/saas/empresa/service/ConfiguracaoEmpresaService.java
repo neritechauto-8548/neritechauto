@@ -9,7 +9,6 @@ import com.neritech.saas.empresa.repository.ConfiguracaoEmpresaRepository;
 import com.neritech.saas.empresa.domain.Empresa;
 import com.neritech.saas.empresa.repository.EmpresaRepository;
 import jakarta.persistence.EntityNotFoundException;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -69,7 +68,7 @@ public class ConfiguracaoEmpresaService {
         return configuracaoEmpresaRepository.findByEmpresaId(empresaId)
                 .map(configuracaoEmpresaMapper::toResponse)
                 .orElseGet(() -> new ConfiguracaoEmpresaResponse(
-                        null, empresaId, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+                        null, empresaId, null, null, null, null, null));
     }
 
     @Transactional(readOnly = true)
@@ -110,13 +109,9 @@ public class ConfiguracaoEmpresaService {
     }
 
     private static Map<String, Object> camposAuditaveis(ConfiguracaoEmpresa config) {
-        Map<String, Object> campos = new LinkedHashMap<>();
+        Map<String, Object> campos = new java.util.LinkedHashMap<>();
         campos.put("regimeTributario", config.getRegimeTributario());
         campos.put("codigoCnaePrincipal", config.getCodigoCnaePrincipal());
-        campos.put("codigoCnaeSecundario", config.getCodigoCnaeSecundario());
-        campos.put("capitalSocial", config.getCapitalSocial());
-        campos.put("porteEmpresa", config.getPorteEmpresa());
-        campos.put("situacaoCadastral", config.getSituacaoCadastral());
         return campos;
     }
 

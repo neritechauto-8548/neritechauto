@@ -1,7 +1,7 @@
 import { Component, ViewEncapsulation, inject } from '@angular/core';
 import { Router, NavigationEnd, RouterLink } from '@angular/router';
 import { filter } from 'rxjs/operators';
-import { AsyncPipe, TitleCasePipe } from '@angular/common';
+import { BreadcrumbStateService } from './breadcrumb-state.service';
 
 @Component({
   selector: 'app-breadcrumb',
@@ -11,9 +11,9 @@ import { AsyncPipe, TitleCasePipe } from '@angular/common';
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-6h6v6"></path></svg>
         Início
       </a>
-      @if (pageTitle && pageTitle !== 'Início') {
+      @for (etapa of etapas; track $index) {
         <svg class="nt-breadcrumb-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
-        <span aria-current="page">{{ pageTitle }}</span>
+        <span [attr.aria-current]="$last ? 'page' : null">{{ etapa }}</span>
       }
     </nav>
   `,
@@ -25,7 +25,10 @@ import { AsyncPipe, TitleCasePipe } from '@angular/common';
     .nt-breadcrumb a:focus-visible{outline:2px solid #2563eb;outline-offset:3px}
     .nt-breadcrumb svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
     .nt-breadcrumb .nt-breadcrumb-chevron{width:12px;height:12px;color:#94a3b8}
-    .nt-breadcrumb span{color:#334155;font-weight:600}
+    .nt-breadcrumb [aria-current="page"]{color:#334155;font-weight:600}
+    html.theme-dark .nt-breadcrumb,html.theme-dark .nt-breadcrumb a{color:var(--nt-text-muted,#a3a3a3)}
+    html.theme-dark .nt-breadcrumb [aria-current="page"]{color:var(--nt-text,#e5e7eb)}
+    html.theme-dark .nt-breadcrumb a:hover{color:#a5b4fc}
     @media(max-width:640px){.nt-breadcrumb{padding:0 16px}}
   `],
   standalone: true,
@@ -33,24 +36,32 @@ import { AsyncPipe, TitleCasePipe } from '@angular/common';
 })
 export class BreadcrumbComponent {
   private readonly router = inject(Router);
+  private readonly breadcrumbState = inject(BreadcrumbStateService);
 
-  pageTitle = '';
+  etapas: string[] = [];
 
   constructor() {
     this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
-      .subscribe(() => this.atualizarTitulo());
-    this.atualizarTitulo();
+      .subscribe(() => {
+        this.breadcrumbState.limparEtapas();
+        this.atualizarCaminho();
+      });
+    this.breadcrumbState.dynamicEtapas$.subscribe(etapas => {
+      if (etapas) this.etapas = etapas;
+    });
+    this.atualizarCaminho();
   }
 
-  private atualizarTitulo(): void {
+  private atualizarCaminho(): void {
     let rota = this.router.routerState.snapshot.root;
-    let titulo = '';
+    let etapas: string[] = [];
     while (rota) {
-      titulo = rota.data['title'] || titulo;
+      const titulo = rota.data['title'];
+      if (titulo) etapas = rota.data['breadcrumb'] ?? (titulo === 'Início' ? [] : [titulo]);
       if (!rota.firstChild) break;
       rota = rota.firstChild;
     }
-    this.pageTitle = titulo;
+    this.etapas = etapas;
   }
 }

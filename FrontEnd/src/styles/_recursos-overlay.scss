@@ -19,6 +19,83 @@
   max-height: none !important;
 }
 
+/* Acessibilidade: os drawers e modais são portais fora de .recursos-page. */
+html.tema-texto-negrito :is(.nt-recursos-painel-lateral, .nt-recursos-painel-modal) :is(.resource-drawer, .resource-modal),
+html.tema-texto-negrito :is(.nt-recursos-painel-lateral, .nt-recursos-painel-modal) :is(button, input, select, textarea, th, td, label, p, span, small) {
+  font-weight: 700 !important;
+}
+html.tema-texto-negrito :is(.nt-recursos-painel-lateral, .nt-recursos-painel-modal) :is(input, select, textarea, th, td, label, p, span, small) {
+  color: var(--recursos-texto, #172033);
+}
+html.tema-texto-negrito :is(.nt-recursos-painel-lateral, .nt-recursos-painel-modal) :is(h1, h2, h3) {
+  color: var(--recursos-titulo, #101828) !important;
+  font-weight: 800 !important;
+}
+html.tema-texto-negrito :is(.nt-recursos-painel-lateral, .nt-recursos-painel-modal) :is(.drawer-header p, .modal-header p, .subheading p, .check-box small, .count, .suggestions, .check-preview, .accessory-option) {
+  color: var(--recursos-secundario, #475467) !important;
+}
+
+/* O popover de preços também é renderizado no overlay global do CDK. */
+html.tema-texto-negrito .cdk-overlay-container .price-popover,
+html.tema-texto-negrito .cdk-overlay-container .price-popover :is(p, span, small, strong, b) {
+  color: var(--recursos-texto, #172033) !important;
+  font-weight: 700 !important;
+}
+html.tema-texto-negrito .cdk-overlay-container .price-popover > strong,
+html.tema-texto-negrito .cdk-overlay-container .price-popover .price-preview > strong {
+  color: var(--recursos-titulo, #101828) !important;
+  font-weight: 800 !important;
+}
+html.tema-texto-negrito .cdk-overlay-container .price-popover p {
+  color: var(--recursos-secundario, #475467) !important;
+}
+
+/* Os portais CDK ficam fora da página de recursos e precisam receber o tema. */
+html.theme-dark :is(.nt-recursos-painel-lateral, .nt-recursos-painel-modal, .price-popover) {
+  --line: #41454d;
+  --soft: #2d3035;
+  --recursos-texto: #e5e7eb;
+  --recursos-titulo: #f8fafc;
+  --recursos-secundario: #b7c2d0;
+}
+
+html.theme-dark :is(.nt-recursos-painel-lateral, .nt-recursos-painel-modal) {
+  :is(.resource-drawer, .resource-modal) { background: #222426; color: var(--recursos-texto); }
+  :is(.drawer-header, .modal-header, .drawer-footer, .modal-footer, .nested-table, .sub-table-head, .subarea-row, .nested-table h3) { border-color: var(--line); }
+  :is(h1, h2, h3, .field, .checkbox-inline, .close, .text-button, .column-options label) { color: var(--recursos-titulo); }
+  :is(.drawer-header p, .modal-header p, .subheading p, .muted, .count, .suggestions, .accessory-option, .check-box small, .check-preview, .sub-table-head, .steps, .steps small) { color: var(--recursos-secundario); }
+  :is(input:not([type='checkbox']), select, textarea, .company-picker, .company-options, .chosen-col, .suggestions button) {
+    background: #2c2f33;
+    border-color: #5a606a;
+    color: var(--recursos-texto);
+  }
+  :is(input, textarea)::placeholder { color: #a5b0bd; }
+  :is(input, select, textarea):disabled { background: #35383d; color: #aab2bc; }
+  :is(.sub-empty, .check-box, .check-preview div, .columns-grid > div + div) { background: #2e3135; color: var(--recursos-texto); border-color: var(--line); }
+  .sub-empty span { color: #d7e2f2; }
+  .check-box:has(input:checked) { background: #263a57; border-color: #7897cc; }
+  .soft-icon { background: #293f60; color: #c5d9ff; }
+  .segment { background: #34383e; }
+  .segment button { color: #c7d0dc; }
+  .segment button.selected { background: #2b4368; color: #e4edff; }
+  .btn.secondary { background: #2c2f33; border-color: #697586; color: #f1f5f9; }
+  .btn.secondary:hover { background: #3a3e44; }
+  .btn.primary { color: #0b1721; }
+  .information { background: #263a57; color: #d1e1ff; }
+  .steps span.active, .upload { color: #bfd5ff; }
+  .duplicate-warning { background: #54441f; color: #ffe5a3; }
+  .duplicate-warning p { color: #fff3d1; }
+  .muted-pill { background: #353a42; color: #e5e7eb; border-color: #59616c; }
+}
+
+html.theme-dark .cdk-overlay-container .price-popover {
+  background: #25282d;
+  border-color: #49515c;
+  color: var(--recursos-texto);
+  .price-preview { border-color: #49515c; }
+  :is(p, small) { color: var(--recursos-secundario); }
+}
+
 /* A confirmação global precisa ficar acima dos painéis de recursos (z-index 21000). */
 body:has(.nt-confirmacao-global) .p-dialog-mask {
   z-index: 22000 !important;

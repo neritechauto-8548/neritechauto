@@ -18,8 +18,23 @@ public class Empresa extends BaseEntity {
     @Column(name = "razao_social", length = 255)
     private String razaoSocial;
 
-    @Column(name = "cnpj", length = 20, nullable = false, unique = true)
+    @Column(name = "cnpj", length = 20, unique = true)
     private String cnpj;
+
+    @Column(name = "tipo_pessoa", length = 2, nullable = false)
+    private String tipoPessoa = "PJ";
+
+    @Column(name = "cep_cadastro", length = 8)
+    private String cepCadastro;
+
+    @Column(name = "chave_stripe_ref", nullable = false, unique = true, columnDefinition = "uuid")
+    private java.util.UUID chaveStripeRef = java.util.UUID.randomUUID();
+
+    @Column(name = "isencao_cobranca_interna", nullable = false)
+    private Boolean isencaoCobrancaInterna = false;
+
+    @Column(name = "bloqueio_comercial_admin", nullable = false)
+    private Boolean bloqueioComercialAdmin = false;
 
     @Column(name = "inscricao_estadual", length = 30)
     private String inscricaoEstadual;
@@ -90,6 +105,17 @@ public class Empresa extends BaseEntity {
     public void setCnpj(String cnpj) {
         this.cnpj = cnpj;
     }
+
+    public String getTipoPessoa() { return tipoPessoa; }
+    public void setTipoPessoa(String tipoPessoa) { this.tipoPessoa = tipoPessoa; }
+    public String getCepCadastro() { return cepCadastro; }
+    public void setCepCadastro(String cepCadastro) { this.cepCadastro = cepCadastro; }
+    public java.util.UUID getChaveStripeRef() { return chaveStripeRef; }
+    public void setChaveStripeRef(java.util.UUID chaveStripeRef) { this.chaveStripeRef = chaveStripeRef; }
+    public Boolean getIsencaoCobrancaInterna() { return isencaoCobrancaInterna; }
+    public void setIsencaoCobrancaInterna(Boolean value) { this.isencaoCobrancaInterna = value; }
+    public Boolean getBloqueioComercialAdmin() { return bloqueioComercialAdmin; }
+    public void setBloqueioComercialAdmin(Boolean value) { this.bloqueioComercialAdmin = value; }
 
     public String getInscricaoEstadual() {
         return inscricaoEstadual;

@@ -1,9 +1,8 @@
 package com.neritech.saas.fiscal.domain;
 
-import com.neritech.saas.common.audit.BaseEntity;
+import com.neritech.saas.common.tenancy.TenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -12,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 @Data
 @SuperBuilder
@@ -20,23 +20,17 @@ import java.time.LocalDateTime;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "certificados_digitais")
-public class CertificadoDigital extends BaseEntity {
+public class CertificadoDigital extends TenantEntity {
 
-    @Column(nullable = false)
+    @Column(name = "nome_certificado", nullable = false)
     private String nomeArquivo;
 
-    @Column(nullable = false)
-    private String senha;
-
-    @Lob
-    @Column(nullable = false)
-    private byte[] arquivo;
-
-    @Column(nullable = false)
-    private LocalDateTime dataValidade;
+    @Column(name = "data_vencimento", nullable = false)
+    private LocalDate vencimento;
 
     private String emissor;
 
+    @Column(name = "numero_serie")
     private String serialNumber;
 
     private boolean ativo = true;
@@ -47,23 +41,8 @@ public class CertificadoDigital extends BaseEntity {
     public void setNomeArquivo(String nomeArquivo) {
         this.nomeArquivo = nomeArquivo;
     }
-    public String getSenha() {
-        return this.senha;
-    }
-    public void setSenha(String senha) {
-        this.senha = senha;
-    }
-    public byte[] getArquivo() {
-        return this.arquivo;
-    }
-    public void setArquivo(byte[] arquivo) {
-        this.arquivo = arquivo;
-    }
     public LocalDateTime getDataValidade() {
-        return this.dataValidade;
-    }
-    public void setDataValidade(LocalDateTime dataValidade) {
-        this.dataValidade = dataValidade;
+        return vencimento.atStartOfDay();
     }
     public String getEmissor() {
         return this.emissor;

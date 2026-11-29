@@ -1,6 +1,7 @@
 package com.neritech.saas.ordemservico.service;
 
 import com.neritech.saas.common.tenancy.TenantAccess;
+import com.neritech.saas.empresa.service.PoliticasGeraisService;
 import com.neritech.saas.ordemservico.domain.Orcamento;
 import com.neritech.saas.ordemservico.domain.enums.StatusOrcamento;
 import com.neritech.saas.ordemservico.domain.enums.TipoOS;
@@ -24,12 +25,14 @@ public class OrcamentoService {
     private final OrcamentoRepository repository;
     private final OrdemServicoRepository ordemServicoRepository;
     private final OrcamentoMapper mapper;
+    private final PoliticasGeraisService politicasEmpresa;
 
     public OrcamentoService(OrcamentoRepository repository, OrdemServicoRepository ordemServicoRepository,
-            OrcamentoMapper mapper) {
+            OrcamentoMapper mapper, PoliticasGeraisService politicasEmpresa) {
         this.repository = repository;
         this.ordemServicoRepository = ordemServicoRepository;
         this.mapper = mapper;
+        this.politicasEmpresa = politicasEmpresa;
     }
 
     public OrcamentoResponse create(OrcamentoRequest request) {
@@ -44,6 +47,9 @@ public class OrcamentoService {
 
         Orcamento entity = mapper.toEntity(request);
         entity.setOrdemServico(ordem);
+        if (request.prazoValidadeDias() == null && request.dataVencimento() == null) {
+            entity.setPrazoValidadeDias(politicasEmpresa.prazoPadraoOrcamentoDias());
+        }
         if (entity.getStatus() == null) {
             entity.setStatus(StatusOrcamento.RASCUNHO);
         }

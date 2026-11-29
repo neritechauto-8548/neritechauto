@@ -3,6 +3,7 @@ package com.neritech.saas.empresa.domain.enums;
 public enum StatusAssinatura {
     ATIVO,
     TESTE,
+    TESTE_EXPIRADO,
     ATRASADO,
     SUSPENSO,
     CANCELADO,

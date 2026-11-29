@@ -1,9 +1,10 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { CommonModule, formatDate } from '@angular/common';
+import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { Seguradora, SeguradoraService, VinculoOS } from '../../configuracoes/seguradoras/seguradora.service';
 
 // Services
@@ -15,13 +16,12 @@ import { ItemOSService } from '../item-os.service';
 import { ProdutoService } from '../../produtos-servicos/produto.service';
 import { ServicoService } from '../../produtos-servicos/servicos/servico.service';
 import { OrcamentoService } from '../../orcamento/orcamento.service';
-import { HotToastService } from '@ngxpert/hot-toast';
 import { MessageService } from 'primeng/api';
 
 // Models
 import {
   OrdemServicoRequest, OrdemServicoResponse,
-  TipoOS, NivelCombustivel,
+  TipoOS, getNivelCombustivelOptions,
   ItemOSProdutoResponse, ItemOSServicoResponse
 } from '../models/os.models';
 import { OrcamentoRequest, StatusOrcamento, TipoOrcamento } from '../../orcamento/models/orcamento.models';
@@ -35,18 +35,15 @@ import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
-import { InputMaskModule } from 'primeng/inputmask';
 import { TextareaModule } from 'primeng/textarea';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TabsModule } from 'primeng/tabs';
 import { TableModule } from 'primeng/table';
-import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { TooltipModule } from 'primeng/tooltip';
 import { TagModule } from 'primeng/tag';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService } from 'primeng/api';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 
 @Component({
   selector: 'cadastro-os',
@@ -65,7 +62,6 @@ import { ConfirmationService } from 'primeng/api';
     SelectModule,
     CheckboxModule,
     DatePickerModule,
-    InputMaskModule,
     TextareaModule,
     AutoCompleteModule,
     InputNumberModule,
@@ -73,11 +69,8 @@ import { ConfirmationService } from 'primeng/api';
     TableModule,
     DialogModule,
     TooltipModule,
-    TagModule,
-    ConfirmDialogModule,
-    ToastModule
-  ],
-  providers: [ConfirmationService, MessageService]
+    TagModule
+  ]
 })
 export class CadastroOS implements OnInit {
   @Input() emPainel = false;
@@ -93,8 +86,8 @@ export class CadastroOS implements OnInit {
   private servicoService = inject(ServicoService);
   private orcamentoService = inject(OrcamentoService);
   private nfeService = inject(NfeService);
-  private toast = inject(HotToastService);
   private messageService = inject(MessageService);
+  private readonly destroyRef = inject(DestroyRef);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private confirmationService = inject(ConfirmationService);
@@ -119,7 +112,7 @@ export class CadastroOS implements OnInit {
   // Listas Auxiliares
   clientesFiltrados: any[] = [];
   veiculos: any[] = [];
-  statusOptions: any[] = [];
+  statusOptions: { label: string; value: number }[] = [];
   tipoOSOptions = [
     { label: 'Manutenção', value: TipoOS.MANUTENCAO },
     { label: 'Reparo', value: TipoOS.REPARO },
@@ -131,7 +124,14 @@ export class CadastroOS implements OnInit {
     { label: 'Cortesia', value: TipoOS.CORTESIA },
     { label: 'Perda total', value: TipoOS.PERDA_TOTAL }
   ];
-  funcionarios = [{ label: 'ALEXANDRE ROMULO', value: 'ALEXANDRE ROMULO' }]; // Mock
+  funcionarios: { id: number; nome: string }[] = [];
+  empresa = '';
+  opcoesCarregadas = false;
+  quilometragemObrigatoria = false;
+  nivelCombustivelObrigatorio = false;
+  readonly niveisCombustivel = getNivelCombustivelOptions();
+  readonly opcoesSobreposicao = { baseZIndex: 25000 };
+  private buscaVeiculos?: Subscription;
 
   // Itens
   itensProduto: ItemOSProdutoResponse[] = [];
@@ -152,22 +152,23 @@ export class CadastroOS implements OnInit {
   orcamentoForm: FormGroup;
 
   constructor() {
+    const agora = new Date();
     this.osForm = this.fb.group({
       numeroOS: [{ value: '', disabled: true }],
       cliente: [null, Validators.required],
       veiculoId: [null],
       statusId: [null],
       tipoOS: [null, Validators.required],
-      funcionario: ['ALEXANDRE ROMULO'],
-      km: [0],
-      reservico: [false],
-      reboque: [false],
-      dataPrevisao: [new Date()],
-      horaPrevisao: ['18:00'],
-      dataEntrada: [new Date()],
-      horaEntrada: ['08:00'],
+      funcionario: [null],
+      km: [null, Validators.min(0)],
+      nivelCombustivel: [null],
+      gerarAtividade: [false],
+      dataPrevisao: [''],
+      horaPrevisao: [''],
+      dataEntrada: [formatDate(agora, 'yyyy-MM-dd', 'en-US')],
+      horaEntrada: [formatDate(agora, 'HH:mm', 'en-US')],
       observacaoInterna: [''],
-      descricaoCliente: ['Todos os nossos serviços e produtos possuem 3 meses de garantia.\n\nObrigado pela preferência!']
+      descricaoCliente: ['']
     });
 
     this.produtoForm = this.fb.group({
@@ -185,21 +186,31 @@ export class CadastroOS implements OnInit {
       mecanico: [null]
     });
 
-    // Validar dias depois
-    const validadePadrao = new Date();
-    validadePadrao.setDate(validadePadrao.getDate() + 10);
-
     this.orcamentoForm = this.fb.group({
-        prazoValidade: [10],
-        dataVencimento: [validadePadrao],
+        prazoValidade: [null as number | null],
+        dataVencimento: [null as Date | null],
         condicoesPagamento: ['À vista com 5% de desconto ou 3x no cartão sem juros.'],
         observacoes: ['Orçamento sujeito a análise de estoque na data da aprovação.']
     });
   }
 
   ngOnInit() {
-    this.carregarStatus();
     this.checkRouteParams();
+    this.carregarStatus();
+    this.carregarOpcoesAbertura();
+  }
+
+  carregarOpcoesAbertura(): void {
+    this.osService.opcoesAbertura().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: opcoes => {
+        this.empresa = opcoes.empresa ?? '';
+        this.funcionarios = opcoes.responsaveis;
+        this.quilometragemObrigatoria = opcoes.quilometragemObrigatoria;
+        this.nivelCombustivelObrigatorio = opcoes.nivelCombustivelObrigatorio;
+        this.opcoesCarregadas = true;
+      },
+      error: () => { this.opcoesCarregadas = false; }
+    });
   }
 
   checkRouteParams() {
@@ -262,28 +273,20 @@ export class CadastroOS implements OnInit {
     this.osService.getById(id).pipe(finalize(() => this.loading = false)).subscribe(os => {
       this.osData = os;
 
-      // Parsear equipeExecucao (pode ser string JSON ou array)
-      let funcionario = '';
-      try {
-        const eq = os.equipeExecucao;
-        if (Array.isArray(eq) && eq.length > 0) funcionario = eq[0];
-        else if (typeof eq === 'string') {
-          const parsed = JSON.parse(eq);
-          funcionario = Array.isArray(parsed) ? parsed[0] : parsed;
-        }
-      } catch { funcionario = os.equipeExecucao || ''; }
-
       this.osForm.patchValue({
         numeroOS: os.numeroOS,
         tipoOS: os.tipoOS,
         statusId: os.statusId,
-        funcionario,
+        funcionario: os.consultorResponsavelId ?? null,
         km: os.quilometragemEntrada,
+        nivelCombustivel: os.nivelCombustivelEntrada,
         veiculoId: os.veiculoId,
         observacaoInterna: os.observacoesInternas,
         descricaoCliente: os.observacoesCliente,
-        dataEntrada: os.dataAbertura ? new Date(os.dataAbertura) : null,
-        dataPrevisao: os.dataPromessa ? new Date(os.dataPromessa) : null,
+        dataEntrada: os.dataAbertura?.slice(0, 10) ?? '',
+        horaEntrada: os.dataAbertura?.slice(11, 16) ?? '',
+        dataPrevisao: os.dataPromessa?.slice(0, 10) ?? '',
+        horaPrevisao: os.dataPromessa?.slice(11, 16) ?? '',
       });
 
       // Carregar cliente para popular o p-autoComplete
@@ -304,20 +307,22 @@ export class CadastroOS implements OnInit {
   }
 
   carregarStatus() {
-    this.statusService.list({ ativo: true }).subscribe({
+    this.statusService.list({ ativo: true, size: 100, sort: 'ordemExibicao,asc' }).subscribe({
       next: (page) => {
-        this.statusOptions = page.content.map(s => ({ label: s.nome, value: s.id }));
+        const disponiveis = this.osId ? page.content : page.content.filter(s => !s.finalizaOS && !s.cancelaOS);
+        this.statusOptions = disponiveis.map(s => ({ label: s.nome, value: s.id }));
         if (this.statusOptions.length > 0 && !this.osId) {
-           this.osForm.patchValue({ statusId: this.statusOptions[0].value });
+          const aberta = disponiveis.find(status => status.codigo === 'ABERTA');
+          this.osForm.patchValue({ statusId: aberta?.id ?? this.statusOptions[0].value });
         }
       },
-      error: () => this.toast.error('Erro ao carregar status')
+      error: () => { this.statusOptions = []; }
     });
   }
 
   gerarNumeroOS() {
     if (!this.osId) {
-      const num = 'OS-' + Math.floor(Math.random() * 100000);
+      const num = 'OS-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
       this.osForm.patchValue({ numeroOS: num });
     }
   }
@@ -337,23 +342,39 @@ export class CadastroOS implements OnInit {
 
   onClienteSelect(event: any) {
     const cliente = event.value;
+    this.limparVeiculos();
     if (cliente?.id) {
        this.carregarVeiculos(cliente.id);
-    } else {
-       this.veiculos = [];
-       this.osForm.patchValue({ veiculoId: null });
     }
   }
 
+  limparVeiculos(): void {
+    this.buscaVeiculos?.unsubscribe();
+    this.veiculos = [];
+    this.osForm.patchValue({ veiculoId: null, gerarAtividade: false });
+  }
+
+  continuarAbertura(complemento: HTMLElement, semVeiculo = false): void {
+    if (!this.osForm.value.cliente?.id) {
+      this.messageService.add({ severity: 'warn', summary: 'Selecione o cliente da ordem de serviço.' });
+      return;
+    }
+    if (semVeiculo) this.osForm.patchValue({ veiculoId: null, gerarAtividade: false });
+    this.etapaAbertura = 2;
+    complemento.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
   carregarVeiculos(clienteId: number) {
-    this.veiculoService.list(clienteId).subscribe(
-      (lista) => {
+    this.buscaVeiculos?.unsubscribe();
+    this.buscaVeiculos = this.veiculoService.list(clienteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: lista => {
         this.veiculos = lista.map((v: any) => ({
             label: `${v.modelo?.nome || 'Veículo'} - ${v.placa}`,
             value: v.id
         }));
-      }
-    );
+      },
+      error: () => { this.veiculos = []; }
+    });
   }
 
   carregarSeguradorasDaOS(): void {
@@ -433,38 +454,53 @@ export class CadastroOS implements OnInit {
   // === SALVAR CABEÇALHO ===
 
   salvarHeader() {
-    if (this.osForm.invalid) {
+    if (this.loading || !this.opcoesCarregadas) return;
+    const formVal = this.osForm.getRawValue();
+    if (this.osForm.invalid || !formVal.cliente?.id
+        || (!this.osId && (!formVal.funcionario || !formVal.statusId))
+        || (this.quilometragemObrigatoria && formVal.km == null)
+        || (this.nivelCombustivelObrigatorio && !formVal.nivelCombustivel)) {
       this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Preencha os campos obrigatórios.' });
       return;
     }
 
-    this.loading = true;
-    const formVal = this.osForm.getRawValue();
-
     const dtAbertura = this.combineDateAndTime(formVal.dataEntrada, formVal.horaEntrada);
     const dtPromessa = this.combineDateAndTime(formVal.dataPrevisao, formVal.horaPrevisao);
+    if (!dtAbertura || ((formVal.dataPrevisao || formVal.horaPrevisao) && !dtPromessa)) {
+      this.messageService.add({ severity: 'warn', summary: 'Informe uma data e um horário válidos.' });
+      return;
+    }
+    if (dtPromessa && dtPromessa < dtAbertura) {
+      this.messageService.add({ severity: 'warn', summary: 'A saída prevista deve ser igual ou posterior à entrada.' });
+      return;
+    }
+    if (formVal.gerarAtividade && (!formVal.veiculoId || !dtPromessa)) {
+      this.messageService.add({ severity: 'warn', summary: 'Para gerar a atividade, informe o veículo e a saída prevista.' });
+      return;
+    }
 
-    const payload: OrdemServicoRequest = {
-        empresaId: 1,
+    this.loading = true;
+    const payload: Omit<OrdemServicoRequest, 'empresaId'> = {
         numeroOS: formVal.numeroOS,
-        clienteId: formVal.cliente?.id || this.osData?.clienteId, // Fallback se não mexeu
-        veiculoId: formVal.veiculoId,
+        clienteId: formVal.cliente.id,
+        veiculoId: formVal.veiculoId ?? undefined,
         statusId: formVal.statusId,
         tipoOS: formVal.tipoOS,
         valorTotal: this.getTotalOS() || 0,
-        quilometragemEntrada: Number(formVal.km),
-        dataAbertura: dtAbertura?.toISOString(),
-        dataPromessa: dtPromessa?.toISOString(),
+        quilometragemEntrada: formVal.km ?? undefined,
+        nivelCombustivelEntrada: formVal.nivelCombustivel ?? undefined,
+        dataAbertura: dtAbertura,
+        dataPromessa: dtPromessa,
         observacoesInternas: formVal.observacaoInterna,
         observacoesCliente: formVal.descricaoCliente,
-        equipeExecucao: JSON.stringify([formVal.funcionario])
+        consultorResponsavelId: formVal.funcionario ?? undefined
     };
 
     const req$ = this.osId
-        ? this.osService.update(this.osId, payload)
-        : this.osService.create(payload);
+        ? this.osService.update(this.osId, payload, this.osData?.versao)
+        : this.osService.abrir(payload, formVal.gerarAtividade);
 
-    req$.pipe(finalize(() => this.loading = false))
+    req$.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading = false))
         .subscribe({
             next: (res) => {
               const msg = this.isOrcamento 
@@ -482,10 +518,7 @@ export class CadastroOS implements OnInit {
                   }
                 }
             },
-            error: (err) => {
-                console.error(err);
-                this.messageService.add({ severity: 'error', summary: 'Erro', detail: this.isOrcamento ? 'Erro ao salvar orçamento.' : 'Erro ao salvar OS.' });
-            }
+            error: () => {}
         });
   }
 
@@ -625,7 +658,7 @@ export class CadastroOS implements OnInit {
 
   abrirDialogOrcamento() {
      if (!this.osId) {
-         this.toast.warning('Salve a OS antes de gerar o orçamento.');
+         this.messageService.add({ severity: 'warn', summary: 'Salve a OS antes de gerar o orçamento.' });
          return;
      }
      this.dialogOrcamentoVisible = true;
@@ -650,8 +683,8 @@ export class CadastroOS implements OnInit {
         valorMaoObra: totalServ,
         valorDesconto: 0,
         valorAcrescimo: 0,
-        prazoValidadeDias: val.prazoValidade,
-        dataVencimento: val.dataVencimento,
+        prazoValidadeDias: val.prazoValidade ?? undefined,
+        dataVencimento: val.dataVencimento ? formatDate(val.dataVencimento, 'yyyy-MM-dd', 'pt-BR') : undefined,
         condicoesPagamento: val.condicoesPagamento,
         observacoesComerciais: val.observacoes
     };
@@ -722,36 +755,29 @@ export class CadastroOS implements OnInit {
       });
   }
 
-  private combineDateAndTime(date: Date | null, timeStr: string): Date | undefined {
-    if (!date) return undefined;
-    const result = new Date(date);
-    if (timeStr) {
-       const parts = timeStr.split(':');
-       if (parts.length === 2) {
-          result.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
-       }
-    }
-    return result;
+  private combineDateAndTime(date: string, time: string): string | undefined {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return undefined;
+    return `${date}T${time}:00`;
   }
 
   excluirOS() {
-    if (!this.osId) return;
+    const id = this.osId;
+    if (!id || this.loading) return;
     const msgLabel = this.isOrcamento ? 'o Orçamento' : 'a OS';
     this.confirmationService.confirm({
       message: `Tem certeza que deseja excluir ${msgLabel} #${this.osData?.numeroOS || this.osId}? Esta ação não pode ser desfeita.`,
-      header: this.isOrcamento ? 'Excluir Orçamento' : 'Excluir Ordem de Serviço',
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Sim, excluir',
-      rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: () => {
+      title: this.isOrcamento ? 'Excluir orçamento' : 'Excluir ordem de serviço',
+      confirmText: 'Excluir',
+      type: 'danger'
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmado => {
+      if (confirmado && !this.loading) {
         this.loading = true;
-        this.osService.delete(this.osId!).pipe(finalize(() => this.loading = false)).subscribe({
+        this.osService.delete(id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading = false)).subscribe({
           next: () => {
-            this.toast.success(this.isOrcamento ? 'Orçamento excluído com sucesso!' : 'OS excluída com sucesso!');
+            this.messageService.add({ severity: 'success', summary: this.isOrcamento ? 'Orçamento excluído.' : 'OS excluída.' });
             this.router.navigate([this.isOrcamento ? '/orcamento' : '/os']);
           },
-          error: () => this.toast.error(this.isOrcamento ? 'Erro ao excluir orçamento.' : 'Erro ao excluir OS.')
+          error: () => {}
         });
       }
     });

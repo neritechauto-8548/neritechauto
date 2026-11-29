@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '@env/environment';
 import { map } from 'rxjs';
-import { ItemOSServicoResponse } from '../os/models/os.models';
+import { ItemOSServicoResponse, NivelCombustivel } from '../os/models/os.models';
 
 export interface PatioColumn {
   id: number;
@@ -173,7 +173,11 @@ export class PatioService {
   }
   activityOptions() { return this.http.get<PatioWorkspaceOptions | {data:PatioWorkspaceOptions}>(`${this.base}/atividades/opcoes`).pipe(map(r=>this.payload(r))); }
   activity(id:number) { return this.http.get<PatioActivity | {data:PatioActivity}>(`${this.base}/atividades/${id}`).pipe(map(r=>this.payload(r))); }
-  createActivity(body: Partial<PatioActivity> & {gerarOrdemServico?:boolean}) { return this.http.post<PatioActivity | {data:PatioActivity}>(`${this.base}/atividades`,body).pipe(map(r=>this.payload(r))); }
+  createActivity(body: Partial<PatioActivity> & {
+    gerarOrdemServico?: boolean;
+    quilometragemEntrada?: number | null;
+    nivelCombustivelEntrada?: NivelCombustivel | null;
+  }) { return this.http.post<PatioActivity | {data:PatioActivity}>(`${this.base}/atividades`,body).pipe(map(r=>this.payload(r))); }
   updateActivity(id:number,body:Partial<PatioActivity>) { return this.http.put<PatioActivity | {data:PatioActivity}>(`${this.base}/atividades/${id}`,body).pipe(map(r=>this.payload(r))); }
   cancelActivity(id:number,versao:number) { return this.http.delete<void>(`${this.base}/atividades/${id}`,{params:{versao}}); }
   situations() { return this.http.get<PatioSituation[] | {data:PatioSituation[]}>(`${this.base}/situacoes`).pipe(map(r=>this.payload(r))); }

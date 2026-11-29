@@ -82,7 +82,12 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/v1/fornecedores").param("empresaId", Long.toString(b))
                 .header("Authorization", "Bearer " + tokenA)).andExpect(status().isForbidden());
         mvc.perform(delete("/v1/fornecedores/{id}", supplier).header("Authorization", "Bearer " + tokenA))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isConflict());
+        var inativo = json.readTree(supplier(a, "11222333000181"));
+        ((com.fasterxml.jackson.databind.node.ObjectNode) inativo).put("ativo", false);
+        mvc.perform(put("/v1/fornecedores/{id}", supplier).header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content(inativo.toString()))
+                .andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT ativo FROM fornecedores WHERE id=?", Boolean.class, supplier))
                 .isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM pedidos_fornecedor WHERE fornecedor_id=?",
@@ -190,6 +195,13 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization","Bearer "+token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(get("/v1/fornecedores").param("empresaId", Long.toString(a))
+                .param("search", "11.222.333/0001-81").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1));
+        mvc.perform(post("/v1/fornecedores").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(supplier(a, "11@222333000181")))
+                .andExpect(status().isUnprocessableEntity());
     }
 
     private String supplier(long empresa, String cnpj) throws Exception {
@@ -201,10 +213,17 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
 
     private long empresa(String suffix) {
         String document = suffix + "-" + Long.toString(System.nanoTime(), 36);
-        return jdbc.queryForObject("""
+        long id = jdbc.queryForObject("""
                 INSERT INTO empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro)
                 VALUES (?, ?, ?, true, now()) RETURNING id
                 """, Long.class, document, "Empresa " + suffix, "Empresa " + suffix);
+        int assinaturas = jdbc.update("""
+                INSERT INTO assinaturas_empresas (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status)
+                SELECT ?, id, current_date, current_date + 30, 0, 'ATIVO'
+                  FROM planos_assinatura WHERE nivel = 3 AND ativo ORDER BY id LIMIT 1
+                """, id);
+        assertThat(assinaturas).isEqualTo(1);
+        return id;
     }
 
     private String login(long empresa, String email, String role) throws Exception {

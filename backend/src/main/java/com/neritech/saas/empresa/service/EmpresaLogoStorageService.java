@@ -68,6 +68,20 @@ public class EmpresaLogoStorageService {
         return new FileSystemResource(target);
     }
 
+    /** Apaga somente arquivos regulares armazenados pelo serviço neste diretório. */
+    public void delete(String path) {
+        if (path == null || path.isBlank()) return;
+        try {
+            Path target = Paths.get(path).toAbsolutePath().normalize();
+            if (!target.startsWith(baseDir) || target.equals(baseDir)
+                    || !Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) return;
+            Files.deleteIfExists(target);
+        } catch (IOException | RuntimeException ignorado) {
+            // A remoção lógica do cadastro já foi persistida; falha física não deve
+            // reverter uma alteração válida nem expor detalhes locais ao cliente.
+        }
+    }
+
     public String mediaType(String path) {
         String name = Paths.get(path).getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.endsWith(".png")) return "image/png";

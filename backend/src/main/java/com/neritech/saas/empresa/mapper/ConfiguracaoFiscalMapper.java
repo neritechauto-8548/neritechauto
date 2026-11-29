@@ -22,6 +22,7 @@ public interface ConfiguracaoFiscalMapper {
 
     @Mapping(source = "empresa.id", target = "empresaId")
     @Mapping(source = "empresa.nomeFantasia", target = "empresaNome")
+    @Mapping(source = "versao", target = "versao")
     @Mapping(target = "tokenAcessoProvedorHomologacao", ignore = true)
     @Mapping(target = "tokenAcessoProvedorProducao", ignore = true)
     ConfiguracaoFiscalResponse toResponse(ConfiguracaoFiscal entity);

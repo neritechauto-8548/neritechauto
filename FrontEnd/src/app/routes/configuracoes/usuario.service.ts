@@ -6,7 +6,7 @@ import { UsuarioRequest, UsuarioResponse, Permissao } from './permissoes/usuario
 
 export interface OpcoesCadastroUsuario {
   grupos: { id: number; nome: string }[];
-  funcionarios: { id: number; nomeCompleto: string }[];
+  funcionarios: { id: number; nomeCompleto: string; cargoNome?: string }[];
 }
 
 @Injectable({
@@ -31,9 +31,10 @@ export class UsuarioService {
     return this.http.get<UsuarioResponse[]>(this.API_URL);
   }
 
-  search(query = '', ativo: boolean | null = null, page = 0, size = 20): Observable<{ content: UsuarioResponse[]; totalElements: number }> {
+  search(query = '', ativo: boolean | null = null, page = 0, size = 20, sort?: string): Observable<{ content: UsuarioResponse[]; totalElements: number }> {
     const params: Record<string, string> = { page: String(page), size: String(size), q: query };
     if (ativo !== null) params['ativo'] = String(ativo);
+    if (sort) params['sort'] = sort;
     return this.http.get<{ content: UsuarioResponse[]; totalElements: number }>(`${this.API_URL}/pagina`, { params });
   }
 
@@ -63,9 +64,21 @@ export class UsuarioService {
     return this.http.delete<void>(`${this.API_URL}/${id}`);
   }
 
-  history(id: number): Observable<{ content: Array<{ operacao: string; campos: string; valores: string; autor: number; data: string }> }> {
-    return this.http.get<{ content: Array<{ operacao: string; campos: string; valores: string; autor: number; data: string }> }>(
-      `${this.API_URL}/${id}/historico`, { params: { page: '0', size: '20' } });
+  alterarSituacao(id: number, ativo: boolean): Observable<UsuarioResponse> {
+    return this.http.patch<UsuarioResponse>(`${this.API_URL}/${id}/situacao`, { ativo });
+  }
+
+  enviarLink(id: number, convite: boolean): Observable<void> {
+    return this.http.post<void>(`${this.API_URL}/${id}/${convite ? 'convite' : 'redefinicao-senha'}`, {});
+  }
+
+  revogarSessoes(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.API_URL}/${id}/sessoes`);
+  }
+
+  history(id: number, page = 0): Observable<{ content: Array<{ operacao: string; campos: string; valores: string; autor: number; data: string }>; totalPages: number }> {
+    return this.http.get<{ content: Array<{ operacao: string; campos: string; valores: string; autor: number; data: string }>; totalPages: number }>(
+      `${this.API_URL}/${id}/historico`, { params: { page: String(page), size: '20' } });
   }
 
   listPermissoes(): Observable<Permissao[]> {

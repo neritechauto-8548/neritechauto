@@ -22,6 +22,7 @@ public class UsuarioResponse {
     private boolean bloqueado;
     private LocalDateTime ultimoAcesso;
     private LocalDateTime conviteTokenExpira;
+    private boolean convitePendente;
     private Integer versao;
     
     private Long grupoId;
@@ -41,4 +42,7 @@ public class UsuarioResponse {
     private String stripeUrl;
     private java.util.Map<String, Object> preferencias;
     private Long funcionarioId;
+    private String funcionarioNome;
+    private Long cargoId;
+    private String cargoNome;
 }

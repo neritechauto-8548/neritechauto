@@ -296,7 +296,7 @@
 /* Ritmo lateral aprovado: ícones e rótulos mantêm a hierarquia do menu NERITECH. */
 .matero-sidemenu.level-0{padding:10px 12px 18px}
 .matero-sidemenu .menu-item{margin-bottom:4px}
-.matero-sidemenu .menu-heading{min-height:34px;padding:7px 11px;border-radius:8px;border:1px solid transparent;color:#121212;font-size:12px;font-weight:510;line-height:18px}
+.matero-sidemenu .menu-heading{min-height:34px;padding:7px 11px;border-radius:8px;border:1px solid transparent;color:#121212;font-size:14px;font-weight:500;line-height:20px}
 .matero-sidemenu .menu-icon{width:17px;height:17px;flex-basis:17px;margin-right:12px;stroke-width:1.8;color:#141414}
 .matero-sidemenu .menu-name{color:inherit}
 .matero-sidemenu .menu-item.active > .menu-heading{background:#dce9ff;border-color:transparent;color:#102652;font-weight:650}
@@ -304,7 +304,7 @@
 .matero-sidemenu .menu-item.active > .menu-heading .menu-icon{color:#102652}
 .matero-sidemenu .menu-item:not(.menu-item-heading) > .submenu{border-left:0;margin-left:9px;padding-left:2px}
 .matero-sidemenu .menu-item.expanded > .submenu{padding-top:3px;padding-bottom:4px}
-.matero-sidemenu .submenu .menu-heading{min-height:34px;font-size:12px;padding:7px 9px}
+.matero-sidemenu .submenu .menu-heading{min-height:34px;font-size:14px;padding:7px 9px}
 .matero-sidemenu .menu-item.expanded > .menu-toggle{background:#f1f3f5}
 .matero-sidemenu .menu-heading:hover{background:#f3f5f7;color:#101820}
 .matero-sidenav-collapsed .matero-sidemenu.level-0{padding:10px 9px 18px}
@@ -313,7 +313,7 @@
 .matero-sidemenu .nt-menu-disabled,.matero-sidemenu .nt-menu-disabled:hover{opacity:.48}
 
 .nt-attendance{margin:15px 5px 0;padding:6px 8px;gap:8px}
-.nt-attendance-action{min-height:30px;padding:5px 7px;font-size:12px;line-height:16px}
+.nt-attendance-action{min-height:30px;padding:5px 7px;font-size:var(--neritech-font-sm);line-height:20px}
 .icone-presenca{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nt-attendance-glyph{display:none}
 .nt-sidebar-menu{scrollbar-width:thin;scrollbar-color:#9ca3af transparent}

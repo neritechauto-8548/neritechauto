@@ -10,15 +10,22 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AssinaturaDTO {
+    private Long assinaturaId;
+    private Long planoId;
+    private String codigoPlano;
     private String plano;
     private String status;
     private String precoFormatado;
+    private java.math.BigDecimal valorMensal;
+    private java.math.BigDecimal valorAnual;
+    private String moeda;
+    private String periodicidade;
     private String proximaCobranca;
-    private String stripeCustomerId;
-    private String stripeSubscriptionId;
-    private String stripeProductId;
     private boolean trial;
     private String inicioTrial;
     private String fimTrial;
     private long diasRestantesTrial;
+    private String dataCancelamento;
+    private boolean cancelamentoAgendado;
+    private boolean portalDisponivel;
 }

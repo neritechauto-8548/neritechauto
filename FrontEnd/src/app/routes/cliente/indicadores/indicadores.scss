@@ -1,8 +1,6 @@
 :host{display:block;min-height:100%;font-family:Inter,Arial,system-ui,sans-serif;color:#141a24}
 .nt-ci-page{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 90px);padding:14px 24px 34px;box-sizing:border-box;background:#f7f8fa;font-size:11px}
 .nt-ci-page *{box-sizing:border-box}
-.nt-ci-path{font-size:10px;color:#8395a9;margin-bottom:3px}
-.nt-ci-path span{padding:0 7px;color:#a7b1be}
 .nt-ci-page h1{font-size:19px;font-weight:700;line-height:25px;color:#0a0e16;margin:0}
 .nt-ci-page h1 small{font-size:13px;color:#1b398e;cursor:help}
 .nt-ci-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin-top:1px}
@@ -69,7 +67,6 @@
 @media(max-width:580px){.nt-ci-filters{grid-template-columns:1fr}.nt-ci-summary{grid-template-columns:1fr}.nt-ci-chart>header{flex-direction:column}.nt-ci-legend{gap:7px}.nt-ci-line-svg{height:155px}.nt-ci-age-chart{gap:4px;padding:8px 0 0}.nt-ci-age-chart small{font-size:8px}.nt-ci-pie{height:150px;width:150px}}
 
 .nt-ci-page{gap:16px;min-height:calc(100dvh - 80px);padding:20px 36px 38px;font-size:14px}
-.nt-ci-path{font-size:12px;margin-bottom:4px}
 .nt-ci-page h1{font-size:25px;line-height:32px}
 .nt-ci-page h1 small{font-size:18px}
 .nt-ci-filters{gap:16px;margin-top:2px}

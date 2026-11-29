@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { AuthService } from './auth.service';
+import { NgxPermissionsService } from 'ngx-permissions';
 import { environment } from '@env/environment';
 import { filter, map, take, timeout, catchError, of } from 'rxjs';
 
@@ -11,6 +12,9 @@ import { filter, map, take, timeout, catchError, of } from 'rxjs';
 export const subscriptionGuard = (route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  const permissions = inject(NgxPermissionsService);
+
+  if (permissions.getPermission('ADMIN_PLATAFORMA')) return true;
 
   if (environment.uxPreview) {
     return true;

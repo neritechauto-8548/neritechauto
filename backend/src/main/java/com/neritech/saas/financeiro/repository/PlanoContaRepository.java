@@ -8,10 +8,12 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.List;
 
 @Repository
 public interface PlanoContaRepository extends JpaRepository<PlanoConta, Long>, JpaSpecificationExecutor<PlanoConta> {
     Page<PlanoConta> findByEmpresaId(Long empresaId, Pageable pageable);
+    List<PlanoConta> findByEmpresaIdAndAtivoTrueAndAceitaLancamentoTrueOrderByCodigoAsc(Long empresaId);
 
     Optional<PlanoConta> findById(Long id);
     Optional<PlanoConta> findByIdAndEmpresaId(Long id, Long empresaId);

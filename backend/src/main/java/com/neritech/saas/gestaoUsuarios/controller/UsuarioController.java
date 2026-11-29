@@ -34,9 +34,10 @@ public class UsuarioController {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_visualizar_usuarios')")
     public ResponseEntity<org.springframework.data.domain.Page<UsuarioResponse>> search(
             @RequestParam(required = false) String q, @RequestParam(required = false) Boolean ativo,
+            @RequestParam(required = false) Long grupoId,
             @org.springframework.data.web.PageableDefault(size = 20, sort = "nomeCompleto")
             org.springframework.data.domain.Pageable pageable) {
-        return ResponseEntity.ok(usuarioService.search(q, ativo, pageable));
+        return ResponseEntity.ok(usuarioService.search(q, ativo, grupoId, pageable));
     }
 
     @GetMapping("/{id}")
@@ -77,9 +78,38 @@ public class UsuarioController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_excluir_usuarios')")
-    @Operation(summary = "Inativar usuário", description = "Inativa um usuário (soft delete)")
+    @Operation(summary = "Excluir logicamente o usuário")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         usuarioService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/situacao")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_editar_usuarios')")
+    public UsuarioResponse alterarSituacao(@PathVariable Long id, @Valid @RequestBody SituacaoUsuario situacao) {
+        return usuarioService.alterarSituacao(id, situacao.ativo());
+    }
+
+    public record SituacaoUsuario(@jakarta.validation.constraints.NotNull Boolean ativo) {}
+
+    @PostMapping("/{id}/convite")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_editar_usuarios')")
+    public ResponseEntity<Void> reenviarConvite(@PathVariable Long id) {
+        usuarioService.enviarLinkDeAcesso(id, true);
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/{id}/redefinicao-senha")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_editar_usuarios')")
+    public ResponseEntity<Void> redefinirSenha(@PathVariable Long id) {
+        usuarioService.enviarLinkDeAcesso(id, false);
+        return ResponseEntity.accepted().build();
+    }
+
+    @DeleteMapping("/{id}/sessoes")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_usuario_editar_usuarios')")
+    public ResponseEntity<Void> revogarSessoes(@PathVariable Long id) {
+        usuarioService.revogarSessoes(id);
         return ResponseEntity.noContent().build();
     }
 

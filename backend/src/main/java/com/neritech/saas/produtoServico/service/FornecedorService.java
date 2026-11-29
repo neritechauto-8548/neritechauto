@@ -44,9 +44,7 @@ public class FornecedorService {
         validar(request, tenant, null);
         Fornecedor entity = mapper.toEntity(request);
         entity.setEmpresaId(tenant);
-        if (entity.getNomeFantasia() == null || entity.getNomeFantasia().isBlank()) entity.setNomeFantasia(request.razaoSocial());
-        entity.setCpf(documento(request.cpf()));
-        entity.setCnpj(documento(request.cnpj()));
+        normalizarIdentificacao(entity, request);
         if (entity.getClassificacao() == null) entity.setClassificacao(ClassificacaoFornecedor.OUTROS);
         if (entity.getAtivo() == null) entity.setAtivo(true);
         Fornecedor saved;
@@ -87,7 +85,9 @@ public class FornecedorService {
     public Page<FornecedorResponse> filterDetalhado(Long empresaId, String termo, Boolean ativo,
             String cidade, String documento, String nome, Pageable page) {
         TenantAccess.require(empresaId);
-        return repository.filterDetalhado(empresaId, filtroTexto(termo), ativo, filtroTexto(cidade),
+        String busca = filtroTexto(termo);
+        String buscaDocumento = busca.matches("[A-Za-z0-9./ -]+") ? documento(busca) : "";
+        return repository.filterDetalhado(empresaId, busca, buscaDocumento, ativo, filtroTexto(cidade),
                 documento==null?"":documento.replaceAll("[^A-Za-z0-9]","").toUpperCase(Locale.ROOT),
                 filtroTexto(nome), page).map(mapper::toResponse);
     }
@@ -111,9 +111,7 @@ public class FornecedorService {
         validar(request, tenant, id);
         Map<String, Object> anterior = FornecedorHistoricoService.campos(entity);
         mapper.updateEntityFromRequest(request, entity);
-        if (entity.getNomeFantasia() == null || entity.getNomeFantasia().isBlank()) entity.setNomeFantasia(request.razaoSocial());
-        entity.setCpf(documento(request.cpf()));
-        entity.setCnpj(documento(request.cnpj()));
+        normalizarIdentificacao(entity, request);
         Fornecedor saved;
         try {
             saved = repository.saveAndFlush(entity);
@@ -184,6 +182,13 @@ public class FornecedorService {
         return value != null && !value.isBlank();
     }
 
+    private static void normalizarIdentificacao(Fornecedor entity, FornecedorRequest request) {
+        entity.setRazaoSocial(request.razaoSocial().strip());
+        entity.setNomeFantasia(hasText(request.nomeFantasia()) ? request.nomeFantasia().strip() : entity.getRazaoSocial());
+        entity.setCpf(documento(request.cpf()));
+        entity.setCnpj(documento(request.cnpj()));
+    }
+
     private void validar(FornecedorRequest r, Long tenant, Long editingId) {
         if (r.tipoPessoa() == null) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe o tipo de pessoa");
@@ -197,12 +202,11 @@ public class FornecedorService {
         String cpf = documento(r.cpf());
         String cnpj = documento(r.cnpj());
         if (r.tipoPessoa() == TipoPessoa.FISICA) {
-            if ((cpf != null && !DocumentoValidator.isValidCpf(cpf)) || cnpj != null) {
+            if ((cpf != null && !DocumentoValidator.isValidCpf(r.cpf())) || cnpj != null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "CPF inválido ou CNPJ indevido para pessoa física");
             }
         } else if (r.tipoPessoa() == TipoPessoa.JURIDICA) {
-            if ((cnpj != null && (cnpj.length() != 14 || cnpj.chars().distinct().count() == 1
-                    || !DocumentoValidator.isValidCnpj(cnpj))) || cpf != null) {
+            if ((cnpj != null && !DocumentoValidator.isValidCnpj(r.cnpj())) || cpf != null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "CNPJ inválido ou CPF indevido para pessoa jurídica");
             }
         }

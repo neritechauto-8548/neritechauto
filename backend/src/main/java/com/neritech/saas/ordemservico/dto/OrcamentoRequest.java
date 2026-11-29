@@ -19,7 +19,7 @@ public record OrcamentoRequest(
         BigDecimal valorDesconto,
         BigDecimal valorAcrescimo,
         @NotNull BigDecimal valorTotal,
-        Integer prazoValidadeDias,
+        @Min(1) @Max(365) Integer prazoValidadeDias,
         LocalDate dataVencimento,
         Integer prazoExecucaoDias,
         LocalDate dataPrevistaConclusao,

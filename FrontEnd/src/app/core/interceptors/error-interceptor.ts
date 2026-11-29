@@ -23,10 +23,6 @@ export interface ValidationError {
   message: string;
 }
 
-/**
- * Mostra o erro real retornado pela API (sem substituí-lo por um toast genérico).
- * O backend somente envia classe/causa da exceção no diagnóstico local autorizado.
- */
 function serverErrorDetail(error: HttpErrorResponse): { summary: string; detail: string } | null {
   const body: unknown = error.error;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -39,7 +35,15 @@ function serverErrorDetail(error: HttpErrorResponse): { summary: string; detail:
   const exception = value('exception');
   const type = exception || value('type') || value('code') || error.name;
   const message = value('message') || value('detail') || value('error') || value('title');
-  const detail = message || (typeof body === 'string' ? body : '');
+  let detail = message;
+  if (error.status === STATUS.UNPROCESSABLE_ENTITY && data['errors'] && typeof data['errors'] === 'object') {
+    const campos = data['errors'];
+    const erros: ValidationError[] = Array.isArray(campos)
+      ? campos.filter(item => typeof item?.field === 'string' && typeof item?.message === 'string')
+      : Object.entries(campos).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+        .map(([field, message]) => ({ field, message }));
+    if (erros.length) detail = erros.map(({ field, message }) => `${field}: ${message}`).join(' · ');
+  }
   return detail ? { summary: `HTTP ${error.status} • ${type}`, detail } : null;
 }
 
@@ -122,15 +126,11 @@ export function errorInterceptor(req: HttpRequest<unknown>, next: HttpHandlerFn)
       }
     }
 
-    // O objeto HTTP completo continua disponível para inspeção (status, corpo, campos).
-    // Não registrar headers nem tokens de autenticação.
+    // Identificação diagnóstica sem corpo, parâmetros ou credenciais da requisição.
     if (!isLogin && error.status !== 0 && error.error?.exception) {
       console.error('[NERITECH] Exceção da API', {
         status: error.status,
-        url: error.url,
         exception: error.error.exception,
-        cause: error.error.cause,
-        message: error.error.message,
       });
     }
 

@@ -16,9 +16,13 @@ public interface PlanoAssinaturaMapper {
 
     PlanoAssinaturaResponse toResponse(PlanoAssinatura entity);
 
+    @Mapping(target = "precoAnual", ignore = true)
+    PlanoAssinaturaResponse toOfertaMensal(PlanoAssinatura entity);
+
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "dataCadastro", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "versao", ignore = true)
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromRequest(PlanoAssinaturaRequest request, @MappingTarget PlanoAssinatura entity);
 }

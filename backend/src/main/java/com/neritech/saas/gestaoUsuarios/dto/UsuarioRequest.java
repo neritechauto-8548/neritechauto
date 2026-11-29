@@ -27,6 +27,7 @@ public class UsuarioRequest {
     private String email;
 
     @jakarta.validation.constraints.Size(max = 128)
+    @lombok.ToString.Exclude
     private String senha; // Opcional na atualização e no convite
 
     private boolean ativo;
@@ -43,4 +44,20 @@ public class UsuarioRequest {
     private Integer versao;
 
     private Long funcionarioId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean vinculoInformado;
+
+    public void setFuncionarioId(Long funcionarioId) {
+        this.funcionarioId = funcionarioId;
+        this.vinculoInformado = true;
+    }
+
+    public void setEmail(String email) {
+        this.email = email == null ? null : email.trim();
+    }
+
+    public void setLogin(String login) {
+        this.login = login == null ? null : login.trim();
+    }
 }

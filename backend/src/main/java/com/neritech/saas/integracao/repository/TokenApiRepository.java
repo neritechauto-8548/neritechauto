@@ -9,7 +9,10 @@ import java.util.Optional;
 
 @Repository
 public interface TokenApiRepository extends JpaRepository<TokenApi, Long> {
-    Optional<TokenApi> findByToken(String token);
+    List<TokenApi> findAllByEmpresaId(Long empresaId);
+    Optional<TokenApi> findByIdAndEmpresaId(Long id, Long empresaId);
+
+    boolean existsByEmpresaIdAndToken(Long empresaId, String token);
 
     List<TokenApi> findByIntegracaoId(Long integracaoId);
 

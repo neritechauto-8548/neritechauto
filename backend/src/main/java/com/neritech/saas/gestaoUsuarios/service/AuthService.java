@@ -41,6 +41,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -68,6 +69,9 @@ public class AuthService {
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
     private final GrupoUsuarioService grupoUsuarioService;
+    private final com.neritech.saas.security.CustomUserDetailsService detalhesUsuarios;
+    @Value("${neritech.platform-admin.email:}")
+    private String emailAdministradorPlataforma;
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
@@ -148,7 +152,7 @@ public class AuthService {
                 } else {
                     TenantContext.clear();
                 }
-                logAccess(null, LogAcesso.TipoEvento.LOGIN_FAIL, "Erro no login: " + e.getMessage(), request.getIpAddress(), request.getUserAgent());
+                logAccess(null, LogAcesso.TipoEvento.LOGIN_FAIL, "Erro no login", request.getIpAddress(), request.getUserAgent());
             } finally {
                 TenantContext.clear();
             }
@@ -159,11 +163,16 @@ public class AuthService {
     @Transactional
     public LoginResponse refreshToken(RefreshTokenRequest request) {
         String refreshToken = request.getRefreshToken();
-        String userEmail = jwtService.extractUsername(refreshToken);
+        String userEmail;
+        try {
+            userEmail = jwtService.extractUsername(refreshToken);
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException ex) {
+            throw new BadCredentialsException("Sessão inválida ou expirada");
+        }
         
         if (userEmail != null) {
             Usuario usuario = usuarioRepository.findByEmailIgnoreCase(userEmail)
-                    .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
+                    .orElseThrow(() -> new BadCredentialsException("Sessão inválida ou expirada"));
             TenantContext.setCurrentTenant(usuario.getEmpresaId());
 
             // Validate token matches session
@@ -202,12 +211,12 @@ public class AuthService {
             Set<String> roles = rolesDo(usuario);
             extraClaims.put("roles", roles);
             
-            // Mock UserDetails for generation
-            UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
-                    .username(usuario.getEmail())
-                    .password(usuario.getSenha())
-                    .authorities(roles.toArray(new String[0])) // Simplified
-                    .build();
+            UserDetails userDetails;
+            try {
+                userDetails = detalhesUsuarios.loadUserByUsername(usuario.getEmail());
+            } catch (UsernameNotFoundException ex) {
+                throw new BadCredentialsException("Sessão inválida ou expirada");
+            }
 
             if (jwtService.isTokenValid(refreshToken, userDetails)) {
                 String newAccessToken = jwtService.generateToken(extraClaims, userDetails);
@@ -223,10 +232,12 @@ public class AuthService {
                         .accessToken(newAccessToken)
                         .refreshToken(refreshToken) // Keep same refresh token or rotate? Usually rotate.
                         .usuarioId(usuario.getId())
+                        .expiresIn(jwtService.getExpirationTime())
+                        .expiraEm(LocalDateTime.now().plusSeconds(jwtService.getExpirationTime() / 1000L))
                         .build();
             }
         }
-        throw new RuntimeException("Token inválido");
+        throw new BadCredentialsException("Sessão inválida ou expirada");
     }
 
     private Set<String> rolesDo(Usuario usuario) {
@@ -236,8 +247,13 @@ public class AuthService {
     }
 
     private Set<String> permissoesDo(Usuario usuario) {
-        return usuario.getGrupo() == null ? Set.of()
-                : grupoUsuarioService.permissoesAtivas(usuario.getGrupo().getId(), usuario.getEmpresaId());
+        Set<String> permissoes = usuario.getGrupo() == null ? new java.util.HashSet<>()
+                : new java.util.HashSet<>(grupoUsuarioService.permissoesAtivas(usuario.getGrupo().getId(), usuario.getEmpresaId()));
+        if (emailAdministradorPlataforma != null && !emailAdministradorPlataforma.isBlank()
+                && usuario.getEmail().equalsIgnoreCase(emailAdministradorPlataforma.trim())) {
+            permissoes.add("ADMIN_PLATAFORMA");
+        }
+        return Set.copyOf(permissoes);
     }
 
     @Transactional
@@ -268,11 +284,15 @@ public class AuthService {
             return;
         }
 
-        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(normalizedEmail)
+                .filter(atual -> Boolean.TRUE.equals(atual.getAtivo()) && !Boolean.TRUE.equals(atual.getBloqueado())
+                        && !atual.isConvitePendente() && atual.getDataExclusao() == null)
+                .orElse(null);
         if (usuario == null) {
             return; // indistinguishable response; do not reveal registered accounts
         }
 
+        bloquearIdentidade(usuario.getId());
         TenantContext.setCurrentTenant(usuario.getEmpresaId());
         // Keep the legacy per-user safety gate as additional defense.
         if (tokenRepository.countByUsuarioIdAndDataCriacaoAfter(
@@ -286,14 +306,7 @@ public class AuthService {
             tokenRepository.save(previous);
         }
 
-        byte[] random = new byte[32];
-        SECURE_RANDOM.nextBytes(random);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
-        tokenRepository.saveAndFlush(TokenRecuperacaoSenha.builder()
-                .token(hashToken(token))
-                .usuario(usuario)
-                .dataExpiracao(LocalDateTime.now().plusMinutes(30))
-                .build());
+        String token = emitirTokenDefinicaoSenha(usuario, LocalDateTime.now().plusMinutes(30));
 
         // SMTP send is synchronous so operational failures are observable.
         // A transient address-specific SMTP failure cannot be exposed as HTTP 503
@@ -310,19 +323,17 @@ public class AuthService {
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
         String newPassword = request.getNovaSenha();
-        if (newPassword == null || newPassword.isBlank() ||
-                newPassword.length() < 12 || newPassword.length() > 128 ||
-                isPredictablePassword(newPassword)) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Use uma frase-senha segura de 12 a 128 caracteres.");
-        }
+        validarNovaSenha(newPassword);
         if (request.getToken() == null || request.getToken().isBlank() ||
                 request.getToken().length() > 256) {
             throw new IllegalArgumentException("Link de recuperação inválido");
         }
 
-        // FOR UPDATE serializes concurrent attempts with the same one-time hash.
-        TokenRecuperacaoSenha tokenEntity = tokenRepository.findWithLockByToken(hashToken(request.getToken()))
+        String hash = hashToken(request.getToken());
+        Long usuarioId = tokenRepository.findUsuarioIdByToken(hash)
+                .orElseThrow(() -> new IllegalArgumentException("Link de recuperação inválido"));
+        bloquearIdentidade(usuarioId);
+        TokenRecuperacaoSenha tokenEntity = tokenRepository.findWithLockByToken(hash)
                 .orElseThrow(() -> new IllegalArgumentException("Link de recuperação inválido"));
 
         if (Boolean.TRUE.equals(tokenEntity.getUsado())) {
@@ -333,7 +344,8 @@ public class AuthService {
         }
 
         Usuario usuario = tokenEntity.getUsuario();
-        if (usuario == null || usuario.getEmpresaId() == null) {
+        if (usuario == null || usuario.getEmpresaId() == null || usuario.getDataExclusao() != null
+                || !Boolean.TRUE.equals(usuario.getAtivo()) || Boolean.TRUE.equals(usuario.getBloqueado())) {
             throw new IllegalStateException("Link de recuperação inválido");
         }
         TenantContext.setCurrentTenant(usuario.getEmpresaId());
@@ -344,6 +356,7 @@ public class AuthService {
 
         usuario.setSenha(passwordEncoder.encode(newPassword));
         usuario.setDeveTrocarSenha(false);
+        usuario.setConvitePendente(false);
         usuarioRepository.saveAndFlush(usuario);
 
         // Atomic with password change: consume this token and any outstanding links.
@@ -363,7 +376,15 @@ public class AuthService {
                 "Senha redefinida e sessões anteriores revogadas", null, null);
     }
 
-    private boolean isPredictablePassword(String candidate) {
+    static void validarNovaSenha(String senha) {
+        if (senha == null || senha.isBlank() || senha.length() < 12 || isPredictablePassword(senha)
+                || senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Use uma senha segura com pelo menos 12 caracteres e no máximo 72 bytes.");
+        }
+    }
+
+    private static boolean isPredictablePassword(String candidate) {
         String compact = candidate.toLowerCase(Locale.ROOT).replace(" ", "");
         if (Set.of("123456789012", "1234567890123456", "password1234",
                 "password123456", "qwerty123456", "senha12345678").contains(compact)) {
@@ -381,15 +402,40 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByEmailIgnoreCaseAndEmpresaId(autenticacao.getName(), empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Conta não encontrada na empresa atual"));
         if (!passwordEncoder.matches(senhaAtual, usuario.getSenha()))
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Senha atual incorreta");
-        if (novaSenha == null || novaSenha.length() < 12 || novaSenha.length() > 128 || isPredictablePassword(novaSenha))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Use uma frase-senha segura de 12 a 128 caracteres.");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Senha atual incorreta.");
+        if (novaSenha == null || novaSenha.length() < 12 || novaSenha.isBlank() || isPredictablePassword(novaSenha))
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Use uma senha segura com pelo menos 12 caracteres.");
+        if (novaSenha.getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A nova senha deve ter no máximo 72 bytes.");
         if (passwordEncoder.matches(novaSenha, usuario.getSenha()))
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A nova senha deve ser diferente da senha atual.");
         usuario.setSenha(passwordEncoder.encode(novaSenha));
         usuario.setDeveTrocarSenha(false);
         usuarioRepository.saveAndFlush(usuario);
         logAccess(usuario, LogAcesso.TipoEvento.PASSWORD_RESET_SUCCESS, "Senha alterada pelo titular da conta", null, null);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public String emitirTokenDefinicaoSenha(Usuario usuario, LocalDateTime dataExpiracao) {
+        return emitirTokenDefinicaoSenha(usuario, dataExpiracao, false);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public String emitirTokenDefinicaoSenha(Usuario usuario, LocalDateTime dataExpiracao, boolean convite) {
+        byte[] random = new byte[32];
+        SECURE_RANDOM.nextBytes(random);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        tokenRepository.saveAndFlush(TokenRecuperacaoSenha.builder()
+                .token(hashToken(token))
+                .usuario(usuario)
+                .convite(convite)
+                .dataExpiracao(dataExpiracao)
+                .build());
+        return token;
+    }
+
+    void bloquearIdentidade(Long id) {
+        usuarioRepository.bloquearIdentidade(id);
     }
 
     private String hashToken(String token) {

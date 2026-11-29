@@ -17,6 +17,7 @@ public interface EnderecoEmpresaMapper {
 
     @Mapping(source = "empresa.id", target = "empresaId")
     @Mapping(source = "empresa.nomeFantasia", target = "empresaNome")
+    @Mapping(source = "versao", target = "versao")
     EnderecoEmpresaResponse toResponse(EnderecoEmpresa entity);
 
     @Mapping(target = "id", ignore = true)

@@ -1,29 +1,28 @@
-<div class="flex h-full min-h-0 flex-col bg-[#f7f8fa]" [class.min-h-screen]="!drawerMode">
-  <header *ngIf="drawerMode" class="flex shrink-0 items-center justify-between border-b border-[#e3e7ed] bg-white px-5 py-4">
+<div class="nt-funcionario-ficha flex h-full min-h-0 flex-col bg-[#f7f8fa]" [class.min-h-screen]="!drawerMode">
+  <header *ngIf="drawerMode" class="flex shrink-0 items-center justify-between border-b border-[#e3e7ed] nt-funcionarios-superficie px-5 py-4">
     <div><h1 id="cadastro-funcionario-titulo" class="text-[17px] font-semibold text-[#101828]">{{ edicao ? 'Editar funcionário' : 'Cadastro de funcionário' }}</h1>
       <p class="text-[13px] text-[#8996a6]">Preencha as informações para {{ edicao ? 'atualizar' : 'registrar' }} um funcionário</p></div>
-    <button type="button" aria-label="Fechar cadastro" (click)="encerrar(false)" class="rounded-md p-2 text-slate-600 hover:bg-slate-100">✕</button>
+    <button type="button" aria-label="Fechar cadastro" [disabled]="ocupado" (click)="encerrar(false)" class="rounded-md p-2 text-slate-600 hover:bg-slate-100">✕</button>
   </header>
 
   <div class="min-h-0 flex-1 overflow-y-auto" [class.p-5]="drawerMode" [class.px-4]="!drawerMode" [class.py-5]="!drawerMode" [class.sm:px-7]="!drawerMode">
-    <div class="mx-auto w-full" [class.max-w-[1560px]]="!drawerMode">
+    <div class="mx-auto w-full" [class.max-w-[1560px]]="!drawerMode" [class.nt-funcionario-conteudo]="!drawerMode">
       <ng-container *ngIf="!drawerMode">
-        <nav class="mb-5 text-[11px] text-slate-500" aria-label="Navegação">Sistema Ultracar <span class="mx-2 text-slate-400">›</span> <a routerLink="/configuracoes/colaboradores" class="hover:underline">Funcionários</a> <span class="mx-2 text-slate-400">›</span> <span class="text-slate-400">{{ edicao ? (aba === 'profissional' ? 'Dados Profissionais' : aba === 'epis' ? 'EPI’s' : aba === 'contatos' ? 'Contatos' : 'Geral') : 'Cadastro' }}</span></nav>
         <header class="mb-4 flex flex-wrap items-center justify-between gap-4">
           <div class="flex min-w-0 items-center gap-3">
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#8c3ff3] text-[12px] font-semibold text-white">{{ formulario.nomeCompleto ? formulario.nomeCompleto.slice(0,2).toUpperCase() : 'FU' }}</span>
             <div class="min-w-0"><h1 class="max-w-[320px] truncate text-[16px] font-semibold text-[#111827]">{{ formulario.nomeCompleto || 'Novo funcionário' }}</h1>
               <p class="text-[12px] text-[#8a96a6]">{{ formulario.cpf || 'Identificação do funcionário' }}</p></div>
           </div>
-          <div *ngIf="edicao" class="flex flex-wrap items-center gap-2">
-            <div class="inline-flex overflow-hidden rounded-md border border-slate-200 bg-[#f3f4f6] text-[12px]"><span class="bg-white px-3 py-2 shadow-sm" [class.text-green-600]="formulario.status === 'ATIVO'">{{ formulario.status === 'ATIVO' ? 'Ativado' : 'Inativo' }}</span>
-              <button type="button" (click)="alternarSituacao()" class="px-3 py-2 text-slate-700">{{ formulario.status === 'ATIVO' ? 'Desativar' : 'Ativar' }}</button></div>
-            <button type="button" *ngIf="!usuarioId" (click)="criarUsuario()" class="inline-flex items-center gap-2 rounded-md bg-[#d9e7ff] px-4 py-2 text-[12px] font-semibold text-[#18328A]"><mat-icon class="!h-4 !w-4 !text-[16px]">person_add</mat-icon> Criar usuário</button>
+          <div *ngIf="edicao && !carregando && !erroCadastro" class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex overflow-hidden rounded-md border border-slate-200 bg-[#f3f4f6] text-[12px]"><span class="bg-white px-3 py-2 shadow-sm" [class.text-green-600]="formulario.status === 'ATIVO'">{{ situacaoFuncionario }}</span>
+              <button type="button" *ngIf="!situacaoEncerrada" [disabled]="ocupado" (click)="alternarSituacao()" class="px-3 py-2 text-slate-700">{{ formulario.status === 'ATIVO' ? 'Desativar' : 'Ativar' }}</button></div>
+            <button type="button" *ngIf="podeCriarUsuario" (click)="criarUsuario()" class="inline-flex items-center gap-2 rounded-md bg-[#d9e7ff] px-4 py-2 text-[12px] font-semibold text-[#18328A]"><mat-icon class="!h-4 !w-4 !text-[16px]">person_add</mat-icon> Criar usuário</button>
             <span *ngIf="usuarioId" class="inline-flex items-center gap-1.5 rounded-md border border-[#b8c9f8] bg-[#e8efff] px-3 py-2 text-[12px] font-semibold text-[#173b8f] shadow-sm"><mat-icon class="!h-4 !w-4 !text-[16px]">link</mat-icon>Usuário vinculado</span>
-            <button type="button" (click)="excluirFuncionario()" class="inline-flex items-center gap-2 rounded-md bg-[#ffe2e4] px-4 py-2 text-[12px] text-[#e1283b]"><mat-icon class="!h-4 !w-4 !text-[16px]">delete_outline</mat-icon> Remover</button>
+            <button type="button" [disabled]="ocupado" (click)="excluirFuncionario()" class="inline-flex items-center gap-2 rounded-md nt-funcionarios-remover px-4 py-2 text-[12px]"><mat-icon class="!h-4 !w-4 !text-[16px]">delete_outline</mat-icon> Remover</button>
           </div>
         </header>
-        <nav class="mb-4 flex flex-wrap gap-1 rounded-lg border border-[#e1e5eb] bg-white p-1" aria-label="Abas do funcionário">
+        <nav *ngIf="!carregando && !erroCadastro" class="mb-4 flex flex-wrap gap-1 rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie p-1" aria-label="Abas do funcionário">
           <button type="button" (click)="abaSelecionada('geral')" [attr.aria-current]="aba==='geral' ? 'page' : null"
             class="inline-flex items-center gap-2 rounded-md px-4 py-2 text-[13px]" [class.bg-[#d7e7ff]]="aba==='geral'" [class.text-[#18328A]]="aba==='geral'"><mat-icon class="!h-4 !w-4 !text-[16px]">description</mat-icon> Geral</button>
           <button type="button" (click)="abaSelecionada('profissional')" [disabled]="!edicao" [attr.aria-current]="aba==='profissional' ? 'page' : null"
@@ -35,50 +34,62 @@
         </nav>
       </ng-container>
 
-      <div *ngIf="carregando" role="status" class="rounded-lg bg-white p-10 text-center text-sm text-slate-500">Carregando funcionário...</div>
-      <form *ngIf="!carregando && (aba === 'geral' || drawerMode)" id="form-funcionario" (ngSubmit)="salvar()" class="space-y-4">
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white" aria-labelledby="dados-gerais">
+      <div *ngIf="carregando" role="status" class="rounded-lg nt-funcionarios-superficie p-10 text-center text-sm text-slate-500">Carregando funcionário...</div>
+      <div *ngIf="erroCadastro" role="alert" class="rounded-lg nt-funcionarios-superficie p-5 text-sm text-slate-700">
+        {{ erroCadastro }} <button type="button" class="ml-2 underline" (click)="carregar()">Tentar novamente</button>
+      </div>
+      <form *ngIf="!carregando && !erroCadastro && (aba === 'geral' || drawerMode)" id="form-funcionario" [attr.aria-busy]="ocupado" [formGroup]="campos" (ngSubmit)="salvar()" class="space-y-4">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie" aria-labelledby="dados-gerais">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-4 py-3">
             <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">tune</mat-icon></span>
             <div><h2 id="dados-gerais" class="text-[14px] font-semibold text-slate-950">Dados gerais</h2>
               <p class="text-[12px] text-[#8a96a6]">Informações básicas do colaborador, como identificação e dados pessoais.</p></div>
           </header>
           <div class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-[135px_minmax(0,1fr)]">
-            <label class="relative mx-auto flex h-[135px] w-[135px] cursor-pointer flex-col items-center justify-center self-start overflow-hidden rounded-lg border border-[#d8dee8] bg-[#f1f3f5] text-center text-[#8b98a7] hover:bg-[#e8ecf2] sm:mx-0">
-              <img *ngIf="urlFoto" (click)="$event.preventDefault(); abrirFotoTelaCheia()" [src]="urlFoto" alt="Foto do funcionário — clique para ampliar" class="absolute inset-0 h-full w-full cursor-zoom-in rounded-lg object-cover" />
-              <mat-icon *ngIf="!urlFoto" class="!h-7 !w-7 !text-[28px]">image</mat-icon>
-              <span *ngIf="!urlFoto" class="mt-2 text-[12px]">Foto de perfil</span>
-              <span *ngIf="!urlFoto" class="mt-1 text-[10px]">PNG, JPG</span>
-              <input type="file" accept="image/png,image/jpeg" (change)="selecionarFoto($event)" class="sr-only" aria-label="Escolher foto de perfil" />
-            </label>
+            <div class="relative mx-auto flex h-[135px] w-[135px] flex-col self-start overflow-hidden rounded-lg border border-[#d8dee8] bg-[#f1f3f5] text-center text-[#8b98a7] sm:mx-0">
+              <label class="flex h-full cursor-pointer flex-col items-center justify-center hover:bg-[#e8ecf2]">
+                <mat-icon *ngIf="!urlFoto" class="!h-7 !w-7 !text-[28px]">image</mat-icon>
+                <span *ngIf="!urlFoto" class="mt-2 text-[12px]">Foto de perfil</span>
+                <span *ngIf="!urlFoto" class="mt-1 text-[10px]">PNG, JPG</span>
+                <input type="file" accept="image/png,image/jpeg" (change)="selecionarFoto($event)" class="sr-only" aria-label="Escolher foto de perfil" />
+              </label>
+              <button *ngIf="urlFoto" type="button" (click)="abrirFotoTelaCheia()" aria-label="Ampliar foto do funcionário"
+                class="absolute inset-0 cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500">
+                <img [src]="urlFoto" alt="Foto do funcionário" class="h-full w-full object-cover" />
+              </button>
+            </div>
             <div class="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
               <label class="flex min-w-0 flex-col gap-1.5 text-[13px] font-medium"><span>CPF <span class="text-red-500">*</span></span>
-                <input name="cpf" [ngModel]="formulario.cpf" (ngModelChange)="formulario.cpf=$event; formatarCpf()" required maxlength="14" inputmode="numeric"
+                <input name="cpf" formControlName="cpf" [attr.aria-invalid]="!!mensagemCampo('cpf')" [attr.aria-describedby]="mensagemCampo('cpf') ? 'erro-cpf' : null" (input)="formatarCampo($event, 'cpf')" required maxlength="14" inputmode="numeric"
                   placeholder="000.000.000-00" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal outline-none focus:border-[#18328A] sm:col-span-1" />
+              <span *ngIf="mensagemCampo('cpf')" id="erro-cpf" class="text-xs font-normal text-red-700">{{ mensagemCampo('cpf') }}</span>
               </label>
               <label class="flex min-w-0 flex-col gap-1.5 text-[13px] font-medium sm:col-span-2"><span>Nome completo <span class="text-red-500">*</span></span>
-                <input name="nomeCompleto" [(ngModel)]="formulario.nomeCompleto" required maxlength="255" placeholder="Nome e sobrenome"
+                <input name="nomeCompleto" formControlName="nomeCompleto" [attr.aria-invalid]="!!mensagemCampo('nomeCompleto')" [attr.aria-describedby]="mensagemCampo('nomeCompleto') ? 'erro-nomeCompleto' : null" required maxlength="255" placeholder="Nome e sobrenome"
                   class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal outline-none focus:border-[#18328A]" />
+              <span *ngIf="mensagemCampo('nomeCompleto')" id="erro-nomeCompleto" class="text-xs font-normal text-red-700">{{ mensagemCampo('nomeCompleto') }}</span>
               </label>
               <label class="flex min-w-0 flex-col gap-1.5 text-[13px] font-medium">RG
-                <input name="rg" [(ngModel)]="formulario.rg" maxlength="20" placeholder="Somente números" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+                <input name="rg" formControlName="rg" maxlength="20" placeholder="Somente números" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
               </label>
               <label class="flex min-w-0 flex-col gap-1.5 text-[13px] font-medium">Data de nascimento
-                <input name="dataNascimento" [(ngModel)]="formulario.dataNascimento" type="date" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+                <input name="dataNascimento" formControlName="dataNascimento" [attr.aria-invalid]="!!mensagemCampo('dataNascimento')" [attr.aria-describedby]="mensagemCampo('dataNascimento') ? 'erro-dataNascimento' : null" type="date" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <span *ngIf="mensagemCampo('dataNascimento')" id="erro-dataNascimento" class="text-xs font-normal text-red-700">{{ mensagemCampo('dataNascimento') }}</span>
               </label>
               <label class="flex min-w-0 flex-col gap-1.5 text-[13px] font-medium">Gênero
-                <select name="sexo" [(ngModel)]="formulario.sexo" class="h-[38px] rounded-lg border border-[#cbd3df] bg-white px-3 text-[13px] font-normal">
-                  <option [ngValue]="undefined">Selecione</option><option value="F">Feminino</option><option value="M">Masculino</option><option value="O">Outro</option>
+                <select name="sexo" formControlName="sexo" class="h-[38px] rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 text-[13px] font-normal">
+                  <option [ngValue]="null">Selecione</option><option value="F">Feminino</option><option value="M">Masculino</option><option value="O">Outro</option>
                 </select>
               </label>
             </div>
             <label class="flex min-w-0 flex-col gap-1.5 text-[13px] font-medium sm:col-span-2">Observações
-                <textarea name="observacoes" [(ngModel)]="formulario.observacoes" rows="3" placeholder="Informações adicionais relevantes..."
+                <textarea name="observacoes" formControlName="observacoes" [attr.aria-invalid]="!!mensagemCampo('observacoes')" [attr.aria-describedby]="mensagemCampo('observacoes') ? 'erro-observacoes' : null" rows="3" placeholder="Informações adicionais relevantes..."
                   class="min-h-[80px] rounded-lg border border-[#cbd3df] p-3 text-[13px] font-normal"></textarea>
+              <span *ngIf="mensagemCampo('observacoes')" id="erro-observacoes" class="text-xs font-normal text-red-700">{{ mensagemCampo('observacoes') }}</span>
             </label>
           </div>
         </section>
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white" aria-labelledby="endereco-titulo">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie" aria-labelledby="endereco-titulo">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-4 py-3">
             <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">location_on</mat-icon></span>
             <div><h2 id="endereco-titulo" class="text-[14px] font-semibold">Endereço</h2>
@@ -86,104 +97,90 @@
           </header>
           <div class="grid grid-cols-1 gap-x-4 gap-y-3 p-3 sm:grid-cols-3">
             <label class="flex flex-col gap-1.5 text-[13px] font-medium">CEP
-              <input name="cep" [ngModel]="formulario.cep" (ngModelChange)="formulario.cep=$event;formatarCep()" placeholder="Informe o CEP" maxlength="9" inputmode="numeric"
+              <input name="cep" formControlName="cep" [attr.aria-invalid]="!!mensagemCampo('cep')" [attr.aria-describedby]="buscandoCep ? 'consulta-cep' : mensagemCampo('cep') ? 'erro-cep' : null" (input)="formatarCampo($event, 'cep')" placeholder="Informe o CEP" maxlength="9" inputmode="numeric" autocomplete="postal-code"
                 class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <span *ngIf="buscandoCep" id="consulta-cep" role="status" class="text-xs font-normal text-slate-500">Buscando endereço…</span>
+              <span *ngIf="mensagemCampo('cep')" id="erro-cep" class="text-xs font-normal text-red-700">{{ mensagemCampo('cep') }}</span>
             </label>
             <label class="flex flex-col gap-1.5 text-[13px] font-medium sm:col-span-2">Logradouro
-              <input name="logradouro" [(ngModel)]="formulario.logradouro" placeholder="Nome da rua, avenida ou estrada" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <input name="logradouro" formControlName="logradouro" [attr.aria-invalid]="!!mensagemCampo('logradouro')" [attr.aria-describedby]="mensagemCampo('logradouro') ? 'erro-logradouro' : null" placeholder="Nome da rua, avenida ou estrada" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <span *ngIf="mensagemCampo('logradouro')" id="erro-logradouro" class="text-xs font-normal text-red-700">{{ mensagemCampo('logradouro') }}</span>
             </label>
             <label class="flex flex-col gap-1.5 text-[13px] font-medium">Número
-              <input name="numero" [(ngModel)]="formulario.numero" placeholder="Número do imóvel" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <input name="numero" formControlName="numero" [attr.aria-invalid]="!!mensagemCampo('numero')" [attr.aria-describedby]="mensagemCampo('numero') ? 'erro-numero' : null" placeholder="Número do imóvel" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <span *ngIf="mensagemCampo('numero')" id="erro-numero" class="text-xs font-normal text-red-700">{{ mensagemCampo('numero') }}</span>
             </label>
             <label class="flex flex-col gap-1.5 text-[13px] font-medium sm:col-span-2">Bairro
-              <input name="bairro" [(ngModel)]="formulario.bairro" placeholder="Nome do bairro" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <input name="bairro" formControlName="bairro" [attr.aria-invalid]="!!mensagemCampo('bairro')" [attr.aria-describedby]="mensagemCampo('bairro') ? 'erro-bairro' : null" placeholder="Nome do bairro" class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <span *ngIf="mensagemCampo('bairro')" id="erro-bairro" class="text-xs font-normal text-red-700">{{ mensagemCampo('bairro') }}</span>
             </label>
             <label class="flex flex-col gap-1.5 text-[13px] font-medium">Estado
-              <select name="estado" [(ngModel)]="formulario.estado" class="h-[38px] rounded-lg border border-[#cbd3df] bg-white px-3 text-[13px] font-normal">
-                <option [ngValue]="undefined">Selecione o estado</option>
+              <select name="estado" formControlName="estado" class="h-[38px] rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 text-[13px] font-normal">
+                <option [ngValue]="null">Selecione o estado</option>
                 <option *ngFor="let uf of ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']" [value]="uf">{{ uf }}</option>
               </select>
             </label>
             <label class="flex flex-col gap-1.5 text-[13px] font-medium">Cidade
-              <input name="cidade" [(ngModel)]="formulario.cidade" placeholder="Selecione a cidade" class="h-[38px] rounded-lg border border-[#cbd3df] bg-[#f1f3f5] px-3 text-[13px] font-normal" />
+              <input name="cidade" formControlName="cidade" [attr.aria-invalid]="!!mensagemCampo('cidade')" [attr.aria-describedby]="mensagemCampo('cidade') ? 'erro-cidade' : null" placeholder="Selecione a cidade" class="h-[38px] rounded-lg border border-[#cbd3df] bg-[#f1f3f5] px-3 text-[13px] font-normal" />
+              <span *ngIf="mensagemCampo('cidade')" id="erro-cidade" class="text-xs font-normal text-red-700">{{ mensagemCampo('cidade') }}</span>
             </label>
             <label class="flex flex-col gap-1.5 text-[13px] font-medium">Complemento
-              <input name="complemento" [(ngModel)]="formulario.complemento" placeholder="Apartamento, bloco, sala, etc." class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <input name="complemento" formControlName="complemento" [attr.aria-invalid]="!!mensagemCampo('complemento')" [attr.aria-describedby]="mensagemCampo('complemento') ? 'erro-complemento' : null" placeholder="Apartamento, bloco, sala, etc." class="h-[38px] rounded-lg border border-[#cbd3df] px-3 text-[13px] font-normal" />
+              <span *ngIf="mensagemCampo('complemento')" id="erro-complemento" class="text-xs font-normal text-red-700">{{ mensagemCampo('complemento') }}</span>
             </label>
           </div>
         </section>
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white" aria-labelledby="empresas-titulo">
-          <header class="flex items-center justify-between border-b border-[#e1e5eb] px-4 py-3">
-            <div class="flex items-center gap-3"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">business</mat-icon></span>
-              <div><h2 id="empresas-titulo" class="text-[14px] font-semibold">Empresas vinculadas</h2>
-                <p class="text-[12px] text-[#8a96a6]">Empresas às quais este colaborador pertence</p></div></div>
-            <span class="rounded bg-cyan-100 px-2 py-1 text-[11px] text-cyan-700">1 selecionada</span>
-          </header>
-          <div class="min-h-[300px] space-y-4 p-3">
-            <label class="relative block"><mat-icon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 !h-5 !w-5 !text-[18px] text-slate-400">search</mat-icon>
-              <span class="sr-only">Buscar empresa pelo nome ou CNPJ</span>
-              <input name="buscaEmpresa" [(ngModel)]="buscaEmpresa" placeholder="Buscar por nome ou CNPJ..." class="h-[38px] w-full rounded-lg border border-[#cbd3df] pl-10 pr-3 text-[13px] font-normal outline-none focus:border-[#18328A]" />
-            </label>
-            <div *ngIf="empresaAtualCorrespondente" class="w-full max-w-[380px] rounded-lg border border-[#18328A] bg-[#d8e7ff] px-4 py-3 text-[13px] sm:min-h-[68px]">
-              <label class="flex cursor-default items-start gap-3">
-                <input type="checkbox" checked disabled aria-label="Empresa da sessão vinculada" class="mt-0.5 accent-[#18328A] disabled:opacity-100" />
-                <span><span class="inline-flex items-center gap-2 font-semibold text-[#18328A]"><span class="rounded bg-white/70 px-1.5 py-0.5 text-[10px]">{{ (empresaNome || 'E').slice(0,2) }}</span>{{ empresaNome || 'Empresa da sessão' }}</span><span class="mt-1 block text-[11px] text-slate-500">{{ empresaCnpj || 'Empresa autenticada' }}</span></span>
-              </label>
-            </div>
-            <p *ngIf="!empresaAtualCorrespondente" class="py-3 text-[12px] text-slate-500">Nenhuma empresa encontrada.</p>
-          </div>
-        </section>
-        <footer *ngIf="!drawerMode" class="flex justify-end gap-3 bg-transparent pb-4 pt-3">
-          <button type="button" (click)="encerrar(false)" class="rounded-lg border border-[#cbd3df] bg-white px-5 py-2.5 text-[13px]">Cancelar</button>
-          <button type="submit" [disabled]="salvando || !formularioValido" class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-semibold text-[#102000] disabled:opacity-40">
-            {{ salvando ? 'Salvando...' : (edicao ? 'Salvar alterações' : 'Cadastrar funcionário') }}
-          </button>
-        </footer>
       </form>
-      <div *ngIf="fotoTelaCheia && urlFoto" class="fixed inset-0 z-[100] grid place-items-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Foto do funcionário em tela cheia" (click)="fecharFotoTelaCheia()" (keydown.escape)="fecharFotoTelaCheia()" tabindex="0">
-        <button type="button" class="absolute right-5 top-5 rounded-full bg-white/15 px-4 py-2 text-sm text-white hover:bg-white/25" (click)="fecharFotoTelaCheia()">Fechar</button>
-        <img [src]="urlFoto" alt="Foto do funcionário" class="max-h-[90vh] max-w-[94vw] object-contain" (click)="$event.stopPropagation()" />
-      </div>
+      <ng-template #fotoPortal>
+        <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true"
+          aria-label="Foto do funcionário em tela cheia" (click)="fecharFotoTelaCheia()" (keydown.escape)="fecharFotoTelaCheia()"
+          class="relative grid h-full w-full place-items-center bg-black/90 p-4">
+          <button type="button" class="absolute right-5 top-5 rounded-full bg-white/15 px-4 py-2 text-sm text-white hover:bg-white/25"
+            (click)="$event.stopPropagation(); fecharFotoTelaCheia()">Fechar</button>
+          <img [src]="urlFoto" alt="Foto do funcionário" class="max-h-[90vh] max-w-[94vw] object-contain" (click)="$event.stopPropagation()" />
+        </section>
+      </ng-template>
 
-      <form *ngIf="!drawerMode && aba === 'profissional' && edicao" (ngSubmit)="salvar()" class="space-y-3 pb-4">
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+      <form *ngIf="!drawerMode && aba === 'profissional' && edicao && !carregando && !erroCadastro" id="form-funcionario" [attr.aria-busy]="ocupado" [formGroup]="campos" (ngSubmit)="salvar()" class="space-y-3 pb-4">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-3 py-2.5 text-[14px] font-semibold"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">person</mat-icon></span>Perfil do colaborador</header>
           <div class="grid gap-2 p-3 sm:grid-cols-2">
-            <label class="flex cursor-pointer items-center justify-center rounded-md bg-[#eef0f3] px-3 py-2 text-[12px]" [class.bg-[#18328A]]="formulario.perfilProfissional === 'ORCAMENTISTA_VENDEDOR'" [class.text-white]="formulario.perfilProfissional === 'ORCAMENTISTA_VENDEDOR'">
-              <input type="radio" name="perfilProfissional" value="ORCAMENTISTA_VENDEDOR" [(ngModel)]="formulario.perfilProfissional" class="sr-only" /> Orçamentista / Vendedor
+            <label class="nt-funcionario-perfil-opcao flex cursor-pointer items-center justify-center rounded-md bg-[#eef0f3] px-3 py-2 text-[12px]" [class.bg-[#18328A]]="campos.controls.perfilProfissional.value === 'ORCAMENTISTA_VENDEDOR'" [class.text-white]="campos.controls.perfilProfissional.value === 'ORCAMENTISTA_VENDEDOR'">
+              <input type="radio" name="perfilProfissional" value="ORCAMENTISTA_VENDEDOR" formControlName="perfilProfissional" class="sr-only" /> Orçamentista / Vendedor
             </label>
-            <label class="flex cursor-pointer items-center justify-center rounded-md bg-[#eef0f3] px-3 py-2 text-[12px]" [class.bg-[#18328A]]="formulario.perfilProfissional === 'OUTRAS_FUNCOES'" [class.text-white]="formulario.perfilProfissional === 'OUTRAS_FUNCOES'">
-              <input type="radio" name="perfilProfissional" value="OUTRAS_FUNCOES" [(ngModel)]="formulario.perfilProfissional" class="sr-only" /> Outras funções
+            <label class="nt-funcionario-perfil-opcao flex cursor-pointer items-center justify-center rounded-md bg-[#eef0f3] px-3 py-2 text-[12px]" [class.bg-[#18328A]]="campos.controls.perfilProfissional.value === 'OUTRAS_FUNCOES'" [class.text-white]="campos.controls.perfilProfissional.value === 'OUTRAS_FUNCOES'">
+              <input type="radio" name="perfilProfissional" value="OUTRAS_FUNCOES" formControlName="perfilProfissional" class="sr-only" /> Outras funções
             </label>
           </div>
         </section>
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-3 py-2.5 text-[14px] font-semibold"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">badge</mat-icon></span>Identificação profissional</header>
           <div class="grid grid-cols-1 gap-3 p-4 md:grid-cols-3">
             <label class="flex flex-col gap-2 text-[13px] font-medium">Registro profissional
-              <input name="registroProfissional" [(ngModel)]="formulario.registroProfissional" placeholder="Informe o número do registro" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+              <input name="registroProfissional" formControlName="registroProfissional" [attr.aria-invalid]="!!mensagemCampo('registroProfissional')" [attr.aria-describedby]="mensagemCampo('registroProfissional') ? 'erro-registroProfissional' : null" placeholder="Informe o número do registro" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+              <span *ngIf="mensagemCampo('registroProfissional')" id="erro-registroProfissional" class="text-xs font-normal text-red-700">{{ mensagemCampo('registroProfissional') }}</span></label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Tipo de profissional
-              <select name="tipoProfissional" [(ngModel)]="formulario.tipoProfissional" class="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
-                <option [ngValue]="undefined">{{ carregandoCargos ? 'Carregando tipos…' : 'Selecione o tipo' }}</option>
+              <select name="tipoProfissional" formControlName="tipoProfissional" class="h-10 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal">
+                <option [ngValue]="null">{{ carregandoCargos ? 'Carregando tipos…' : 'Selecione o tipo' }}</option>
                 <option *ngFor="let tipo of tiposProfissionais" [ngValue]="tipo">{{ tipo }}</option>
               </select>
               <span *ngIf="erroCargos" class="text-[11px] font-normal text-red-600">{{ erroCargos }}</span>
               <span *ngIf="!carregandoCargos && !erroCargos && !tiposProfissionais.length" class="text-[11px] font-normal text-slate-500">Nenhum tipo informado nos cargos cadastrados.</span>
             </label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Área de atuação
-              <select name="areaAtuacao" [(ngModel)]="formulario.areaAtuacao" class="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
-                <option [ngValue]="undefined">{{ carregandoAreasAtuacao ? 'Carregando áreas…' : 'Selecione a área' }}</option>
+              <select name="areaAtuacao" formControlName="areaAtuacao" class="h-10 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal">
+                <option [ngValue]="null">{{ carregandoAreasAtuacao ? 'Carregando áreas…' : 'Selecione a área' }}</option>
                 <option *ngFor="let area of areasAtuacaoDisponiveis" [ngValue]="area.descricao">{{ area.descricao }}</option>
               </select>
               <span *ngIf="erroAreasAtuacao" role="alert" class="text-[11px] font-normal text-red-600">{{ erroAreasAtuacao }} <button type="button" (click)="carregarAreasAtuacao()" class="underline">Tentar novamente</button></span>
             </label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Função / cargo
               <div class="relative">
-                <button type="button" name="cargoId" [attr.aria-expanded]="listaCargosAberta" (click)="alternarListaCargos()" class="flex h-10 w-full items-center justify-between rounded-lg border border-[#cbd3df] bg-white px-3 text-left font-normal">
-                  <span [class.text-slate-400]="!formulario.cargoId">{{ nomeCargoSelecionado || 'Selecione a função' }}</span><span aria-hidden="true">⌄</span>
+                <button type="button" name="cargoId" [attr.aria-expanded]="listaCargosAberta" (click)="alternarListaCargos()" class="flex h-10 w-full items-center justify-between rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 text-left font-normal">
+                  <span [class.text-slate-400]="!campos.controls.cargoId.value">{{ nomeCargoSelecionado || 'Selecione a função' }}</span><span aria-hidden="true">⌄</span>
                 </button>
-                <div *ngIf="listaCargosAberta" class="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-[#cbd3df] bg-white shadow-lg">
-                  <label class="block border-b border-[#e1e5eb] p-2"><span class="sr-only">Pesquisar cargos</span><input name="buscaCargo" [(ngModel)]="buscaCargo" placeholder="Pesquisar" class="h-8 w-full rounded px-2 text-[13px] font-normal outline-none" /></label>
+                <div *ngIf="listaCargosAberta" class="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-[#cbd3df] nt-funcionarios-superficie shadow-lg">
+                  <label class="block border-b border-[#e1e5eb] p-2"><span class="sr-only">Pesquisar cargos</span><input name="buscaCargo" [(ngModel)]="buscaCargo" [ngModelOptions]="{standalone: true}" placeholder="Pesquisar" class="h-8 w-full rounded px-2 text-[13px] font-normal outline-none" /></label>
                   <button type="button" (click)="abrirCadastroCargo()" class="w-full border-b border-[#e1e5eb] px-3 py-2.5 text-center text-[13px] text-[#18328A] hover:bg-slate-50">＋ Novo cargo</button>
                   <div class="max-h-56 overflow-y-auto py-1">
                     <button *ngFor="let cargo of cargosFiltrados" type="button" (click)="selecionarCargo(cargo)" class="block w-full px-3 py-2 text-left text-[13px] hover:bg-slate-100">{{ cargo.nome }}</button>
@@ -195,81 +192,90 @@
               </div>
             </label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Nível acadêmico
-              <select name="escolaridade" [(ngModel)]="formulario.escolaridade" class="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
-                <option [ngValue]="undefined">Selecione o nível</option>
+              <select name="escolaridade" formControlName="escolaridade" class="h-10 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal">
+                <option [ngValue]="null">Selecione o nível</option>
                 <option value="FUNDAMENTAL_INCOMPLETO">Fundamental incompleto</option><option value="FUNDAMENTAL_COMPLETO">Fundamental completo</option><option value="MEDIO_INCOMPLETO">Médio incompleto</option><option value="MEDIO_COMPLETO">Médio completo</option><option value="SUPERIOR_INCOMPLETO">Superior incompleto</option><option value="SUPERIOR_COMPLETO">Superior completo</option><option value="POS_GRADUACAO">Pós-graduação</option><option value="MESTRADO">Mestrado</option><option value="DOUTORADO">Doutorado</option>
               </select></label>
           </div>
         </section>
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-3 py-2.5"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">work</mat-icon></span><div class="text-[14px] font-semibold">Vínculo empregatício<p class="text-[11px] font-normal text-slate-500">Dados do contrato de trabalho</p></div></header>
           <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
             <label class="flex flex-col gap-2 text-[13px] font-medium">Data de admissão
-              <input name="admissao" type="date" [(ngModel)]="formulario.dataAdmissao" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+              <input name="admissao" type="date" formControlName="dataAdmissao" [attr.aria-invalid]="!!mensagemCampo('dataAdmissao')" [attr.aria-describedby]="mensagemCampo('dataAdmissao') ? 'erro-dataAdmissao' : null" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+              <span *ngIf="mensagemCampo('dataAdmissao')" id="erro-dataAdmissao" class="text-xs font-normal text-red-700">{{ mensagemCampo('dataAdmissao') }}</span></label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Carteira de trabalho
-              <input name="carteiraTrabalho" [(ngModel)]="formulario.carteiraTrabalho" placeholder="Nº da carteira" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+              <input name="carteiraTrabalho" formControlName="carteiraTrabalho" [attr.aria-invalid]="!!mensagemCampo('carteiraTrabalho')" [attr.aria-describedby]="mensagemCampo('carteiraTrabalho') ? 'erro-carteiraTrabalho' : null" placeholder="Nº da carteira" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+              <span *ngIf="mensagemCampo('carteiraTrabalho')" id="erro-carteiraTrabalho" class="text-xs font-normal text-red-700">{{ mensagemCampo('carteiraTrabalho') }}</span></label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">PIS
-              <input name="pisPasep" [(ngModel)]="formulario.pisPasep" placeholder="Nº do PIS" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+              <input name="pisPasep" formControlName="pisPasep" [attr.aria-invalid]="!!mensagemCampo('pisPasep')" [attr.aria-describedby]="mensagemCampo('pisPasep') ? 'erro-pisPasep' : null" placeholder="Nº do PIS" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+              <span *ngIf="mensagemCampo('pisPasep')" id="erro-pisPasep" class="text-xs font-normal text-red-700">{{ mensagemCampo('pisPasep') }}</span></label>
           </div>
         </section>
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-3 py-2.5 text-[14px] font-semibold"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">payments</mat-icon></span>Remuneração</header>
           <div class="space-y-3 p-4">
             <label class="flex w-full flex-col gap-2 text-[13px] font-medium md:w-1/2">Salário base
-              <input name="salarioBase" type="number" min="0" step="0.01" [(ngModel)]="formulario.salarioBase" placeholder="R$ 0,00" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+              <input name="salarioBase" type="number" min="0" step="0.01" formControlName="salarioBase" [attr.aria-invalid]="!!mensagemCampo('salarioBase')" [attr.aria-describedby]="mensagemCampo('salarioBase') ? 'erro-salarioBase' : null" placeholder="R$ 0,00" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+              <span *ngIf="mensagemCampo('salarioBase')" id="erro-salarioBase" class="text-xs font-normal text-red-700">{{ mensagemCampo('salarioBase') }}</span></label>
             <div class="rounded-lg border border-dashed border-sky-300 bg-[#e7f4ff] p-3">
               <p class="mb-2 text-[11px] text-[#1d7fc9]">Comissões</p>
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label class="flex flex-col gap-2 text-[13px] font-medium">Comissão sobre peças
-                  <input name="comissaoPecas" [(ngModel)]="formulario.comissaoPecas" type="number" min="0" max="100" step="0.01" placeholder="% 0,00" class="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal" /></label>
+                  <input name="comissaoPecas" formControlName="comissaoPecas" [attr.aria-invalid]="!!mensagemCampo('comissaoPecas')" [attr.aria-describedby]="mensagemCampo('comissaoPecas') ? 'erro-comissaoPecas' : null" type="number" min="0" max="100" step="0.01" placeholder="% 0,00" class="h-10 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal" />
+              <span *ngIf="mensagemCampo('comissaoPecas')" id="erro-comissaoPecas" class="text-xs font-normal text-red-700">{{ mensagemCampo('comissaoPecas') }}</span></label>
                 <label class="flex flex-col gap-2 text-[13px] font-medium">Comissão sobre serviços
-                  <input name="comissaoServicos" [(ngModel)]="formulario.comissaoServicos" type="number" min="0" max="100" step="0.01" placeholder="% 0,00" class="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal" /></label>
+                  <input name="comissaoServicos" formControlName="comissaoServicos" [attr.aria-invalid]="!!mensagemCampo('comissaoServicos')" [attr.aria-describedby]="mensagemCampo('comissaoServicos') ? 'erro-comissaoServicos' : null" type="number" min="0" max="100" step="0.01" placeholder="% 0,00" class="h-10 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal" />
+              <span *ngIf="mensagemCampo('comissaoServicos')" id="erro-comissaoServicos" class="text-xs font-normal text-red-700">{{ mensagemCampo('comissaoServicos') }}</span></label>
               </div>
             </div>
           </div>
         </section>
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-3 py-2.5"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">directions_bus</mat-icon></span><div class="text-[14px] font-semibold">Deslocamento<p class="text-[11px] font-normal text-slate-500">Vale-transporte e linhas utilizadas</p></div></header>
           <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
             <label class="flex flex-col gap-2 text-[13px] font-medium">Linhas de transporte
-              <input name="linhasTransporte" [(ngModel)]="formulario.linhasTransporte" placeholder="Informe as linhas de transporte" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+              <input name="linhasTransporte" formControlName="linhasTransporte" [attr.aria-invalid]="!!mensagemCampo('linhasTransporte')" [attr.aria-describedby]="mensagemCampo('linhasTransporte') ? 'erro-linhasTransporte' : null" placeholder="Informe as linhas de transporte" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+              <span *ngIf="mensagemCampo('linhasTransporte')" id="erro-linhasTransporte" class="text-xs font-normal text-red-700">{{ mensagemCampo('linhasTransporte') }}</span></label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Valor da passagem
-              <input name="valeTransporte" type="number" min="0" step="0.01" [(ngModel)]="formulario.valeTransporte" placeholder="R$ 0,00" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+              <input name="valeTransporte" type="number" min="0" step="0.01" formControlName="valeTransporte" [attr.aria-invalid]="!!mensagemCampo('valeTransporte')" [attr.aria-describedby]="mensagemCampo('valeTransporte') ? 'erro-valeTransporte' : null" placeholder="R$ 0,00" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
+              <span *ngIf="mensagemCampo('valeTransporte')" id="erro-valeTransporte" class="text-xs font-normal text-red-700">{{ mensagemCampo('valeTransporte') }}</span></label>
           </div>
         </section>
-        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+        <section class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex items-center gap-3 border-b border-[#e1e5eb] px-3 py-2.5 text-[14px] font-semibold"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">domain</mat-icon></span>Informações adicionais</header>
           <label class="flex flex-col gap-2 p-4 text-[13px] font-medium">Observações
-            <textarea name="observacoesProf" [(ngModel)]="formulario.observacoes" rows="3" placeholder="Informe uma observação (opcional)" class="rounded-lg border border-[#cbd3df] p-3 font-normal"></textarea></label>
+            <textarea name="observacoesProf" formControlName="observacoes" [attr.aria-invalid]="!!mensagemCampo('observacoes')" [attr.aria-describedby]="mensagemCampo('observacoes') ? 'erro-observacoes' : null" rows="3" placeholder="Informe uma observação (opcional)" class="rounded-lg border border-[#cbd3df] p-3 font-normal"></textarea>
+              <span *ngIf="mensagemCampo('observacoes')" id="erro-observacoes" class="text-xs font-normal text-red-700">{{ mensagemCampo('observacoes') }}</span>
+                <span *ngIf="mensagemCampo('cep')" id="erro-cep" class="text-xs font-normal text-red-700">{{ mensagemCampo('cep') }}</span></label>
         </section>
-        <footer class="flex justify-end gap-3 pt-3">
-          <button type="button" (click)="encerrar(false)" class="rounded-lg border border-[#cbd3df] bg-white px-4 py-2.5 text-[13px]">Cancelar</button>
-          <button type="submit" [disabled]="salvando" class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvando ? 'Salvando...' : 'Salvar alterações' }}</button>
-        </footer>
       </form>
 
-      <div *ngIf="cadastroCargoAberto" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/35 p-4">
-        <section role="dialog" aria-modal="true" aria-labelledby="cargo-rapido-titulo" class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+      <div *ngIf="cadastroCargoAberto" class="fixed inset-0 z-[1210] flex items-center justify-center bg-black/35 p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="cargo-rapido-titulo" class="w-full max-w-md rounded-xl nt-funcionarios-superficie p-5 shadow-xl">
           <header class="mb-4 flex items-center justify-between"><h2 id="cargo-rapido-titulo" class="text-[16px] font-semibold">Novo cargo</h2><button type="button" (click)="cadastroCargoAberto=false" aria-label="Fechar cadastro de cargo">✕</button></header>
           <label class="flex flex-col gap-2 text-[13px] font-medium">Nome do cargo
             <input name="nomeCargoNovo" [(ngModel)]="nomeCargoNovo" maxlength="100" required placeholder="Informe o nome do cargo" class="h-10 rounded-lg border border-[#cbd3df] px-3 font-normal" />
           </label>
-          <footer class="mt-5 flex justify-end gap-2"><button type="button" (click)="cadastroCargoAberto=false" class="rounded-lg border border-[#cbd3df] px-4 py-2 text-[13px]">Cancelar</button><button type="button" (click)="salvarCargoNovo()" [disabled]="!nomeCargoNovo.trim() || salvandoCargoNovo" class="rounded-lg bg-[#84ef48] px-4 py-2 text-[13px] disabled:opacity-50">{{ salvandoCargoNovo ? 'Salvando...' : 'Salvar cargo' }}</button></footer>
+          <footer class="mt-5 flex justify-end gap-2"><button type="button" (click)="cadastroCargoAberto=false" class="rounded-lg border border-[#cbd3df] px-4 py-2 text-[13px]">Cancelar</button><button type="button" (click)="salvarCargoNovo()" [disabled]="!nomeCargoNovo.trim() || salvandoCargoNovo" class="rounded-lg nt-funcionarios-primario px-4 py-2 text-[13px] disabled:opacity-50">{{ salvandoCargoNovo ? 'Salvando...' : 'Salvar cargo' }}</button></footer>
         </section>
       </div>
 
-      <section *ngIf="!drawerMode && aba === 'epis' && edicao" class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+      <section *ngIf="!drawerMode && aba === 'epis' && edicao" class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e5eb] p-4">
           <div class="flex items-center gap-3"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#dae9ff] text-[#18328A]"><mat-icon class="!h-5 !w-5 !text-[20px]">shield</mat-icon></span><div><h2 class="text-[14px] font-semibold">Equipamentos de Proteção Individual</h2><p class="text-[12px] text-[#8a96a6]">Gerencie os EPIs deste colaborador</p></div></div>
-          <button type="button" (click)="abrirEpi()" class="inline-flex items-center gap-2 rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-medium"><mat-icon class="!h-4 !w-4 !text-[18px]">add</mat-icon> Adicionar EPI</button>
+          <button type="button" (click)="abrirEpi()" [disabled]="formulario.status !== 'ATIVO'" class="inline-flex items-center gap-2 rounded-lg nt-funcionarios-primario px-5 py-2.5 text-[13px] font-medium disabled:opacity-40"><mat-icon class="!h-4 !w-4 !text-[18px]">add</mat-icon> Adicionar EPI</button>
         </header>
         <div class="overflow-x-auto">
           <table class="w-full min-w-[550px] text-left text-[13px]">
             <thead class="border-b border-[#e1e5eb] text-[#8a96a6]"><tr>
-              <th scope="col" class="px-4 py-4 font-medium">EPI</th><th scope="col" class="px-4 py-4 font-medium">Data de entrega</th><th scope="col" class="px-4 py-4 font-medium">Validade</th></tr></thead>
+              <th scope="col" class="px-4 py-4 font-medium">EPI</th><th scope="col" class="px-4 py-4 font-medium">Data de entrega</th><th scope="col" class="px-4 py-4 font-medium">Validade física</th>
+              <th scope="col" class="px-4 py-4 font-medium">Entregue</th><th scope="col" class="px-4 py-4 font-medium">Pendente</th><th scope="col" class="px-4 py-4 font-medium">Ações</th></tr></thead>
             <tbody><tr *ngFor="let item of entregas" class="border-b border-[#e1e5eb]">
               <td class="px-4 py-4">{{ item.epiNome }}</td><td class="px-4 py-4">{{ item.dataEntrega | date:'dd/MM/yyyy' }}</td>
-              <td class="px-4 py-4">{{ item.dataValidade ? (item.dataValidade | date:'dd/MM/yyyy') : 'Não informada' }}</td></tr></tbody>
+              <td class="px-4 py-4">{{ item.dataValidade ? (item.dataValidade | date:'dd/MM/yyyy') : 'Não informada' }}</td>
+              <td class="px-4 py-4">{{ item.quantidade }}</td><td class="px-4 py-4">{{ item.quantidadePendente }}</td>
+              <td class="px-4 py-4"><button type="button" (click)="abrirMovimentosEpi(item)" class="text-[#18328A]">Movimentos</button></td></tr></tbody>
           </table>
         </div>
         <p *ngIf="carregandoEpi" role="status" class="p-10 text-center text-sm text-slate-500">Carregando EPIs...</p>
@@ -279,10 +285,10 @@
       </section>
 
       <section *ngIf="!drawerMode && aba === 'contatos' && edicao" class="space-y-4">
-        <div class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white">
+        <div class="overflow-hidden rounded-lg border border-[#e1e5eb] nt-funcionarios-superficie">
           <header class="flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e5eb] p-4">
             <h2 class="text-[14px] font-medium text-[#8a96a6]">Listagem de contatos</h2>
-            <button type="button" (click)="abrirContato()" class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-medium">＋ Novo contato</button>
+            <button type="button" (click)="abrirContato()" class="rounded-lg nt-funcionarios-primario px-5 py-2.5 text-[13px] font-medium">＋ Novo contato</button>
           </header>
           <div class="overflow-x-auto">
             <table class="w-full min-w-[680px] text-left text-[13px]">
@@ -293,8 +299,16 @@
                 <td class="p-4">{{ item.nome }} <span *ngIf="item.principal" class="text-[11px] text-[#18328A]">Principal</span></td>
                 <td class="p-4">{{ valorMeio(item,'EMAIL') }}</td><td class="p-4">{{ valorMeio(item,'WHATSAPP') }}</td>
                 <td class="p-4">{{ valorMeio(item,'CELULAR') }}</td><td class="p-4">{{ valorMeio(item,'TELEFONE') }}</td>
-                <td class="p-4"><button type="button" (click)="abrirContato(item)" class="mr-3 text-[#18328A]">Editar</button>
-                <button type="button" (click)="excluirContato(item)" class="text-red-600">Excluir</button></td></tr></tbody>
+                <td class="p-4">
+                  <div class="flex items-center gap-3">
+                    <button type="button" (click)="abrirContato(item)" class="inline-flex items-center gap-1 text-[#18328A]">
+                      <mat-icon class="!h-4 !w-4 !text-[16px]" aria-hidden="true">edit</mat-icon> Editar
+                    </button>
+                    <button type="button" (click)="excluirContato(item)" class="inline-flex items-center gap-1 text-red-600">
+                      <mat-icon class="!h-4 !w-4 !text-[16px]" aria-hidden="true">delete_outline</mat-icon> Excluir
+                    </button>
+                  </div>
+                </td></tr></tbody>
             </table>
           </div>
           <p *ngIf="carregandoContato" role="status" class="p-10 text-center text-slate-500">Carregando contatos...</p>
@@ -302,23 +316,86 @@
             <span class="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#eef0f2] text-[#252a30]"><mat-icon class="!h-7 !w-7 !text-[27px]">call</mat-icon></span><p>Funcionário não tem nenhum contato cadastrado</p>
           </div>
         </div>
-        <div class="rounded-lg border border-[#e1e5eb] bg-white p-4"><button type="button" (click)="encerrar(false)" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button></div>
       </section>
     </div>
   </div>
-  <footer *ngIf="drawerMode" class="flex shrink-0 justify-end gap-3 border-t border-[#e1e5eb] bg-white px-5 py-3">
-    <button type="button" (click)="encerrar(false)" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>
-    <button type="submit" form="form-funcionario" [disabled]="salvando || !formularioValido"
-      class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvando ? 'Salvando...' : edicao ? 'Salvar alterações' : 'Cadastrar funcionário' }}</button>
+  <footer *ngIf="!drawerMode" class="nt-funcionario-salvar nt-funcionarios-superficie">
+    <button type="button" [disabled]="ocupado" (click)="encerrar(false)"
+      class="rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-4 py-2.5 text-[13px]">Cancelar</button>
+    <button [type]="aba === 'geral' || aba === 'profissional' ? 'submit' : 'button'"
+      [attr.form]="aba === 'geral' || aba === 'profissional' ? 'form-funcionario' : null"
+      (click)="aba === 'epis' || aba === 'contatos' ? salvar() : undefined" [disabled]="ocupado || carregando || buscandoCep || !!erroCadastro"
+      class="rounded-lg nt-funcionarios-primario px-4 py-2.5 text-[13px] font-semibold text-[#102000] disabled:opacity-40">
+      {{ salvando ? 'Salvando...' : edicao ? 'Salvar alterações' : 'Cadastrar funcionário' }}
+    </button>
+  </footer>
+  <footer *ngIf="drawerMode" class="flex shrink-0 justify-end gap-3 border-t border-[#e1e5eb] nt-funcionarios-superficie px-5 py-3">
+    <button type="button" [disabled]="ocupado" (click)="encerrar(false)" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>
+    <button type="submit" form="form-funcionario" [disabled]="ocupado || carregando || buscandoCep || !!erroCadastro"
+      class="rounded-lg nt-funcionarios-primario px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvando ? 'Salvando...' : edicao ? 'Salvar alterações' : 'Cadastrar funcionário' }}</button>
   </footer>
 
   <ng-template #epiPortal>
   <div class="fixed inset-0 z-[30000]">
     <button type="button" (click)="fecharEpi()" aria-label="Fechar cadastro de EPIs" class="absolute inset-0 h-full w-full bg-black/30"></button>
-    <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="epi-drawer-title"
-      class="absolute inset-y-0 right-0 flex w-full max-w-[780px] flex-col bg-white shadow-2xl">
-      <header class="flex items-center justify-between border-b border-[#e1e5eb] p-4"><h2 id="epi-drawer-title" class="text-[17px] font-semibold">Adicionar EPIs</h2><button type="button" (click)="fecharEpi()" aria-label="Fechar">✕</button></header>
-      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+    <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="epi-drawer-title" (keydown.escape)="fecharEpi()"
+      class="nt-funcionario-dialog absolute inset-y-0 right-0 flex w-full max-w-[780px] flex-col nt-funcionarios-superficie shadow-2xl">
+      <header class="flex items-center justify-between border-b border-[#e1e5eb] p-4"><h2 id="epi-drawer-title" class="text-[17px] font-semibold">{{ entregaSelecionada ? 'Movimentos de EPI' : 'Adicionar EPIs' }}</h2><button type="button" (click)="fecharEpi()" [disabled]="salvandoEpi" aria-label="Fechar">✕</button></header>
+      @if (entregaSelecionada; as entrega) {
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <h3 class="font-semibold">{{ entrega.epiNome }}</h3>
+          <p>{{ entrega.quantidade }} entregue(s), {{ entrega.quantidadePendente }} pendente(s).</p>
+          @if (carregandoMovimentosEpi) {
+            <p role="status">Carregando movimentos...</p>
+          } @else if (erroMovimentosEpi) {
+            <button type="button" (click)="abrirMovimentosEpi(entrega)" class="text-[#18328A]">Tentar novamente</button>
+          } @else {
+            @if (entrega.quantidadePendente > 0 && !movimentoEpi) {
+              <div class="flex flex-wrap gap-3">
+                <button type="button" (click)="iniciarMovimentoEpi('DEVOLUCAO')" class="rounded-lg border px-3 py-2">Devolver</button>
+                <button type="button" (click)="iniciarMovimentoEpi('PERDA')" class="rounded-lg border px-3 py-2">Registrar perda</button>
+                <button type="button" (click)="iniciarMovimentoEpi('DESCARTE')" class="rounded-lg border px-3 py-2">Registrar descarte</button>
+                @if (entrega.quantidadePendente === entrega.quantidade) {
+                  <button type="button" (click)="iniciarMovimentoEpi('CANCELAMENTO')" class="rounded-lg border px-3 py-2">Cancelar entrega</button>
+                }
+              </div>
+            }
+            @if (movimentoEpi; as movimento) {
+              <form (ngSubmit)="salvarMovimentoEpi()" class="space-y-3 rounded-lg border p-4">
+                <h4 class="font-medium">{{ tiposMovimentoEpi[movimento.tipo] }}</h4>
+                <label class="flex flex-col gap-1">Quantidade
+                  <input name="quantidade" type="number" [(ngModel)]="movimento.quantidade" min="1"
+                    [max]="movimento.tipo === 'ESTORNO' ? movimento.quantidade : entrega.quantidadePendente"
+                    [readOnly]="movimento.tipo === 'ESTORNO' || movimento.tipo === 'CANCELAMENTO' || salvandoEpi"
+                    required class="rounded-lg border px-3 py-2" />
+                </label>
+                <label class="flex flex-col gap-1">Motivo
+                  <textarea name="motivo" [(ngModel)]="movimento.motivo" maxlength="500" required [readOnly]="salvandoEpi" class="rounded-lg border p-2"></textarea>
+                </label>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" (click)="movimentoEpi = undefined" [disabled]="salvandoEpi" class="rounded-lg border px-3 py-2">Cancelar</button>
+                  <button type="submit" [disabled]="salvandoEpi" class="rounded-lg nt-funcionarios-primario px-3 py-2">Registrar movimento</button>
+                </div>
+              </form>
+            }
+            <ul class="divide-y">
+              @for (item of movimentosEpi; track item.id) {
+                <li class="py-3">
+                  <p class="font-medium">{{ tiposMovimentoEpi[item.tipo] }} · {{ item.quantidade }}</p>
+                  <p class="text-sm">{{ item.motivo }}</p>
+                  <p class="text-xs text-slate-600">{{ item.registradoEm | date:'dd/MM/yyyy HH:mm' }} · Usuário {{ item.registradoPor }}</p>
+                  @if (!movimentoEpi && podeEstornarEpi(item)) {
+                    <button type="button" (click)="iniciarMovimentoEpi('ESTORNO', item)" class="mt-1 text-[#18328A]">Estornar</button>
+                  }
+                </li>
+              } @empty {
+                <li class="py-3 text-slate-600">Nenhum movimento registrado.</li>
+              }
+            </ul>
+          }
+        </div>
+      } @else {
+      <fieldset [disabled]="salvandoEpi" class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         <div class="rounded-lg border border-[#e1e5eb] p-4">
           <h3 class="text-[13px] font-semibold">Empresa</h3><p class="text-[12px] text-slate-500">Empresa vinculada ao funcionário</p>
           <p class="mt-2 rounded-md border border-[#cbd3df] p-3 text-[13px]">{{ empresaNome || 'Empresa da sessão' }}{{ empresaCnpj ? ' · ' + empresaCnpj : '' }}</p>
@@ -326,22 +403,25 @@
         <div *ngFor="let item of epiItens; let i=index" class="space-y-3 rounded-lg border border-[#e1e5eb] p-4">
           <div class="flex items-center justify-end" *ngIf="epiItens.length>1"><button type="button" (click)="removerEpi(i)" aria-label="Remover item" class="text-red-600">✕</button></div>
           <label class="flex flex-col gap-2 text-[13px] font-medium"><span>EPI <span class="text-red-500">*</span></span>
-            <select [(ngModel)]="item.epiId" class="h-11 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
+            <select [(ngModel)]="item.epiId" class="h-11 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal">
               <option [ngValue]="null">Selecionar EPI</option><option *ngFor="let epi of epis" [ngValue]="epi.id">{{ epi.nome }}</option>
             </select></label>
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="flex flex-col gap-2 text-[13px] font-medium">Data de entrega
               <input type="date" [(ngModel)]="item.dataEntrega" class="h-11 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
-            <label class="flex flex-col gap-2 text-[13px] font-medium">Data de validade
+            <label class="flex flex-col gap-2 text-[13px] font-medium">Validade física do equipamento
               <input type="date" [(ngModel)]="item.dataValidade" class="h-11 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
+            <label class="flex flex-col gap-2 text-[13px] font-medium">Quantidade
+              <input type="number" min="1" max="2147483647" step="1" [(ngModel)]="item.quantidade" class="h-11 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
           </div>
         </div>
-        <button type="button" (click)="adicionarOutroEpi()" class="w-full rounded-lg bg-[#d8e7ff] py-3 text-[13px] font-semibold text-[#18328A]">＋ Adicionar outro EPI</button>
-      </div>
+        <button type="button" (click)="adicionarOutroEpi()" [disabled]="epiItens.length >= 50" class="w-full rounded-lg bg-[#d8e7ff] py-3 text-[13px] font-semibold text-[#18328A]">＋ Adicionar outro EPI</button>
+      </fieldset>
       <footer class="flex justify-end gap-3 border-t border-[#e1e5eb] p-4">
         <button type="button" (click)="fecharEpi()" [disabled]="salvandoEpi" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>
-        <button type="button" (click)="registrarEpis()" [disabled]="salvandoEpi" class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvandoEpi ? 'Gravando...' : 'Cadastrar EPI' }}</button>
+        <button type="button" (click)="registrarEpis()" [disabled]="salvandoEpi" class="rounded-lg nt-funcionarios-primario px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvandoEpi ? 'Gravando...' : 'Registrar entrega' }}</button>
       </footer>
+      }
     </section>
   </div>
   </ng-template>
@@ -350,7 +430,7 @@
   <div class="fixed inset-0 z-[30000]">
     <button type="button" (click)="fecharContato()" aria-label="Fechar cadastro do contato" class="absolute inset-0 h-full w-full bg-black/30"></button>
     <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="contato-drawer-titulo"
-      class="absolute inset-y-0 right-0 flex w-full max-w-[780px] flex-col bg-white shadow-2xl">
+      class="nt-funcionario-dialog absolute inset-y-0 right-0 flex w-full max-w-[780px] flex-col nt-funcionarios-superficie shadow-2xl">
       <header class="flex items-center justify-between border-b border-[#e1e5eb] p-4"><h2 id="contato-drawer-titulo" class="text-[17px] font-semibold">{{ contatoId ? 'Edição do contato' : 'Criação do contato' }}</h2><button type="button" (click)="fecharContato()" aria-label="Fechar">✕</button></header>
       <form id="form-contato" (ngSubmit)="salvarContato()" class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         <div class="space-y-4 rounded-lg border border-[#e1e5eb] p-4">
@@ -359,7 +439,7 @@
             <label class="flex flex-col gap-2 text-[13px] font-medium"><span>Nome <span class="text-red-500">*</span></span>
               <input name="nome" required [(ngModel)]="contato.nome" class="h-11 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Sexo
-              <select name="sexo" [(ngModel)]="contato.sexo" class="h-11 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
+              <select name="sexo" [(ngModel)]="contato.sexo" class="h-11 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal">
                 <option value="">Não informado</option><option value="M">Masculino</option><option value="F">Feminino</option><option value="O">Outro</option></select></label>
             <label class="flex flex-col gap-2 text-[13px] font-medium">Data de nascimento
               <input name="dataNascimento" type="date" [(ngModel)]="contato.dataNascimento" class="h-11 rounded-lg border border-[#cbd3df] px-3 font-normal" /></label>
@@ -368,26 +448,26 @@
         </div>
         <h3 class="text-[13px] font-medium text-slate-500">Contatos</h3>
         <div *ngFor="let meio of contato.meios;let i=index" class="flex flex-wrap gap-2">
-          <select [name]="'tipoContato'+i" [(ngModel)]="meio.tipo" class="h-11 rounded-lg border border-[#cbd3df] bg-white px-2 text-[13px]">
+          <select [name]="'tipoContato'+i" [(ngModel)]="meio.tipo" class="h-11 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-2 text-[13px]">
             <option value="EMAIL">E-mail</option><option value="WHATSAPP">WhatsApp</option><option value="CELULAR">Celular</option><option value="TELEFONE">Telefone</option>
           </select>
-          <input [name]="'valorContato'+i" [(ngModel)]="meio.valor" class="h-11 min-w-0 flex-1 rounded-lg border border-[#cbd3df] px-3 text-[13px]" placeholder="Informe o contato" />
+          <input [name]="'valorContato'+i" [(ngModel)]="meio.valor" (input)="formatarMeio(meio, $event)" [attr.inputmode]="meio.tipo === 'EMAIL' ? 'email' : 'tel'" maxlength="255" class="h-11 min-w-0 flex-1 rounded-lg border border-[#cbd3df] px-3 text-[13px]" placeholder="Informe o contato" />
           <button type="button" (click)="excluirMeio(i)" class="px-2 text-red-600" aria-label="Remover meio de contato">✕</button>
         </div>
-        <button type="button" (click)="novoMeio()" class="w-full rounded-lg border border-[#cbd3df] bg-white p-3 text-[13px] font-medium">＋ Adicionar contato</button>
+        <button type="button" (click)="novoMeio()" class="w-full rounded-lg border border-[#cbd3df] nt-funcionarios-superficie p-3 text-[13px] font-medium">＋ Adicionar contato</button>
       </form>
       <footer class="flex justify-end gap-3 border-t border-[#e1e5eb] p-4">
         <button type="button" (click)="fecharContato()" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>
-        <button type="submit" form="form-contato" [disabled]="salvandoContato||contato.nome.trim().length<2" class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvandoContato ? 'Salvando...' : 'Cadastrar contato' }}</button>
+        <button type="submit" form="form-contato" [disabled]="salvandoContato||contato.nome.trim().length<2" class="rounded-lg nt-funcionarios-primario px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ salvandoContato ? 'Salvando...' : contatoId ? 'Salvar contato' : 'Cadastrar contato' }}</button>
       </footer>
     </section>
   </div>
   </ng-template>
 
-  <div *ngIf="usuarioAberto" class="fixed inset-0 z-[110] flex items-center justify-center p-4">
+  <div *ngIf="usuarioAberto" class="fixed inset-0 z-[1210] flex items-center justify-center p-4">
     <button type="button" (click)="usuarioAberto=false" class="absolute inset-0 bg-black/70" aria-label="Fechar usuário"></button>
     <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="usuario-modal-titulo"
-      class="relative flex max-h-[92vh] w-full max-w-[600px] flex-col rounded-xl bg-white shadow-2xl">
+      class="relative flex max-h-[92vh] w-full max-w-[600px] flex-col rounded-xl nt-funcionarios-superficie shadow-2xl">
       <header class="flex items-center justify-between p-5">
         <div><h2 id="usuario-modal-titulo" class="text-[18px] font-semibold">Cadastrar um usuário</h2>
           <p class="text-[13px] text-slate-600">Preencha as informações para salvar os dados do usuário</p></div>
@@ -410,7 +490,7 @@
         <fieldset class="space-y-3 rounded-lg border border-[#e1e5eb] p-4">
           <legend class="px-2 text-[13px] font-medium text-slate-500">Dados de perfil</legend>
           <label class="flex flex-col gap-2 text-[13px] font-semibold"><span>Grupo de usuário <span class="text-red-500">*</span></span>
-            <select name="grupoId" [(ngModel)]="usuarioFormulario.grupoId" class="h-11 rounded-lg border border-[#cbd3df] bg-white px-3 font-normal">
+            <select name="grupoId" [(ngModel)]="usuarioFormulario.grupoId" class="h-11 rounded-lg border border-[#cbd3df] nt-funcionarios-superficie px-3 font-normal">
               <option [ngValue]="null">Selecionar grupo de usuário</option><option *ngFor="let f of funcoes" [ngValue]="f.id">{{ f.nome }}</option>
             </select></label>
           <label class="flex flex-col gap-2 text-[13px] font-semibold"><span>Funcionário <span class="text-red-500">*</span></span>
@@ -420,7 +500,7 @@
       </form>
       <footer class="flex justify-end gap-3 p-5">
         <button type="button" (click)="usuarioAberto=false" class="rounded-lg border border-[#cbd3df] px-5 py-2.5 text-[13px]">Cancelar</button>
-        <button type="submit" form="form-usuario" [disabled]="usuarioSalvando" class="rounded-lg bg-[#84ef48] px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ usuarioSalvando ? 'Salvando...' : 'Salvar' }}</button>
+        <button type="submit" form="form-usuario" [disabled]="usuarioSalvando" class="rounded-lg nt-funcionarios-primario px-5 py-2.5 text-[13px] font-semibold disabled:opacity-40">{{ usuarioSalvando ? 'Salvando...' : 'Salvar' }}</button>
       </footer>
     </section>
   </div>

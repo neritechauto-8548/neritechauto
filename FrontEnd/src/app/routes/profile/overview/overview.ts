@@ -138,7 +138,11 @@ export class ProfileOverview implements OnInit {
   erro = '';
   sucesso = '';
   readonly formularioEmail = this.construtor.nonNullable.group({ email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]] });
-  readonly formularioSenha = this.construtor.nonNullable.group({ senhaAtual: ['', [Validators.required, Validators.minLength(12)]], novaSenha: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]], confirmarSenha: ['', Validators.required] });
+  readonly formularioSenha = this.construtor.nonNullable.group({
+    senhaAtual: ['', Validators.required],
+    novaSenha: ['', [Validators.required, Validators.minLength(12)]],
+    confirmarSenha: ['', Validators.required],
+  });
   visibilidadeSenhas = { atual: false, nova: false, confirmacao: false };
   readonly opcoesCategoriaMatriz: { chave: Chave; rotulo: string }[] = [
     { chave: 'categoriaEmContasReceber', rotulo: 'Exibir categoria do cliente em contas a receber?' },
@@ -277,14 +281,47 @@ export class ProfileOverview implements OnInit {
   camposAtualizados(campos: {chave: Chave}[]): void { this.salvarPoliticasMatriz(campos.map(campo => campo.chave)); }
   atualizarBuscaItensMatriz(valor: string): void { this.buscaItensMatriz = valor; this.carregarItensMatriz(); }
   salvarSenha(): void {
+    if (this.carregando || this.preVisualizacao) return;
     this.sucesso = ''; this.erro = '';
-    if (this.formularioSenha.invalid) { this.formularioSenha.markAllAsTouched(); return; }
+    const avisar = (detail: string) => this.mensagens.add({
+      severity: 'warn', summary: 'Confira a senha', detail,
+    });
+    if (this.formularioSenha.invalid) {
+      this.formularioSenha.markAllAsTouched();
+      const { senhaAtual, novaSenha } = this.formularioSenha.controls;
+      avisar(senhaAtual.invalid ? 'Informe a senha atual.' :
+        novaSenha.invalid ? 'Use pelo menos 12 caracteres na nova senha.' : 'Confirme a nova senha.');
+      return;
+    }
     const dados = this.formularioSenha.getRawValue();
-    if (dados.novaSenha !== dados.confirmarSenha) { this.erro = 'A confirmação da senha não corresponde.'; return; }
+    if (new TextEncoder().encode(dados.novaSenha).length > 72) {
+      avisar('A nova senha deve ter no máximo 72 bytes.');
+      return;
+    }
+    if (dados.novaSenha !== dados.confirmarSenha) {
+      avisar('A confirmação da senha não corresponde.');
+      return;
+    }
     this.carregando = true;
     this.servico.alterarSenha(dados.senhaAtual, dados.novaSenha).pipe(take(1)).subscribe({
-      next: () => { this.formularioSenha.reset(); this.carregando = false; this.sucesso = 'Senha atualizada com sucesso.'; },
-      error: falha => { console.error('Falha ao atualizar a senha da própria conta.', { status: falha?.status }); this.carregando = false; this.erro = falha?.status === 422 ? 'Use uma frase-senha de 12 a 128 caracteres, diferente da senha atual.' : 'Não foi possível atualizar a senha. Confira a senha atual.'; },
+      next: () => {
+        this.formularioSenha.reset();
+        this.carregando = false;
+        this.mensagens.add({ severity: 'success', summary: 'Senha atualizada', detail: 'Sua nova senha já pode ser usada no próximo acesso.' });
+      },
+      error: falha => {
+        this.carregando = false;
+        if (falha?.status === 422) {
+          avisar(falha.error?.type === 'HTTP_ERROR' && typeof falha.error?.message === 'string'
+            ? falha.error.message : 'Confira os campos da senha e tente novamente.');
+          return;
+        }
+        this.mensagens.add({
+          severity: 'error',
+          summary: 'Falha ao atualizar a senha',
+          detail: falha?.status === 0 ? 'Verifique sua conexão e tente novamente.' : 'Entre novamente na sua conta ou tente mais tarde.',
+        });
+      },
     });
   }
   fechar(): void { if (this.modal) this.fecharConta.emit(); else void this.roteador.navigateByUrl('/home'); }

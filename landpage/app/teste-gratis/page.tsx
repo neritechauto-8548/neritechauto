@@ -4,7 +4,7 @@ import { pageMetadata } from '@/lib/site';
 
 export const metadata = pageMetadata(
   'Teste grátis',
-  'Faça seu cadastro de teste na NERITECH AUTO. Confira os planos disponíveis e conclua o processo diretamente na plataforma.',
+  'Inicie seu teste grátis na NERITECH AUTO e receba o acesso por e-mail.',
   '/teste-gratis',
 );
 

@@ -12,7 +12,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NgxPermissionsModule } from 'ngx-permissions';
 
-import { Menu, MenuChildrenItem, MenuService, SettingsService } from '@core';
+import { Menu, MenuChildrenItem, MenuService } from '@core';
 import { NavAccordion } from './nav-accordion';
 import { NavAccordionItem } from './nav-accordion-item';
 import { NavAccordionToggle } from './nav-accordion-toggle';
@@ -50,9 +50,9 @@ export function isSafeExternalUrl(value: string): boolean {
 })
 export class Sidemenu {
   @Input() ripple = false;
+  @Input() isCollapsed = false;
 
   private readonly menu = inject(MenuService);
-  private readonly settings = inject(SettingsService);
   private readonly translate = inject(TranslateService);
 
   /** Fallback para labels do menu ainda não presentes no catálogo i18n. */
@@ -74,10 +74,6 @@ export class Sidemenu {
       return item.children.flatMap(child => this.activeRoutes(child, routeParts));
     }
     return item.type === 'link' && !item.disabled ? [this.buildRoute(routeParts)] : [];
-  }
-
-  get isCollapsed() {
-    return this.settings.options.sidenavCollapsed;
   }
 
   iconPaths(item: { icon?: string; name?: string }): string[] {

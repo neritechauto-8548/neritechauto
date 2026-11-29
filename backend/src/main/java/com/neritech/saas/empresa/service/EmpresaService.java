@@ -4,12 +4,15 @@ import com.neritech.saas.common.exception.BusinessException;
 import com.neritech.saas.common.exception.ResourceNotFoundException;
 import com.neritech.saas.empresa.domain.Empresa;
 import com.neritech.saas.empresa.dto.EmpresaRequest;
+import com.neritech.saas.empresa.dto.EmpresaResponse;
 import com.neritech.saas.empresa.mapper.EmpresaMapper;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import com.neritech.saas.empresa.repository.EmpresaRepository;
 import com.neritech.saas.util.DocumentoValidator;
+import com.neritech.saas.util.EmailEmpresaValidator;
+import com.neritech.saas.util.TelefoneBrasilValidator;
 import com.neritech.saas.empresa.domain.AssinaturaEmpresa;
 import com.neritech.saas.empresa.domain.PlanoAssinatura;
 import com.neritech.saas.empresa.domain.enums.StatusAssinatura;
@@ -19,6 +22,7 @@ import com.neritech.saas.produtoServico.domain.UnidadeMedida;
 import com.neritech.saas.produtoServico.repository.UnidadeMedidaRepository;
 import com.neritech.saas.produtoServico.domain.CategoriaProduto;
 import com.neritech.saas.produtoServico.repository.CategoriaProdutoRepository;
+import com.neritech.saas.trial.service.ElegibilidadeTesteService;
 import com.neritech.saas.trial.service.TrialPolicy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,12 +30,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.net.URI;
 
 @Service
 public class EmpresaService {
@@ -42,19 +49,22 @@ public class EmpresaService {
     private final UnidadeMedidaRepository unidadeMedidaRepository;
     private final CategoriaProdutoRepository categoriaProdutoRepository;
     private final EmpresaAlteracaoService auditoria;
+    private final ElegibilidadeTesteService elegibilidadeTeste;
 
     public EmpresaService(EmpresaRepository empresaRepository,
                           AssinaturaEmpresaRepository assinaturaEmpresaRepository,
                           PlanoAssinaturaRepository planoAssinaturaRepository,
                           UnidadeMedidaRepository unidadeMedidaRepository,
                           CategoriaProdutoRepository categoriaProdutoRepository,
-                          EmpresaAlteracaoService auditoria) {
+                          EmpresaAlteracaoService auditoria,
+                          ElegibilidadeTesteService elegibilidadeTeste) {
         this.empresaRepository = empresaRepository;
         this.assinaturaEmpresaRepository = assinaturaEmpresaRepository;
         this.planoAssinaturaRepository = planoAssinaturaRepository;
         this.unidadeMedidaRepository = unidadeMedidaRepository;
         this.categoriaProdutoRepository = categoriaProdutoRepository;
         this.auditoria = auditoria;
+        this.elegibilidadeTeste = elegibilidadeTeste;
     }
 
     @Transactional(readOnly = true)
@@ -63,15 +73,28 @@ public class EmpresaService {
                 .orElseThrow(() -> new ResourceNotFoundException("Empresa", "ID", id));
     }
 
+    public EmpresaResponse respostaCadastro(Empresa empresa) {
+        TenantAccess.require(empresa.getId());
+        EmpresaResponse resposta = EmpresaMapper.toResponse(empresa);
+        String cpf = cpfDoCadastro(empresa);
+        if (cpf != null) resposta.setCnpj(cpf);
+        return resposta;
+    }
+
+    private String cpfDoCadastro(Empresa empresa) {
+        if (!"PF".equals(empresa.getTipoPessoa()) || empresa.getCnpj() != null) return null;
+        return elegibilidadeTeste.buscarCpfDoCadastro(empresa.getId());
+    }
+
     @Transactional(readOnly = true)
     public Optional<Empresa> findByCnpj(String cnpj) {
-        return empresaRepository.findByCnpj(cnpj);
+        return cnpj == null ? Optional.empty() : empresaRepository.buscarPorDocumento(normalizarDocumento(cnpj));
     }
 
     @Transactional(readOnly = true)
     public Page<Empresa> search(String cnpj, String razaoSocial, Pageable pageable) {
         if (cnpj != null && !cnpj.isBlank()) {
-            Optional<Empresa> opt = empresaRepository.findByCnpj(cnpj);
+            Optional<Empresa> opt = findByCnpj(cnpj);
             return opt.map(e -> new org.springframework.data.domain.PageImpl<>(java.util.List.of(e), pageable, 1))
                     .orElse(new org.springframework.data.domain.PageImpl<>(java.util.List.of(), pageable, 0));
         }
@@ -88,7 +111,10 @@ public class EmpresaService {
 
     @Transactional
     public Empresa createTrial(Empresa empresa, Long planoId) {
-        validarEmpresa(empresa, null);
+        // Cada novo tenant começa como sua própria matriz ativa. Não confiar nos campos do payload.
+        empresa.setEmpresaPrincipal(true);
+        empresa.setAtivo(true);
+        validarEmpresa(empresa, null, true);
         PlanoAssinatura plano = planoId == null
                 ? planoAssinaturaRepository.findByAtivoTrue().stream()
                     .filter(p -> p.getNivel() != null && p.getNivel() == 1).findFirst()
@@ -102,6 +128,34 @@ public class EmpresaService {
         preCarregarUnidadesMedida(saved);
         preCarregarCategorias(saved);
         return saved;
+    }
+
+    Empresa criarParaInstalacao(String nome, String email) {
+        PlanoAssinatura plano = planoAssinaturaRepository.findByAtivoTrue().stream()
+                .filter(p -> Integer.valueOf(3).equals(p.getNivel()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Plano administrativo indisponível."));
+
+        Empresa empresa = new Empresa();
+        empresa.setNomeFantasia(nome);
+        empresa.setRazaoSocial(nome);
+        empresa.setEmail(email);
+        // Identificador reservado à instalação até o cadastro do documento fiscal.
+        empresa.setCnpj("00000000000000");
+        Empresa salva = empresaRepository.save(empresa);
+
+        AssinaturaEmpresa assinatura = new AssinaturaEmpresa();
+        assinatura.setEmpresa(salva);
+        assinatura.setPlano(plano);
+        assinatura.setDataInicio(LocalDate.now());
+        assinatura.setDataFim(LocalDate.of(9999, 12, 31));
+        assinatura.setValorMensal(plano.getPrecoMensal());
+        assinatura.setStatus(StatusAssinatura.ATIVO);
+        assinatura.setRenovacaoAutomatica(false);
+        assinaturaEmpresaRepository.save(assinatura);
+        preCarregarUnidadesMedida(salva);
+        preCarregarCategorias(salva);
+        return salva;
     }
 
     private void preCarregarUnidadesMedida(Empresa empresa) {
@@ -236,15 +290,31 @@ public class EmpresaService {
     /** Modifica somente a empresa da sessão, com controle de versão e auditoria atômica. */
     @Transactional
     public Empresa updateCadastro(Long id, EmpresaRequest request) {
+        return atualizarDadosGerais(id, request.getVersao(), request);
+    }
+
+    @Transactional
+    public Empresa atualizarDadosGerais(Long id, Integer versao, EmpresaRequest request) {
         TenantAccess.require(id);
-        Empresa current = findById(id);
-        if (request.getVersao() != null && !Objects.equals(request.getVersao(), current.getVersao())) {
+        if (versao == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A versão da empresa é obrigatória para atualização.");
+        }
+        Empresa current = empresaRepository.bloquearCadastro(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa", "ID", id));
+        validarControlesInternos(current, request == null ? null : request.getAtivo(),
+                request == null ? null : request.getEmpresaPrincipal());
+        if (!Objects.equals(versao, current.getVersao())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Os dados foram alterados. Recarregue antes de salvar.");
         }
         Map<String, Object> antes = camposAuditaveis(current);
-        EmpresaMapper.updateEntity(current, request);
-        validarEmpresa(current, current);
+        if (request != null) {
+            EmpresaMapper.updateEntity(current, request);
+            if (Boolean.TRUE.equals(current.getEmpresaPrincipal())) current.setAtivo(true);
+            validarEmpresa(current, current);
+        }
+        current.setDataAtualizacao(LocalDateTime.now());
         Empresa saved = empresaRepository.saveAndFlush(current);
         auditoria.registrar(id, "empresa", id, saved.getVersao(), antes, camposAuditaveis(saved));
         return saved;
@@ -268,16 +338,37 @@ public class EmpresaService {
 
     @Transactional
     public Empresa update(Long id, Empresa empresa) {
-        Empresa current = findById(id);
+        TenantAccess.require(id);
+        Empresa current = empresaRepository.bloquearCadastro(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa", "ID", id));
+        validarControlesInternos(current, empresa.getAtivo(), empresa.getEmpresaPrincipal());
         validarEmpresa(empresa, current);
+        empresa.setAtivo(Boolean.TRUE.equals(current.getEmpresaPrincipal()) ? true : current.getAtivo());
+        empresa.setEmpresaPrincipal(current.getEmpresaPrincipal());
         empresa.setId(current.getId());
         return empresaRepository.save(empresa);
+    }
+
+    private static void validarControlesInternos(Empresa atual, Boolean ativoSolicitado,
+            Boolean empresaPrincipalSolicitada) {
+        if (ativoSolicitado != null && !Objects.equals(ativoSolicitado, atual.getAtivo())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O status da empresa é controlado pelo sistema e não pode ser alterado diretamente.");
+        }
+        if (empresaPrincipalSolicitada != null
+                && !Objects.equals(empresaPrincipalSolicitada, atual.getEmpresaPrincipal())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    Boolean.TRUE.equals(atual.getEmpresaPrincipal())
+                            ? "A empresa principal não pode perder sua classificação de matriz."
+                            : "A classificação hierárquica da empresa é controlada pelo sistema.");
+        }
     }
 
     @Transactional
     public Empresa updateLogoPath(Long id, String logoPath) {
         TenantAccess.require(id);
-        Empresa current = findById(id);
+        Empresa current = empresaRepository.bloquearCadastro(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa", "ID", id));
         String previous = current.getLogoPath();
         if (Objects.equals(previous, logoPath)) return current;
         String before = previous == null || previous.isBlank()
@@ -299,82 +390,135 @@ public class EmpresaService {
      * @param current Entidade atual (null no caso de criação)
      */
     private void validarEmpresa(Empresa empresa, Empresa current) {
+        validarEmpresa(empresa, current, false);
+    }
+
+    private void validarEmpresa(Empresa empresa, Empresa current, boolean cadastroInicial) {
         // ── RN-EMPRESA-01: Nome Fantasia obrigatório ──────────────────────────
         if (empresa.getNomeFantasia() == null || empresa.getNomeFantasia().isBlank()) {
             throw new BusinessException("O Nome Fantasia é obrigatório.");
         }
-        if (empresa.getNomeFantasia().trim().length() < 2) {
+        empresa.setNomeFantasia(empresa.getNomeFantasia().trim());
+        if (empresa.getNomeFantasia().length() < 2 || empresa.getNomeFantasia().length() > 255) {
             throw new BusinessException("O Nome Fantasia deve ter pelo menos 2 caracteres.");
         }
 
         // ── RN-EMPRESA-02: Razão Social obrigatória ───────────────────────────
         if (empresa.getRazaoSocial() == null || empresa.getRazaoSocial().isBlank()) {
-            throw new BusinessException("A Razão Social é obrigatória.");
-        }
-        if (empresa.getRazaoSocial().trim().length() < 2) {
-            throw new BusinessException("A Razão Social deve ter pelo menos 2 caracteres.");
+            if (!cadastroInicial && (current == null || current.getRazaoSocial() != null)) {
+                throw new BusinessException("A Razão Social é obrigatória.");
+            }
+            empresa.setRazaoSocial(null);
+        } else {
+            empresa.setRazaoSocial(empresa.getRazaoSocial().trim());
+            if (empresa.getRazaoSocial().length() < 2 || empresa.getRazaoSocial().length() > 255) {
+                throw new BusinessException("A Razão Social deve ter pelo menos 2 caracteres.");
+            }
         }
         if (empresa.getTipoEmpresa() == null || empresa.getTipoEmpresa().isBlank()) {
             throw new BusinessException("O tipo da empresa é obrigatório.");
         }
-        String tipoEmpresaNormalizado = java.text.Normalizer.normalize(empresa.getTipoEmpresa(), java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").trim().toUpperCase(java.util.Locale.ROOT).replaceAll("[\\s_-]+", "");
-        if (!List.of("MECANICA").contains(tipoEmpresaNormalizado)) {
-            throw new BusinessException("O tipo da empresa é inválido.");
-        }
+        String tipoEmpresaNormalizado = empresa.getTipoEmpresa().trim().toUpperCase(Locale.ROOT);
+        if (tipoEmpresaNormalizado.length() > 40) throw new BusinessException("O tipo da empresa excede 40 caracteres.");
         empresa.setTipoEmpresa(tipoEmpresaNormalizado);
 
-        // ── RN-EMPRESA-03: CPF/CNPJ obrigatório e válido ─────────────────────
-        if (empresa.getCnpj() == null || empresa.getCnpj().isBlank()) {
-            throw new BusinessException("O CPF ou CNPJ é obrigatório.");
+        // O campo de cadastro aceita CPF para pessoa física e CNPJ para pessoa jurídica.
+        String tipoPessoa = empresa.getTipoPessoa() == null ? "PJ"
+                : empresa.getTipoPessoa().trim().toUpperCase(Locale.ROOT);
+        if (!tipoPessoa.equals("PF") && !tipoPessoa.equals("PJ")) {
+            throw new BusinessException("Selecione pessoa física ou jurídica.");
         }
-        String documentoNormalizado = empresa.getCnpj().replaceAll("[^a-zA-Z0-9]", "").toUpperCase(java.util.Locale.ROOT);
-        // O validador de DV pode aceitar sequências uniformes (ex.: 00000000000000).
-        // Bloqueie-as na entrada da Empresa sem alterar o contrato de outros módulos.
-        if (documentoNormalizado.length() == 14
-                && documentoNormalizado.chars().distinct().count() == 1) {
-            throw new BusinessException("CPF ou CNPJ inválido: sequência repetida.");
+        empresa.setTipoPessoa(tipoPessoa);
+        String documentoNormalizado = empresa.getCnpj() == null || empresa.getCnpj().isBlank()
+                ? null : normalizarDocumento(empresa.getCnpj());
+        if (tipoPessoa.equals("PJ") && (documentoNormalizado == null
+                || !DocumentoValidator.isValidCnpj(documentoNormalizado))) {
+            throw new BusinessException("Informe um CNPJ válido para pessoa jurídica.");
         }
-        if (!DocumentoValidator.isValidCpf(empresa.getCnpj()) && !DocumentoValidator.isValidCnpj(empresa.getCnpj())) {
-            throw new BusinessException("CPF ou CNPJ inválido. Verifique os dígitos informados.");
+        if (tipoPessoa.equals("PF") && documentoNormalizado != null
+                && !DocumentoValidator.isValidCpf(documentoNormalizado)) {
+            throw new BusinessException("Informe um CPF válido para pessoa física.");
+        }
+        if (documentoNormalizado != null && empresaRepository.existeOutroCadastroComDocumento(
+                documentoNormalizado, current == null ? 0L : current.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma empresa cadastrada com este documento.");
+        }
+        empresa.setCnpj(documentoNormalizado);
+
+        if (empresa.getCepCadastro() != null && !empresa.getCepCadastro().isBlank()) {
+            String cep = empresa.getCepCadastro().replaceAll("[^0-9]", "");
+            if (!cep.matches("[0-9]{8}")) throw new BusinessException("Informe um CEP válido com 8 dígitos.");
+            empresa.setCepCadastro(cep);
+        } else {
+            empresa.setCepCadastro(null);
         }
 
-        // ── RN-EMPRESA-04: CNPJ único por empresa (exceto ela mesma na atualização) ──
-        String docLimpo = empresa.getCnpj().replaceAll("[^A-Z0-9]", "");
-        Optional<Empresa> existente = empresaRepository.findByCnpj(empresa.getCnpj());
-        if (existente.isPresent()) {
-            boolean ehAMesma = current != null && existente.get().getId().equals(current.getId());
-            if (!ehAMesma) {
-                throw new BusinessException("Já existe uma empresa cadastrada com este CPF/CNPJ.");
+        // E-mail e telefone são legados no cadastro; a tela atual edita os contatos
+        // em contatos_empresa. Valide somente quando o payload realmente os altera.
+        boolean emailAlterado = current == null || !Objects.equals(empresa.getEmail(), current.getEmail());
+        if (emailAlterado) {
+            try {
+                empresa.setEmail(EmailEmpresaValidator.normalizarOpcional(empresa.getEmail(), 120));
+            } catch (IllegalArgumentException invalido) {
+                throw new BusinessException(invalido.getMessage());
             }
         }
-
-        // ── RN-EMPRESA-05: E-mail deve ser válido quando preenchido ───────────
-        if (empresa.getEmail() != null && !empresa.getEmail().isBlank()) {
-            String email = empresa.getEmail().trim();
-            if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
-                throw new BusinessException("O e-mail informado não é válido.");
+        boolean telefoneAlterado = current == null || !Objects.equals(empresa.getTelefone(), current.getTelefone());
+        if (telefoneAlterado) {
+            try {
+                String telefone = TelefoneBrasilValidator.normalizar(empresa.getTelefone());
+                if (empresa.getTelefone() != null && !empresa.getTelefone().isBlank() && telefone == null) {
+                    throw new IllegalArgumentException("Telefone inválido.");
+                }
+                empresa.setTelefone(telefone);
+            } catch (IllegalArgumentException invalido) {
+                throw new BusinessException(invalido.getMessage());
             }
         }
 
         // ── RN-EMPRESA-06: Site deve começar com http(s) quando preenchido ────
-        if (empresa.getSite() != null && !empresa.getSite().isBlank()) {
+        boolean siteAlterado = current == null || !Objects.equals(empresa.getSite(), current.getSite());
+        if (siteAlterado && empresa.getSite() != null) {
             String site = empresa.getSite().trim();
-            if (!site.matches("^https?://.+\\..+")) {
-                throw new BusinessException("O site deve começar com http:// ou https://.");
+            if (!site.isEmpty()) {
+                try {
+                    URI uri = URI.create(site);
+                    if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                            || uri.getHost() == null || uri.getRawUserInfo() != null) {
+                        throw new IllegalArgumentException();
+                    }
+                    empresa.setSite(uri.toASCIIString());
+                } catch (IllegalArgumentException invalido) {
+                    throw new BusinessException("Informe um endereço de site HTTP ou HTTPS válido, sem credenciais.");
+                }
+            } else {
+                empresa.setSite(null);
             }
         }
 
         // ── RN-EMPRESA-07: Data de abertura não pode ser no futuro ────────────
-        if (empresa.getDataAbertura() != null && empresa.getDataAbertura().isAfter(LocalDate.now())) {
+        if ((current == null || !Objects.equals(empresa.getDataAbertura(), current.getDataAbertura()))
+                && empresa.getDataAbertura() != null && empresa.getDataAbertura().isAfter(LocalDate.now())) {
             throw new BusinessException("A data de abertura da empresa não pode ser uma data futura.");
         }
     }
 
+    private static String normalizarDocumento(String documento) {
+        String valor = documento == null ? "" : documento.trim();
+        if (!valor.matches("[a-zA-Z0-9./\\-\\s]+")) {
+            throw new BusinessException("CPF ou CNPJ contém caracteres não permitidos.");
+        }
+        return valor.replaceAll("[./\\-\\s]", "").toUpperCase(Locale.ROOT);
+    }
+
     @Transactional
     public void delete(Long id) {
-        if (!empresaRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Empresa", "ID", id);
+        TenantAccess.require(id);
+        Empresa empresa = empresaRepository.bloquearCadastro(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa", "ID", id));
+        if (Boolean.TRUE.equals(empresa.getEmpresaPrincipal())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A empresa principal (matriz) não pode ser excluída.");
         }
         empresaRepository.deleteById(id);
     }

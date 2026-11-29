@@ -5,6 +5,9 @@ import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
+import com.neritech.saas.rh.domain.Funcionario;
+import com.neritech.saas.rh.domain.enums.StatusFuncionario;
+import com.neritech.saas.rh.repository.FuncionarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -18,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@org.springframework.test.context.jdbc.Sql(scripts = "/sql/adm009_010_test_schema.sql")
 @AutoConfigureMockMvc
 class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
@@ -26,7 +28,29 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired GrupoUsuarioRepository funcoes;
     @Autowired UsuarioRepository usuarios;
+    @Autowired FuncionarioRepository funcionarios;
     @Autowired PasswordEncoder encoder;
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "NERITECH_CRIAR_CONTA_PLAYWRIGHT_TRANSPORTADORAS", matches = "true")
+    void preparaContaFicticiaDoPlaywright() {
+        String email = System.getenv("NERITECH_TEST_USERNAME");
+        String senha = System.getenv("NERITECH_TEST_PASSWORD");
+        assertThat(email).startsWith("transportadoras-browser-").endsWith("@t.invalid");
+        assertThat(senha).isNotNull().hasSizeGreaterThanOrEqualTo(24);
+        long empresa = empresa("PW");
+        var grupo = funcoes.save(TestDataBuilder.umGrupoUsuario().comNome("ADMIN").comEmpresaId(empresa).build());
+        var usuario = usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa).comEmail(email)
+                .comSenha(encoder.encode(senha)).comGrupo(grupo).build());
+        var funcionario = new Funcionario();
+        funcionario.setEmpresaId(empresa);
+        funcionario.setUsuarioId(usuario.getId());
+        funcionario.setNomeCompleto("Operador fictício de Transportadoras");
+        funcionario.setMatricula("transportadoras-qa");
+        funcionario.setDataAdmissao(java.time.LocalDate.now());
+        funcionario.setStatus(StatusFuncionario.ATIVO);
+        funcionarios.save(funcionario);
+    }
 
     @Test void documentosDuplicadosEReusoExplicitoSemOutroCadastro() throws Exception {
         long empresa = empresa("A");
@@ -70,6 +94,13 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("""
             SELECT COUNT(*) FROM fornecedores WHERE empresa_id=? AND cnpj = '11444777000161'
             """, Long.class, empresa)).isEqualTo(1L);
+        mvc.perform(delete("/v1/transportadoras/{id}", supplierId)
+                .header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForMap("SELECT nome_fantasia, ativo, transportadora FROM fornecedores WHERE id=?", supplierId))
+                .containsEntry("nome_fantasia", "Fornecedor Compartilhado")
+                .containsEntry("ativo", true).containsEntry("transportadora", false);
+        mvc.perform(get("/v1/transportadoras/{id}", supplierId)
+                .header("Authorization", "Bearer " + token)).andExpect(status().isNotFound());
     }
 
     @Test void vinculoPedidoPreservaDocumentoEInativacaoNaoDesativaFornecedor() throws Exception {
@@ -129,7 +160,7 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
                 String.class, purchase)).isEqualTo("NF-PRESERVADA");
         assertThat(jdbc.queryForObject("SELECT transportadora_id FROM pedidos_fornecedor WHERE id=?",
                 Long.class, purchase)).isEqualTo(carrier);
-        // A transportadora permanece disponível porque sua exclusão foi bloqueada pela FK.
+        // O pedido histórico impede a remoção do papel logístico.
         long novoPedido = jdbc.queryForObject("""
             INSERT INTO pedidos_fornecedor (empresa_id, fornecedor_id, numero_pedido, responsavel,
                 status, data_cadastro) VALUES (?, ?, 752, 'Comprador', 'PENDENTE', now()) RETURNING id
@@ -161,6 +192,41 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").isNumber());
+        int versaoAtiva = jdbc.queryForObject("SELECT versao FROM fornecedores WHERE id=?", Integer.class, carrier);
+        mvc.perform(put("/v1/transportadoras/{id}", carrier).header("Authorization", "Bearer " + tokenA)
+                .header("If-Match", Integer.toString(versaoAtiva)).contentType(MediaType.APPLICATION_JSON)
+                .content(request("11222333000181", carrier, false)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.ativo").value(false));
+        mvc.perform(put("/v1/transportadoras/{id}/pedidos/{pedido}", carrier, novoPedido)
+                .header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isConflict());
+        mvc.perform(get("/v1/transportadoras/pedidos/{id}", purchase)
+                .header("Authorization", "Bearer " + tokenA)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.numeroNf").value("NF-PRESERVADA"));
+        assertThat(jdbc.queryForObject("SELECT ativo FROM fornecedores WHERE id=?", Boolean.class, carrier)).isTrue();
+    }
+
+    @Test void pesquisaDocumentosFormatadosEValidaTelefoneEUf() throws Exception {
+        long empresa = empresa("F");
+        String token = login(empresa, "carrierDoc" + empresa + "@t.invalid", "ADMIN");
+        String authorization = "Bearer " + token;
+        String caminho = "/v1/transportadoras";
+        var payload = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(request("ab.12c.d34/ef56-02", null, true));
+        payload.put("telefone", "(81) 99999-9999").put("numero", "S/N");
+        mvc.perform(post(caminho).header("Authorization", authorization).contentType(MediaType.APPLICATION_JSON)
+                .content(payload.toString())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.cnpj").value("AB12CD34EF5602"))
+                .andExpect(jsonPath("$.data.telefone").value("81999999999"))
+                .andExpect(jsonPath("$.data.numero").value("S/N"));
+        mvc.perform(get(caminho).header("Authorization", authorization)
+                .param("busca", "AB.12C.D34/EF56-02").param("sort", "nomeFantasia,asc"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1));
+        payload.put("cnpj", "11444777000161").put("estado", "XX");
+        mvc.perform(post(caminho).header("Authorization", authorization).contentType(MediaType.APPLICATION_JSON)
+                .content(payload.toString())).andExpect(status().isUnprocessableEntity());
+        payload.put("estado", "PE").put("telefone", "81999-000");
+        mvc.perform(post(caminho).header("Authorization", authorization).contentType(MediaType.APPLICATION_JSON)
+                .content(payload.toString())).andExpect(status().isUnprocessableEntity());
     }
 
     @Test void enderecoEstruturadoRetornaNaApiEExigeCamposObrigatorios() throws Exception {
@@ -237,10 +303,17 @@ class TransportadoraTenantIntegrationTest extends AbstractIntegrationTest {
         return json.writeValueAsString(data);
     }
     private long empresa(String suffix) {
-        return jdbc.queryForObject("""
+        long id = jdbc.queryForObject("""
             INSERT INTO empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro)
             VALUES (?, ?, ?, true, now()) RETURNING id
             """, Long.class, suffix + Long.toString(System.nanoTime(), 36), "Empresa " + suffix, "Empresa " + suffix);
+        int assinaturas = jdbc.update("""
+            INSERT INTO assinaturas_empresas (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status)
+            SELECT ?, id, current_date, current_date + 30, 0, 'ATIVO'
+            FROM planos_assinatura WHERE nivel = 3 AND ativo ORDER BY id LIMIT 1
+            """, id);
+        assertThat(assinaturas).isEqualTo(1);
+        return id;
     }
     private long fornecedorBasico(long tenant) {
         return jdbc.queryForObject("""

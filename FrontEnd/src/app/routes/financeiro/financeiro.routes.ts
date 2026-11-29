@@ -102,6 +102,13 @@ export const routes: Routes = [
   },
   {
     path: 'comissoes',
+    canActivate: [permissionGuard],
+    data: {
+      title: 'Comissões',
+      breadcrumb: ['Gestão de pessoas', 'Comissões'],
+      requiredPermissions: ['ADMIN', 'FIN_COMISSOES', 'GERAL_CONFIG_SISTEMA'],
+      permissionMode: 'any'
+    },
     loadComponent: () => import('./comissoes/comissoes').then(m => m.ComissoesComponent),
   },
   { path: '', redirectTo: 'pagar', pathMatch: 'full' },

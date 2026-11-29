@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { NivelCombustivel } from '../os/models/os.models';
 import { OrcamentoRequest, OrcamentoResponse, PropostaOrcamento, PropostaOrcamentoItem, CriarPropostaOrcamento, ItemPropostaRequest } from './models/orcamento.models';
 
 @Injectable({ providedIn: 'root' })
@@ -48,7 +49,13 @@ export class OrcamentoService {
     return this.http.post<{ token: string }>(`${this.propostaUrl}/${id}/enviar`, {});
   }
 
-  finalizarProposta(id: number, dados: { dataEntrada: string; previsaoSaida: string; quilometragemEntrada: number; autorizacaoComplementar?: string }): Observable<PropostaOrcamento> {
+  finalizarProposta(id: number, dados: {
+    dataEntrada: string;
+    previsaoSaida: string;
+    quilometragemEntrada: number;
+    autorizacaoComplementar?: string;
+    nivelCombustivelEntrada?: NivelCombustivel;
+  }): Observable<PropostaOrcamento> {
     return this.http.post<PropostaOrcamento>(`${this.propostaUrl}/${id}/finalizar`, dados);
   }
 

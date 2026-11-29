@@ -1,30 +1,23 @@
-<main class="min-h-screen space-y-4 bg-[#f7f8fa] px-4 py-5 sm:px-6 lg:px-8">
-  <nav aria-label="Caminho de navegação" class="text-[11px] text-[#98a3b2]">Sistema Ultracar <span class="mx-2">›</span> Gestão de pessoas <span class="mx-2">›</span> EPI’s</nav>
-  <nav aria-label="Gestão de pessoas" class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-    <a routerLink="/configuracoes/colaboradores" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><span aria-hidden="true">♙</span>Funcionários</a>
-    <a routerLink="/configuracoes/cargos" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><span aria-hidden="true">▣</span>Cargos</a>
-    <span aria-current="page" class="inline-flex items-center gap-2 rounded-lg bg-blue-100 px-3 py-2 text-sm font-medium text-blue-900"><span aria-hidden="true">♢</span>EPI’s</span>
-    <a routerLink="/financeiro/comissoes" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><span aria-hidden="true">♧</span>Comissões</a>
-  </nav>
+<main class="nt-gestao-pessoas-page min-h-screen space-y-4 bg-[#f7f8fa] px-4 py-5 sm:px-6 lg:px-8">
+  <app-abas-gestao-pessoas />
   <header class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-[28px] font-semibold tracking-tight text-[#101828]">EPI’s <span title="Equipamentos de Proteção Individual" class="text-base text-[#18328A]">⬡</span></h1>
+    <h1 class="text-[28px] font-semibold tracking-tight text-[#101828]">EPIs</h1>
     <button type="button" (click)="novo()" class="rounded-lg bg-[#83ef47] px-5 py-2.5 text-[13px] font-medium text-[#102000] hover:bg-[#74e635]"><span aria-hidden="true">＋</span> Novo EPI</button>
   </header>
   <div class="relative">
     <label for="epi-pesquisa" class="sr-only">Pesquisar EPIs</label>
     <input id="epi-pesquisa" type="search" [ngModel]="pesquisa" (ngModelChange)="alterarPesquisa($event)"
-      placeholder="Pesquisar epis" class="h-10 w-full rounded-lg border border-[#ccd4df] bg-white px-4 text-[13px] outline-none focus:border-[#18328A]" />
+      placeholder="Pesquisar por nome ou CA" class="h-10 w-full rounded-lg border border-[#ccd4df] bg-white px-4 text-[13px] outline-none focus:border-[#18328A]" />
   </div>
-  <p *ngIf="notice" role="status" class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{{ notice }}</p>
   <section aria-label="Listagem de EPIs" class="overflow-hidden rounded-lg border border-[#e1e5eb] bg-white shadow-sm">
     <div *ngIf="loading" class="p-12 text-center text-sm text-slate-500" role="status">Carregando EPIs...</div>
     <div *ngIf="error && !loading" class="p-10 text-center text-sm text-red-700" role="alert">{{ error }}
       <button type="button" (click)="carregar()" class="ml-2 underline">Tentar novamente</button>
     </div>
-    <div *ngIf="!loading && !error" class="overflow-x-auto">
+    <div *ngIf="!loading && !error" class="overflow-x-auto" role="region" aria-label="EPIs ativos" tabindex="0">
       <table class="w-full min-w-[500px] text-left text-[13px]">
         <thead class="border-b border-slate-200 text-slate-500"><tr>
-          <th scope="col" class="w-1/4 px-4 py-4 font-medium">Descrição</th>
+          <th scope="col" class="w-1/4 px-4 py-4 font-medium">Nome</th>
           <th scope="col" class="px-4 py-4 font-medium">Nº do certificado de aprovação</th>
           <th scope="col" class="px-4 py-4 text-right font-medium"><span class="sr-only">Ações</span></th>
         </tr></thead>
@@ -33,75 +26,68 @@
             <td class="px-4 py-4"><button type="button" (click)="editar(epi)" class="font-medium text-[#18328A] hover:underline">{{ epi.nome }}</button></td>
             <td class="px-4 py-4 text-slate-600">{{ epi.numeroCa || 'Não informado' }}</td>
             <td class="px-4 py-4 text-right">
-              <button type="button" (click)="inativar(epi)" [disabled]="inativando" [attr.aria-label]="'Excluir EPI ' + epi.nome" title="Excluir EPI" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-red-500 hover:bg-red-50 disabled:opacity-50"><svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>
+              <button type="button" (click)="inativar(epi)" [disabled]="inativando" [attr.aria-label]="'Desativar EPI ' + epi.nome" title="Desativar EPI" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-red-600 hover:bg-red-50 disabled:opacity-50"><svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></button>
             </td>
           </tr>
-          <tr *ngIf="registros.length === 0"><td colspan="3" class="h-[122px] text-center text-[#8c98a8]">▧ &nbsp;Não há dados</td></tr>
+          <tr *ngIf="registros.length === 0"><td colspan="3" class="h-[122px] text-center text-slate-500">{{ pesquisa.trim() ? 'Nenhum EPI encontrado' : 'Nenhum EPI ativo cadastrado' }}</td></tr>
         </tbody>
       </table>
     </div>
   </section>
-  <nav *ngIf="totalPages>1" aria-label="Paginação de EPIs" class="flex items-center justify-between gap-3">
-    <span class="text-xs text-slate-500">{{ total }} EPI(s) · Página {{ page + 1 }} de {{ totalPages }}</span>
+  <nav *ngIf="totalPages > 1 && !error" aria-label="Paginação de EPIs" class="flex flex-wrap items-center gap-3 pb-20 sm:pb-0">
     <div class="flex gap-2">
-      <button type="button" (click)="mudarPagina(-1)" [disabled]="page === 0 || loading" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm disabled:opacity-40">Anterior</button>
-      <button type="button" (click)="mudarPagina(1)" [disabled]="page + 1 >= totalPages || loading" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm disabled:opacity-40">Próximo</button>
+      <button type="button" (click)="mudarPagina(-1)" [disabled]="page === 0 || loading" class="scroll-mb-24 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm disabled:opacity-40">Anterior</button>
+      <button type="button" (click)="mudarPagina(1)" [disabled]="page + 1 >= totalPages || loading" class="scroll-mb-24 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm disabled:opacity-40">Próximo</button>
     </div>
+    <span class="text-xs text-slate-500">{{ total }} EPI(s) · Página {{ page + 1 }} de {{ totalPages }}</span>
   </nav>
 
   <ng-template #epiFormPortal>
   <div class="fixed inset-0 z-[30000]">
-    <button type="button" (click)="fechar()" class="absolute inset-0 h-full w-full bg-black/30" aria-label="Fechar cadastro de EPI"></button>
+    <button type="button" (click)="fechar()" [disabled]="saving" tabindex="-1" class="absolute inset-0 h-full w-full bg-black/30" aria-label="Fechar formulário de EPI"></button>
     <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="epi-drawer-title"
-      (keydown.escape)="fechar()" class="absolute inset-y-0 right-0 flex w-full max-w-[780px] flex-col border-l border-slate-200 bg-white shadow-2xl">
-      <header class="flex min-h-[75px] items-center justify-between border-b border-[#e1e5eb] px-8 py-4">
-        <div><h2 id="epi-drawer-title" class="font-semibold text-slate-950">{{ selectedId ? 'Editar EPI' : 'Cadastro de EPI' }}</h2><p class="text-xs text-slate-500">Preencha as informações para registrar um novo EPI</p></div>
-        <button type="button" (click)="fechar()" aria-label="Fechar" class="rounded-lg px-3 py-2 hover:bg-slate-50">✕</button>
+      (keydown.escape)="fechar()" class="nt-gestao-pessoas-drawer absolute inset-y-0 right-0 flex w-full max-w-[780px] flex-col border-l border-slate-200 bg-white shadow-2xl">
+      <header class="flex min-h-[75px] items-center justify-between border-b border-[#e1e5eb] px-4 py-4 sm:px-8">
+        <h2 id="epi-drawer-title" class="font-semibold text-slate-950">{{ selectedId ? 'Editar EPI' : 'Cadastro de EPI' }}</h2>
+        <button type="button" (click)="fechar()" [disabled]="saving" aria-label="Fechar" class="rounded-lg px-3 py-2 hover:bg-slate-50">✕</button>
       </header>
-      <form id="epi-form" (ngSubmit)="salvar()" #epiForm="ngForm" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-8 py-5">
-        <label class="flex flex-col gap-2 text-sm font-medium text-slate-900"><span>Nome <span class="text-red-600">*</span></span>
-          <input name="nome" required minlength="2" maxlength="160" [(ngModel)]="form.nome"
-            class="h-11 rounded-lg border border-slate-300 px-3 font-normal outline-none focus:border-blue-700" />
-        </label>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label class="flex flex-col gap-2 text-sm font-medium">Nº do certificado de aprovação
-            <input name="numeroCa" [(ngModel)]="form.numeroCa" maxlength="32" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
+      <form id="epi-form" (ngSubmit)="salvar(epiForm)" #epiForm="ngForm" class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8">
+        <fieldset [disabled]="saving" class="min-w-0 space-y-4">
+          <label class="flex flex-col gap-2 text-sm font-medium text-slate-900"><span>Nome <span class="text-red-600" aria-hidden="true">*</span></span>
+            <input name="nome" required minlength="2" maxlength="160" [(ngModel)]="form.nome" #nomeEpi="ngModel" cdkFocusInitial
+              [attr.aria-invalid]="nomeEpi.touched && form.nome.trim().length < 2 ? 'true' : null"
+              [attr.aria-describedby]="nomeEpi.touched && form.nome.trim().length < 2 ? 'epi-nome-erro' : null"
+              class="h-11 rounded-lg border border-slate-300 px-3 font-normal outline-none focus:border-blue-700" />
           </label>
-          <label class="flex flex-col gap-2 text-sm font-medium">Categoria
-            <input name="categoria" [(ngModel)]="form.categoria" maxlength="90" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
+          <p *ngIf="nomeEpi.touched && form.nome.trim().length < 2" id="epi-nome-erro" class="text-sm text-red-700">Informe um nome com pelo menos 2 caracteres.</p>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label class="flex flex-col gap-2 text-sm font-medium">Nº do certificado de aprovação
+              <input name="numeroCa" [(ngModel)]="form.numeroCa" maxlength="32" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
+            </label>
+            <label class="flex flex-col gap-2 text-sm font-medium">Categoria
+              <input name="categoria" [(ngModel)]="form.categoria" maxlength="90" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
+            </label>
+            <label class="flex flex-col gap-2 text-sm font-medium">Fabricante
+              <input name="fabricante" [(ngModel)]="form.fabricante" maxlength="120" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
+            </label>
+            <label class="flex flex-col gap-2 text-sm font-medium">Tamanho
+              <input name="tamanho" [(ngModel)]="form.tamanho" maxlength="40" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
+            </label>
+          </div>
+          <label class="flex flex-col gap-2 text-sm font-medium">Especificações técnicas
+            <textarea name="especificacoes" rows="3" [(ngModel)]="form.especificacoes" maxlength="4000" class="rounded-lg border border-slate-300 p-3 font-normal"></textarea>
           </label>
-          <label class="flex flex-col gap-2 text-sm font-medium">Fabricante
-            <input name="fabricante" [(ngModel)]="form.fabricante" maxlength="120" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
+          <label class="flex flex-col gap-2 text-sm font-medium">Descrição
+            <textarea name="descricao" rows="3" [(ngModel)]="form.descricao" maxlength="4000" class="rounded-lg border border-slate-300 p-3 font-normal"></textarea>
           </label>
-          <label class="flex flex-col gap-2 text-sm font-medium">Tamanho
-            <input name="tamanho" [(ngModel)]="form.tamanho" maxlength="40" class="h-11 rounded-lg border border-slate-300 px-3 font-normal" />
-          </label>
-        </div>
-        <label class="flex flex-col gap-2 text-sm font-medium">Especificações técnicas
-          <textarea name="especificacoes" rows="3" [(ngModel)]="form.especificacoes" maxlength="4000" class="rounded-lg border border-slate-300 p-3 font-normal"></textarea>
-        </label>
-        <label class="flex flex-col gap-2 text-sm font-medium">Descrição
-          <textarea name="descricao" rows="3" [(ngModel)]="form.descricao" maxlength="4000" class="rounded-lg border border-slate-300 p-3 font-normal"></textarea>
-        </label>
-        <p *ngIf="formError" role="alert" class="text-sm text-red-700">{{ formError }}</p>
+        </fieldset>
       </form>
-      <footer class="flex justify-end gap-3 border-t border-slate-200 px-8 py-3">
+      <footer class="flex flex-wrap justify-end gap-3 border-t border-slate-200 px-4 py-3 sm:px-8">
         <button type="button" (click)="fechar()" [disabled]="saving" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm">Cancelar</button>
-        <button type="submit" form="epi-form" [disabled]="saving || !form.nome || form.nome.trim().length < 2"
+        <button type="submit" form="epi-form" [disabled]="saving || epiForm.invalid || form.nome.trim().length < 2"
           class="rounded-lg bg-[#83ef47] px-5 py-2.5 text-[13px] font-medium text-[#102000] disabled:bg-[#eaedf1] disabled:text-[#a8b2c0]">{{ saving ? 'Salvando...' : (selectedId ? 'Salvar alterações' : 'Salvar') }}</button>
       </footer>
     </section>
   </div>
   </ng-template>
-  <div *ngIf="epiParaInativar" class="fixed inset-0 z-[90] grid place-items-center p-4" role="presentation">
-    <button type="button" class="absolute inset-0 bg-black/50" (click)="cancelarInativacao()" aria-label="Cancelar exclusão"></button>
-    <section role="alertdialog" aria-modal="true" aria-labelledby="epi-excluir-titulo" class="relative w-full max-w-[440px] rounded-lg bg-white p-6 shadow-2xl">
-      <h2 id="epi-excluir-titulo" class="text-[17px] font-semibold text-[#101828]">Excluir EPI</h2>
-      <p class="mt-3 text-[14px] leading-6 text-[#475467]">Deseja excluir <strong>{{ epiParaInativar.nome }}</strong>? As entregas já registradas serão preservadas no histórico.</p>
-      <footer class="mt-6 flex justify-end gap-3">
-        <button type="button" (click)="cancelarInativacao()" [disabled]="inativando" class="rounded-lg border border-[#cbd4df] px-5 py-2.5 text-[13px]">Cancelar</button>
-        <button type="button" (click)="confirmarInativacao()" [disabled]="inativando" class="rounded-lg bg-[#ffe1e3] px-5 py-2.5 text-[13px] font-medium text-[#d7353d] disabled:opacity-50">{{ inativando ? 'Excluindo...' : 'Excluir EPI' }}</button>
-      </footer>
-    </section>
-  </div>
 </main>

@@ -18,6 +18,8 @@
 .em-painel .etapa-inativa { opacity: .45; }
 .em-painel .continuar-abertura-os { display: flex; justify-content: flex-end; padding: 0 20px 20px; }
 .continuar-abertura-os button { display: flex; align-items: center; justify-content: center; gap: 16px; width: calc(50% - 8px); min-height: 42px; border: 0; border-radius: 8px; background: #91f143; color: #10245f; font: inherit; cursor: pointer; }
+.continuar-abertura-os .sem-veiculo { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+.continuar-abertura-os button:disabled { opacity: .5; cursor: not-allowed; }
 .em-painel .conteudo-cadastro-os > div { margin: 0; border-color: #e7e9ec; border-radius: 8px; box-shadow: 0 4px 14px #1018280a; }
 .em-painel .conteudo-cadastro-os > div > div:first-child { padding: 20px; border: 0; background: #fff; }
 .em-painel .conteudo-cadastro-os h3 { margin: 0; color: #8993a0; font-size: 15px; font-weight: 500; }
@@ -27,7 +29,19 @@
 .rodape-cadastro-os button { display: flex; align-items: center; justify-content: center; gap: 12px; flex: 1; min-height: 42px; border: 1px solid #cbd3df; border-radius: 8px; background: #fff; color: #000; font: inherit; font-size: 15px; cursor: pointer; }
 .rodape-cadastro-os .salvar-cadastro-os { border-color: #91f143; background: #91f143; color: #10245f; }
 .rodape-cadastro-os button:disabled { opacity: .55; cursor: wait; }
-@media(max-width: 600px) { .em-painel .conteudo-cadastro-os { padding: 16px; } .em-painel .conteudo-cadastro-os .grid { grid-template-columns: 1fr; } .rodape-cadastro-os { padding: 16px; } }
+@media (max-width: 600px) {
+  .em-painel .cabecalho-cadastro-os { flex-basis: auto; }
+  .fechar-cadastro-os { flex-shrink: 0; }
+  .em-painel .conteudo-cadastro-os { padding: 16px; }
+  .em-painel .conteudo-cadastro-os .grid { grid-template-columns: minmax(0, 1fr); }
+  .em-painel .conteudo-cadastro-os .grid > div { min-width: 0; }
+  .rodape-cadastro-os { padding: 16px; }
+}
+
+@media (max-width: 400px) {
+  .em-painel .continuar-abertura-os { flex-direction: column; gap: 8px; }
+  .em-painel .continuar-abertura-os button { width: 100%; }
+}
 
 /* Linha 2: Funcionário, Situação, Km, Reserviço, Reboque */
 .grid-row:nth-of-type(2) {

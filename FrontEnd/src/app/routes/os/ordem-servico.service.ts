@@ -5,6 +5,14 @@ import { catchError, map } from 'rxjs/operators';
 import { LocalStorageService } from '@shared/services/storage.service';
 import { environment } from '../../../environments/environment';
 import { Page, OrdemServicoRequest, OrdemServicoResponse, ItemOSProdutoRequest, ItemOSProdutoResponse, ItemOSServicoRequest, ItemOSServicoResponse, DiagnosticoRequest, DiagnosticoResponse } from './models/os.models';
+import { FiltroConsultaOS, IndicadorOS, LinhaConsultaOS, MetodoAprovacao, OpcoesConsultaOS } from './models/os.models';
+
+export interface OpcoesAberturaOS {
+  empresa?: string;
+  responsaveis: { id: number; nome: string }[];
+  quilometragemObrigatoria: boolean;
+  nivelCombustivelObrigatorio: boolean;
+}
 
 @Injectable({ providedIn: 'root' })
 export class OrdemServicoService {
@@ -35,6 +43,48 @@ export class OrdemServicoService {
   }
 
   // ========== ORDEM DE SERVIÇO ==========
+  consultar(filtro: FiltroConsultaOS, pagina: number, tamanho: number, sort: string): Observable<Page<LinhaConsultaOS>> {
+    const params = this.parametrosConsulta(filtro).set('page', pagina).set('size', tamanho).set('sort', sort);
+    return this.http.get<Page<LinhaConsultaOS>>(`${this.base}/consulta`, { params });
+  }
+
+  opcoesConsulta(): Observable<OpcoesConsultaOS> {
+    return this.http.get<OpcoesConsultaOS>(`${this.base}/consulta/opcoes`);
+  }
+
+  indicadores(filtro: FiltroConsultaOS): Observable<IndicadorOS[]> {
+    return this.http.get<IndicadorOS[]>(`${this.base}/consulta/indicadores`, { params: this.parametrosConsulta(filtro) });
+  }
+
+  atualizarEtiqueta(ordem: LinhaConsultaOS, etiquetaId: number | null): Observable<void> {
+    return this.http.put<void>(`${this.base}/${ordem.id}/etiqueta`, { etiquetaId, versao: ordem.versao });
+  }
+
+  autorizar(id: number, metodo: MetodoAprovacao, versao: number): Observable<OrdemServicoResponse> {
+    return this.http.post<OrdemServicoResponse>(`${this.base}/${id}/autorizacao`, { metodo, versao });
+  }
+
+  alterarStatus(id: number, statusId: number, versao: number): Observable<OrdemServicoResponse> {
+    return this.http.put<OrdemServicoResponse>(`${this.base}/${id}/status`, { statusId, versao });
+  }
+
+  importarOrdens(ordens: Omit<OrdemServicoRequest, 'empresaId'>[]): Observable<{ ordens: { id: number; numeroOS: string }[] }> {
+    return defer(() => {
+      const empresaId = this.getTenantId();
+      return this.http.post<{ ordens: { id: number; numeroOS: string }[] }>(`${this.base}/importacao`, {
+        ordens: ordens.map(ordem => ({ ...ordem, empresaId })),
+      });
+    });
+  }
+
+  private parametrosConsulta(filtro: FiltroConsultaOS): HttpParams {
+    let params = new HttpParams();
+    for (const [chave, valor] of Object.entries(filtro)) {
+      if (valor != null && valor !== '') params = params.set(chave, String(valor));
+    }
+    return params;
+  }
+
   list(params?: { page?: number; size?: number; sort?: string; search?: string; tipo?: string; dataTipo?: string; de?: string; ate?: string; status?: string }): Observable<Page<OrdemServicoResponse>> {
     return defer(() => {
       const empresaId = this.getTenantId();
@@ -60,6 +110,17 @@ export class OrdemServicoService {
       const body: OrdemServicoRequest = { ...dto, empresaId: tenantId };
       return this.http.post<OrdemServicoResponse>(this.base, body);
     });
+  }
+
+  opcoesAbertura(): Observable<OpcoesAberturaOS> {
+    return this.http.get<OpcoesAberturaOS>(`${this.base}/abertura/opcoes`);
+  }
+
+  abrir(dto: Omit<OrdemServicoRequest, 'empresaId'>, gerarAtividade: boolean): Observable<OrdemServicoResponse> {
+    return defer(() => this.http.post<OrdemServicoResponse>(`${this.base}/abertura`, {
+      ordem: { ...dto, empresaId: this.getTenantId() },
+      gerarAtividade
+    }));
   }
 
   createVendaBalcao(dto: { ordemServico: any, produtos: any[] }): Observable<OrdemServicoResponse> {
@@ -90,11 +151,12 @@ export class OrdemServicoService {
   }
 
 
-  update(id: number | string, dto: Omit<OrdemServicoRequest, 'empresaId'>): Observable<OrdemServicoResponse> {
+  update(id: number | string, dto: Omit<OrdemServicoRequest, 'empresaId'>, versao?: number): Observable<OrdemServicoResponse> {
     return defer(() => {
       const tenantId = this.getTenantId();
       const body: OrdemServicoRequest = { ...dto, empresaId: tenantId };
-      return this.http.put<OrdemServicoResponse>(`${this.base}/${id}`, body);
+      const params = versao == null ? undefined : new HttpParams().set('versao', versao);
+      return this.http.put<OrdemServicoResponse>(`${this.base}/${id}`, body, { params });
     });
   }
 

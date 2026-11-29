@@ -40,7 +40,7 @@ describe('FuncionarioService ADM-004', () => {
     list.flush({ content: [], totalElements: 0 });
   });
 
-  it('sends tenant-scoped filters and uses soft-delete endpoint', () => {
+  it('inativa com versão e mantém a exclusão definitiva em uma operação separada', () => {
     service.list({ page: 0, size: 20, nomeCompleto: 'Ana', status: 'ATIVO' }).subscribe();
     const list = http.expectOne(r => r.url === `${environment.baseUrl}/v1/rh/funcionarios`);
     expect(list.request.params.get('empresaId')).toBe('12');
@@ -48,9 +48,16 @@ describe('FuncionarioService ADM-004', () => {
     expect(list.request.params.get('status')).toBe('ATIVO');
     list.flush({ content: [], totalElements: 0 });
 
+    service.alterarSituacao(7, 'INATIVO', 3).subscribe();
+    const situacao = http.expectOne(`${environment.baseUrl}/v1/rh/funcionarios/7/situacao`);
+    expect(situacao.request.method).toBe('PATCH');
+    expect(situacao.request.body).toEqual({ status: 'INATIVO', versao: 3 });
+    expect(situacao.request.headers.get('X-Tenant-Id')).toBe('12');
+    situacao.flush({ id: 7, status: 'INATIVO', versao: 4 });
+
     service.delete(7).subscribe();
-    const deactivate = http.expectOne(`${environment.baseUrl}/v1/rh/funcionarios/7`);
-    expect(deactivate.request.method).toBe('DELETE');
-    deactivate.flush(null);
+    const exclusao = http.expectOne(`${environment.baseUrl}/v1/rh/funcionarios/7`);
+    expect(exclusao.request.method).toBe('DELETE');
+    exclusao.flush(null);
   });
 });

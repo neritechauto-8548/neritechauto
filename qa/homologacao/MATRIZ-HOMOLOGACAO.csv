@@ -1,0 +1,56 @@
+etapa,funcionalidade,id,requisito,status,evidencia
+01.02,Funcionários,F01,Formulário real cadastro CPF contato e datas,APROVADO,01-funcionarios.md
+01.02,Funcionários,F02,Duplicidade edição e persistência,APROVADO,01-funcionarios.md
+01.02,Funcionários,F03,Consulta busca filtros ordenação e exportação,APROVADO,01-funcionarios.md
+01.02,Funcionários,F04,Vínculo com cargo e bloqueio de novas atribuições,APROVADO,01-funcionarios.md
+01.02,Funcionários,F05,Conta opcional permissões e desligamento,APROVADO,01-funcionarios.md
+01.02,Funcionários,F06,Situação histórico e proteção de exclusão,APROVADO,01-funcionarios.md
+01.02,Funcionários,F07,Fotografia documentos e auditoria,PARCIAL,01-funcionarios.md
+01.02,Cargos,C01,Cadastro descrição edição e normalização,APROVADO,02-cargos.md
+01.02,Cargos,C02,Busca paginação e filtro ativo/inativo,PENDENTE,02-cargos.md
+01.02,Cargos,C03,Inativação reativação e preservação de vínculos,APROVADO,02-cargos.md
+01.02,Cargos,C04,Seletores e configuração de comissão,PENDENTE,02-cargos.md
+01.02,Cargos,C05,Autorização e isolamento,APROVADO,02-cargos.md
+01.02,EPIs,E01,Catálogo pesquisa edição e inativação,APROVADO,03-epis.md
+01.02,EPIs,E02,Entrega com quantidade datas e autor,APROVADO,03-epis.md
+01.02,EPIs,E03,Lote transacional e repetição sem duplicar,APROVADO,03-epis.md
+01.02,EPIs,E04,Devolução perda descarte cancelamento e estorno,APROVADO,03-epis.md
+01.02,EPIs,E05,Histórico pendências e isolamento,APROVADO,03-epis.md
+01.02,EPIs,E06,Substituição vinculada e estoque,PENDENTE,03-epis.md
+01.02,EPIs,E07,Comprovante ciência e validade do CA,PENDENTE,03-epis.md
+01.02,Comissões,M01,Permissões e isolamento das APIs de RH,APROVADO,04-comissoes.md
+01.02,Comissões,M02,Regras percentual e fixo vigência e prioridade,PENDENTE,04-comissoes.md
+01.02,Comissões,M03,Cálculo por origem descontos e múltiplos executantes,PENDENTE,04-comissoes.md
+01.02,Comissões,M04,Geração idempotente e preservação de base/regra,PENDENTE,04-comissoes.md
+01.02,Comissões,M05,Aprovação quitação conta a pagar e estorno,APROVADO,04-comissoes.md
+01.02,Comissões,M06,Cancelamento na origem e relatórios,PENDENTE,04-comissoes.md
+01.02,Integrações,I01,Jornada cargo funcionário acesso e oficina,PENDENTE,05-integracoes.md
+01.02,Integrações,I02,Jornada entrega devolução comprovante e estoque,PENDENTE,05-integracoes.md
+01.02,Integrações,I03,Jornada comissão de OS até financeiro,PENDENTE,05-integracoes.md
+01.02,Integrações,I04,Jornada cancelamento e estorno na origem,PENDENTE,05-integracoes.md
+01.02,Integrações,I05,Jornada desligamento e histórico,PARCIAL,05-integracoes.md
+01.02,Integrações,I06,Jornada multiempresa A e B no navegador,APROVADO,05-integracoes.md
+01.02,Integrações,I07,Regressão responsividade e teclado,PARCIAL,05-integracoes.md
+01,Usuários,U01,Cadastro com funcionário e grupo e validação da senha,APROVADO,01-administracao/usuarios.md
+01,Usuários,U02,Edição persistência e histórico com autor,APROVADO,01-administracao/usuarios.md
+01,Usuários,U03,Confirmação de inativação reativação e revogação de sessão,APROVADO,01-administracao/usuarios.md
+01,Usuários,U04,Delegação de permissões e proteção do último administrador,APROVADO,01-administracao/usuarios.md
+01,Usuários,U05,Isolamento de usuários e grupos entre empresas,APROVADO,01-administracao/usuarios.md
+01,Usuários,U06,Responsividade e navegação por teclado no cadastro,APROVADO,01-administracao/usuarios.md
+01,Assinatura,S01,Cadastro com cinco campos e aceite legal,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S02,Cadastro com CPF e nome fantasia,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S03,Cadastro com CNPJ e responsável sem CPF,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S04,Máscaras e validações de entrada,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S05,Duplicidade por documento,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S06,Ativação e autenticação no sandbox e entrega SMTP confirmada,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S07,Pausa do teste sem método de pagamento,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S08,Contratação mensal do plano Plus,PARCIAL,01-administracao/assinatura-stripe.md
+01,Assinatura,S09,Contratação mensal do segundo plano,PARCIAL,01-administracao/assinatura-stripe.md
+01,Assinatura,S10,Falhas de pagamento e fatura,PARCIAL,01-administracao/assinatura-stripe.md
+01,Assinatura,S11,Troca de plano pelo Portal,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S12,Cancelamento programado e reativação no Stripe,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S13,Webhook assinado de alteração de assinatura e sincronização,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S14,Isolamento multiempresa em cobrança,PARCIAL,01-administracao/assinatura-stripe.md
+01,Assinatura,S15,Idempotência e recuperação de falhas,PARCIAL,01-administracao/assinatura-stripe.md
+01,Assinatura,S16,Tela Assinatura e oferta somente mensal,APROVADO,01-administracao/assinatura-stripe.md
+01,Assinatura,S17,Regressão das dependências,PARCIAL,01-administracao/assinatura-stripe.md

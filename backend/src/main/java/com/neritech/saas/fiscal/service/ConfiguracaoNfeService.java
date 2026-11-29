@@ -1,6 +1,6 @@
 package com.neritech.saas.fiscal.service;
 
-import com.neritech.saas.comunicacao.domain.enums.Ambiente;
+import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.fiscal.domain.CertificadoDigital;
 import com.neritech.saas.fiscal.domain.ConfiguracaoNfe;
 import com.neritech.saas.fiscal.dto.ConfiguracaoNfeRequest;
@@ -10,7 +10,6 @@ import com.neritech.saas.fiscal.repository.CertificadoDigitalRepository;
 import com.neritech.saas.fiscal.repository.ConfiguracaoNfeRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,65 +17,63 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ConfiguracaoNfeService {
-
     private final ConfiguracaoNfeRepository repository;
-    private final CertificadoDigitalRepository certificadoDigitalRepository;
+    private final CertificadoDigitalRepository certificados;
     private final ConfiguracaoNfeMapper mapper;
 
     @Transactional(readOnly = true)
     public List<ConfiguracaoNfeResponse> findAll() {
-        return repository.findAll().stream()
-                .map(mapper::toResponse)
-                .collect(Collectors.toList());
+        return repository.findAllByEmpresaId(TenantAccess.requireCurrent()).stream()
+                .map(mapper::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public ConfiguracaoNfeResponse findById(Long id) {
-        return repository.findById(id)
-                .map(mapper::toResponse)
-                .orElseThrow(() -> new EntityNotFoundException("ConfiguraÃ§Ã£o NFe nÃ£o encontrada com id: " + id));
+        return mapper.toResponse(configuracaoDaEmpresa(id, TenantAccess.requireCurrent()));
     }
 
     @Transactional
     public ConfiguracaoNfeResponse create(ConfiguracaoNfeRequest request) {
-        if (repository.findByAmbiente(request.ambiente()).isPresent()) {
-            throw new IllegalArgumentException("JÃ¡ existe uma configuraÃ§Ã£o para este ambiente.");
-        }
-
+        Long empresaId = TenantAccess.requireCurrent();
+        validarAmbiente(request, empresaId, null);
         ConfiguracaoNfe entity = mapper.toEntity(request);
-
-        if (request.certificadoDigitalId() != null) {
-            CertificadoDigital certificado = certificadoDigitalRepository.findById(request.certificadoDigitalId())
-                    .orElseThrow(() -> new EntityNotFoundException("Certificado Digital nÃ£o encontrado"));
-            entity.setCertificadoDigital(certificado);
-        }
-
+        entity.setEmpresaId(empresaId);
+        entity.setCertificadoDigital(certificadoDaEmpresa(request.certificadoDigitalId(), empresaId));
         return mapper.toResponse(repository.save(entity));
     }
 
     @Transactional
     public ConfiguracaoNfeResponse update(Long id, ConfiguracaoNfeRequest request) {
-        ConfiguracaoNfe entity = repository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("ConfiguraÃ§Ã£o NFe nÃ£o encontrada com id: " + id));
-
+        Long empresaId = TenantAccess.requireCurrent();
+        ConfiguracaoNfe entity = configuracaoDaEmpresa(id, empresaId);
+        validarAmbiente(request, empresaId, id);
         mapper.updateEntityFromRequest(request, entity);
-
-        if (request.certificadoDigitalId() != null) {
-            CertificadoDigital certificado = certificadoDigitalRepository.findById(request.certificadoDigitalId())
-                    .orElseThrow(() -> new EntityNotFoundException("Certificado Digital nÃ£o encontrado"));
-            entity.setCertificadoDigital(certificado);
-        } else {
-            entity.setCertificadoDigital(null);
-        }
-
+        entity.setCertificadoDigital(certificadoDaEmpresa(request.certificadoDigitalId(), empresaId));
         return mapper.toResponse(repository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new EntityNotFoundException("ConfiguraÃ§Ã£o NFe nÃ£o encontrada com id: " + id);
+        repository.delete(configuracaoDaEmpresa(id, TenantAccess.requireCurrent()));
+    }
+
+    private ConfiguracaoNfe configuracaoDaEmpresa(Long id, Long empresaId) {
+        return repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Configuração NF-e não encontrada."));
+    }
+
+    private CertificadoDigital certificadoDaEmpresa(Long id, Long empresaId) {
+        if (id == null) {
+            return null;
         }
-        repository.deleteById(id);
+        return certificados.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Certificado digital não encontrado."));
+    }
+
+    private void validarAmbiente(ConfiguracaoNfeRequest pedido, Long empresaId, Long id) {
+        if (repository.findByEmpresaIdAndAmbiente(empresaId, pedido.ambiente())
+                .filter(configuracao -> !configuracao.getId().equals(id)).isPresent()) {
+            throw new IllegalArgumentException("Já existe uma configuração para este ambiente.");
+        }
     }
 }

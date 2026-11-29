@@ -6,8 +6,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.List;
 
 @Repository
 public interface ConfiguracaoNfeRepository extends JpaRepository<ConfiguracaoNfe, Long> {
-    Optional<ConfiguracaoNfe> findByAmbiente(Ambiente ambiente);
+    Optional<ConfiguracaoNfe> findByEmpresaIdAndAmbiente(Long empresaId, Ambiente ambiente);
+    Optional<ConfiguracaoNfe> findByIdAndEmpresaId(Long id, Long empresaId);
+    List<ConfiguracaoNfe> findAllByEmpresaId(Long empresaId);
 }

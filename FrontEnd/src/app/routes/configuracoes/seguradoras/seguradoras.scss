@@ -4,9 +4,6 @@ button,input,textarea,select{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:not-allowed;opacity:.5}
 .seguradoras-page{--border:#d7dfe9;--muted:#8895a7;--green:#8cf148;padding:17px 28px 32px;min-height:100%;background:#f8f9fb}
-.breadcrumb{display:flex;gap:11px;align-items:center;font-size:12px;color:#1d2939;margin:0 0 16px}
-.breadcrumb .separator{font-size:20px;line-height:1;color:#9facbc}
-.breadcrumb .current{color:#98a2b3}
 .page-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
 h1{font-weight:650;font-size:24px;margin:0;line-height:1.4;letter-spacing:-.4px}
 .help-icon{color:#163289;border:2px solid #163289;border-radius:7px;display:inline-flex;width:19px;height:20px;font-size:12px;line-height:1;align-items:center;justify-content:center;vertical-align:middle;letter-spacing:0}
@@ -90,6 +87,50 @@ th:nth-child(4),td:nth-child(4){width:31%}
 .filter-footer .right-actions{display:flex;align-items:center;gap:16px}
 .btn.reset{background:#fee3e5;border-color:#fee3e5;color:#ed3537}
 .btn.reset:hover{background:#ffd4d9}
+.city-warning{margin:0;color:#9a6700;font-size:12px;line-height:1.5}
+:host-context(html.theme-dark) .seguradoras-page{background:#1f1f1f;color:#e5e7eb}
+:host-context(html.theme-dark) .seguradoras-page :is(.listing-card,.search-box){background:#292929;border-color:#454545;color:#e5e7eb}
+:host-context(html.theme-dark) .seguradoras-page :is(.listing-toolbar,thead,td,.pagination){border-color:#454545}
+:host-context(html.theme-dark) .seguradoras-page :is(.listing-toolbar h2,th,.empty-state,.pagination span){color:#aab4c2}
+:host-context(html.theme-dark) .seguradoras-page tbody tr:not(:has(.empty-state)):hover{background:#333840}
+:host-context(html.theme-dark) .seguradoras-page :is(.row-link,.website,.help-icon){color:#b9ceff}
+:host-context(html.theme-dark) .seguradoras-page .help-icon{border-color:#b9ceff}
+:host-context(html.theme-dark) .seguradoras-page .search-box{border-color:#535d6b}
+:host-context(html.theme-dark) .seguradoras-page .btn.outline{background:#292929;border-color:#596273;color:#e5e7eb}
+:host-context(html.theme-dark) .seguradoras-page .btn.outline:hover:not(:disabled){background:#383838}
+:host-context(html.theme-dark) .seguradoras-page .delete-button:hover:not(:disabled){background:#4a292d}
+:host-context(html.theme-dark) .seguradora-dialog .drawer{background:#242424;color:#e5e7eb}
+:host-context(html.theme-dark) .seguradora-dialog .drawer-heading{border-color:#454545}
+:host-context(html.theme-dark) .seguradora-dialog .drawer-heading h2,
+:host-context(html.theme-dark) .seguradora-dialog .field,
+:host-context(html.theme-dark) .seguradora-dialog .iss-row,
+:host-context(html.theme-dark) .seguradora-dialog .active-row{color:#e5e7eb}
+:host-context(html.theme-dark) .seguradora-dialog .drawer-heading p,
+:host-context(html.theme-dark) .seguradora-dialog .form-panel h3{color:#aab4c2}
+:host-context(html.theme-dark) .seguradora-dialog .form-panel{background:#292929;border-color:#454545}
+:host-context(html.theme-dark) .seguradora-dialog .field :is(input,select,textarea){
+  background:#303030;border-color:#596273;color:#f3f4f6;color-scheme:dark
+}
+:host-context(html.theme-dark) .seguradora-dialog .field :is(input,select,textarea)::placeholder{color:#9ba8b8}
+:host-context(html.theme-dark) .seguradora-dialog .segmented{background:#353535}
+:host-context(html.theme-dark) .seguradora-dialog .segmented button{color:#c3cbd5}
+:host-context(html.theme-dark) .seguradora-dialog .segmented button.selected{background:#4a5564;color:#fff}
+:host-context(html.theme-dark) .seguradora-dialog .drawer-footer{background:#242424;border-color:#454545}
+:host-context(html.theme-dark) .seguradora-dialog .drawer-footer .btn.outline,
+:host-context(html.theme-dark) .seguradora-dialog .close-button{background:#303030;border-color:#596273;color:#f3f4f6}
+:host-context(html.theme-dark) .seguradora-dialog .close-button:hover{background:#414141}
+:host-context(html.theme-dark) .seguradora-dialog .form-error{background:#4a292d;border-color:#78383e;color:#fecaca}
+:host-context(html.theme-dark) .seguradora-dialog .city-warning{color:#facc15}
+:host-context(html.theme-dark) .seguradora-dialog .drawer-backdrop{background:#0009}
+:host-context(html.tema-texto-negrito) :is(.seguradoras-page, .seguradora-dialog) :is(button, input, textarea, select, label, p, span, th, td, a) {
+  font-weight: var(--neritech-weight-medium);
+}
+:host-context(html.tema-texto-negrito) :is(.seguradoras-page, .seguradora-dialog) :is(h1, h2, h3) {
+  font-weight: var(--neritech-weight-semibold);
+}
+:host-context(html.tema-texto-negrito) :is(.listing-toolbar h2, th, .form-panel h3, .drawer-heading p) {
+  color: #475467;
+}
 @media(max-width:800px){
   .seguradoras-page{padding:16px}
   .drawer.wide-drawer{width:min(690px,100vw)}
@@ -99,7 +140,6 @@ th:nth-child(4),td:nth-child(4){width:31%}
 @media(max-width:600px){
   h1{font-size:20px}
   .seguradoras-page{padding:12px}
-  .breadcrumb{flex-wrap:wrap;gap:5px}
   .search-actions{flex-wrap:wrap;gap:8px}
   .search-box{flex-basis:100%}
   .new-button{min-width:auto}

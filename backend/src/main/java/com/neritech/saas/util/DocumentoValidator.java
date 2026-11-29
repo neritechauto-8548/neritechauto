@@ -11,9 +11,13 @@ public class DocumentoValidator {
      */
     public static boolean isValidCpf(String cpf) {
         if (cpf == null) return false;
+
+        // Aceita somente a pontuação usada na máscara; não descarte conteúdo
+        // arbitrário para convertê-lo em um CPF aparentemente válido.
+        if (!cpf.trim().matches("[0-9.\\-\\s]+")) return false;
         
         // Remove formatação
-        String cleanCpf = cpf.replaceAll("\\D", "");
+        String cleanCpf = cpf.replaceAll("[.\\-\\s]", "");
         
         if (cleanCpf.length() != 11) return false;
         
@@ -37,10 +41,16 @@ public class DocumentoValidator {
     public static boolean isValidCnpj(String cnpj) {
         if (cnpj == null) return false;
 
+        // Pontos, barra, hífen e espaços são as únicas separações válidas.
+        if (!cnpj.trim().matches("[a-zA-Z0-9./\\-\\s]+")) return false;
+
         // Remove formatação (mantém letras e números)
-        String cleanCnpj = cnpj.replaceAll("[^a-zA-Z0-9]", "").toUpperCase();
+        String cleanCnpj = cnpj.replaceAll("[./\\-\\s]", "").toUpperCase(java.util.Locale.ROOT);
 
         if (cleanCnpj.length() != 14) return false;
+
+        // Um DV matematicamente compatível não torna válida uma base repetida.
+        if (cleanCnpj.substring(0, 12).chars().distinct().count() == 1) return false;
 
         try {
             // Os dois últimos caracteres devem ser sempre numéricos (Dígitos Verificadores)

@@ -1,28 +1,27 @@
 <main class="recursos-page" aria-label="Gestão de recursos">
-  <div class="breadcrumb">Sistema Ultracar <span>›</span> Gestão de recursos <span>›</span> {{ servicoDetalhe ? 'Serviços › ' + (servicoDraft.id ? 'Detalhe' : 'Criação') : (aba === 'areas' ? 'Áreas' : aba === 'servicos' ? 'Serviços' : 'Acessórios') }}</div>
-
   <ng-container *ngIf="!servicoDetalhe; else detalheServico">
     <nav class="tabs recursos-tabs" aria-label="Categorias de recursos">
-      <button [class.active]="aba==='areas'" (click)="trocarAba('areas')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Áreas</button>
-      <button [class.active]="aba==='servicos'" (click)="trocarAba('servicos')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-2.2a5.5 5.5 0 0 1 11 0V20M17 5a3 3 0 0 1 0 6m1.2 3a4.4 4.4 0 0 1 2.3 4v2"/></svg>Serviços</button>
-      <button [class.active]="aba==='acessorios'" (click)="trocarAba('acessorios')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a5 5 0 0 0-6.7 6.7L3 18l3 3 4.8-4.8a5 5 0 0 0 6.7-6.7l-3 3-3-3 3-3Z"/></svg>Acessórios</button>
+      <button type="button" [attr.aria-pressed]="aba==='areas'" [class.active]="aba==='areas'" (click)="trocarAba('areas')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Áreas</button>
+      <button *ngIf="pode('PS_LISTAR_SERV')" type="button" [attr.aria-pressed]="aba==='servicos'" [class.active]="aba==='servicos'" (click)="trocarAba('servicos')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-2.2a5.5 5.5 0 0 1 11 0V20M17 5a3 3 0 0 1 0 6m1.2 3a4.4 4.4 0 0 1 2.3 4v2"/></svg>Serviços</button>
+      <button type="button" [attr.aria-pressed]="aba==='acessorios'" [class.active]="aba==='acessorios'" (click)="trocarAba('acessorios')"><svg class="icone-aba" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a5 5 0 0 0-6.7 6.7L3 18l3 3 4.8-4.8a5 5 0 0 0 6.7-6.7l-3 3-3-3 3-3Z"/></svg>Acessórios</button>
     </nav>
 
     <div class="section-heading">
       <h1>{{ aba==='areas' ? 'Áreas' : aba==='servicos' ? 'Serviços' : 'Acessórios' }} <span class="help-icon" title="Gestão de recursos da oficina">?</span></h1>
-      <button class="btn primary" (click)="aba==='areas'?abrirNovaArea():aba==='servicos'?criarServico():abrirNovoAcessorio()">
+      <button *ngIf="podeCriar" class="btn primary" (click)="aba==='areas'?abrirNovaArea():aba==='servicos'?criarServico():abrirNovoAcessorio()">
         <span class="plus">＋</span> {{ aba==='areas' ? 'Nova área' : aba==='servicos' ? 'Novo serviço' : 'Novo acessório' }}
       </button>
     </div>
 
     <div class="search-row">
       <label class="search-box"><span aria-hidden="true">⌕</span>
-        <input [(ngModel)]="pesquisa" (keyup.enter)="carregar()" [placeholder]="'Pesquisar ' + (aba==='areas'?'áreas':aba==='servicos'?'serviços':'acessórios')" [attr.aria-label]="'Pesquisar '+aba"/>
+        <input type="search" maxlength="200" [(ngModel)]="pesquisa" (keyup.enter)="buscar()" [placeholder]="'Pesquisar ' + (aba==='areas'?'áreas':aba==='servicos'?'serviços':'acessórios')" aria-label="Pesquisar por descrição"/>
       </label>
+      <button type="button" class="btn secondary" (click)="buscar()">Buscar</button>
       <ng-container *ngIf="aba==='areas'">
         <div class="segment" aria-label="Situação de áreas">
-          <button [class.selected]="filtroSituacao!=='false'" (click)="filtroSituacao='true';carregar()">Ativados</button>
-          <button [class.selected]="filtroSituacao==='false'" (click)="filtroSituacao='false';carregar()">Desativados</button>
+          <button [class.selected]="filtroSituacao!=='false'" type="button" [attr.aria-pressed]="filtroSituacao!=='false'" (click)="filtroSituacao='true';buscar()">Ativados</button>
+          <button [class.selected]="filtroSituacao==='false'" type="button" [attr.aria-pressed]="filtroSituacao==='false'" (click)="filtroSituacao='false';buscar()">Desativados</button>
         </div>
       </ng-container>
       <button *ngIf="aba!=='areas'" class="btn secondary" (click)="abrirFiltro()">⚲ &nbsp; Filtrar</button>
@@ -33,22 +32,22 @@
         <span class="muted">Listagem de {{ aba==='areas'?'áreas':aba==='servicos'?'serviços':'acessórios' }}</span>
         <div class="toolbar-actions">
           <ng-container *ngIf="aba==='servicos'">
-            <button class="btn secondary" (click)="abrirImportacao()">⇧ &nbsp; Importar CSV</button>
-            <button class="btn secondary" (click)="abrirPrecos()">$ &nbsp; Preços</button>
+            <button *ngIf="podeCriar" type="button" class="btn secondary" (click)="abrirImportacao()">⇧ &nbsp; Importar CSV</button>
+            <button *ngIf="podeEditar" type="button" class="btn secondary" (click)="abrirPrecos()">$ &nbsp; Preços</button>
           </ng-container>
-          <button *ngIf="aba!=='acessorios'" class="btn secondary" (click)="exportarRelatorio()">▤ &nbsp; Relatórios</button>
+          <button *ngIf="aba!=='acessorios'" class="btn secondary" [disabled]="carregando || exportando || !!erroLista || total === 0" (click)="exportarRelatorio()">▤ &nbsp; {{exportando ? 'Exportando…' : 'Relatórios'}}</button>
           <button *ngIf="aba!=='areas'" class="btn secondary" (click)="abrirColunas()">▥ &nbsp; Colunas</button>
         </div>
       </div>
 
-      <div class="table-scroll">
-        <table *ngIf="aba==='areas'" class="resource-table">
+      <div *ngIf="!carregando && !erroLista" class="table-scroll" role="region" aria-label="Tabela de cadastros" tabindex="0">
+        <table *ngIf="aba==='areas'" class="resource-table area-table">
           <thead><tr><th>Descrição</th><th>Ativo</th><th><span class="sr-only">Ações</span></th></tr></thead>
           <tbody>
             <tr *ngFor="let row of areas">
               <td><button class="text-link" (click)="editarArea(row)">{{ row.descricao }}</button></td>
               <td><span class="pill" [class.off]="!row.ativo">{{ row.ativo?'Sim':'Não' }}</span></td>
-              <td class="action-cell"><button type="button" title="Excluir área" [attr.aria-label]="'Excluir área ' + row.descricao" class="delete-icon" (click)="excluirArea(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
+              <td class="action-cell"><button *ngIf="podeExcluir" type="button" title="Excluir área" [attr.aria-label]="'Excluir área ' + row.descricao" class="delete-icon" (click)="excluirArea(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
             </tr>
             <tr *ngIf="!areas.length && !carregando"><td colspan="3" class="empty-row">Nenhuma área encontrada.</td></tr>
           </tbody>
@@ -65,7 +64,7 @@
                 <ng-container [ngSwitch]="c">
                   <button *ngSwitchCase="'descricao'" class="text-link" (click)="editarServico(row)">{{ row.descricao }}</button>
                   <span *ngSwitchCase="'codigoTempario'">{{ row.codigoTempario || '—' }}</span>
-                  <span *ngSwitchCase="'area'">{{ row.area }}</span>
+                  <span *ngSwitchCase="'area'">{{ row.area }}{{ row.subarea ? ' / ' + row.subarea : '' }}</span>
                   <div *ngSwitchCase="'preco'" class="price-cell">
                     <button class="text-link price-link" cdkOverlayOrigin #origemPreco="cdkOverlayOrigin"
                       [attr.aria-expanded]="precoVisualizado===row.id" aria-haspopup="dialog"
@@ -86,13 +85,13 @@
                   </div>
                 </ng-container>
               </td>
-              <td class="action-cell"><button type="button" class="delete-icon" title="Excluir serviço" [attr.aria-label]="'Excluir serviço ' + row.descricao" (click)="excluirServico(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
+              <td class="action-cell"><button *ngIf="podeExcluir" type="button" class="delete-icon" title="Excluir serviço" [attr.aria-label]="'Excluir serviço ' + row.descricao" (click)="excluirServico(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
             </tr>
             <tr *ngIf="!servicos.length && !carregando"><td [attr.colspan]="colunas.length+1" class="empty-row">Nenhum serviço encontrado.</td></tr>
           </tbody>
         </table>
 
-        <table *ngIf="aba==='acessorios'" class="resource-table">
+        <table *ngIf="aba==='acessorios'" class="resource-table accessory-table">
           <thead><tr>
             <th *ngFor="let c of colunas">{{ rotulos[c] }}</th><th><span class="sr-only">Ações</span></th>
           </tr></thead>
@@ -106,13 +105,21 @@
                   <span *ngSwitchCase="'ativo'" class="pill" [class.off]="!row.ativo">{{ row.ativo?'Sim':'Não' }}</span>
                 </ng-container>
               </td>
-              <td class="action-cell"><button class="delete-icon accessory-delete" title="Excluir acessório" [attr.aria-label]="'Excluir acessório ' + row.descricao" (click)="excluirAcessorio(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
+              <td class="action-cell"><button *ngIf="podeExcluir" type="button" class="delete-icon accessory-delete" title="Excluir acessório" [attr.aria-label]="'Excluir acessório ' + row.descricao" (click)="excluirAcessorio(row)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
             </tr>
             <tr *ngIf="!acessorios.length && !carregando"><td [attr.colspan]="colunas.length+1" class="empty-row">Nenhum acessório encontrado.</td></tr>
           </tbody>
         </table>
       </div>
       <div *ngIf="carregando" class="loading" role="status">Carregando registros…</div>
+      <div *ngIf="erroLista" class="loading" role="alert">{{erroLista}} <button type="button" class="btn secondary" (click)="carregar()">Tentar novamente</button></div>
+      <nav *ngIf="!erroLista" class="table-footer recursos-paginacao" aria-label="Paginação de cadastros">
+        <label>Ordem <select [(ngModel)]="decrescente" (ngModelChange)="buscar()"><option [ngValue]="false">A–Z</option><option [ngValue]="true">Z–A</option></select></label>
+        <label>Por página <select [(ngModel)]="tamanhoPagina" (ngModelChange)="buscar()"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label>
+        <button type="button" class="btn secondary" (click)="mudarPagina(-1)" [disabled]="carregando || paginaAtual === 0">Anterior</button>
+        <span aria-live="polite">Página {{paginaAtual + 1}} de {{totalPaginas}} · {{total}} registros</span>
+        <button type="button" class="btn secondary" (click)="mudarPagina(1)" [disabled]="carregando || paginaAtual + 1 >= totalPaginas">Próxima</button>
+      </nav>
     </div>
   </ng-container>
 
@@ -121,10 +128,10 @@
       <h1>{{ tituloServico }}</h1>
       <div class="service-actions" *ngIf="servicoDraft.id">
         <div class="segment">
-          <button [class.selected]="servicoDraft.ativo!==false" (click)="servicoDraft.ativo=true;salvarServico()">Ativado</button>
-          <button [class.selected]="servicoDraft.ativo===false" (click)="servicoDraft.ativo=false;salvarServico()">Desativado</button>
+          <button [class.selected]="servicoDraft.ativo!==false" (click)="marcarSituacaoServico(true)" [disabled]="!podeEditar || salvando">Ativado</button>
+          <button [class.selected]="servicoDraft.ativo===false" (click)="marcarSituacaoServico(false)" [disabled]="!podeEditar || salvando">Desativado</button>
         </div>
-        <button class="btn danger-light" type="button" (click)="removerServicoAtual()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg><span>Remover</span></button>
+        <button *ngIf="podeExcluir" class="btn danger-light" type="button" (click)="removerServicoAtual()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg><span>Remover</span></button>
       </div>
     </div>
     <nav class="tabs abas-servico" *ngIf="servicoDraft.id">
@@ -143,9 +150,15 @@
             <input [(ngModel)]="servicoDraft.codigoTempario" maxlength="50" placeholder="ACB000"/>
           </label>
           <label class="field"><span class="rotulo-campo">Área <em>*</em></span>
-            <select [(ngModel)]="servicoDraft.areaId" required>
+            <select [(ngModel)]="servicoDraft.areaId" (ngModelChange)="selecionarAreaServico($event)" required>
               <option [ngValue]="undefined">Selecione uma área</option>
-              <option *ngFor="let a of areas" [ngValue]="a.id">{{ a.descricao }}</option>
+              <option *ngFor="let a of areasOpcoes" [ngValue]="a.id" [disabled]="!a.ativo && a.id !== servicoDraft.areaId">{{ a.descricao }}{{ a.ativo ? '' : ' (inativa)' }}</option>
+            </select>
+          </label>
+          <label class="field">Subárea
+            <select [(ngModel)]="servicoDraft.subareaId" [disabled]="!servicoDraft.areaId">
+              <option [ngValue]="null">Sem subárea</option>
+              <option *ngFor="let sub of subareasOpcoes" [ngValue]="sub.id" [disabled]="!sub.ativo && sub.id !== servicoDraft.subareaId">{{sub.descricao}}{{sub.ativo ? '' : ' (inativa)'}}</option>
             </select>
           </label>
           <label class="field"><span class="rotulo-campo">Unidade <em>*</em></span>
@@ -164,11 +177,7 @@
             <input type="number" [(ngModel)]="servicoDraft.kmManutencao" min="0" step="1"/>
           </label>
           <label class="field">NBS
-            <select [(ngModel)]="servicoDraft.nbs">
-              <option [ngValue]="null">Selecionar NBS</option>
-              <option *ngFor="let opcao of opcoesNbsDisponiveis" [ngValue]="opcao.codigo">{{ opcao.codigo }}</option>
-            </select>
-            <span *ngIf="servicoDraft.nbs" class="nbs-descricao">{{ descricaoNbsAtual }}</span>
+            <input [(ngModel)]="servicoDraft.nbs" maxlength="30" placeholder="Código NBS (opcional)"/>
           </label>
           <label class="field span-3">Observação
             <textarea [(ngModel)]="servicoDraft.observacao" rows="2" placeholder="Informe uma observação"></textarea>
@@ -180,34 +189,38 @@
         <div class="price-table-grid price-head"><span>Empresa</span><span>Preço $</span><span>Custo fixo $</span><span>(%) Comissão</span></div>
         <div class="price-table-grid">
           <span>{{ nomeEmpresaAtual }}</span>
-          <input type="number" min="0" step="0.01" aria-label="Preço" [(ngModel)]="servicoDraft.preco"/>
-          <input type="number" min="0" step="0.01" aria-label="Custo fixo" [(ngModel)]="servicoDraft.custoFixo"/>
-          <div class="commission-input"><span aria-hidden="true">%</span><input type="number" min="0" max="100" step="0.01" aria-label="Comissão percentual" [(ngModel)]="servicoDraft.comissao"/><button type="button" title="Percentual de comissão aplicado ao serviço" aria-label="Informação sobre comissão">ⓘ</button></div>
+          <p-inputnumber [(ngModel)]="servicoDraft.preco" [ngModelOptions]="{standalone:true}" mode="currency" currency="BRL" locale="pt-BR"
+            [min]="0" [minFractionDigits]="2" [maxFractionDigits]="2" [showButtons]="false"
+            inputStyleClass="w-full" [style]="{width:'100%'}" inputId="preco-servico" ariaLabel="Preço" />
+          <p-inputnumber [(ngModel)]="servicoDraft.custoFixo" [ngModelOptions]="{standalone:true}" mode="currency" currency="BRL" locale="pt-BR"
+            [min]="0" [minFractionDigits]="2" [maxFractionDigits]="2" [showButtons]="false"
+            inputStyleClass="w-full" [style]="{width:'100%'}" inputId="custo-fixo-servico" ariaLabel="Custo fixo" />
+          <div class="commission-input"><span aria-hidden="true">%</span><input type="number" min="0" max="100" step="0.01" aria-label="Comissão percentual" [(ngModel)]="servicoDraft.comissao"/><span title="Percentual de comissão aplicado ao serviço" aria-hidden="true">ⓘ</span></div>
         </div>
       </section>
       <footer class="form-footer">
         <button class="btn secondary" (click)="voltarServicos()">Cancelar</button>
-        <button class="btn primary" [disabled]="salvando" (click)="salvarServico()">▣ &nbsp; {{ salvando?'Salvando…':'Salvar' }}</button>
+        <button *ngIf="!servicoDraft.id || podeEditar" class="btn primary" [disabled]="salvando" (click)="salvarServico()">▣ &nbsp; {{ salvando?'Salvando…':'Salvar' }}</button>
       </footer>
     </ng-container>
 
     <ng-container *ngIf="servicoAba==='aplicacoes'">
       <section class="data-card applications">
         <div class="table-toolbar">Modelos que se aplicam aos serviços</div>
-        <div class="table-scroll">
+        <div class="table-scroll" role="region" aria-label="Tabela de cadastros" tabindex="0">
           <table class="resource-table">
             <thead><tr><th>Montadora</th><th>Modelo</th><th>Tempo</th><th></th></tr></thead>
             <tbody>
               <tr *ngFor="let item of aplicacoes">
                 <td>{{item.marca}}</td><td>{{item.modelo}}</td>
-                <td><div class="time-input"><input type="number" [(ngModel)]="item.tempo" min="0.01" step="0.01" aria-label="Tempo do modelo"/><button class="btn primary compact" title="Salvar tempo" (click)="salvarTempoAplicacao(item)">▣</button></div></td>
-                <td><button class="delete-icon" title="Remover aplicação" (click)="removerAplicacao(item)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
+                <td><div class="time-input"><input type="number" [(ngModel)]="item.tempo" min="0.01" step="0.01" aria-label="Tempo do modelo"/><button *ngIf="podeEditar" type="button" class="btn primary compact" [disabled]="salvando" title="Salvar tempo" (click)="salvarTempoAplicacao(item)">▣</button></div></td>
+                <td><button *ngIf="podeEditar" type="button" class="delete-icon" [disabled]="salvando" title="Remover aplicação" (click)="removerAplicacao(item)"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></td>
               </tr>
               <tr>
                 <td><select [(ngModel)]="marcaId" (ngModelChange)="escolherMarca()"><option [ngValue]="null">Selecionar montadora</option><option *ngFor="let m of marcas" [ngValue]="m.id">{{m.nome}}</option></select></td>
                 <td><select [(ngModel)]="modeloId" [disabled]="!marcaId"><option [ngValue]="null">Selecionar modelo</option><option *ngFor="let m of modelos" [ngValue]="m.id">{{m.nome}}</option></select></td>
                 <td><input type="number" [(ngModel)]="tempoAplicacao" min="0.01" step="0.01" aria-label="Tempo da nova aplicação"/></td>
-                <td><button class="btn primary compact" (click)="incluirAplicacao()" title="Adicionar aplicação">＋</button></td>
+                <td><button *ngIf="podeEditar" type="button" class="btn primary compact" [disabled]="salvando" (click)="incluirAplicacao()" title="Adicionar aplicação">＋</button></td>
               </tr>
             </tbody>
           </table>
@@ -219,27 +232,27 @@
 
   <!-- Drawer universal (à direita) -->
   <ng-template #painelDrawer>
-  <div *ngIf="drawer" class="layer" (click)="fecharDrawer()">
-    <aside cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="resource-drawer" role="dialog" aria-modal="true" [attr.aria-label]="drawer" (click)="$event.stopPropagation()">
+  <div *ngIf="drawer" class="layer" (click)="fecharDrawer()" (keydown.escape)="fecharDrawer()">
+    <aside cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="resource-drawer" role="dialog" aria-modal="true" [attr.aria-label]="drawer === 'area' ? (areaDraft.id ? 'Edição da área' : 'Criação da área') : drawer === 'acessorio' ? (acessorioDraft.id ? 'Editar acessório' : 'Novo acessório') : 'Filtro avançado'" (click)="$event.stopPropagation()">
       <ng-container [ngSwitch]="drawer">
         <ng-container *ngSwitchCase="'area'">
           <header class="drawer-header"><div><h2>{{ areaDraft.id?'Edição da área':'Criação da área' }}</h2><p *ngIf="!areaDraft.id">Preencha as informações para registrar uma nova área</p></div><button class="close" (click)="fecharDrawer()" aria-label="Fechar">×</button></header>
           <div class="drawer-body">
             <label class="field"><span class="rotulo-campo">Descrição <em>*</em></span><input [(ngModel)]="areaDraft.descricao" maxlength="200" required/></label>
-            <div class="field-status" *ngIf="areaDraft.id"><span>Status</span><div class="segment"><button [class.selected]="areaDraft.ativo" (click)="areaDraft.ativo=true">Ativo</button><button [class.selected]="!areaDraft.ativo" (click)="areaDraft.ativo=false">Desativado</button></div></div>
+            <div class="field-status" *ngIf="areaDraft.id"><span>Status</span><div class="segment"><button [class.selected]="areaDraft.ativo" (click)="marcarSituacao(areaDraft, true)">Ativo</button><button [class.selected]="!areaDraft.ativo" (click)="marcarSituacao(areaDraft, false)">Desativado</button></div></div>
             <section class="nested-table">
               <h3>Subáreas</h3>
               <div class="sub-table-head"><span>Descrição</span><span>Situação</span><span>Ação</span></div>
               <div *ngIf="!areaDraft.subareas?.length" class="sub-empty"><span>▤</span><p>Área sem subárea cadastrada</p></div>
               <div class="subarea-row" *ngFor="let sub of areaDraft.subareas;let i=index">
                 <input [(ngModel)]="sub.descricao" maxlength="200" aria-label="Descrição da subárea"/>
-                <div class="segment small-segment"><button [class.selected]="sub.ativo" (click)="sub.ativo=true">Ativa</button><button [class.selected]="!sub.ativo" (click)="sub.ativo=false">Desativada</button></div>
-                <button class="delete-icon" (click)="removerSubarea(i)" aria-label="Remover subárea"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button>
+                <div class="segment small-segment"><button [class.selected]="sub.ativo" (click)="marcarSituacaoSubarea(sub, true)">Ativa</button><button [class.selected]="!sub.ativo" (click)="marcarSituacaoSubarea(sub, false)">Desativada</button></div>
+                <button class="delete-icon" (click)="removerSubarea(i)" [attr.aria-label]="sub.id ? 'Inativar subárea' : 'Remover subárea'"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button>
               </div>
               <div class="nested-footer"><button class="btn primary block" (click)="adicionarSubarea()">＋ &nbsp; Adicionar subárea</button></div>
             </section>
           </div>
-          <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn primary" [disabled]="salvando" (click)="salvarArea()">▣ &nbsp; {{areaDraft.id?'Salvar':'Cadastrar'}}</button></footer>
+          <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">{{ podeEditar ? 'Cancelar' : 'Fechar' }}</button><button *ngIf="podeEditar" class="btn primary" [disabled]="salvando" (click)="salvarArea()">▣ &nbsp; {{areaDraft.id?'Salvar':'Cadastrar'}}</button></footer>
         </ng-container>
         <ng-container *ngSwitchCase="'acessorio'">
           <header class="drawer-header"><div><h2>{{acessorioDraft.id?'Editar acessório':'Novo acessório'}}</h2><p>Item que o veículo pode ter na conferência de acessórios</p></div><button class="close" (click)="fecharDrawer()" aria-label="Fechar">×</button></header>
@@ -248,11 +261,11 @@
               <div class="subheading"><span class="soft-icon">◇</span><div><h3>Identificação</h3><p>Nome que aparece na listagem e na conferência do veículo</p></div></div>
               <label class="field"><span class="rotulo-campo">Descrição <em>*</em></span><input [(ngModel)]="acessorioDraft.descricao" maxlength="200" placeholder="Ex.: Estepe, macaco, triângulo, chave de roda" required/></label>
               <div class="count">{{acessorioDraft.descricao.length}}/200</div>
-              <div *ngIf="!acessorioDraft.descricao" class="suggestions"><span>Sugestões: </span><button *ngFor="let s of sugeridos" (click)="escolherSugestao(s)">{{s}}</button></div>
+
               <div *ngIf="duplicado" class="duplicate-warning" role="alert"><strong>⚠ &nbsp; Descrição já cadastrada</strong><p>"{{acessorioDraft.descricao}}" já está na lista de acessórios. Cadastrar de novo deixa o checklist com itens repetidos.</p></div>
               <div class="accessory-options">
-                <div class="accessory-option"><span>Padrão</span><div class="segment small-segment"><button type="button" [class.selected]="acessorioDraft.padrao" (click)="acessorioDraft.padrao=true">Sim</button><button type="button" [class.selected]="!acessorioDraft.padrao" (click)="acessorioDraft.padrao=false">Não</button></div></div>
-                <div class="accessory-option"><span>Ativo</span><div class="segment small-segment"><button type="button" [class.selected]="acessorioDraft.ativo" (click)="acessorioDraft.ativo=true">Sim</button><button type="button" [class.selected]="!acessorioDraft.ativo" (click)="acessorioDraft.ativo=false">Não</button></div></div>
+                <div class="accessory-option"><span>Padrão</span><div class="segment small-segment" role="group" aria-label="Padrão"><button type="button" [class.selected]="acessorioDraft.padrao" [attr.aria-pressed]="acessorioDraft.padrao" (click)="acessorioDraft.padrao=true">Sim</button><button type="button" [class.selected]="!acessorioDraft.padrao" [attr.aria-pressed]="!acessorioDraft.padrao" (click)="acessorioDraft.padrao=false">Não</button></div></div>
+                <div class="accessory-option"><span>Ativo</span><div class="segment small-segment" role="group" aria-label="Ativo"><button type="button" [class.selected]="acessorioDraft.ativo" [attr.aria-pressed]="acessorioDraft.ativo" (click)="marcarSituacao(acessorioDraft, true)">Sim</button><button type="button" [class.selected]="!acessorioDraft.ativo" [attr.aria-pressed]="!acessorioDraft.ativo" (click)="marcarSituacao(acessorioDraft, false)">Não</button></div></div>
               </div>
             </section>
             <section class="nested-table padded">
@@ -261,22 +274,23 @@
               <div *ngIf="acessorioDraft.checklist" class="check-preview"><p>Prévia na conferência do veículo</p><div><input type="checkbox" [checked]="acessorioDraft.padrao" disabled/> {{acessorioDraft.descricao||'Nome do acessório'}} <input [(ngModel)]="acessorioDraft.comentario" maxlength="500" placeholder="Comentário padrão (opcional)" aria-label="Comentário padrão do acessório"/></div></div>
             </section>
           </div>
-          <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn primary" [disabled]="salvando" (click)="salvarAcessorio()">＋ &nbsp; {{acessorioDraft.id?'Salvar acessório':'Cadastrar acessório'}}</button></footer>
+          <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">{{ podeEditar ? 'Cancelar' : 'Fechar' }}</button><button *ngIf="podeEditar" class="btn primary" [disabled]="salvando" (click)="salvarAcessorio()">＋ &nbsp; {{acessorioDraft.id?'Salvar acessório':'Cadastrar acessório'}}</button></footer>
         </ng-container>
         <ng-container *ngSwitchCase="'filtro-servicos'">
           <header class="drawer-header"><div><h2>Filtro avançado de serviços</h2><p>Filtro de listagem avançado</p></div><button class="close" (click)="fecharDrawer()" aria-label="Fechar">×</button></header>
           <div class="drawer-body"><div class="two-fields">
-            <label class="field">Descrição<input [(ngModel)]="filtroDescricao" placeholder="Informe uma descrição"/></label>
-            <label class="field">Código tempário<input [(ngModel)]="filtroCodigo" placeholder="Informe um código tempário"/></label>
-            <label class="field">Situação<select [(ngModel)]="filtroSituacao"><option value="">Selecionar situação</option><option value="true">Ativado</option><option value="false">Desativado</option></select></label>
+            <label class="field">Descrição<input [(ngModel)]="filtrosRascunho.descricao" placeholder="Informe uma descrição"/></label>
+            <label class="field">Código tempário<input [(ngModel)]="filtrosRascunho.codigo" placeholder="Informe um código tempário"/></label>
+            <label class="field">Área<select [(ngModel)]="filtrosRascunho.areaId"><option [ngValue]="null">Todas</option><option *ngFor="let a of areasOpcoes" [ngValue]="a.id">{{a.descricao}}</option></select></label>
+            <label class="field">Situação<select [(ngModel)]="filtrosRascunho.situacao"><option value="">Selecionar situação</option><option value="true">Ativado</option><option value="false">Desativado</option></select></label>
           </div></div>
           <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn danger-light" (click)="resetarFiltros();fecharDrawer()">⌫ &nbsp; Resetar</button><button class="btn primary" (click)="filtrar()">⚲ &nbsp; Filtrar</button></footer>
         </ng-container>
         <ng-container *ngSwitchCase="'filtro-acessorios'">
           <header class="drawer-header"><div><h2>Filtro avançado de acessórios</h2><p>Filtro de listagem avançado</p></div><button class="close" (click)="fecharDrawer()" aria-label="Fechar">×</button></header>
           <div class="drawer-body"><div class="two-fields">
-            <label class="checkbox-inline"><input type="checkbox" [(ngModel)]="filtroChecklist"/> Checklist</label>
-            <label class="field">Situação<select [(ngModel)]="filtroSituacao"><option value="">Selecionar situação</option><option value="true">Ativado</option><option value="false">Desativado</option></select></label>
+            <label class="checkbox-inline"><input type="checkbox" [(ngModel)]="filtrosRascunho.checklist"/> Checklist</label>
+            <label class="field">Situação<select [(ngModel)]="filtrosRascunho.situacao"><option value="">Selecionar situação</option><option value="true">Ativado</option><option value="false">Desativado</option></select></label>
           </div></div>
           <footer class="drawer-footer"><button class="btn secondary" (click)="fecharDrawer()">Cancelar</button><button class="btn danger-light" (click)="resetarFiltros();fecharDrawer()">⌫ &nbsp; Resetar</button><button class="btn primary" (click)="filtrar()">⚲ &nbsp; Filtrar</button></footer>
         </ng-container>
@@ -287,11 +301,11 @@
 
   <!-- Modais -->
   <ng-template #painelModal>
-  <div *ngIf="modal" class="modal-layer" (click)="fecharModal()">
-    <section class="resource-modal" role="dialog" aria-modal="true" [class.wide]="modal==='importacao'||modal==='colunas'" (click)="$event.stopPropagation()">
+  <div *ngIf="modal" class="modal-layer" (click)="fecharModal()" (keydown.escape)="fecharModal()">
+    <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="resource-modal" role="dialog" aria-modal="true" [attr.aria-label]="modal === 'precos' ? 'Alteração de preços' : modal === 'importacao' ? 'Importações' : 'Colunas da tabela'" [class.wide]="modal==='importacao'||modal==='colunas'" (click)="$event.stopPropagation()">
       <ng-container [ngSwitch]="modal">
         <ng-container *ngSwitchCase="'colunas'">
-          <header class="modal-header"><div><h2>▥ &nbsp; Colunas de {{aba==='acessorios'?'acessórios':'serviços'}}</h2><p>Selecione e ordene as colunas que deseja exibir nesta tabela.</p></div><button class="close" (click)="fecharModal()">×</button></header>
+          <header class="modal-header"><div><h2>▥ &nbsp; Colunas de {{aba==='acessorios'?'acessórios':'serviços'}}</h2><p>Selecione e ordene as colunas que deseja exibir nesta tabela.</p></div><button class="close" aria-label="Fechar" (click)="fecharModal()">×</button></header>
           <div class="information">ⓘ &nbsp; Exibindo todas as colunas (padrão). Personalize e salve para criar sua configuração.</div>
           <div class="columns-grid">
             <div><h3>Opções de colunas</h3><input class="column-search" [(ngModel)]="buscaColunasDisponiveis" placeholder="Buscar coluna..." aria-label="Buscar opções de colunas"/><div class="column-options"><label *ngFor="let c of colunasDisponiveisFiltradas">
@@ -299,14 +313,18 @@
             </label></div></div>
             <div><h3>Colunas selecionadas <span class="pill muted-pill">{{colunas.length}}</span></h3><input class="column-search" [(ngModel)]="buscaColunasSelecionadas" placeholder="Buscar coluna..." aria-label="Buscar colunas selecionadas"/>
               <div class="chosen-col" *ngFor="let c of colunasSelecionadasFiltradas" [draggable]="c!=='descricao'" (dragstart)="iniciarArrasteColuna(c)" (dragover)="$event.preventDefault()" (drop)="soltarColuna(c)"><span><span class="drag-handle" aria-hidden="true">⠿</span> &nbsp; {{rotulos[c]}}</span>
-                <span *ngIf="c!=='descricao'"><button (click)="alternarColuna(c)" title="Remover">×</button></span><span *ngIf="c==='descricao'">♙</span>
+                <span *ngIf="c!=='descricao'" class="chosen-col-actions">
+                  <button type="button" [disabled]="colunas.indexOf(c) <= 1" [attr.aria-label]="'Mover ' + rotulos[c] + ' para cima'" (click)="moverColuna(c, -1)">↑</button>
+                  <button type="button" [disabled]="colunas.indexOf(c) >= colunas.length - 1" [attr.aria-label]="'Mover ' + rotulos[c] + ' para baixo'" (click)="moverColuna(c, 1)">↓</button>
+                  <button type="button" [attr.aria-label]="'Remover ' + rotulos[c]" (click)="alternarColuna(c)">×</button>
+                </span>
               </div>
             </div>
           </div>
           <footer class="modal-footer"><button class="text-button" (click)="restaurarColunas()">Restaurar padrão</button><span></span><button class="btn secondary" (click)="fecharModal()">Cancelar</button><button class="btn primary" (click)="salvarColunas()">▣ &nbsp; Salvar</button></footer>
         </ng-container>
         <ng-container *ngSwitchCase="'precos'">
-          <header class="modal-header"><div><h2>Alteração de preços</h2></div><button class="close" (click)="fecharModal()">×</button></header>
+          <header class="modal-header"><div><h2>Alteração de preços</h2></div><button class="close" aria-label="Fechar" (click)="fecharModal()">×</button></header>
           <div class="modal-body">
             <label class="field"><span class="rotulo-campo">Empresas <em>*</em></span>
               <button type="button" class="company-picker" [attr.aria-expanded]="listaEmpresasAberta" (click)="listaEmpresasAberta=!listaEmpresasAberta">{{ rotuloEmpresasSelecionadas }} <span aria-hidden="true">⌄</span></button>
@@ -315,12 +333,12 @@
                 <p *ngIf="!empresasPreco.length" class="muted small">Nenhuma empresa disponível para seu perfil.</p>
               </div>
             </label>
-            <label class="field">Área<select [(ngModel)]="areaPrecoId"><option [ngValue]="null">Selecionar área</option><option *ngFor="let a of areas" [ngValue]="a.id">{{a.descricao}}</option></select></label>
+            <label class="field">Área<select [(ngModel)]="areaPrecoId"><option [ngValue]="null">Selecionar área</option><option *ngFor="let a of areasOpcoes" [ngValue]="a.id" [disabled]="!a.ativo">{{a.descricao}}</option></select></label>
             <p class="muted small">Sem área, a alteração vale para os serviços de todas as áreas das empresas selecionadas.</p>
             <div class="segment spread"><button [class.selected]="operacaoLote==='SOMAR_VALOR'" (click)="operacaoLote='SOMAR_VALOR'">Somar valor</button><button [class.selected]="operacaoLote==='SUBSTITUIR_VALOR'" (click)="operacaoLote='SUBSTITUIR_VALOR'">Substituir valor</button><button [class.selected]="operacaoLote==='SOMAR_PERCENTUAL'" (click)="operacaoLote='SOMAR_PERCENTUAL'">Somar percentual</button></div>
             <p class="muted small">{{operacaoLote==='SOMAR_VALOR'?'Soma o valor informado ao preço atual do serviço.':operacaoLote==='SUBSTITUIR_VALOR'?'Substitui os preços pelo valor informado.':'Acrescenta o percentual informado ao preço atual.'}}</p>
-            <label class="field"><span class="rotulo-campo">{{operacaoLote==='SOMAR_PERCENTUAL'?'Percentual':'Preço'}} <em>*</em></span>
-              <p-inputnumber [(ngModel)]="valorLote" [ngModelOptions]="{standalone:true}"
+            <label class="field" for="valor-precos-lote"><span class="rotulo-campo">{{operacaoLote==='SOMAR_PERCENTUAL'?'Percentual':'Preço'}} <em>*</em></span>
+              <p-inputnumber [(ngModel)]="valorLote" [ngModelOptions]="{standalone:true}" inputId="valor-precos-lote"
                 [mode]="operacaoLote==='SOMAR_PERCENTUAL'?'decimal':'currency'" currency="BRL" locale="pt-BR"
                 [suffix]="operacaoLote==='SOMAR_PERCENTUAL'?'%':''"
                 [placeholder]="operacaoLote==='SOMAR_PERCENTUAL'?'0,00%':'R$ 0,00'"
@@ -331,24 +349,18 @@
           <footer class="modal-footer right"><button class="btn secondary" (click)="fecharModal()">Cancelar</button><button class="btn primary" [disabled]="salvando" (click)="aplicarPrecos()">Alterar preços</button></footer>
         </ng-container>
         <ng-container *ngSwitchCase="'importacao'">
-          <header class="modal-header"><div><h2>⇧ &nbsp; Importações</h2><p>Envie, valide e confirme cadastros em poucos passos</p></div><button class="close" (click)="fecharModal()">×</button></header>
+          <header class="modal-header"><div><h2>⇧ &nbsp; Importações de serviços</h2></div><button class="close" aria-label="Fechar" (click)="fecharModal()">×</button></header>
           <div class="import-layout">
-            <aside><strong>Tipos de importação</strong>
-              <span>♧ &nbsp; Clientes</span><span>♙ &nbsp; Fornecedores</span><span>▣ &nbsp; Veículos</span>
-              <span class="import-selected">⚒ &nbsp; Serviços</span><span>◇ &nbsp; Peças</span><span>123 &nbsp; NCM</span>
-              <span>☷ &nbsp; Plano de contas</span><span>$ &nbsp; Financeiro</span><span>▤ &nbsp; Ordens de serviço</span><span>◷ &nbsp; Histórico</span>
-            </aside>
             <div class="import-content">
-              <h3>Serviços</h3><p class="muted small">Importe o catálogo de serviços em massa.</p>
               <div class="steps"><span [class.active]="csvEtapa===1">① Arquivo<br/><small>Selecionar CSV</small></span><span [class.active]="csvEtapa===2">② Validação<br/><small>Conferir dados</small></span><span [class.active]="csvEtapa===3">③ Revisão<br/><small>Confirmar alterações</small></span><span [class.active]="csvEtapa===4">④ Conclusão<br/><small>Gravar cadastros</small></span></div>
               <div *ngIf="csvEtapa===1">
                 <h3>Prepare o arquivo</h3><p class="muted">Use o modelo para manter os cabeçalhos e formatos esperados.</p>
                 <div class="information">ⓘ &nbsp; Seus cadastros só serão gravados depois da validação e da sua confirmação.</div>
                 <div class="import-instructions">
                   <p>• Código do Serviço, Descrição e Unidade são obrigatórios.</p>
-                  <p>• O Código do Serviço identifica o registro no sistema de origem; códigos já importados e ativos são recusados.</p>
+                  <p>• O Código do Serviço identifica o registro na origem. Códigos já cadastrados são recusados.</p>
                   <p>• Unidade aceita até 5 caracteres: Hr, Mi, D, Sm ou Me.</p>
-                  <p>• Área e Subárea são nomes criados quando não existem; Subárea em branco usa o nome da Área. Se ambas ficarem em branco, as duas recebem “PADRÃO”. Nomes existentes apenas como inativos são recusados.</p>
+                  <p>Área em branco usa a área “PADRÃO”. A subárea é opcional. A criação de novas áreas ou subáreas depende da permissão de configuração.</p>
                   <p>• Tempo é opcional e informado em horas decimais, com até 2 casas (1,5 = uma hora e meia).</p>
                   <p>• Vida útil e Km de manutenção ficam em branco.</p>
                   <p>• Para importar preços junto, valide os serviços e envie o arquivo de preços na etapa Revisão antes de confirmar.</p>
@@ -361,7 +373,7 @@
               </div>
               <div *ngIf="csvEtapa===3">
                 <div class="information">Revise os dados abaixo. Nenhum registro foi gravado ainda.</div>
-                <div class="preview-import" *ngFor="let l of csvLinhas.slice(0,10)"><strong>{{l.codigo}}</strong> &nbsp; {{l.descricao}} &nbsp; {{l.area || 'PADRÃO'}} / {{l.subarea || l.area || 'PADRÃO'}} &nbsp; {{l.unidade}}</div>
+                <div class="preview-import" *ngFor="let l of csvLinhas.slice(0,10)"><strong>{{l.codigo}}</strong> &nbsp; {{l.descricao}} &nbsp; {{l.area || 'PADRÃO'}}{{l.subarea ? ' / ' + l.subarea : ''}} &nbsp; {{l.unidade}}</div>
                 <p class="muted" *ngIf="csvLinhas.length>10">Exibindo as primeiras 10 de {{csvLinhas.length}} linhas.</p>
                 <label class="upload">{{ csvPrecoNome || 'Selecionar arquivo de preços CSV (opcional)' }}<input type="file" accept=".csv,text/csv" (change)="arquivoPrecosCsv($event)"/></label>
                 <p class="muted small" *ngIf="csvPrecos.length">{{csvPrecos.length}} preço(s) correspondem aos serviços do arquivo.</p>

@@ -28,6 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false)
 class PermissaoControllerTest {
 
+    @MockBean
+    private com.neritech.saas.empresa.service.AutorizacaoAssinaturaService autorizacaoAssinaturaService;
+
     @Autowired
     private MockMvc mockMvc;
 

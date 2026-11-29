@@ -52,6 +52,8 @@ describe('ComissaoFinanceiraService - empresa e pagamento', () => {
     expect(req.request.params.get('numeroOs')).toBe('00000015/00');
     expect(req.request.params.get('cliente')).toBe('RICARDO');
     expect(req.request.params.get('placa')).toBe('KOB5E58');
+    expect(req.request.params.get('paga')).toBe('false');
+    expect(req.request.params.getAll('sort')).toEqual(['dataCompetencia,desc', 'id,desc']);
     expect(req.request.params.get('inicio')).toBe('2026-10-01');
     expect(req.request.params.get('fim')).toBe('2026-10-31');
     expect(req.request.headers.get('X-Tenant-Id')).toBe('12');
@@ -75,15 +77,12 @@ describe('ComissaoFinanceiraService - empresa e pagamento', () => {
     lote.flush([]);
   });
 
-  it('carrega apenas planos de contas válidos para quitação', () => {
+  it('consulta os planos de quitação no catálogo da empresa', () => {
     service.listarPlanos().subscribe(p => expect(p.map(x=>x.id)).toEqual([10]));
-    const req=http.expectOne(r=>r.url.endsWith('/financeiro/plano-contas'));
+    const req=http.expectOne(r=>r.url.endsWith('/financeiro/comissoes/planos-contas'));
     expect(req.request.params.get('empresaId')).toBe('12');
-    req.flush({content:[
-      {id:10,nome:'Comissões',codigo:'4.1',ativo:true,aceitaLancamento:true},
-      {id:11,nome:'Inativo',codigo:'4.2',ativo:false,aceitaLancamento:true},
-      {id:12,nome:'Sintético',codigo:'4.3',ativo:true,aceitaLancamento:false}
-    ]});
+    expect(req.request.headers.get('X-Tenant-Id')).toBe('12');
+    req.flush([{id:10,nome:'Comissões',codigo:'4.1'}]);
   });
 
 });

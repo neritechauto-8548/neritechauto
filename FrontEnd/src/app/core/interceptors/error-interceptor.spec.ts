@@ -78,7 +78,7 @@ describe('ErrorInterceptor', () => {
     expect(add).toHaveBeenCalledWith(jasmine.objectContaining({ detail: 'O recurso solicitado não foi encontrado.' }));
   });
 
-  it('mostra a exceção real do backend quando o diagnóstico local está habilitado', () => {
+  it('identifica a exceção do backend e mantém a causa técnica fora da interface', () => {
     const add = spyOn(messages, 'add');
     const consoleSpy = spyOn(console, 'error');
     fail('/api/clientes', 500, {
@@ -89,10 +89,12 @@ describe('ErrorInterceptor', () => {
     });
     expect(add).toHaveBeenCalledWith(jasmine.objectContaining({
       summary: 'HTTP 500 • org.springframework.dao.DataIntegrityViolationException',
-      detail: 'Falha ao salvar cliente | Causa: duplicate key value violates unique constraint',
+      detail: 'Falha ao salvar cliente',
       sticky: true,
     }));
-    expect(consoleSpy).toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalledOnceWith('[NERITECH] Exceção da API', {
+      status: 500, exception: 'org.springframework.dao.DataIntegrityViolationException',
+    });
   });
 
   it('não inventa exceções quando o servidor de produção não expõe detalhes', () => {
@@ -116,7 +118,7 @@ describe('ErrorInterceptor', () => {
     expect(original.error.errors[0].field).toBe('nome');
     expect(add).toHaveBeenCalledWith(jasmine.objectContaining({
       summary: 'HTTP 422 • HttpErrorResponse',
-      detail: 'internal sql details | nome: Obrigatório',
+      detail: 'nome: Obrigatório',
     }));
   });
 

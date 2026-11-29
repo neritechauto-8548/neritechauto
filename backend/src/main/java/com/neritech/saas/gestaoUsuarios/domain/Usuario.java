@@ -17,6 +17,10 @@ import java.time.LocalDateTime;
 @org.hibernate.annotations.Filter(name = "tenantFilter", condition = "empresa_id = :tenantId")
 public class Usuario extends TenantEntity {
 
+    @Builder.Default
+    @Column(name = "chave_stripe_ref", nullable = false, unique = true, columnDefinition = "uuid")
+    private java.util.UUID chaveStripeRef = java.util.UUID.randomUUID();
+
     @Column(name = "nome_completo", nullable = false)
     private String nomeCompleto;
 
@@ -31,6 +35,12 @@ public class Usuario extends TenantEntity {
 
     @Builder.Default
     private Boolean ativo = true;
+
+    @Column(name = "data_exclusao")
+    private LocalDateTime dataExclusao;
+
+    @Column(name = "convite_pendente", nullable = false)
+    private boolean convitePendente;
 
     @Builder.Default
     private Boolean bloqueado = false;

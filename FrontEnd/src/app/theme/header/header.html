@@ -10,39 +10,6 @@
     @if (showBranding) { <app-branding [showName]="true" /> }
   </div>
 
-  <div class="nt-company-wrap nt-company-utility">
-    @if (acessoEmpresas) {
-      <button type="button" class="nt-company-utility-button" (click)="alternarMenuEmpresas()" [attr.aria-expanded]="menuEmpresasAberto" aria-controls="nt-company-popover" aria-label="Empresa ativa e troca de empresa autorizada">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V8l5-4v16m0-12h9v12M7 10h1m-1 3h1m-1 3h1m6-4h2m-2 3h2"/></svg><span>Empresa</span>
-      </button>
-    }
-  </div>  @if (menuEmpresasAberto) {
-    <section id="nt-company-popover" class="nt-company-popover" [style.left.px]="posicaoPainel('empresas')" role="dialog" aria-label="Empresas autorizadas">
-      <header class="nt-popover-heading"><span><strong>Empresas</strong><small>{{ empresas.length }} de {{ totalEmpresasAutorizadas }} desbloqueadas</small></span>
-        <a routerLink="/configuracoes/empresa" (click)="fecharMenus()">Ver todas <span aria-hidden="true">›</span></a></header>
-      <label class="nt-popover-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
-        <input type="search" [(ngModel)]="buscaEmpresa" placeholder="Buscar empresas" aria-label="Buscar empresas autorizadas" />
-      </label>
-      @if (empresasCarregando) { <p class="nt-popover-state" role="status">Consultando empresas autorizadas…</p> }
-      @if (empresasErro) { <p class="nt-popover-state nt-popover-error" role="alert">{{ empresasErro }}</p> }
-      @for (empresa of empresasFiltradas; track empresa.id) {
-        <div class="nt-company-row">
-          <button type="button" class="nt-company-select" [class.empresa-ativa]="empresa.id === empresaAtivaId"
-            [attr.aria-current]="empresa.id === empresaAtivaId ? 'true' : null" (click)="abrirEmpresa(empresa)"
-            [attr.aria-label]="'Abrir empresa ' + (empresa.nomeFantasia || empresa.razaoSocial)">
-            <strong>{{ empresa.nomeFantasia || empresa.razaoSocial }}</strong><small>{{ formatarCnpj(empresa.cnpj) }}</small>
-          </button>
-          <a routerLink="/configuracoes/empresa" (click)="fecharMenus()" class="nt-company-settings" [attr.aria-label]="'Configurações de ' + (empresa.nomeFantasia || empresa.razaoSocial)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></svg>
-          </a>
-        </div>
-      }
-      @if (!empresasCarregando && !empresasErro && empresasFiltradas.length === 0) { <p class="nt-popover-state">Nenhuma empresa autorizada encontrada.</p> }
-      @if (verificacaoEmpresa) { <p class="nt-popover-state" role="status">{{ verificacaoEmpresa }}</p> }
-      <footer class="nt-company-footer"><button type="button" disabled title="A criação de novas empresas não está disponível nesta sessão"><span aria-hidden="true">＋</span> Nova empresa</button></footer>
-    </section>
-  }
-
   <div class="barra-busca-superior">
     <a class="nt-topbar-icon nt-parts-action" routerLink="/produtos-servicos/consulta-pecas" title="Consultar preço de peças" aria-label="Consultar preço de peças">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h8M4 20h5M18 13v8m-4-4h8"/></svg>

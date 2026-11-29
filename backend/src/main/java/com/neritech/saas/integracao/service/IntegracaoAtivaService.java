@@ -1,5 +1,7 @@
 package com.neritech.saas.integracao.service;
 
+import com.neritech.saas.common.tenancy.TenantAccess;
+
 import com.neritech.saas.integracao.domain.IntegracaoAtiva;
 import com.neritech.saas.integracao.dto.IntegracaoAtivaRequest;
 import com.neritech.saas.integracao.dto.IntegracaoAtivaResponse;
@@ -22,14 +24,14 @@ public class IntegracaoAtivaService {
 
     @Transactional(readOnly = true)
     public List<IntegracaoAtivaResponse> findAll() {
-        return repository.findAll().stream()
+        return repository.findAllByEmpresaId(TenantAccess.requireCurrent()).stream()
                 .map(mapper::toResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public IntegracaoAtivaResponse findById(Long id) {
-        return repository.findById(id)
+        return repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .map(mapper::toResponse)
                 .orElseThrow(() -> new EntityNotFoundException("IntegraÃ§Ã£o nÃ£o encontrada com id: " + id));
     }
@@ -37,12 +39,13 @@ public class IntegracaoAtivaService {
     @Transactional
     public IntegracaoAtivaResponse create(IntegracaoAtivaRequest request) {
         IntegracaoAtiva entity = mapper.toEntity(request);
+        entity.setEmpresaId(TenantAccess.requireCurrent());
         return mapper.toResponse(repository.save(entity));
     }
 
     @Transactional
     public IntegracaoAtivaResponse update(Long id, IntegracaoAtivaRequest request) {
-        IntegracaoAtiva entity = repository.findById(id)
+        IntegracaoAtiva entity = repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .orElseThrow(() -> new EntityNotFoundException("IntegraÃ§Ã£o nÃ£o encontrada com id: " + id));
 
         mapper.updateEntityFromRequest(request, entity);
@@ -51,7 +54,7 @@ public class IntegracaoAtivaService {
 
     @Transactional
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
+        if (repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent()).isEmpty()) {
             throw new EntityNotFoundException("IntegraÃ§Ã£o nÃ£o encontrada com id: " + id);
         }
         repository.deleteById(id);

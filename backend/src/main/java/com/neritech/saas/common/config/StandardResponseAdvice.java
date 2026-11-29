@@ -19,6 +19,7 @@ public class StandardResponseAdvice implements ResponseBodyAdvice<Object> {
             "/v3/api-docs",
             "/swagger-ui",
             "/auth",
+            "/v1/assinatura/webhook",
             "/v1/ordens-servico/nfe",
             "/api/v1/ordens-servico/nfe",
             "/v1/ordens-servico/fotos",

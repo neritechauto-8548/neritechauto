@@ -255,6 +255,11 @@
   background-size: cover;
   background-position: center center;
 }
+
+/* No login, a imagem fica à esquerda e o painel de acesso à direita. */
+.auth-page-login .auth-visual { grid-column: 1; }
+.auth-page-login .auth-panel { grid-column: 2; }
+
 .auth-visual > * { display: none !important; }
 
 /* Existing password-reset screen imports this shell, so its states remain usable. */
@@ -275,6 +280,7 @@
   .auth-page { grid-template-columns: 1fr; }
   .auth-panel { grid-column: 1; grid-row: 1; min-height: 100dvh; padding: 0 24px; }
   .auth-visual { display: none; }
+  .auth-page-login .auth-panel { grid-column: 1; }
   .auth-content { padding-top: clamp(54px, 12vh, 110px); }
 }
 @media (max-width: 480px) {

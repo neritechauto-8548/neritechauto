@@ -63,6 +63,19 @@
       </section>
       @if (compartilharUrl) { <section class="share-card"><strong>Link de compartilhamento</strong><p>{{ compartilharUrl }}</p><small>Link válido por 24 horas.</small><button type="button" class="outline-button" (click)="copiarLink()">Copiar link</button></section> }
     </div>
+    @if (detalhe.inspecao.status !== 'CONCLUIDA') {
+      <div class="grid gap-3 px-4 py-3 sm:grid-cols-2" role="group" aria-label="Dados de entrada para a ordem de serviço">
+        <label>Quilometragem de entrada<input type="number" [(ngModel)]="quilometragemEntrada" min="0" step="1" /></label>
+        <label>Nível de combustível na entrada
+          <select [(ngModel)]="nivelCombustivelEntrada">
+            <option [ngValue]="null">Selecione</option>
+            @for (nivel of niveisCombustivel; track nivel.value) {
+              <option [ngValue]="nivel.value">{{nivel.label}}</option>
+            }
+          </select>
+        </label>
+      </div>
+    }
     <footer class="drawer-footer drawer-footer--spread"><button type="button" class="outline-button" [disabled]="detalhe.inspecao.status === 'CONCLUIDA'" (click)="compartilhar()">↗ Compartilhar</button><div><button type="button" class="outline-button" (click)="fecharInspecao('SEM_REGISTRO')">Fechar sem gerar</button><button type="button" class="primary-button" (click)="fecharInspecao('ORDEM_SERVICO')">Gerar O.S. e fechar</button></div></footer>
   }
 </section>

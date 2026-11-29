@@ -13,6 +13,8 @@ export class MinhaContaService {
     return this.http.patch<UsuarioResponse>(`${this.base}/me/email`, { email, senhaAtual });
   }
   alterarSenha(senhaAtual: string, novaSenha: string): Observable<void> {
-    return this.http.post<void>(`${environment.baseUrl}/auth/change-my-password`, { senhaAtual, novaSenha });
+    return this.http.post<void>(`${environment.baseUrl}/auth/change-my-password`, { senhaAtual, novaSenha }, {
+      headers: { 'X-Skip-Toast': 'true' },
+    });
   }
 }

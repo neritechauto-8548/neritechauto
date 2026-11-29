@@ -24,6 +24,8 @@ public interface RegraComissaoMapper {
     RegraComissaoResponse toResponse(RegraComissao entity);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "empresaId", ignore = true)
+    @Mapping(target = "dataFinal", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "versao", ignore = true)
     @Mapping(target = "dataCadastro", ignore = true)

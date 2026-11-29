@@ -1,5 +1,4 @@
 <main class="nt-clients-page" id="conteudo">
-  <div class="nt-clients-breadcrumb">NERITECH AUTO <span>›</span> Clientes <span>›</span> Gerenciar clientes</div>
   <nt-clientes-nav />
   <header class="nt-clients-heading">
     <div class="nt-clients-heading-copy">
@@ -64,8 +63,6 @@
         <p>{{ hasFilters ? 'Tente outros termos ou remova os filtros para ampliar a busca.' : 'Cadastre um cliente para associar veículos, orçamentos e ordens de serviço.' }}</p>
         @if (hasFilters) {
           <button type="button" class="nt-clients-outline" (click)="limparFiltros()">Limpar filtros</button>
-        } @else if (canCreateClient) {
-          <button type="button" class="nt-clients-primary" (click)="cadastrarCliente()"><svg class="nt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Cadastrar cliente</button>
         }
       </div>
     } @else if (!loadError) {

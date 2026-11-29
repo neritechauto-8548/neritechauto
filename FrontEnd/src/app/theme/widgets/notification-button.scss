@@ -1,6 +1,8 @@
 
 :host{display:inline-flex;align-items:center;position:relative}
 .nt-notification-launch{display:grid;place-items:center;position:relative;width:38px;height:38px;padding:0;border:1px solid #d5dce4;border-radius:8px;background:#fff;color:#111827;cursor:pointer}
+html.theme-dark .nt-notification-launch{border-color:#454545;background:#2c2c2c;color:#e5e7eb}
+html.theme-dark .nt-notification-launch:hover{border-color:#5a5a5a;background:#383838;color:#fff}
 .nt-notification-launch svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
 .nt-notification-count{position:absolute;top:-7px;right:-5px;display:grid;place-items:center;min-width:21px;height:20px;padding:0 3px;border-radius:999px;background:#ff4d5b;color:#fff;font-size:10px;box-sizing:border-box}
 .nt-notification-mask{position:fixed;inset:0;z-index:1199;background:rgba(0,0,0,.68)}

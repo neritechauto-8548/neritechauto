@@ -6,9 +6,9 @@ import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioRequest;
 import com.neritech.saas.gestaoUsuarios.dto.UsuarioResponse;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
-import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.empresa.domain.AssinaturaEmpresa;
 import com.neritech.saas.empresa.domain.enums.StatusAssinatura;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -35,15 +35,11 @@ class UsuarioServiceTest {
     @Mock
     private UsuarioRepository usuarioRepository;
     @Mock
-    private GrupoUsuarioRepository GrupoUsuarioRepository;
+    private GrupoUsuarioService grupoUsuarioService;
     @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
     private com.neritech.saas.empresa.repository.AssinaturaEmpresaRepository assinaturaEmpresaRepository;
-    @Mock
-    private com.neritech.saas.empresa.service.StripeService stripeService;
-    @Mock
-    private com.neritech.saas.empresa.repository.EmpresaRepository empresaRepository;
     @Mock
     private com.neritech.saas.gestaoUsuarios.repository.PermissaoRepository permissaoRepository;
     @Mock
@@ -67,9 +63,8 @@ class UsuarioServiceTest {
     void setUp() {
         usuario = TestDataBuilder.umUsuario().comId(1L).build();
         usuarioRequest = TestDataBuilder.umUsuarioRequest().build();
+        usuarioRequest.setSenha("Frase segura de cadastro QA");
         usuarioRequest.setGrupoId(1L);
-        var grupoUsuario = TestDataBuilder.umGrupoUsuario().comId(1L).build();
-        lenient().when(GrupoUsuarioRepository.findAllById(anyIterable())).thenReturn(java.util.List.of(grupoUsuario));
         TenantContext.setCurrentTenant(1L);
         var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
                 usuario.getEmail(), "n/a", java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN")));
@@ -78,15 +73,22 @@ class UsuarioServiceTest {
                 .thenReturn(Optional.of(usuario));
     }
 
+    @AfterEach
+    void limparContexto() {
+        TenantContext.clear();
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
     @Test
     @DisplayName("Deve pesquisar sem enviar parâmetro textual nulo ao banco")
     void devePesquisarComFiltroVazioQuandoQueryAusente() {
         PageRequest pageable = PageRequest.of(0, 20);
-        when(usuarioRepository.searchByTenant(1L, "", null, pageable)).thenReturn(Page.empty(pageable));
+        PageRequest paginaEstavel = PageRequest.of(0, 20, org.springframework.data.domain.Sort.by("id"));
+        when(usuarioRepository.searchByTenant(1L, "%%", null, null, paginaEstavel)).thenReturn(Page.empty(paginaEstavel));
 
-        usuarioService.search(null, null, pageable);
+        usuarioService.search(null, null, null, pageable);
 
-        verify(usuarioRepository).searchByTenant(1L, "", null, pageable);
+        verify(usuarioRepository).searchByTenant(1L, "%%", null, null, paginaEstavel);
     }
 
     @Nested
@@ -97,9 +99,11 @@ class UsuarioServiceTest {
         @DisplayName("Deve criar usuário com sucesso")
         void deveCriarUsuarioComSucesso() {
             // Arrange
-            when(usuarioRepository.existsByEmailIgnoreCaseAndEmpresaId(anyString(), eq(1L))).thenReturn(false);
+            when(usuarioRepository.existsByEmailIgnoreCase(anyString())).thenReturn(false);
             when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
-            when(usuarioRepository.save(any(Usuario.class))).thenReturn(usuario);
+            when(grupoUsuarioService.obterGrupoParaAlteracao(1L, 1L))
+                    .thenReturn(TestDataBuilder.umGrupoUsuario().comId(1L).build());
+            when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenReturn(usuario);
             
             // Act
             UsuarioResponse response = usuarioService.create(usuarioRequest);
@@ -107,34 +111,34 @@ class UsuarioServiceTest {
             // Assert
             assertThat(response).isNotNull();
             assertThat(response.getEmail()).isEqualTo(usuario.getEmail());
-            verify(usuarioRepository).save(any(Usuario.class));
+            verify(usuarioRepository).saveAndFlush(any(Usuario.class));
         }
 
         @Test
         @DisplayName("Deve lançar exceção quando email já existe")
         void deveLancarExcecaoQuandoEmailExiste() {
             // Arrange
-            when(usuarioRepository.existsByEmailIgnoreCaseAndEmpresaId(anyString(), eq(1L))).thenReturn(true);
+            when(usuarioRepository.existsByEmailIgnoreCase(anyString())).thenReturn(true);
 
             // Act & Assert
             assertThatThrownBy(() -> usuarioService.create(usuarioRequest))
                     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-                    .hasMessageContaining("E-mail já cadastrado");
+                    .hasMessageContaining("E-mail indisponível");
             
-            verify(usuarioRepository, never()).save(any(Usuario.class));
+            verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
         }
 
         @Test
         @DisplayName("Deve exigir um grupo de usuário")
         void deveExigirUmGrupoDeUsuario() {
-            when(usuarioRepository.existsByEmailIgnoreCaseAndEmpresaId(anyString(), eq(1L))).thenReturn(false);
+            when(usuarioRepository.existsByEmailIgnoreCase(anyString())).thenReturn(false);
             usuarioRequest.setGrupoId(null);
 
             assertThatThrownBy(() -> usuarioService.create(usuarioRequest))
                     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                     .hasMessageContaining("Selecione um grupo de usuário");
 
-            verify(usuarioRepository, never()).save(any(Usuario.class));
+            verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
         }
     }
 

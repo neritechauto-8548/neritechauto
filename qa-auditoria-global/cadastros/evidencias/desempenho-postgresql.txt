@@ -1,0 +1,225 @@
+Timing is on.
+BEGIN
+Time: 0,405 ms
+SET
+Time: 1,077 ms
+    amostra     | areas | servicos | acessorios 
+----------------+-------+----------+------------
+ volume inicial |     1 |        0 |          0
+(1 row)
+
+Time: 10,290 ms
+                                                                                QUERY PLAN                                                                                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8.17..8.18 rows=1 width=524) (actual time=0.088..0.089 rows=1 loops=1)
+   Buffers: shared hit=11
+   ->  Sort  (cost=8.17..8.18 rows=1 width=524) (actual time=0.086..0.087 rows=1 loops=1)
+         Sort Key: descricao, id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=11
+         ->  Index Scan using uq_departamentos_contabio_empresa_id on departamentos_contabio  (cost=0.14..8.16 rows=1 width=524) (actual time=0.013..0.014 rows=1 loops=1)
+               Index Cond: (empresa_id = 2)
+               Filter: ativo
+               Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=34
+ Planning Time: 0.448 ms
+ Execution Time: 0.126 ms
+(14 rows)
+
+Time: 4,495 ms
+                                                                  QUERY PLAN                                                                   
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8.17..8.18 rows=1 width=524) (actual time=0.018..0.019 rows=0 loops=1)
+   Buffers: shared hit=1
+   ->  Sort  (cost=8.17..8.18 rows=1 width=524) (actual time=0.017..0.018 rows=0 loops=1)
+         Sort Key: nome, id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=1
+         ->  Index Scan using uq_servicos_empresa_id on servicos  (cost=0.14..8.16 rows=1 width=524) (actual time=0.010..0.010 rows=0 loops=1)
+               Index Cond: (empresa_id = 2)
+               Filter: ativo
+               Buffers: shared hit=1
+ Planning Time: 0.264 ms
+ Execution Time: 0.038 ms
+(12 rows)
+
+Time: 0,713 ms
+                                                                                  QUERY PLAN                                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8.17..8.18 rows=1 width=426) (actual time=0.018..0.018 rows=0 loops=1)
+   Buffers: shared hit=1
+   ->  Sort  (cost=8.17..8.18 rows=1 width=426) (actual time=0.017..0.017 rows=0 loops=1)
+         Sort Key: descricao, id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=1
+         ->  Index Scan using uq_acessorios_empresa_descricao_normalizada on acessorios_veiculo  (cost=0.14..8.16 rows=1 width=426) (actual time=0.010..0.010 rows=0 loops=1)
+               Index Cond: (empresa_id = 2)
+               Filter: ativo
+               Buffers: shared hit=1
+ Planning Time: 0.196 ms
+ Execution Time: 0.039 ms
+(12 rows)
+
+Time: 0,652 ms
+INSERT 0 1500
+Time: 131,989 ms
+INSERT 0 1500
+Time: 187,752 ms
+INSERT 0 1500
+Time: 88,456 ms
+     amostra     | areas | servicos | acessorios 
+-----------------+-------+----------+------------
+ volume ampliado |  1501 |     1500 |       1500
+(1 row)
+
+Time: 3,703 ms
+ consulta 
+----------
+ áreas
+(1 row)
+
+Time: 0,238 ms
+                                                                                 QUERY PLAN                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8.31..8.32 rows=1 width=529) (actual time=4.934..4.938 rows=20 loops=1)
+   Buffers: shared hit=29
+   ->  Sort  (cost=8.30..8.31 rows=1 width=529) (actual time=4.929..4.933 rows=40 loops=1)
+         Sort Key: descricao, id
+         Sort Method: top-N heapsort  Memory: 28kB
+         Buffers: shared hit=29
+         ->  Index Scan using uq_departamentos_contabio_empresa_id on departamentos_contabio  (cost=0.27..8.29 rows=1 width=529) (actual time=2.944..4.594 rows=100 loops=1)
+               Index Cond: (empresa_id = 2)
+               Filter: (ativo AND (POSITION(('cad 09'::text) IN (lower((descricao)::text))) > 0))
+               Rows Removed by Filter: 1401
+               Buffers: shared hit=29
+ Planning Time: 0.277 ms
+ Execution Time: 4.974 ms
+(13 rows)
+
+Time: 6,649 ms
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=8.30..8.31 rows=1 width=8) (actual time=5.190..5.191 rows=1 loops=1)
+   Buffers: shared hit=29
+   ->  Index Scan using uq_departamentos_contabio_empresa_id on departamentos_contabio  (cost=0.27..8.29 rows=1 width=0) (actual time=2.989..5.170 rows=100 loops=1)
+         Index Cond: (empresa_id = 2)
+         Filter: (ativo AND (POSITION(('cad 09'::text) IN (lower((descricao)::text))) > 0))
+         Rows Removed by Filter: 1401
+         Buffers: shared hit=29
+ Planning Time: 0.237 ms
+ Execution Time: 5.222 ms
+(9 rows)
+
+Time: 5,942 ms
+ consulta 
+----------
+ serviços
+(1 row)
+
+Time: 0,230 ms
+                                                                                            QUERY PLAN                                                                                             
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=44.34..44.34 rows=1 width=1608) (actual time=48.128..48.132 rows=20 loops=1)
+   Buffers: shared hit=2478
+   ->  Sort  (cost=44.33..44.34 rows=1 width=1608) (actual time=48.125..48.129 rows=40 loops=1)
+         Sort Key: s.nome, s.id
+         Sort Method: top-N heapsort  Memory: 30kB
+         Buffers: shared hit=2478
+         ->  Nested Loop Left Join  (cost=0.97..44.32 rows=1 width=1608) (actual time=3.930..47.822 rows=100 loops=1)
+               Buffers: shared hit=2478
+               ->  Nested Loop Left Join  (cost=0.82..32.94 rows=1 width=1600) (actual time=3.836..47.377 rows=100 loops=1)
+                     Join Filter: ((sub.empresa_id = s.empresa_id) AND (sub.id = s.subarea_id) AND (sub.area_id = s.area_id))
+                     Rows Removed by Join Filter: 100
+                     Buffers: shared hit=2372
+                     ->  Nested Loop Left Join  (cost=0.68..24.76 rows=1 width=1198) (actual time=3.792..46.895 rows=100 loops=1)
+                           Join Filter: ((a.empresa_id = s.empresa_id) AND (a.id = s.area_id))
+                           Rows Removed by Join Filter: 94950
+                           Buffers: shared hit=2172
+                           ->  Nested Loop  (cost=0.41..16.46 rows=1 width=682) (actual time=3.177..4.890 rows=100 loops=1)
+                                 Buffers: shared hit=232
+                                 ->  Index Scan using uq_servicos_empresa_id on servicos s  (cost=0.27..8.29 rows=1 width=682) (actual time=2.984..4.312 rows=100 loops=1)
+                                       Index Cond: (empresa_id = 2)
+                                       Filter: (ativo AND (POSITION(('cad 09'::text) IN (lower((nome)::text))) > 0))
+                                       Rows Removed by Filter: 1400
+                                       Buffers: shared hit=32
+                                 ->  Index Only Scan using empresa_pkey on empresa e  (cost=0.14..8.15 rows=1 width=8) (actual time=0.004..0.005 rows=1 loops=100)
+                                       Index Cond: (id = 2)
+                                       Heap Fetches: 100
+                                       Buffers: shared hit=200
+                           ->  Index Scan using uq_departamentos_contabio_empresa_id on departamentos_contabio a  (cost=0.27..8.29 rows=1 width=532) (actual time=0.009..0.217 rows=951 loops=100)
+                                 Index Cond: (empresa_id = 2)
+                                 Buffers: shared hit=1940
+                     ->  Index Scan using uq_subareas_empresa_area_id on subareas_oficina sub  (cost=0.14..8.16 rows=1 width=442) (actual time=0.003..0.003 rows=1 loops=100)
+                           Index Cond: (empresa_id = 2)
+                           Buffers: shared hit=200
+               ->  Index Scan using idx_precos_servico_empresa on precos_servico_empresa p  (cost=0.15..8.17 rows=1 width=32) (actual time=0.003..0.003 rows=0 loops=100)
+                     Index Cond: ((empresa_id = s.empresa_id) AND (empresa_id = 2) AND (servico_id = s.id))
+                     Buffers: shared hit=106
+ Planning:
+   Buffers: shared hit=293
+ Planning Time: 4.659 ms
+ Execution Time: 48.297 ms
+(40 rows)
+
+Time: 54,282 ms
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=8.30..8.31 rows=1 width=8) (actual time=5.016..5.017 rows=1 loops=1)
+   Buffers: shared hit=32
+   ->  Index Scan using uq_servicos_empresa_id on servicos  (cost=0.27..8.29 rows=1 width=0) (actual time=2.979..4.994 rows=100 loops=1)
+         Index Cond: (empresa_id = 2)
+         Filter: (ativo AND (POSITION(('cad 09'::text) IN (lower((nome)::text))) > 0))
+         Rows Removed by Filter: 1400
+         Buffers: shared hit=32
+ Planning Time: 0.286 ms
+ Execution Time: 5.056 ms
+(9 rows)
+
+Time: 5,806 ms
+  consulta  
+------------
+ acessórios
+(1 row)
+
+Time: 0,241 ms
+                                                                                   QUERY PLAN                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8.31..8.32 rows=1 width=949) (actual time=2.611..2.614 rows=20 loops=1)
+   Buffers: shared hit=28
+   ->  Sort  (cost=8.30..8.31 rows=1 width=949) (actual time=2.609..2.611 rows=40 loops=1)
+         Sort Key: descricao, id
+         Sort Method: top-N heapsort  Memory: 28kB
+         Buffers: shared hit=28
+         ->  Index Scan using uq_acessorios_empresa_descricao_normalizada on acessorios_veiculo  (cost=0.27..8.29 rows=1 width=949) (actual time=1.490..2.438 rows=100 loops=1)
+               Index Cond: (empresa_id = 2)
+               Filter: (ativo AND checklist AND (POSITION(('cad 09'::text) IN (lower((descricao)::text))) > 0))
+               Rows Removed by Filter: 1400
+               Buffers: shared hit=28
+ Planning Time: 0.194 ms
+ Execution Time: 2.636 ms
+(13 rows)
+
+Time: 3,240 ms
+                                                                               QUERY PLAN                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=8.30..8.31 rows=1 width=8) (actual time=2.429..2.429 rows=1 loops=1)
+   Buffers: shared hit=28
+   ->  Index Scan using uq_acessorios_empresa_descricao_normalizada on acessorios_veiculo  (cost=0.27..8.29 rows=1 width=0) (actual time=1.484..2.418 rows=100 loops=1)
+         Index Cond: (empresa_id = 2)
+         Filter: (ativo AND checklist AND (POSITION(('cad 09'::text) IN (lower((descricao)::text))) > 0))
+         Rows Removed by Filter: 1400
+         Buffers: shared hit=28
+ Planning Time: 0.141 ms
+ Execution Time: 2.450 ms
+(9 rows)
+
+Time: 2,966 ms
+ROLLBACK
+Time: 0,250 ms
+            verificação            | count 
+-----------------------------------+-------
+ registros de desempenho restantes |     0
+(1 row)
+
+Time: 0,928 ms

@@ -1,8 +1,18 @@
 :root {
-  --body-font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji', sans-serif;
+  --neritech-font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  --neritech-font-xs: .75rem;
+  --neritech-font-sm: .875rem;
+  --neritech-font-md: 1rem;
+  --neritech-font-lg: 1.25rem;
+  --neritech-font-page: 1.5rem;
+  --neritech-font-metric: 1.875rem;
+  --neritech-weight-normal: 400;
+  --neritech-weight-medium: 500;
+  --neritech-weight-semibold: 600;
+  --body-font-family: var(--neritech-font-family);
+  --p-font-family: var(--neritech-font-family);
   --code-font-family: 'Roboto Mono', monospace;
-  --font-family: 'Inter', sans-serif;
+  --font-family: var(--neritech-font-family);
   --gutter: 1rem;
   --sidenav-width: 260px;
   --sidenav-collapsed-width: 64px;
@@ -25,6 +35,13 @@
   --topmenu-dropdown-item-active-text-color: var(--mat-sys-primary);
   --mat-toolbar-standard-height: 4rem;
   --mat-toolbar-mobile-height: 3.5rem;
+}
+
+html.tema-texto-negrito {
+  --neritech-weight-normal: 550;
+  --neritech-weight-medium: 650;
+  --neritech-weight-semibold: 750;
+  font-weight: var(--neritech-weight-normal);
 }
 
 *,

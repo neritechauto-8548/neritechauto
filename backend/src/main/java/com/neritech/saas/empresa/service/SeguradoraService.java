@@ -54,10 +54,20 @@ public class SeguradoraService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Paginação deve ser 20, 50 ou 100");
         }
         String filtro = busca == null || busca.isBlank() ? "" : busca.trim();
-        return repository.buscar(tenant, ativo, filtro,
-                cnpj == null ? "" : cnpj.replaceAll("[^A-Za-z0-9]", ""),
-                nome == null ? "" : nome.trim(), nomeFantasia == null ? "" : nomeFantasia.trim(), page)
-                .map(this::resposta);
+        Page<Seguradora> resultado = repository.buscar(tenant, ativo, filtro,
+                cnpj == null ? "" : cnpj.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT),
+                nome == null ? "" : nome.trim(), nomeFantasia == null ? "" : nomeFantasia.trim(), page);
+        if (resultado.isEmpty()) return resultado.map(s -> resposta(s, 0));
+        String marcadores = String.join(",", java.util.Collections.nCopies(resultado.getNumberOfElements(), "?"));
+        var parametros = new java.util.ArrayList<Object>();
+        parametros.add(tenant);
+        resultado.forEach(s -> parametros.add(s.getId()));
+        Map<Long, Long> totais = new java.util.HashMap<>();
+        jdbc.query("SELECT seguradora_id, COUNT(*) FROM seguradoras_os WHERE empresa_id = ? AND seguradora_id IN ("
+                + marcadores + ") GROUP BY seguradora_id", rs -> {
+            totais.put(rs.getLong(1), rs.getLong(2));
+        }, parametros.toArray());
+        return resultado.map(s -> resposta(s, totais.getOrDefault(s.getId(), 0L)));
     }
 
     @Transactional(readOnly = true)
@@ -214,8 +224,11 @@ public class SeguradoraService {
     }
 
     private static String documento(String raw) {
+        if (raw != null && !raw.isBlank() && !DocumentoValidator.isValidCnpj(raw)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "CNPJ inválido");
+        }
         return raw == null || raw.isBlank() ? null :
-                raw.replaceAll("[^a-zA-Z0-9]", "").toUpperCase(Locale.ROOT);
+                raw.replaceAll("[./\\-\\s]", "").toUpperCase(Locale.ROOT);
     }
 
     private void validarDocumento(Long tenant, String cnpj, Long existing) {
@@ -265,11 +278,15 @@ public class SeguradoraService {
         Long total = jdbc.queryForObject("""
             SELECT COUNT(*) FROM seguradoras_os WHERE empresa_id = ? AND seguradora_id = ?
             """, Long.class, s.getEmpresaId(), s.getId());
+        return resposta(s, total == null ? 0 : total);
+    }
+
+    private SeguradoraResponse resposta(Seguradora s, long total) {
         return new SeguradoraResponse(s.getId(), s.getEmpresaId(), s.getCnpj(),
                 s.getRazaoSocial(), s.getNomeFantasia(), s.getInscricaoEstadual(),
                 s.getInscricaoMunicipal(), s.getEmail(), s.getObservacoes(),
                 s.getMargemRefatoramento(), s.getSite(), s.getEstado(), s.getCidade(), s.getRetencaoIss(), s.getAtivo(),
-                s.getVersao(), total == null ? 0 : total);
+                s.getVersao(), total);
     }
 
     private static Map<String, Object> campos(Seguradora s) {

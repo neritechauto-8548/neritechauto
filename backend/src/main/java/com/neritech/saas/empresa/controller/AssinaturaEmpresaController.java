@@ -14,6 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/v1/assinaturas-empresas")
+@org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ADMIN_PLATAFORMA')")
 public class AssinaturaEmpresaController {
 
     private final AssinaturaEmpresaService service;

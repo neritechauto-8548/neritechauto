@@ -56,7 +56,7 @@ public class CargoController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Inativar cargo")
+    @Operation(summary = "Excluir cargo sem vínculos")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();

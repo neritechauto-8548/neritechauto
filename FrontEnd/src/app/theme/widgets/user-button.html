@@ -19,6 +19,9 @@
       <button type="button" class="nt-theme-choice" [class.is-active]="theme === 'auto'" (click)="changeTheme('auto')" aria-label="Tema automático" title="Automático" [attr.aria-pressed]="theme === 'auto'"><span aria-hidden="true">▣</span><small>Auto</small></button>
       <button type="button" class="nt-theme-choice" [class.is-active]="theme === 'dark'" (click)="changeTheme('dark')" aria-label="Tema escuro" title="Escuro" [attr.aria-pressed]="theme === 'dark'"><span aria-hidden="true">☾</span><small>Escuro</small></button>
     </div>
+    <button mat-menu-item class="nt-profile-action" type="button" (click)="alternarTextoNegrito()" [attr.aria-pressed]="textoNegrito">
+      <strong class="nt-menu-symbol" aria-hidden="true">B</strong><span>Texto em negrito</span>
+    </button>
     <div class="nt-profile-section">
       <span class="nt-profile-section-title">Conta</span>
       <button mat-menu-item class="nt-profile-action" (click)="openDialog('account')"><span class="nt-menu-symbol">◎</span><span>Minha conta</span></button>

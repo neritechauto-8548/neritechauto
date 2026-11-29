@@ -12,6 +12,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/v1/rh/documentos")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA')")
 @RequiredArgsConstructor
 @Tag(name = "Documentos", description = "GestÃ£o de documentos de funcionÃ¡rios")
 public class DocumentoFuncionarioController {

@@ -3,6 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '@env/environment';
 
+export interface EnderecoCep {
+  erro?: boolean | 'true';
+  logradouro?: string;
+  bairro?: string;
+  localidade?: string;
+  uf?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class UtilService {
   private readonly http = inject(HttpClient);
@@ -23,9 +31,9 @@ export class UtilService {
    * Busca endereço por CEP (ViaCEP).
    * @param cep O CEP a ser pesquisado
    */
-  buscarCep(cep: string): Observable<any> {
+  buscarCep(cep: string): Observable<EnderecoCep> {
     const cleanCep = (cep || '').replace(/\D/g, '');
-    return this.http.get(`https://viacep.com.br/ws/${cleanCep}/json/`);
+    return this.http.get<EnderecoCep>(`https://viacep.com.br/ws/${cleanCep}/json/`);
   }
 
   /**

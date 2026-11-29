@@ -75,12 +75,13 @@ public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
                        OR LOWER(f.nomeFantasia) LIKE LOWER(CONCAT('%',:nome,'%')))
            AND (:search='' OR LOWER(f.razaoSocial) LIKE LOWER(CONCAT('%',:search,'%'))
                         OR LOWER(f.nomeFantasia) LIKE LOWER(CONCAT('%',:search,'%'))
-                        OR f.cnpj LIKE CONCAT('%',:search,'%')
-                        OR f.cpf LIKE CONCAT('%',:search,'%'))
+                        OR (:documentoBusca<>'' AND (f.cnpj LIKE CONCAT('%',:documentoBusca,'%')
+                                                  OR f.cpf LIKE CONCAT('%',:documentoBusca,'%'))))
         """)
     Page<Fornecedor> filterDetalhado(
         @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
         @org.springframework.data.repository.query.Param("search") String search,
+        @org.springframework.data.repository.query.Param("documentoBusca") String documentoBusca,
         @org.springframework.data.repository.query.Param("ativo") Boolean ativo,
         @org.springframework.data.repository.query.Param("cidade") String cidade,
         @org.springframework.data.repository.query.Param("documento") String documento,
@@ -98,14 +99,19 @@ public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
         AND (:busca IS NULL OR :busca = '' OR
              LOWER(f.nomeFantasia) LIKE LOWER(CONCAT('%', :busca, '%')) OR
              LOWER(f.razaoSocial) LIKE LOWER(CONCAT('%', :busca, '%')) OR
-             LOWER(f.cpf) LIKE LOWER(CONCAT('%', :busca, '%')) OR
-             LOWER(f.cnpj) LIKE LOWER(CONCAT('%', :busca, '%')))
+             (:documentoBusca <> '' AND
+               (f.cpf LIKE CONCAT('%', :documentoBusca, '%') OR
+                UPPER(f.cnpj) LIKE CONCAT('%', :documentoBusca, '%'))))
         """)
     Page<Fornecedor> listarTransportadoras(
         @org.springframework.data.repository.query.Param("tenant") Long tenant,
         @org.springframework.data.repository.query.Param("ativo") Boolean ativo,
         @org.springframework.data.repository.query.Param("regiao") String regiao,
         @org.springframework.data.repository.query.Param("busca") String busca,
+        @org.springframework.data.repository.query.Param("documentoBusca") String documentoBusca,
         Pageable page);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Fornecedor> findByIdAndEmpresaIdAndTransportadoraTrue(Long id, Long empresaId);
 }
 

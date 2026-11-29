@@ -34,7 +34,7 @@ public class ServicoService {
     public ServicoResponse create(ServicoRequest request) {
         validate(request, null);
         Servico entity = mapper.toEntity(request);
-        Servico saved = repository.save(entity);
+        Servico saved = repository.saveAndFlush(entity);
         return mapper.toResponse(saved);
     }
 
@@ -54,12 +54,24 @@ public class ServicoService {
 
     @Transactional
     public ServicoResponse update(Long id, ServicoRequest request) {
+        return update(id, request, null);
+    }
+
+    @Transactional
+    public ServicoResponse update(Long id, ServicoRequest request, Integer versao) {
         Servico entity = repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .orElseThrow(() -> new EntityNotFoundException("Serviço não encontrado com ID: " + id));
 
+        if (versao != null && !versao.equals(entity.getVersao())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "Este serviço foi alterado. Recarregue antes de salvar.");
+        }
+
         validate(request, id);
+        if (!java.util.Objects.equals(entity.getAreaId(), request.areaId())) entity.setSubareaId(null);
         mapper.updateEntityFromRequest(request, entity);
-        Servico saved = repository.save(entity);
+        if (versao != null) entity.setDataAtualizacao(java.time.LocalDateTime.now());
+        Servico saved = versao == null ? repository.save(entity) : repository.saveAndFlush(entity);
         return mapper.toResponse(saved);
     }
 

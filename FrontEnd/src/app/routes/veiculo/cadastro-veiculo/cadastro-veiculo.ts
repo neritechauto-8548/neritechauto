@@ -18,8 +18,12 @@ import { MessageService } from 'primeng/api';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { SkeletonModule } from 'primeng/skeleton';
+import { timer } from 'rxjs';
+import { switchMap, take, takeWhile } from 'rxjs/operators';
 
 import { VeiculoService } from '../veiculo/veiculo.service';
+import { AdminService } from '../../configuracoes/administrador/admin.service';
+import { RecursosApi, type AcessorioChecklist } from '../../produtos-servicos/servicos/recursos-api.service';
 import { ClientesService } from '../../cliente/cliente/cliente.service';
 import { CadastroCliente } from '../../cliente/cadastro-cliente/cadastro-cliente';
 import {
@@ -58,9 +62,50 @@ export class CadastroVeiculo implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly veiculoService = inject(VeiculoService);
+  private readonly adminService = inject(AdminService);
   private readonly clientesService = inject(ClientesService);
   private readonly messageService = inject(MessageService);
+  private readonly catalogoRecursos = inject(RecursosApi);
   private readonly destroyRef = inject(DestroyRef);
+  conferenciaAberta = false;
+  buscandoAcessorios = false;
+  erroAcessorios = '';
+  itensConferencia: Array<AcessorioChecklist & { presente: boolean }> = [];
+
+  abrirConferenciaAcessorios(): void {
+    if (this.buscandoAcessorios) return;
+    this.conferenciaAberta = true;
+    this.buscandoAcessorios = true;
+    this.erroAcessorios = '';
+    this.itensConferencia = [];
+    this.catalogoRecursos.checklistAcessorios().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: itens => {
+        this.itensConferencia = itens.map(item => ({ ...item, presente: item.padrao && !this.form.acessorios?.trim() }));
+        this.buscandoAcessorios = false;
+      },
+      error: () => {
+        this.buscandoAcessorios = false;
+        this.erroAcessorios = 'Não foi possível carregar o checklist de acessórios.';
+      },
+    });
+  }
+
+  aplicarConferenciaAcessorios(): void {
+    const anterior = this.form.acessorios ?? '';
+    const existentes = new Set(anterior.split(';').map(item => item.trim()));
+    const presentes = this.itensConferencia.filter(item => item.presente).map(item => {
+      const comentario = item.comentario?.trim();
+      return comentario ? `${item.descricao} — ${comentario}` : item.descricao;
+    });
+    const novos = presentes.filter(item => !existentes.has(item));
+    const historico = [anterior, ...novos].filter(Boolean).join('; ');
+    if (historico.length > 2000) {
+      this.erroAcessorios = 'A conferência e as anotações do veículo devem somar até 2.000 caracteres.';
+      return;
+    }
+    this.form.acessorios = historico;
+    this.conferenciaAberta = false;
+  }
   private readonly confirmationService = inject(ConfirmationService);
   private readonly permissionsService = inject(NgxPermissionsService);
 
@@ -228,6 +273,8 @@ export class CadastroVeiculo implements OnInit {
   loadingAnosModelos = false;
   loadingCombustiveis = false;
   erroMarcas = '';
+  solicitandoCargaFipe = false;
+  mensagemCargaFipe = '';
   erroModelos = '';
   erroAnosModelos = '';
   erroCombustiveis = '';
@@ -373,6 +420,58 @@ export class CadastroVeiculo implements OnInit {
         this.erroMarcas = 'Não foi possível carregar as marcas. Tente novamente.';
         this.loadingMarcas = false;
       }
+    });
+  }
+
+  iniciarCargaFipe(): void {
+    if (this.solicitandoCargaFipe) return;
+    this.solicitandoCargaFipe = true;
+    this.mensagemCargaFipe = '';
+    this.erroMarcas = '';
+    this.loadingMarcas = true;
+
+    this.adminService.carregarFipe().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.aguardarMarcasFipe(),
+      error: (err) => {
+        // HTTP 409 means another request already started the same background load.
+        if (err.status === 409) {
+          this.aguardarMarcasFipe();
+          return;
+        }
+        this.solicitandoCargaFipe = false;
+        this.loadingMarcas = false;
+        this.erroMarcas = err.error?.mensagem || 'Não foi possível iniciar a carga FIPE.';
+      },
+    });
+  }
+
+  private aguardarMarcasFipe(): void {
+    timer(3000, 5000).pipe(
+      switchMap(() => this.veiculoService.listMarcas({ size: 1000 })),
+      take(36),
+      takeWhile(page => !page.content?.length, true),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: page => {
+        if (page.content?.length) {
+          this.marcas = page.content;
+          this.mensagemCargaFipe = '';
+          this.loadingMarcas = false;
+          this.solicitandoCargaFipe = false;
+        }
+      },
+      error: () => {
+        this.loadingMarcas = false;
+        this.solicitandoCargaFipe = false;
+        this.erroMarcas = 'A carga FIPE foi iniciada, mas não foi possível atualizar as marcas agora.';
+      },
+      complete: () => {
+        if (this.solicitandoCargaFipe) {
+          this.solicitandoCargaFipe = false;
+          this.loadingMarcas = false;
+          this.mensagemCargaFipe = 'A carga continua em segundo plano. Atualize as marcas em alguns minutos.';
+        }
+      },
     });
   }
 

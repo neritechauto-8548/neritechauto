@@ -1,0 +1,15 @@
+@mixin escuro {
+  color-scheme: dark;
+  --empresa-fundo: #1f1f1f;
+  --empresa-painel: #262626;
+  --empresa-realce: #303030;
+  --empresa-campo: #1f1f1f;
+  --empresa-borda: #414141;
+  --empresa-borda-campo: #6b7280;
+  --empresa-texto: #f3f4f6;
+  --empresa-texto-suave: #bfc6d0;
+  --empresa-foco: #a5b4fc;
+  --empresa-selecao: #28344d;
+  --empresa-perigo: #fda4af;
+  --empresa-perigo-fundo: #47282d;
+}

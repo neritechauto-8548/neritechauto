@@ -20,6 +20,8 @@ import lombok.experimental.SuperBuilder;
 @AllArgsConstructor
 public class GrupoUsuario extends TenantEntity {
 
+    public static final String ADMINISTRADOR_GERAL = "ADMINISTRADOR_GERAL";
+
     @Column(name = "descricao", nullable = false, length = 120)
     private String descricao;
 
@@ -36,7 +38,7 @@ public class GrupoUsuario extends TenantEntity {
     }
 
     public static boolean nomeAdministrativo(String descricao) {
-        return descricao != null && java.util.Set.of("ADMIN", "ADMINISTRADOR", "SUPER_ADMIN")
+        return descricao != null && java.util.Set.of("ADMIN", "ADMINISTRADOR", "SUPER_ADMIN", ADMINISTRADOR_GERAL)
                 .contains(descricao.trim().toUpperCase(java.util.Locale.ROOT));
     }
 }

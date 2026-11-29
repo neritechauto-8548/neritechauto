@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { NivelCombustivel } from '../../os/models/os.models';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -57,7 +58,12 @@ export class ChecklistInspecaoService {
     return this.http.post<Evidencia>(`${this.base}/${id}/itens/${itemId}/evidencias`, body);
   }
   compartilhar(id: number): Observable<Compartilhamento> { return this.http.post<Compartilhamento>(`${this.base}/${id}/compartilhar`, {}); }
-  fechar(id: number, modo: 'SEM_REGISTRO'|'ORDEM_SERVICO'): Observable<Fechamento> { return this.http.post<Fechamento>(`${this.base}/${id}/fechar`, { modo }); }
+  fechar(id: number, modo: 'SEM_REGISTRO' | 'ORDEM_SERVICO', dadosOs?: {
+    quilometragemEntrada: number | null;
+    nivelCombustivelEntrada: NivelCombustivel | null;
+  }): Observable<Fechamento> {
+    return this.http.post<Fechamento>(`${this.base}/${id}/fechar`, { modo, ...dadosOs });
+  }
   publico(token: string): Observable<InspecaoPublica> { return this.http.get<InspecaoPublica>(`${this.base}/publico/${encodeURIComponent(token)}`); }
   checklistEmBranco(): Observable<Blob> { return this.http.get(`${environment.baseUrl}/v1/relatorios/checklist-em-branco`, { responseType: 'blob' }); }
   responder(token: string, resposta: 'APROVADO'|'RECUSADO', assinatura?: string): Observable<void> {

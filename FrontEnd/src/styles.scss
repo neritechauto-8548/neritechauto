@@ -11,7 +11,23 @@
 @use 'styles/buttons';
 @use 'styles/recursos-overlay';
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+/* Inter é servido localmente para manter tipografia consistente sem depender de CDN. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-variable.woff2') format('woff2');
+}
+
+/* Alias mantém compatibilidade com os componentes que já declaram "Inter". */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-variable.woff2') format('woff2');
+}
 
 @tailwind base;
 @tailwind components;
@@ -19,9 +35,45 @@
 
 /* O diálogo de configurações da empresa é montado no overlay global para escapar
    dos recortes e contextos de empilhamento do conteúdo da rota. */
-.cdk-overlay-container:has(.nt-configuracoes-empresa-painel) {
+.cdk-overlay-container:has(.nt-configuracoes-empresa-painel, .nt-fornecedor-painel, .nt-transportadora-painel) {
   z-index: 20000 !important;
 }
+body:has(.nt-configuracoes-empresa-painel, .nt-fornecedor-painel, .transportadoras-page) .p-toast.nt-toast-config {
+  z-index: 100000 !important;
+}
+.nt-fornecedor-backdrop.cdk-overlay-backdrop { background: rgb(17 24 39 / 24%); }
+body:has(.nt-fornecedor-painel, .nt-transportadora-painel) .p-toast.nt-toast-config {
+  top: 76px !important;
+  bottom: auto !important;
+  width: min(25rem, calc(100vw - 40px));
+}
+@media (max-width: 600px) {
+  body:has(.nt-fornecedor-painel, .nt-transportadora-painel) .p-toast.nt-toast-config { top: 96px !important; }
+}
+body:has(.nt-transportadora-painel) .p-dialog-mask:has(.nt-confirmacao-global) { z-index: 22000 !important; }
+
+html.theme-dark body:has(.transportadoras-page) .nt-confirmacao-global {
+  :is(.p-dialog-header, .p-dialog-content, .p-dialog-content > .bg-white) {
+    background-color: #262626 !important;
+    color: #f3f4f6;
+  }
+
+  .p-dialog-content p { color: #e5e7eb; }
+
+  .p-dialog-content .bg-slate-50 {
+    background-color: #2e2e2e !important;
+    border-color: #555;
+  }
+
+  .p-dialog-content button.bg-white {
+    background-color: #262626 !important;
+    color: #f3f4f6;
+    border-color: #626b79;
+  }
+
+  .p-dialog-content button.bg-white:hover { background-color: #383838 !important; }
+}
+
 .cdk-overlay-container:has(.nt-contas-pagar-panel) { z-index: 21000 !important; }
 .cdk-overlay-container:has(.nt-movimentacao-bancaria-panel) { z-index: 21000 !important; }
 .nt-movimentacao-bancaria-panel { border-radius: 0; box-shadow: -12px 0 35px rgba(15, 23, 42, .18); }
@@ -101,9 +153,13 @@
   max-width: none !important;
   max-height: none !important;
 }
+body:has(.nt-funcionarios-painel-auxiliar, .nt-epi-modal-painel, .nt-contatos-modal-painel) .p-toast.nt-toast-config {
+  top: 24px !important;
+  bottom: auto !important;
+}
 
 /* O drawer de EPIs usa um overlay global para cobrir inclusive o cabeçalho. */
-.cdk-overlay-container:has(.nt-epi-modal-painel) {
+.cdk-overlay-container:has(.nt-epi-modal-painel, .nt-funcionario-foto-painel) {
   z-index: 21000 !important;
 }
 .nt-epi-modal-painel {
@@ -125,10 +181,11 @@
   max-width: none !important;
   max-height: none !important;
 }
-.cdk-overlay-container:has(.nt-epis-form-modal-painel) {
+.cdk-overlay-container:has(.nt-epis-form-modal-painel, .nt-comissoes-painel) {
   z-index: 21000 !important;
 }
-.nt-epis-form-modal-painel {
+.nt-epis-form-modal-painel,
+.nt-comissoes-painel {
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
@@ -138,27 +195,106 @@
 }
 // Global Styles for NeriTech V2 (Stripe-like)
 html, body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--neritech-font-family);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-50;
   height: 100%;
   margin: 0;
-  line-height: 1.6; // Body Regular line-height
+  font-size: var(--neritech-font-md);
+  line-height: 1.5;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-weight: 600;
-  line-height: 1.4; // Heading line-height
+  font-weight: var(--neritech-weight-semibold);
+  line-height: 1.3;
   letter-spacing: -0.02em; // Slight tight tracking for headings
 }
 
-h1 { font-size: 32px; } // Heading XL
-h2 { font-size: 24px; } // Heading LG
-h3 { font-size: 20px; } // Heading MD
-p { font-size: 14px; margin-bottom: 1rem; } // Body Regular
-.text-body-lg { font-size: 16px; } // Body Large
-.text-caption { font-size: 12px; font-weight: 500; } // Caption
+h1 { font-size: var(--neritech-font-page) !important; font-weight: var(--neritech-weight-semibold) !important; }
+h2 { font-size: var(--neritech-font-md) !important; font-weight: var(--neritech-weight-semibold) !important; }
+h3, h4, h5, h6 { font-size: var(--neritech-font-md) !important; font-weight: var(--neritech-weight-semibold) !important; }
+p { font-size: var(--neritech-font-md); margin-bottom: 1rem; }
+.text-body-lg { font-size: var(--neritech-font-md); }
+.text-caption { font-size: var(--neritech-font-xs); font-weight: var(--neritech-weight-normal); }
+
+/* Base comum para componentes de formulário, tabelas e widgets do PrimeNG/Material. */
+body,
+button,
+input,
+select,
+textarea,
+.p-component,
+.mat-typography {
+  font-family: var(--neritech-font-family);
+}
+
+button,
+.p-button,
+.mat-mdc-button,
+.mat-mdc-raised-button,
+.mat-mdc-flat-button,
+.mat-mdc-stroked-button {
+  font-size: var(--neritech-font-sm);
+  font-weight: var(--neritech-weight-medium);
+}
+
+.p-button-label,
+.mat-mdc-button .mdc-button__label,
+.mat-mdc-raised-button .mdc-button__label,
+.mat-mdc-flat-button .mdc-button__label,
+.mat-mdc-stroked-button .mdc-button__label {
+  font-size: var(--neritech-font-sm);
+  font-weight: var(--neritech-weight-medium);
+}
+
+input,
+select,
+textarea,
+.p-inputtext,
+.p-select,
+.mat-mdc-input-element,
+.mat-mdc-select-value {
+  font-size: var(--neritech-font-sm);
+  font-weight: var(--neritech-weight-normal);
+}
+
+label,
+.form-label,
+.mat-mdc-floating-label,
+.p-floatlabel label,
+.p-datatable-thead > tr > th {
+  font-size: var(--neritech-font-sm);
+  font-weight: var(--neritech-weight-medium);
+}
+
+.nt-page-title,
+[data-typography='page-title'],
+.page-title { font-size: var(--neritech-font-page); font-weight: var(--neritech-weight-semibold); }
+.nt-section-title,
+[data-typography='section-title'],
+.section-title,
+.p-panel-title { font-size: var(--neritech-font-lg); font-weight: var(--neritech-weight-semibold); }
+.nt-card-title,
+[data-typography='card-title'],
+.card-title,
+.p-card-title,
+.mat-mdc-card-title { font-size: var(--neritech-font-md); font-weight: var(--neritech-weight-semibold); }
+.nt-metric-value,
+[data-typography='metric'],
+.metric-value { font-size: var(--neritech-font-metric); font-weight: var(--neritech-weight-semibold); }
+
+@media (max-width: 767px) {
+  html body input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='button']):not([type='submit']):not([type='reset']),
+  html body select:not([disabled]):not([readonly]):not([aria-hidden]):not([multiple]),
+  html body textarea:not([disabled]):not([readonly]):not([aria-hidden]):not([rows='0']),
+  html body .p-component.p-inputtext:not([type='checkbox']):not([type='radio']),
+  html body .p-component.p-select:not(.p-disabled),
+  html body .mat-mdc-form-field .mat-mdc-input-element,
+  html body .mat-mdc-form-field .mat-mdc-select-value {
+    font-size: 16px !important;
+  }
+}
 
 // Custom Scrollbar
 ::-webkit-scrollbar {
@@ -891,7 +1027,9 @@ mat-sidenav-content:has(.nt-vehicle-filter-mask) {
 .nt-os-abertura-fundo.cdk-overlay-backdrop { background: transparent; }
 .cdk-overlay-pane.nt-os-abertura-painel { max-width: 100vw; background: #fff; border-left: 1px solid #cbd3df; box-shadow: -4px 0 12px #1018280a; }
 .nt-os-abertura-painel cadastro-os { display: block; width: 100%; height: 100%; }
-body:has(.nt-os-abertura-painel) :is(.p-select-overlay, .p-autocomplete-overlay, .p-datepicker-panel) { z-index: 26000 !important; }
+body:has(.nt-os-abertura-painel) > :is(.p-overlay:has(.p-select-overlay, .p-autocomplete-overlay), .p-datepicker-panel) {
+  z-index: 26000 !important;
+}
 
 /* Apresentação dos canais de envio da OS, sem alterar o contrato de envio. */
 .dialogo-envio-os.p-dialog { max-width: 100vw; border: 1px solid #d8dee7; border-radius: 8px; background: #fff; color: #101828; font-family: Inter, Arial, sans-serif; }
@@ -923,3 +1061,214 @@ body:has(.nt-os-abertura-painel) :is(.p-select-overlay, .p-autocomplete-overlay,
 body:has(.nt-os-edicao-painel) :is(.p-select-overlay,.p-autocomplete-overlay,.p-datepicker-panel) { z-index:26000!important; }
 .nt-os-historico-fundo { background:rgba(0,0,0,.6); }
 .cdk-overlay-backdrop.nt-os-diagnosticos-fundo { background:transparent; }
+
+/* Gestão de pessoas segue a preferência de tema do shell também nas superfícies
+   que ainda usam cores fixas nos templates de Cargos e EPIs. */
+html.theme-dark .nt-gestao-pessoas-page {
+  color: #e5e7eb;
+  color-scheme: dark;
+  background: #1f1f1f !important;
+}
+html.theme-dark .nt-gestao-pessoas-page h1,
+html.theme-dark .nt-gestao-pessoas-page h2,
+html.theme-dark .nt-gestao-pessoas-page h3,
+html.theme-dark .nt-gestao-pessoas-page label,
+html.theme-dark .nt-gestao-pessoas-page td,
+html.theme-dark .nt-gestao-pessoas-page [class*="text-[#101828"],
+html.theme-dark .nt-gestao-pessoas-page [class*="text-[#080d16"],
+html.theme-dark .nt-gestao-pessoas-page [class*="text-[#080d15"],
+html.theme-dark .nt-gestao-pessoas-page [class*="text-[#8591a1"] {
+  color: #e5e7eb !important;
+}
+html.theme-dark .nt-gestao-pessoas-page [class*="text-slate-500"],
+html.theme-dark .nt-gestao-pessoas-page [class*="text-slate-600"],
+html.theme-dark .nt-gestao-pessoas-page [class*="text-[#8c98a8"],
+html.theme-dark .nt-gestao-pessoas-page [class*="text-[#8190a3"] {
+  color: #aeb7c4 !important;
+}
+html.theme-dark .nt-gestao-pessoas-page .bg-white,
+html.theme-dark .nt-gestao-pessoas-page section[aria-label] {
+  background-color: #262626 !important;
+  border-color: #454545 !important;
+}
+html.theme-dark .nt-gestao-pessoas-page input:not([type="checkbox"]):not([type="radio"]),
+html.theme-dark .nt-gestao-pessoas-page select,
+html.theme-dark .nt-gestao-pessoas-page textarea {
+  color-scheme: dark;
+  background-color: #2b2b2b !important;
+  border-color: #555 !important;
+  color: #f3f4f6 !important;
+}
+html.theme-dark .nt-gestao-pessoas-page input::placeholder,
+html.theme-dark .nt-gestao-pessoas-page textarea::placeholder { color: #aeb7c4 !important; }
+html.theme-dark .nt-gestao-pessoas-page thead,
+html.theme-dark .nt-gestao-pessoas-page tbody tr,
+html.theme-dark .nt-gestao-pessoas-page th,
+html.theme-dark .nt-gestao-pessoas-page td { border-color: #454545 !important; }
+html.theme-dark .nt-gestao-pessoas-page thead { color: #bfc6d0 !important; }
+html.theme-dark .nt-gestao-pessoas-page tr:hover,
+html.theme-dark .nt-gestao-pessoas-page .hover\:bg-slate-50:hover,
+html.theme-dark .nt-gestao-pessoas-page .hover\:bg-\[\#f7f9fb\]:hover { background: #303030 !important; }
+html.theme-dark .nt-gestao-pessoas-page [class*="text-[#18328A"],
+html.theme-dark .nt-gestao-pessoas-page [class*="text-blue-700"] { color: #c3d4ff !important; }
+html.theme-dark .nt-gestao-pessoas-drawer {
+  color: #e5e7eb;
+  background: #262626 !important;
+  border-color: #454545 !important;
+}
+html.theme-dark .nt-gestao-pessoas-drawer header,
+html.theme-dark .nt-gestao-pessoas-drawer footer { border-color: #454545 !important; }
+html.theme-dark .nt-gestao-pessoas-drawer h2,
+html.theme-dark .nt-gestao-pessoas-drawer h3,
+html.theme-dark .nt-gestao-pessoas-drawer label,
+html.theme-dark .nt-gestao-pessoas-drawer p,
+html.theme-dark .nt-gestao-pessoas-drawer [class*="text-slate-"] { color: #e5e7eb !important; }
+html.theme-dark .nt-gestao-pessoas-drawer input:not([type="checkbox"]),
+html.theme-dark .nt-gestao-pessoas-drawer textarea,
+html.theme-dark .nt-gestao-pessoas-drawer select { color-scheme: dark; background: #2b2b2b !important; border-color: #555 !important; color: #f3f4f6 !important; }
+html.theme-dark .nt-gestao-pessoas-drawer button:not([class*="bg-[#83ef47"]),
+html.theme-dark .nt-gestao-pessoas-page nav button {
+  color: #e5e7eb;
+  border-color: #555;
+}
+
+/* Comissões mantém seus estilos próprios, com tokens equivalentes no tema escuro. */
+html.theme-dark .com-page {
+  --com-blue: #9db8ff;
+  --com-blue-soft: #283956;
+  --com-border: #454545;
+  --com-muted: #aeb7c4;
+  --com-bg: #1f1f1f;
+  color: #e5e7eb !important;
+  background: #1f1f1f !important;
+}
+html.theme-dark .com-page .com-heading h1,
+html.theme-dark .com-page .com-table td,
+html.theme-dark .com-page .com-field,
+html.theme-dark .com-page .com-check { color: #e5e7eb; }
+html.theme-dark .com-page .com-btn:not(.com-btn-primary):not(.com-btn-soft-danger),
+html.theme-dark .com-overlay .com-btn:not(.com-btn-primary):not(.com-btn-soft-danger) {
+  color: #e5e7eb;
+  background: #303030;
+  border-color: #555;
+}
+html.theme-dark .com-page .com-btn:hover:not(:disabled),
+html.theme-dark .com-overlay .com-btn:hover:not(:disabled) { background: #393939; }
+html.theme-dark .com-page .com-btn:disabled { color: #aeb7c4; background: #303030; border-color: #454545; }
+html.theme-dark .com-page .com-search,
+html.theme-dark .com-overlay .com-field input,
+html.theme-dark .com-overlay .com-field select,
+html.theme-dark .com-overlay .com-company {
+  color: #e5e7eb;
+  background: #2b2b2b;
+  border-color: #555;
+}
+html.theme-dark .com-page .com-search input { color: #f3f4f6; }
+html.theme-dark .com-page .com-card { background: #262626; border-color: #454545; }
+html.theme-dark .com-page .com-card-head,
+html.theme-dark .com-page .com-table th { color: #bfc6d0; }
+html.theme-dark .com-page .com-table tbody tr:nth-child(even) { background: #2b2b2b; }
+html.theme-dark .com-page .com-table tbody tr:hover,
+html.theme-dark .com-page .com-table tbody tr:nth-child(even):hover { background: #303a4a; }
+html.theme-dark .com-page .com-table .com-sub,
+html.theme-dark .com-page .com-table .com-muted,
+html.theme-dark .com-page .com-empty,
+html.theme-dark .com-page .com-pager,
+html.theme-dark .com-overlay .com-inline-help,
+html.theme-dark .com-overlay .com-drawer-header p,
+html.theme-dark .com-overlay .com-filter-group legend { color: #aeb7c4 !important; }
+html.theme-dark .com-page .com-table input[type="checkbox"],
+html.theme-dark .com-overlay .com-check input { background: #2b2b2b; border-color: #666; }
+html.theme-dark .com-overlay .com-drawer { color: #e5e7eb; background: #262626; }
+html.theme-dark .com-overlay .com-drawer-header,
+html.theme-dark .com-overlay .com-drawer-footer { border-color: #454545; background: #262626; }
+html.theme-dark .com-overlay .com-drawer-header h2,
+html.theme-dark .com-overlay .com-company { color: #e5e7eb; }
+html.theme-dark .com-overlay .com-filter-group legend span { background: #262626; }
+html.theme-dark .com-overlay .com-company .monogram { color: #e5e7eb; background: #3a3a3a; }
+html.theme-dark .com-overlay .com-warning { color: #fde68a; background: #382c16; }
+html.theme-dark .com-overlay .com-warning strong { color: #fbbf24; }
+html.theme-dark .com-overlay .com-warning p { color: #f3f4f6; }
+html.theme-dark .com-overlay .com-notice { color: #c3d4ff; background: #283956; }
+html.theme-dark .com-overlay .com-notice.error { color: #fecaca; background: #47282d; }
+
+/* O toast de validação não pode ficar atrás do drawer de entrega de EPI. */
+body:has(.nt-epi-modal-painel) .p-toast.nt-toast-config {
+  position: fixed !important;
+  z-index: 31001 !important;
+  top: 24px !important;
+  right: 24px !important;
+  bottom: auto !important;
+}
+
+/* Os formulários de Usuários são portais CDK anexados fora do componente da rota. */
+html.theme-dark .nt-usuarios-modal-painel .modal-usuario,
+html.theme-dark .nt-usuarios-modal-painel .modal-historico {
+  border: 1px solid #454545;
+  background: #262626;
+  color: #e5e7eb;
+}
+html.theme-dark .nt-usuarios-modal-painel .cabecalho-modal h2,
+html.theme-dark .nt-usuarios-modal-painel .cabecalho-modal p,
+html.theme-dark .nt-usuarios-modal-painel .secao-formulario label,
+html.theme-dark .nt-usuarios-modal-painel .detalhes-conta dd { color: #e5e7eb; }
+html.theme-dark .nt-usuarios-modal-painel .cabecalho-modal,
+html.theme-dark .nt-usuarios-modal-painel .rodape-modal { border-color: #454545; }
+html.theme-dark .nt-usuarios-modal-painel .secao-formulario,
+html.theme-dark .nt-usuarios-modal-painel .lista-historico li { border-color: #454545; }
+html.theme-dark .nt-usuarios-modal-painel .secao-formulario h3,
+html.theme-dark .nt-usuarios-modal-painel .ajuda-campo,
+html.theme-dark .nt-usuarios-modal-painel .lista-historico span,
+html.theme-dark .nt-usuarios-modal-painel .lista-historico small,
+html.theme-dark .nt-usuarios-modal-painel .carregando-modal { color: #aeb7c4; }
+html.theme-dark .nt-usuarios-modal-painel .secao-formulario input,
+html.theme-dark .nt-usuarios-modal-painel .secao-formulario select {
+  color-scheme: dark;
+  border-color: #555;
+  background: #2b2b2b;
+  color: #f3f4f6;
+}
+html.theme-dark .nt-usuarios-modal-painel .fechar-modal,
+html.theme-dark .nt-usuarios-modal-painel .campo-com-icone > button { color: #d1d5db; }
+html.theme-dark .nt-usuarios-modal-painel .fechar-modal:hover { background: #393939; }
+html.theme-dark .nt-usuarios-modal-painel .lista-historico li { color: #e5e7eb; }
+
+.nt-menu-acoes-usuario.mat-mdc-menu-panel {
+  min-width: 252px;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 5px;
+  border: 1px solid #dfe4ea;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 12px 32px #10182824;
+}
+.nt-menu-acoes-usuario .mat-mdc-menu-content { padding: 2px !important; }
+.nt-menu-acoes-usuario .mat-mdc-menu-item {
+  min-height: 42px;
+  border-radius: 7px;
+  color: #344054;
+  font: 500 13px/18px Inter, system-ui, sans-serif;
+}
+.nt-menu-acoes-usuario .mat-mdc-menu-item .menu-acao-icone {
+  width: 18px;
+  margin-right: 12px;
+  color: #667085;
+  text-align: center;
+}
+.nt-menu-acoes-usuario .mat-mdc-menu-item:hover:not([disabled]) { background: #f2f5f9; }
+.nt-menu-acoes-usuario .mat-mdc-menu-item.acao-excluir {
+  margin-top: 4px;
+  border-top: 1px solid #eaecf0;
+  color: #b42318;
+}
+.nt-menu-acoes-usuario .mat-mdc-menu-item.acao-excluir .menu-acao-icone { color: #d92d20; }
+html.theme-dark .nt-menu-acoes-usuario.mat-mdc-menu-panel {
+  border-color: #454545;
+  background: #262626;
+  box-shadow: 0 14px 36px #0009;
+}
+html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item { color: #e5e7eb; }
+html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item .menu-acao-icone { color: #aeb7c4; }
+html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item:hover:not([disabled]) { background: #343a46; }
+html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item.acao-excluir { border-color: #454545; color: #fecaca; }
+html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item.acao-excluir .menu-acao-icone { color: #f87171; }

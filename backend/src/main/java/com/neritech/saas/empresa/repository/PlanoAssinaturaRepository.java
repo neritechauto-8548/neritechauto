@@ -10,4 +10,8 @@ import java.util.List;
 public interface PlanoAssinaturaRepository
         extends JpaRepository<PlanoAssinatura, Long>, JpaSpecificationExecutor<PlanoAssinatura> {
     List<PlanoAssinatura> findByAtivoTrue();
+
+    java.util.Optional<PlanoAssinatura> findByIdAndAtivoTrue(Long id);
+
+    java.util.Optional<PlanoAssinatura> findByStripePrecoMensalIdOrStripePrecoAnualId(String mensal, String anual);
 }

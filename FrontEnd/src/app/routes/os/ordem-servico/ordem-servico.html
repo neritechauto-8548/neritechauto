@@ -1,211 +1,345 @@
-<p-confirmDialog appendTo="body" />
-
-<div class="pagina-os flex flex-col h-full gap-6">
-
-  <nav class="abas-os" aria-label="Orçamentos e serviços">
-    <a routerLink="/os" aria-current="page"><i class="pi pi-clipboard"></i> Ordem de serviços</a>
-    <span aria-disabled="true"><i class="pi pi-calendar"></i> Acompanhamento</span>
-    <span aria-disabled="true"><i class="pi pi-chart-line"></i> Indicadores</span>
-    <span aria-disabled="true"><i class="pi pi-upload"></i> Importação</span>
-    <span aria-disabled="true"><i class="pi pi-database"></i> Orçamentos migrados</span>
+<div class="pagina-os">
+  <nav class="abas-os" aria-label="Ordens de serviço">
+    <a routerLink="/os" [attr.aria-current]="painel === 'lista' ? 'page' : null"><nt-icon name="clipboard-list" [size]="16" /> Ordens de serviço</a>
+    <a routerLink="/os/acompanhamento" [attr.aria-current]="painel === 'acompanhamento' ? 'page' : null"><nt-icon name="calendar-event" [size]="16" /> Acompanhamento</a>
+    <a routerLink="/os/indicadores" [attr.aria-current]="painel === 'indicadores' ? 'page' : null"><nt-icon name="trend-up" [size]="16" /> Indicadores</a>
+    @if (podeImportar) {
+      <a routerLink="/os/importacao" [attr.aria-current]="painel === 'importacao' ? 'page' : null"><mat-icon aria-hidden="true">upload</mat-icon> Importação</a>
+    }
   </nav>
 
-  <header class="cabecalho-os">
-    <h1>Ordens de serviço <i class="pi pi-question-circle" aria-hidden="true"></i></h1>
-    <div class="acoes-os">
-      <button type="button" class="botao-os" disabled title="Importação de OS ainda sem tela correspondente"><i class="pi pi-upload"></i> Importar OS</button>
-      <button type="button" class="botao-os principal" aria-label="Abrir OS" (click)="onCadastrar()"><i class="pi pi-plus" aria-hidden="true"></i> Abrir OS</button>
-    </div>
-  </header>
+  @switch (painel) {
+    @case ('lista') {
+      <header class="cabecalho-os">
+        <h1>Ordens de serviço</h1>
+        <div class="acoes-os">
+          @if (podeImportar) {
+            <a class="botao-os" routerLink="/os/importacao"><mat-icon aria-hidden="true">upload</mat-icon> Importar OS</a>
+          }
+          @if (pode('perm_relatorio_visualizar_relatorios')) {
+            <a class="botao-os" routerLink="/relatorios/ordens-servico"><nt-icon name="file-search" [size]="16" /> Relatórios</a>
+          }
+          @if (pode('OS_INCLUIR')) {
+            <button type="button" class="botao-os principal" (click)="abrirCadastro()"><nt-icon name="plus" [size]="16" /> Abrir OS</button>
+          }
+        </div>
+      </header>
 
-  <!-- Actions Bar — padrão Stripe/Veículo -->
-  <div class="flex flex-row gap-3 justify-between items-center bg-white p-2 rounded-xl border border-slate-200 shadow-sm flex-wrap">
+      <form class="consulta-os" (ngSubmit)="buscar()">
+        <div class="pesquisa-os">
+          <label class="campo-os busca-os">
+            <span class="sr-only">Pesquisar ordens de serviço</span>
+            <input name="busca" [(ngModel)]="filtro.busca" maxlength="120" type="search" placeholder="Pesquisar por OS, cliente, placa ou chassi" />
+          </label>
+          <button class="botao-os" type="submit">Pesquisar</button>
+          <button class="botao-os" type="button" [attr.aria-expanded]="filtrosAbertos" aria-controls="filtros-os" (click)="filtrosAbertos = !filtrosAbertos">
+            <mat-icon aria-hidden="true">filter_list</mat-icon> Filtrar
+          </button>
+        </div>
+        <div id="filtros-os" class="filtros-os" [hidden]="!filtrosAbertos">
+          <label class="campo-os">Situação
+            <select name="situacao" [(ngModel)]="filtro.situacao">
+              <option [ngValue]="undefined">Todas</option>
+              @for (situacao of situacoesChaves; track situacao) { <option [ngValue]="situacao">{{ situacoes[situacao] }}</option> }
+            </select>
+          </label>
+          <ng-container *ngTemplateOutlet="filtroTipo"></ng-container>
+          <label class="campo-os">Status
+            <select name="statusId" [(ngModel)]="filtro.statusId">
+              <option [ngValue]="undefined">Todos</option>
+              @for (status of opcoes.status; track status.id) { <option [ngValue]="status.id">{{ status.nome }}</option> }
+            </select>
+          </label>
+          <label class="campo-os">Etiqueta
+            <select name="etiquetaId" [(ngModel)]="filtro.etiquetaId">
+              <option [ngValue]="undefined">Todas</option>
+              @for (etiqueta of opcoes.etiquetas; track etiqueta.id) { <option [ngValue]="etiqueta.id">{{ etiqueta.nome }}</option> }
+            </select>
+          </label>
+          <ng-container *ngTemplateOutlet="filtroPeriodo"></ng-container>
+          <div class="acoes-os filtro-acoes">
+            <button class="botao-os" type="button" (click)="limpar()">Limpar filtros</button>
+            <button class="botao-os principal" type="submit">Aplicar filtros</button>
+          </div>
+        </div>
+      </form>
 
-    <!-- Search -->
-    <div class="pesquisa-os relative w-full sm:max-w-md group">
-      <mat-icon class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-600 transition-colors !text-[18px] !w-[18px] !h-[18px] pointer-events-none">search</mat-icon>
-      <input pInputText [(ngModel)]="search" (keyup.enter)="onBuscar()"
-        placeholder="Pesquisar ordens de serviço"
-        class="entrada-pesquisa-os" />
-    </div>
+      <section #tabelaOs class="painel-os" [attr.aria-busy]="carregando">
+        <div class="barra-tabela-os">
+          <button type="button" class="botao-os icone-os" (click)="telaCheia(tabelaOs)" aria-label="Alternar tela cheia"><nt-icon name="arrow-up-right" [size]="16" /></button>
+          <button type="button" class="botao-os" (click)="alternarModoSelecao()"><nt-icon name="check-circle" [size]="16" /> {{ selecaoHabilitada ? 'Desativar seleção' : 'Ativar seleção' }}</button>
+          @if (selecionadas.size) { <span role="status">{{ selecionadas.size }} selecionada(s)</span> }
+          <div class="espaco-os"></div>
+          @if (pode('OS_EDITAR') && selecaoHabilitada) {
+            <button type="button" class="botao-os" [disabled]="!selecionadas.size || processando" (click)="enviarSelecionadas()"><nt-icon name="send" [size]="16" /> Enviar</button>
+          }
+          <button type="button" class="botao-os" [matMenuTriggerFor]="menuColunas"><mat-icon aria-hidden="true">view_column</mat-icon> Colunas</button>
+        </div>
 
-    <!-- Right buttons -->
-    <div class="flex gap-2 items-center">
-      <button (click)="onBuscar()"
-        class="px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-sm font-medium flex items-center gap-1.5 transition-colors shadow-sm">
-        <i class="pi pi-filter" aria-hidden="true"></i>
-        <span class="hidden sm:inline">Filtrar</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Data Table -->
-  <div #tabelaOs class="tabela-os bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col h-full">
-    <div class="barra-tabela-os">
-      <button type="button" class="botao-os botao-icone" (click)="alternarTelaCheia(tabelaOs)" aria-label="Ampliar tabela"><i class="pi pi-expand"></i></button>
-      <button type="button" class="alternar-selecao-os" (click)="alternarModoSelecao()"><i [class]="selecaoHabilitada ? 'pi pi-check-square' : 'pi pi-stop'"></i> {{ selecaoHabilitada ? 'Desabilitar seleção' : 'Habilitar seleção' }}</button>
-      <span class="espaco-barra-os"></span>
-      <button type="button" class="botao-os envio-os" disabled><i class="pi pi-whatsapp"></i> Enviar</button>
-      <button type="button" class="botao-os" disabled title="Relatórios da listagem indisponíveis"><i class="pi pi-file"></i> Relatórios</button>
-      <button type="button" class="botao-os" aria-label="Colunas" [matMenuTriggerFor]="menuColunas"><i class="pi pi-table" aria-hidden="true"></i> Colunas</button>
-      <button type="button" class="botao-os" [matMenuTriggerFor]="opcoesListagem" aria-label="Mais opções da listagem"><i class="pi pi-ellipsis-v"></i></button>
-    </div>
-    <div class="overflow-x-auto flex-1">
-      <table class="w-full text-left border-collapse">
-        <thead class="bg-gray-50 border-b border-gray-200">
-          <tr>
-            <th *ngIf="selecaoHabilitada" class="celula-selecao"><input type="checkbox" aria-label="Selecionar ordens desta página" [checked]="todasSelecionadas" [indeterminate]="selecionadas.size > 0 && !todasSelecionadas" (change)="selecionarPagina()" /></th>
-            <th [hidden]="!colunaVisivel(0)" class="coluna-numero">Nº OS <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
-            <th [hidden]="!colunaVisivel(1)" class="coluna-veiculo">Veículo <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
-            <th [hidden]="!colunaVisivel(2)" class="coluna-cliente">Cliente <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
-            <th [hidden]="!colunaVisivel(3)" class="coluna-preco">Preço</th>
-            <th [hidden]="!colunaVisivel(4)" class="coluna-situacao">Situação <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
-            <th [hidden]="!colunaVisivel(5)" class="coluna-tipo">Tipo <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
-            <th [hidden]="!colunaVisivel(6)" class="coluna-status">Status <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
-            <th [hidden]="!colunaVisivel(7)" class="coluna-etiqueta">Etiqueta <i class="pi pi-sort-alt" aria-hidden="true"></i></th>
-            <th class="coluna-acoes"><span class="sr-only">Ações</span></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100 bg-white">
-
-          <!-- Rows -->
-          <tr *ngFor="let row of orders" class="group hover:bg-gray-50 transition-colors duration-200" [class.linha-selecionada]="selecionadas.has(row.os)">
-            <td *ngIf="selecaoHabilitada" class="celula-selecao"><input type="checkbox" [attr.aria-label]="'Selecionar OS ' + row.numeroOS" [checked]="selecionadas.has(row.os)" (change)="alternarSelecao(row.os)" /></td>
-
-            <!-- OS / Tipo -->
-            <td [hidden]="!colunaVisivel(0)" class="coluna-numero py-3 px-4 align-middle">
-              <div class="flex items-center gap-3">
-                <div class="flex flex-col">
-                  <button type="button" class="font-semibold text-blue-700 text-sm hover:underline text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 rounded"
-                    (click)="visualizarOS(row)" [attr.aria-label]="'Abrir ordem de serviço ' + (row.numeroOS || row.os)">{{ row.numeroOS || '#' + row.os }}</button>
-                </div>
+        @if (carregando || falhou || !ordens.length) {
+          <ng-container *ngTemplateOutlet="estado"></ng-container>
+        } @else {
+          <div class="grade-rolavel" role="region" aria-label="Tabela de ordens de serviço" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  @if (selecaoHabilitada) {
+                    <th scope="col" class="selecao-os"><input type="checkbox" aria-label="Selecionar ordens desta página" [checked]="todasSelecionadas" [indeterminate]="selecionadas.size > 0 && !todasSelecionadas" (change)="selecionarPagina()" /></th>
+                  }
+                  @for (coluna of colunas; track coluna.chave) {
+                    @if (!colunasOcultas.has(coluna.chave)) {
+                      <th scope="col" [attr.aria-sort]="chaveOrdenacao === coluna.chave ? (direcao === 'asc' ? 'ascending' : 'descending') : null">
+                        <button type="button" class="ordenar-os" (click)="ordenar(coluna.chave)">
+                          {{ coluna.titulo }}
+                          <mat-icon aria-hidden="true">{{ chaveOrdenacao === coluna.chave ? (direcao === 'asc' ? 'expand_less' : 'expand_more') : 'unfold_more' }}</mat-icon>
+                        </button>
+                      </th>
+                    }
+                  }
+                  <th scope="col"><span class="sr-only">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (ordem of ordens; track ordem.id) {
+                  <tr class="linha-os" [class.selecionada]="selecionadas.has(ordem.id)" (click)="visualizar(ordem)">
+                    @if (selecaoHabilitada) {
+                      <td class="selecao-os" (click)="$event.stopPropagation()"><input type="checkbox" [attr.aria-label]="'Selecionar OS ' + ordem.numeroOS" [checked]="selecionadas.has(ordem.id)" (change)="alternarSelecao(ordem.id)" /></td>
+                    }
+                    @if (!colunasOcultas.has('numeroOS')) {
+                      <td><a class="numero-os" [routerLink]="['/os/visualizar-os', ordem.id]" (click)="$event.stopPropagation()" [attr.aria-label]="'Abrir ordem de serviço ' + ordem.numeroOS">{{ ordem.numeroOS }}</a></td>
+                    }
+                    @if (!colunasOcultas.has('veiculo')) {
+                      <td><strong>{{ ordem.placa || '—' }}</strong>@if (ordem.veiculo) { <span class="modelo-os">{{ ordem.veiculo }}</span> }</td>
+                    }
+                    @if (!colunasOcultas.has('cliente')) { <td>{{ ordem.cliente || '—' }}</td> }
+                    @if (!colunasOcultas.has('valorTotal')) { <td class="monetario">{{ ordem.valorTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td> }
+                    @if (!colunasOcultas.has('situacao')) { <td><span class="situacao" [attr.data-situacao]="ordem.situacao">{{ situacoes[ordem.situacao] }}</span></td> }
+                    @if (!colunasOcultas.has('tipo')) { <td>{{ tipos[ordem.tipo] }}</td> }
+                    @if (!colunasOcultas.has('status')) { <td>{{ ordem.status || '—' }}</td> }
+                    @if (!colunasOcultas.has('etiqueta')) {
+                      <td (click)="$event.stopPropagation()">
+                        @if (pode('OS_EDITAR') && opcoes.etiquetas.length) {
+                          <select class="etiqueta-os" #etiqueta [attr.aria-label]="'Etiqueta da OS ' + ordem.numeroOS" [disabled]="processando" (change)="trocarEtiqueta(ordem, etiqueta)">
+                            <option value="" [selected]="!ordem.etiquetaId">Sem etiqueta</option>
+                            @for (opcao of opcoes.etiquetas; track opcao.id) {
+                              <option [value]="opcao.id" [selected]="ordem.etiquetaId === opcao.id">{{ opcao.nome }}</option>
+                            }
+                          </select>
+                        } @else { {{ ordem.etiqueta || '—' }} }
+                      </td>
+                    }
+                    <td (click)="$event.stopPropagation()">
+                      <button type="button" class="botao-os icone-os" [matMenuTriggerFor]="menuLinha" [matMenuTriggerData]="{ ordem: ordem }" [attr.aria-label]="'Ações da OS ' + ordem.numeroOS">
+                        <mat-icon aria-hidden="true">more_vert</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ng-container *ngTemplateOutlet="paginacao"></ng-container>
+        }
+      </section>
+    }
+    @case ('acompanhamento') {
+      <header class="cabecalho-os"><h1>Acompanhamento</h1></header>
+      <form class="consulta-os filtros-os" (ngSubmit)="buscar()">
+        <ng-container *ngTemplateOutlet="filtroData"></ng-container>
+        <ng-container *ngTemplateOutlet="filtroTipo"></ng-container>
+        <button class="botao-os principal" type="submit">Aplicar filtros</button>
+      </form>
+      <section class="painel-os" [attr.aria-busy]="carregando">
+        <div class="barra-tabela-os legenda">
+          @for (situacao of situacoesChaves; track situacao) { <span class="situacao" [attr.data-situacao]="situacao">{{ situacoes[situacao] }}</span> }
+        </div>
+        <div class="barra-tabela-os">
+          <button class="botao-os icone-os" type="button" (click)="mudarCalendario(-1)" aria-label="Período anterior"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
+          <strong class="rotulo-periodo">{{ rotuloPeriodo }}</strong>
+          <button class="botao-os icone-os" type="button" (click)="mudarCalendario(1)" aria-label="Próximo período"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+          <button class="botao-os" type="button" (click)="mudarCalendario(0)">Hoje</button>
+          <div class="espaco-os"></div>
+          @for (opcao of modos; track opcao) {
+            <button class="botao-os" type="button" [attr.aria-pressed]="modo === opcao" (click)="modo = opcao; buscar()">{{ opcao }}</button>
+          }
+        </div>
+        @if (carregando || falhou) {
+          <ng-container *ngTemplateOutlet="estado"></ng-container>
+        } @else {
+          @if (!ordens.length) { <p class="estado-os" role="status">Nenhuma ordem neste período.</p> }
+          @if (modo === 'Ano') {
+            <ul class="lista-anual">
+              @for (ordem of ordens; track ordem.id) {
+                <li><time>{{ ordem.dataReferencia | date:'dd/MM/yyyy' }}</time>
+                  <button type="button" class="evento-os situacao" [attr.data-situacao]="ordem.situacao" (click)="previsualizar(preview, ordem)">{{ ordem.numeroOS }} · {{ ordem.placa || ordem.cliente || 'Sem veículo' }}</button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="grade-rolavel" role="region" aria-label="Calendário de ordens" tabindex="0">
+              <div class="calendario" [class.calendario-dia]="modo === 'Dia'">
+                @if (modo !== 'Dia') { @for (dia of semana; track dia) { <div class="dia-semana">{{ dia }}</div> } }
+                @for (dia of dias; track dia.chave) {
+                  <div class="dia-calendario" [class.fora-mes]="modo === 'Mês' && dia.data.getMonth() !== dataCalendario.getMonth()">
+                    <time [attr.datetime]="dia.chave" [attr.aria-label]="dia.data | date:'dd/MM/yyyy'">{{ dia.data | date:'d' }}</time>
+                    @for (ordem of dia.eventos; track ordem.id) {
+                      <button type="button" class="evento-os situacao" [attr.data-situacao]="ordem.situacao" (click)="previsualizar(preview, ordem)">{{ ordem.numeroOS }} · {{ ordem.placa || 'Sem veículo' }}</button>
+                    }
+                  </div>
+                }
               </div>
-            </td>
-
-            <!-- Veículo -->
-            <td [hidden]="!colunaVisivel(1)" class="coluna-veiculo py-3 px-4 align-middle">
-              <div class="flex flex-col">
-                <span class="font-mono text-xs font-semibold text-slate-700">{{ row.placa || '—' }}</span>
-                <span *ngIf="row.veiculo" class="text-[11px] text-slate-500">{{ row.veiculo }}</span>
-              </div>
-            </td>
-
-            <!-- Cliente -->
-            <td [hidden]="!colunaVisivel(2)" class="coluna-cliente py-3 px-4 align-middle">
-              <div class="flex items-center gap-2 text-sm text-slate-700 font-medium">
-                <span class="truncate max-w-[160px]">{{ row.cliente || 'Sem cliente' }}</span>
-              </div>
-            </td>
-
-            <!-- Valor -->
-            <td [hidden]="!colunaVisivel(3)" class="coluna-preco py-3 px-4 align-middle text-sm font-medium text-slate-700">
-              {{ row.valorTotal === null ? '—' : (row.valorTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR') }}
-            </td>
-
-            <!-- Situação -->
-            <td [hidden]="!colunaVisivel(4)" class="coluna-situacao py-3 px-4 align-middle text-sm text-slate-600">
-              {{ row.situacao || '—' }}
-            </td>
-
-            <!-- Tipo -->
-            <td [hidden]="!colunaVisivel(5)" class="coluna-tipo py-3 px-4 align-middle text-sm text-slate-600">
-              <span class="tipo-os">{{ row.tipoLabel || '—' }}</span>
-            </td>
-
-            <!-- Status -->
-            <td [hidden]="!colunaVisivel(6)" class="coluna-status py-3 px-4 align-middle">
-              <span *ngIf="row.statusNome"
-                class="font-medium text-[10px] px-2.5 py-1 rounded-full border"
-                [ngClass]="row.statusCor ? '' : getStatusClass(row.statusNome, '')"
-                [style.background-color]="row.statusCor ? row.statusCor + '20' : null"
-                [style.color]="row.statusCor ? row.statusCor : null"
-                [style.border-color]="row.statusCor ? row.statusCor + '50' : null">
-                {{ row.statusNome }}
-              </span>
-              <span *ngIf="!row.statusNome" class="text-slate-400 text-xs">—</span>
-            </td>
-
-            <!-- Etiqueta -->
-            <td [hidden]="!colunaVisivel(7)" class="coluna-etiqueta py-3 px-4 align-middle text-sm text-slate-500">—</td>
-
-            <!-- Actions -->
-            <td class="coluna-acoes py-3 px-4 align-middle text-right">
-              <button mat-icon-button [matMenuTriggerFor]="actionsMenu" (click)="setCurrent(row)"
-                class="text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors w-8 h-8 flex items-center justify-center">
-                <mat-icon class="!text-[20px] !w-[20px] !h-[20px]">more_vert</mat-icon>
-              </button>
-            </td>
-          </tr>
-
-          <!-- Empty State -->
-          <tr *ngIf="orders.length === 0 && !loading">
-            <td [attr.colspan]="9 - colunasOcultas.size + (selecaoHabilitada ? 1 : 0)" class="py-12 text-center">
-              <div class="flex flex-col items-center gap-3 text-slate-400">
-                <div class="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
-                  <mat-icon class="!text-2xl text-slate-400">assignment</mat-icon>
-                </div>
-                <p class="text-sm font-medium text-slate-500">Nenhuma ordem de serviço encontrada</p>
-                <button (click)="onCadastrar()" class="text-xs text-blue-600 font-bold hover:underline">
-                  Criar nova OS
-                </button>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Loading -->
-          <tr *ngIf="loading">
-            <td [attr.colspan]="9 - colunasOcultas.size + (selecaoHabilitada ? 1 : 0)" class="py-12 text-center text-slate-500 text-sm">
-              <i class="pi pi-spin pi-spinner mr-2 text-blue-600"></i> Carregando...
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Pagination -->
-    <div class="border-t border-slate-200 px-4 py-3 flex items-center justify-between bg-slate-50/50 sticky bottom-0 z-10" *ngIf="totalItems > 0">
-      <div class="text-xs text-slate-500">
-        Mostrando <span class="font-medium">{{ first + 1 }}</span> a
-        <span class="font-medium">{{ [first + rows, totalItems] | min }}</span> de
-        <span class="font-medium">{{ totalItems }}</span> resultados
-      </div>
-      <div class="flex gap-2">
-        <button [disabled]="first === 0 || loading" (click)="goPrev()"
-          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm flex items-center gap-1.5">
-          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">chevron_left</mat-icon> Anterior
-        </button>
-        <button [disabled]="first + rows >= totalItems || loading" (click)="goNext()"
-          class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm flex items-center gap-1.5">
-          Próximo <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">chevron_right</mat-icon>
-        </button>
-      </div>
-    </div>
-  </div>
+            </div>
+          }
+          <ng-container *ngTemplateOutlet="paginacao"></ng-container>
+        }
+      </section>
+    }
+    @case ('importacao') {
+      <header class="cabecalho-os"><h1>Importação de ordens</h1></header>
+      @if (podeImportar) {
+        <form class="painel-os bloco-indicadores" (ngSubmit)="importar()">
+          <h2>Importação JSON</h2>
+          <label class="campo-os">Arquivo JSON
+            <input #arquivo type="file" required accept=".json,application/json" (change)="arquivoImportacao = arquivo.files?.[0]" [disabled]="processando" aria-describedby="formato-importacao-os" />
+          </label>
+          <p id="formato-importacao-os">Envie uma lista com até 50 ordens. Campos exigidos: numeroOS, tipoOS e valorTotal. Use IDs da oficina atual nos vínculos opcionais.</p>
+          <details>
+            <summary>Ver um exemplo de arquivo</summary>
+            <pre>[&#123;"numeroOS":"OS-IMPORTADA-01","tipoOS":"MANUTENCAO","valorTotal":0&#125;]</pre>
+          </details>
+          <div class="acoes-os">
+            <button type="button" class="botao-os" [disabled]="processando" (click)="arquivo.value = ''; arquivoImportacao = undefined; importadas = []">Limpar</button>
+            <button type="submit" class="botao-os principal" [disabled]="processando || !arquivoImportacao">{{ processando ? 'Importando…' : 'Importar' }}</button>
+          </div>
+          @if (importadas.length) {
+            <h2>Ordens importadas</h2>
+            <ul>
+              @for (ordem of importadas; track ordem.id) {
+                <li><a [routerLink]="['/os/visualizar-os', ordem.id]">{{ ordem.numeroOS }}</a></li>
+              }
+            </ul>
+          }
+        </form>
+      } @else { <p role="status">Seu perfil não possui permissão para importar ordens.</p> }
+    }
+    @case ('indicadores') {
+      <header class="cabecalho-os"><h1>Indicadores</h1></header>
+      <form class="consulta-os filtros-os" (ngSubmit)="buscar()">
+        <ng-container *ngTemplateOutlet="filtroPeriodo"></ng-container>
+        <button class="botao-os principal" type="submit">Consultar</button>
+      </form>
+      @if (carregando || falhou) {
+        <div class="painel-os"><ng-container *ngTemplateOutlet="estado"></ng-container></div>
+      } @else {
+        @let totais = resumo;
+        <section class="painel-os bloco-indicadores">
+          <h2>Ordens por situação</h2>
+          <div class="cartoes-os">
+            <div><span>Total de ordens</span><strong>{{ totais.quantidade }}</strong><span>{{ totais.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</span></div>
+            @for (grupo of totais.grupos; track grupo.situacao) {
+              <div><span class="situacao" [attr.data-situacao]="grupo.situacao">{{ situacoes[grupo.situacao] }}</span><strong>{{ grupo.quantidade }}</strong><span>{{ grupo.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</span></div>
+            }
+          </div>
+          <h2>Valor por tipo de item</h2>
+          <div class="cartoes-os">
+            <div><span>Peças e produtos</span><strong>{{ totais.produtos | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></div>
+            <div><span>Serviços</span><strong>{{ totais.servicos | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></div>
+          </div>
+          <h2>Evolução no período</h2>
+          @if (!indicadores.length) {
+            <p role="status">Nenhuma ordem neste período.</p>
+          } @else {
+            <div class="grade-rolavel" role="region" aria-label="Valores por dia e situação" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">Data</th><th scope="col">Situação</th><th scope="col">Quantidade</th><th scope="col">Valor total</th></tr></thead>
+                <tbody>
+                  @for (dia of indicadores; track dia.dia + dia.situacao) {
+                    <tr><td>{{ dia.dia | date:'dd/MM/yyyy' }}</td><td>{{ situacoes[dia.situacao] }}</td><td>{{ dia.quantidade }}</td><td>{{ dia.valorTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
 </div>
 
-<!-- Actions Menu -->
+<ng-template #filtroTipo>
+  <label class="campo-os">Tipo
+    <select name="tipo" [(ngModel)]="filtro.tipo" [ngModelOptions]="{standalone: true}">
+      <option [ngValue]="undefined">Todos</option>
+      @for (tipo of tipos | keyvalue; track tipo.key) { <option [ngValue]="tipo.key">{{ tipo.value }}</option> }
+    </select>
+  </label>
+</ng-template>
+<ng-template #filtroData>
+  <label class="campo-os">Data de referência
+    <select name="dataReferencia" [ngModel]="filtro.dataReferencia || 'ENTRADA'" (ngModelChange)="filtro.dataReferencia = $event" [ngModelOptions]="{standalone: true}">
+      @for (data of datas | keyvalue; track data.key) { <option [ngValue]="data.key">{{ data.value }}</option> }
+    </select>
+  </label>
+</ng-template>
+<ng-template #filtroPeriodo>
+  <ng-container *ngTemplateOutlet="filtroData"></ng-container>
+  <label class="campo-os">Data inicial <input type="date" name="de" [(ngModel)]="filtro.de" [ngModelOptions]="{standalone: true}" [required]="painel === 'indicadores'" /></label>
+  <label class="campo-os">Data final <input type="date" name="ate" [(ngModel)]="filtro.ate" [ngModelOptions]="{standalone: true}" [attr.min]="filtro.de || null" [required]="painel === 'indicadores'" /></label>
+</ng-template>
+<ng-template #estado>
+  <div class="estado-os" role="status">
+    @if (carregando) { Carregando ordens de serviço… }
+    @else if (falhou) { <span>A consulta falhou.</span><button type="button" class="botao-os" (click)="buscar()">Tentar novamente</button> }
+    @else { Nenhuma ordem de serviço encontrada. }
+  </div>
+</ng-template>
+<ng-template #paginacao>
+  @if (total > 0) {
+    <footer class="barra-tabela-os paginacao-os">
+      <span>{{ primeiraLinha }}–{{ ultimaLinha }} de {{ total }} ordens</span>
+      <div class="espaco-os"></div>
+      <button type="button" class="botao-os" [disabled]="pagina === 0" (click)="paginar(-1)">Anterior</button>
+      <button type="button" class="botao-os" [disabled]="ultimaLinha >= total" (click)="paginar(1)">Próxima</button>
+    </footer>
+  }
+</ng-template>
+
 <mat-menu #menuColunas="matMenu">
-  @for (coluna of colunas; track coluna; let indice = $index) {
-    <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="colunaVisivel(indice)" (click)="$event.stopPropagation(); alternarColuna(indice)"><mat-icon>{{ colunaVisivel(indice) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ coluna }}</button>
+  @for (coluna of colunas; track coluna.chave) {
+    <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="!colunasOcultas.has(coluna.chave)" (click)="$event.stopPropagation(); alternarColuna(coluna.chave)">{{ coluna.titulo }}</button>
   }
 </mat-menu>
-<mat-menu #opcoesListagem="matMenu">
-  <button mat-menu-item (click)="onCadastrarOrcamento()"><mat-icon>request_quote</mat-icon> Novo Orçamento</button>
+<mat-menu #menuLinha="matMenu">
+  <ng-template matMenuContent let-ordem="ordem">
+    <button mat-menu-item (click)="visualizar(ordem)">Visualizar OS</button>
+    @if (pode('OS_EDITAR') && ordem.situacao !== 'FECHADA' && ordem.situacao !== 'CANCELADA') {
+      <button mat-menu-item (click)="editar(ordem)">Editar OS</button>
+    }
+    @if (pode('OS_EXCLUIR') && ordem.situacao === 'ABERTA') {
+      <button mat-menu-item [disabled]="processando" (click)="excluir(ordem)"><nt-icon name="trash" [size]="16" /> Excluir OS</button>
+    }
+  </ng-template>
 </mat-menu>
-<mat-menu #actionsMenu="matMenu" class="!rounded-xl !border !border-slate-100 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.1)] !py-1.5 min-w-[200px] !bg-white" xPosition="before">
-  <button mat-menu-item (click)="currentRow && visualizarOS(currentRow)"
-    class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-blue-600 transition-colors">visibility</mat-icon>
-    <span class="text-[13px] font-medium text-slate-700 group-hover:text-blue-700">Visualizar OS</span>
-  </button>
-  <button mat-menu-item (click)="currentRow && editarOS(currentRow)"
-    class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-slate-50 group transition-colors">
-    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400 group-hover:text-indigo-600 transition-colors">edit</mat-icon>
-    <span class="text-[13px] font-medium text-slate-700 group-hover:text-indigo-700">Editar OS</span>
-  </button>
-  <button *ngIf="podeExcluirOS()" mat-menu-item (click)="currentRow && excluirOS(currentRow)"
-    class="!px-4 !py-2.5 !h-auto flex items-center gap-3 hover:!bg-red-50 group transition-colors">
-    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-red-500">delete</mat-icon>
-    <span class="text-[13px] font-medium text-red-700">Excluir OS</span>
-  </button>
-</mat-menu>
+
+<ng-template #preview let-ordem>
+  <h2 mat-dialog-title class="preview-os-tipografia">Ordem de serviço {{ ordem.numeroOS }}</h2>
+  <mat-dialog-content class="preview-os-tipografia">
+    <span class="situacao" [attr.data-situacao]="ordem.situacao">{{ nomeSituacao(ordem.situacao) }}</span>
+    <dl class="preview-os">
+      <div><dt>Cliente</dt><dd>{{ ordem.cliente || '—' }}</dd></div>
+      <div><dt>Veículo</dt><dd>{{ ordem.placa }} {{ ordem.veiculo }}</dd></div>
+      <div><dt>Peças e produtos</dt><dd>{{ (ordem.valorProdutos || 0) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</dd></div>
+      <div><dt>Serviços</dt><dd>{{ (ordem.valorServicos || 0) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</dd></div>
+      <div><dt>Total</dt><dd>{{ ordem.valorTotal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</dd></div>
+      <div><dt>Entrada</dt><dd>{{ (ordem.entrada | date:'dd/MM/yyyy HH:mm') || '—' }}</dd></div>
+      <div><dt>Autorização</dt><dd>{{ (ordem.autorizacao | date:'dd/MM/yyyy HH:mm') || '—' }}</dd></div>
+      <div><dt>Saída prevista</dt><dd>{{ (ordem.previsao | date:'dd/MM/yyyy HH:mm') || '—' }}</dd></div>
+      <div><dt>Fechamento</dt><dd>{{ (ordem.fechamento | date:'dd/MM/yyyy HH:mm') || '—' }}</dd></div>
+      <div><dt>Entrega</dt><dd>{{ (ordem.entrega | date:'dd/MM/yyyy HH:mm') || '—' }}</dd></div>
+    </dl>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button class="botao-os" type="button" mat-dialog-close>Fechar</button>
+    <button class="botao-os principal" type="button" mat-dialog-close (click)="visualizar(ordem)">Ver detalhes da OS</button>
+  </mat-dialog-actions>
+</ng-template>

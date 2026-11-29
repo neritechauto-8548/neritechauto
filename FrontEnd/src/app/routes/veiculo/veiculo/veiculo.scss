@@ -1,8 +1,6 @@
 
 :host{display:block;min-height:100%;font-family:Inter,system-ui,sans-serif;color:#101827}
 .nt-vehicle-page{display:flex;flex-direction:column;gap:14px;padding:18px 32px 40px;background:#f7f8fa;min-height:calc(100dvh - 100px);box-sizing:border-box}
-.nt-vehicle-path{font-size:11px;color:#6e7d90}
-.nt-vehicle-path span{margin:0 8px;color:#a2afbd}
 .nt-vehicle-head{display:flex;align-items:center;justify-content:space-between;gap:18px}
 .nt-vehicle-head h1{margin:0;font-size:23px;letter-spacing:-.02em;font-weight:700}
 .nt-vehicle-head h1 small{font-size:15px;color:#123e91}
@@ -83,7 +81,6 @@
 
 /* Referência de Gerenciar veículos: alinhamentos e densidade do screenshot 1366px. */
 .nt-vehicle-page{gap:11px;padding:14px 24px 28px;background:#f7f8fa;font-size:11px}
-.nt-vehicle-path{font-size:10px;color:#8292a6}
 .nt-vehicle-head{margin-top:2px}
 .nt-vehicle-head h1{font-size:22px;letter-spacing:-.02em;color:#050b17}
 .nt-vehicle-head h1 small{font-size:13px;color:#203f90}
@@ -124,7 +121,6 @@
 
 /* Medidas da referência de veículos em desktop. */
 .nt-vehicle-page{padding:24px 36px 36px;gap:16px;font-size:14px}
-.nt-vehicle-path{font-size:12px}
 .nt-vehicle-head h1{font-size:30px}
 .nt-vehicle-primary{height:42px;min-height:42px;padding:8px 17px;font-size:14px}
 .nt-vehicle-toolbar input,.nt-vehicle-toolbar button,.nt-vehicle-outline{height:42px;min-height:42px;font-size:14px}

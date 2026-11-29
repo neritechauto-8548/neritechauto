@@ -7,8 +7,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Optional;
+
 @Repository
 public interface MovimentacaoEstoqueRepository extends JpaRepository<MovimentacaoEstoque, Long> {
+    Optional<MovimentacaoEstoque> findByIdAndEmpresaId(Long id, Long empresaId);
 
     Page<MovimentacaoEstoque> findByEmpresaId(Long empresaId, Pageable pageable);
 

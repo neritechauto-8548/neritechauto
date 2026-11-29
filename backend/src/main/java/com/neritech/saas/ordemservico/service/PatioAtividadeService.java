@@ -4,6 +4,7 @@ import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.ordemservico.domain.enums.TipoOS;
+import com.neritech.saas.ordemservico.domain.enums.NivelCombustivel;
 import com.neritech.saas.ordemservico.dto.OrdemServicoRequest;
 import com.neritech.saas.ordemservico.dto.OrdemServicoResponse;
 import com.neritech.saas.ordemservico.domain.enums.PrioridadeOS;
@@ -83,6 +84,7 @@ public class PatioAtividadeService {
     public Atividade criar(CriarAtividade request) {
         long empresa = TenantAccess.requireCurrent(); long usuarioId = usuarioAtual(empresa).getId();
         validarReferencias(empresa, request.clienteId(), request.veiculoId(), request.orcamentistaId(), request.statusOSId());
+        exigirFuncionarioAtivo(empresa, request.orcamentistaId());
         validarDatas(request.dataEntrada(), request.saidaPrevista());
         Long diario = request.diarioId();
         Long situacao = request.situacaoId();
@@ -95,29 +97,60 @@ public class PatioAtividadeService {
             numeroOs = "PA-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.ROOT);
             OrdemServicoResponse ordem = ordens.create(new OrdemServicoRequest(empresa, numeroOs,
                     request.clienteId(), request.veiculoId(), request.statusOSId(), TipoOS.MANUTENCAO,
-                    PrioridadeOS.NORMAL, request.dataEntrada(), request.saidaPrevista(), null, null,
+                    PrioridadeOS.NORMAL, request.dataEntrada(), request.saidaPrevista(),
+                    request.quilometragemEntrada(), request.nivelCombustivelEntrada(),
                     request.orcamentistaId(), null, null, request.observacaoInicial(), null, null,
                     request.observacaoInicial(), null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                     BigDecimal.ZERO, BigDecimal.ZERO, null, null, BigDecimal.ZERO, false, null, null));
             osId = ordem.id();
         }
-        Long finalSituacao = situacao;
+        Long id = inserirAtividade(empresa, usuarioId, request, situacao, osId, numeroOs);
+        return buscar(id);
+    }
+
+    @Transactional
+    public OrdemServicoResponse abrirOrdem(OrdemServicoRequest ordem, boolean gerarAtividade) {
+        long empresa = TenantAccess.require(ordem.empresaId());
+        if (ordem.clienteId() == null || ordem.consultorResponsavelId() == null
+                || ordem.dataAbertura() == null || ordem.statusId() == null) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Informe cliente, orçamentista, status e data de entrada.");
+        }
+        if (!gerarAtividade) return ordens.create(ordem);
+
+        validarReferencias(empresa, ordem.clienteId(), ordem.veiculoId(),
+                ordem.consultorResponsavelId(), ordem.statusId());
+        validarDatas(ordem.dataAbertura(), ordem.dataPromessa());
+        long usuario = usuarioAtual(empresa).getId();
+        var dados = new CriarAtividade(ordem.clienteId(), ordem.veiculoId(), ordem.consultorResponsavelId(),
+                ordem.statusId(), null, null, ordem.dataAbertura(), ordem.dataPromessa(), ordem.problemaRelatado(),
+                false, ordem.quilometragemEntrada(), ordem.nivelCombustivelEntrada());
+        OrdemServicoResponse criada = ordens.create(ordem);
+        inserirAtividade(empresa, usuario, dados, situacaoPadrao(empresa), criada.id(), criada.numeroOS());
+        return criada;
+    }
+
+    private Long inserirAtividade(long empresa, long usuarioId, CriarAtividade request, Long situacao,
+                                 Long osId, String numeroOs) {
         Long id = jdbc.queryForObject("""
                 insert into patio_atividades (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,
                     situacao_id,diario_id,ordem_servico_id,data_entrada,saida_prevista,observacao_inicial,
                     estado,criado_por,atualizado_por)
                 values (?,?,?,?,?,?,?,?,?,?,?,'ATIVA',?,?) returning id
                 """, Long.class, empresa, request.clienteId(), request.veiculoId(), request.orcamentistaId(),
-                request.statusOSId(), finalSituacao, diario, osId, request.dataEntrada(), request.saidaPrevista(),
+                request.statusOSId(), situacao, request.diarioId(), osId, request.dataEntrada(), request.saidaPrevista(),
                 normalizar(request.observacaoInicial()), usuarioId, usuarioId);
         evento(empresa, id, usuarioId, "CRIADA", "Atividade criada" + (numeroOs == null ? "" : " com OS " + numeroOs));
-        return buscar(id);
+        return id;
     }
 
     @Transactional
     public Atividade atualizar(long id, AtualizarAtividade request) {
         long empresa = TenantAccess.requireCurrent(); long usuarioId = usuarioAtual(empresa).getId();
         validarReferencias(empresa, request.clienteId(), request.veiculoId(), request.orcamentistaId(), request.statusOSId());
+        if (!java.util.Objects.equals(buscar(id).orcamentistaId(), request.orcamentistaId())) {
+            exigirFuncionarioAtivo(empresa, request.orcamentistaId());
+        }
         validarDatas(request.dataEntrada(), request.saidaPrevista());
         if (request.situacaoId() != null) exigirSituacao(empresa, request.situacaoId());
         if (request.diarioId() != null) exigirDiarioAberto(empresa, request.diarioId());
@@ -247,8 +280,7 @@ public class PatioAtividadeService {
         long empresa=TenantAccess.requireCurrent(); long user=usuarioAtual(empresa).getId(); validarAtividadeAtiva(empresa,atividadeId);
         if(servicoId==null || jdbc.queryForObject("select count(*) from servicos where empresa_id=? and id=? and ativo=true",Integer.class,empresa,servicoId)==0)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Serviço não encontrado nesta empresa");
-        if(funcionarioId!=null && jdbc.queryForObject("select count(*) from funcionarios where empresa_id=? and id=?",Integer.class,empresa,funcionarioId)==0)
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Técnico não encontrado nesta empresa");
+        if (funcionarioId != null) exigirFuncionarioAtivo(empresa, funcionarioId);
         if(minutos==null || minutos<0 || minutos>100000) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Tempo previsto inválido");
         Integer ordem=jdbc.queryForObject("select coalesce(max(ordem_execucao),-1)+1 from patio_atividade_servicos where empresa_id=? and atividade_id=?",Integer.class,empresa,atividadeId);
         jdbc.update("insert into patio_atividade_servicos (empresa_id,atividade_id,servico_id,funcionario_id,ordem_execucao,minutos_previstos,criado_por) values (?,?,?,?,?,?,?)",empresa,atividadeId,servicoId,funcionarioId,ordem,minutos,user);
@@ -266,6 +298,14 @@ public class PatioAtividadeService {
     private void validarAtividade(long empresa,long id) {
         if(jdbc.queryForObject("select count(*) from patio_atividades where empresa_id=? and id=?",Integer.class,empresa,id)==0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Atividade não encontrada");
+    }
+
+    private void exigirFuncionarioAtivo(long empresa, Long id) {
+        Boolean ativo = jdbc.query("select id from funcionarios where empresa_id=? and id=? and status='ATIVO' for share",
+                rs -> { return rs.next(); }, empresa, id);
+        if (!Boolean.TRUE.equals(ativo)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Selecione um funcionário ativo nesta empresa.");
+        }
     }
     private void validarAtividadeAtiva(long empresa,long id) {
         if(jdbc.queryForObject("select count(*) from patio_atividades where empresa_id=? and id=? and estado='ATIVA'",Integer.class,empresa,id)==0)
@@ -342,7 +382,8 @@ public class PatioAtividadeService {
 
     public record CriarAtividade(Long clienteId, Long veiculoId, Long orcamentistaId, Long statusOSId,
             Long situacaoId, Long diarioId, LocalDateTime dataEntrada, LocalDateTime saidaPrevista,
-            String observacaoInicial, Boolean gerarOrdemServico) {}
+            String observacaoInicial, Boolean gerarOrdemServico, Integer quilometragemEntrada,
+            NivelCombustivel nivelCombustivelEntrada) {}
     public record AtualizarAtividade(Long clienteId, Long veiculoId, Long orcamentistaId, Long statusOSId,
             Long situacaoId, Long diarioId, LocalDateTime dataEntrada, LocalDateTime saidaPrevista,
             String observacaoInicial, Integer versao) {}

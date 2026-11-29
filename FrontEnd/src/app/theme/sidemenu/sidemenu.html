@@ -112,6 +112,7 @@
           <button
             type="button"
             navAccordionToggle
+            [keepExpanded]="isCollapsed"
             class="menu-heading menu-toggle"
             [attr.aria-label]="menuLabel(menuItem.name)"
             [attr.aria-expanded]="navItem.expanded"

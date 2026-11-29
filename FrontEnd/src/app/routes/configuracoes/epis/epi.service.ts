@@ -28,8 +28,31 @@ export interface EpiEntrega {
   dataValidade?: string;
   observacao?: string;
   registradoEm: string;
+  registradoPor?: number;
+  quantidade: number;
+  quantidadePendente: number;
 }
-export interface EpiEntregaRequest { epiId: number; dataEntrega: string; dataValidade?: string; observacao?: string; }
+export interface EpiEntregaRequest {
+  epiId: number;
+  dataEntrega: string;
+  dataValidade?: string;
+  observacao?: string;
+  quantidade?: number;
+  chaveRegistro?: string;
+}
+export type TipoMovimentoEpi = 'DEVOLUCAO' | 'PERDA' | 'DESCARTE' | 'CANCELAMENTO' | 'ESTORNO';
+export interface EpiMovimentoRequest {
+  tipo: TipoMovimentoEpi;
+  quantidade: number;
+  motivo: string;
+  chaveRegistro: string;
+  movimentoEstornadoId?: number;
+}
+export interface EpiMovimento extends Omit<EpiMovimentoRequest, 'chaveRegistro'> {
+  id: number;
+  registradoPor: number;
+  registradoEm: string;
+}
 export interface EpiPage { content: Epi[]; totalElements: number; totalPages: number; }
 
 @Injectable({ providedIn: 'root' })
@@ -67,5 +90,17 @@ export class EpiService {
   }
   entregar(funcionarioId: number, req: EpiEntregaRequest): Observable<EpiEntrega> {
     return this.scope(headers => this.http.post<EpiEntrega>(this.base + '/funcionarios/' + funcionarioId + '/epis', req, { headers }));
+  }
+  entregarLote(funcionarioId: number, itens: EpiEntregaRequest[]): Observable<EpiEntrega[]> {
+    return this.scope(headers => this.http.post<EpiEntrega[]>(
+      `${this.base}/funcionarios/${funcionarioId}/epis/lote`, { itens }, { headers }));
+  }
+  movimentos(funcionarioId: number, entregaId: number): Observable<EpiMovimento[]> {
+    return this.scope(headers => this.http.get<EpiMovimento[]>(
+      `${this.base}/funcionarios/${funcionarioId}/epis/${entregaId}/movimentos`, { headers }));
+  }
+  movimentar(funcionarioId: number, entregaId: number, pedido: EpiMovimentoRequest): Observable<EpiMovimento> {
+    return this.scope(headers => this.http.post<EpiMovimento>(
+      `${this.base}/funcionarios/${funcionarioId}/epis/${entregaId}/movimentos`, pedido, { headers }));
   }
 }

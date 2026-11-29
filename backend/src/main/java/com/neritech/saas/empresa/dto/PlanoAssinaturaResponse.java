@@ -24,6 +24,9 @@ public record PlanoAssinaturaResponse(
         SuporteTecnico suporteTecnico,
         Integer periodoTesteDias,
         Boolean ativo,
+        String codigo,
+        String moeda,
+        Integer limiteUnidades,
         LocalDateTime dataCadastro,
         LocalDateTime dataAtualizacao) {
 }

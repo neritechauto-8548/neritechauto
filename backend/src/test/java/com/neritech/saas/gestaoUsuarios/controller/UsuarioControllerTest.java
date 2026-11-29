@@ -37,6 +37,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(UsuarioControllerTest.SegurancaDeMetodos.class)
 class UsuarioControllerTest {
 
+    @MockBean
+    private com.neritech.saas.empresa.service.AutorizacaoAssinaturaService autorizacaoAssinaturaService;
+
     @TestConfiguration
     @EnableMethodSecurity
     static class SegurancaDeMetodos {}

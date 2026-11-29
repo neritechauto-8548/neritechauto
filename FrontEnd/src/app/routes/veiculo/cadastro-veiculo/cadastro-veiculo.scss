@@ -202,11 +202,78 @@
 .veiculo-em-painel-os .nt-ref-vehicle-block:has(.nt-ref-vehicle-image) > p { margin:0 -16px 12px; padding:0 12px 12px 56px; border-bottom:1px solid #d8dee7; background:#f8f9fa; }
 .veiculo-em-painel-os .nt-ref-vehicle-fields { gap:18px 16px; }
 .veiculo-em-painel-os .nt-ref-vehicle-fields input,.veiculo-em-painel-os .nt-ref-vehicle-fields select { min-height:42px; }
+.acessorios-conferencia {
+  margin-block-start: .75rem;
+  padding: .75rem;
+  border: 1px solid var(--p-content-border-color, #cbd5e1);
+  border-radius: .5rem;
+  min-inline-size: 0;
+}
+
+.acessorios-conferencia-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-block: .5rem;
+}
+
+.acessorios-conferencia-item label {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.acessorios-conferencia-item input[type='checkbox'] { inline-size: auto; }
+.acessorios-conferencia button + button { margin-inline-start: .5rem; }
 .nt-veiculo-modo,
 .nt-veiculo-manual,
 .nt-veiculo-km {
   grid-column: 1 / -1;
 }
+
+.nt-ref-vehicle-catalog-empty {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #d7e1ee;
+  border-radius: 7px;
+  background: #f5f8fc;
+  color: #5b6d84;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.nt-ref-vehicle-catalog-empty button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  border: 1px solid #385b97;
+  border-radius: 6px;
+  background: #263d62;
+  color: #f2f6ff;
+  font: 600 11px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.nt-ref-vehicle-catalog-empty button:disabled { opacity: .65; cursor: wait; }
+.nt-ref-vehicle-catalog-message { color: #63748c; font-size: 11px; }
+
+:host-context(html.theme-dark) .nt-ref-vehicle-catalog-empty {
+  border-color: #454545;
+  background: #292929;
+  color: #c2cad5;
+}
+
+:host-context(html.theme-dark) .nt-ref-vehicle-catalog-empty button {
+  border-color: #526b91;
+  background: #304766;
+  color: #edf3ff;
+}
+
+:host-context(html.theme-dark) .nt-ref-vehicle-catalog-message { color: #b2bbc8; }
 
 .nt-veiculo-manual {
   display: grid;

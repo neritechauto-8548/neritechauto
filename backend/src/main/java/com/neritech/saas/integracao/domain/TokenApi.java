@@ -1,6 +1,6 @@
 package com.neritech.saas.integracao.domain;
 
-import com.neritech.saas.common.audit.BaseEntity;
+import com.neritech.saas.common.tenancy.TenantEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "tokens_api")
-public class TokenApi extends BaseEntity {
+public class TokenApi extends TenantEntity {
 
     @ManyToOne
     @JoinColumn(name = "integracao_id")
@@ -26,7 +26,7 @@ public class TokenApi extends BaseEntity {
     @Column(nullable = false)
     private String nome;
 
-    @Column(nullable = false, unique = true)
+    @Column(name = "token_hash", nullable = false, length = 64)
     private String token;
 
     private String tipo = "BEARER"; // BEARER, API_KEY, OAUTH

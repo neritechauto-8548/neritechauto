@@ -1,0 +1,66 @@
+name: Teste grátis e assinaturas
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'backend/src/main/java/com/neritech/saas/trial/**'
+      - 'backend/src/main/java/com/neritech/saas/empresa/**'
+      - 'backend/src/main/java/com/neritech/saas/gestaoUsuarios/**'
+      - 'backend/src/main/java/com/neritech/saas/common/mail/**'
+      - 'backend/src/main/resources/**'
+      - 'backend/src/test/**'
+      - 'landpage/**'
+      - 'FrontEnd/playwright/trial-landing.*'
+      - '.github/workflows/assinaturas-quality.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'backend/**'
+      - 'landpage/**'
+      - 'FrontEnd/playwright/trial-landing.*'
+      - '.github/workflows/assinaturas-quality.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compatibilidade do Testcontainers com o Docker
+        run: printf 'api.version=1.44\n' > src/test/resources/docker-java.properties
+      - name: Validar cadastro, ativação e segurança de cobrança
+        run: >
+          mvn -B test
+          -Dtest=TrialSimplificadoIntegrationTest,TrialServiceValidationTest,TrialActivationEmailTest,DocumentoSegurancaServiceTest,AuthControllerTest,AssinaturaControllerTrialTest,PlanoAssinaturaPublicTest,AutorizacaoAssinaturaServiceTest,StripeServiceTest,StripeCheckoutServiceTest,StripeWebhookControllerTest,StripeWebhookServiceTest,StripeOperacaoIdempotenciaServiceTest,EmpresaConfiguracoesPostgresIntegrationTest,FuncionarioReferenciaIntegracaoTest,FuncionarioTenantIntegrationTest,PermissaoServiceTest
+
+  landing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+        working-directory: landpage
+      - run: npx tsc --noEmit
+        working-directory: landpage
+      - run: yarn install --frozen-lockfile
+        working-directory: FrontEnd
+      - run: yarn playwright install --with-deps chromium
+        working-directory: FrontEnd
+      - run: yarn playwright test --config playwright/trial-landing.config.ts
+        working-directory: FrontEnd

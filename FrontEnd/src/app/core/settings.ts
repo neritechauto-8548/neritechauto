@@ -4,6 +4,7 @@ export interface AppSettings {
   navPos: 'side' | 'top';
   dir: 'ltr' | 'rtl';
   theme: AppTheme;
+  textoNegrito?: boolean;
   showHeader: boolean;
   headerPos: 'fixed' | 'static' | 'above';
   showUserPanel: boolean;
@@ -23,6 +24,7 @@ export const defaults: AppSettings = {
   navPos: 'side',
   dir: 'ltr',
   theme: 'light',
+  textoNegrito: false,
   showHeader: true,
   headerPos: 'above',
   showUserPanel: true,

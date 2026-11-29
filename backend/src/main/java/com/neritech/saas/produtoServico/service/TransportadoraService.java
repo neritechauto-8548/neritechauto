@@ -15,6 +15,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,8 @@ import java.util.*;
 
 @Service
 public class TransportadoraService {
+    private static final Set<String> UFS = Set.of("AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+            "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO");
     private final FornecedorRepository fornecedores;
     private final PedidoFornecedorRepository pedidos;
     private final JdbcTemplate jdbc;
@@ -34,6 +37,7 @@ public class TransportadoraService {
 
     public record Historico(String campo, String anterior, String novo, Long autor,
                             LocalDateTime data, int versao) {}
+    private record ResumoCompras(long total, LocalDateTime ultima) {}
 
     public TransportadoraService(FornecedorRepository fornecedores, PedidoFornecedorRepository pedidos,
                                   JdbcTemplate jdbc, ObjectMapper json, UsuarioRepository usuarios) {
@@ -48,8 +52,25 @@ public class TransportadoraService {
     public Page<TransportadoraResponse> listar(String busca, String regiao, Boolean ativo, Pageable pageable) {
         Long tenant = TenantAccess.requireCurrent();
         validarPagina(pageable);
-        return fornecedores.listarTransportadoras(tenant, ativo, filtroTexto(regiao), filtroTexto(busca), pageable)
-                .map(this::response);
+        String termo = filtroTexto(busca);
+        String documentoBusca = termo.matches("[A-Za-z0-9./ -]+") ? documento(termo) : "";
+        Sort ordem = pageable.getSortOr(Sort.by(Sort.Direction.DESC, "id"));
+        if (ordem.getOrderFor("id") == null) ordem = ordem.and(Sort.by("id"));
+        var pagina = fornecedores.listarTransportadoras(tenant, ativo, filtroTexto(regiao), termo, documentoBusca,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordem));
+        if (pagina.isEmpty()) return pagina.map(this::response);
+        var ids = pagina.getContent().stream().map(Fornecedor::getId).toList();
+        Map<Long, ResumoCompras> resumos = new HashMap<>();
+        new NamedParameterJdbcTemplate(jdbc).query("""
+            SELECT transportadora_id, COUNT(*) AS total, MAX(data_cadastro) AS ultima
+            FROM pedidos_fornecedor WHERE empresa_id = :tenant AND transportadora_id IN (:ids)
+            GROUP BY transportadora_id
+            """, Map.of("tenant", tenant, "ids", ids), rs -> {
+                Timestamp ultima = rs.getTimestamp("ultima");
+                resumos.put(rs.getLong("transportadora_id"),
+                        new ResumoCompras(rs.getLong("total"), ultima == null ? null : ultima.toLocalDateTime()));
+            });
+        return pagina.map(f -> response(f, resumos.getOrDefault(f.getId(), new ResumoCompras(0, null))));
     }
 
     @Transactional(readOnly = true)
@@ -58,8 +79,8 @@ public class TransportadoraService {
     @Transactional
     public TransportadoraResponse criar(TransportadoraRequest request) {
         Long tenant = TenantAccess.requireCurrent();
+        validarDocumento(request.tipoPessoa(), limpar(request.cpf()), limpar(request.cnpj()));
         String cpf = documento(request.cpf()), cnpj = documento(request.cnpj());
-        validarDocumento(request.tipoPessoa(), cpf, cnpj);
         validarEndereco(request);
         Fornecedor f;
         // Documento fiscal único por empresa: o papel logístico reutiliza o fornecedor.
@@ -90,7 +111,7 @@ public class TransportadoraService {
             }
             f.setTransportadora(true);
             f.setTransportadoraAtiva(request.ativo() == null || request.ativo());
-            aplicar(f, request);
+            f.setModalidadeTransporte(request.modalidade());
         } else {
             verificarDuplicidade(tenant, cpf, cnpj, null);
             f = new Fornecedor();
@@ -111,30 +132,34 @@ public class TransportadoraService {
 
     @Transactional
     public TransportadoraResponse editar(Long id, TransportadoraRequest request, Integer version) {
-        Fornecedor f = localizar(id);
+        Fornecedor f = bloquearTransportadora(id);
         if (version == null || !Objects.equals(version, f.getVersao())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cadastro desatualizado. Recarregue antes de salvar");
         }
         if (request.fornecedorId() != null && !Objects.equals(request.fornecedorId(), id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é permitido trocar a identidade do fornecedor");
         }
+        validarDocumento(request.tipoPessoa(), limpar(request.cpf()), limpar(request.cnpj()));
         String cpf = documento(request.cpf()), cnpj = documento(request.cnpj());
-        validarDocumento(request.tipoPessoa(), cpf, cnpj);
         validarEndereco(request);
         verificarDuplicidade(f.getEmpresaId(), cpf, cnpj, id);
         if (Boolean.TRUE.equals(request.ativo()) && !Boolean.TRUE.equals(f.getAtivo())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Fornecedor mestre inativo: reative-o em Fornecedores primeiro");
         }
-        if (!Objects.equals(documento(f.getCpf()), cpf)
+        if (f.getTipoPessoa() != request.tipoPessoa() || !Objects.equals(documento(f.getCpf()), cpf)
                 || !Objects.equals(documento(f.getCnpj()), cnpj)) {
             Long usado = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM pedidos_fornecedor
-                WHERE empresa_id = ? AND (fornecedor_id = ? OR transportadora_id = ?)
-                """, Long.class, f.getEmpresaId(), id, id);
+                SELECT
+                  (SELECT COUNT(*) FROM pedidos_fornecedor
+                    WHERE empresa_id = ? AND (fornecedor_id = ? OR transportadora_id = ?)) +
+                  (SELECT COUNT(*) FROM lancamentos_compra WHERE empresa_id = ? AND fornecedor_id = ?) +
+                  (SELECT COUNT(*) FROM fin_contas_pagar WHERE empresa_id = ? AND fornecedor_id = ?) +
+                  (SELECT COUNT(*) FROM fin_fluxo_caixa WHERE empresa_id = ? AND fornecedor_id = ?)
+                """, Long.class, f.getEmpresaId(), id, id, f.getEmpresaId(), id, f.getEmpresaId(), id, f.getEmpresaId(), id);
             if (usado != null && usado > 0) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Documento não pode mudar enquanto há compras vinculadas");
+                    "Documento e tipo de pessoa não podem mudar com compras ou lançamentos vinculados");
             }
         }
         Map<String, Object> antes = campos(f);
@@ -147,26 +172,20 @@ public class TransportadoraService {
 
     @Transactional
     public void excluir(Long id) {
-        Fornecedor f = localizar(id);
+        Fornecedor f = bloquearTransportadora(id);
         Long tenant = TenantAccess.require(f.getEmpresaId());
-        Long referenciasLegadas = jdbc.queryForObject("""
-            SELECT
-              (SELECT COUNT(*) FROM fin_contas_pagar WHERE empresa_id = ? AND fornecedor_id = ?) +
-              (SELECT COUNT(*) FROM fin_fluxo_caixa WHERE empresa_id = ? AND fornecedor_id = ?)
-            """, Long.class, tenant, id, tenant, id);
-        if (referenciasLegadas != null && referenciasLegadas > 0) {
+        Boolean usadoEmCompra = jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM pedidos_fornecedor WHERE empresa_id = ? AND transportadora_id = ?)
+            """, Boolean.class, tenant, id);
+        if (Boolean.TRUE.equals(usadoEmCompra)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Não é possível excluir: existem lançamentos financeiros vinculados à transportadora");
+                    "Não é possível remover a transportadora com pedidos vinculados. Desative-a para preservar o histórico.");
         }
-
-        auditarExclusao(f, campos(f));
-        try {
-            fornecedores.delete(f);
-            fornecedores.flush();
-        } catch (DataIntegrityViolationException vinculoExistente) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Não é possível excluir: existe uma chave estrangeira preenchida para esta transportadora", vinculoExistente);
-        }
+        Map<String, Object> antes = campos(f);
+        f.setTransportadora(false);
+        f.setTransportadoraAtiva(false);
+        fornecedores.saveAndFlush(f);
+        auditarExclusao(f, antes);
     }
 
     @Transactional(readOnly = true)
@@ -180,7 +199,7 @@ public class TransportadoraService {
 
     @Transactional
     public TransportadoraPedidoResponse vincular(Long id, Long pedidoId, TransportadoraPedidoRequest request) {
-        Fornecedor f = localizar(id);
+        Fornecedor f = bloquearTransportadora(id);
         PedidoFornecedor pedido = pedidos.findById(pedidoId).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
         TenantAccess.require(pedido.getEmpresaId());
@@ -216,7 +235,7 @@ public class TransportadoraService {
 
     @Transactional
     public void desvincular(Long id, Long pedidoId) {
-        Fornecedor f = localizar(id);
+        Fornecedor f = bloquearTransportadora(id);
         PedidoFornecedor pedido = pedidos.findById(pedidoId).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
         TenantAccess.require(pedido.getEmpresaId());
@@ -275,14 +294,21 @@ public class TransportadoraService {
         }
     }
 
+    private Fornecedor bloquearTransportadora(Long id) {
+        Long tenant = TenantAccess.requireCurrent();
+        return fornecedores.findByIdAndEmpresaIdAndTransportadoraTrue(id, tenant).orElseThrow(() -> {
+            localizar(id);
+            return new ResponseStatusException(HttpStatus.NOT_FOUND, "Transportadora não encontrada");
+        });
+    }
+
     private static void validarDocumento(TipoPessoa tipo, String cpf, String cnpj) {
         if (tipo == TipoPessoa.FISICA) {
             if (cnpj != null || cpf == null || !DocumentoValidator.isValidCpf(cpf)) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "CPF inválido");
             }
         } else if (tipo == TipoPessoa.JURIDICA) {
-            if (cpf != null || cnpj == null || cnpj.length() != 14
-                    || cnpj.chars().distinct().count() == 1 || !DocumentoValidator.isValidCnpj(cnpj)) {
+            if (cpf != null || cnpj == null || !DocumentoValidator.isValidCnpj(cnpj)) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "CNPJ inválido");
             }
         } else {
@@ -296,7 +322,7 @@ public class TransportadoraService {
                 || r.logradouro() == null || r.logradouro().isBlank()
                 || r.numero() == null || r.numero().isBlank()
                 || r.bairro() == null || r.bairro().isBlank()
-                || r.estado() == null || !r.estado().matches("[A-Z]{2}")) {
+                || r.estado() == null || !UFS.contains(r.estado())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "Código postal, estado, cidade, logradouro, número e bairro são obrigatórios");
         }
@@ -310,7 +336,7 @@ public class TransportadoraService {
         f.setCnpj(documento(r.cnpj()));
         // Dados compartilhados usados por compras não são apagados por campos ocultos na UI.
         if (r.contato()!=null) f.setNomeContato(limpar(r.contato()));
-        if (r.telefone()!=null) f.setTelefonePrincipal(limpar(r.telefone()));
+        if (r.telefone()!=null) f.setTelefonePrincipal(normalizarTelefone(r.telefone()));
         if (r.email()!=null) f.setEmailPrincipal(limpar(r.email()));
         if (r.endereco()!=null) f.setEnderecoCompleto(limpar(r.endereco()));
         f.setCep(limpar(r.cep()));
@@ -324,11 +350,21 @@ public class TransportadoraService {
         // Endereço legível também fica disponível aos consumidores históricos de Fornecedores.
         if (r.logradouro() != null) f.setEnderecoCompleto(String.join(", ", java.util.stream.Stream.of(
             r.logradouro(), r.numero(), r.bairro(), r.complemento())
-            .filter(x -> x != null && !x.isBlank()).toList()));
+            .map(TransportadoraService::limpar).filter(Objects::nonNull).toList()));
         f.setModalidadeTransporte(r.modalidade());
         f.setObservacoes(limpar(r.observacoes()));
     }
     private static String limpar(String v) { return v == null || v.isBlank() ? null : v.trim(); }
+    private static String normalizarTelefone(String valor) {
+        String telefone = limpar(valor);
+        if (telefone == null) return null;
+        String digitos = telefone.replaceAll("\\D", "");
+        boolean internacional = telefone.startsWith("+");
+        if (!digitos.matches(internacional ? "[1-9]\\d{7,14}" : "[1-9]\\d{9,10}")) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe telefone com DDD ou código internacional");
+        }
+        return internacional ? "+" + digitos : digitos;
+    }
     private static String filtroTexto(String v) { return v == null || v.isBlank() ? "" : v.trim(); }
     private static String documento(String v) {
         return v == null || v.isBlank() ? null :
@@ -350,12 +386,16 @@ public class TransportadoraService {
         Object last = summary.get("ultima");
         LocalDateTime ultima = last instanceof Timestamp ts ? ts.toLocalDateTime()
                 : last instanceof LocalDateTime dt ? dt : null;
+        return response(f, new ResumoCompras(((Number) summary.get("total")).longValue(), ultima));
+    }
+
+    private TransportadoraResponse response(Fornecedor f, ResumoCompras resumo) {
         return new TransportadoraResponse(f.getId(), f.getEmpresaId(), f.getId(), f.getTipoPessoa(),
                 f.getNomeFantasia(), f.getRazaoSocial(), f.getCpf(), f.getCnpj(),
                 f.getNomeContato(), f.getTelefonePrincipal(), f.getEmailPrincipal(),
                 f.getEnderecoCompleto(), f.getCep(), f.getCidade(), f.getEstado(),
                 f.getModalidadeTransporte(), Boolean.TRUE.equals(f.getAtivo()) && Boolean.TRUE.equals(f.getTransportadoraAtiva()), f.getObservacoes(), f.getVersao(),
-                ((Number) summary.get("total")).longValue(), ultima,
+                resumo.total(), resumo.ultima(),
                 f.getInscricaoEstadual(), f.getLogradouro(), f.getNumero(),
                 f.getBairro(), f.getComplemento());
     }

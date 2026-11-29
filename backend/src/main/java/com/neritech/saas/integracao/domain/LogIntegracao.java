@@ -1,6 +1,6 @@
 package com.neritech.saas.integracao.domain;
 
-import com.neritech.saas.common.audit.BaseEntity;
+import com.neritech.saas.common.tenancy.TenantEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "logs_integracoes")
-public class LogIntegracao extends BaseEntity {
+public class LogIntegracao extends TenantEntity {
 
     @ManyToOne
     @JoinColumn(name = "integracao_id")

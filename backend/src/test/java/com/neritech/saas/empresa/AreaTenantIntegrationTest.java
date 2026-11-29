@@ -53,6 +53,14 @@ class AreaTenantIntegrationTest extends AbstractIntegrationTest {
     private String payload(long empresa,String codigo,String nome,Integer versao) throws Exception {
         var map=new java.util.HashMap<String,Object>(); map.put("empresaId",empresa); map.put("codigo",codigo); map.put("descricao",nome); map.put("ativo",true); map.put("ordem",0); if(versao!=null)map.put("versao",versao); return json.writeValueAsString(map);
     }
-    private long empresa(String s){return jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id",Long.class,s+Long.toString(System.nanoTime(),36),"Empresa "+s);}
+    private long empresa(String s) {
+        long id = jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id",
+                Long.class, s+Long.toString(System.nanoTime(),36), "Empresa " + s);
+        jdbc.update("""
+                insert into assinaturas_empresas (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status)
+                select ?, id, current_date, current_date+30, 0, 'ATIVO' from planos_assinatura where nivel=3 and ativo limit 1
+                """, id);
+        return id;
+    }
     private String login(long empresa,String email,String role)throws Exception{var f=funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresa).comNome(role).build());usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa).comEmail(email).comSenha(encoder.encode("senha123")) .comGrupo(f).build());var r=mvc.perform(post("/auth/login").header("X-Tenant-Id",Long.toString(empresa)).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("email",email,"senha","senha123")))).andExpect(status().isOk()).andReturn();return json.readTree(r.getResponse().getContentAsString()).get("accessToken").asText();}
 }

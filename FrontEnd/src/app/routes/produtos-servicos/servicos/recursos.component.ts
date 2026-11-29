@@ -8,6 +8,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { InputNumberModule } from 'primeng/inputnumber';
+import { NgxPermissionsService } from 'ngx-permissions';
+import { firstValueFrom, type Subscription } from 'rxjs';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import {
   RecursosApi, AreaRecurso, SubareaRecurso, ServicoRecurso,
@@ -37,19 +39,33 @@ export class RecursosComponent implements OnInit, OnDestroy {
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly notificacoes = inject(MessageService);
   private readonly confirmacoes = inject(ConfirmationService);
+  private readonly permissoes = inject(NgxPermissionsService, { optional: true });
   private referenciaDrawer?: OverlayRef;
   private referenciaModal?: OverlayRef;
+  private consultaLista?: Subscription;
+  private consultaModelos?: Subscription;
+  private consultaSubareas?: Subscription;
   aba: AbaRecurso = 'servicos';
   drawer: DrawerRecurso = null;
   modal: ModalRecurso = null;
   carregando = false;
+  erroLista = '';
+  paginaAtual = 0;
+  tamanhoPagina = 20;
+  total = 0;
+  decrescente = false;
+  exportando = false;
   salvando = false;
   pesquisa = '';
   filtroSituacao: '' | 'true' | 'false' = 'true';
   filtroCodigo = '';
   filtroDescricao = '';
   filtroChecklist = false;
+  filtroAreaId: number | null = null;
+  filtrosRascunho = { codigo: '', descricao: '', situacao: '' as '' | 'true' | 'false', checklist: false, areaId: null as number | null };
   areas: AreaRecurso[] = [];
+  areasOpcoes: AreaRecurso[] = [];
+  subareasOpcoes: SubareaRecurso[] = [];
   servicos: ServicoRecurso[] = [];
   acessorios: AcessorioRecurso[] = [];
   areaDraft: AreaRecurso = this.novaArea();
@@ -85,9 +101,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
   buscaColunasDisponiveis = '';
   buscaColunasSelecionadas = '';
   arrastandoColuna: ChaveColuna | null = null;
-  readonly opcoesNbs = [{ codigo: '1.2001.31.10', descricao: 'Serviços de manutenção e reparação de veículos rodoviários motorizados' }];
   colunas: ChaveColuna[] = ['descricao','codigoTempario','area','preco'];
-  readonly sugeridos = ['Estepe','Macaco','Chave de roda','Triângulo','Extintor','Tapetes','Calotas','Documentos','Ar-condicionado','Rádio'];
   readonly unidades = [{ valor:'Hr',nome:'Horas' },{ valor:'Mi',nome:'Minutos' },{ valor:'D',nome:'Dias' },{ valor:'Sm',nome:'Semanas' },{ valor:'Me',nome:'Meses' }];
   readonly rotulos: Record<ChaveColuna, string> = {
     descricao:'Descrição', codigoTempario:'Cód. Tempário', area:'Área', preco:'Preços',
@@ -108,25 +122,30 @@ export class RecursosComponent implements OnInit, OnDestroy {
     const busca = this.buscaColunasSelecionadas.trim().toLocaleLowerCase('pt-BR');
     return this.colunas.filter(coluna => !busca || this.rotulos[coluna].toLocaleLowerCase('pt-BR').includes(busca));
   }
-  get opcoesNbsDisponiveis(): Array<{ codigo: string; descricao: string }> {
-    const atual = this.servicoDraft.nbs?.trim();
-    if (atual && !this.opcoesNbs.some(opcao => opcao.codigo === atual))
-      return [...this.opcoesNbs, { codigo: atual, descricao: 'Código já salvo neste serviço' }];
-    return this.opcoesNbs;
-  }
-  get descricaoNbsAtual(): string {
-    return this.opcoesNbsDisponiveis.find(opcao => opcao.codigo === this.servicoDraft.nbs)?.descricao || '';
-  }
 
   ngOnInit() {
     // Cadastros abre Áreas; a URL legada de Serviços mantém sua aba inicial.
     this.aba = this.route.snapshot.routeConfig?.path === 'recursos' ? 'areas' : 'servicos';
     this.recuperarColunas();
-    this.carregarAreas();
-    this.carregarEmpresasPreco();
+    if (this.aba === 'servicos') this.carregarDadosDoServico();
     this.carregar();
   }
-  ngOnDestroy(): void { this.referenciaDrawer?.dispose(); this.referenciaModal?.dispose(); }
+  ngOnDestroy(): void {
+    this.consultaLista?.unsubscribe();
+    this.consultaModelos?.unsubscribe();
+    this.consultaSubareas?.unsubscribe();
+    this.referenciaDrawer?.dispose();
+    this.referenciaModal?.dispose();
+  }
+
+  pode(permissao: string): boolean {
+    return !!(this.permissoes?.getPermission('ADMIN') || this.permissoes?.getPermission(permissao));
+  }
+
+  get podeCriar(): boolean { return this.pode(this.aba === 'servicos' ? 'PS_INC_SERV' : 'GERAL_CONFIG_SISTEMA'); }
+  get podeEditar(): boolean { return this.pode(this.aba === 'servicos' ? 'PS_EDIT_SERV' : 'GERAL_CONFIG_SISTEMA'); }
+  get podeExcluir(): boolean { return this.pode(this.aba === 'servicos' ? 'PS_EXC_SERV' : 'GERAL_CONFIG_SISTEMA'); }
+  get totalPaginas(): number { return Math.max(1, Math.ceil(this.total / this.tamanhoPagina)); }
   novaArea(): AreaRecurso { return { id: 0, descricao: '', ativo: true, versao: 0, subareas: [] }; }
   novoAcessorio(): AcessorioRecurso {
     return { id: 0, descricao: '', checklist: false, padrao: true, ativo: false, comentario: '', versao: 0 };
@@ -141,7 +160,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
   get duplicado(): boolean {
     const nome = this.acessorioDraft.descricao.trim().toLocaleLowerCase('pt-BR');
     return !!nome && this.acessorios.some(a => a.descricao.trim().toLocaleLowerCase('pt-BR') === nome
-      && a.id !== this.acessorioDraft.id && a.ativo);
+      && a.id !== this.acessorioDraft.id);
   }
   get servicoAtualId(): number { return this.servicoDraft.id ?? 0; }
   get tituloServico(): string {
@@ -150,21 +169,28 @@ export class RecursosComponent implements OnInit, OnDestroy {
   trocarAba(aba: AbaRecurso) {
     this.aba = aba; this.servicoDetalhe = false; this.fecharDrawer(); this.fecharModal();
     this.pesquisa = ''; this.filtroSituacao = aba === 'areas' ? 'true' : ''; this.filtroCodigo = ''; this.filtroDescricao = '';
-    this.filtroChecklist = false; this.precoVisualizado = null;
-    this.recuperarColunas(); this.carregar();
+    this.filtroChecklist = false; this.filtroAreaId = null; this.precoVisualizado = null;
+    this.decrescente = false;
+    if (aba === 'servicos') this.carregarDadosDoServico();
+    this.recuperarColunas(); this.buscar();
   }
   private tratarErro(err: unknown, fallback: string): string {
     const http = err as HttpErrorResponse;
     if (http?.status === 403) return 'Você não possui permissão para essa operação.';
-    if (http?.status === 409) return http.error?.detail ?? 'Registro duplicado ou alterado por outra pessoa.';
+    if (http?.status === 0) return 'Sem conexão com o sistema. Tente novamente.';
+    if (http?.status === 409) return http.error?.detail ?? http.error?.message ?? 'Registro duplicado ou alterado por outra pessoa.';
     if (http?.status === 422 || http?.status === 400) return http.error?.detail ?? http.error?.message ?? 'Revise os dados informados.';
     return fallback;
   }
   carregarAreas() {
     this.api.areas().subscribe({
-      next: rows => { this.areas = rows; this.cdr.detectChanges(); },
+      next: rows => { this.areasOpcoes = rows; this.cdr.detectChanges(); },
       error: () => this.cdr.detectChanges()
     });
+  }
+  private carregarDadosDoServico(): void {
+    this.carregarAreas();
+    this.carregarEmpresasPreco();
   }
   carregarEmpresasPreco(): void {
     this.api.empresasPreco().subscribe({
@@ -173,32 +199,42 @@ export class RecursosComponent implements OnInit, OnDestroy {
         if (this.empresasPreco.length === 1) this.empresasSelecionadas = [this.empresasPreco[0].id];
         this.cdr.detectChanges();
       },
-      error: erro => this.falha(erro)
+      error: () => { this.empresasPreco = []; this.cdr.detectChanges(); }
     });
   }
   carregar() {
+    this.consultaLista?.unsubscribe();
     this.carregando = true;
-    const ativo = this.filtroSituacao || null;
-    if (this.aba === 'areas') {
-      this.api.areas({ busca: this.pesquisa, ativo }).subscribe({
-        next: rows => { this.areas = rows; this.carregando=false; this.cdr.detectChanges(); },
-        error: err => this.falha(err)
-      });
-    } else if (this.aba === 'servicos') {
-      this.api.servicos({ busca: this.pesquisa || this.filtroDescricao,
-        codigo:this.filtroCodigo,areaId:null,ativo }).subscribe({
-        next: rows => { this.servicos = rows; this.carregando=false; this.cdr.detectChanges(); },
-        error: err => this.falha(err)
-      });
-    } else {
-      this.api.acessorios({ busca: this.pesquisa, ativo, checklist: this.filtroChecklist ? true : null }).subscribe({
-        next: rows => { this.acessorios = rows; this.carregando=false; this.cdr.detectChanges(); },
-        error: err => this.falha(err)
-      });
-    }
+    this.erroLista = '';
+    const aba = this.aba;
+    this.consultaLista = this.api.pagina(aba, { ...this.filtrosDaLista(), pagina: this.paginaAtual, tamanho: this.tamanhoPagina })
+      .subscribe({ next: resposta => {
+        this.total = resposta.total;
+        if (this.paginaAtual >= this.totalPaginas) {
+          this.paginaAtual = this.totalPaginas - 1;
+          this.carregar();
+          return;
+        }
+        if (aba === 'areas') this.areas = resposta.registros as AreaRecurso[];
+        if (aba === 'servicos') this.servicos = resposta.registros as ServicoRecurso[];
+        if (aba === 'acessorios') this.acessorios = resposta.registros as AcessorioRecurso[];
+        this.carregando = false;
+        this.cdr.detectChanges();
+      }, error: erro => this.falha(erro) });
   }
-  private falha(_erro: unknown) {
+  buscar(): void { this.paginaAtual = 0; this.carregar(); }
+  mudarPagina(delta: number): void { this.paginaAtual += delta; this.carregar(); }
+
+  private filtrosDaLista(): Record<string, unknown> {
+    const filtros = { busca: this.pesquisa.trim(), ativo: this.filtroSituacao || null, decrescente: this.decrescente };
+    if (this.aba === 'servicos') return { ...filtros, codigo: this.filtroCodigo, areaId: this.filtroAreaId };
+    if (this.aba === 'acessorios') return { ...filtros, checklist: this.filtroChecklist ? true : null };
+    return filtros;
+  }
+
+  private falha(erro: unknown) {
     this.carregando = false;
+    this.erroLista = this.tratarErro(erro, 'Não foi possível carregar os cadastros.');
     this.cdr.detectChanges();
   }
   private avisarSucesso(detalhe: string) {
@@ -209,7 +245,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
   }
   private sucesso(detalhe: string) {
     this.salvando = false; this.fecharDrawer(); this.fecharModal();
-    this.avisarSucesso(detalhe); this.carregar(); this.carregarAreas();
+    this.avisarSucesso(detalhe); this.carregar();
   }
   private erroSalvar(_erro: unknown) {
     // O interceptor global já mostra o erro HTTP no toast padrão.
@@ -226,7 +262,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
     });
     this.referenciaDrawer.attach(new TemplatePortal(this.painelDrawer, this.viewContainer));
   }
-  fecharDrawer(): void { this.drawer = null; this.referenciaDrawer?.detach(); }
+  fecharDrawer(): void { if (!this.salvando) { this.drawer = null; this.referenciaDrawer?.detach(); } }
   private abrirPainelModal(tipo: ModalRecurso): void {
     this.modal = tipo;
     if (!tipo || !this.painelModal || this.referenciaModal?.hasAttached()) return;
@@ -237,7 +273,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
     });
     this.referenciaModal.attach(new TemplatePortal(this.painelModal, this.viewContainer));
   }
-  fecharModal(): void { this.modal = null; this.referenciaModal?.detach(); }
+  fecharModal(): void { if (!this.salvando) { this.modal = null; this.referenciaModal?.detach(); } }
   abrirNovaArea() { this.areaDraft = this.novaArea(); this.abrirPainelDrawer('area'); }
   editarArea(area: AreaRecurso) {
     this.api.area(area.id).subscribe({
@@ -249,9 +285,29 @@ export class RecursosComponent implements OnInit, OnDestroy {
     this.areaDraft.subareas = [...(this.areaDraft.subareas ?? []),{descricao:'',ativo:true}];
   }
   removerSubarea(indice: number) {
-    this.areaDraft.subareas?.splice(indice,1);
+    const subarea = this.areaDraft.subareas?.[indice];
+    if (subarea?.id) {
+      this.confirmacoes.confirm({ title: 'Inativar subárea',
+        message: `Inativar “${subarea.descricao}” ao salvar a área? O cadastro permanece no histórico.`,
+        confirmText: 'Inativar', cancelText: 'Cancelar', type: 'danger' })
+        .subscribe(aceito => { if (aceito) subarea.ativo = false; });
+    } else this.areaDraft.subareas?.splice(indice, 1);
+  }
+  marcarSituacaoSubarea(subarea: SubareaRecurso, ativo: boolean): void {
+    if (ativo || !subarea.id) subarea.ativo = ativo;
+    else if (subarea.ativo) this.removerSubarea(this.areaDraft.subareas?.indexOf(subarea) ?? -1);
+  }
+
+  marcarSituacao(registro: AreaRecurso | AcessorioRecurso, ativo: boolean): void {
+    if (ativo || !registro.id) { registro.ativo = ativo; return; }
+    if (!registro.ativo) return;
+    this.confirmacoes.confirm({ title: 'Inativar cadastro',
+      message: `Inativar “${registro.descricao}” ao salvar? Os registros existentes serão preservados.`,
+      confirmText: 'Inativar', cancelText: 'Cancelar', type: 'danger' })
+      .subscribe(aceito => { if (aceito) registro.ativo = false; });
   }
   salvarArea() {
+    if (this.salvando) return;
     if (!this.areaDraft.descricao.trim() || this.areaDraft.subareas?.some(s => !s.descricao.trim())) {
       this.avisarCampos('Preencha a descrição da área e de todas as subáreas.'); return;
     }
@@ -267,7 +323,8 @@ export class RecursosComponent implements OnInit, OnDestroy {
       message: `Deseja excluir a área “${area.descricao}”? Esta ação é definitiva.`,
       confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
     }).subscribe(confirmado => {
-      if (!confirmado) return;
+      if (!confirmado || this.salvando) return;
+      this.salvando = true;
       this.api.excluirArea(area.id).subscribe({
         next: () => this.sucesso('Área excluída.'), error: err => this.erroSalvar(err)
       });
@@ -276,10 +333,14 @@ export class RecursosComponent implements OnInit, OnDestroy {
 
   abrirNovoAcessorio() { this.acessorioDraft = this.novoAcessorio(); this.abrirPainelDrawer('acessorio'); }
   editarAcessorio(item: AcessorioRecurso) {
-    this.acessorioDraft = { ...item }; this.abrirPainelDrawer('acessorio');
+    this.api.acessorio(item.id).subscribe({ next: acessorio => {
+      this.acessorioDraft = acessorio;
+      this.abrirPainelDrawer('acessorio');
+      this.cdr.markForCheck();
+    }, error: erro => this.erroSalvar(erro) });
   }
-  escolherSugestao(nome: string) { this.acessorioDraft.descricao = nome; }
   salvarAcessorio() {
+    if (this.salvando) return;
     if (!this.acessorioDraft.descricao.trim()) { this.avisarCampos('Descrição obrigatória.');return; }
     if (this.duplicado) { this.avisarCampos('Descrição já cadastrada. Não é possível duplicar o item.');return; }
     this.salvando = true;
@@ -297,7 +358,8 @@ export class RecursosComponent implements OnInit, OnDestroy {
       message: `Deseja excluir o acessório “${item.descricao}”? Esta ação é definitiva.`,
       confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
     }).subscribe(confirmado => {
-      if (!confirmado) return;
+      if (!confirmado || this.salvando) return;
+      this.salvando = true;
       this.api.excluirAcessorio(item.id).subscribe({
         next: () => this.sucesso('Acessório excluído.'),
         error: err => this.erroSalvar(err)
@@ -306,26 +368,45 @@ export class RecursosComponent implements OnInit, OnDestroy {
   }
 
   criarServico() {
-    this.servicoDraft = this.novoServico(); this.servicoDetalhe = true; this.servicoAba = 'geral';
+    this.servicoDraft = this.novoServico(); this.subareasOpcoes = []; this.servicoDetalhe = true; this.servicoAba = 'geral';
   }
   editarServico(servico: ServicoRecurso) {
     this.api.servico(servico.id).subscribe({
       next: dado => {
         this.servicoDraft = { ...dado }; this.servicoDetalhe = true; this.servicoAba = 'geral';
-        this.api.marcas().subscribe({next: rows => {this.marcas = rows;this.cdr.detectChanges();}});
-        this.carregarAplicacoes(); this.cdr.detectChanges();
+        this.carregarSubareas(dado.areaId);
+        this.cdr.detectChanges();
       },
       error: err => this.erroSalvar(err)
     });
   }
+  selecionarAreaServico(id: number | null): void {
+    this.servicoDraft.subareaId = null;
+    this.carregarSubareas(id);
+  }
+
+  private carregarSubareas(id: number | null): void {
+    this.consultaSubareas?.unsubscribe();
+    this.subareasOpcoes = [];
+    if (!id) return;
+    this.consultaSubareas = this.api.area(id).subscribe({ next: area => {
+      this.subareasOpcoes = area.subareas ?? [];
+      this.cdr.markForCheck();
+    }, error: erro => this.erroSalvar(erro) });
+  }
   voltarServicos() { this.servicoDetalhe = false; this.servicoAba = 'geral'; this.carregar(); }
   alternarPreco(id: number): void { this.precoVisualizado = this.precoVisualizado === id ? null : id; }
   salvarServico() {
+    if (this.salvando) return;
     const f = this.servicoDraft;
     if (!f.descricao?.trim() || !f.areaId || !f.unidade || f.tempo == null || f.tempo <= 0) {
       this.avisarCampos('Descrição, área, unidade e tempo maior que zero são obrigatórios.'); return;
     }
-    if ((f.preco ?? 0) < 0 || (f.custoFixo ?? 0) < 0 || (f.comissao ?? 0) < 0 ||
+    if (f.tempo > 999999.99 || Number(f.tempo.toFixed(2)) !== f.tempo
+      || [f.vidaUtilDias, f.kmManutencao].some(valor => valor != null && (!Number.isInteger(valor) || valor < 0 || valor > 2147483647))) {
+      this.avisarCampos('Revise o tempo, a vida útil e a quilometragem.'); return;
+    }
+    if ((f.preco ?? 0) < 0 || (f.preco ?? 0) > 99999999.99 || (f.custoFixo ?? 0) < 0 || (f.custoFixo ?? 0) > 99999999.99 || (f.comissao ?? 0) < 0 ||
       (f.comissao ?? 0) > 100) { this.avisarCampos('Revise os valores e a comissão (0 a 100%).'); return; }
     this.salvando = true;
     const obs = f.id ? this.api.atualizarServico(f.id,f) : this.api.criarServico(f);
@@ -333,7 +414,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
       next: dado => {
         this.servicoDraft = { ...dado }; this.salvando = false;
         this.avisarSucesso('Serviço salvo com sucesso.');
-        this.carregar(); this.carregarAplicacoes(); this.cdr.detectChanges();
+        this.carregar(); this.cdr.detectChanges();
       },
       error: err => this.erroSalvar(err)
     });
@@ -344,12 +425,20 @@ export class RecursosComponent implements OnInit, OnDestroy {
       message: `Deseja excluir o serviço “${servico.descricao}”? Esta ação é definitiva.`,
       confirmText: 'Sim, excluir', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
     }).subscribe(confirmado => {
-      if (!confirmado) return;
+      if (!confirmado || this.salvando) return;
+      this.salvando = true;
       this.api.excluirServico(servico.id).subscribe({
-        next: () => this.sucesso('Serviço excluído.'),
+        next: () => { this.servicoDetalhe = false; this.sucesso('Serviço excluído.'); },
         error: err => this.erroSalvar(err)
       });
     });
+  }
+  marcarSituacaoServico(ativo: boolean): void {
+    if (ativo) { this.servicoDraft.ativo = true; return; }
+    this.confirmacoes.confirm({ title: 'Inativar serviço',
+      message: `Inativar “${this.servicoDraft.descricao}” ao salvar? O histórico permanece disponível.`,
+      confirmText: 'Inativar', cancelText: 'Cancelar', type: 'danger' })
+      .subscribe(aceito => { if (aceito) this.servicoDraft.ativo = false; });
   }
   removerServicoAtual(): void {
     const servico = this.servicoDraft;
@@ -372,25 +461,30 @@ export class RecursosComponent implements OnInit, OnDestroy {
     });
   }
   escolherMarca() {
+    this.consultaModelos?.unsubscribe();
     this.modeloId=null;this.modelos=[];
     if (!this.marcaId) return;
-    this.api.modelos(this.marcaId).subscribe({
+    this.consultaModelos = this.api.modelos(this.marcaId).subscribe({
       next: result => { this.modelos=result;this.cdr.detectChanges(); },error: err => this.erroSalvar(err)
     });
   }
   incluirAplicacao() {
+    if (this.salvando) return;
     if (!this.marcaId || !this.modeloId || !this.tempoAplicacao || this.tempoAplicacao<=0 || !this.servicoAtualId) {
       this.avisarCampos('Informe montadora, modelo e tempo válido.');return;
     }
+    this.salvando = true;
     this.api.adicionarAplicacao(this.servicoAtualId,{marcaId:this.marcaId,modeloId:this.modeloId,tempo:this.tempoAplicacao}).subscribe({
-      next: () => {this.carregarAplicacoes();this.avisarSucesso('Aplicação vinculada.');this.modeloId=null;this.tempoAplicacao=null;},
+      next: () => {this.salvando=false;this.carregarAplicacoes();this.avisarSucesso('Aplicação vinculada.');this.modeloId=null;this.tempoAplicacao=null;},
       error: err => this.erroSalvar(err)
     });
   }
   salvarTempoAplicacao(item: AplicacaoRecurso) {
+    if (this.salvando) return;
     if (!item.tempo || item.tempo<=0) {this.avisarCampos('Tempo inválido.');return;}
-    this.api.alterarAplicacao(this.servicoAtualId,item.id,{tempo:item.tempo}).subscribe({
-      next: () => {this.avisarSucesso('Tempo atualizado.');this.carregarAplicacoes();},
+    this.salvando = true;
+    this.api.alterarAplicacao(this.servicoAtualId,item.id,{tempo:item.tempo, versao:item.versao}).subscribe({
+      next: () => {this.salvando=false;this.avisarSucesso('Tempo atualizado.');this.carregarAplicacoes();},
       error: err => this.erroSalvar(err)
     });
   }
@@ -400,9 +494,10 @@ export class RecursosComponent implements OnInit, OnDestroy {
       message: `Deseja remover a aplicação do modelo “${item.modelo}” para este serviço?`,
       confirmText: 'Sim, remover', cancelText: 'Cancelar', type: 'danger', icon: 'delete'
     }).subscribe(confirmado => {
-      if (!confirmado) return;
+      if (!confirmado || this.salvando) return;
+      this.salvando = true;
       this.api.removerAplicacao(this.servicoAtualId,item.id).subscribe({
-        next: () => {this.avisarSucesso('Aplicação removida.');this.carregarAplicacoes();},
+        next: () => {this.salvando=false;this.avisarSucesso('Aplicação removida.');this.carregarAplicacoes();},
         error: err => this.erroSalvar(err)
       });
     });
@@ -450,15 +545,28 @@ export class RecursosComponent implements OnInit, OnDestroy {
       this.colunas = Array.isArray(saved) ? [...new Set<ChaveColuna>(['descricao',...saved.filter((c:ChaveColuna)=>defaultCols.includes(c))])] : [...defaultCols];
     } catch { this.colunas=[...defaultCols]; }
   }
-  abrirFiltro() {this.abrirPainelDrawer(this.aba==='servicos'?'filtro-servicos':'filtro-acessorios');}
-  filtrar() {this.fecharDrawer();this.carregar();}
+  abrirFiltro() {
+    this.filtrosRascunho = { codigo: this.filtroCodigo, descricao: this.filtroDescricao, situacao: this.filtroSituacao,
+      checklist: this.filtroChecklist, areaId: this.filtroAreaId };
+    this.abrirPainelDrawer(this.aba==='servicos'?'filtro-servicos':'filtro-acessorios');
+  }
+  filtrar() {
+    this.filtroCodigo = this.filtrosRascunho.codigo;
+    this.filtroDescricao = this.filtrosRascunho.descricao;
+    this.filtroSituacao = this.filtrosRascunho.situacao;
+    this.filtroChecklist = this.filtrosRascunho.checklist;
+    this.filtroAreaId = this.filtrosRascunho.areaId;
+    if (this.aba === 'servicos') this.pesquisa = this.filtroDescricao;
+    this.fecharDrawer(); this.buscar();
+  }
   resetarFiltros() {
-    this.filtroCodigo='';this.filtroDescricao='';this.filtroSituacao='';this.filtroChecklist=false;
-    this.carregar();
+    this.pesquisa='';this.filtroCodigo='';this.filtroDescricao='';this.filtroSituacao=this.aba === 'areas' ? 'true' : '';this.filtroChecklist=false;
+    this.filtroAreaId = null;
+    this.buscar();
   }
   abrirPrecos() {
     this.abrirPainelModal('precos'); this.valorLote=null; this.operacaoLote='SOMAR_VALOR';
-    this.areaPrecoId=null; this.empresasSelecionadas=[]; this.listaEmpresasAberta=false;
+    this.areaPrecoId=null; this.empresasSelecionadas=this.empresasPreco.map(empresa => empresa.id); this.listaEmpresasAberta=false;
   }
   aplicarPrecos() {
     if (this.valorLote == null || this.valorLote<0) {this.avisarCampos('Informe o valor.');return;}
@@ -468,7 +576,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
       message: `Deseja alterar os preços dos serviços ativos nas ${this.empresasSelecionadas.length} empresa(s) selecionada(s)?`,
       confirmText: 'Sim, alterar preços', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
     }).subscribe(confirmado => {
-      if (!confirmado) return;
+      if (!confirmado || this.salvando) return;
       this.salvando=true;
       this.api.alterarPrecos({operacao:this.operacaoLote,valor:this.valorLote!,areaId:this.areaPrecoId,empresasIds:[...this.empresasSelecionadas]}).subscribe({
         next: resp => this.sucesso(resp.alterados+' preços atualizados.'),
@@ -488,15 +596,33 @@ export class RecursosComponent implements OnInit, OnDestroy {
     const url=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8;'}));
     const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
   }
-  exportarRelatorio() {
-    const headers=this.colunas.map(c=>this.rotulos[c]);
-    const rows=this.aba==='areas'
-      ? this.areas.map(a=>[a.descricao,a.ativo?'Sim':'Não'])
-      : this.aba==='servicos'
-        ? this.servicos.map(s=>this.colunas.map(c=>String(s[c as keyof ServicoRecurso]??'')))
-        : this.acessorios.map(a=>this.colunas.map(c=>String(a[c as keyof AcessorioRecurso]??'')));
-    const linhas=[this.aba==='areas'?['Descrição','Ativo']:headers,...rows];
-    this.baixarArquivo('neritech-'+this.aba+'.csv',linhas.map(row=>row.map(cell=>'"'+String(cell).replace(/"/g,'""')+'"').join(';')).join('\r\n'));
+  async exportarRelatorio(): Promise<void> {
+    if (this.exportando) return;
+    this.exportando = true;
+    const aba = this.aba;
+    const filtros = this.filtrosDaLista();
+    const colunas: ChaveColuna[] = aba === 'areas' ? ['descricao', 'ativo'] : [...this.colunas];
+    const csv = (valor: unknown) => {
+      const texto = typeof valor === 'boolean' ? (valor ? 'Sim' : 'Não') : String(valor ?? '');
+      const seguro = /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(texto) ? "'" + texto : texto;
+      return '"' + seguro.replace(/"/g, '""') + '"';
+    };
+    const linhas = [colunas.map(coluna => csv(this.rotulos[coluna])).join(';')];
+    try {
+      for (let pagina = 0; ; pagina++) {
+        const resultado = await firstValueFrom(this.api.pagina(aba, { ...filtros, pagina, tamanho: 100 }));
+        linhas.push(...resultado.registros.map(registro => colunas.map(coluna =>
+          csv((registro as unknown as Record<string, unknown>)[coluna])).join(';')));
+        if ((pagina + 1) * 100 >= resultado.total || resultado.registros.length === 0) break;
+      }
+      this.baixarArquivo(`neritech-${aba}.csv`, linhas.join('\r\n'));
+    } catch (erro) {
+      this.notificacoes.add({ severity: 'error', summary: 'Exportação interrompida',
+        detail: this.tratarErro(erro, 'Não foi possível gerar o CSV. Tente novamente.') });
+    } finally {
+      this.exportando = false;
+      this.cdr.markForCheck();
+    }
   }
   async arquivoCsv(event: Event) {
     this.csvErro='';this.csvArquivoCarregado=false;this.csvLinhas=[];
@@ -567,7 +693,7 @@ export class RecursosComponent implements OnInit, OnDestroy {
     this.csvEtapa=3;
   }
   confirmarImportacao() {
-    if(!this.csvLinhas.length)return;
+    if(this.salvando || !this.csvLinhas.length)return;
     this.salvando=true;this.csvErro='';
     this.api.importarServicos({servicos:this.csvLinhas,precos:this.csvPrecos}).subscribe({
       next: result=>{this.csvEtapa=4;this.avisarSucesso(result.importados+' serviços importados.');this.salvando=false;this.carregar();this.cdr.detectChanges();},

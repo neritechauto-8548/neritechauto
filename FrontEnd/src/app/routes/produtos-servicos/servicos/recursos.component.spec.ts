@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { MessageService } from 'primeng/api';
+import { NgxPermissionsService } from 'ngx-permissions';
 import { of } from 'rxjs';
 import { RecursosApi } from './recursos-api.service';
 import { RecursosComponent } from './recursos.component';
@@ -8,11 +9,10 @@ import { RecursosComponent } from './recursos.component';
 describe('Gestão de recursos — navegação de Cadastros', () => {
   function montar(path: 'recursos' | 'servicos') {
     const api = jasmine.createSpyObj<RecursosApi>('RecursosApi',
-      ['areas', 'servicos', 'acessorios', 'empresasPreco', 'criarArea', 'criarAcessorio']);
+      ['areas', 'pagina', 'empresasPreco', 'criarArea', 'criarAcessorio']);
     const notificacoes = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
     api.areas.and.returnValue(of([]));
-    api.servicos.and.returnValue(of([]));
-    api.acessorios.and.returnValue(of([]));
+    api.pagina.and.returnValue(of({ registros: [], total: 0 }));
     api.empresasPreco.and.returnValue(of([]));
     api.criarArea.and.returnValue(of({ id: 1, descricao: 'Pintura', ativo: true, versao: 0, subareas: [] }));
     api.criarAcessorio.and.returnValue(of({ id: 1, descricao: 'Estepe', checklist: true, padrao: false, ativo: true, comentario: null, versao: 0 }));
@@ -21,6 +21,7 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
       providers: [
         { provide: RecursosApi, useValue: api },
         { provide: MessageService, useValue: notificacoes },
+        { provide: NgxPermissionsService, useValue: { getPermission: (nome: string) => nome === 'ADMIN' } },
         { provide: ActivatedRoute, useValue: { snapshot: { routeConfig: { path } } } },
       ]
     });
@@ -37,22 +38,22 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
     expect(abas[0].classList.contains('active')).toBeTrue();
     expect(abas[1].textContent).toContain('Serviços');
     expect(abas[2].textContent).toContain('Acessórios');
-    expect(api.areas).toHaveBeenCalled();
-    expect(api.servicos).not.toHaveBeenCalled();
+    expect(api.pagina).toHaveBeenCalledOnceWith('areas', jasmine.any(Object));
+    expect(api.areas).not.toHaveBeenCalled();
   });
 
   it('preserva Serviços como entrada padrão na URL antiga de serviços', () => {
     const { fixture, api } = montar('servicos');
     const abas = Array.from(fixture.nativeElement.querySelectorAll('.recursos-tabs button')) as HTMLButtonElement[];
     expect(abas[1].classList.contains('active')).toBeTrue();
-    expect(api.servicos).toHaveBeenCalled();
+    expect(api.pagina).toHaveBeenCalledOnceWith('servicos', jasmine.any(Object));
   });
 
   it('consulta somente áreas ativadas ao abrir Cadastros', () => {
     const { fixture, api } = montar('recursos');
     const componente = fixture.componentInstance;
     expect(componente.filtroSituacao).toBe('true');
-    expect(api.areas).toHaveBeenCalledWith({ busca: '', ativo: 'true' });
+    expect(api.pagina).toHaveBeenCalledWith('areas', jasmine.objectContaining({ busca: '', ativo: 'true', pagina: 0 }));
   });
 
   it('notifica sucesso pelo toast global ao salvar área', () => {
@@ -75,7 +76,7 @@ describe('Gestão de recursos — navegação de Cadastros', () => {
 
     fixture.componentInstance.trocarAba('acessorios');
 
-    expect(api.acessorios).toHaveBeenCalledWith({ busca: '', ativo: null, checklist: null });
+    expect(api.pagina).toHaveBeenCalledWith('acessorios', jasmine.objectContaining({ busca: '', ativo: null, checklist: null, pagina: 0 }));
     expect(fixture.componentInstance.aba).toBe('acessorios');
   });
 

@@ -9,6 +9,7 @@ import java.util.Optional;
 
 @Repository
 public interface LocalizacaoEstoqueRepository extends JpaRepository<LocalizacaoEstoque, Long> {
+    Optional<LocalizacaoEstoque> findByIdAndEmpresaId(Long id, Long empresaId);
 
     Page<LocalizacaoEstoque> findByEmpresaId(Long empresaId, Pageable pageable);
 

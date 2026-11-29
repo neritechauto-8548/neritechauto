@@ -1,0 +1,500 @@
+{
+  "registros": 84,
+  "aprovados": 84,
+  "verificacoes": [
+    {
+      "nome": "Área e subárea opcionais, normalização e acentos",
+      "status": 200,
+      "ms": 94,
+      "ok": true
+    },
+    {
+      "nome": "Área sem descrição",
+      "status": 422,
+      "ms": 74,
+      "ok": true
+    },
+    {
+      "nome": "Área acima do limite",
+      "status": 422,
+      "ms": 74,
+      "ok": true
+    },
+    {
+      "nome": "Área com descrição no limite",
+      "status": 200,
+      "ms": 89,
+      "ok": true
+    },
+    {
+      "nome": "Área duplicada com descrição em maiúsculas",
+      "status": 409,
+      "ms": 78,
+      "ok": true
+    },
+    {
+      "nome": "Área excluída da consulta da outra oficina",
+      "status": 404,
+      "ms": 70,
+      "ok": true
+    },
+    {
+      "nome": "Área protegida de edição por outra oficina com corpo válido",
+      "status": 404,
+      "ms": 156,
+      "ok": true
+    },
+    {
+      "nome": "Área protegida de remoção por outra oficina",
+      "status": 404,
+      "ms": 112,
+      "ok": true
+    },
+    {
+      "nome": "Edição inválida da área",
+      "status": 422,
+      "ms": 78,
+      "ok": true
+    },
+    {
+      "nome": "Subárea sem descrição",
+      "status": 422,
+      "ms": 87,
+      "ok": true
+    },
+    {
+      "nome": "Subárea acima do limite",
+      "status": 422,
+      "ms": 85,
+      "ok": true
+    },
+    {
+      "nome": "Subárea duplicada com espaços e maiúsculas",
+      "status": 409,
+      "ms": 96,
+      "ok": true
+    },
+    {
+      "nome": "Transação de área e subáreas revertida",
+      "status": 200,
+      "ms": 69,
+      "ok": true
+    },
+    {
+      "nome": "Área e subárea independentes na segunda oficina",
+      "status": 200,
+      "ms": 95,
+      "ok": true
+    },
+    {
+      "nome": "Área recusa subárea pertencente a outra oficina",
+      "status": 404,
+      "ms": 104,
+      "ok": true
+    },
+    {
+      "nome": "Falha da subárea preservou versão do pai",
+      "status": 200,
+      "ms": 72,
+      "ok": true
+    },
+    {
+      "nome": "Serviço normaliza descrição e unidade e aceita opcionais",
+      "status": 200,
+      "ms": 122,
+      "ok": true
+    },
+    {
+      "nome": "Serviço sem unidade",
+      "status": 422,
+      "ms": 90,
+      "ok": true
+    },
+    {
+      "nome": "Serviço com código acima do limite",
+      "status": 422,
+      "ms": 97,
+      "ok": true
+    },
+    {
+      "nome": "Serviço com comissão acima do limite",
+      "status": 422,
+      "ms": 109,
+      "ok": true
+    },
+    {
+      "nome": "Serviço com duração inválida",
+      "status": 422,
+      "ms": 94,
+      "ok": true
+    },
+    {
+      "nome": "Serviço com preço negativo",
+      "status": 422,
+      "ms": 88,
+      "ok": true
+    },
+    {
+      "nome": "Serviço repetido com maiúsculas",
+      "status": 400,
+      "ms": 117,
+      "ok": true
+    },
+    {
+      "nome": "Serviço recusa área de outra oficina",
+      "status": 404,
+      "ms": 78,
+      "ok": true
+    },
+    {
+      "nome": "Serviço recusa subárea de outra oficina",
+      "status": 422,
+      "ms": 142,
+      "ok": true
+    },
+    {
+      "nome": "Segunda oficina não altera serviço da primeira",
+      "status": 404,
+      "ms": 73,
+      "ok": true
+    },
+    {
+      "nome": "Segunda oficina não exclui serviço da primeira",
+      "status": 404,
+      "ms": 84,
+      "ok": true
+    },
+    {
+      "nome": "Edição do serviço recusa campos inválidos",
+      "status": 422,
+      "ms": 78,
+      "ok": true
+    },
+    {
+      "nome": "Remoção lógica de subárea mantém o vínculo histórico",
+      "status": 200,
+      "ms": 92,
+      "ok": true
+    },
+    {
+      "nome": "Serviço histórico conserva a subárea inativada",
+      "status": 200,
+      "ms": 67,
+      "ok": true
+    },
+    {
+      "nome": "Novo serviço recusa subárea inativa",
+      "status": 422,
+      "ms": 99,
+      "ok": true
+    },
+    {
+      "nome": "Subárea reativada pela atualização da área",
+      "status": 200,
+      "ms": 91,
+      "ok": true
+    },
+    {
+      "nome": "Montadora inicial da oficina",
+      "status": 200,
+      "ms": 144,
+      "ok": true
+    },
+    {
+      "nome": "Modelos da montadora",
+      "status": 200,
+      "ms": 140,
+      "ok": true
+    },
+    {
+      "nome": "Aplicações vazias em serviço recém-criado",
+      "status": 200,
+      "ms": 75,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação exige marca, modelo e tempo",
+      "status": 422,
+      "ms": 92,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação recusa precisão acima de dois decimais",
+      "status": 422,
+      "ms": 94,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação aceita duas casas decimais",
+      "status": 200,
+      "ms": 91,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação gravada para o modelo selecionado",
+      "status": 200,
+      "ms": 77,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação recusa duração negativa na edição",
+      "status": 422,
+      "ms": 91,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação indisponível para leitura pela outra oficina",
+      "status": 404,
+      "ms": 73,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação indisponível para editar pela outra oficina",
+      "status": 404,
+      "ms": 74,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação indisponível para remover pela outra oficina",
+      "status": 404,
+      "ms": 86,
+      "ok": true
+    },
+    {
+      "nome": "Serviço foi desativado sem apagar aplicação",
+      "status": 200,
+      "ms": 104,
+      "ok": true
+    },
+    {
+      "nome": "Serviço inativo recusa aplicação nova",
+      "status": 422,
+      "ms": 87,
+      "ok": true
+    },
+    {
+      "nome": "Serviço foi reativado com vínculos preservados",
+      "status": 200,
+      "ms": 102,
+      "ok": true
+    },
+    {
+      "nome": "Acessório criado com observação opcional",
+      "status": 200,
+      "ms": 88,
+      "ok": true
+    },
+    {
+      "nome": "Acessório recusa descrição com 201 caracteres",
+      "status": 422,
+      "ms": 78,
+      "ok": true
+    },
+    {
+      "nome": "Acessório recusa comentário com 501 caracteres",
+      "status": 422,
+      "ms": 90,
+      "ok": true
+    },
+    {
+      "nome": "Acessório recusa descrição vazia na edição",
+      "status": 422,
+      "ms": 126,
+      "ok": true
+    },
+    {
+      "nome": "Acessório inativo fica fora da conferência",
+      "status": 200,
+      "ms": 91,
+      "ok": true
+    },
+    {
+      "nome": "Acessório inativo ainda é consultado na pesquisa de inativos",
+      "status": 200,
+      "ms": 75,
+      "ok": true
+    },
+    {
+      "nome": "Acessório inativo ausente no checklist do veículo",
+      "status": 200,
+      "ms": 73,
+      "ok": true
+    },
+    {
+      "nome": "Área simultânea 1",
+      "status": 200,
+      "ms": 96,
+      "ok": true
+    },
+    {
+      "nome": "Área simultânea 2",
+      "status": 409,
+      "ms": 96,
+      "ok": true
+    },
+    {
+      "nome": "Área simultânea: apenas uma gravação",
+      "ok": true
+    },
+    {
+      "nome": "Serviço simultâneo 1",
+      "status": 200,
+      "ms": 123,
+      "ok": true
+    },
+    {
+      "nome": "Serviço simultâneo 2",
+      "status": 400,
+      "ms": 129,
+      "ok": true
+    },
+    {
+      "nome": "Serviço simultâneo: apenas uma gravação",
+      "ok": true
+    },
+    {
+      "nome": "Acessório simultâneo 1",
+      "status": 409,
+      "ms": 95,
+      "ok": true
+    },
+    {
+      "nome": "Acessório simultâneo 2",
+      "status": 200,
+      "ms": 95,
+      "ok": true
+    },
+    {
+      "nome": "Acessório simultâneo: apenas uma gravação",
+      "ok": true
+    },
+    {
+      "nome": "Aplicação removida para teste concorrente",
+      "status": 200,
+      "ms": 82,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação simultânea 1",
+      "status": 200,
+      "ms": 111,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação simultânea 2",
+      "status": 409,
+      "ms": 186,
+      "ok": true
+    },
+    {
+      "nome": "Aplicação simultânea: apenas uma gravação",
+      "ok": true
+    },
+    {
+      "nome": "Versão de área com subáreas para atualização",
+      "status": 200,
+      "ms": 86,
+      "ok": true
+    },
+    {
+      "nome": "Subárea concorrente 2",
+      "status": 200,
+      "ms": 93,
+      "ok": true
+    },
+    {
+      "nome": "Subárea concorrente 1",
+      "status": 409,
+      "ms": 143,
+      "ok": true
+    },
+    {
+      "nome": "Subárea concorrente: apenas uma versão gravada",
+      "ok": true
+    },
+    {
+      "nome": "Classificação preservada após concorrência",
+      "status": 200,
+      "ms": 92,
+      "ok": true
+    },
+    {
+      "nome": "Inativa área preservando serviço existente",
+      "status": 200,
+      "ms": 94,
+      "ok": true
+    },
+    {
+      "nome": "Serviço existente permanece consultável com área inativa",
+      "status": 200,
+      "ms": 76,
+      "ok": true
+    },
+    {
+      "nome": "Reativa área para novos serviços",
+      "status": 200,
+      "ms": 90,
+      "ok": true
+    },
+    {
+      "nome": "Preço em lote SUBSTITUIR_VALOR",
+      "status": 200,
+      "ms": 92,
+      "ok": true
+    },
+    {
+      "nome": "Preço persistido após SUBSTITUIR_VALOR",
+      "status": 200,
+      "ms": 70,
+      "ok": true
+    },
+    {
+      "nome": "Preço em lote SOMAR_VALOR",
+      "status": 200,
+      "ms": 101,
+      "ok": true
+    },
+    {
+      "nome": "Preço persistido após SOMAR_VALOR",
+      "status": 200,
+      "ms": 74,
+      "ok": true
+    },
+    {
+      "nome": "Preço em lote SOMAR_PERCENTUAL",
+      "status": 200,
+      "ms": 93,
+      "ok": true
+    },
+    {
+      "nome": "Preço persistido após SOMAR_PERCENTUAL",
+      "status": 200,
+      "ms": 76,
+      "ok": true
+    },
+    {
+      "nome": "Leitura requer autenticação /areas/pagina",
+      "status": 403,
+      "ms": 9,
+      "ok": true
+    },
+    {
+      "nome": "Leitura requer autenticação /servicos/pagina",
+      "status": 403,
+      "ms": 13,
+      "ok": true
+    },
+    {
+      "nome": "Leitura requer autenticação /servicos/1507/aplicacoes",
+      "status": 403,
+      "ms": 11,
+      "ok": true
+    },
+    {
+      "nome": "Leitura requer autenticação /acessorios/pagina",
+      "status": 403,
+      "ms": 7,
+      "ok": true
+    }
+  ]
+}

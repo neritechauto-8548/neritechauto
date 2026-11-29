@@ -15,8 +15,13 @@ public record SeguradoraRequest(
     @Size(max = 500)
     @Pattern(regexp = "^(https?://[^\\s]+)?$", message = "O site deve começar com http:// ou https://")
     String site,
-    @Size(min = 2, max = 2) @Pattern(regexp = "^[A-Za-z]{2}$") String estado,
+    @Pattern(regexp = "(?i)^(|AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$", message = "Informe uma UF válida") String estado,
     @Size(max = 100) String cidade,
     Boolean retencaoIss,
     Boolean ativo
-) {}
+) {
+    @AssertTrue(message = "Informe a UF quando a cidade for preenchida")
+    public boolean isCidadeEstadoValido() {
+        return cidade == null || cidade.isBlank() || (estado != null && !estado.isBlank());
+    }
+}

@@ -1,11 +1,11 @@
+import { AbasGestaoPessoas } from '../abas-gestao-pessoas';
 import { Component, inject, OnInit, OnDestroy, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
-import { HotToastService } from '@ngxpert/hot-toast';
 import { MessageService } from 'primeng/api';
 import { FuncionarioService, FuncionarioResponse } from './funcionario.service';
 import { LocalStorageService } from '@shared/services/storage.service';
@@ -15,7 +15,6 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import { CadastroColaborador } from './cadastro-colaborador/cadastro-colaborador';
-import { ConfirmationService } from '@shared/services/confirmation.service';
 
 @Component({
   selector: 'colaboradores',
@@ -23,29 +22,28 @@ import { ConfirmationService } from '@shared/services/confirmation.service';
   templateUrl: './colaboradores.html',
   styleUrls: ['./colaboradores.scss'],
   imports: [
-    CommonModule, FormsModule, RouterModule,
+    CommonModule, FormsModule, AbasGestaoPessoas,
     MatIconModule, MatMenuModule, MatButtonModule, CadastroColaborador, A11yModule
   ],
 })
 export class Colaboradores implements OnInit, OnDestroy {
   private readonly router    = inject(Router);
-  private readonly toast     = inject(HotToastService);
   private readonly mensagens = inject(MessageService);
   private readonly service   = inject(FuncionarioService);
   private readonly storage = inject(LocalStorageService);
-  private readonly confirmation = inject(ConfirmationService);
   private readonly sobreposicao = inject(Overlay);
   private readonly localVisualizacao = inject(ViewContainerRef);
   private painelCadastroFuncionario?: OverlayRef;
+  private painelAuxiliar?: OverlayRef;
 
   @ViewChild('painelCadastroFuncionarioPortal') private painelCadastroFuncionarioPortal?: TemplateRef<unknown>;
+  @ViewChild('painelFiltrosPortal') private painelFiltrosPortal?: TemplateRef<unknown>;
+  @ViewChild('painelColunasPortal') private painelColunasPortal?: TemplateRef<unknown>;
 
 
   // As colunas e sua ordem são uma preferência visual local, isolada por empresa.
   employeeDrawerOpen = false;
   drawerEmployeeId?: number;
-  columnPanelOpen = false;
-  filterDrawerOpen = false;
   readonly columnOptions = [
     { key: 'sexo', label: 'Gênero' },
     { key: 'matricula', label: 'Nº Registro' },
@@ -69,7 +67,7 @@ export class Colaboradores implements OnInit, OnDestroy {
     return this.draftColumnKeys.map(key => this.columnOptions.find(option => option.key === key))
       .filter((option): option is { key: string; label: string } => !!option && (!termo || option.label.toLocaleLowerCase('pt-BR').includes(termo)));
   }
-  get visibleColumnCount() { return this.selectedColumnKeys.length + 2; }
+  get visibleColumnCount() { return this.selectedColumns.length + 1; }
 
   private get columnsStorageKey(): string {
     return 'neritech.funcionarios.colunas.' + String(empresaIdAtual(this.storage) ?? 'sem-empresa');
@@ -96,7 +94,19 @@ export class Colaboradores implements OnInit, OnDestroy {
     this.draftColumnKeys = [...this.selectedColumnKeys];
     this.buscaOpcoesColunas = '';
     this.buscaColunasSelecionadas = '';
-    this.columnPanelOpen = true;
+    this.abrirPainelAuxiliar(this.painelColunasPortal);
+  }
+
+  fecharPainelAuxiliar(): void { this.painelAuxiliar?.detach(); }
+
+  private abrirPainelAuxiliar(template?: TemplateRef<unknown>): void {
+    if (!template || this.painelAuxiliar?.hasAttached()) return;
+    this.painelAuxiliar ??= this.sobreposicao.create({
+      panelClass: ['nt-funcionarios-modal-painel', 'nt-funcionarios-painel-auxiliar'],
+      positionStrategy: this.sobreposicao.position().global().top('0').left('0'),
+      scrollStrategy: this.sobreposicao.scrollStrategies.block()
+    });
+    this.painelAuxiliar.attach(new TemplatePortal(template, this.localVisualizacao));
   }
 
   isColumnSelected(key: string): boolean { return this.draftColumnKeys.includes(key); }
@@ -122,10 +132,10 @@ export class Colaboradores implements OnInit, OnDestroy {
     try {
       localStorage.setItem(this.columnsStorageKey, JSON.stringify(this.draftColumnKeys));
       this.selectedColumnKeys = [...this.draftColumnKeys];
-      this.columnPanelOpen = false;
-      this.toast.success('Colunas atualizadas');
+      this.fecharPainelAuxiliar();
+      this.mensagens.add({ severity: 'success', summary: 'Colunas atualizadas' });
     } catch {
-      this.toast.error('Não foi possível salvar as preferências de colunas.');
+      this.mensagens.add({ severity: 'error', summary: 'Não foi possível salvar as preferências de colunas.' });
     }
   }
 
@@ -196,14 +206,16 @@ export class Colaboradores implements OnInit, OnDestroy {
     this.listSubscription?.unsubscribe();
     if (this.temporizadorBusca) clearTimeout(this.temporizadorBusca);
     this.painelCadastroFuncionario?.dispose();
+    this.painelAuxiliar?.dispose();
   }
 
   loadData(): void {
     this.listSubscription?.unsubscribe();
     this.loading = true;
     this.loadError = '';
+    const pagina = Math.floor(this.first / this.rows);
     const params: Record<string, string | number> = {
-      page: Math.floor(this.first / this.rows),
+      page: pagina,
       size: this.rows,
       sort: this.sortField + ',' + this.sortDirection
     };
@@ -217,6 +229,13 @@ export class Colaboradores implements OnInit, OnDestroy {
       next: data => {
         this.colaboradores = data.content ?? [];
         this.totalRecords = data.totalElements ?? 0;
+        if (this.first > 0 && this.first >= this.totalRecords) {
+          this.first = (this.maxPage - 1) * this.rows;
+          if (this.first !== pagina * this.rows) {
+            this.loadData();
+            return;
+          }
+        }
         this.loading = false;
       },
       error: error => {
@@ -242,9 +261,8 @@ export class Colaboradores implements OnInit, OnDestroy {
   }
   openFilters(): void {
     this.draftFilters = { ...this.filters };
-    this.filterDrawerOpen = true;
+    this.abrirPainelAuxiliar(this.painelFiltrosPortal);
   }
-  closeFilters(): void { this.filterDrawerOpen = false; }
   applyFilters(): void {
     this.filters = {
       nome: this.draftFilters.nome.trim(),
@@ -252,7 +270,7 @@ export class Colaboradores implements OnInit, OnDestroy {
       registro: this.draftFilters.registro.trim(),
       status: this.draftFilters.status
     };
-    this.filterDrawerOpen = false;
+    this.fecharPainelAuxiliar();
     this.first = 0;
     this.loadData();
   }
@@ -261,6 +279,16 @@ export class Colaboradores implements OnInit, OnDestroy {
     this.draftFilters = { ...this.filters };
     this.first = 0;
     this.loadData();
+  }
+
+  limparBuscaEFiltros(): void {
+    this.searchTerm = '';
+    this.resetFilters();
+  }
+
+  ordemAcessivel(campo: string): 'ascending' | 'descending' | null {
+    if (campo !== this.sortField) return null;
+    return this.sortDirection === 'asc' ? 'ascending' : 'descending';
   }
 
   changeSort(field: 'nomeCompleto' | 'sexo' | 'matricula' | 'status'): void {
@@ -314,25 +342,6 @@ export class Colaboradores implements OnInit, OnDestroy {
     const parts = nome.trim().split(/\s+/);
     if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-  }
-
-  excluir(id: number) {
-    const colaborador = this.colaboradores.find(linha => linha.id === id);
-    const nome = colaborador?.nomeCompleto || 'este colaborador';
-    this.confirmation.confirm({
-      title: 'Excluir funcionário',
-      message: `Deseja excluir permanentemente ${nome}? Os registros operacionais serão preservados sem o vínculo com o funcionário.`,
-      confirmText: 'Excluir',
-      cancelText: 'Cancelar',
-      type: 'danger',
-      icon: 'delete'
-    }).subscribe(confirmado => {
-      if (!confirmado) return;
-      this.service.delete(id).subscribe({
-        next: () => { this.toast.success('Colaborador excluído com sucesso.'); this.loadData(); },
-        error: (error) => this.toast.error(error?.status === 409 ? 'Não foi possível excluir: existem vínculos que precisam ser resolvidos.' : 'Erro ao excluir colaborador.'),
-      });
-    });
   }
 
   getBadgeClass(status: string | undefined): string {

@@ -260,7 +260,8 @@ public class InspecaoVeiculoService {
             Long clienteId = jdbc.queryForObject("select cliente_id from veiculos where id=? and empresa_id=?", Long.class, resumo.veiculoId(), empresa);
             String numero = "INS-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
             var os = ordemServicoService.create(new OrdemServicoRequest(empresa, numero, clienteId, resumo.veiculoId(), null,
-                TipoOS.DIAGNOSTICO, PrioridadeOS.NORMAL, java.time.LocalDateTime.now(), null, null, (NivelCombustivel) null,
+                TipoOS.DIAGNOSTICO, PrioridadeOS.NORMAL, java.time.LocalDateTime.now(), null,
+                request.quilometragemEntrada(), request.nivelCombustivelEntrada(),
                 null, null, null, "Inspeção " + id + " — " + resumo.veiculoPlaca(), null,
                 "Gerada pelo fechamento da inspeção " + id, null, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, null, null, BigDecimal.ZERO, false, null, 90));
@@ -311,7 +312,8 @@ public class InspecaoVeiculoService {
     public record AtualizarItemRequest(String resultado, String observacao) {}
     public record NovoItemRequest(String descricao, String prioridade, Long produtoId, Long servicoId) {}
     public record RespostaPublicaRequest(String resposta, String assinatura) {}
-    public record FecharInspecaoRequest(String modo) {}
+    public record FecharInspecaoRequest(String modo, Integer quilometragemEntrada,
+            NivelCombustivel nivelCombustivelEntrada) {}
     public record Compartilhamento(String token, String url, OffsetDateTime expiraEm) {}
     public record Pagina<T>(List<T> content, int page, int size, long totalElements, int totalPages) {}
     public record InspecaoResumo(Long id, Long veiculoId, String veiculoPlaca, String veiculoModelo, String cliente, Long checklistId, String checklist, String origem, String status, String prioridade, String inspetor, String revisor, OffsetDateTime prazo, String visibilidade, String observacoes, Long ordemServicoId, java.time.Instant dataCadastro, java.time.Instant dataAtualizacao, int totalItens, int achados, int totalServicos, int totalPecas, int evidencias) {}

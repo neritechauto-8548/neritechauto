@@ -22,5 +22,11 @@ public record PlanoAssinaturaRequest(
         Integer storageGb,
         SuporteTecnico suporteTecnico,
         Integer periodoTesteDias,
-        Boolean ativo) {
+        Boolean ativo,
+        @Pattern(regexp = "[A-Za-z0-9_-]{2,50}") String codigo,
+        @Pattern(regexp = "[A-Za-z]{3}") String moeda,
+        @Pattern(regexp = "price_[A-Za-z0-9]+") String stripePrecoMensalId,
+        @Pattern(regexp = "price_[A-Za-z0-9]+") String stripePrecoAnualId,
+        @Min(1) @Max(1000) Integer limiteUnidades,
+        @Min(1) @Max(3) Integer nivel) {
 }

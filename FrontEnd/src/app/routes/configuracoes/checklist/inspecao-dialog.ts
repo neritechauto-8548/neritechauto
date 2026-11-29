@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, Inject, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NivelCombustivel, getNivelCombustivelOptions } from '../../os/models/os.models';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MessageService } from 'primeng/api';
 import { catchError, of } from 'rxjs';
@@ -40,6 +41,9 @@ export class InspecaoDialog implements OnInit {
   observacoes = '';
   detalhe?: InspecaoDetalhe;
   novoItem = '';
+  quilometragemEntrada: number | null = null;
+  nivelCombustivelEntrada: NivelCombustivel | null = null;
+  niveisCombustivel = getNivelCombustivelOptions();
   prioridadeNovoItem = 'ALTA';
   compartilharUrl = '';
   itemEditando?: number;
@@ -152,7 +156,11 @@ export class InspecaoDialog implements OnInit {
     const id = this.detalhe.inspecao.id;
     this.confirmation.confirm({ title: 'Fechar checklist', message: modo === 'ORDEM_SERVICO' ? 'A inspeção será encerrada e uma ordem de serviço será criada para o veículo.' : 'A inspeção será encerrada sem gerar outro registro.', confirmText: 'Finalizar checklist', cancelText: 'Cancelar', type: 'warning', icon: 'check' }).subscribe(ok => {
       if (!ok) return;
-      this.api.fechar(id, modo).subscribe({ next: result => { this.message.add({ severity: 'success', summary: 'Checklist fechado', detail: result.numeroOrdemServico ? `Ordem de serviço ${result.numeroOrdemServico} criada.` : 'A inspeção foi encerrada.' }); this.ref.close({ changed: true }); }, error: err => this.message.add({ severity: 'error', summary: 'Erro ao fechar', detail: this.mensagemErro(err, 'Não foi possível fechar a inspeção.') }) });
+      const dadosOs = modo === 'ORDEM_SERVICO' ? {
+        quilometragemEntrada: this.quilometragemEntrada,
+        nivelCombustivelEntrada: this.nivelCombustivelEntrada
+      } : undefined;
+      this.api.fechar(id, modo, dadosOs).subscribe({ next: result => { this.message.add({ severity: 'success', summary: 'Checklist fechado', detail: result.numeroOrdemServico ? `Ordem de serviço ${result.numeroOrdemServico} criada.` : 'A inspeção foi encerrada.' }); this.ref.close({ changed: true }); }, error: err => this.message.add({ severity: 'error', summary: 'Erro ao fechar', detail: this.mensagemErro(err, 'Não foi possível fechar a inspeção.') }) });
     });
   }
 

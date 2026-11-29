@@ -64,6 +64,36 @@ public class AssinaturaEmpresa extends BaseEntity {
     @Column(name = "stripe_subscription_id", length = 255)
     private String stripeSubscriptionId;
 
+    @Column(name = "stripe_checkout_session_id", length = 255)
+    private String stripeCheckoutSessionId;
+
+    @Column(name = "usuario_checkout_id")
+    private Long usuarioCheckoutId;
+
+    @Column(name = "stripe_price_id", length = 255)
+    private String stripePriceId;
+
+    @Column(name = "chave_idempotencia_checkout", length = 80)
+    private String chaveIdempotenciaCheckout;
+
+    @Column(name = "stripe_status", length = 40)
+    private String stripeStatus;
+
+    @Column(name = "periodicidade", length = 10)
+    private String periodicidade;
+
+    @Column(name = "cancelamento_ao_fim_periodo", nullable = false)
+    private Boolean cancelamentoAoFimPeriodo = false;
+
+    @Column(name = "ultima_fatura_id", length = 255)
+    private String ultimaFaturaId;
+
+    @Column(name = "chave_idempotencia_cancelamento", length = 80)
+    private String chaveIdempotenciaCancelamento;
+
+    @Column(name = "chave_idempotencia_reativacao", length = 80)
+    private String chaveIdempotenciaReativacao;
+
     @Column(name = "stripe_product_id", length = 255)
     private String stripeProductId;
 
@@ -227,6 +257,27 @@ public class AssinaturaEmpresa extends BaseEntity {
     public void setStripeSubscriptionId(String stripeSubscriptionId) {
         this.stripeSubscriptionId = stripeSubscriptionId;
     }
+
+    public String getStripeCheckoutSessionId() { return stripeCheckoutSessionId; }
+    public void setStripeCheckoutSessionId(String value) { this.stripeCheckoutSessionId = value; }
+    public Long getUsuarioCheckoutId() { return usuarioCheckoutId; }
+    public void setUsuarioCheckoutId(Long value) { this.usuarioCheckoutId = value; }
+    public String getStripePriceId() { return stripePriceId; }
+    public void setStripePriceId(String value) { this.stripePriceId = value; }
+    public String getChaveIdempotenciaCheckout() { return chaveIdempotenciaCheckout; }
+    public void setChaveIdempotenciaCheckout(String value) { this.chaveIdempotenciaCheckout = value; }
+    public String getStripeStatus() { return stripeStatus; }
+    public void setStripeStatus(String value) { this.stripeStatus = value; }
+    public String getPeriodicidade() { return periodicidade; }
+    public void setPeriodicidade(String value) { this.periodicidade = value; }
+    public Boolean getCancelamentoAoFimPeriodo() { return cancelamentoAoFimPeriodo; }
+    public void setCancelamentoAoFimPeriodo(Boolean value) { this.cancelamentoAoFimPeriodo = value; }
+    public String getUltimaFaturaId() { return ultimaFaturaId; }
+    public void setUltimaFaturaId(String value) { this.ultimaFaturaId = value; }
+    public String getChaveIdempotenciaCancelamento() { return chaveIdempotenciaCancelamento; }
+    public void setChaveIdempotenciaCancelamento(String value) { this.chaveIdempotenciaCancelamento = value; }
+    public String getChaveIdempotenciaReativacao() { return chaveIdempotenciaReativacao; }
+    public void setChaveIdempotenciaReativacao(String value) { this.chaveIdempotenciaReativacao = value; }
 
     public String getStripeProductId() {
         return stripeProductId;

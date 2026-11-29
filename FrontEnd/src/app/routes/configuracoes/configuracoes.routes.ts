@@ -42,7 +42,8 @@ export const routes: Routes = [
     loadComponent: () => import('./empresa/empresa').then(m => m.EmpresaConfig),
     data: {
       title: 'Empresa',
-      requiredPermissions: ['GERAL_CONFIG_SISTEMA', 'ADM_EMPRESA'],
+      breadcrumb: ['Administração', 'Empresa'],
+      requiredPermissions: ['ADMIN', 'GERAL_CONFIG_SISTEMA', 'ADM_EMPRESA'],
       permissionMode: 'any'
     }
   },
@@ -80,7 +81,11 @@ export const routes: Routes = [
     path: 'colaboradores',
     canActivate: [permissionGuard],
     loadComponent: () => import('./colaboradores/colaboradores').then(m => m.Colaboradores),
-    data: { title: 'Colaboradores', requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
+    data: {
+      title: 'Colaboradores',
+      breadcrumb: ['Gestão de pessoas', 'Funcionários'],
+      requiredPermissions: 'GERAL_CONFIG_SISTEMA'
+    }
   },
   {
     path: 'colaboradores/cadastro',
@@ -108,13 +113,13 @@ export const routes: Routes = [
     path: 'epis',
     canActivate: [permissionGuard],
     loadComponent: () => import('./epis/epis').then(m => m.EpisComponent),
-    data: { title: 'EPIs', requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
+    data: { title: 'EPIs', breadcrumb: ['Gestão de pessoas', 'EPIs'], requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
   },
   {
     path: 'cargos',
     canActivate: [permissionGuard],
     loadComponent: () => import('./cargos/cargos').then(m => m.CargosComponent),
-    data: { title: 'Cargos', requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
+    data: { title: 'Cargos', breadcrumb: ['Gestão de pessoas', 'Funcionários'], requiredPermissions: 'GERAL_CONFIG_SISTEMA' }
   },
   {
     path: 'departamentos',

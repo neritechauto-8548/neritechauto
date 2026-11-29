@@ -14,6 +14,8 @@ public class EmpresaResponse {
     private String razaoSocial;
     @Schema(description = "CNPJ", example = "12345678000195")
     private String cnpj;
+    private String tipoPessoa;
+    private String cepCadastro;
     @Schema(description = "InscriÃ§Ã£o estadual", example = "1234567890")
     private String inscricaoEstadual;
     @Schema(description = "InscriÃ§Ã£o municipal", example = "987654321")
@@ -70,6 +72,11 @@ public class EmpresaResponse {
     public void setCnpj(String cnpj) {
         this.cnpj = cnpj;
     }
+
+    public String getTipoPessoa() { return tipoPessoa; }
+    public void setTipoPessoa(String tipoPessoa) { this.tipoPessoa = tipoPessoa; }
+    public String getCepCadastro() { return cepCadastro; }
+    public void setCepCadastro(String cepCadastro) { this.cepCadastro = cepCadastro; }
 
     public String getInscricaoEstadual() {
         return inscricaoEstadual;

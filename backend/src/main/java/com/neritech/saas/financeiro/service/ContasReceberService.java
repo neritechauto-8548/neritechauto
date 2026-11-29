@@ -511,8 +511,14 @@ public class ContasReceberService {
     private void updateRelationships(ContasReceber entity, ContasReceberRequest request, Long empresaId) {
         if ("SEGURADORA".equals(request.tipoFavorecido())) {
             if (request.seguradoraId() == null) throw new IllegalArgumentException("Selecione uma seguradora.");
-            entity.setSeguradora(seguradoraRepository.findByIdAndEmpresaId(request.seguradoraId(), empresaId)
-                    .orElseThrow(() -> new EntityNotFoundException("Seguradora não encontrada")));
+            var seguradora = seguradoraRepository.findByIdAndEmpresaId(request.seguradoraId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Seguradora não encontrada"));
+            boolean vinculoExistente = entity.getSeguradora() != null
+                    && java.util.Objects.equals(entity.getSeguradora().getId(), seguradora.getId());
+            if (!Boolean.TRUE.equals(seguradora.getAtivo()) && !vinculoExistente) {
+                throw new IllegalArgumentException("Selecione uma seguradora ativa.");
+            }
+            entity.setSeguradora(seguradora);
             entity.setClienteId(null);
         } else {
             entity.setSeguradora(null);

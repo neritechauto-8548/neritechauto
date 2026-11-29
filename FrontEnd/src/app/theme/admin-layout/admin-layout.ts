@@ -53,7 +53,6 @@ export class AdminLayout implements OnDestroy {
   private readonly settings = inject(SettingsService);
 
   options = this.settings.options;
-  readonly supportUrl = environment.supportUrl;
   readonly isDemoPreview = environment.uxPreview;
 
   get themeColor() {

@@ -1,4 +1,24 @@
 
+<ng-template #conferenciaAcessorios>
+  <button type="button" pButton [attr.aria-expanded]="conferenciaAberta" (click)="abrirConferenciaAcessorios()">Conferir acessórios</button>
+  @if (conferenciaAberta) {
+    <fieldset class="acessorios-conferencia">
+      <legend>Conferência de acessórios</legend>
+      @if (buscandoAcessorios) { <p role="status">Carregando acessórios…</p> }
+      @if (erroAcessorios) { <p role="alert">{{erroAcessorios}}</p> }
+      @if (!buscandoAcessorios && !erroAcessorios && !itensConferencia.length) { <p>Nenhum acessório ativo está incluído no checklist.</p> }
+      @for (item of itensConferencia; track item.id) {
+        <div class="acessorios-conferencia-item">
+          <label><input type="checkbox" [(ngModel)]="item.presente"/> {{item.descricao}}</label>
+          @if (item.presente) { <input pInputText [(ngModel)]="item.comentario" maxlength="500" [attr.aria-label]="'Comentário de ' + item.descricao"/> }
+        </div>
+      }
+      <button type="button" pButton class="p-button-secondary" (click)="conferenciaAberta = false">Cancelar</button>
+      <button type="button" pButton [disabled]="buscandoAcessorios || !itensConferencia.length" (click)="aplicarConferenciaAcessorios()">Aplicar conferência</button>
+    </fieldset>
+  }
+</ng-template>
+
 @if (modalMode) {
   <section class="nt-ref-vehicle-drawer" [class.veiculo-em-painel-os]="emPainelOS" [attr.aria-label]="id ? 'Edição do veículo' : 'Criação do veículo'">
     <header class="nt-ref-vehicle-header"><h2>{{ id ? 'Edição do veículo' : 'Criação do veículo' }}</h2><button type="button" (click)="cancelar()" aria-label="Fechar cadastro">×</button></header>
@@ -119,6 +139,9 @@
             <label>Frota <input pInputText [(ngModel)]="form.frota" maxlength="80" placeholder="Informe a identificação da frota" /></label>
             <label>Tipo de veículo <input pInputText [(ngModel)]="form.tipoVeiculo" maxlength="80" placeholder="Selecione o tipo de veículo" /></label>
             <label class="nt-ref-wide">Acessórios <input pInputText [(ngModel)]="form.acessorios" maxlength="2000" placeholder="Informe os acessórios do veículo" /></label>
+            <div class="nt-ref-wide">
+              <ng-container *ngTemplateOutlet="conferenciaAcessorios" />
+            </div>
           </div>
         </section>
         <section class="nt-ref-vehicle-block">
@@ -319,6 +342,18 @@
                             styleClass="w-full modern-select"
                             appendTo="body"
                             placeholder="Selecione..." />
+                        @if (!marcas.length && !loadingMarcas) {
+                          <div class="nt-ref-vehicle-catalog-empty" role="status">
+                            <span>{{ erroMarcas || 'O catálogo da oficina está vazio. Carregue a FIPE para disponibilizar marcas, modelos e anos.' }}</span>
+                            <button type="button" (click)="iniciarCargaFipe()" [disabled]="solicitandoCargaFipe">
+                              <i [class]="solicitandoCargaFipe ? 'pi pi-spin pi-spinner' : 'pi pi-download'"></i>
+                              {{ solicitandoCargaFipe ? 'Carregando catálogo…' : 'Carregar catálogo FIPE' }}
+                            </button>
+                          </div>
+                        }
+                        @if (mensagemCargaFipe) {
+                          <small class="nt-ref-vehicle-catalog-message" role="status">{{ mensagemCargaFipe }}</small>
+                        }
                     </div>
 
                     <!-- Modelo -->
@@ -439,6 +474,12 @@
                     <div class="col-span-12 space-y-1">
                          <label class="text-xs font-bold text-slate-700">Observações Gerais</label>
                         <textarea pTextarea [(ngModel)]="form.observacoes" rows="3" class="w-full modern-input" placeholder="Notas e particularidades sobre o veículo..."></textarea>
+                    </div>
+                    <div class="col-span-12 space-y-2">
+                        <label class="text-xs font-bold text-slate-700">Acessórios
+                          <input pInputText [(ngModel)]="form.acessorios" maxlength="2000" class="w-full modern-input" placeholder="Informe os acessórios do veículo" />
+                        </label>
+                        <ng-container *ngTemplateOutlet="conferenciaAcessorios" />
                     </div>
                 </div>
             </div>

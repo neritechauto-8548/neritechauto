@@ -22,6 +22,9 @@ public class Servico extends TenantEntity {
     @Column(name = "area_id", nullable = false)
     private Long areaId;
 
+    @Column(name = "subarea_id")
+    private Long subareaId;
+
     @NotBlank
     @Size(max = 30)
     @Column(name = "unidade", nullable = false, length = 30)
@@ -63,6 +66,8 @@ public class Servico extends TenantEntity {
     public void setCodigo(String codigo) { this.codigo = codigo; }
     public Long getAreaId() { return areaId; }
     public void setAreaId(Long areaId) { this.areaId = areaId; }
+    public Long getSubareaId() { return subareaId; }
+    public void setSubareaId(Long subareaId) { this.subareaId = subareaId; }
     public String getUnidade() { return unidade; }
     public void setUnidade(String unidade) { this.unidade = unidade; }
     public BigDecimal getTempoPrevistoHoras() { return tempoPrevistoHoras; }

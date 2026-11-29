@@ -6,21 +6,21 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record ItemOSServicoRequest(
-        @NotNull Long ordemServicoId,
-        Long servicoId,
-        String descricao,
-        BigDecimal quantidade,
-        @NotNull BigDecimal valorUnitario,
+        @NotNull @Positive Long ordemServicoId,
+        @Positive Long servicoId,
+        @Size(max = 500) String descricao,
+        @Positive @Digits(integer = 6, fraction = 2) BigDecimal quantidade,
+        @NotNull @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal valorUnitario,
         @NotNull BigDecimal valorTotal,
-        BigDecimal descontoPercentual,
-        BigDecimal descontoValor,
+        @PositiveOrZero @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal descontoPercentual,
+        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal descontoValor,
         @NotNull BigDecimal valorFinal,
-        Long mecanicoExecutorId,
-        Integer tempoExecucaoPrevisto,
+        @Positive Long mecanicoExecutorId,
+        @PositiveOrZero Integer tempoExecucaoPrevisto,
         StatusExecucao statusExecucao,
-        Integer garantiaDias,
-        String observacoes,
+        @PositiveOrZero Integer garantiaDias,
+        @Size(max = 8000) String observacoes,
         Boolean aprovadoCliente,
-        BigDecimal comissaoPercentual,
-        Integer ordemExecucao) {
+        @PositiveOrZero @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal comissaoPercentual,
+        @PositiveOrZero Integer ordemExecucao) {
 }

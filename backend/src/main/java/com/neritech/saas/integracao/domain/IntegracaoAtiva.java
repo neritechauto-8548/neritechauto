@@ -1,6 +1,6 @@
 package com.neritech.saas.integracao.domain;
 
-import com.neritech.saas.common.audit.BaseEntity;
+import com.neritech.saas.common.tenancy.TenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -17,7 +17,7 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "integracoes_ativas")
-public class IntegracaoAtiva extends BaseEntity {
+public class IntegracaoAtiva extends TenantEntity {
 
     @Column(nullable = false)
     private String nome;
@@ -34,6 +34,7 @@ public class IntegracaoAtiva extends BaseEntity {
     private boolean ativo = true;
 
     @Column(columnDefinition = "json")
+    @org.hibernate.annotations.ColumnTransformer(write = "?::json")
     private String configuracoes; // JSON com configuraÃƒÂ§ÃƒÂµes especÃƒÂ­ficas
 
     public String getNome() {

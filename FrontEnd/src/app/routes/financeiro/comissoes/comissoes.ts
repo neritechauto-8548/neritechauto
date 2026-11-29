@@ -1,9 +1,16 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { AbasGestaoPessoas } from '../../configuracoes/abas-gestao-pessoas';
+import {
+  Component, DestroyRef, OnDestroy, OnInit, TemplateRef, ViewChild, ViewContainerRef, inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
-import { Observable, Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
+import { ConfirmationService } from '@shared/services/confirmation.service';
+import { MessageService } from 'primeng/api';
+import { Observable, Subject, Subscription, debounceTime } from 'rxjs';
 import { RelatoriosService } from '../../relatorios/relatorios.service';
 import { ComissaoFinanceiraService, ComissaoLinha, FiltrosComissoes, PlanoContaComissao } from './comissao-financeira.service';
 
@@ -12,14 +19,23 @@ import { ComissaoFinanceiraService, ComissaoLinha, FiltrosComissoes, PlanoContaC
   selector: 'app-comissoes',
   templateUrl: './comissoes.html',
   styleUrls: ['./comissoes.scss'],
-  imports: [CommonModule, FormsModule, RouterModule, A11yModule]
+  imports: [CommonModule, FormsModule, AbasGestaoPessoas, A11yModule, OverlayModule]
 })
 export class ComissoesComponent implements OnInit, OnDestroy {
+  @ViewChild('filtroPortal', { static: true }) private filtroPortal!: TemplateRef<unknown>;
+  @ViewChild('quitacaoPortal', { static: true }) private quitacaoPortal!: TemplateRef<unknown>;
   private service = inject(ComissaoFinanceiraService);
   private relatorios = inject(RelatoriosService);
+  private readonly mensagens = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly overlay = inject(Overlay);
+  private readonly viewContainer = inject(ViewContainerRef);
+  private drawerRef?: OverlayRef;
   private listSub?: Subscription;
+  private planosSub?: Subscription;
   private readonly alteracoesBusca = new Subject<string>();
-  private readonly assinaturaBusca = this.alteracoesBusca.pipe(debounceTime(320), distinctUntilChanged())
+  private readonly assinaturaBusca = this.alteracoesBusca.pipe(debounceTime(320))
     .subscribe(() => this.pesquisar());
   alterarBusca(valor: string): void { this.busca = valor; this.alteracoesBusca.next(valor); }
   acompanharComissao(_indice: number, item: ComissaoLinha): number { return item.id; }
@@ -27,7 +43,7 @@ export class ComissoesComponent implements OnInit, OnDestroy {
   empresaExibicao = 'Empresa autenticada';
   empresaCnpjExibicao = '';
   erroFiltros = '';
-  fecharFiltros(): void { this.filtroAberto = false; this.erroFiltros = ''; }
+  fecharFiltros(): void { this.drawerRef?.detach(); this.erroFiltros = ''; }
   formatarValor(valor: number | null | undefined): string {
     return valor == null ? '—' : Number(valor).toLocaleString('pt-BR', {
       minimumFractionDigits: 2, maximumFractionDigits: 2
@@ -36,22 +52,20 @@ export class ComissoesComponent implements OnInit, OnDestroy {
   registros: ComissaoLinha[] = [];
   selecionados = new Set<number>();
   lote = false;
+  idsQuitacao: number[] = [];
   selecionar(id: number, marcado: boolean): void { if(marcado)this.selecionados.add(id);else this.selecionados.delete(id); }
   selecionarTodos(marcado: boolean): void { this.selecionados.clear(); if(marcado) this.registros.filter(x => !x.pago).forEach(x => this.selecionados.add(x.id)); }
   get totalSelecionaveis(): number { return this.registros.filter(x => !x.pago).length; }
   get todosSelecionados(): boolean { return this.totalSelecionaveis>0 && this.registros.filter(x => !x.pago).every(x => this.selecionados.has(x.id)); }
   abrirQuitacaoLote(): void {
-    const selecionada = this.registros.find(x => this.selecionados.has(x.id));
-    if(!selecionada || this.busy) return;
-    this.abrirQuitacao(selecionada); this.lote = true;
+    if (!this.selecionados.size || this.busy || this.loading) return;
+    this.prepararQuitacao([...this.selecionados], true);
   }
   loading = false;
   busy = false;
   pdfLoading = false;
   error = '';
-  notice = '';
   busca = '';
-  filtroAberto = false;
   filtros: FiltrosComissoes = {};
   rascunho: { os: string; paga: string; cliente: string; placa: string; inicio: string; fim: string } = {
     os: '', paga: '', cliente: '', placa: '', inicio: '', fim: ''
@@ -59,33 +73,44 @@ export class ComissoesComponent implements OnInit, OnDestroy {
   pagina = 0;
   total = 0;
   totalPaginas = 1;
-  operacao: 'quitar' | 'estornar' | null = null;
-  selecionada: ComissaoLinha | null = null;
   dataPagamento = '';
   observacao = '';
   operacaoErro = '';
   gerarContaPagar = false;
-  liquidarContaPagar = false;
   planoContaId: number | null = null;
   tipoDocumento = '';
   planosContas: PlanoContaComissao[] = [];
   carregandoPlanos = false;
+  erroPlanos = false;
   get planoSelecionado(): boolean { return !this.gerarContaPagar || (!!this.planoContaId && !!this.tipoDocumento); }
-  aoMarcarConta(): void {
+  aoMarcarConta(gerar = this.gerarContaPagar): void {
+    this.gerarContaPagar = gerar;
+    this.planosSub?.unsubscribe();
     if (!this.gerarContaPagar) {
-      this.planoContaId = null; this.tipoDocumento = ''; this.liquidarContaPagar = false;
+      this.planoContaId = null;
+      this.tipoDocumento = '';
+      this.carregandoPlanos = false;
       this.operacaoErro = '';
       return;
     }
-    this.carregandoPlanos = true; this.operacaoErro = '';
-    this.service.listarPlanos().subscribe({
+    this.carregandoPlanos = true;
+    this.erroPlanos = false;
+    this.planosContas = [];
+    this.operacaoErro = '';
+    this.planosSub = this.service.listarPlanos().subscribe({
       next: lista => { this.planosContas = lista; this.carregandoPlanos = false; },
-      error: () => { this.carregandoPlanos = false; this.operacaoErro = 'Não foi possível carregar o plano de contas da empresa.'; }
+      error: () => { this.carregandoPlanos = false; this.erroPlanos = true; }
     });
   }
 
   ngOnInit(): void { this.carregar(); }
-  ngOnDestroy(): void { this.listSub?.unsubscribe(); this.assinaturaBusca.unsubscribe(); this.alteracoesBusca.complete(); }
+  ngOnDestroy(): void {
+    this.listSub?.unsubscribe();
+    this.planosSub?.unsubscribe();
+    this.assinaturaBusca.unsubscribe();
+    this.alteracoesBusca.complete();
+    this.drawerRef?.dispose();
+  }
 
   carregar(): void {
     this.listSub?.unsubscribe();
@@ -93,16 +118,25 @@ export class ComissoesComponent implements OnInit, OnDestroy {
     const filters = { ...this.filtros, nome: this.busca.trim() || undefined };
     this.listSub = this.service.listar(filters, this.pagina, 20).subscribe({
       next: page => {
+        this.totalPaginas = Math.max(1, page.totalPages ?? 1);
+        if (this.pagina >= this.totalPaginas) {
+          this.pagina = this.totalPaginas - 1;
+          this.carregar();
+          return;
+        }
         this.registros = page.content ?? [];
         this.empresaExibicao = this.registros.find(r => !!r.empresaNome)?.empresaNome || this.empresaExibicao;
         this.empresaCnpjExibicao = this.registros.find(r => !!r.empresaCnpj)?.empresaCnpj || this.empresaCnpjExibicao;
         this.selecionados.clear();
         this.total = page.totalElements ?? 0;
-        this.totalPaginas = Math.max(1, page.totalPages ?? 1);
         this.loading = false;
       },
       error: err => {
-        this.registros = []; this.total = 0; this.loading = false;
+        this.registros = [];
+        this.selecionados.clear();
+        this.total = 0;
+        this.totalPaginas = 1;
+        this.loading = false;
         this.error = err.status === 403 ? 'Você não possui permissão para consultar comissões.'
           : 'Falha ao consultar comissões desta empresa.';
       }
@@ -122,7 +156,7 @@ export class ComissoesComponent implements OnInit, OnDestroy {
       inicio: this.filtros.inicio || '', fim: this.filtros.fim || ''
     };
     this.erroFiltros = '';
-    this.filtroAberto = true;
+    this.abrirPainel(this.filtroPortal);
   }
   aplicarFiltros(): void {
     const os = this.rascunho.os.trim();
@@ -137,71 +171,106 @@ export class ComissoesComponent implements OnInit, OnDestroy {
       inicio: this.rascunho.inicio || undefined,
       fim: this.rascunho.fim || undefined
     };
-    this.filtroAberto = false; this.pagina = 0; this.carregar();
+    this.fecharFiltros();
+    this.pesquisar();
   }
   limparFiltros(): void {
     this.rascunho = { os: '', paga: '', cliente: '', placa: '', inicio: '', fim: '' };
-    this.filtros = {}; this.busca = ''; this.filtroAberto = false;
-    this.pagina = 0; this.carregar();
+    this.filtros = {};
+    this.busca = '';
+    this.fecharFiltros();
+    this.pesquisar();
   }
-  aprovar(linha: ComissaoLinha): void {
-    if (this.busy || !confirm('Aprovar a comissão de ' + linha.funcionarioNome + '? Verifique a apuração e a origem antes de confirmar.')) return;
-    this.busy = true; this.notice = '';
-    this.service.aprovar(linha.id).subscribe({
-      next: () => { this.busy = false; this.notice = 'Comissão aprovada e registrada em auditoria.'; this.carregar(); },
-      error: err => { this.busy = false; this.error = this.fail(err); }
+  private abrirPainel(template: TemplateRef<unknown>): void {
+    this.drawerRef ??= this.overlay.create({
+      panelClass: 'nt-comissoes-painel',
+      positionStrategy: this.overlay.position().global().top('0').left('0'),
+      scrollStrategy: this.overlay.scrollStrategies.block()
     });
+    this.drawerRef.attach(new TemplatePortal(template, this.viewContainer));
   }
+
   abrirQuitacao(linha: ComissaoLinha): void {
-    this.selecionada = linha; this.operacao = 'quitar'; this.lote = false; this.observacao = '';
-    this.dataPagamento = this.localDate(new Date()); this.hoje = this.dataPagamento; this.operacaoErro = '';
-    this.gerarContaPagar=false; this.liquidarContaPagar=false; this.planoContaId=null; this.tipoDocumento='';
+    if (!linha.pago && !this.busy) this.prepararQuitacao([linha.id], false);
+  }
+
+  private prepararQuitacao(ids: number[], lote: boolean): void {
+    this.idsQuitacao = ids;
+    this.lote = lote;
+    this.observacao = '';
+    this.dataPagamento = this.hoje = this.localDate(new Date());
+    this.operacaoErro = '';
+    this.gerarContaPagar = false;
+    this.planoContaId = null;
+    this.tipoDocumento = '';
     this.carregandoPlanos = false;
+    this.abrirPainel(this.quitacaoPortal);
   }
-  abrirEstorno(linha: ComissaoLinha): void {
-    this.selecionada = linha; this.operacao = 'estornar'; this.lote = false; this.operacaoErro = '';
+
+  fecharOperacao(): void {
+    if (this.busy) return;
+    this.planosSub?.unsubscribe();
+    this.drawerRef?.detach();
+    this.idsQuitacao = [];
   }
-  fecharOperacao(): void { if (!this.busy) { this.operacao = null; this.selecionada = null; } }
+
   confirmarOperacao(): void {
-    if (!this.selecionada || !this.operacao || this.busy) return;
-    if (this.operacao === 'quitar' && (!this.dataPagamento || this.dataPagamento > this.localDate(new Date()))) {
-      this.operacaoErro = 'Informe a data real do pagamento (não futura).'; return;
+    if (!this.idsQuitacao.length || this.busy || this.carregandoPlanos) return;
+    if (!this.dataPagamento || this.dataPagamento > this.localDate(new Date())) {
+      this.operacaoErro = 'Informe a data real do pagamento, até hoje.';
+      return;
     }
-    if (this.operacao === 'quitar' && !this.planoSelecionado) {
-      this.operacaoErro = 'Selecione plano de contas e tipo de documento.'; return;
+    if (!this.planoSelecionado) {
+      this.operacaoErro = 'Selecione plano de contas e tipo de documento.';
+      return;
     }
-    if (this.operacao === 'quitar' && this.liquidarContaPagar) {
-      this.operacaoErro = 'A liquidação automática exige pagamento financeiro comprovado; utilize Contas a Pagar.'; return;
-    }
-    this.busy = true; this.operacaoErro = '';
-    const op: Observable<unknown> = this.operacao === 'quitar'
-      ? (this.lote ? this.service.quitarLote([...this.selecionados], this.dataPagamento, this.observacao,
-          { gerarContaPagar:this.gerarContaPagar, liquidarContaPagar:false,
-            planoContaId:this.gerarContaPagar?(this.planoContaId||undefined):undefined,
-            tipoDocumento:this.gerarContaPagar?this.tipoDocumento:undefined })
-        : this.service.processarQuitacao(this.selecionada.id, this.dataPagamento, this.observacao,
-          { gerarContaPagar:this.gerarContaPagar, liquidarContaPagar:false,
-            planoContaId:this.gerarContaPagar?(this.planoContaId||undefined):undefined,
-            tipoDocumento:this.gerarContaPagar?this.tipoDocumento:undefined }))
-      : this.service.estornar(this.selecionada.id);
-    op.subscribe({
+    this.busy = true;
+    this.operacaoErro = '';
+    const opcoes = {
+      gerarContaPagar: this.gerarContaPagar,
+      planoContaId: this.gerarContaPagar ? this.planoContaId ?? undefined : undefined,
+      tipoDocumento: this.gerarContaPagar ? this.tipoDocumento : undefined
+    };
+    const operacao: Observable<unknown> = this.lote
+      ? this.service.quitarLote(this.idsQuitacao, this.dataPagamento, this.observacao, opcoes)
+      : this.service.processarQuitacao(this.idsQuitacao[0], this.dataPagamento, this.observacao, opcoes);
+    operacao.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        const status = this.operacao;
-        this.busy = false; this.fecharOperacao(); this.selecionados.clear();
-        this.notice = status === 'quitar'
-          ? (this.gerarContaPagar ? 'Comissão quitada e conta a pagar criada em aberto.' : 'Quitação registrada. Nenhuma conta a pagar nem transferência bancária foi criada.')
-          : 'Quitação estornada e registrada em auditoria.';
+        const detalhe = this.gerarContaPagar
+          ? 'A conta a pagar fica em aberto para pagamento no financeiro.'
+          : undefined;
+        this.busy = false;
+        this.fecharOperacao();
+        this.selecionados.clear();
+        this.mensagens.add({ severity: 'success', summary: 'Quitação registrada.', detail: detalhe });
         this.carregar();
       },
-      error: (err: unknown) => { this.busy = false; this.operacaoErro = this.fail(err); }
+      error: () => { this.busy = false; }
     });
   }
-  private fail(err: any): string {
-    return err.status === 403 ? 'Operação não autorizada.'
-      : err.status === 409 ? 'Conflito: confira aprovação, recebimento da fatura ou pagamento prévio.'
-      : err.status === 422 ? 'Dados inválidos. Revise a operação.'
-      : 'Não foi possível executar a operação.';
+
+  abrirEstorno(linha: ComissaoLinha): void {
+    if (this.busy || !linha.pago) return;
+    this.confirmation.confirm({
+      title: 'Estornar comissão',
+      message: `Deseja estornar a quitação de “${linha.funcionarioNome}”? A comissão voltará para pendente e a conta a pagar vinculada será cancelada se estiver em aberto.`,
+      confirmText: 'Estornar',
+      cancelText: 'Cancelar',
+      type: 'danger'
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmado => {
+      if (!confirmado || this.busy) return;
+      this.busy = true;
+      this.service.estornar(linha.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busy = false;
+          this.mensagens.add({ severity: 'success', summary: 'Quitação estornada.' });
+          this.carregar();
+        },
+        error: () => { this.busy = false; }
+      });
+    });
   }
+
   private localDate(d: Date): string {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-'
       + String(d.getDate()).padStart(2, '0');
@@ -209,13 +278,13 @@ export class ComissoesComponent implements OnInit, OnDestroy {
   imprimirRelatorio(): void {
     if (this.pdfLoading) return;
     this.pdfLoading = true;
-    const payload = { dataInicio: this.filtros.inicio, dataFim: this.filtros.fim };
-    this.relatorios.gerarRelatorio('comissoes', payload).subscribe({
+    const { inicio, fim, ...filtros } = this.filtros;
+    const payload = Object.fromEntries(Object.entries({
+      ...filtros, nome: this.busca.trim(), dataInicio: inicio, dataFim: fim
+    }).filter(([, valor]) => valor != null && valor !== ''));
+    this.relatorios.gerarRelatorio('comissoes', payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => { this.pdfLoading = false; this.relatorios.abrirBlobEmNovaAba(blob); },
-      error: () => { this.pdfLoading = false; this.error = 'O relatório PDF não está disponível no momento.'; }
+      error: () => { this.pdfLoading = false; }
     });
-  }
-  formatarMoeda(value: number | null | undefined): string {
-    return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 }

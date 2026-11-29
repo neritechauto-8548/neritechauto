@@ -2,7 +2,6 @@ package com.neritech.saas.trial.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -19,20 +18,26 @@ public class TrialRegisterRequest {
     @NotBlank(message = "O telefone é obrigatório")
     private String telefone;
 
-    @NotBlank(message = "O celular é obrigatório")
     private String celular;
 
-    @NotBlank(message = "O nome da empresa é obrigatório")
+    @NotBlank(message = "Informe o nome da oficina")
+    @Size(max = 255)
     private String nomeEmpresa;
 
-    @NotBlank(message = "O CNPJ/CPF é obrigatório")
+    @NotBlank(message = "Informe o CPF ou o CNPJ")
     private String cnpjOuCpf;
 
-    @NotBlank(message = "A senha é obrigatória")
+    private String tipoPessoa;
+
+    private String cpfResponsavel;
+
+    private String cnpjOficina;
+
+    private String cep;
+
     @Size(min = 12, max = 128, message = "A senha deve ter entre 12 e 128 caracteres")
     private String senha;
 
-    @NotNull(message = "Selecione um plano")
     private Long planoId;
 
     @NotBlank(message = "A versão dos termos é obrigatória")

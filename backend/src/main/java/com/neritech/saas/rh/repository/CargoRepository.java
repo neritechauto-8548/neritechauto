@@ -29,8 +29,17 @@ public interface CargoRepository extends JpaRepository<Cargo, Long> {
     Optional<Cargo> findByEmpresaIdAndNome(Long empresaId, String nome);
 
     boolean existsByEmpresaIdAndNome(Long empresaId, String nome);
-    boolean existsByEmpresaIdAndNomeIgnoreCase(Long empresaId, String nome);
-    boolean existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(Long empresaId, String nome, Long id);
+    @org.springframework.data.jpa.repository.Query(value = """
+            select exists (
+                select 1 from cargos where empresa_id=:empresaId and id<>:id
+                and lower(normalize(btrim(regexp_replace(nome collate "und-x-icu", '[[:space:]]+', ' ', 'g'))))
+                    = lower(cast(:nome as text) collate "und-x-icu")
+            )
+            """, nativeQuery = true)
+    boolean existeOutroCargoComNome(
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
+            @org.springframework.data.repository.query.Param("nome") String nome,
+            @org.springframework.data.repository.query.Param("id") Long id);
     boolean existsByEmpresaIdAndCodigoCboIgnoreCase(Long empresaId, String codigoCbo);
     boolean existsByEmpresaIdAndCodigoCboIgnoreCaseAndIdNot(Long empresaId, String codigoCbo, Long id);
     long countByEmpresaIdAndAreaId(Long empresaId, Long areaId);

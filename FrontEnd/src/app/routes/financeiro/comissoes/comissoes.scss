@@ -1,6 +1,8 @@
 :host {
   display: block;
   min-width: 0;
+}
+:host, .com-overlay {
   --com-blue: #18328a;
   --com-blue-soft: #dce9ff;
   --com-border: #dce2e9;
@@ -22,29 +24,10 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   min-height: calc(100vh - 74px);
   width: 100%;
   max-width: 100%;
-  padding: 18px 34px 38px;
+  padding-bottom: 38px;
   background: var(--com-bg);
   font-size: 13px;
 }
-.com-crumbs {
-  display: flex; align-items: center; gap: 9px; margin: 1px 0 16px;
-  color: #98a3b2; font-size: 11px; line-height: 16px;
-}
-.com-crumbs span:first-child { color: #182033; }
-.com-navigation {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 44px;
-  padding: 4px; margin-bottom: 12px;
-  background: #fff; border: 1px solid var(--com-border);
-  border-radius: 9px; box-shadow: 0 1px 2px #131e3210;
-  overflow-x: auto; white-space: nowrap;
-}
-.com-navigation a {
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
-  color: #273044; text-decoration: none; border-radius: 7px;
-  font-size: 14px; line-height: 20px;
-}
-.com-navigation a:hover { background: #f2f5f9; }
-.com-navigation a.active { background: #dbeafe; color: #1e3a8a; font-weight: 600; }
 .com-icon { display: inline-block; width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .com-icon-sm { width: 14px; height: 14px; }
 .com-heading {
@@ -52,7 +35,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   min-height: 43px; gap: 16px; margin-bottom: 10px;
 }
 .com-heading h1 { margin: 0; font-size: 29px; line-height: 36px; font-weight: 650; letter-spacing: -.8px; color: #080d16; }
-.com-heading .help-icon { vertical-align: -1px; color: #142e73; margin-left: 3px; }
 .com-btn {
   display: inline-flex; justify-content: center; align-items: center; gap: 9px;
   min-height: 40px; padding: 0 17px; border: 1px solid #cbd4df;
@@ -65,8 +47,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .com-btn-primary:hover:not(:disabled) { background: #7ce63f; }
 .com-btn-soft-danger { color: #d7353d; background: #ffe0e3; border: 0; }
 .com-btn-soft-danger:hover:not(:disabled) { background: #ffd2d6; }
-.com-btn-orange { color: #eb521b; background: #ffe5c8; border: none; }
-.com-btn-orange:hover:not(:disabled) { background: #ffd6ad; }
 .com-toolbar { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; }
 .com-search { display: flex; align-items: center; gap: 11px; flex: 1; height: 40px; min-width: 0; padding: 0 12px; background: #fff; border: 1px solid #cbd4df; border-radius: 8px; color: #9ba7b6; }
 .com-search:focus-within { border-color: var(--com-blue); box-shadow: 0 0 0 2px #18328a12; }
@@ -108,10 +88,10 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .com-icon-btn.reverse { background: #ffe6cb; color: #e86c22; }
 .com-icon-btn:hover:not(:disabled) { filter: brightness(.96); }
 .com-empty { height: 140px; text-align: center; color: #8995a5 !important; }
-.com-pager { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 0; color: #8793a2; font-size: 12px; }
+.com-pager { display: flex; align-items: center; flex-wrap: wrap; gap: 15px; padding: 12px 0; color: #667085; font-size: 12px; }
 .com-pager-controls { display: flex; align-items: center; gap: 9px; }
+.com-pager-controls button { scroll-margin-bottom: 96px; }
 .com-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(11,20,36,.14); }
-.com-overlay.dark { display: grid; place-items: center; padding: 14px; background: rgba(0,0,0,.78); }
 .com-dismiss { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; border: 0; background: transparent; }
 .com-drawer { position: absolute; right: 0; top: 0; bottom: 0; width: min(100%, 700px); max-width: 100vw; display: flex; flex-direction: column; min-height: 0; background: #fff; box-shadow: -8px 0 32px #121a2730; }
 .com-drawer.filter { width: min(100%, 575px); }
@@ -142,21 +122,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .com-warning { margin-bottom: 17px; padding: 16px 17px; background: #fff2bd; border: 0; border-radius: 9px; color: #7a4100; font-size: 13px; line-height: 21px; }
 .com-warning strong { display: block; color: #e36b00; margin-bottom: 9px; font-size: 13px; }
 .com-warning p { margin: 0 0 0 31px; color: #222; }
-.com-divider { height: 1px; background: var(--com-border); border: 0; margin: 14px 0; }
-.com-dialog { position: relative; width: min(100%, 440px); padding: 28px; border-radius: 8px; background: #fff; box-shadow: 0 12px 42px #0004; color: #141821; }
-.com-dialog-icon { display: inline-grid; width: 50px; height: 50px; place-items: center; background: #ff801d; color: white; border-radius: 50%; margin-right: 14px; }
-.com-dialog-title { display: flex; align-items: center; gap: 0; margin-bottom: 27px; font-size: 17px; font-weight: 650; }
-.com-dialog p { font-size: 15px; line-height: 25px; margin: 0 0 29px; }
-.com-dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.com-dialog-actions .com-btn { min-height: 42px; }
-@media (max-width: 960px) { .com-page { padding: 16px 18px 28px; } .com-table { min-width: 1540px; } }
+@media (max-width: 960px) { .com-page { padding-bottom: 28px; } .com-table { min-width: 1540px; } }
 @media (max-width: 620px) {
-  .com-page { padding: 12px; }
+  .com-page { padding-bottom: 12px; }
   .com-heading h1 { font-size: 24px; }
-  .com-navigation a { padding: 7px 8px; }
   .com-drawer { width: 100%; }
   .com-drawer-body { padding: 15px; }
   .com-fields { grid-template-columns: 1fr; }
-  .com-dialog { padding: 20px; }
-  .com-dialog-actions { gap: 8px; }
+  .com-drawer-footer { flex-wrap: wrap; gap: 8px; padding-inline: 12px; }
+  .com-pager { padding-bottom: 100px; }
 }

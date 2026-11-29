@@ -79,6 +79,10 @@
 .nt-sidebar-scroll::-webkit-scrollbar{width:5px}
 .nt-sidebar-scroll::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
 
+.matero-sidenav-collapsed .nt-sidebar-scroll {
+  cursor: pointer;
+}
+
 .nt-sidebar-menu::-webkit-scrollbar {
   width: 5px;
 }
@@ -154,7 +158,7 @@
 /* Recreate the reference sidebar without duplicating the global header. */
 app-sidebar{height:100%;width:100%;background:#fff!important;box-sizing:border-box}
 .nt-attendance{display:flex;flex-direction:column;gap:10px;margin:16px 5px 0;padding:10px;border:1px solid #e2e5e8;border-radius:9px;background:#f0f2f4}
-.nt-attendance-action{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:7px;border:1px solid #cfd5dd;border-radius:7px;background:#fff;color:#151515;font:600 12px/18px Inter,sans-serif}
+.nt-attendance-action{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:7px;border:1px solid #cfd5dd;border-radius:7px;background:#fff;color:#151515;font:var(--neritech-weight-medium) var(--neritech-font-sm)/20px var(--neritech-font-family)}
 .nt-attendance-in{background:#8bf14f;border-color:#8bf14f}
 .nt-attendance-action{cursor:pointer;transition:filter .15s ease,transform .15s ease}
 .nt-attendance-action:hover{filter:brightness(.97)}
@@ -163,7 +167,7 @@ app-sidebar{height:100%;width:100%;background:#fff!important;box-sizing:border-b
 .nt-attendance-glyph{font-size:20px;line-height:18px}
 .nt-sidebar-menu{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 .nt-sidebar-footer{display:flex;align-items:center;min-height:64px;border-top:1px solid #dfe4e9;background:#fff;padding:6px 12px}
-.nt-collapse-button{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 10px;border:0;background:transparent;border-radius:7px;color:#111;cursor:pointer;font:500 12px/18px Inter,sans-serif}
+.nt-collapse-button{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 10px;border:0;background:transparent;border-radius:7px;color:#111;cursor:pointer;font:var(--neritech-weight-medium) var(--neritech-font-sm)/20px var(--neritech-font-family)}
 .nt-collapse-button:hover{background:#f1f3f5}
 .nt-collapse-button:focus-visible{outline:2px solid #2044a2;outline-offset:2px}
 .nt-collapse-button kbd{margin-left:auto;border:1px solid #dce2ec;border-radius:4px;padding:0 5px;color:#697586;font:600 11px/18px sans-serif}
@@ -172,9 +176,6 @@ app-sidebar{height:100%;width:100%;background:#fff!important;box-sizing:border-b
 .matero-sidenav-collapsed .nt-attendance-label,.matero-sidenav-collapsed .nt-collapse-label,.matero-sidenav-collapsed .nt-collapse-button kbd{display:none}
 .matero-sidenav-collapsed .nt-sidebar-footer{justify-content:center;padding:6px}
 .matero-sidenav-collapsed .nt-collapse-button{justify-content:center;padding:0}
-.nt-sidebar-header{min-height:64px;flex:0 0 64px;padding-inline:16px}
-.nt-sidebar-brand-link{display:flex;min-width:0;align-items:center;color:inherit;text-decoration:none}
-.nt-sidebar-brand-link:focus-visible{outline:2px solid #2563eb;outline-offset:3px}
 .nt-sidebar-scroll{flex:1;min-height:0;overflow:auto}
 .matero-sidemenu .menu-item-heading{margin-top:14px}
 .matero-sidemenu .menu-item-heading:first-child{margin-top:4px}

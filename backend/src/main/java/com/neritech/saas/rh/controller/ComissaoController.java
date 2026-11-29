@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/rh/comissoes")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') or hasAuthority('FIN_COMISSOES') or hasAuthority('GERAL_CONFIG_SISTEMA')")
 @RequiredArgsConstructor
 @Tag(name = "ComissÃµes", description = "GestÃ£o de comissÃµes")
 public class ComissaoController {

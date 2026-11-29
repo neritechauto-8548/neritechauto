@@ -12,14 +12,13 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import java.time.LocalDate;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @AutoConfigureMockMvc
-@org.springframework.test.context.jdbc.Sql(scripts="/db/migration/V298__vinculo_comissao_conta_pagar.sql",
-    executionPhase=org.springframework.test.context.jdbc.Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class ComissaoQuitacaoTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -44,7 +43,7 @@ class ComissaoQuitacaoTenantIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.content[0].pago").value(false))
                 .andExpect(jsonPath("$.data.content[0].empresaNome").exists())
                 .andExpect(jsonPath("$.data.content[0].empresaCnpj").exists())
-                .andExpect(jsonPath("$.data.content[0].valorLiquido").exists());
+                .andExpect(jsonPath("$.data.content[0].valorLiquido").doesNotExist());
         mvc.perform(get("/v1/financeiro/comissoes").param("empresaId", Long.toString(a))
                 .param("paga", "true").param("size", "20").header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
@@ -55,6 +54,8 @@ class ComissaoQuitacaoTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/v1/financeiro/comissoes/{id}", comissaoB)
                 .param("empresaId", Long.toString(a)).header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/relatorios/comissoes").header("Authorization", "Bearer " + viewerA))
+                .andExpect(status().isForbidden());
 
         String pagamento = json.writeValueAsString(Map.of("dataPagamento", "2026-10-29", "gerarContaPagar", false));
         mvc.perform(post("/v1/financeiro/comissoes/{id}/quitar", comissaoA)
@@ -112,7 +113,7 @@ class ComissaoQuitacaoTenantIntegrationTest extends AbstractIntegrationTest {
                 .param("empresaId",Long.toString(empresa)).header("Authorization","Bearer "+token))
                 .andExpect(status().isOk());
         var corpo = json.writeValueAsString(Map.of(
-                "dataPagamento","2026-10-29","gerarContaPagar",true,
+                "dataPagamento",LocalDate.now().minusDays(1).toString(),"gerarContaPagar",true,
                 "planoContaId",plano,"tipoDocumento","OUTROS"));
         mvc.perform(post("/v1/financeiro/comissoes/{id}/quitar",comissao)
                 .param("empresaId",Long.toString(empresa))
@@ -139,6 +140,57 @@ class ComissaoQuitacaoTenantIntegrationTest extends AbstractIntegrationTest {
                     on c.id=r.conta_pagar_id and c.empresa_id=r.empresa_id
                 where r.empresa_id=? and r.comissao_id=? and c.status='CANCELADO'
                 """,Integer.class,empresa,comissao)).isEqualTo(1);
+        mvc.perform(get("/v1/financeiro/comissoes/planos-contas").param("empresaId", Long.toString(empresa))
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(plano));
+        mvc.perform(post("/v1/financeiro/comissoes/{id}/processar-quitacao", comissao)
+                .param("empresaId", Long.toString(empresa)).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.pago").value(true));
+        assertThat(jdbc.queryForObject("""
+                select count(*) from fin_comissao_conta_pagar r join fin_contas_pagar c
+                    on c.id=r.conta_pagar_id and c.empresa_id=r.empresa_id
+                where r.empresa_id=? and r.comissao_id=? and
+                  ((not r.ativa and c.status='CANCELADO') or (r.ativa and c.status='ABERTO'))
+                """, Integer.class, empresa, comissao)).isEqualTo(2);
+        mvc.perform(post("/v1/financeiro/comissoes/{id}/estornar",comissao)
+                .param("empresaId", Long.toString(empresa)).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.pago").value(false));
+        assertThat(jdbc.queryForObject("select count(*) from fin_comissao_conta_pagar where empresa_id=? and comissao_id=? and ativa",
+                Integer.class, empresa, comissao)).isZero();
+    }
+
+    @Test
+    void valorLiquidoVemDaOrigemDaComissao() throws Exception {
+        long empresa = empresa("VL");
+        long funcionario = funcionario(empresa, "VL");
+        long geral = comissao(empresa, funcionario);
+        long porItem = comissao(empresa, funcionario);
+        long cliente = jdbc.queryForObject("""
+                insert into cliente (empresa_id,tipo_cliente,nome_completo)
+                values (?,'PESSOA_FISICA','Cliente QA') returning id
+                """, Long.class, empresa);
+        long fatura = jdbc.queryForObject("""
+                insert into fin_faturas (empresa_id,cliente_id,numero_fatura,data_emissao,data_vencimento,
+                                         valor_produtos,valor_descontos,valor_total)
+                values (?,?,'QA-VALOR-LIQ',current_date,current_date,300,50,250) returning id
+                """, Long.class, empresa, cliente);
+        long item = jdbc.queryForObject("""
+                insert into fin_itens_fatura (fatura_id,descricao,quantidade,valor_unitario,
+                                               valor_total,desconto_valor,valor_liquido)
+                values (?,'Item QA',1,90,90,20,70) returning id
+                """, Long.class, fatura);
+        jdbc.update("update fin_comissoes_funcionarios set fatura_id=? where id=?", fatura, geral);
+        jdbc.update("update fin_comissoes_funcionarios set fatura_id=?,item_fatura_id=? where id=?", fatura, item, porItem);
+        String token = login(empresa, "valorliquido" + empresa + "@t.co", "ADMIN");
+        mvc.perform(get("/v1/financeiro/comissoes/{id}", geral).param("empresaId", Long.toString(empresa))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valorBase").value(100))
+                .andExpect(jsonPath("$.data.valorLiquido").value(250));
+        mvc.perform(get("/v1/financeiro/comissoes/{id}", porItem).param("empresaId", Long.toString(empresa))
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valorBase").value(100))
+                .andExpect(jsonPath("$.data.valorLiquido").value(70));
     }
 
     @Test
@@ -172,8 +224,15 @@ class ComissaoQuitacaoTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long empresa(String suffix) {
-        return jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id",
+        long id = jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id",
                 Long.class, suffix + Long.toString(System.nanoTime(),36), "Comissão " + suffix);
+        jdbc.update("""
+                insert into assinaturas_empresas
+                  (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status, subscription_ends_at)
+                select ?, id, CURRENT_DATE, CURRENT_DATE + 30, 0, 'ATIVO', now() + interval '30 days'
+                from planos_assinatura where nivel=3 and ativo
+                """, id);
+        return id;
     }
     private long funcionario(long empresa, String suffix) {
         return jdbc.queryForObject(

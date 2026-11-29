@@ -3,6 +3,7 @@ package com.neritech.saas.security;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.service.GrupoUsuarioService;
+import com.neritech.saas.rh.repository.FuncionarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -11,6 +12,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
@@ -23,6 +25,9 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final UsuarioRepository usuarioRepository;
     private final GrupoUsuarioService grupoUsuarioService;
+    private final FuncionarioRepository funcionarios;
+    @Value("${neritech.platform-admin.email:}")
+    private String emailAdministradorPlataforma;
 
     @Override
     @Transactional(readOnly = true)
@@ -41,13 +46,22 @@ public class CustomUserDetailsService implements UserDetailsService {
                     .forEach(permissao -> authorities.add(new SimpleGrantedAuthority(permissao)));
         }
 
+        if (emailAdministradorPlataforma != null && !emailAdministradorPlataforma.isBlank()
+                && usuario.getEmail().equalsIgnoreCase(emailAdministradorPlataforma.trim())) {
+            authorities.add(new SimpleGrantedAuthority("ADMIN_PLATAFORMA"));
+        }
+
+        boolean cadastroBloqueiaAcesso = funcionarios.findByEmpresaIdAndUsuarioId(usuario.getEmpresaId(), usuario.getId())
+                .map(com.neritech.saas.rh.domain.Funcionario::getStatus)
+                .map(com.neritech.saas.rh.domain.enums.StatusFuncionario::bloqueiaAcessoSistema).orElse(false);
         return User.builder()
                 .username(usuario.getEmail())
                 .password(usuario.getSenha())
-                .disabled(!usuario.getAtivo())
+                .disabled(!Boolean.TRUE.equals(usuario.getAtivo()) || usuario.isConvitePendente()
+                        || usuario.getDataExclusao() != null || cadastroBloqueiaAcesso)
                 .accountExpired(false)
                 .credentialsExpired(false)
-                .accountLocked(usuario.getBloqueado())
+                .accountLocked(Boolean.TRUE.equals(usuario.getBloqueado()))
                 .authorities(authorities)
                 .build();
     }

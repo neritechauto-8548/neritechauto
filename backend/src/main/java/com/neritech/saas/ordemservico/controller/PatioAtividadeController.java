@@ -47,7 +47,8 @@ public class PatioAtividadeController {
     public PatioAtividadeService.Atividade criar(@Valid @RequestBody CriarAtividade request) {
         return service.criar(new PatioAtividadeService.CriarAtividade(request.clienteId(),request.veiculoId(),
                 request.orcamentistaId(),request.statusOSId(),request.situacaoId(),request.diarioId(),
-                request.dataEntrada(),request.saidaPrevista(),request.observacaoInicial(),request.gerarOrdemServico()));
+                request.dataEntrada(),request.saidaPrevista(),request.observacaoInicial(),request.gerarOrdemServico(),
+                null, null));
     }
 
     @PutMapping("/atividades/{id}")

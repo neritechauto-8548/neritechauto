@@ -1,6 +1,6 @@
 package com.neritech.saas.integracao.domain;
 
-import com.neritech.saas.common.audit.BaseEntity;
+import com.neritech.saas.common.tenancy.TenantEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,7 +15,7 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "mapeamentos_dados")
-public class MapeamentoDados extends BaseEntity {
+public class MapeamentoDados extends TenantEntity {
 
     @ManyToOne
     @JoinColumn(name = "integracao_id")

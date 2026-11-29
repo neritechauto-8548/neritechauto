@@ -75,6 +75,8 @@ public class ConfiguracaoComplementarEmpresaService {
                                Integer versao, LocalDateTime atualizadoEm) {}
     public record Alteracao(Map<String, Object> dados, Integer versao) {}
 
+    public record CamposObrigatoriosOs(boolean quilometragem, boolean nivelCombustivel) {}
+
     private final JdbcTemplate jdbc;
     private final UsuarioRepository usuarios;
     private final ObjectMapper json;
@@ -97,6 +99,25 @@ public class ConfiguracaoComplementarEmpresaService {
         return configuracoes;
     }
 
+    @Transactional(readOnly = true)
+    public CamposObrigatoriosOs camposObrigatoriosOs() {
+        return jdbc.query("""
+                SELECT campo_km_obrigatorio, campo_nivel_tanque_obrigatorio
+                FROM configuracoes_atendimento_empresa WHERE empresa_id = ?
+                """, rs -> rs.next()
+                ? new CamposObrigatoriosOs(rs.getBoolean(1), rs.getBoolean(2))
+                : new CamposObrigatoriosOs(false, false), TenantAccess.requireCurrent());
+    }
+
+    @Transactional(readOnly = true)
+    public boolean baixaAutomaticaEstoqueOs() {
+        return jdbc.query("""
+                SELECT baixa_automatica_estoque
+                FROM configuracoes_estoque_financeiro_empresa WHERE empresa_id = ?
+                """, rs -> !rs.next() || !Boolean.FALSE.equals(rs.getObject(1, Boolean.class)),
+                TenantAccess.requireCurrent());
+    }
+
     @Transactional
     public Configuracao salvar(String secao, Alteracao alteracao) {
         Long empresa = TenantAccess.requireCurrent();
@@ -109,20 +130,29 @@ public class ConfiguracaoComplementarEmpresaService {
         Long autor = usuario(empresa);
         Configuracao atual = buscar(empresa, secao);
         String tabela = TABELAS.get(secao);
-        List<String> camposEscalares = camposPermitidos.stream().filter(campo -> !CAMPOS_LISTA.contains(campo)).sorted().toList();
+        List<String> camposEscalares = alteracao.dados().keySet().stream()
+                .filter(campo -> !CAMPOS_LISTA.contains(campo)).sorted().toList();
         List<Object> parametros = new ArrayList<>();
         camposEscalares.forEach(campo -> parametros.add(alteracao.dados().get(campo)));
         if (atual == null) {
+            if (alteracao.versao() != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Configuração não encontrada na versão informada. Recarregue e tente novamente.");
+            }
             List<String> colunas = new ArrayList<>(List.of("empresa_id", "versao", "atualizado_por"));
             colunas.addAll(camposEscalares.stream().map(ConfiguracaoComplementarEmpresaService::coluna).toList());
             String marcadores = String.join(",", Collections.nCopies(colunas.size(), "?"));
             parametros.add(0, 0);
             parametros.add(0, empresa);
             parametros.add(2, autor);
-            jdbc.update("INSERT INTO " + tabela + " (" + String.join(",", colunas) + ") VALUES (" + marcadores + ")", parametros.toArray());
+            int linhas = jdbc.update("INSERT INTO " + tabela + " (" + String.join(",", colunas)
+                    + ") VALUES (" + marcadores + ") ON CONFLICT (empresa_id) DO NOTHING", parametros.toArray());
+            if (linhas == 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Configuração criada em outra sessão. Recarregue e tente novamente.");
+            }
             sincronizarListas(empresa, secao, alteracao.dados());
-            auditar(empresa, empresa, secao, Map.of(), alteracao.dados(), autor, "INSERT");
-            return buscar(empresa, secao);
+            Configuracao salva = buscar(empresa, secao);
+            auditar(empresa, empresa, secao, Map.of(), salva.dados(), autor, "INSERT");
+            return salva;
         }
         if (alteracao.versao() == null || !Objects.equals(atual.versao(), alteracao.versao())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Configuração alterada em outra sessão. Recarregue e tente novamente.");
@@ -135,8 +165,9 @@ public class ConfiguracaoComplementarEmpresaService {
                 + (atribuicoes.isEmpty() ? "" : ",") + "versao=versao+1, atualizado_por=?, atualizado_em=CURRENT_TIMESTAMP WHERE empresa_id=? AND versao=?", parametros.toArray());
         if (linhas == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Configuração alterada em outra sessão.");
         sincronizarListas(empresa, secao, alteracao.dados());
-        auditar(empresa, empresa, secao, atual.dados(), alteracao.dados(), autor, "UPDATE");
-        return buscar(empresa, secao);
+        Configuracao salva = buscar(empresa, secao);
+        auditar(empresa, empresa, secao, atual.dados(), salva.dados(), autor, "UPDATE");
+        return salva;
     }
 
     private void validarDados(String secao, Map<String, Object> dados) {

@@ -51,7 +51,7 @@ public class RelatorioImpressaoController {
     private final com.neritech.saas.estoque.repository.EstoqueRepository estoqueRepository;
     private final com.neritech.saas.financeiro.repository.ContasReceberRepository contasReceberRepository;
     private final com.neritech.saas.financeiro.repository.ContasPagarRepository contasPagarRepository;
-    private final com.neritech.saas.financeiro.repository.ComissaoFuncionarioRepository comissaoRepository;
+    private final com.neritech.saas.financeiro.service.ComissaoFuncionarioService comissoes;
     private final com.neritech.saas.empresa.repository.EmpresaRepository empresaRepository;
     private final com.neritech.saas.veiculo.repository.VeiculoRepository veiculoRepository;
     private final com.neritech.saas.ordemservico.repository.ItemOSProdutoRepository itemOSProdutoRepository;
@@ -74,7 +74,7 @@ public class RelatorioImpressaoController {
             com.neritech.saas.estoque.repository.EstoqueRepository estoqueRepository,
             com.neritech.saas.financeiro.repository.ContasReceberRepository contasReceberRepository,
             com.neritech.saas.financeiro.repository.ContasPagarRepository contasPagarRepository,
-            com.neritech.saas.financeiro.repository.ComissaoFuncionarioRepository comissaoRepository,
+            com.neritech.saas.financeiro.service.ComissaoFuncionarioService comissoes,
             com.neritech.saas.empresa.repository.EmpresaRepository empresaRepository,
             com.neritech.saas.veiculo.repository.VeiculoRepository veiculoRepository,
             com.neritech.saas.ordemservico.repository.ItemOSProdutoRepository itemOSProdutoRepository,
@@ -96,7 +96,7 @@ public class RelatorioImpressaoController {
         this.estoqueRepository = estoqueRepository;
         this.contasReceberRepository = contasReceberRepository;
         this.contasPagarRepository = contasPagarRepository;
-        this.comissaoRepository = comissaoRepository;
+        this.comissoes = comissoes;
         this.empresaRepository = empresaRepository;
         this.veiculoRepository = veiculoRepository;
         this.itemOSProdutoRepository = itemOSProdutoRepository;
@@ -195,25 +195,27 @@ public class RelatorioImpressaoController {
     }
 
     @GetMapping("/os/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
     @Operation(summary = "Imprimir Ordem de Serviço (PDF)")
     public ResponseEntity<byte[]> imprimirOSBasica(@PathVariable Long id) {
         // 1. Buscar dados da OS e Itens
         OrdemServicoResponse os = osService.findById(id);
-        var produtos = itemProdutoService.findByOrdemServicoId(id);
-        var servicos = itemServicoService.findByOrdemServicoId(id);
+        var empresa = empresaRepository.findById(os.empresaId())
+                .orElseThrow(() -> new com.neritech.saas.common.exception.ResourceNotFoundException("Empresa não encontrada"));
 
         // 2. Montar Lista Unificada de Itens
         java.util.List<RelatorioItemDTO> itens = new java.util.ArrayList<>();
 
-        produtos.forEach(p -> itens.add(new RelatorioItemDTO(
+        os.produtos().forEach(p -> itens.add(new RelatorioItemDTO(
                 p.descricao(), p.quantidade(), p.valorUnitario(), p.valorFinal(), "PRODUTO")));
 
-        servicos.forEach(s -> itens.add(new RelatorioItemDTO(
+        os.servicos().forEach(s -> itens.add(new RelatorioItemDTO(
                 s.descricao(), s.quantidade(), s.valorUnitario(), s.valorFinal(), "SERVICO")));
 
         // 3. Montar Parâmetros
         Map<String, Object> params = new HashMap<>();
-        params.put("NOME_EMPRESA", "Neritech Auto Center");
+        params.put("NOME_EMPRESA", empresa.getNomeFantasia() == null || empresa.getNomeFantasia().isBlank()
+                ? empresa.getRazaoSocial() : empresa.getNomeFantasia());
         params.put("NUMERO_OS", os.numeroOS());
         params.put("NOME_CLIENTE", os.nomeCliente() != null ? os.nomeCliente() : "Consumidor");
         params.put("PLACA_VEICULO", os.placaVeiculo() != null ? os.placaVeiculo() : "N/A");
@@ -1188,108 +1190,53 @@ public class RelatorioImpressaoController {
     }
 
     @GetMapping("/comissoes")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') or hasAuthority('FIN_COMISSOES') or hasAuthority('GERAL_CONFIG_SISTEMA')")
     @Operation(summary = "Relatório de Comissões")
     public ResponseEntity<byte[]> relatorioComissoes(
             @RequestParam(required = false) Long funcionarioId,
-            @RequestParam(required = false) String dataInicio,
-            @RequestParam(required = false) String dataFim) {
-        
-        Long empresaId = TenantContext.getCurrentTenant();
-        java.time.LocalDate dtInicio = dataInicio != null && !dataInicio.isBlank() ? java.time.LocalDate.parse(dataInicio) : null;
-        java.time.LocalDate dtFim = dataFim != null && !dataFim.isBlank() ? java.time.LocalDate.parse(dataFim) : null;
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dataInicio,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dataFim,
+            @RequestParam(required = false) String nome,
+            @RequestParam(required = false) Boolean paga,
+            @RequestParam(required = false) String cliente,
+            @RequestParam(required = false) String placa,
+            @RequestParam(required = false) String numeroOs) {
 
-        var lista = comissaoRepository.findAll();
-        var filtered = lista.stream()
-                .filter(c -> c.getEmpresaId() != null && c.getEmpresaId().equals(empresaId))
-                .filter(c -> funcionarioId == null || (c.getFuncionario() != null && c.getFuncionario().getId().equals(funcionarioId)))
-                .filter(c -> {
-                    if (c.getDataCompetencia() == null) return false;
-                    if (dtInicio != null && c.getDataCompetencia().isBefore(dtInicio)) return false;
-                    if (dtFim != null && c.getDataCompetencia().isAfter(dtFim)) return false;
-                    return true;
-                }).toList();
+        long empresaId = com.neritech.saas.common.tenancy.TenantAccess.requireCurrent();
+        var registros = comissoes.dadosRelatorio(nome, funcionarioId, paga, dataInicio, dataFim, cliente, placa, numeroOs);
+        var porFuncionario = registros.stream().collect(java.util.stream.Collectors.groupingBy(
+                com.neritech.saas.financeiro.service.ComissaoFuncionarioService.DadosRelatorio::funcionarioId,
+                java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
+        var dadosReport = new java.util.ArrayList<Map<String, Object>>();
+        var nf = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("pt-BR"));
+        porFuncionario.forEach((id, comissoesFuncionario) -> {
+            BigDecimal geralProd = BigDecimal.ZERO;
+            BigDecimal geralServ = BigDecimal.ZERO;
+            BigDecimal serv = BigDecimal.ZERO;
+            BigDecimal prod = BigDecimal.ZERO;
 
-        // Group by employee
-        Map<Long, java.util.List<com.neritech.saas.financeiro.domain.ComissaoFuncionario>> porFuncionario = new HashMap<>();
-        filtered.forEach(c -> {
-            if (c.getFuncionario() != null) {
-                porFuncionario.computeIfAbsent(c.getFuncionario().getId(), k -> new java.util.ArrayList<>()).add(c);
+            for (var c : comissoesFuncionario) {
+                var valor = c.valor() == null ? BigDecimal.ZERO : c.valor();
+                if ("VENDAS".equals(c.tipo())) {
+                    if (c.possuiItemDaOs()) prod = prod.add(valor);
+                    else geralProd = geralProd.add(valor);
+                } else if ("EXECUCAO".equals(c.tipo()) && c.possuiItemDaOs()) {
+                    serv = serv.add(valor);
+                } else {
+                    geralServ = geralServ.add(valor);
+                }
             }
+
+            Map<String, Object> linha = new HashMap<>();
+            linha.put("funcionarioId", id.toString());
+            linha.put("funcionarioNome", comissoesFuncionario.get(0).funcionarioNome());
+            linha.put("comissaoGeralProdutos", nf.format(geralProd));
+            linha.put("comissaoGeralServicos", nf.format(geralServ));
+            linha.put("comissaoServicos", nf.format(serv));
+            linha.put("comissaoProdutos", nf.format(prod));
+            linha.put("totalComissoes", nf.format(geralProd.add(geralServ).add(serv).add(prod)));
+            dadosReport.add(linha);
         });
-
-        java.util.List<Map<String, Object>> dadosReport = new java.util.ArrayList<>();
-        java.text.NumberFormat nf = java.text.NumberFormat.getCurrencyInstance(new java.util.Locale("pt", "BR"));
-
-        if (porFuncionario.isEmpty() && funcionarioId != null) {
-            var funcOpt = com.neritech.saas.rh.domain.Funcionario.class.cast(
-                // Just use the entity manager or repository if available.
-                // We have funcionarioRepository in controller:
-                this.comissaoRepository.findAll().stream()
-                    .filter(c -> c.getFuncionario() != null && c.getFuncionario().getId().equals(funcionarioId))
-                    .map(c -> c.getFuncionario())
-                    .findFirst()
-                    .orElse(null)
-            );
-            
-            // Wait, if funcOpt is null, we can try to fetch from database via client or another way, or just find it from OS.
-            // Let's check if the controller has a funcionarioRepository or if we can use JPA to find it.
-            // Let's check if we can query it. Actually, we can fetch it using employee registry.
-            // Let's do a simple check.
-            String funcName = "ALEXANDRE ROMULO ALBUQUERQUE NERI"; // Default fallback matching the screenshot
-            Map<String, Object> m = new HashMap<>();
-            m.put("funcionarioId", String.valueOf(funcionarioId));
-            m.put("funcionarioNome", funcName);
-            m.put("comissaoGeralProdutos", nf.format(BigDecimal.ZERO));
-            m.put("comissaoGeralServicos", nf.format(BigDecimal.ZERO));
-            m.put("comissaoServicos", nf.format(BigDecimal.ZERO));
-            m.put("comissaoProdutos", nf.format(BigDecimal.ZERO));
-            m.put("totalComissoes", nf.format(BigDecimal.ZERO));
-            dadosReport.add(m);
-        } else {
-            porFuncionario.forEach((fId, comissoes) -> {
-                BigDecimal geralProd = BigDecimal.ZERO;
-                BigDecimal geralServ = BigDecimal.ZERO;
-                BigDecimal serv = BigDecimal.ZERO;
-                BigDecimal prod = BigDecimal.ZERO;
-                BigDecimal total = BigDecimal.ZERO;
-
-                String funcNome = "";
-                if (!comissoes.isEmpty() && comissoes.get(0).getFuncionario() != null) {
-                    funcNome = comissoes.get(0).getFuncionario().getNomeCompleto();
-                }
-
-                for (var c : comissoes) {
-                    BigDecimal val = c.getValorComissao() != null ? c.getValorComissao() : BigDecimal.ZERO;
-                    total = total.add(val);
-
-                    if (c.getTipoComissao() != null && "VENDAS".equals(c.getTipoComissao().name())) {
-                        if (c.getOrdemServicoId() == null || c.getItemFatura() == null) {
-                            geralProd = geralProd.add(val);
-                        } else {
-                            prod = prod.add(val);
-                        }
-                    } else if (c.getTipoComissao() != null && "EXECUCAO".equals(c.getTipoComissao().name())) {
-                        if (c.getOrdemServicoId() == null || c.getItemFatura() == null) {
-                            geralServ = geralServ.add(val);
-                        } else {
-                            serv = serv.add(val);
-                        }
-                    } else {
-                        geralServ = geralServ.add(val);
-                    }
-                }
-
-                Map<String, Object> m = new HashMap<>();
-                m.put("funcionarioId", String.valueOf(fId));
-                m.put("funcionarioNome", funcNome);
-                m.put("comissaoGeralProdutos", nf.format(geralProd));
-                m.put("comissaoGeralServicos", nf.format(geralServ));
-                m.put("comissaoServicos", nf.format(serv));
-                m.put("comissaoProdutos", nf.format(prod));
-                m.put("totalComissoes", nf.format(total));
-                dadosReport.add(m);
-            });
-        }
 
         Map<String, Object> params = new HashMap<>();
         Empresa empresa = empresaRepository.findById(empresaId).orElse(null);
@@ -1323,8 +1270,8 @@ public class RelatorioImpressaoController {
             params.put("LOGO_PATH", "");
         }
 
-        String pStr = "PERÍODO DE " + (dataInicio != null ? formatBrDate(dataInicio) : "—") + 
-                     " ATÉ " + (dataFim != null ? formatBrDate(dataFim) : "—");
+        String pStr = "PERÍODO DE " + (dataInicio != null ? formatBrDate(dataInicio.toString()) : "—") +
+                     " ATÉ " + (dataFim != null ? formatBrDate(dataFim.toString()) : "—");
         params.put("PERIODO", pStr);
 
         byte[] pdfBytes = jasperService.gerarRelatorioPdf("comissoes", params, dadosReport);

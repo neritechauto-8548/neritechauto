@@ -20,10 +20,8 @@ import { TableModule } from 'primeng/table';
 import { BadgeModule } from 'primeng/badge';
 import { TooltipModule } from 'primeng/tooltip';
 import { DialogModule } from 'primeng/dialog';
-import { ToastModule } from 'primeng/toast';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { FileUploadModule } from 'primeng/fileupload';
-import { MessageService, ConfirmationService, MenuItem } from 'primeng/api';
+import { MessageService, MenuItem } from 'primeng/api';
 // PrimeNG v20 tabs (standalone components)
 import { Tabs, TabList, Tab, TabPanels, TabPanel } from 'primeng/tabs';
 import { MenuModule } from 'primeng/menu';
@@ -35,15 +33,15 @@ import { AvatarModule } from 'primeng/avatar';
 import { OrdemServicoService } from '../ordem-servico.service';
 import { StatusOSService } from '../status-os.service';
 import { SetorService } from '../../configuracoes/setores/setor.service';
-import { FuncionarioService } from '../../configuracoes/colaboradores/funcionario.service';
 import { SituacaoService } from '../../configuracoes/situacao/situacao.service';
 import { LocalizacaoService } from '../../configuracoes/localizacao/localizacao.service';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
-import { EMPTY, expand, reduce, take } from 'rxjs';
-import { OrdemServicoResponse, OrdemServicoRequest, ItemOSProdutoRequest, ItemOSServicoRequest, DiagnosticoRequest, TipoOS, StatusOSResponse } from '../models/os.models';
+import { EMPTY, expand, filter, finalize, Observable, reduce, take } from 'rxjs';
+import { OrdemServicoResponse, OrdemServicoRequest, ItemOSProdutoRequest, ItemOSServicoRequest, DiagnosticoRequest, MetodoAprovacao, TipoOS, StatusOSResponse } from '../models/os.models';
+import { ConfirmationService as ConfirmacaoGlobal } from '@shared/services/confirmation.service';
 import { ClientesService, ClienteResponseDTO } from '../../cliente/cliente/cliente.service';
 import { CadastroCliente } from '../../cliente/cadastro-cliente/cadastro-cliente';
 import { CadastroVeiculo } from '../../veiculo/cadastro-veiculo/cadastro-veiculo';
@@ -87,8 +85,6 @@ interface ViewItem {
     TableModule,
     BadgeModule,
     TooltipModule,
-    ToastModule,
-    ConfirmDialogModule,
     ToolbarModule,
     CardModule,
     AvatarModule,
@@ -108,7 +104,6 @@ interface ViewItem {
     CadastroVeiculo,
     HistoricoVeiculoDetalhe,
   ],
-  providers: [MessageService, ConfirmationService]
 })
 export class VisualizarOS implements OnInit, OnDestroy {
   private readonly clientesService = inject(ClientesService);
@@ -281,10 +276,80 @@ export class VisualizarOS implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly osService = inject(OrdemServicoService);
   private readonly messageService = inject(MessageService);
-  private readonly confirmationService = inject(ConfirmationService);
+  private readonly confirmacaoGlobal = inject(ConfirmacaoGlobal);
+  salvandoOrdem = false;
+  dialogoAutorizacao = false;
+  metodoAutorizacao = MetodoAprovacao.PRESENCIAL;
+  readonly metodosAutorizacao = [
+    { value: MetodoAprovacao.PRESENCIAL, label: 'Presencial' },
+    { value: MetodoAprovacao.TELEFONE, label: 'Telefone' },
+    { value: MetodoAprovacao.WHATSAPP, label: 'WhatsApp' },
+    { value: MetodoAprovacao.EMAIL, label: 'E-mail' },
+    { value: MetodoAprovacao.APP, label: 'Aplicativo' },
+  ];
+
+  get podeEditarOrdem(): boolean {
+    return !!this.currentOS && !!this.permissoes.getPermission('OS_EDITAR') && !this.ordemEncerrada;
+  }
+
+  get ordemEncerrada(): boolean {
+    const status = this.statusLista.find(s => s.id === this.currentOS?.statusId);
+    return Boolean(status?.finalizaOS || status?.cancelaOS);
+  }
+
+  get statusCancelar(): StatusOSResponse | undefined {
+    return this.statusLista.find(s => s.ativo !== false && s.cancelaOS);
+  }
+
+  get statusFechar(): StatusOSResponse | undefined {
+    const ativos = this.statusLista.filter(s => s.ativo !== false && s.finalizaOS);
+    return ativos.find(s => s.codigo === 'CONCLUIDA') ?? ativos[0];
+  }
+
+  confirmarAutorizacao(): void {
+    const ordem = this.currentOS;
+    if (!ordem || ordem.versao == null || this.salvandoOrdem || !this.podeEditarOrdem) return;
+    this.salvandoOrdem = true;
+    this.osService.autorizar(ordem.id, this.metodoAutorizacao, ordem.versao)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.salvandoOrdem = false))
+      .subscribe({
+        next: atualizada => {
+          this.dialogoAutorizacao = false;
+          this.applyOS(atualizada);
+          this.messageService.add({ severity: 'success', summary: 'Autorização registrada' });
+        },
+        error: erro => this.messageService.add({ severity: 'error', summary: 'Falha ao autorizar a OS', detail: erro?.error?.message }),
+      });
+  }
+
+  confirmarEncerramento(status: StatusOSResponse, cancelar: boolean): void {
+    const ordem = this.currentOS;
+    const versao = ordem?.versao;
+    if (!ordem || versao == null || this.salvandoOrdem || !this.podeEditarOrdem) return;
+    this.confirmacaoGlobal.confirm({
+      title: cancelar ? 'Cancelar ordem de serviço' : 'Fechar ordem de serviço',
+      message: cancelar
+        ? 'A OS ' + ordem.numeroOS + ' será cancelada e ficará disponível no histórico.'
+        : 'A OS ' + ordem.numeroOS + ' será fechada. A operação poderá gerar fatura e baixa de estoque conforme a configuração.',
+      type: cancelar ? 'danger' : 'warning',
+      confirmText: cancelar ? 'Cancelar OS' : 'Fechar OS',
+      cancelText: 'Voltar',
+    }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.salvandoOrdem = true;
+      this.osService.alterarStatus(ordem.id, status.id, versao)
+        .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.salvandoOrdem = false))
+        .subscribe({
+          next: atualizada => {
+            this.applyOS(atualizada);
+            this.carregarPagamentosOS(ordem.id);
+            this.messageService.add({ severity: 'success', summary: cancelar ? 'Ordem cancelada' : 'Ordem fechada' });
+          },
+          error: erro => this.messageService.add({ severity: 'error', summary: 'Falha ao alterar situação da OS', detail: erro?.error?.message }),
+        });
+    });
+  }
   private readonly statusService = inject(StatusOSService);
   private readonly setorService = inject(SetorService);
-  private readonly funcionarioService = inject(FuncionarioService);
   private readonly situacaoOficinaService = inject(SituacaoService);
   private readonly localizacaoPatioService = inject(LocalizacaoService);
   private readonly overlay = inject(Overlay);
@@ -387,40 +452,18 @@ export class VisualizarOS implements OnInit, OnDestroy {
       }
     });
 
-    // Carrega lista de funcionários
-    this.funcionarioService.list({ size: 100 }).subscribe({
-      next: (resp) => {
-        const list = resp?.content || [];
-        if (list.length > 0) {
-          this.funcionarioOptions = list.map((f: any) => ({
-            label: f.nomeCompleto || f.nome,
-            value: f.nomeCompleto || f.nome
-          }));
-          this.incluir.funcionario = this.funcionarioOptions[0].value;
-
-          this.responsavelOptions = list.map((f: any) => ({
-            label: `${f.id} - ${f.nomeCompleto || f.nome}`,
-            value: `${f.id} - ${f.nomeCompleto || f.nome}`
-          }));
-
-          if (this.currentOS?.consultorResponsavelId) {
-            this.atualizarResponsavelNome(this.currentOS.consultorResponsavelId);
-          } else {
-            this.responsavel = this.responsavelOptions[0].value;
-          }
-        } else {
-          this.funcionarioOptions = [{ label: '1 - ALEXANDRE ROM', value: '1 - ALEXANDRE ROM' }];
-          this.responsavelOptions = [{ label: '1 - ALEXANDRE ROM', value: '1 - ALEXANDRE ROM' }];
-          this.responsavel = '1 - ALEXANDRE ROM';
+    this.osService.opcoesAbertura().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ responsaveis }) => {
+        this.funcionarioOptions = responsaveis.map(f => ({ label: f.nome, value: f.nome }));
+        this.responsavelOptions = responsaveis.map(f => ({
+          label: f.nome, value: `${f.id} - ${f.nome}`
+        }));
+        if (this.currentOS?.consultorResponsavelId) {
+          this.atualizarResponsavelNome(this.currentOS.consultorResponsavelId);
         }
       },
-      error: () => {
-        this.funcionarioOptions = [{ label: '1 - ALEXANDRE ROM', value: '1 - ALEXANDRE ROM' }];
-        this.responsavelOptions = [{ label: '1 - ALEXANDRE ROM', value: '1 - ALEXANDRE ROM' }];
-        this.responsavel = '1 - ALEXANDRE ROM';
-      }
+      error: () => {}
     });
-
     // Carrega Situações da Oficina
     this.situacaoOficinaService.list({ size: 1000 }).subscribe({
       next: (resp) => {
@@ -499,7 +542,6 @@ export class VisualizarOS implements OnInit, OnDestroy {
     this.osService.getById(id).subscribe({
       next: (os) => {
         this.applyOS(os);
-        this.carregarItens(id);
         this.carregarSolicitacoes(id);
         this.carregarChecklistsOS(id);
         this.carregarPagamentosOS(id);
@@ -512,42 +554,39 @@ export class VisualizarOS implements OnInit, OnDestroy {
   }
 
   carregarItens(osId: number) {
-    this.itens = [];
-    this.totalServicos = 0;
-    this.totalProdutos = 0;
-    this.total = 0;
+    this.osService.getById(osId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ordem => {
+        this.currentOS = ordem;
+        this.preencherItens(ordem);
+      },
+      error: erro => this.messageService.add({ severity: 'error', summary: 'Falha ao atualizar itens', detail: erro?.error?.message }),
+    });
+  }
 
-    // Carregar Produtos
-    this.osService.getProdutos(osId).subscribe(produtos => {
-      const mappedProds = produtos.map(p => ({
+  private preencherItens(ordem: OrdemServicoResponse): void {
+    this.itens = [
+      ...(ordem.produtos ?? []).map(p => ({
         id: p.id,
         descricao: p.descricao || p.nomeProduto || 'Produto',
         qtd: p.quantidade,
         preco: p.valorUnitario,
-        total: p.valorTotal,
+        total: p.valorFinal,
         tipo: 'produto' as const,
-        status: 'aprovado' as const, // Status inicial
+        status: p.aprovadoCliente ? 'aprovado' as const : 'aguardando' as const,
         original: p
-      }));
-      this.itens.push(...mappedProds);
-      this.calculateTotals();
-    });
-
-    // Carregar Serviços
-    this.osService.getServicos(osId).subscribe(servicos => {
-      const mappedServs = servicos.map(s => ({
+      })),
+      ...(ordem.servicos ?? []).map(s => ({
         id: s.id,
         descricao: s.descricao || s.nomeServico || 'Serviço',
         qtd: s.quantidade || 1,
         preco: s.valorUnitario,
-        total: s.valorTotal,
+        total: s.valorFinal,
         tipo: 'servico' as const,
-        status: 'aprovado' as const, // Status inicial
+        status: s.aprovadoCliente ? 'aprovado' as const : 'aguardando' as const,
         original: s
-      }));
-      this.itens.push(...mappedServs);
-      this.calculateTotals();
-    });
+      })),
+    ];
+    this.calculateTotals();
   }
 
   calculateTotals() {
@@ -558,7 +597,7 @@ export class VisualizarOS implements OnInit, OnDestroy {
     this.totalAguardando = this.itens.filter(i => i.status === 'aguardando').reduce((acc, cur) => acc + cur.total, 0);
     this.totalNegado = this.itens.filter(i => i.status === 'negado').reduce((acc, cur) => acc + cur.total, 0);
     
-    this.total = this.totalAprovado; // O total da OS geralmente é apenas o aprovado
+    this.total = this.currentOS?.valorTotal ?? this.totalServicos + this.totalProdutos;
   }
 
   carregarSolicitacoes(osId: number) {
@@ -668,13 +707,24 @@ export class VisualizarOS implements OnInit, OnDestroy {
     );
   }
 
-  alternarStatusItem(i: ViewItem) {
-    const statusCycle: ('aprovado' | 'aguardando' | 'negado')[] = ['aprovado', 'aguardando', 'negado'];
-    const currentIndex = statusCycle.indexOf(i.status || 'aprovado');
-    const nextIndex = (currentIndex + 1) % statusCycle.length;
-    i.status = statusCycle[nextIndex];
-    // Aqui você pode adicionar uma chamada ao serviço para salvar o novo status no banco, se necessário.
-    this.calculateTotals();
+  alternarStatusItem(item: ViewItem) {
+    if (!this.podeEditarOrdem || this.salvandoOrdem || !this.currentOS || !item.original) return;
+    const id = this.currentOS.id;
+    const registro = {
+      ...item.original, ordemServicoId: id,
+      aprovadoCliente: item.status !== 'aprovado',
+    };
+    const atualizar: Observable<unknown> = item.tipo === 'produto'
+      ? this.osService.updateProduto(item.id, registro)
+      : this.osService.updateServico(item.id, registro);
+    this.salvandoOrdem = true;
+    atualizar.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.salvandoOrdem = false)).subscribe({
+      next: () => {
+        this.carregarItens(id);
+        this.messageService.add({ severity: 'success', summary: 'Aprovação do item atualizada' });
+      },
+      error: erro => this.messageService.add({ severity: 'error', summary: 'Falha ao alterar aprovação do item', detail: erro?.error?.message }),
+    });
   }
 
   totalServicos = 0.0;
@@ -785,19 +835,17 @@ export class VisualizarOS implements OnInit, OnDestroy {
   excluirSolicitacao(s: { idSolicitacao?: number; id?: number; descricao: string }) {
     const id = s.idSolicitacao || s.id;
     if (!id) return;
-    this.confirmationService.confirm({
+    this.confirmacaoGlobal.confirm({
       message: `Deseja excluir a solicitação "${s.descricao}"?`,
-      header: 'Confirmação',
-      icon: 'pi pi-exclamation-triangle',
-      accept: () => {
-        this.osService.deleteDiagnostico(id).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Solicitação excluída' });
-            this.carregarSolicitacoes(this.orcamentoNumero);
-          },
-          error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao excluir solicitação' })
-        });
-      }
+      title: 'Excluir solicitação', type: 'danger', confirmText: 'Excluir',
+    }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.osService.deleteDiagnostico(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Solicitação excluída' });
+          this.carregarSolicitacoes(this.orcamentoNumero);
+        },
+        error: erro => this.messageService.add({ severity: 'error', summary: 'Falha ao excluir solicitação', detail: erro?.error?.message }),
+      });
     });
   }
 
@@ -925,11 +973,11 @@ export class VisualizarOS implements OnInit, OnDestroy {
   // Popup "Incluir" (Produtos e Serviços)
   incluirDialogVisible = false;
   incluirTabIndex = 0;
-  funcionarioOptions = [{ label: '1 - ALEXANDRE ROM', value: '1 - ALEXANDRE ROM' }];
+  funcionarioOptions: { label: string; value: string }[] = [];
   setorOptions = [{ label: 'Sem escolher', value: 'NONE' }];
 
   incluir = {
-    funcionario: '1 - ALEXANDRE ROM',
+    funcionario: '',
     setor: 'NONE',
     descricao: '',
     quantidade: 1,
@@ -1085,29 +1133,20 @@ export class VisualizarOS implements OnInit, OnDestroy {
   }
 
   removerItem(item: ViewItem) {
-    this.confirmationService.confirm({
+    if (this.salvandoOrdem || this.ordemEncerrada) return;
+    this.confirmacaoGlobal.confirm({
       message: `Deseja remover o item "${item.descricao}"?`,
-      header: 'Confirmação',
-      icon: 'pi pi-exclamation-triangle',
-      accept: () => {
-        if (item.tipo === 'produto') {
-          this.osService.deleteProduto(item.id).subscribe({
-            next: () => {
-              this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Produto removido' });
-              this.carregarItens(this.orcamentoNumero);
-            },
-            error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao remover produto' }),
-          });
-        } else {
-          this.osService.deleteServico(item.id).subscribe({
-            next: () => {
-              this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Serviço removido' });
-              this.carregarItens(this.orcamentoNumero);
-            },
-            error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao remover serviço' }),
-          });
-        }
-      }
+      title: 'Remover item', type: 'danger', confirmText: 'Remover item',
+    }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.salvandoOrdem = true;
+      const excluir = item.tipo === 'produto' ? this.osService.deleteProduto(item.id) : this.osService.deleteServico(item.id);
+      excluir.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.salvandoOrdem = false)).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Item removido' });
+          this.carregarItens(this.orcamentoNumero);
+        },
+        error: erro => this.messageService.add({ severity: 'error', summary: 'Falha ao remover item', detail: erro?.error?.message }),
+      });
     });
   }
 
@@ -1242,12 +1281,17 @@ export class VisualizarOS implements OnInit, OnDestroy {
 
   excluirFotoOS(f: any) {
     if (!f?.id) return;
-    this.osService.deleteOsFoto(f.id).subscribe({
-      next: () => {
-        this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Foto excluída' });
-        this.carregarFotosOS(this.orcamentoNumero);
-      },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao excluir foto' })
+    this.confirmacaoGlobal.confirm({
+      title: 'Excluir foto', type: 'danger', confirmText: 'Excluir foto',
+      message: 'A foto selecionada será removida desta ordem de serviço.',
+    }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.osService.deleteOsFoto(f.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Foto excluída' });
+          this.carregarFotosOS(this.orcamentoNumero);
+        },
+        error: erro => this.messageService.add({ severity: 'error', summary: 'Falha ao excluir foto', detail: erro?.error?.message }),
+      });
     });
   }
   fecharPagamentoDialog() { this.pagamentoDialogVisible = false; }
@@ -1459,6 +1503,7 @@ export class VisualizarOS implements OnInit, OnDestroy {
 
   private applyOS(os: OrdemServicoResponse) {
     this.currentOS = os;
+    this.preencherItens(os);
     this.atualizarDadosVinculados();
     this.isOrcamento = os?.tipoOS === TipoOS.ORCAMENTO;
     this.placa = os?.placaVeiculo || '';
@@ -1510,7 +1555,7 @@ export class VisualizarOS implements OnInit, OnDestroy {
     if (found) {
       this.responsavel = found.value;
     } else {
-      this.responsavel = `${id} - Carregando...`;
+      this.responsavel = `${id} - Responsável indisponível`;
     }
   }
 
@@ -1545,7 +1590,7 @@ export class VisualizarOS implements OnInit, OnDestroy {
   }
 
   salvarCabecalho() {
-    if (!this.orcamentoNumero) return;
+    if (!this.orcamentoNumero || !this.podeEditarOrdem || this.salvandoOrdem) return;
     
     // Sempre re-resolve o statusId baseado no status selecionado (evitar usar o cached se tiver mudado)
     let idParaSalvar = this.statusId;
@@ -1569,15 +1614,17 @@ export class VisualizarOS implements OnInit, OnDestroy {
       statusId: idParaSalvar,
     };
     
-    console.log('--- PAYLOAD SALVAR CABECALHO ---', dto);
-    
-    this.osService.update(this.orcamentoNumero, dto).subscribe({
-      next: () => {
-         this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Alterações salvas' });
-         this.carregarOS(this.orcamentoNumero); // Recarregar para fixar campos
-      },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível salvar' }),
-    });
+    this.salvandoOrdem = true;
+    this.osService.update(this.orcamentoNumero, dto, this.currentOS?.versao)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.salvandoOrdem = false))
+      .subscribe({
+        next: atualizada => {
+          this.applyOS(atualizada);
+          this.editing = false;
+          this.messageService.add({ severity: 'success', summary: 'Alterações salvas' });
+        },
+        error: erro => this.messageService.add({ severity: 'error', summary: 'Não foi possível salvar', detail: erro?.error?.message }),
+      });
   }
 
   private composeDateTime(date: string, time: string): string | undefined {

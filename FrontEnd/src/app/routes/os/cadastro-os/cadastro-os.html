@@ -1,8 +1,5 @@
 <div class="cadastro-os-pagina flex flex-col h-full bg-slate-50 relative min-h-screen" [class.em-painel]="emPainel" [cdkTrapFocus]="emPainel" [cdkTrapFocusAutoCapture]="emPainel" [attr.role]="emPainel ? 'dialog' : null" [attr.aria-modal]="emPainel ? 'true' : null" aria-labelledby="titulo-cadastro-os">
 
-  <p-confirmDialog [style]="{width: '450px'}" />
-  <p-toast [style]="{top: '90px'}" [baseZIndex]="99999" />
-
   <!-- Action Bar (Sticky Top) — padrão cadastro-veiculo -->
   <div class="cabecalho-cadastro-os bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm backdrop-blur-sm">
     <div class="flex items-center gap-4">
@@ -37,7 +34,7 @@
         class="px-3.5 py-2 rounded-md border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 transition-colors text-sm shadow-sm">
         Cancelar
       </button>
-      <button (click)="salvarHeader()" [disabled]="loading"
+      <button (click)="salvarHeader()" [disabled]="loading || !opcoesCarregadas"
         class="px-3.5 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 shadow-sm transition-colors text-sm flex items-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed">
         <i class="pi pi-check text-xs" *ngIf="!loading"></i>
         <i class="pi pi-spin pi-spinner text-xs" *ngIf="loading"></i>
@@ -55,6 +52,12 @@
       </div>
       <div class="p-6 grid grid-cols-1 md:grid-cols-4 gap-6">
 
+        <div class="space-y-1 md:col-span-4">
+          <label for="abertura-os-empresa" class="text-xs font-bold text-slate-700">Empresa</label>
+          <input pInputText id="abertura-os-empresa" [value]="empresa" readonly class="w-full modern-input" />
+          <button *ngIf="!opcoesCarregadas" type="button" (click)="carregarOpcoesAbertura()" class="text-sm text-blue-700 underline">Carregar dados da empresa</button>
+        </div>
+
         <!-- Número OS -->
         <div class="space-y-1">
           <label class="text-xs font-bold text-slate-700">Número OS</label>
@@ -63,25 +66,26 @@
 
         <!-- Tipo OS -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Tipo OS *</label>
-          <p-select formControlName="tipoOS" [options]="tipoOSOptions"
+          <label for="abertura-os-tipo" class="text-xs font-bold text-slate-700">Tipo de complemento *</label>
+          <p-select inputId="abertura-os-tipo" formControlName="tipoOS" [options]="tipoOSOptions"
             placeholder="Selecione..." styleClass="w-full modern-select"
-            appendTo="body" [disabled]="!!osId || lockTipoOS" />
+            appendTo="body" [overlayOptions]="emPainel ? opcoesSobreposicao : undefined" [disabled]="!!osId || lockTipoOS" />
         </div>
 
         <!-- Status -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Status</label>
-          <p-select formControlName="statusId" [options]="statusOptions"
+          <label for="abertura-os-status" class="text-xs font-bold text-slate-700">Status</label>
+          <p-select inputId="abertura-os-status" formControlName="statusId" [options]="statusOptions"
             optionLabel="label" optionValue="value"
-            styleClass="w-full modern-select" appendTo="body" />
+            styleClass="w-full modern-select" appendTo="body" [overlayOptions]="emPainel ? opcoesSobreposicao : undefined" />
         </div>
 
         <!-- Responsável -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Responsável</label>
-          <p-select formControlName="funcionario" [options]="funcionarios"
-            styleClass="w-full modern-select" appendTo="body" />
+          <label for="abertura-os-orcamentista" class="text-xs font-bold text-slate-700">Orçamentista <span *ngIf="!osId">*</span></label>
+          <p-select inputId="abertura-os-orcamentista" formControlName="funcionario" [options]="funcionarios"
+            optionLabel="nome" optionValue="id" placeholder="Selecione um orçamentista"
+            styleClass="w-full modern-select" appendTo="body" [overlayOptions]="emPainel ? opcoesSobreposicao : undefined" />
         </div>
       </div>
     </div>
@@ -95,18 +99,19 @@
 
         <!-- Cliente -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Cliente *</label>
-          <p-autoComplete formControlName="cliente"
+          <label for="abertura-os-cliente" class="text-xs font-bold text-slate-700">Cliente *</label>
+          <p-autoComplete inputId="abertura-os-cliente" formControlName="cliente"
             [suggestions]="clientesFiltrados"
             (completeMethod)="filtrarClientes($event)"
             (onSelect)="onClienteSelect($event)"
+            (onClear)="limparVeiculos()"
             optionLabel="displayName"
             placeholder="Busca de cliente..."
             [forceSelection]="true"
             inputStyleClass="w-full modern-input"
             styleClass="w-full"
             [dropdown]="true"
-            appendTo="body"
+            appendTo="body" [overlayOptions]="emPainel ? opcoesSobreposicao : undefined"
             [disabled]="!!osId">
             <ng-template let-cli pTemplate="item">
               <div class="flex flex-col py-1">
@@ -119,34 +124,19 @@
 
         <!-- Veículo -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Veículo</label>
-          <p-select formControlName="veiculoId" [options]="veiculos"
-            placeholder="Selecione o veículo"
-            styleClass="w-full modern-select"
-            appendTo="body"
-            [disabled]="!osForm.get('cliente')?.value" />
+          <label for="abertura-os-veiculo" class="text-xs font-bold text-slate-700">Veículo</label>
+          <select id="abertura-os-veiculo" formControlName="veiculoId" class="w-full modern-input">
+            <option [ngValue]="null">Selecione o veículo</option>
+            <option *ngFor="let veiculo of veiculos" [ngValue]="veiculo.value">{{ veiculo.label }}</option>
+          </select>
         </div>
 
-        <!-- KM Entrada -->
-        <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">KM Entrada</label>
-          <p-inputNumber formControlName="km" styleClass="w-full" inputStyleClass="modern-input w-full" />
-        </div>
-
-        <!-- Checkboxes -->
-        <div class="flex items-center gap-6 pt-5">
-          <div class="flex items-center gap-2">
-            <p-checkbox formControlName="reservico" [binary]="true" inputId="reservico" />
-            <label for="reservico" class="text-sm font-medium text-slate-700 cursor-pointer">Retorno/Garantia</label>
-          </div>
-          <div class="flex items-center gap-2">
-            <p-checkbox formControlName="reboque" [binary]="true" inputId="reboque" />
-            <label for="reboque" class="text-sm font-medium text-slate-700 cursor-pointer">Veio de Reboque</label>
-          </div>
-        </div>
       </div>
       @if (emPainel) {
-        <div class="continuar-abertura-os"><button type="button" (click)="etapaAbertura = 2; complemento.scrollIntoView({ block: 'start', behavior: 'smooth' })">Continuar <i class="pi pi-arrow-right" aria-hidden="true"></i></button></div>
+        <div class="continuar-abertura-os flex flex-wrap gap-3">
+          <button type="button" class="sem-veiculo" (click)="continuarAbertura(complemento, true)">Ordem de serviço sem veículo</button>
+          <button type="button" (click)="continuarAbertura(complemento)" [disabled]="!osForm.value.veiculoId">Continuar <i class="pi pi-arrow-right" aria-hidden="true"></i></button>
+        </div>
       }
     </div>
 
@@ -159,30 +149,42 @@
 
         <!-- Data Entrada -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Data Entrada</label>
-          <p-datepicker formControlName="dataEntrada" dateFormat="dd/mm/yy"
-            styleClass="w-full" inputStyleClass="modern-input" />
+          <label for="abertura-os-data-entrada" class="text-xs font-bold text-slate-700">Data de entrada *</label>
+          <input pInputText id="abertura-os-data-entrada" type="date" formControlName="dataEntrada" class="w-full modern-input" />
         </div>
 
         <!-- Hora Entrada -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Hora Entrada</label>
-          <p-inputMask mask="99:99" formControlName="horaEntrada"
-            styleClass="w-full" inputStyleClass="modern-input" />
+          <label for="abertura-os-hora-entrada" class="text-xs font-bold text-slate-700">Hora de entrada</label>
+          <input pInputText id="abertura-os-hora-entrada" type="time" formControlName="horaEntrada" class="w-full modern-input" />
         </div>
 
         <!-- Previsão Entrega -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Previsão Entrega</label>
-          <p-datepicker formControlName="dataPrevisao" dateFormat="dd/mm/yy"
-            styleClass="w-full" inputStyleClass="modern-input" />
+          <label for="abertura-os-data-saida" class="text-xs font-bold text-slate-700">Saída prevista</label>
+          <input pInputText id="abertura-os-data-saida" type="date" formControlName="dataPrevisao" class="w-full modern-input" />
         </div>
 
         <!-- Hora Previsão -->
         <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-700">Hora</label>
-          <p-inputMask mask="99:99" formControlName="horaPrevisao"
-            styleClass="w-full" inputStyleClass="modern-input" />
+          <label for="abertura-os-hora-saida" class="text-xs font-bold text-slate-700">Hora da saída prevista</label>
+          <input pInputText id="abertura-os-hora-saida" type="time" formControlName="horaPrevisao" class="w-full modern-input" />
+        </div>
+        <div class="space-y-1">
+          <label for="abertura-os-km" class="text-xs font-bold text-slate-700">Km atual <span *ngIf="quilometragemObrigatoria">*</span></label>
+          <p-inputNumber inputId="abertura-os-km" formControlName="km" [min]="0" [maxFractionDigits]="0"
+            styleClass="w-full" inputStyleClass="modern-input w-full" />
+        </div>
+        <div class="space-y-1">
+          <label for="abertura-os-tanque" class="text-xs font-bold text-slate-700">Nível do tanque <span *ngIf="nivelCombustivelObrigatorio">*</span></label>
+          <select id="abertura-os-tanque" formControlName="nivelCombustivel" class="w-full modern-input">
+            <option [ngValue]="null">Selecione o nível do tanque</option>
+            <option *ngFor="let nivel of niveisCombustivel" [ngValue]="nivel.value">{{ nivel.label }}</option>
+          </select>
+        </div>
+        <div *ngIf="!osId && osForm.value.veiculoId" class="flex items-center gap-2 col-span-full">
+          <p-checkbox formControlName="gerarAtividade" [binary]="true" inputId="abertura-os-atividade" />
+          <label for="abertura-os-atividade" class="text-sm">Gerar atividade ao abrir a OS</label>
         </div>
       </div>
     </div>
@@ -213,7 +215,7 @@
   @if (emPainel && etapaAbertura === 2) {
     <footer class="rodape-cadastro-os">
       <button type="button" (click)="etapaAbertura = 1; dadosVeiculo.scrollIntoView({ block: 'start', behavior: 'smooth' })"><i class="pi pi-angle-left"></i> Voltar</button>
-      <button type="button" class="salvar-cadastro-os" (click)="salvarHeader()" [disabled]="loading">{{ loading ? 'Salvando...' : 'Salvar ordem de serviço' }} <i class="pi pi-save"></i></button>
+      <button type="button" class="salvar-cadastro-os" (click)="salvarHeader()" [disabled]="loading || !opcoesCarregadas">{{ loading ? 'Salvando...' : 'Salvar ordem de serviço' }} <i class="pi pi-save" aria-hidden="true"></i></button>
     </footer>
   }
   @if (osId && !isOrcamento) {
@@ -337,7 +339,7 @@
       <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Validade (Dias)</label>
-          <p-inputNumber formControlName="prazoValidade" styleClass="w-full" />
+          <p-inputNumber formControlName="prazoValidade" [min]="1" [max]="365" placeholder="Padrão da empresa" styleClass="w-full" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Vencimento</label>

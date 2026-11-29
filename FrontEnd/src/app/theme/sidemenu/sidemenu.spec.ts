@@ -1,7 +1,10 @@
-import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
-import { MenuService } from '@core';
+import { MenuService, SettingsService } from '@core';
+import { Sidebar } from '../sidebar/sidebar';
 import { NavAccordion } from './nav-accordion';
 import { NavAccordionItem } from './nav-accordion-item';
 import { isSafeExternalUrl } from './sidemenu';
@@ -45,5 +48,67 @@ describe('Sidebar active branches', () => {
     expect(isSafeExternalUrl('javascript:alert(1)')).toBeFalse();
     expect(isSafeExternalUrl('https://')).toBeFalse();
     expect(isSafeExternalUrl('https://user:secret@example.com')).toBeFalse();
+  });
+});
+
+@Component({ template: '' })
+class MenuTestPage {}
+
+describe('Expansão da barra lateral ao clicar no menu', () => {
+  let fixture: ComponentFixture<Sidebar>;
+  let router: Router;
+  let expandir: jasmine.Spy;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [Sidebar, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([
+          { path: 'home', component: MenuTestPage },
+          { path: 'empresa', component: MenuTestPage },
+        ]),
+        { provide: SettingsService, useValue: {} },
+      ],
+    });
+    TestBed.inject(MenuService).set([
+      { name: 'Início', route: 'home', type: 'link', icon: 'home' },
+      { name: 'Administração', route: '', type: 'sub', icon: 'settings', children: [
+        { name: 'Empresa', route: 'empresa', type: 'link' },
+      ] },
+    ]);
+    router = TestBed.inject(Router);
+    fixture = TestBed.createComponent(Sidebar);
+    fixture.componentRef.setInput('toggleChecked', true);
+    expandir = jasmine.createSpy('expandir');
+    fixture.componentInstance.toggleCollapsed.subscribe(expandir);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('expande ao clicar em um link e navega para a página', async () => {
+    fixture.nativeElement.querySelector('a[aria-label="Início"]').click();
+    await fixture.whenStable();
+
+    expect(expandir).toHaveBeenCalledTimes(1);
+    expect(router.url).toBe('/home');
+  });
+
+  it('mantém o submenu ativo aberto ao expandir e volta a alternar na barra aberta', async () => {
+    await router.navigateByUrl('/empresa');
+    fixture.detectChanges();
+    const grupo: HTMLButtonElement = fixture.nativeElement.querySelector('button[aria-label="Administração"]');
+    expect(grupo.getAttribute('aria-expanded')).toBe('true');
+
+    grupo.click();
+    fixture.detectChanges();
+    expect(expandir).toHaveBeenCalledTimes(1);
+    expect(grupo.getAttribute('aria-expanded')).toBe('true');
+
+    fixture.componentRef.setInput('toggleChecked', false);
+    fixture.detectChanges();
+    grupo.click();
+    fixture.detectChanges();
+    expect(expandir).toHaveBeenCalledTimes(1);
+    expect(grupo.getAttribute('aria-expanded')).toBe('false');
   });
 });

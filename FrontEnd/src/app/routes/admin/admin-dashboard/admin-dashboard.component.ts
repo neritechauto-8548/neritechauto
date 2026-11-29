@@ -4,11 +4,12 @@ import { AdminDashboardService, AdminDashboardMetricsResponse } from './admin-da
 import { PageHeader } from '@shared';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, PageHeader, CardModule, SkeletonModule],
+  imports: [CommonModule, PageHeader, CardModule, SkeletonModule, RouterLink],
   templateUrl: './admin-dashboard.component.html',
   styleUrls: ['./admin-dashboard.component.scss']
 })

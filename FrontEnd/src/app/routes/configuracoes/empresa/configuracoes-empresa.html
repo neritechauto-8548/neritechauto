@@ -1,4 +1,3 @@
-<p-toast position="bottom-right" [baseZIndex]="30001" />
 <div class="nt-ce-backdrop" (click)="fecharPainel()" (keydown.escape)="fecharPainel()">
   <section class="nt-ce-modal" [class.nt-ce-modal--maximizada]="maximizada" role="dialog" aria-modal="true" aria-label="Configurações da empresa" (click)="$event.stopPropagation()">
     <header class="nt-ce-header">
@@ -8,8 +7,8 @@
           <p>{{ nomeEmpresa }}<span>{{ cnpjEmpresa ? ' | CNPJ ' + cnpjEmpresa : '' }}</span></p></div>
       </div>
       <div class="nt-ce-acoes-header">
-        <button type="button" class="nt-ce-icone" (click)="alternarTamanho()" [attr.aria-label]="maximizada ? 'Restaurar tamanho' : 'Maximizar configurações'"><i class="pi" [class.pi-window-maximize]="!maximizada" [class.pi-window-minimize]="maximizada"></i></button>
-        <button type="button" class="nt-ce-icone nt-ce-fechar" (click)="fecharPainel()" aria-label="Fechar configurações"><i class="pi pi-times"></i></button>
+        <button type="button" class="nt-ce-icone" (click)="alternarTamanho()" [disabled]="saving" [attr.aria-label]="maximizada ? 'Restaurar tamanho' : 'Maximizar configurações'"><i class="pi" [class.pi-window-maximize]="!maximizada" [class.pi-window-minimize]="maximizada"></i></button>
+        <button type="button" class="nt-ce-icone nt-ce-fechar" (click)="fecharPainel()" [disabled]="saving" aria-label="Fechar configurações"><i class="pi pi-times"></i></button>
       </div>
     </header>
 
@@ -17,29 +16,41 @@
 
     <div class="nt-ce-corpo">
       <aside class="nt-ce-menu" aria-label="Seções de configuração">
-        @for (grupo of gruposVisiveis; track grupo) {
+        @let pesquisando = !!busca.trim();
+        @for (grupo of gruposVisiveis; track grupo; let indice = $index) {
+          @let expandido = pesquisando || !!aberto[grupo];
+          @let idOpcoes = 'nt-ce-opcoes-' + indice;
           <div class="nt-ce-grupo">
-            <button type="button" class="nt-ce-grupo-botao" (click)="alternarGrupo(grupo)" [attr.aria-expanded]="!!aberto[grupo]">
-              <i class="pi" [class.pi-file]="grupo === 'Ordem de serviço'" [class.pi-box]="grupo === 'Produto'" [class.pi-shopping-bag]="grupo === 'Compras'" [class.pi-calendar-clock]="grupo === 'Agendamento'" [class.pi-dollar]="grupo === 'Financeiro'" [class.pi-book]="grupo === 'Termos'" [class.pi-receipt]="grupo === 'Fiscal'"></i><span>{{ grupo }}</span><i class="pi nt-ce-chevron" [class.pi-chevron-down]="aberto[grupo]" [class.pi-chevron-right]="!aberto[grupo]"></i>
+            <button type="button" class="nt-ce-grupo-botao" (click)="alternarGrupo(grupo)"
+              [attr.aria-label]="grupo" [attr.aria-expanded]="expandido" [attr.aria-controls]="idOpcoes"
+              [disabled]="pesquisando">
+              <i class="pi" aria-hidden="true" [class.pi-file]="grupo === 'Ordem de serviço'" [class.pi-box]="grupo === 'Produto'" [class.pi-shopping-bag]="grupo === 'Compras'" [class.pi-calendar-clock]="grupo === 'Agendamento'" [class.pi-dollar]="grupo === 'Financeiro'" [class.pi-book]="grupo === 'Termos'" [class.pi-receipt]="grupo === 'Fiscal'"></i>
+              <span>{{ grupo }}</span>
+              <i class="pi nt-ce-chevron" aria-hidden="true" [class.pi-chevron-down]="expandido" [class.pi-chevron-right]="!expandido"></i>
             </button>
-            @if (aberto[grupo] || busca.trim()) {
+            <ul class="nt-ce-opcoes" [id]="idOpcoes" [hidden]="!expandido">
               @for (item of secoesVisiveis; track item.secao) {
-                @if (item.grupo === grupo && (item.secao !== 'PRODUTO_COMPOSICAO' || aberto['Produto'] || busca.trim()) && (item.secao !== 'PRODUTO_CUSTO_LUCRO' || aberto['Produto'] || busca.trim())) {
-                  <button type="button" class="nt-ce-item" [class.selecionado]="secaoAtual === item.secao" (click)="selecionar(item.secao)"><i [class]="item.icone" aria-hidden="true"></i><span>{{ item.titulo }}</span></button>
+                @if (item.grupo === grupo) {
+                  <li>
+                    <button type="button" class="nt-ce-item" [attr.aria-label]="item.titulo"
+                      [attr.aria-current]="secaoAtual === item.secao ? 'true' : null" (click)="selecionar(item.secao)">
+                      <i [class]="item.icone" aria-hidden="true"></i><span>{{ item.titulo }}</span>
+                    </button>
+                  </li>
                 }
               }
-            }
+            </ul>
           </div>
         }
         @if (!gruposVisiveis.length) { <p class="nt-ce-sem-busca">Nenhuma configuração encontrada.</p> }
       </aside>
 
-      <main class="nt-ce-conteudo">
+      <main class="nt-ce-conteudo" [attr.aria-busy]="saving" [attr.inert]="saving ? '' : null">
         @if (!secaoAtual.startsWith('FISCAL_')) { <header class="nt-ce-titulo-secao"><h2><i [class]="secaoSelecionada.icone" aria-hidden="true"></i>{{ secaoSelecionada.titulo }}</h2>
           <p>{{ descricaoSecao() }}</p></header> }
-        @if (erro) { <p class="nt-ce-erro" role="alert">{{ erro }}</p> }
+        @if (erro) { <div class="nt-ce-erro" role="alert"><p>{{ erro }}</p><button type="button" class="nt-ce-botao-secundario" [disabled]="loading" (click)="recarregarConfiguracoes()">Tentar novamente</button></div> }
         @if (loading) { <div class="nt-ce-carregando" role="status">Carregando configurações...</div> }
-        @if (!loading) {
+        @if (!loading && !erro) {
           @if (secaoAtual === 'ATENDIMENTO') {
             <section class="nt-ce-cartao">
               <h3>Campos e rotina de atendimento</h3>
@@ -77,8 +88,6 @@
                 <label class="nt-ce-campo"><span>Valor hora {{ item.nome.toLowerCase() }}</span><input type="number" min="0" step="0.01" [(ngModel)]="dados['INTEGRACOES'][item.valor]" /></label>
                 <label class="nt-ce-campo"><span>Área de {{ item.nome.toLowerCase() }}</span><select [(ngModel)]="dados['INTEGRACOES'][item.area]"><option value="">Selecionar área</option>@for (area of areasRecursos; track area.id) { <option [value]="area.id">{{ area.descricao }}</option> }</select></label>
               }
-            </div><hr /><h3>Bosch</h3><div class="nt-ce-grade-dois">
-              @for (campo of ['utilizarChecklistBosch','enviarOsMyBcsAutomaticamente','receberEventosMyBcs']; track campo) { <div class="nt-ce-chave"><div><strong>{{ rotulo(campo) }}</strong><p>{{ descricao(campo) }}</p></div><button type="button" class="nt-ce-switch" [class.ativo]="dados['INTEGRACOES'][campo]" (click)="alternar(campo)" [attr.aria-label]="rotulo(campo)" [attr.aria-pressed]="dados['INTEGRACOES'][campo]"><span></span></button></div> }
             </div><ng-container *ngTemplateOutlet="rodapeSalvar"></ng-container></section>
           }
           @if (secaoAtual === 'GESTAO_PATIO') {
@@ -89,10 +98,11 @@
           @if (secaoAtual === 'TAGS_ITENS') {
             <section class="nt-ce-lista"><div class="nt-ce-lista-topo"><h3>Tags de itens</h3><button type="button" class="nt-ce-botao-verde" (click)="abrirCriacaoTag()"><i class="pi pi-plus"></i> Nova tag</button></div>
               <label class="nt-ce-busca-lista"><i class="pi pi-search"></i><input [(ngModel)]="buscaTag" (ngModelChange)="carregarTags()" placeholder="Pesquisar tag de itens" /></label>
-              <div class="nt-ce-tabela"><div class="nt-ce-tabela-titulo">Descrição</div>
-                @for (item of itensFiltrados(); track item.id) { <div class="nt-ce-tabela-linha"><span class="nt-ce-cor" [style.background]="item.cor"></span><span>{{ item.descricao }}</span><button type="button" class="nt-ce-lixeira" (click)="excluirTag(item)" [attr.aria-label]="'Excluir tag ' + item.descricao"><i class="pi pi-trash"></i></button></div> }
-                @empty { <div class="nt-ce-vazio"><i class="pi pi-inbox"></i> Não há dados</div> }
-              </div>
+              @if (erroTags) { <p class="nt-ce-erro" role="alert">{{ erroTags }} <button type="button" class="nt-ce-botao-secundario" (click)="carregarTags()">Tentar novamente</button></p> }
+              @else { <div class="nt-ce-tabela"><div class="nt-ce-tabela-titulo">Descrição</div>
+                  @for (item of itensFiltrados(); track item.id) { <div class="nt-ce-tabela-linha"><span class="nt-ce-cor" [style.background]="item.cor"></span><span>{{ item.descricao }}</span><button type="button" class="nt-ce-lixeira" [disabled]="saving" (click)="excluirTag(item)" [attr.aria-label]="'Excluir tag ' + item.descricao"><i class="pi pi-trash"></i></button></div> }
+                  @empty { <div class="nt-ce-vazio"><i class="pi pi-inbox"></i> Não há dados</div> }
+                </div> }
             </section>
           }
           @if (secaoAtual === 'FERIADOS_LOCAIS') {

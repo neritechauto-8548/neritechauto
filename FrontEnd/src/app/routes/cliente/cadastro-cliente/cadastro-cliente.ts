@@ -31,6 +31,7 @@ import { UtilService } from '@shared/services/util.service';
 import { CnpjMaskDirective } from '@shared/directives/cnpj-mask';
 import { environment } from '../../../../environments/environment';
 import { ItensConfiguracaoService, ItemConfiguracao } from '../../configuracoes/preferencias/itens-configuracao.service';
+import { BreadcrumbStateService } from '../../../theme/widgets/breadcrumb-state.service';
 
 interface ContatoExtra {
   tipoContato: string;
@@ -56,7 +57,7 @@ interface DocumentoExtra {
   selector: 'cadastro-cliente',
   standalone: true,
   templateUrl: './cadastro-cliente.html',
-  styleUrls: ['./cadastro-cliente.scss'],
+  styleUrls: ['./cadastro-cliente.scss', './cadastro-cliente-paineis.scss'],
   imports: [
     CommonModule,
     FormsModule,
@@ -88,6 +89,7 @@ export class CadastroCliente implements OnInit {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly permissionsService = inject(NgxPermissionsService);
   private readonly itensConfiguracao = inject(ItensConfiguracaoService);
+  private readonly breadcrumbState = inject(BreadcrumbStateService);
 
   @Input() modalMode = false;
   @Input() emPainelOS = false;
@@ -197,6 +199,10 @@ export class CadastroCliente implements OnInit {
   enderecosCliente: EnderecoClienteResponse[] = [];
   enderecoNovoAberto = false;
   enderecoFormulario: EnderecoClienteRequest = this.novoEnderecoVazio();
+  enderecoEmEdicao: EnderecoClienteResponse | null = null;
+  private ultimoCepNovoEndereco = '';
+  private cepNovoEnderecoEmBusca = '';
+  private versaoBuscaCepNovoEndereco = 0;
   showContatoDialog = false;
   contatoForm: ContatoClienteRequest = this.getEmptyContato();
   contatoChannelOpen = false;
@@ -224,6 +230,12 @@ export class CadastroCliente implements OnInit {
   categoriaAberta = false;
   carregandoCategoriasCliente = false;
   erroCategoriasCliente = '';
+  criacaoCategoriaRapidaAberta = false;
+  descricaoCategoriaRapida = '';
+  corCategoriaRapida = '#4367E8';
+  salvandoCategoriaRapida = false;
+  erroCategoriaRapida = '';
+  readonly coresCategoriaRapida = ['#343A40', '#FF4D55', '#E83E7A', '#7544E8', '#4367E8', '#2585DA', '#12B886', '#3BB956', '#F3A900', '#FF7A00'];
   get canManageDocuments(): boolean {
     return !this.isUxPreview && !!this.permissionsService.getPermission('CLIENTE_EDITAR');
   }
@@ -299,6 +311,47 @@ export class CadastroCliente implements OnInit {
   selecionarCategoriaCliente(categoria: ItemConfiguracao | null): void {
     this.model.categoria = categoria?.descricao ?? '';
     this.categoriaAberta = false;
+    this.criacaoCategoriaRapidaAberta = false;
+  }
+
+  abrirCriacaoCategoriaRapida(): void {
+    if (this.isUxPreview) return;
+    this.descricaoCategoriaRapida = '';
+    this.corCategoriaRapida = '#4367E8';
+    this.erroCategoriaRapida = '';
+    this.criacaoCategoriaRapidaAberta = true;
+  }
+
+  cancelarCriacaoCategoriaRapida(): void {
+    if (this.salvandoCategoriaRapida) return;
+    this.criacaoCategoriaRapidaAberta = false;
+    this.erroCategoriaRapida = '';
+  }
+
+  salvarCategoriaRapida(): void {
+    const descricao = this.descricaoCategoriaRapida.trim();
+    if (this.isUxPreview || descricao.length < 2 || descricao.length > 100 || this.salvandoCategoriaRapida) return;
+    this.salvandoCategoriaRapida = true;
+    this.erroCategoriaRapida = '';
+    this.itensConfiguracao.criar({ grupo: 'CLIENTE_CATEGORIA', descricao, cor: this.corCategoriaRapida }).subscribe({
+      next: item => {
+        this.salvandoCategoriaRapida = false;
+        this.categoriasCliente = [...this.categoriasCliente.filter(categoria => categoria.id !== item.id), item]
+          .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
+        this.model.categoria = item.descricao;
+        this.criacaoCategoriaRapidaAberta = false;
+        this.categoriaAberta = false;
+        this.messageService.add({ severity: 'success', summary: 'Categoria criada', detail: 'A nova categoria foi criada e selecionada.' });
+      },
+      error: erro => {
+        this.salvandoCategoriaRapida = false;
+        this.erroCategoriaRapida = erro?.status === 409
+          ? 'Já existe uma categoria com esse nome.'
+          : erro?.status === 403
+            ? 'Seu perfil não pode criar categorias.'
+            : 'Não foi possível criar a categoria. Tente novamente.';
+      }
+    });
   }
 
   abrirAnexos(): void {
@@ -383,6 +436,9 @@ export class CadastroCliente implements OnInit {
       next: (data: ClienteResponseDTO) => {
         this.isLoadingClient = false;
         this.patchModel(data);
+        if (!this.modalMode && !this.emPainelOS) {
+          this.breadcrumbState.definirEtapas(['Clientes', this.nomeExibicaoCliente, 'Geral']);
+        }
         // Carrega listas dependentes
         this.loadContatos(id);
         this.loadEnderecos(id);
@@ -488,47 +544,117 @@ export class CadastroCliente implements OnInit {
 
   abrirCadastroEndereco(): void {
     this.enderecoFormulario = this.novoEnderecoVazio();
+    this.enderecoEmEdicao = null;
+    this.ultimoCepNovoEndereco = '';
+    this.cepNovoEnderecoEmBusca = '';
+    this.versaoBuscaCepNovoEndereco++;
     this.enderecoNovoAberto = true;
   }
 
   cancelarCadastroEndereco(): void {
     this.enderecoNovoAberto = false;
     this.enderecoFormulario = this.novoEnderecoVazio();
+    this.enderecoEmEdicao = null;
+    this.ultimoCepNovoEndereco = '';
+    this.cepNovoEnderecoEmBusca = '';
+    this.versaoBuscaCepNovoEndereco++;
+  }
+
+  editarEnderecoCliente(endereco: EnderecoClienteResponse): void {
+    const cep = (endereco.cep || '').replace(/\D/g, '');
+    this.enderecoEmEdicao = endereco;
+    this.enderecoFormulario = {
+      cep: cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : endereco.cep || '',
+      logradouro: endereco.logradouro || '',
+      numero: endereco.numero || '',
+      complemento: endereco.complemento || '',
+      bairro: endereco.bairro || '',
+      cidade: endereco.cidade || '',
+      estado: endereco.estado || '',
+      pais: endereco.pais || 'Brasil',
+      descricao: endereco.descricao || '',
+      enderecoEntrega: !!endereco.enderecoEntrega,
+      principal: !!endereco.principal
+    };
+    this.ultimoCepNovoEndereco = cep;
+    this.cepNovoEnderecoEmBusca = '';
+    this.versaoBuscaCepNovoEndereco++;
+    this.enderecoNovoAberto = true;
+  }
+
+  aoAlterarCepNovoEndereco(valor: string): void {
+    const digitos = (valor || '').replace(/\D/g, '').slice(0, 8);
+    this.enderecoFormulario.cep = digitos.length > 5
+      ? `${digitos.slice(0, 5)}-${digitos.slice(5)}`
+      : digitos;
+
+    if (digitos.length === 8) {
+      this.buscarCepNovoEndereco();
+      return;
+    }
+
+    this.ultimoCepNovoEndereco = '';
+    this.cepNovoEnderecoEmBusca = '';
+    this.versaoBuscaCepNovoEndereco++;
   }
 
   buscarCepNovoEndereco(): void {
     const cep = (this.enderecoFormulario.cep || '').replace(/\D/g, '');
-    if (cep.length !== 8) return;
+    if (cep.length !== 8 || cep === this.ultimoCepNovoEndereco || cep === this.cepNovoEnderecoEmBusca) return;
+    const versaoBusca = ++this.versaoBuscaCepNovoEndereco;
+    this.cepNovoEnderecoEmBusca = cep;
     this.utilService.buscarCep(cep).subscribe({
       next: dados => {
+        if (versaoBusca !== this.versaoBuscaCepNovoEndereco || cep !== this.enderecoFormulario.cep.replace(/\D/g, '')) return;
+        this.cepNovoEnderecoEmBusca = '';
         if (dados.erro) {
           this.messageService.add({ severity: 'warn', summary: 'CEP não encontrado', detail: 'Confira o CEP ou preencha o endereço manualmente.' });
           return;
         }
-        this.enderecoFormulario.logradouro ||= dados.logradouro || '';
-        this.enderecoFormulario.bairro ||= dados.bairro || '';
-        this.enderecoFormulario.cidade ||= dados.localidade || '';
-        this.enderecoFormulario.estado ||= dados.uf || '';
+        this.ultimoCepNovoEndereco = cep;
+        this.enderecoFormulario.logradouro = dados.logradouro || '';
+        this.enderecoFormulario.bairro = dados.bairro || '';
+        this.enderecoFormulario.cidade = dados.localidade || '';
+        this.enderecoFormulario.estado = dados.uf || '';
       },
-      error: () => this.messageService.add({ severity: 'warn', summary: 'Busca indisponível', detail: 'Preencha o endereço manualmente.' })
+      error: () => {
+        if (versaoBusca !== this.versaoBuscaCepNovoEndereco) return;
+        this.cepNovoEnderecoEmBusca = '';
+        this.messageService.add({ severity: 'warn', summary: 'Busca indisponível', detail: 'Preencha o endereço manualmente.' });
+      }
     });
   }
 
   salvarNovoEndereco(): void {
     if (!this.savedClienteId) return;
     const endereco = this.enderecoFormulario;
-    if (![endereco.cep, endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade, endereco.estado].every(valor => !!valor?.trim())) {
+    const cep = (endereco.cep || '').replace(/\D/g, '');
+    if (cep.length !== 8 || cep === '00000000') {
+      this.messageService.add({ severity: 'warn', summary: 'CEP inválido', detail: 'Informe um CEP com oito dígitos.' });
+      return;
+    }
+    if (![endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade, endereco.estado].every(valor => !!valor?.trim())) {
       this.messageService.add({ severity: 'warn', summary: 'Campos obrigatórios', detail: 'Preencha os dados obrigatórios do endereço.' });
       return;
     }
-    this.clientesService.criarEndereco(this.savedClienteId, endereco).subscribe({
+    const edicao = this.enderecoEmEdicao;
+    const clienteId = this.savedClienteId;
+    const operacao = edicao
+      ? this.clientesService.atualizarEndereco(clienteId, edicao.id, { ...endereco, cep })
+      : this.clientesService.criarEndereco(clienteId, { ...endereco, cep });
+    operacao.subscribe({
       next: () => {
-        this.messageService.add({ severity: 'success', summary: 'Endereço cadastrado', detail: 'Endereço salvo com sucesso.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: edicao ? 'Endereço atualizado' : 'Endereço cadastrado',
+          detail: edicao ? 'Endereço atualizado com sucesso.' : 'Endereço salvo com sucesso.'
+        });
         this.enderecoNovoAberto = false;
         this.enderecoFormulario = this.novoEnderecoVazio();
-        this.loadEnderecos(this.savedClienteId!);
+        this.enderecoEmEdicao = null;
+        this.loadEnderecos(clienteId);
       },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível cadastrar', detail: 'Confira os dados do endereço e tente novamente.' })
+      error: () => this.messageService.add({ severity: 'error', summary: 'Não foi possível salvar', detail: 'Confira os dados do endereço e tente novamente.' })
     });
   }
 

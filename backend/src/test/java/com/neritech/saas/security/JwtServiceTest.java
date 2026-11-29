@@ -1,6 +1,6 @@
 package com.neritech.saas.security;
 
-import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,9 +12,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
-import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @ExtendWith(MockitoExtension.class)
 class JwtServiceTest {
@@ -60,19 +60,12 @@ class JwtServiceTest {
     }
 
     @Test
-    @DisplayName("Deve validar token expirado")
-    void deveValidarTokenExpirado() {
-        // Arrange
-        ReflectionTestUtils.setField(jwtService, "jwtExpiration", -1000L); // Expirado
+    @DisplayName("Deve rejeitar token de acesso expirado")
+    void deveRejeitarTokenExpirado() {
+        ReflectionTestUtils.setField(jwtService, "jwtExpiration", -1000L);
         String token = jwtService.generateToken(userDetails);
 
-        // Act & Assert
-        // Dependendo da implementação, pode lançar exceção ou retornar false
-        // Assumindo que lança exceção ao extrair claims de token expirado
-        try {
-            jwtService.isTokenValid(token, userDetails);
-        } catch (Exception e) {
-            assertThat(e).isInstanceOf(io.jsonwebtoken.ExpiredJwtException.class);
-        }
+        assertThatThrownBy(() -> jwtService.isTokenValid(token, userDetails))
+                .isInstanceOf(ExpiredJwtException.class);
     }
 }

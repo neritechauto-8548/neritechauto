@@ -1,5 +1,6 @@
 package com.neritech.saas.estoque.service;
 
+import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.estoque.domain.LocalizacaoEstoque;
 import com.neritech.saas.estoque.domain.MovimentacaoEstoque;
 import com.neritech.saas.estoque.domain.enums.TipoMovimentacao;
@@ -50,28 +51,30 @@ public class MovimentacaoEstoqueService {
 
     @Transactional
     public MovimentacaoEstoqueResponse create(MovimentacaoEstoqueRequest request) {
-        Produto produto = produtoRepository.findById(request.produtoId())
+        Long empresaId = TenantAccess.require(request.empresaId());
+        Produto produto = produtoRepository.findByIdAndEmpresaId(request.produtoId(), empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Produto nÃ£o encontrado"));
 
         MovimentacaoEstoque entity = mapper.toEntity(request);
+        entity.setEmpresaId(empresaId);
         entity.setProduto(produto);
         entity.setDataMovimentacao(LocalDateTime.now());
         if (entity.getDataEmissao() == null) entity.setDataEmissao(java.time.LocalDate.now());
 
         if (request.localizacaoOrigemId() != null) {
-            LocalizacaoEstoque origem = localizacaoRepository.findById(request.localizacaoOrigemId())
+            LocalizacaoEstoque origem = localizacaoRepository.findByIdAndEmpresaId(request.localizacaoOrigemId(), empresaId)
                     .orElseThrow(() -> new EntityNotFoundException("LocalizaÃ§Ã£o de origem nÃ£o encontrada"));
             entity.setLocalizacaoOrigem(origem);
         }
 
         if (request.localizacaoDestinoId() != null) {
-            LocalizacaoEstoque destino = localizacaoRepository.findById(request.localizacaoDestinoId())
+            LocalizacaoEstoque destino = localizacaoRepository.findByIdAndEmpresaId(request.localizacaoDestinoId(), empresaId)
                     .orElseThrow(() -> new EntityNotFoundException("LocalizaÃ§Ã£o de destino nÃ£o encontrada"));
             entity.setLocalizacaoDestino(destino);
         }
 
         if (request.fornecedorId() != null) {
-            Fornecedor fornecedor = fornecedorRepository.findById(request.fornecedorId())
+            Fornecedor fornecedor = fornecedorRepository.findByIdAndEmpresaId(request.fornecedorId(), empresaId)
                     .orElseThrow(() -> new EntityNotFoundException("Fornecedor nÃ£o encontrado"));
             entity.setFornecedor(fornecedor);
         }
@@ -83,7 +86,7 @@ public class MovimentacaoEstoqueService {
         MovimentacaoEstoque saved = repository.save(entity);
 
         // Atualizar o saldo no estoque (tabela estoques)
-        atualizarSaldoEstoque(request.empresaId(), request.produtoId(), request.tipoMovimentacao(), request.quantidade());
+        atualizarSaldoEstoque(empresaId, request.produtoId(), request.tipoMovimentacao(), request.quantidade());
 
         // Se for Entrada e tiver fornecedor, gerar Contas a Pagar
         if (request.tipoMovimentacao() == TipoMovimentacao.ENTRADA && request.fornecedorId() != null) {
@@ -147,28 +150,28 @@ public class MovimentacaoEstoqueService {
 
     @Transactional(readOnly = true)
     public MovimentacaoEstoqueResponse findById(Long id) {
-        return repository.findById(id)
+        return repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .map(mapper::toResponse)
                 .orElseThrow(() -> new EntityNotFoundException("MovimentaÃ§Ã£o nÃ£o encontrada"));
     }
 
     @Transactional(readOnly = true)
     public Page<MovimentacaoEstoqueResponse> findByEmpresa(Long empresaId, Pageable pageable) {
-        return repository.findByEmpresaId(empresaId, pageable)
+        return repository.findByEmpresaId(TenantAccess.require(empresaId), pageable)
                 .map(mapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public Page<MovimentacaoEstoqueResponse> findByEmpresaAndProduto(Long empresaId, Long produtoId,
             Pageable pageable) {
-        return repository.findByEmpresaIdAndProdutoId(empresaId, produtoId, pageable)
+        return repository.findByEmpresaIdAndProdutoId(TenantAccess.require(empresaId), produtoId, pageable)
                 .map(mapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public Page<MovimentacaoEstoqueResponse> findByEmpresaAndTipo(Long empresaId, TipoMovimentacao tipo,
             Pageable pageable) {
-        return repository.findByEmpresaIdAndTipoMovimentacao(empresaId, tipo, pageable)
+        return repository.findByEmpresaIdAndTipoMovimentacao(TenantAccess.require(empresaId), tipo, pageable)
                 .map(mapper::toResponse);
     }
 }

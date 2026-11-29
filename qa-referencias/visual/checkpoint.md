@@ -100,3 +100,23 @@
 - Check-in agora navega para `/recepcao/check-in` e abre o seletor existente de entrada. Check-out direciona para `/os`; a ação individual de saída permanece disponível apenas na OS finalizada, conforme a regra existente. O rótulo/tooltip esclarece a próxima etapa.
 - Navegação verificada visualmente em Playwright autenticado: clique no Check-in chegou a `/recepcao/check-in` e abriu o diálogo; Escape fechou sem escolher opção. Clique no Check-out chegou à lista `/os`. Nenhum registro foi alterado.
 - Arquivos: `FrontEnd/src/app/theme/sidebar/sidebar.html`, `.ts`, `.scss`. Não executei testes de CRUD, API ou backend. Nenhum commit.
+
+## Retomada após estabilização do GET Empresa — 18/11/2026
+- O usuário apontou que correções pontuais estavam desviando o trabalho da validação das telas. Retomada visual usando os inventários/checkpoints existentes, sem refazer inventário.
+- Primeira pendência do checkpoint OS, referência `01 - Ordem de serviços.png`: captura Playwright autenticada em 1638x846 salva em `evidencias/os/retomada/2026-11-18/01-current.png`; comparada diretamente ao original. Status continua `PENDENTE_VISUAL`.
+- A captura atual registra `/api/v1/ordens-servico/empresa/12` HTTP 500 e `/api/v1/rh/funcionarios/usuario/14` HTTP 404; a tabela mostra estado vazio e erros, diferente das linhas da referência. As relações `ordens_servico`/`cliente` faltam do banco recuperado; nenhum dado foi criado ou alterado para produzir a captura.
+- Matriz e inventário atualizados sem alterar o hash original. Próximo passo de validação: seguir para referências visuais independentes do estado da base, mantendo OS 01 pendente até recuperar estrutura/dados de referência autorizados.
+
+## Validação visual Importações — lote 01 a 01.2 — 18/11/2026
+- Retomado o primeiro lote independente do bloqueio de banco, usando rota autenticada e sem alterar dados.
+- Capturas Playwright no viewport 1560x829 para `01 - importações.png`, `01.1 - importações.png` e `01.2 - importações.png`, salvas em `evidencias/importacoes/retomada/2026-11-18/`.
+- Comparação direta: estrutura e conteúdo estão próximos; permanecem diferenças de ícones/estado do spinner, tipografia e offsets verticais pequenos. As três seguem `PENDENTE_VISUAL`; nenhuma foi aprovada.
+- Atualizada a matriz para apontar as capturas desta sessão. Hashes de referência e inventário preservados.
+- Próximo lote: 01.3–01.5 de Importações; não depender de APIs comerciais nem executar salvamentos.
+
+## Validação visual Importações — lote 01.3 a 01.5 — 18/11/2026
+- Capturadas em sessão autenticada no viewport 1560x829 as referências 01.3–01.5, sem ações de gravação. Evidências em `evidencias/importacoes/retomada/2026-11-18/`.
+- `01.3` reproduziu fornecedor com arquivo escolhido; permanecem diferenças de enquadramento e ícones. `01.4` reproduziu erro e tabela, com diferenças menores de moldura/ícones/alinhamento. Ambas seguem pendentes.
+- `01.5` ficou no carregamento global mesmo após 7 segundos; a captura não corresponde ao estado de revisão da referência e fica pendente por bloqueio de carregamento.
+- Matriz atualizada. Hashes e referências originais preservados; nenhuma aprovação nova.
+- Próximo passo: investigar por que `/importacoes/visual?ref=revisao` mantém o carregamento e seguir com 01.6–01.8 quando o estado estiver acessível.

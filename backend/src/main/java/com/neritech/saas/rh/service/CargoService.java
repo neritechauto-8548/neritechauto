@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.common.exception.ResourceNotFoundException;
+import java.text.Normalizer;
 
 @Service
 @RequiredArgsConstructor
@@ -46,6 +47,7 @@ public class CargoService {
     @Transactional
     public CargoResponse create(CargoRequest request) {
         Long empresaId = TenantAccess.require(request.empresaId());
+        serializarAlteracaoDeNome(empresaId);
         validate(request, empresaId, null);
         Cargo entity = mapper.toEntity(request);
         normalize(entity, request);
@@ -58,6 +60,7 @@ public class CargoService {
     @Transactional
     public CargoResponse update(Long id, CargoRequest request) {
         Long empresaId = TenantAccess.require(request.empresaId());
+        serializarAlteracaoDeNome(empresaId);
         Cargo entity = findOwned(id);
         if (request.versao() != null && !java.util.Objects.equals(request.versao(), entity.getVersao())) {
             throw new org.springframework.web.server.ResponseStatusException(
@@ -75,10 +78,13 @@ public class CargoService {
     @Transactional
     public void delete(Long id) {
         Cargo entity = findOwned(id);
-        if (!Boolean.TRUE.equals(entity.getAtivo())) return;
-        entity.setAtivo(false);
-        repository.saveAndFlush(entity);
-        audit(entity, "UPDATE", java.util.Map.of("ativo", false));
+        try {
+            repository.delete(entity);
+            repository.flush();
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            conflict("O cargo possui vínculos. Remova ou altere os vínculos antes de excluir.");
+        }
+        audit(entity, "DELETE", fields(entity));
     }
 
     private Cargo findOwned(Long id) {
@@ -92,11 +98,14 @@ public class CargoService {
     }
 
     private void validate(CargoRequest request, Long empresaId, Long currentId) {
-        String nome = request.nome().trim();
-        boolean duplicatedName = currentId == null
-                ? repository.existsByEmpresaIdAndNomeIgnoreCase(empresaId, nome)
-                : repository.existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(empresaId, nome, currentId);
-        if (duplicatedName) conflict("Já existe um cargo com este nome nesta empresa");
+        String nome = normalizarNome(request.nome());
+        if (nome.length() < 2) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Informe o nome do cargo");
+        }
+        if (repository.existeOutroCargoComNome(empresaId, nome, currentId == null ? 0L : currentId)) {
+            conflict("Já existe um cargo com este nome nesta empresa");
+        }
         String code = request.codigoCbo() == null ? null : request.codigoCbo().trim();
         if (code != null && !code.isBlank()) {
             boolean duplicatedCode = currentId == null
@@ -125,9 +134,19 @@ public class CargoService {
     }
 
     private static void normalize(Cargo entity, CargoRequest request) {
-        entity.setNome(request.nome().trim());
+        entity.setNome(normalizarNome(request.nome()));
         entity.setCodigoCbo(request.codigoCbo() == null || request.codigoCbo().isBlank()
                 ? null : request.codigoCbo().trim());
+    }
+
+    private static String normalizarNome(String nome) {
+        return Normalizer.normalize(nome, Normalizer.Form.NFC).replaceAll("(?U)\\s+", " ").strip();
+    }
+
+    private void serializarAlteracaoDeNome(Long empresaId) {
+        // A collation padrão do índice legado pode tratar acentos de outra forma.
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended('cargos:' || cast(? as text), 0))",
+                rs -> {}, empresaId);
     }
 
     private void validateArea(Long areaId, Long empresaId) {
@@ -144,6 +163,7 @@ public class CargoService {
     private java.util.Map<String, Object> fields(Cargo c) {
         java.util.Map<String, Object> values = new java.util.LinkedHashMap<>();
         values.put("nome", c.getNome()); values.put("codigo", c.getCodigoCbo());
+        values.put("descricao", c.getDescricao());
         values.put("areaId", c.getAreaId()); values.put("nivel", c.getNivelHierarquico());
         values.put("responsabilidades", c.getResponsabilidades()); values.put("ativo", c.getAtivo());
         values.put("temComissao", c.getTemComissao());

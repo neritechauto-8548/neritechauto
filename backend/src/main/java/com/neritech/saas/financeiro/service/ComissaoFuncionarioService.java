@@ -21,6 +21,7 @@ import jakarta.persistence.criteria.JoinType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,9 +29,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -102,6 +105,29 @@ public class ComissaoFuncionarioService {
             String cliente, String placa, String numeroOs, Pageable pageable) {
         long tenant = TenantAccess.require(empresaId);
         validarPaginacao(pageable);
+        return repository.findAll(filtros(tenant, nome, funcionarioId, ordemServicoId, paga,
+                inicio, fim, cliente, placa, numeroOs), pageable).map(this::resposta);
+    }
+
+    public record DadosRelatorio(Long funcionarioId, String funcionarioNome, java.math.BigDecimal valor,
+                                 String tipo, boolean possuiItemDaOs) {}
+
+    @Transactional(readOnly = true)
+    public List<DadosRelatorio> dadosRelatorio(String nome, Long funcionarioId, Boolean paga,
+            LocalDate inicio, LocalDate fim, String cliente, String placa, String numeroOs) {
+        var spec = filtros(TenantAccess.requireCurrent(), nome, funcionarioId, null, paga,
+                inicio, fim, cliente, placa, numeroOs);
+        return repository.findAll(spec, Sort.by("funcionario.nomeCompleto", "id")).stream()
+                .filter(c -> c.getFuncionario() != null)
+                .map(c -> new DadosRelatorio(c.getFuncionario().getId(), c.getFuncionario().getNomeCompleto(),
+                        c.getValorComissao(), c.getTipoComissao() == null ? null : c.getTipoComissao().name(),
+                        c.getOrdemServicoId() != null && c.getItemFatura() != null))
+                .toList();
+    }
+
+    private Specification<ComissaoFuncionario> filtros(long tenant, String nome, Long funcionarioId,
+            Long ordemServicoId, Boolean paga, LocalDate inicio, LocalDate fim,
+            String cliente, String placa, String numeroOs) {
         if (inicio != null && fim != null && inicio.isAfter(fim))
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Período inválido");
         if (nome != null && nome.length() > 120)
@@ -135,9 +161,9 @@ public class ComissaoFuncionarioService {
                 args.add("%" + numeroOs.trim().toUpperCase().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
             }
             osFiltradas = jdbc.queryForList(sql.toString(), Long.class, args.toArray());
-            if (osFiltradas.isEmpty()) return Page.empty(pageable);
+            if (osFiltradas.isEmpty()) return (root, query, cb) -> cb.disjunction();
         } else osFiltradas = null;
-        Specification<ComissaoFuncionario> spec = (root, query, cb) -> {
+        return (root, query, cb) -> {
             var rules = new ArrayList<jakarta.persistence.criteria.Predicate>();
             rules.add(cb.equal(root.get("empresaId"), tenant));
             if (!q.isBlank()) {
@@ -152,11 +178,20 @@ public class ComissaoFuncionarioService {
             if (fim != null) rules.add(cb.lessThanOrEqualTo(root.get("dataCompetencia"), fim));
             return cb.and(rules.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
-        return repository.findAll(spec, pageable).map(this::resposta);
+    }
+
+    public record PlanoQuitacao(Long id, String codigo, String nome) {}
+
+    @Transactional(readOnly = true)
+    public List<PlanoQuitacao> planosParaQuitacao(Long empresaId) {
+        long tenant = TenantAccess.require(empresaId);
+        return planosContas.findByEmpresaIdAndAtivoTrueAndAceitaLancamentoTrueOrderByCodigoAsc(tenant).stream()
+                .map(plano -> new PlanoQuitacao(plano.getId(), plano.getCodigo(), plano.getNome()))
+                .toList();
     }
 
     private record ContextoOs(String numero, String placa, String cliente, java.time.LocalDateTime autorizacao,
-            java.time.LocalDateTime fechamento, String situacao) {}
+            java.time.LocalDateTime fechamento, String situacao, BigDecimal valorTotal) {}
 
     private ComissaoFuncionarioResponse resposta(ComissaoFuncionario entidade) {
         var base = mapper.toResponse(entidade);
@@ -169,7 +204,7 @@ public class ComissaoFuncionarioService {
             var resultados = jdbc.query("""
                 select os.numero_os,v.placa,cl.nome_completo,os.data_aprovacao_cliente,
                        case when st.finaliza_os = true then os.data_entrega else null end as data_fechamento,
-                       st.nome
+                       st.nome, os.valor_total
                 from ordens_servico os
                 left join veiculos v on v.id=os.veiculo_id and v.empresa_id=os.empresa_id
                 left join cliente cl on cl.id=os.cliente_id and cl.empresa_id=os.empresa_id
@@ -178,8 +213,15 @@ public class ComissaoFuncionarioService {
                 """,(rs,n)->new ContextoOs(rs.getString(1),rs.getString(2),rs.getString(3),
                     rs.getTimestamp(4)==null?null:rs.getTimestamp(4).toLocalDateTime(),
                     rs.getTimestamp(5)==null?null:rs.getTimestamp(5).toLocalDateTime(),
-                    rs.getString(6)),entidade.getOrdemServicoId(),entidade.getEmpresaId());
+                    rs.getString(6),rs.getBigDecimal(7)),entidade.getOrdemServicoId(),entidade.getEmpresaId());
             if (!resultados.isEmpty()) contexto = resultados.get(0);
+        }
+        BigDecimal valorLiquido = contexto == null ? null : contexto.valorTotal();
+        if (entidade.getFatura() != null) {
+            valorLiquido = entidade.getFatura().getValorTotal();
+        }
+        if (entidade.getItemFatura() != null) {
+            valorLiquido = entidade.getItemFatura().getValorLiquido();
         }
         return new ComissaoFuncionarioResponse(base.id(),base.empresaId(),base.funcionarioId(),
             base.funcionarioNome(),base.faturaId(),base.faturaNumero(),base.ordemServicoId(),
@@ -189,7 +231,7 @@ public class ComissaoFuncionarioService {
             contexto==null?null:contexto.placa(),contexto==null?null:contexto.cliente(),
             empresa==null?null:empresa.nome(),
             contexto==null?null:contexto.autorizacao(),contexto==null?null:contexto.fechamento(),
-            base.valorBase(),contexto==null?null:contexto.numero(),
+            valorLiquido,contexto==null?null:contexto.numero(),
             contexto==null?null:contexto.situacao(),empresa==null?null:empresa.cnpj());
     }
 
@@ -354,15 +396,18 @@ public class ComissaoFuncionarioService {
                             && Boolean.TRUE.equals(p.getAceitaLancamento()))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Plano de contas não disponível na empresa"));
-            Integer jaExiste = jdbc.queryForObject(
-                "select count(*) from fin_comissao_conta_pagar where empresa_id=? and comissao_id=?",
-                Integer.class,tenant,id);
-            if (jaExiste != null && jaExiste > 0)
+            var vinculos = jdbc.queryForList("""
+                select ativa from fin_comissao_conta_pagar where empresa_id=? and comissao_id=?
+                """, Boolean.class, tenant, id);
+            if (vinculos.contains(true))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Conta a pagar desta comissão já existe");
+            Long vinculoId = jdbc.queryForObject("select nextval('fin_comissao_conta_pagar_id_seq')", Long.class);
+            String numeroOriginal = "COM-" + tenant + "-" + id;
             var titulo = new ContasPagar();
             titulo.setEmpresaId(tenant);
             titulo.setCriadoPor(autor);
-            titulo.setNumeroTitulo("COM-" + tenant + "-" + id);
+            titulo.setNumeroTitulo(vinculos.isEmpty() && numeroOriginal.length() <= 30
+                    ? numeroOriginal : "COM-L-" + vinculoId);
             titulo.setDescricao("Comissão de funcionário - registro " + id);
             titulo.setNumeroDocumento("COM-" + id);
             titulo.setTipoTitulo(tipoDocumento);
@@ -375,8 +420,8 @@ public class ComissaoFuncionarioService {
             titulo.setPlanoContas(plano);
             titulo.setObservacoes(observacao);
             titulo = contasPagar.saveAndFlush(titulo);
-            jdbc.update("insert into fin_comissao_conta_pagar (empresa_id,comissao_id,conta_pagar_id) values (?,?,?)",
-                    tenant,id,titulo.getId());
+            jdbc.update("insert into fin_comissao_conta_pagar (id,empresa_id,comissao_id,conta_pagar_id) values (?,?,?,?)",
+                    vinculoId, tenant, id, titulo.getId());
             audit(tenant,id,autor,"INSERT",Map.of("contaPagarId",titulo.getId(),"situacao","ABERTO"));
         }
         audit(tenant, id, autor, "UPDATE", Map.of("paga", true, "dataPagamento", data.toString()));
@@ -390,9 +435,9 @@ public class ComissaoFuncionarioService {
         if (!Boolean.TRUE.equals(entity.getPaga()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Comissão não está quitada");
         long autor = actor(tenant);
-        var vinculadas = jdbc.queryForList(
-            "select conta_pagar_id from fin_comissao_conta_pagar where empresa_id=? and comissao_id=?",
-            Long.class,tenant,id);
+        var vinculadas = jdbc.queryForList("""
+            select conta_pagar_id from fin_comissao_conta_pagar where empresa_id=? and comissao_id=? and ativa
+            """, Long.class, tenant, id);
         for (var contaId : vinculadas) {
             var conta = contasPagar.findByIdAndEmpresaId(contaId,tenant)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,"Conta vinculada não localizada"));
@@ -402,6 +447,10 @@ public class ComissaoFuncionarioService {
             conta.setStatus(StatusTitulo.CANCELADO);
             conta.setValorPendente(java.math.BigDecimal.ZERO);
             contasPagar.saveAndFlush(conta);
+            jdbc.update("""
+                update fin_comissao_conta_pagar set ativa=false
+                where empresa_id=? and comissao_id=? and conta_pagar_id=?
+                """, tenant, id, contaId);
             audit(tenant,id,autor,"UPDATE",Map.of("contaPagarId",contaId,"situacao","CANCELADO"));
         }
         entity.setPaga(false);

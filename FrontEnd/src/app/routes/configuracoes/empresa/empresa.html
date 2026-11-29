@@ -1,7 +1,5 @@
 
 <div class="nt-empresa">
-  <p-toast [style]="{top: '90px'}" [baseZIndex]="99999" />
-
   @if (erroCarregamento || (!loading && !empresaCarregada)) {
     <div class="nt-empresa-load-error" role="alert">
       <strong>Não foi possível carregar a empresa.</strong>
@@ -11,27 +9,17 @@
   }
 
   <div class="nt-empresa-pagina">
-    <nav class="nt-empresa-caminho" aria-label="Navegação estrutural">
-      <span>{{ empresa.nomeFantasia }}</span><i class="pi pi-angle-right" aria-hidden="true"></i>
-      <span>Empresas</span><i class="pi pi-angle-right" aria-hidden="true"></i>
-      <span aria-current="page">{{ empresa.nomeFantasia }}</span>
-    </nav>
     <header class="nt-empresa-cabecalho">
       <h1>{{ empresa.nomeFantasia }}</h1>
       <div class="nt-empresa-acoes">
-        <div class="nt-empresa-situacao" role="group" aria-label="Situação da empresa">
-          <button type="button" [class.selecionado]="empresa.ativo !== false" (click)="empresa.ativo = true">Ativo</button>
-          <button type="button" [class.selecionado]="empresa.ativo === false" (click)="empresa.ativo = false">Inativo</button>
-        </div>
+        @if (activeTab !== 'dados') {
+          <button class="nt-empresa-botao" type="button" (click)="activeTab = 'dados'">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i> Voltar aos dados gerais
+          </button>
+        }
         <button class="nt-empresa-botao" type="button" (click)="abrirConfiguracoes()"><i class="pi pi-cog"></i> Configurações</button>
-        <button class="nt-empresa-botao nt-empresa-botao--perigo" type="button" (click)="removerEmpresa()"><i class="pi pi-trash"></i> Remover</button>
       </div>
     </header>
-    <div class="nt-empresa-abas" role="tablist" aria-label="Seções da empresa">
-      <button type="button" role="tab" [attr.aria-selected]="activeTab === 'dados'" [class.selecionado]="activeTab === 'dados'" (click)="activeTab = 'dados'"><i class="pi pi-file"></i> Dados gerais</button>
-      <button type="button" role="tab" [attr.aria-selected]="activeTab === 'transacoes'" [class.selecionado]="activeTab === 'transacoes'" (click)="activeTab = 'transacoes'"><i class="pi pi-credit-card"></i> Transações</button>
-      <button type="button" role="tab" [attr.aria-selected]="activeTab !== 'dados' && activeTab !== 'transacoes'" [class.selecionado]="activeTab !== 'dados' && activeTab !== 'transacoes'" (click)="activeTab = 'configuracoes'"><i class="pi pi-cog"></i> Configurações</button>
-    </div>
   </div>
 
   @if (activeTab !== 'dados' && activeTab !== 'transacoes') {
@@ -52,35 +40,63 @@
             @if (getLogoUrl()) { <img [src]="getLogoUrl()" alt="Logomarca da empresa" /> }
             @else { <i class="pi pi-image" aria-hidden="true"></i><span>Adicionar logomarca</span> }
           </button>
-          <input #fileInput type="file" (change)="onLogoSelected($event)" accept="image/*" class="hidden" />
+          <input #fileInput type="file" (change)="onLogoSelected($event)" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="hidden" />
           <div class="nt-empresa-campos">
-            <label class="nt-empresa-campo nt-coluna-2"><span class="nt-empresa-campo-titulo">Razão social <b>*</b></span><input pInputText [(ngModel)]="empresa.razaoSocial" autocomplete="organization" /></label>
-            <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">Nome fantasia <b>*</b></span><input pInputText [(ngModel)]="empresa.nomeFantasia" /></label>
-            <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">Tipo de empresa <b>*</b></span><p-select [(ngModel)]="empresa.tipoEmpresa" [options]="tiposEmpresa" optionLabel="label" optionValue="value" class="w-full" /></label>
+            <label class="nt-empresa-campo nt-coluna-2"><span class="nt-empresa-campo-titulo">Razão social <b>*</b></span><input pInputText [(ngModel)]="empresa.razaoSocial" autocomplete="organization" maxlength="255" required /></label>
+            <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">Nome fantasia <b>*</b></span><input pInputText [(ngModel)]="empresa.nomeFantasia" maxlength="255" required /></label>
+            <div class="nt-empresa-campo">
+              <label for="empresa-tipo" class="nt-empresa-campo-titulo">Tipo de empresa <b>*</b></label>
+              <p-select
+                inputId="empresa-tipo"
+                ariaLabel="Tipo de empresa"
+                [(ngModel)]="empresa.tipoEmpresa"
+                [options]="tiposEmpresa"
+                optionLabel="label"
+                optionValue="value"
+                [editable]="true"
+                [filter]="true"
+                filterLocale="pt-BR"
+                filterPlaceholder="Buscar tipo de empresa"
+                ariaFilterLabel="Buscar tipo de empresa"
+                placeholder="Selecionar ou digitar"
+                [maxlength]="40"
+                [required]="true"
+                class="w-full"
+              />
+            </div>
             <label class="nt-empresa-campo">CNAE<input pInputText [(ngModel)]="configEmpresa.codigoCnaePrincipal" /></label>
-            <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">CNPJ <b>*</b></span><input pInputText [(ngModel)]="empresa.cnpj" maxlength="18" (blur)="onBlurCnpj()" (input)="formatarDocumento($event)" /></label>
+            <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">CPF ou CNPJ <b>*</b></span><input pInputText [(ngModel)]="empresa.cnpj" maxlength="18" required autocomplete="off" (blur)="onBlurCnpj()" (input)="formatarDocumento($event)" /></label>
           </div>
         </div>
         <div class="nt-empresa-campos-adicionais">
-          <label class="nt-empresa-campo">Inscrição municipal<input pInputText [(ngModel)]="empresa.inscricaoMunicipal" /></label>
-          <label class="nt-empresa-campo">Inscrição estadual<input pInputText [(ngModel)]="empresa.inscricaoEstadual" /></label>
+          <label class="nt-empresa-campo">Inscrição municipal<input pInputText [(ngModel)]="empresa.inscricaoMunicipal" maxlength="30" /></label>
+          <label class="nt-empresa-campo">Inscrição estadual<input pInputText [(ngModel)]="empresa.inscricaoEstadual" maxlength="30" /></label>
           <label class="nt-empresa-campo">Regime tributário<p-select [(ngModel)]="configEmpresa.regimeTributario" [options]="regimesTributariosTela" optionLabel="label" optionValue="value" class="w-full" placeholder="Selecionar regime tributário" [showClear]="true" /></label>
-          <label class="nt-empresa-campo nt-coluna-3">Website<input pInputText [(ngModel)]="empresa.site" /></label>
-          <label class="nt-empresa-campo nt-coluna-3">Observação<textarea pTextarea [(ngModel)]="empresa.observacoes" rows="4"></textarea></label>
+          <label class="nt-empresa-campo nt-coluna-3">
+            Website
+            <input
+              pInputText
+              type="url"
+              [(ngModel)]="empresa.site"
+              autocomplete="url"
+              spellcheck="false"
+              maxlength="120"
+              placeholder="Ex.: https://www.suaoficina.com.br"
+            />
+          </label>
+          <label class="nt-empresa-campo nt-coluna-3">Observação<textarea pTextarea [(ngModel)]="empresa.observacoes" rows="4" maxlength="2000"></textarea></label>
         </div>
-        <div class="nt-empresa-opcoes">
-          <label><p-checkbox [(ngModel)]="empresa.empresaPrincipal" [binary]="true" inputId="empresaPrincipal" /> Empresa principal <i class="pi pi-info-circle" title="Identifica a empresa principal"></i></label>
-          <label><p-checkbox [(ngModel)]="configOficina.permiteAgendamentoOnline" [binary]="true" inputId="recebeAgendamento" /> Habilitar empresa para recebimento de agendamento <i class="pi pi-info-circle" title="Permite receber agendamentos"></i></label>
-          @if (configOficina.permiteAgendamentoOnline) {
+        @if (configOficina.permiteAgendamentoOnline) {
+          <div class="nt-empresa-opcoes">
             <label class="nt-empresa-campo nt-email-agendamento"><span class="nt-empresa-campo-titulo">Email <b>*</b></span><input pInputText [(ngModel)]="configOficina.emailAgendamento" type="email" autocomplete="email" /></label>
-          }
-        </div>
+          </div>
+        }
       </p-panel>
 
       <p-panel styleClass="nt-panel nt-empresa-painel">
         <ng-template pTemplate="header"><div class="nt-panel-title">Endereço</div></ng-template>
         <div class="nt-empresa-endereco">
-          <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">CEP <b>*</b></span><input pInputText [(ngModel)]="endereco.cep" maxlength="9" (blur)="buscarCep()" /></label>
+          <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">CEP <b>*</b></span><input pInputText [(ngModel)]="endereco.cep" maxlength="9" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" (input)="formatarCep($event)" (blur)="buscarCep()" /></label>
           <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">Estado <b>*</b></span><p-select [(ngModel)]="endereco.estado" [options]="estadosBr" optionLabel="label" optionValue="value" class="w-full" /></label>
           <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">Cidade <b>*</b></span><input pInputText [(ngModel)]="endereco.cidade" /></label>
           <label class="nt-empresa-campo"><span class="nt-empresa-campo-titulo">Bairro <b>*</b></span><input pInputText [(ngModel)]="endereco.bairro" /></label>
@@ -97,7 +113,7 @@
           @for (contato of contatosEmpresa; track $index; let indice = $index) {
             <div class="nt-empresa-linha-contato">
               <select [(ngModel)]="contato.tipoContato" [attr.aria-label]="'Tipo do contato ' + (indice + 1)"><option value="EMAIL">E-mail</option><option value="TELEFONE">Telefone</option></select>
-              <input pInputText [(ngModel)]="contato.contato" [type]="contato.tipoContato === 'EMAIL' ? 'email' : 'tel'" [attr.aria-label]="'Contato ' + (indice + 1)" />
+              <input pInputText [(ngModel)]="contato.contato" [type]="contato.tipoContato === 'EMAIL' ? 'email' : 'tel'" [attr.aria-label]="'Contato ' + (indice + 1)" [attr.inputmode]="contato.tipoContato === 'TELEFONE' ? 'tel' : 'email'" (input)="formatarTelefoneContato(contato, $event)" />
               <button type="button" class="nt-empresa-remover-contato" (click)="removerContatoEmpresa(indice)" [attr.aria-label]="'Remover contato ' + (indice + 1)"><i class="pi pi-trash"></i></button>
             </div>
           }

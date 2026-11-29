@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/admin/dashboard")
+@PreAuthorize("hasAuthority('ADMIN_PLATAFORMA')")
 @RequiredArgsConstructor
 public class AdminDashboardController {
 

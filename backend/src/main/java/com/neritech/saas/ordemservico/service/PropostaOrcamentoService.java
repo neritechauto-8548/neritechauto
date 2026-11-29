@@ -30,6 +30,7 @@ import java.text.NumberFormat;
 import java.util.Locale;
 import java.time.format.DateTimeFormatter;
 import com.neritech.saas.empresa.repository.EmpresaRepository;
+import com.neritech.saas.empresa.service.PoliticasGeraisService;
 import com.neritech.saas.relatorios.service.JasperRelatorioService;
 
 @Service @Transactional
@@ -45,17 +46,20 @@ public class PropostaOrcamentoService {
     private final OrdemServicoRepository ordensRepositorio;
     private final EmpresaRepository empresas;
     private final JasperRelatorioService jasper;
+    private final PoliticasGeraisService politicasEmpresa;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public PropostaOrcamentoService(PropostaOrcamentoRepository propostas, ClienteRepository clientes,
             VeiculoRepository veiculos, ServicoRepository servicos, ProdutoRepository produtos,
             OrdemServicoService ordens, ItemOSServicoService itensServicoOS, ItemOSProdutoService itensProdutoOS,
-            OrdemServicoRepository ordensRepositorio, EmpresaRepository empresas, JasperRelatorioService jasper) {
+            OrdemServicoRepository ordensRepositorio, EmpresaRepository empresas, JasperRelatorioService jasper,
+            PoliticasGeraisService politicasEmpresa) {
         this.propostas = propostas; this.clientes = clientes; this.veiculos = veiculos;
         this.servicos = servicos; this.produtos = produtos;
         this.ordens = ordens; this.itensServicoOS = itensServicoOS; this.itensProdutoOS = itensProdutoOS;
         this.ordensRepositorio = ordensRepositorio;
         this.empresas = empresas; this.jasper = jasper;
+        this.politicasEmpresa = politicasEmpresa;
     }
 
     public PropostaOrcamentoResponse criar(PropostaOrcamentoRequest request) {
@@ -167,13 +171,17 @@ public class PropostaOrcamentoService {
         if (p.getItens().isEmpty()) throw new IllegalArgumentException("Adicione ao menos um serviço ou peça antes de enviar.");
         byte[] bytes = new byte[32]; aleatorio.nextBytes(bytes);
         String token = HexFormat.of().formatHex(bytes);
-        p.setTokenClienteHash(hash(token)); p.setTokenExpiraEm(LocalDateTime.now().plusDays(7));
-        p.setDataEnvio(LocalDateTime.now()); p.setStatus("ENVIADO"); propostas.save(p);
+        LocalDateTime enviadoEm = LocalDateTime.now();
+        p.setTokenClienteHash(hash(token));
+        p.setTokenExpiraEm(enviadoEm.plusDays(politicasEmpresa.prazoPadraoOrcamentoDias()));
+        p.setDataEnvio(enviadoEm); p.setStatus("ENVIADO"); propostas.save(p);
         return token;
     }
 
     public PropostaOrcamentoResponse finalizar(Long id, FinalizarPropostaOrcamentoRequest request) {
-        var p = proposta(id);
+        Long empresaId = TenantAccess.requireCurrent();
+        var p = propostas.buscarParaConversao(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Proposta não encontrada nesta empresa."));
         if (!"APROVADO".equals(p.getStatus())) throw new IllegalStateException("A proposta precisa ter resposta do cliente antes de gerar a OS.");
         if (p.getOrdemServico() != null) throw new IllegalStateException("Esta proposta já foi convertida em Ordem de Serviço.");
         if (request.previsaoSaida().isBefore(request.dataEntrada())) throw new IllegalArgumentException("A previsão de saída não pode ser anterior à entrada.");
@@ -181,12 +189,11 @@ public class PropostaOrcamentoService {
         BigDecimal servicosValor = aprovados.stream().filter(i -> "SERVICO".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal pecasValor = aprovados.stream().filter(i -> "PECA".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal desconto = aprovados.stream().map(ItemPropostaOrcamento::getDescontoValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-        Long empresaId = TenantAccess.requireCurrent();
         String numeroOS = "OS-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
         String autorizacao = request.autorizacaoComplementar() == null || request.autorizacaoComplementar().isBlank() ? null : request.autorizacaoComplementar().trim();
         var os = ordens.create(new OrdemServicoRequest(empresaId, numeroOS, p.getCliente().getId(), p.getVeiculo().getId(), null,
                 TipoOS.MANUTENCAO, null, request.dataEntrada().atStartOfDay(), request.previsaoSaida().atStartOfDay(),
-                request.quilometragemEntrada(), null, null, null, null, p.getProblemaRelatado(), null, null,
+                request.quilometragemEntrada(), request.nivelCombustivelEntrada(), null, null, null, p.getProblemaRelatado(), null, null,
                 autorizacao == null ? "Autorização do cliente registrada na proposta " + p.getNumeroProposta() : autorizacao,
                 null, servicosValor, pecasValor, desconto, BigDecimal.ZERO, servicosValor.add(pecasValor), null, null,
                 null, true, null, null));

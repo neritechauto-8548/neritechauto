@@ -1,11 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewChecked, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
+import { Component, DestroyRef, OnDestroy, OnInit, TemplateRef, ViewChild, ViewContainerRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, firstValueFrom, finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
 import { ConfirmationService } from '@shared/services/confirmation.service';
+import { UtilService } from '@shared/services/util.service';
+import { isValidCnpj, isValidCpf } from '@shared/utils/validators';
 import {
   FornecedorService, ContatoFornecedor, CanalFornecedor, CreditoFornecedor,
   DevolucaoFornecedor, LinhaImportacaoFornecedor
@@ -15,17 +20,23 @@ import { FornecedorRequest, FornecedorResponse } from '../models/fornecedor.mode
 type Aba = 'geral' | 'contato' | 'devolvidos' | 'credito';
 type Drawer = 'novo' | 'contato' | 'filtro' | 'importar' | null;
 type TipoPessoa = 'FISICA' | 'JURIDICA';
+type FiltroFornecedor = { situacao: '' | 'true' | 'false'; documento: string; nome: string };
 
 @Component({
   selector: 'nt-fornecedor-referencia',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, A11yModule, OverlayModule],
   templateUrl: './fornecedor-referencia.html',
   styleUrls: ['./fornecedor-referencia.scss']
 })
-export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
-  @ViewChild('fornecedorDialog') private fornecedorDialog?: ElementRef<HTMLDialogElement>;
+export class FornecedorReferenciaComponent implements OnInit, OnDestroy {
+  @ViewChild('fornecedorDialog', { static: true }) private fornecedorDialog!: TemplateRef<unknown>;
+  private readonly overlay = inject(Overlay);
+  private readonly viewContainer = inject(ViewContainerRef);
+  private painel?: OverlayRef;
+  private drawerAtual: Drawer = null;
   private readonly api = inject(FornecedorService);
+  private readonly util = inject(UtilService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -35,15 +46,40 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
   id: number | null = null;
   detalhe = false;
   aba: Aba = 'geral';
-  drawer: Drawer = null;
+  get drawer(): Drawer { return this.drawerAtual; }
+  private set drawer(tipo: Drawer) {
+    this.drawerAtual = tipo;
+    if (!tipo) {
+      this.painel?.detach();
+      return;
+    }
+    if (!this.painel) {
+      this.painel = this.overlay.create({
+        panelClass: 'nt-fornecedor-painel',
+        backdropClass: 'nt-fornecedor-backdrop',
+        hasBackdrop: true,
+        positionStrategy: this.overlay.position().global().top('0').right('0'),
+        scrollStrategy: this.overlay.scrollStrategies.block(),
+      });
+      this.painel.backdropClick().subscribe(() => this.fecharPainel());
+      this.painel.keydownEvents().subscribe(evento => {
+        if (evento.key !== 'Escape' || evento.defaultPrevented) return;
+        evento.preventDefault();
+        this.fecharPainel();
+      });
+    }
+    if (!this.painel.hasAttached()) {
+      this.painel.attach(new TemplatePortal(this.fornecedorDialog, this.viewContainer));
+    }
+  }
   loading = false;
   saving = false;
   exporting = false;
   erro = '';
   busca = '';
-  filtroSituacao: '' | 'true' | 'false' = '';
-  filtroDocumento = '';
-  filtroNome = '';
+  filtro: FiltroFornecedor = { situacao: '', documento: '', nome: '' };
+  filtroRascunho: FiltroFornecedor = { ...this.filtro };
+  ordemLista = 'id,desc';
   itens: FornecedorResponse[] = [];
   total = 0;
   page = 0;
@@ -62,6 +98,9 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
   importarNome = '';
   importarErro = '';
   private ultimaBusca = 0;
+  private consultaCep = 0;
+  private cepPendente = false;
+  mensagemCep = '';
   readonly estados = [
     'AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB',
     'PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'
@@ -78,13 +117,10 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     this.api.planosContas().subscribe({ next: p => this.planos=p,
       error: e => this.erro=this.descreverErro(e) });
   }
-  ngAfterViewChecked(): void {
-    const dialogo = this.fornecedorDialog?.nativeElement;
-    if (dialogo && this.drawer && !dialogo.open) dialogo.showModal();
-  }
-  cancelarDialogo(evento: Event): void {
-    evento.preventDefault();
-    this.drawer = null;
+  ngOnDestroy(): void { this.painel?.dispose(); }
+
+  fecharPainel(): void {
+    if (!this.saving) this.drawer = null;
   }
   formVazio(): FornecedorRequest {
     return {
@@ -104,38 +140,66 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
   }
   get nomeValido(): boolean { return !!this.form.razaoSocial?.trim(); }
   get podeSalvar(): boolean {
-    const cpf=(this.form.cpf??'').replace(/\D/g,'');
-    const cnpj=(this.form.cnpj??'').replace(/[^a-zA-Z0-9]/g,'');
+    const cpf=this.form.cpf?.trim();
+    const cnpj=this.form.cnpj?.trim();
     const email=this.form.emailPrincipal?.trim()??'';
     return this.nomeValido && !!this.form.classificacao &&
-      (!cpf || this.cpfValido(cpf)) && (!cnpj || this.cnpjValido(cnpj)) &&
+      (!cpf || isValidCpf(cpf)) && (!cnpj || isValidCnpj(cnpj)) &&
       (!email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) &&
       (!this.form.cep || /^\d{5}-?\d{3}$/.test(this.form.cep)) &&
       (!this.form.website || /^https?:\/\/\S+\.\S+/.test(this.form.website));
   }
-  private cpfValido(d: string): boolean {
-    if (d.length!==11 || /^(\d)\1+$/.test(d)) return false;
-    for(let n=9;n<11;n++){
-      let s=0;for(let i=0;i<n;i++)s+=Number(d[i])*(n+1-i);
-      let r=(s*10)%11;if(r===10)r=0;if(r!==Number(d[n]))return false;
-    }
-    return true;
-  }
-  private cnpjValido(d: string): boolean {
-    if(d.length!==14 || /^(\w)\1+$/.test(d))return false;
-    for(const [n,initial] of [[12,5],[13,6]]){
-      let sum=0,w=initial;for(let i=0;i<n;i++){sum+=Number(d[i])*w;w=w===2?9:w-1;}
-      const rem=sum%11;if(Number(d[n])!==(rem<2?0:11-rem))return false;
-    }
-    return true;
-  }
   formatarDocumento(value: string|null|undefined, pessoa: TipoPessoa): string {
-    const d=(value??'').replace(/\D/g,'');
-    if(pessoa==='FISICA')return d.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/(\d{3})(\d{1,2})$/,'$1-$2').slice(0,14);
-    return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d{1,2})$/,'$1-$2').slice(0,18);
+    const fisica = pessoa === 'FISICA';
+    const documento = (value ?? '').replace(fisica ? /\D/g : /[^A-Za-z0-9]/g, '')
+      .toUpperCase().slice(0, fisica ? 11 : 14);
+    const grupos = fisica ? [3, 3, 3, 2] : [2, 3, 3, 4, 2];
+    const separadores = fisica ? ['', '.', '.', '-'] : ['', '.', '.', '/', '-'];
+    let inicio = 0;
+    return grupos.map((tamanho, indice) => {
+      const parte = documento.slice(inicio, inicio + tamanho);
+      inicio += tamanho;
+      return parte ? separadores[indice] + parte : '';
+    }).join('');
   }
   formatarCep(v: string): string {
     const d=v.replace(/\D/g,'').slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d;
+  }
+  alterarCep(valor: string): void {
+    const cep = this.formatarCep(valor);
+    if (cep === this.form.cep) return;
+    this.form.cep = cep;
+    this.cepPendente = true;
+    this.consultaCep++;
+    this.mensagemCep = '';
+  }
+  buscarCep(): void {
+    const form = this.form;
+    const cep = form.cep ?? '';
+    if (!this.cepPendente || !/^\d{5}-?\d{3}$/.test(cep)) return;
+    this.cepPendente = false;
+    const consulta = ++this.consultaCep;
+    const anterior = { ...form };
+    const atual = () => this.form === form && this.consultaCep === consulta &&
+      (this.detalhe || this.drawer === 'novo');
+    this.mensagemCep = 'Consultando CEP…';
+    this.util.buscarCep(cep).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: endereco => {
+        if (!atual()) return;
+        if (endereco.erro) {
+          this.mensagemCep = 'CEP não encontrado. Preencha o endereço manualmente.';
+          return;
+        }
+        if (endereco.logradouro && form.logradouro === anterior.logradouro) form.logradouro = endereco.logradouro;
+        if (endereco.bairro && form.bairro === anterior.bairro) form.bairro = endereco.bairro;
+        if (endereco.localidade && form.cidade === anterior.cidade) form.cidade = endereco.localidade;
+        if (endereco.uf && form.estado === anterior.estado && this.estados.includes(endereco.uf)) form.estado = endereco.uf;
+        this.mensagemCep = '';
+      },
+      error: () => {
+        if (atual()) this.mensagemCep = 'Consulta de CEP indisponível. Preencha o endereço manualmente.';
+      }
+    });
   }
   documentoLinha(r: FornecedorResponse): string {
     return r.tipoPessoa==='FISICA' ? this.formatarDocumento(r.cpf,'FISICA') :
@@ -147,9 +211,7 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     if(reset)this.page=0;
     this.loading=true;this.erro='';
     const n=++this.ultimaBusca;
-    this.api.list({page:this.page,size:this.size,sort:'id,desc',
-      search:this.busca,documento:this.filtroDocumento,nome:this.filtroNome,
-      ativo:this.filtroSituacao===''?undefined:this.filtroSituacao==='true'})
+    this.api.list({ page: this.page, size: this.size, ...this.parametrosListagem() })
       .pipe(finalize(()=>{if(n===this.ultimaBusca)this.loading=false;}))
       .subscribe({
         next:r=>{if(n!==this.ultimaBusca)return;this.itens=r.content||[];this.total=r.totalElements||0;},
@@ -161,6 +223,8 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     this.page=p;this.listar();
   }
   novo(): void {
+    this.cepPendente = false;
+    this.mensagemCep = '';
     this.id=null;this.selecionado=null;this.form=this.formVazio();this.drawer='novo';this.erro='';
   }
   selecionarTipo(tipo:TipoPessoa): void {
@@ -169,6 +233,8 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     else this.form.cpf='';
   }
   abrirFornecedor(id:number): void {
+    this.cepPendente = false;
+    this.mensagemCep = '';
     this.loading=true;this.erro='';
     this.api.get(id).pipe(finalize(()=>this.loading=false)).subscribe({
       next:r=>{this.id=id;this.selecionado=r;this.form={
@@ -208,8 +274,32 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     });
   }
   alterarSituacao(ativo:boolean):void {
-    if(!this.selecionado||this.saving)return;
-    this.form.ativo=ativo;this.salvar();
+    const fornecedor = this.selecionado;
+    if (!fornecedor || this.saving || fornecedor.ativo === ativo) return;
+    const atualizar = () => {
+      if (this.selecionado !== fornecedor || this.saving) return;
+      this.saving = true;
+      this.api.update(fornecedor.id, { ...fornecedor, ativo })
+        .pipe(finalize(() => this.saving = false))
+        .subscribe({
+          next: atualizado => {
+            this.selecionado = atualizado;
+            this.form.ativo = atualizado.ativo;
+            this.notificarSucesso('Situação atualizada', ativo ? 'Fornecedor ativado.' : 'Fornecedor inativado.');
+          },
+          error: erro => this.mensagens.add({
+            severity: 'error', summary: 'Não foi possível alterar a situação', detail: this.descreverErro(erro)
+          })
+        });
+    };
+    if (ativo) { atualizar(); return; }
+    this.confirmation.confirm({
+      title: 'Inativar fornecedor',
+      message: `Deseja inativar “${this.labelLinha(fornecedor)}”? Os vínculos anteriores serão preservados.`,
+      confirmText: 'Inativar fornecedor', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmado => {
+      if (confirmado) atualizar();
+    });
   }
   removerLista(item:FornecedorResponse):void {
     if(this.saving)return;
@@ -252,8 +342,26 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
   private notificarSucesso(resumo:string, detalhe:string):void {
     this.mensagens.add({severity:'success',summary:resumo,detail:detalhe});
   }
-  filtrar():void{this.drawer=null;this.listar(true);}
-  limparFiltro():void{this.filtroNome='';this.filtroDocumento='';this.filtroSituacao='';this.drawer=null;this.listar(true);}
+  abrirFiltro(): void {
+    this.filtroRascunho = { ...this.filtro };
+    this.drawer = 'filtro';
+  }
+  filtrar(): void {
+    this.filtro = { ...this.filtroRascunho };
+    this.drawer = null;
+    this.listar(true);
+  }
+  limparFiltro(): void {
+    this.filtroRascunho = { situacao: '', documento: '', nome: '' };
+    this.filtrar();
+  }
+  private parametrosListagem() {
+    const { documento, nome, situacao } = this.filtro;
+    return {
+      sort: this.ordemLista, search: this.busca, documento, nome,
+      ativo: situacao === '' ? undefined : situacao === 'true'
+    };
+  }
   carregarContatos():void{
     if(!this.id)return;this.loading=true;this.erro='';
     this.api.contatos(this.id).pipe(finalize(()=>this.loading=false)).subscribe({
@@ -318,7 +426,11 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n??0);
   }
   private csvLine(data:unknown[]):string{
-    return data.map(v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"').join(';');
+    return data.map(valor => {
+      const texto = String(valor ?? '');
+      const seguro = /^\s*[=+@\-\t\r\n]/.test(texto) ? "'" + texto : texto;
+      return '"' + seguro.replace(/"/g, '""') + '"';
+    }).join(';');
   }
   private exportarArquivo(nome:string,conteudo:string):void{
     const url=URL.createObjectURL(new Blob(['\uFEFF'+conteudo],{type:'text/csv;charset=utf-8'}));
@@ -329,10 +441,9 @@ export class FornecedorReferenciaComponent implements OnInit, AfterViewChecked {
     if(this.exporting)return;this.exporting=true;
     try {
       const lista:FornecedorResponse[]=[];let pag=0;
+      const parametros = this.parametrosListagem();
       while(true){
-        const r=await firstValueFrom(this.api.list({page:pag,size:100,sort:'id,desc',
-          search:this.busca,documento:this.filtroDocumento,nome:this.filtroNome,
-          ativo:this.filtroSituacao===''?undefined:this.filtroSituacao==='true'}));
+        const r=await firstValueFrom(this.api.list({page:pag,size:100,...parametros}));
         lista.push(...(r.content||[]));pag++;
         if(pag>=r.totalPages)break;
       }

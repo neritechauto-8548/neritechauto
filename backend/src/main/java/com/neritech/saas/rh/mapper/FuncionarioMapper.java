@@ -19,9 +19,17 @@ public interface FuncionarioMapper {
 
     @Mapping(source = "cargo.nome", target = "cargoNome")
     @Mapping(source = "departamento.descricao", target = "departamentoNome")
+    @Mapping(target = "fotoFuncionarioUrl", expression = "java(urlPublicaFoto(entity))")
     FuncionarioResponse toResponse(Funcionario entity);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    default String urlPublicaFoto(Funcionario entity) {
+        return entity.getFotoFuncionarioUrl() == null || entity.getFotoFuncionarioUrl().isBlank()
+                ? null : "/api/v1/rh/funcionarios/" + entity.getId() + "/foto";
+    }
+
+    @Mapping(target = "usuarioId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "matricula", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "status", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "empresaId", ignore = true)
     @Mapping(target = "fotoFuncionarioUrl", ignore = true)

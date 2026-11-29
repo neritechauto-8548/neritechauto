@@ -1,6 +1,9 @@
 spring:
   datasource:
     driver-class-name: org.postgresql.Driver
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
   jpa:
     hibernate:
       ddl-auto: validate
@@ -11,9 +14,9 @@ spring:
         show_sql: false
   flyway:
     enabled: true
-    baseline-on-migrate: true
+    baseline-on-migrate: false
     locations: classpath:db/migration
-    validate-on-migrate: false
+    validate-on-migrate: true
   security:
     jwt:
       secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
@@ -25,5 +28,5 @@ spring:
 logging:
   level:
     com.neritech.saas: DEBUG
-    org.springframework.security: DEBUG
-    org.hibernate.SQL: DEBUG
+    org.springframework.security: WARN
+    org.hibernate.SQL: WARN

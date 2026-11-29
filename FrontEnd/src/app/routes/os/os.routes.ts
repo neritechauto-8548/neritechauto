@@ -4,6 +4,9 @@ import { CadastroOS } from './cadastro-os/cadastro-os';
 
 export const routes: Routes = [
   { path: '', component: OrdemServico, data: { title: 'Ordens de serviço' } },
+  { path: 'acompanhamento', component: OrdemServico, data: { title: 'Acompanhamento', painel: 'acompanhamento' } },
+  { path: 'indicadores', component: OrdemServico, data: { title: 'Indicadores', painel: 'indicadores' } },
+  { path: 'importacao', component: OrdemServico, data: { title: 'Importação de ordens', painel: 'importacao' } },
   { path: 'cadastro', component: CadastroOS },
   { path: 'cadastro/:id', component: CadastroOS },
   { path: 'visualizar-editar-os/:numero', loadComponent: () => import('./visualizar-os/visualizar-os').then(m => m.VisualizarOS) },

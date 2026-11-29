@@ -15,12 +15,7 @@ export class StartupService {
   load() {
     return new Promise<void>((resolve) => {
       this.authService.change().pipe(
-        tap((user: any) => {
-          this.setPermissions(user);
-          if (user && user.assinaturaAtiva === false && user.stripeUrl && !environment.uxPreview) {
-            window.location.href = user.stripeUrl;
-          }
-        }),
+        tap(user => this.setPermissions(user)),
         switchMap((user: User) => {
           // O mesmo menu.json alimenta produção e UX Preview. A prévia carrega
           // o recurso estático sem token; nunca solicita dados ao backend.
@@ -140,7 +135,6 @@ export class StartupService {
         { route: 'cliente/listar', name: 'Gerenciar clientes', type: 'link', icon: 'clientes' },
         { route: 'cliente/historico-veiculos', name: 'Histórico de veículos', type: 'link', icon: 'car' },
       ] },
-      { route: 'configuracoes/colaboradores', name: 'Gestão de pessoas', type: 'link', icon: 'users' },
       { route: '', name: 'Gestão de recursos', type: 'sub', icon: 'settings', children: [
         { route: 'produtos-servicos/recursos', name: 'Cadastros', type: 'link', icon: 'clipboard' },
         { route: 'configuracoes/seguradoras', name: 'Seguradoras', type: 'link', icon: 'recursos' },

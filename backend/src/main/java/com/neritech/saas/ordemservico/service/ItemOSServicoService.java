@@ -8,9 +8,14 @@ import com.neritech.saas.ordemservico.repository.ItemOSServicoRepository;
 import com.neritech.saas.ordemservico.repository.OrdemServicoRepository;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.common.exception.ResourceNotFoundException;
+import com.neritech.saas.produtoServico.domain.Servico;
 import com.neritech.saas.produtoServico.repository.ServicoRepository;
+import com.neritech.saas.rh.domain.enums.StatusFuncionario;
+import com.neritech.saas.rh.repository.FuncionarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -22,22 +27,38 @@ public class ItemOSServicoService {
     private final OrdemServicoRepository ordemServicoRepository;
     private final ItemOSServicoMapper mapper;
     private final ServicoRepository servicoRepository;
+    private final FuncionarioRepository funcionarios;
+    private final IntegridadeItensOrdem integridade;
 
     public ItemOSServicoService(ItemOSServicoRepository repository, OrdemServicoRepository ordemServicoRepository,
-            ItemOSServicoMapper mapper, ServicoRepository servicoRepository) {
+            ItemOSServicoMapper mapper, ServicoRepository servicoRepository,
+            FuncionarioRepository funcionarios, IntegridadeItensOrdem integridade) {
         this.repository = repository;
         this.ordemServicoRepository = ordemServicoRepository;
         this.mapper = mapper;
         this.servicoRepository = servicoRepository;
+        this.funcionarios = funcionarios;
+        this.integridade = integridade;
     }
 
     public ItemOSServicoResponse create(ItemOSServicoRequest request) {
-        validateServicoAtivo(request.servicoId());
+        var ordem = integridade.bloquearParaEdicao(request.ordemServicoId());
+        Servico servico = validarServicoAtivo(request.servicoId());
+        validarMecanico(request.mecanicoExecutorId());
         ItemOSServico entity = mapper.toEntity(request);
-        entity.setOrdemServico(ordemServicoRepository.findByIdAndEmpresaId(request.ordemServicoId(), TenantAccess.requireCurrent())
-                .orElseThrow(() -> new ResourceNotFoundException("Ordem de Serviço não encontrada")));
-        ItemOSServico saved = repository.save(entity);
-        return mapper.toResponse(saved);
+        entity.setOrdemServico(ordem);
+        if (servico != null && request.tempoExecucaoPrevisto() == null) {
+            BigDecimal horas = servico.getTempoPrevistoHoras();
+            if (ordem.getVeiculoId() != null) {
+                horas = servicoRepository.buscarTempoPorVeiculo(
+                        TenantAccess.requireCurrent(), servico.getId(), ordem.getVeiculoId()).orElse(horas);
+            }
+            if (horas != null) {
+                entity.setTempoExecucaoPrevisto(horas.multiply(BigDecimal.valueOf(60))
+                        .setScale(0, RoundingMode.HALF_UP).intValueExact());
+            }
+        }
+        return concluir(entity);
     }
 
     @Transactional(readOnly = true)
@@ -60,14 +81,42 @@ public class ItemOSServicoService {
         if (!entity.getOrdemServico().getId().equals(request.ordemServicoId())) {
             throw new ResourceNotFoundException("Ordem de Serviço não encontrada");
         }
-        if (!java.util.Objects.equals(entity.getServicoId(), request.servicoId())) validateServicoAtivo(request.servicoId());
+        integridade.bloquearParaEdicao(request.ordemServicoId());
+        if (!java.util.Objects.equals(entity.getServicoId(), request.servicoId())) validarServicoAtivo(request.servicoId());
+        if (!java.util.Objects.equals(entity.getMecanicoExecutorId(), request.mecanicoExecutorId())) {
+            validarMecanico(request.mecanicoExecutorId());
+        }
         mapper.updateEntityFromRequest(request, entity);
-        ItemOSServico updated = repository.save(entity);
-        return mapper.toResponse(updated);
+        return concluir(entity);
     }
 
     public void delete(Long id) {
-        repository.delete(findOwned(id));
+        var item = findOwned(id);
+        var ordem = integridade.bloquearParaEdicao(item.getOrdemServico().getId());
+        repository.delete(item);
+        repository.flush();
+        integridade.recalcular(ordem, true);
+    }
+
+    private ItemOSServicoResponse concluir(ItemOSServico entity) {
+        if (entity.getServicoId() == null && (entity.getDescricao() == null || entity.getDescricao().isBlank())) {
+            throw new IllegalArgumentException("Selecione um serviço ou informe a descrição.");
+        }
+        var valores = integridade.calcular(entity.getQuantidade(), entity.getValorUnitario(),
+                entity.getDescontoPercentual(), entity.getDescontoValor());
+        entity.setValorTotal(valores.bruto());
+        entity.setDescontoValor(valores.desconto());
+        entity.setValorFinal(valores.liquido());
+        var salvo = repository.saveAndFlush(entity);
+        integridade.recalcular(salvo.getOrdemServico(), true);
+        return mapper.toResponse(salvo);
+    }
+
+    private void validarMecanico(Long id) {
+        if (id != null && funcionarios.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
+                .filter(f -> f.getStatus() == StatusFuncionario.ATIVO).isEmpty()) {
+            throw new ResourceNotFoundException("Mecânico ativo não encontrado");
+        }
     }
 
     private ItemOSServico findOwned(Long id) {
@@ -75,12 +124,13 @@ public class ItemOSServicoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Item não encontrado"));
     }
 
-    private void validateServicoAtivo(Long servicoId) {
-        if (servicoId == null) return;
+    private Servico validarServicoAtivo(Long servicoId) {
+        if (servicoId == null) return null;
         var servico = servicoRepository.findByIdAndEmpresaId(servicoId, TenantAccess.requireCurrent())
                 .orElseThrow(() -> new ResourceNotFoundException("Serviço não encontrado"));
         if (!Boolean.TRUE.equals(servico.getAtivo())) {
             throw new com.neritech.saas.common.exception.BusinessException("Serviço inativo não pode ser incluído na ordem de serviço.");
         }
+        return servico;
     }
 }

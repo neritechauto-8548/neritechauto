@@ -12,6 +12,7 @@ export interface SubareaRecurso { id?: number; descricao: string; ativo: boolean
 export interface ServicoRecurso {
   id: number; descricao: string; codigoTempario: string; areaId: number;
   area: string; unidade: string; tempo: number; vidaUtilDias: number | null;
+  subareaId?: number | null; subarea?: string | null;
   kmManutencao: number | null; nbs: string | null; observacao: string | null;
   preco: number; custoFixo: number; comissao: number; ativo: boolean;
   empresaId: number; empresaNome: string; versao?: number;
@@ -20,11 +21,14 @@ export interface AcessorioRecurso {
   id: number; descricao: string; checklist: boolean; padrao: boolean;
   ativo: boolean; comentario: string | null; versao: number;
 }
+export type AcessorioChecklist = Pick<AcessorioRecurso, 'id' | 'descricao' | 'padrao' | 'comentario'>;
 export interface AplicacaoRecurso {
   id: number; marcaId: number; marca: string; modeloId: number;
-  modelo: string; tempo: number;
+  modelo: string; tempo: number; versao: number;
 }
 export interface OpcaoRecurso { id: number; nome: string; }
+export interface PaginaRecursos<T> { registros: T[]; total: number; }
+export interface RecursosPorAba { areas: AreaRecurso; servicos: ServicoRecurso; acessorios: AcessorioRecurso; }
 export interface EmpresaPrecoRecurso { id: number; nome: string; }
 export interface LinhaServicoImportacao {
   codigo: string; descricao: string; area: string; subarea: string; unidade: string; tempo: number;
@@ -54,6 +58,12 @@ export class RecursosApi {
 
   areas(args: Record<string, unknown> = {}): Observable<AreaRecurso[]> {
     return this.http.get<AreaRecurso[]>(`${this.url}/areas`, { ...this.options, params: this.params(args) });
+  }
+
+  pagina<A extends keyof RecursosPorAba>(aba: A, filtros: Record<string, unknown>): Observable<PaginaRecursos<RecursosPorAba[A]>> {
+    return this.http.get<PaginaRecursos<RecursosPorAba[A]>>(`${this.url}/${aba}/pagina`, {
+      ...this.options, params: this.params(filtros),
+    });
   }
   area(id: number): Observable<AreaRecurso> {
     return this.http.get<AreaRecurso>(`${this.url}/areas/${id}`, this.options);
@@ -101,6 +111,7 @@ export class RecursosApi {
       descricao: dados.descricao,
       codigoTempario: dados.codigoTempario,
       areaId: dados.areaId,
+      subareaId: dados.subareaId,
       unidade: dados.unidade,
       tempo: dados.tempo,
       vidaUtilDias: dados.vidaUtilDias,
@@ -111,6 +122,7 @@ export class RecursosApi {
       custoFixo: dados.custoFixo,
       comissao: dados.comissao,
       ativo: dados.ativo,
+      versao: dados.versao,
     };
   }
   alterarPrecos(data: { operacao: string; valor: number; areaId: number | null; empresasIds: number[] }) {
@@ -129,7 +141,7 @@ export class RecursosApi {
   adicionarAplicacao(id: number, data: { marcaId: number; modeloId: number; tempo: number }) {
     return this.http.post<void>(`${this.url}/servicos/${id}/aplicacoes`, data, this.options);
   }
-  alterarAplicacao(id: number, aplicacaoId: number, data: { tempo: number }) {
+  alterarAplicacao(id: number, aplicacaoId: number, data: { tempo: number; versao: number }) {
     return this.http.put<void>(`${this.url}/servicos/${id}/aplicacoes/${aplicacaoId}`, data, this.options);
   }
   removerAplicacao(id: number, aplicacaoId: number) {
@@ -141,6 +153,12 @@ export class RecursosApi {
   }
   criarAcessorio(data: Partial<AcessorioRecurso>) {
     return this.http.post<AcessorioRecurso>(`${this.url}/acessorios`, this.prepararAcessorio(data), this.options);
+  }
+  acessorio(id: number) {
+    return this.http.get<AcessorioRecurso>(`${this.url}/acessorios/${id}`, this.options);
+  }
+  checklistAcessorios(): Observable<AcessorioChecklist[]> {
+    return this.http.get<AcessorioChecklist[]>(`${this.url}/acessorios/checklist`, this.options);
   }
   atualizarAcessorio(id: number, data: Partial<AcessorioRecurso>) {
     return this.http.put<AcessorioRecurso>(`${this.url}/acessorios/${id}`, this.prepararAcessorio(data), this.options);
@@ -154,6 +172,7 @@ export class RecursosApi {
       padrao: dados.padrao,
       ativo: dados.ativo,
       comentario: dados.comentario,
+      versao: dados.versao,
     };
   }
 }

@@ -17,6 +17,9 @@ public class DocumentoFuncionario extends BaseEntity {
     @Column(name = "tipo_documento", nullable = false, length = 30)
     private TipoDocumento tipoDocumento;
 
+    @Column(name = "nome_documento", nullable = false, length = 255)
+    private String nomeDocumento;
+
     @Column(name = "numero_documento", length = 100)
     private String numeroDocumento;
 
@@ -71,6 +74,14 @@ public class DocumentoFuncionario extends BaseEntity {
 
     public void setTipoDocumento(TipoDocumento tipoDocumento) {
         this.tipoDocumento = tipoDocumento;
+    }
+
+    public String getNomeDocumento() {
+        return nomeDocumento;
+    }
+
+    public void setNomeDocumento(String nomeDocumento) {
+        this.nomeDocumento = nomeDocumento;
     }
 
     public String getNumeroDocumento() {

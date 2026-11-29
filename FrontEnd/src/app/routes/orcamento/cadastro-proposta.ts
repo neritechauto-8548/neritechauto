@@ -19,6 +19,7 @@ import { EmpresaService } from '../configuracoes/empresa/services/empresa.servic
 import { Empresa } from '../configuracoes/empresa/models/empresa.models';
 import { LocalStorageService } from '../../shared/services/storage.service';
 import { empresaIdAtual } from '../../shared/utils/empresa-context';
+import { NivelCombustivel, getNivelCombustivelOptions } from '../os/models/os.models';
 
 @Component({selector:'app-cadastro-proposta',standalone:true,imports:[CommonModule,FormsModule,MatIconModule,ToastModule],templateUrl:'./cadastro-proposta.html'})
 export class CadastroPropostaComponent implements OnInit {
@@ -32,6 +33,8 @@ export class CadastroPropostaComponent implements OnInit {
   clienteId:number|null=null; veiculoId:number|null=null; problema=''; selectedService:number|null=null; selectedProduct:number|null=null;
   descricao=''; quantidade=1; preco:number|null=null; desconto=0; tempo:number|null=null; itemPaiId:number|null=null;
   dataEntrada=new Date().toISOString().slice(0,10); previsaoSaida=new Date().toISOString().slice(0,10); quilometragemEntrada:number|null=null; autorizacaoComplementar='';
+  nivelCombustivelEntrada: NivelCombustivel | null = null;
+  niveisCombustivel = getNivelCombustivelOptions();
   token='';
   get itens():PropostaOrcamentoItem[]{return this.proposta?.itens||[];}
   get servicosProposta():PropostaOrcamentoItem[]{return this.itens.filter(i=>i.tipoItem==='SERVICO');}
@@ -70,7 +73,24 @@ export class CadastroPropostaComponent implements OnInit {
   remover(item:PropostaOrcamentoItem):void{if(!this.proposta)return;this.api.excluirItemProposta(this.proposta.id,item.id).subscribe({next:p=>this.proposta=p,error:e=>this.erro(e)});}
   salvarItem(item:PropostaOrcamentoItem):void{if(!this.proposta)return;this.api.atualizarItemProposta(this.proposta.id,item.id,{quantidade:item.quantidade,descontoPercentual:item.descontoPercentual,descontoValor:0,tempoPrevistoMinutos:item.tempoPrevistoMinutos,itemPaiId:item.itemPaiId}).subscribe({next:p=>this.proposta=p,error:e=>this.erro(e)});}
   enviar():void{if(!this.proposta||!this.itens.length)return;this.saving=true;this.api.enviarProposta(this.proposta.id).subscribe({next:r=>{this.token=r.token;this.saving=false;this.messages.add({severity:'success',summary:'Proposta enviada',detail:'Link público criado. Compartilhe com o cliente.'});},error:e=>{this.saving=false;this.erro(e);}});}
-  finalizarOS():void{if(!this.proposta||this.quilometragemEntrada===null||this.quilometragemEntrada<0)return;this.saving=true;this.api.finalizarProposta(this.proposta.id,{dataEntrada:this.dataEntrada,previsaoSaida:this.previsaoSaida,quilometragemEntrada:this.quilometragemEntrada,autorizacaoComplementar:this.autorizacaoComplementar}).subscribe({next:p=>{this.proposta=p;this.saving=false;this.messages.add({severity:'success',summary:'Ordem de Serviço criada',detail:`OS ${p.numeroOS} gerada a partir dos itens aprovados.`});},error:e=>{this.saving=false;this.erro(e);}});}
+  finalizarOS(): void {
+    if (!this.proposta || this.saving || this.quilometragemEntrada === null || this.quilometragemEntrada < 0) return;
+    this.saving = true;
+    this.api.finalizarProposta(this.proposta.id, {
+      dataEntrada: this.dataEntrada,
+      previsaoSaida: this.previsaoSaida,
+      quilometragemEntrada: this.quilometragemEntrada,
+      autorizacaoComplementar: this.autorizacaoComplementar,
+      nivelCombustivelEntrada: this.nivelCombustivelEntrada ?? undefined
+    }).subscribe({
+      next: proposta => {
+        this.proposta = proposta;
+        this.saving = false;
+        this.messages.add({ severity: 'success', summary: 'Ordem de Serviço criada', detail: `OS ${proposta.numeroOS} gerada a partir dos itens aprovados.` });
+      },
+      error: erro => { this.saving = false; this.erro(erro); }
+    });
+  }
   abrirOS():void{if(this.proposta?.numeroOS)this.router.navigate(['/os/visualizar-os',this.proposta.numeroOS]);}
   baixarPdf():void{if(!this.proposta)return;this.api.baixarPdf(this.proposta.id).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`proposta-${this.proposta?.numeroProposta||this.proposta?.id}.pdf`;a.click();URL.revokeObjectURL(url);},error:e=>this.erro(e)});}
   copiarLink():void{if(!this.token)return;const url=`${location.origin}/proposta/${this.token}`;navigator.clipboard.writeText(url).then(()=>this.messages.add({severity:'success',summary:'Link copiado',detail:'O link foi copiado para a área de transferência.'}));}

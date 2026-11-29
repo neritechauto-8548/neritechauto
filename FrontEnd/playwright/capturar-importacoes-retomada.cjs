@@ -1,0 +1,3 @@
+const { chromium } = require('@playwright/test'); const path=require('path');
+(async()=>{const b=await chromium.launch({headless:true});const c=await b.newContext({storageState:'playwright/.auth/session.json',deviceScaleFactor:1});
+for(const [ref,w,h] of [['01.6',1587,860],['01.7',1584,835],['01.8',1753,933]]){const p=await c.newPage();await p.setViewportSize({width:w,height:h});await p.goto(`http://localhost:4200/importacoes/visual?ref=${ref}`,{waitUntil:'commit'});await p.waitForTimeout(5000);const out=path.resolve(`../qa-referencias/visual/evidencias/importacoes/retomada/2026-11-18/${ref}-current.png`);await p.screenshot({path:out});console.log(ref,'captured',w,h);await p.close();}await c.close();await b.close()})().catch(e=>{console.error(e);process.exit(1)});

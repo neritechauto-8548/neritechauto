@@ -1,4 +1,4 @@
-import { Directive, inject } from '@angular/core';
+import { Directive, Input, inject } from '@angular/core';
 import { NavAccordionItem } from './nav-accordion-item';
 
 @Directive({
@@ -9,9 +9,15 @@ import { NavAccordionItem } from './nav-accordion-item';
   },
 })
 export class NavAccordionToggle {
+  @Input() keepExpanded = false;
+
   private readonly navItem = inject(NavAccordionItem);
 
   onClick() {
-    this.navItem.toggle();
+    if (this.keepExpanded) {
+      this.navItem.expanded = true;
+    } else {
+      this.navItem.toggle();
+    }
   }
 }

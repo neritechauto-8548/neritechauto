@@ -9,7 +9,11 @@ import com.neritech.saas.rh.dto.FuncionarioRequest;
 import com.neritech.saas.rh.dto.FuncionarioResponse;
 import com.neritech.saas.rh.mapper.FuncionarioMapper;
 import com.neritech.saas.rh.repository.FuncionarioRepository;
-import jakarta.persistence.EntityNotFoundException;
+import com.neritech.saas.rh.domain.enums.StatusFuncionario;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +30,8 @@ public class FuncionarioService {
     private final FuncionarioRepository repository;
     private final FuncionarioMapper mapper;
     private final com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository usuarioRepository;
+    private final com.neritech.saas.gestaoUsuarios.service.UsuarioService usuarioService;
+    private final com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository sessoes;
     private final UsuarioPerfilHelper usuarioPerfilHelper;
     private final jakarta.persistence.EntityManager entityManager;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -58,8 +64,14 @@ public class FuncionarioService {
         String funcaoFiltro = normalizeFilter(funcao);
         String registroFiltro = normalizeFilter(registro);
         String buscaGeral = normalizeFilter(query);
+        var ordenacao = pageable.getSort();
+        if (ordenacao.stream().anyMatch(ordem -> !Set.of("id", "nomeCompleto", "sexo", "matricula", "status").contains(ordem.getProperty()))) {
+            throw new IllegalArgumentException("Campo de ordenação inválido.");
+        }
+        if (ordenacao.getOrderFor("id") == null) ordenacao = ordenacao.and(org.springframework.data.domain.Sort.by("id"));
+        var pagina = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordenacao);
         return repository.searchAdvanced(TenantAccess.require(empresaId), buscaGeral, status,
-                cargoId, departamentoId, nomeFiltro, funcaoFiltro, registroFiltro, pageable)
+                cargoId, departamentoId, nomeFiltro, funcaoFiltro, registroFiltro, pagina)
                 .map(mapper::toResponse);
     }
 
@@ -82,18 +94,16 @@ public class FuncionarioService {
     public FuncionarioResponse create(FuncionarioRequest request) {
         Long empresaId = TenantAccess.require(request.empresaId());
         validateRelations(request, empresaId, null);
-        if (request.matricula() != null && !request.matricula().isBlank() && repository.existsByEmpresaIdAndMatricula(request.empresaId(), request.matricula())) {
-            throw new IllegalArgumentException("Matrícula já existe para esta empresa");
-        }
         validarFuncionario(request, null);
 
         Funcionario entity = mapper.toEntity(request);
+        entity.setCpf(cpfNormalizado(request.cpf()));
         if (entity.getMatricula() == null || entity.getMatricula().isBlank()) {
             Long seq = jdbc.queryForObject("select nextval('seq_funcionarios_registro_interno')", Long.class);
             entity.setMatricula("AUTO-" + seq);
         }
         if (entity.getStatus() == null) entity.setStatus(com.neritech.saas.rh.domain.enums.StatusFuncionario.ATIVO);
-        entity = repository.save(entity);
+        entity = repository.saveAndFlush(entity);
         audit(entity, "INSERT", auditFields(entity));
         return mapper.toResponse(entity);
     }
@@ -102,21 +112,23 @@ public class FuncionarioService {
     public FuncionarioResponse update(Long id, FuncionarioRequest request) {
         Long empresaId = TenantAccess.require(request.empresaId());
         Funcionario entity = findOwned(id);
-        if (request.usuarioId() != null && repository.existsByEmpresaIdAndUsuarioIdAndIdNot(
-                empresaId, request.usuarioId(), id)) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.CONFLICT, "Usuário já vinculado a outro funcionário");
-        }
-        if (request.versao() != null && !java.util.Objects.equals(request.versao(), entity.getVersao())) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.CONFLICT, "Funcionário foi alterado; recarregue antes de salvar");
+        exigirVersao(entity, request.versao());
+        if (entity.getUsuarioId() != null && request.usuarioId() != null
+                && !Objects.equals(entity.getUsuarioId(), request.usuarioId())) {
+            throw conflito("Altere o vínculo pela gestão de usuários.");
         }
         java.util.Map<String, Object> before = auditFields(entity);
-        validateRelations(request, empresaId, id);
+        validateRelations(request, empresaId, entity);
         validarFuncionario(request, entity);
+        StatusFuncionario anterior = entity.getStatus();
+        StatusFuncionario novaSituacao = request.status() == null ? anterior : request.status();
+        validarMudancaDeAcesso(entity, novaSituacao);
 
         mapper.updateEntity(request, entity);
-        entity = repository.save(entity);
+        entity.setCpf(cpfNormalizado(request.cpf()));
+        entity = repository.saveAndFlush(entity);
+        entityManager.refresh(entity);
+        if (anterior != entity.getStatus()) revogarSessoesSeInativo(entity);
         audit(entity, "UPDATE", changed(before, auditFields(entity)));
         return mapper.toResponse(entity);
     }
@@ -135,10 +147,19 @@ public class FuncionarioService {
         }
     }
 
-    private void validateRelations(FuncionarioRequest request, Long empresaId, Long currentId) {
+    private void validateRelations(FuncionarioRequest request, Long empresaId, Funcionario atual) {
+        Long currentId = atual == null ? null : atual.getId();
         if (request.usuarioId() != null && usuarioRepository.findById(request.usuarioId())
                 .filter(usuario -> empresaId.equals(usuario.getEmpresaId())).isEmpty()) {
             throw new ResourceNotFoundException("Usuário não encontrado");
+        }
+        if (request.usuarioId() != null && (atual == null || !Objects.equals(atual.getUsuarioId(), request.usuarioId()))) {
+            var autenticacao = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            if (autenticacao == null || autenticacao.getAuthorities().stream().noneMatch(permissao ->
+                    Set.of("ROLE_ADMIN", "perm_usuario_editar_usuarios").contains(permissao.getAuthority()))) {
+                throw new org.springframework.security.access.AccessDeniedException("Sem permissão para vincular usuário.");
+            }
+            usuarioService.validarAlteracaoDeAcessoPorFuncionario(request.usuarioId(), acessoBloqueado(request.status()));
         }
         if (request.usuarioId() != null && (currentId == null
                 ? repository.findByEmpresaIdAndUsuarioId(empresaId, request.usuarioId()).isPresent()
@@ -146,14 +167,17 @@ public class FuncionarioService {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "Usuário já vinculado a outro funcionário");
         }
+        boolean comissaoPositiva = (request.comissaoPecas() != null && request.comissaoPecas().signum() > 0)
+                || (request.comissaoServicos() != null && request.comissaoServicos().signum() > 0);
+        if (comissaoPositiva && request.cargoId() == null) {
+            throw new IllegalArgumentException("Selecione um cargo que permita comissionamento.");
+        }
         if (request.cargoId() != null) {
             Cargo cargo = entityManager.find(Cargo.class, request.cargoId());
-            if (cargo == null || !empresaId.equals(cargo.getEmpresaId()) || !Boolean.TRUE.equals(cargo.getAtivo())) {
+            if (cargo == null || !empresaId.equals(cargo.getEmpresaId()) || (!Boolean.TRUE.equals(cargo.getAtivo()) && (atual == null || !Objects.equals(atual.getCargoId(), request.cargoId())))) {
                 throw new ResourceNotFoundException("Cargo não encontrado");
             }
-            if ((request.comissaoPecas() != null && request.comissaoPecas().signum() > 0
-                    || request.comissaoServicos() != null && request.comissaoServicos().signum() > 0)
-                    && !Boolean.TRUE.equals(cargo.getTemComissao())) {
+            if (comissaoPositiva && !Boolean.TRUE.equals(cargo.getTemComissao())) {
                 throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
                         "O cargo selecionado não permite comissionamento");
@@ -162,94 +186,121 @@ public class FuncionarioService {
         if (request.departamentoId() != null) {
             DepartamentoContabio departamento = entityManager.find(DepartamentoContabio.class, request.departamentoId());
             if (departamento == null || !empresaId.equals(departamento.getEmpresa().getId())
-                    || !Boolean.TRUE.equals(departamento.getAtivo())) {
+                    || (!Boolean.TRUE.equals(departamento.getAtivo()) && (atual == null || !Objects.equals(atual.getDepartamentoId(), request.departamentoId())))) {
                 throw new ResourceNotFoundException("Departamento não encontrado");
             }
         }
     }
 
-    private void validarFuncionario(FuncionarioRequest request, Funcionario entity) {
-        // Validação do CPF
-        if (request.cpf() != null && !request.cpf().isBlank()) {
-            if (!DocumentoValidator.isValidCpf(request.cpf())) {
-                throw new IllegalArgumentException("CPF inválido");
-            }
-            boolean isNewOrChangedCpf = entity == null || !request.cpf().equals(entity.getCpf());
-            if (isNewOrChangedCpf && repository.existsByEmpresaIdAndCpf(request.empresaId(), request.cpf())) {
-                throw new IllegalArgumentException("CPF já cadastrado para esta empresa");
-            }
+    private void validarFuncionario(FuncionarioRequest request, Funcionario atual) {
+        if (!DocumentoValidator.isValidCpf(request.cpf())) {
+            throw new IllegalArgumentException("CPF inválido");
+        }
+        String cpf = cpfNormalizado(request.cpf());
+        Long id = atual == null ? 0L : atual.getId();
+        if (repository.existeOutroCpf(request.empresaId(), cpf, id)) {
+            throw conflito("CPF já cadastrado para esta empresa.");
+        }
+        if (request.matricula() != null && repository.existsByEmpresaIdAndMatriculaAndIdNot(
+                request.empresaId(), request.matricula(), id)) {
+            throw conflito("Matrícula já cadastrada para esta empresa.");
         }
 
-        // Validação de Idade Mínima (16 anos)
-        if (request.dataNascimento() != null) {
-            LocalDate today = LocalDate.now();
-            int age = java.time.Period.between(request.dataNascimento(), today).getYears();
-            if (age < 16) {
-                throw new IllegalArgumentException("O colaborador deve ter pelo menos 16 anos");
-            }
+        LocalDate nascimento = request.dataNascimento();
+        LocalDate admissao = request.dataAdmissao();
+        LocalDate desligamento = request.dataDemissao();
+        StatusFuncionario status = request.status() != null ? request.status()
+                : atual == null ? StatusFuncionario.ATIVO : atual.getStatus();
+        if (nascimento != null && nascimento.isAfter(LocalDate.now().minusYears(16))) {
+            throw new IllegalArgumentException("O colaborador deve ter pelo menos 16 anos.");
         }
+        if (nascimento != null && admissao != null && !admissao.isAfter(nascimento)) {
+            throw new IllegalArgumentException("A admissão deve ser posterior ao nascimento.");
+        }
+        if (desligamento != null && ((admissao != null && desligamento.isBefore(admissao))
+                || (nascimento != null && !desligamento.isAfter(nascimento)))) {
+            throw new IllegalArgumentException("A data de desligamento é incompatível com o nascimento ou a admissão.");
+        }
+        validarSituacao(status, desligamento);
+    }
 
-        // Validação Financeira
-        if (request.salarioBase() != null && request.salarioBase().compareTo(java.math.BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("O salário base não pode ser negativo");
+    private void validarSituacao(StatusFuncionario status, LocalDate desligamento) {
+        if (status == StatusFuncionario.ATIVO && desligamento != null) {
+            throw conflito("Remova a data de desligamento antes de ativar o funcionário.");
         }
-        if (request.valeTransporte() != null && request.valeTransporte().compareTo(java.math.BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("O vale transporte não pode ser negativo");
-        }
-        // Endereço opcional na etapa inicial, respeitando os campos sem asterisco da referência.
-        // Se preenchido, todos os dados informados continuam validados.
-        if (request.cep() != null && !request.cep().isBlank()
-                && !request.cep().replaceAll("\\D", "").matches("\\d{8}")) {
-            throw new IllegalArgumentException("CEP inválido");
-        }
-        if (request.estado() != null && !request.estado().isBlank()
-                && !request.estado().matches("[A-Za-z]{2}")) {
-            throw new IllegalArgumentException("UF inválida");
-        }
-        for (var valor : java.util.List.of(request.comissaoPecas() == null ? java.math.BigDecimal.ZERO : request.comissaoPecas(),
-                request.comissaoServicos() == null ? java.math.BigDecimal.ZERO : request.comissaoServicos())) {
-            if (valor.signum() < 0 || valor.compareTo(new java.math.BigDecimal("100")) > 0)
-                throw new IllegalArgumentException("Comissão deve estar entre 0 e 100%");
-        }
+    }
 
+    private static String cpfNormalizado(String cpf) {
+        return cpf.replaceAll("[.\\-\\s]", "");
+    }
 
+    private static ResponseStatusException conflito(String mensagem) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, mensagem);
+    }
+
+    private static void exigirVersao(Funcionario entity, Integer versao) {
+        if (versao == null || !Objects.equals(versao, entity.getVersao())) {
+            throw conflito("Funcionário foi alterado; recarregue antes de salvar.");
+        }
+    }
+
+    @Transactional
+    public FuncionarioResponse alterarSituacao(Long id, StatusFuncionario status, Integer versao) {
+        if (status != StatusFuncionario.ATIVO && status != StatusFuncionario.INATIVO) {
+            throw new IllegalArgumentException("Selecione Ativo ou Inativo.");
+        }
+        Funcionario entity = findOwned(id);
+        exigirVersao(entity, versao);
+        if (entity.getStatus() == status) return mapper.toResponse(entity);
+        if (entity.getStatus() == StatusFuncionario.DEMITIDO || entity.getStatus() == StatusFuncionario.APOSENTADO) {
+            throw conflito("A alteração de situação exige revisar o desligamento do funcionário.");
+        }
+        validarSituacao(status, entity.getDataDemissao());
+        validarMudancaDeAcesso(entity, status);
+        entity.setStatus(status);
+        repository.flush();
+        revogarSessoesSeInativo(entity);
+        audit(entity, "UPDATE", java.util.Map.of("status", status));
+        return mapper.toResponse(entity);
+    }
+
+    private void validarMudancaDeAcesso(Funcionario funcionario, StatusFuncionario destino) {
+        if (funcionario.getUsuarioId() == null
+                || acessoBloqueado(funcionario.getStatus()) == acessoBloqueado(destino)) return;
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities().stream().noneMatch(permissao ->
+                Set.of("ROLE_ADMIN", "perm_usuario_editar_usuarios").contains(permissao.getAuthority()))) {
+            throw new org.springframework.security.access.AccessDeniedException("Sem permissão para alterar o acesso vinculado.");
+        }
+        usuarioService.validarAlteracaoDeAcessoPorFuncionario(funcionario.getUsuarioId(), acessoBloqueado(destino));
+    }
+
+    private void revogarSessoesSeInativo(Funcionario funcionario) {
+        if (funcionario.getUsuarioId() == null || !acessoBloqueado(funcionario.getStatus())) return;
+        sessoes.findByUsuarioIdAndAtivoTrue(funcionario.getUsuarioId()).stream()
+                .filter(sessao -> funcionario.getEmpresaId().equals(sessao.getEmpresaId()))
+                .forEach(sessao -> sessao.setAtivo(false));
+    }
+
+    private boolean acessoBloqueado(StatusFuncionario status) {
+        return status != null && status.bloqueiaAcessoSistema();
     }
 
     @Transactional
     public void delete(Long id) {
         Funcionario entity = findOwned(id);
-        java.util.Map<String, Object> dadosExclusao = new java.util.LinkedHashMap<>(auditFields(entity));
+        if (entity.getUsuarioId() != null) {
+            throw conflito("Funcionário vinculado a uma conta de acesso. Inative o cadastro para preservar o vínculo.");
+        }
+        var dadosExclusao = auditFields(entity);
         dadosExclusao.put("excluidoPermanentemente", true);
-        audit(entity, "DELETE", dadosExclusao);
-
-        // Mantém os registros operacionais e históricos; remove apenas a referência ao cadastro.
-        jdbc.update("update avaliacoes_funcionarios set nome_avaliador=?, avaliador_id=null where avaliador_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update ferias_funcionarios set nome_substituto=?, substituido_por=null where substituido_por=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update fin_comissoes_funcionarios set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update gar_reclamacoes_garantia set nome_tecnico_responsavel=?, tecnico_responsavel_id=null where tecnico_responsavel_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update gar_resolucoes_garantia set nome_funcionario_executor=?, funcionario_executor_id=null where funcionario_executor_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update logs_sistema set nome_responsavel_resolucao=?, responsavel_resolucao=null where responsavel_resolucao=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update treinamentos set nome_instrutor_funcionario=?, instrutor_interno_id=null where instrutor_interno_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update rh_epi_entregas set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update tempos_execucao set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update fin_fluxo_caixa set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update agd_disponibilidade_agenda set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
-                entity.getNomeCompleto(), id);
-        jdbc.update("update agd_bloqueios_agenda set nome_funcionario=?, funcionario_id=null where funcionario_id=?",
-                entity.getNomeCompleto(), id);
-
         repository.delete(entity);
-        repository.flush();
+        try {
+            repository.flush();
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw conflito("Funcionário com vínculos que precisam ser preservados. Inative o cadastro.");
+        }
+        audit(entity, "DELETE", dadosExclusao);
     }
 
     private java.util.Map<String, Object> auditFields(Funcionario f) {
@@ -258,9 +309,13 @@ public class FuncionarioService {
         values.put("cargoId", f.getCargoId()); values.put("departamentoId", f.getDepartamentoId());
         values.put("usuarioId", f.getUsuarioId()); values.put("status", f.getStatus());
         values.put("dataAdmissao", f.getDataAdmissao());
+        values.put("dataDemissao", f.getDataDemissao());
         values.put("comissaoPecas", f.getComissaoPecas());
         values.put("comissaoServicos", f.getComissaoServicos());
         values.put("registroProfissional", f.getRegistroProfissional());
+        values.put("tipoProfissional", f.getTipoProfissional());
+        values.put("areaAtuacao", f.getAreaAtuacao());
+        values.put("perfilProfissional", f.getPerfilProfissional());
         return values;
     }
 
@@ -309,59 +364,6 @@ public class FuncionarioService {
         return new org.springframework.data.domain.PageImpl<>(content, pageable, total == null ? 0 : total);
     }
 
-    private boolean hasReferences(Long id) {
-        // Check comissoes_funcionarios
-        Number countComissoes = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM comissoes WHERE funcionario_id = :id")
-                .setParameter("id", id)
-                .getSingleResult();
-        if (countComissoes.longValue() > 0) return true;
-
-        // Check reclamacoes_garantia
-        Number countReclamacoes = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM gar_reclamacoes_garantia WHERE tecnico_responsavel_id = :id")
-                .setParameter("id", id)
-                .getSingleResult();
-        if (countReclamacoes.longValue() > 0) return true;
-
-        // Check resolucoes_garantia
-        Number countResolucoes = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM gar_resolucoes_garantia WHERE funcionario_executor_id = :id")
-                .setParameter("id", id)
-                .getSingleResult();
-        if (countResolucoes.longValue() > 0) return true;
-
-        // Check ferias_funcionarios (substituido_por)
-        Number countFeriasSubst = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM ferias_funcionarios WHERE funcionario_id = :id")
-                .setParameter("id", id)
-                .getSingleResult();
-        if (countFeriasSubst.longValue() > 0) return true;
-
-        // Check avaliacoes_funcionarios (avaliador_id)
-        Number countAvaliacoesAvaliador = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM avaliacoes_funcionarios WHERE avaliador_id = :id OR funcionario_id = :id")
-                .setParameter("id", id)
-                .getSingleResult();
-        if (countAvaliacoesAvaliador.longValue() > 0) return true;
-
-        // Check treinamentos (instrutor_interno_id)
-        Number countTreinamentos = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM treinamentos WHERE instrutor_interno_id = :id")
-                .setParameter("id", id)
-                .getSingleResult();
-        if (countTreinamentos.longValue() > 0) return true;
-
-        // Check logs_sistema (responsavel_resolucao)
-        Number countLogs = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM logs_sistema WHERE responsavel_resolucao = :id")
-                .setParameter("id", id)
-                .getSingleResult();
-        if (countLogs.longValue() > 0) return true;
-
-        return false;
-    }
-
     public FuncionarioResponse findByUsuarioId(Long empresaId, Long usuarioId) {
         return repository.findByEmpresaIdAndUsuarioId(TenantAccess.require(empresaId), usuarioId)
                 .map(mapper::toResponse)
@@ -373,12 +375,24 @@ public class FuncionarioService {
         validateLinkedUser(entity);
     }
 
+    public String buscarFoto(Long id) {
+        String caminho = findOwned(id).getFotoFuncionarioUrl();
+        if (caminho == null || caminho.isBlank()) {
+            throw new ResourceNotFoundException("Foto não encontrada.");
+        }
+        return caminho;
+    }
+
+    public record TrocaFoto(FuncionarioResponse funcionario, String anterior) {}
+
     @Transactional
-    public FuncionarioResponse updateFotoPath(Long id, String fotoPath) {
+    public TrocaFoto updateFotoPath(Long id, String fotoPath) {
         Funcionario entity = findOwned(id);
         validateLinkedUser(entity);
+        String anterior = entity.getFotoFuncionarioUrl();
         entity.setFotoFuncionarioUrl(fotoPath);
-        entity = repository.save(entity);
+        entity = repository.saveAndFlush(entity);
+        audit(entity, "UPDATE", java.util.Map.of("foto", fotoPath == null ? "removida" : "atualizada"));
 
         // Update the user profile avatar if a user is linked
         if (entity.getUsuarioId() != null) {
@@ -386,6 +400,6 @@ public class FuncionarioService {
             usuarioPerfilHelper.updateAvatar(entity.getUsuarioId(), entity.getEmpresaId(), baseUrl);
         }
 
-        return mapper.toResponse(entity);
+        return new TrocaFoto(mapper.toResponse(entity), anterior);
     }
 }

@@ -1,10 +1,4 @@
 <main class="transportadoras-page">
-  <nav class="breadcrumb" aria-label="Caminho de navegação">
-    <span>NERITECH AUTO</span><span class="crumb-divider">›</span>
-    <span>Gestão de recursos</span><span class="crumb-divider">›</span>
-    <span class="crumb-current">Transportadoras</span>
-  </nav>
-
   <header class="page-head">
     <h1>Transportadoras <span class="info-icon" title="Cadastro de transportadoras">?</span></h1>
     <button type="button" class="btn primary new-button" (click)="nova()">
@@ -19,14 +13,21 @@
       <input type="search" [(ngModel)]="busca" (ngModelChange)="digitouBusca()" (keyup.enter)="filtrar()"
         maxlength="255" placeholder="Pesquisar transportadoras" aria-label="Pesquisar transportadoras"/>
     </label>
-    <button type="button" class="btn outline filter-button" (click)="drawer='filtro'">
+    <label class="sort-field">Ordenar por
+      <select [(ngModel)]="ordem" (ngModelChange)="filtrar()">
+        <option value="id,desc">Mais recentes</option>
+        <option value="nomeFantasia,asc">Nome (A–Z)</option>
+        <option value="nomeFantasia,desc">Nome (Z–A)</option>
+      </select>
+    </label>
+    <button type="button" class="btn outline filter-button" (click)="abrirFiltro()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.5 8V19l-3 2v-8z"/></svg>
       Filtrar
     </button>
   </section>
 
   <section class="table-card" aria-label="Lista de transportadoras">
-    <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de transportadoras">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de transportadoras" [attr.aria-busy]="loading">
       <table>
         <thead>
           <tr>
@@ -40,7 +41,9 @@
           @for (item of rows; track item.id) {
             <tr>
               <td><button class="name-link" type="button" (click)="editar(item)"
-                    [attr.aria-label]="'Editar transportadora ' + item.nomeFantasia">{{item.nomeFantasia}}</button></td>
+                    [attr.aria-label]="'Editar transportadora ' + item.nomeFantasia">{{item.nomeFantasia}}</button>
+                @if (!item.ativo) { <span class="inactive-label">Inativa</span> }
+              </td>
               <td>{{documentoItem(item) || '—'}}</td>
               <td>{{regiaoItem(item)}}</td>
               <td class="actions-cell">
@@ -52,15 +55,14 @@
               </td>
             </tr>
           }
-          @if (loading) {
-            <tr><td colspan="4" class="empty" role="status">Carregando transportadoras...</td></tr>
-          }
-          @if (!loading && !error && rows.length===0) {
-            <tr><td colspan="4" class="empty"><span aria-hidden="true">▤</span> Não há dados</td></tr>
-          }
         </tbody>
       </table>
     </div>
+    @if (loading) {
+      <p class="empty" role="status">Carregando transportadoras...</p>
+    } @else if (!error && !rows.length) {
+      <p class="empty" role="status">Não há dados</p>
+    }
     @if (error) {
       <div class="feedback error" role="alert">{{error}}
         <button type="button" class="btn outline" (click)="listar()">Tentar novamente</button>
@@ -76,14 +78,13 @@
   </section>
 </main>
 
-@if (drawer) {
-  <dialog #transportadoraDialog class="transportadora-dialog" (cancel)="cancelarDialogo($event)" aria-label="Painel de transportadoras">
-  <div class="drawer-backdrop" aria-hidden="true" (click)="fechar()"></div>
-  <aside class="drawer" [attr.aria-label]="drawer==='cadastro'?'Cadastro de transportadora':'Filtro avançado de transportadoras'">
+<ng-template #transportadoraDialog>
+  <aside class="drawer transportadora-drawer" role="dialog" aria-modal="true" aria-labelledby="transportadora-painel-titulo"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     @if (drawer === 'cadastro') {
       <header class="drawer-header">
         <div>
-          <h2>{{selected ? 'Edição da transportadora' : 'Cadastro de transportadora'}}</h2>
+          <h2 id="transportadora-painel-titulo">{{selected ? 'Edição da transportadora' : 'Cadastro de transportadora'}}</h2>
           <p>{{selected ? 'Altere as informações da transportadora' : 'Preencha as informações para registrar uma nova transportadora'}}</p>
         </div>
         <button type="button" class="close-btn" (click)="fechar()" aria-label="Fechar cadastro">×</button>
@@ -93,12 +94,12 @@
         <section class="form-section">
           <h3>Dados gerais</h3>
           <div class="switch-person" role="group" aria-label="Tipo de pessoa">
-            <button type="button" [class.active]="!isJuridica" [disabled]="!!selected"
+            <button type="button" [class.active]="!isJuridica" [attr.aria-pressed]="!isJuridica" [disabled]="!!selected"
               (click)="mudarTipo('FISICA')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 20v-3a6 6 0 0 1 12 0v3"/></svg>
               Pessoa física
             </button>
-            <button type="button" [class.active]="isJuridica" [disabled]="!!selected"
+            <button type="button" [class.active]="isJuridica" [attr.aria-pressed]="isJuridica" [disabled]="!!selected"
               (click)="mudarTipo('JURIDICA')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="1"/><path d="M8 8V5h8v3M4 13h16"/></svg>
               Pessoa jurídica
@@ -107,21 +108,49 @@
           <div class="form-grid">
             <label class="field full">
               <span>{{isJuridica ? 'CNPJ' : 'CPF'}} <b>*</b></span>
-              <input name="documento" type="text" inputmode="numeric" autocomplete="off"
+              <input name="documento" type="text" [attr.inputmode]="isJuridica ? 'text' : 'numeric'" autocomplete="off"
+                [attr.aria-label]="isJuridica ? 'CNPJ' : 'CPF'"
                 [ngModel]="isJuridica ? form.cnpj : form.cpf" (ngModelChange)="alterarDocumento($event)"
                 [maxlength]="isJuridica ? 18 : 14" [placeholder]="isJuridica ? 'Informe um CNPJ' : 'Informe um CPF'"
                 required [attr.aria-invalid]="documentoLimpo.length>0 && !documentoValido"/>
             </label>
-            <label class="field">
-              <span>Nome completo <b>*</b></span>
-              <input name="nomeCompleto" [(ngModel)]="form.nomeFantasia" maxlength="255"
-                placeholder="Informe um nome completo" required/>
+            @if (isJuridica) {
+              <label class="field"><span>Razão social <b>*</b></span>
+                <input name="razaoSocial" [(ngModel)]="form.razaoSocial" maxlength="255" required/>
+              </label>
+              <label class="field"><span>Nome fantasia</span>
+                <input name="nomeFantasia" [(ngModel)]="form.nomeFantasia" maxlength="255"/>
+              </label>
+              <label class="field"><span>Inscrição estadual</span>
+                <input name="inscricaoEstadual" [(ngModel)]="form.inscricaoEstadual" maxlength="20"/>
+              </label>
+            } @else {
+              <label class="field"><span>Nome completo <b>*</b></span>
+                <input name="nomeCompleto" [(ngModel)]="form.nomeFantasia" maxlength="255"
+                  placeholder="Informe um nome completo" required/>
+              </label>
+            }
+            <label class="field"><span>Modalidade</span>
+              <select name="modalidade" [(ngModel)]="form.modalidade">
+                <option value="RODOVIARIO">Rodoviário</option><option value="OUTROS">Outros</option>
+              </select>
             </label>
-            <label class="field">
-              <span>Inscrição estadual</span>
-              <input name="inscricaoEstadual" [(ngModel)]="form.inscricaoEstadual"
-                placeholder="Informe uma inscrição estadual" maxlength="20"/>
+            <label class="field"><span>Contato</span>
+              <input name="contato" [(ngModel)]="form.contato" maxlength="255"/>
             </label>
+            <label class="field"><span>Telefone</span>
+              <input name="telefone" type="tel" [ngModel]="form.telefone" (ngModelChange)="alterarTelefone($event)" maxlength="20"/>
+            </label>
+            <label class="field"><span>E-mail</span>
+              <input name="email" type="email" [(ngModel)]="form.email" maxlength="255" email/>
+            </label>
+            @if (selected) {
+              <label class="field"><span>Situação</span>
+                <select name="situacao" [(ngModel)]="form.ativo">
+                  <option [ngValue]="true">Ativa</option><option [ngValue]="false">Inativa</option>
+                </select>
+              </label>
+            }
             <label class="field full">
               <span>Observações</span>
               <textarea name="observacoes" [(ngModel)]="form.observacoes"
@@ -135,13 +164,14 @@
           <div class="form-grid">
             <label class="field full">
               <span>Código Postal <b>*</b></span>
-              <input name="cep" [ngModel]="form.cep" (ngModelChange)="alterarCep($event)"
-                placeholder="" maxlength="9" inputmode="numeric" required/>
+              <input name="cep" [ngModel]="form.cep" (ngModelChange)="alterarCep($event)" (blur)="buscarCep()"
+                placeholder="Informe o CEP" maxlength="9" inputmode="numeric" autocomplete="postal-code" required/>
+              <small class="cep-status" role="status">{{avisoCep}}</small>
             </label>
             <label class="field">
-              <span>Estado</span>
-              <select name="estado" [(ngModel)]="form.estado" (ngModelChange)="mudarEstado($event)"
-                aria-label="Selecione o estado">
+              <span>Estado <b>*</b></span>
+              <select name="estado" [ngModel]="form.estado" (ngModelChange)="mudarEstado($event)"
+                aria-label="Estado" required>
                 <option value="">Selecionar estado</option>
                 @for (item of estados; track item[0]) {
                   <option [value]="item[0]">{{item[1]}}</option>
@@ -150,7 +180,7 @@
             </label>
             <label class="field">
               <span>Cidade <b>*</b></span>
-              @if (cidadesErro) {
+              @if (cidadesErro || cidadeManual) {
                 <input type="text" name="cidade" [(ngModel)]="form.cidade"
                   maxlength="100" placeholder="Informe a cidade" required/>
               } @else {
@@ -165,13 +195,18 @@
                 </select>
               }
             </label>
+            @if (form.estado && !cidadeManual && !cidadesErro) {
+              <div class="field full">
+                <button type="button" class="btn outline" (click)="digitarCidade()">Digitar cidade</button>
+              </div>
+            }
             <label class="field two-thirds">
               <span>Logradouro <b>*</b></span>
               <input name="logradouro" [(ngModel)]="form.logradouro" maxlength="255" required/>
             </label>
             <label class="field one-third">
               <span>Número <b>*</b></span>
-              <input name="numero" [(ngModel)]="form.numero" maxlength="30" required/>
+              <input name="numero" [(ngModel)]="form.numero" placeholder="Número ou S/N" maxlength="30" required/>
             </label>
             <label class="field">
               <span>Bairro <b>*</b></span>
@@ -195,16 +230,16 @@
       </footer>
     } @else {
       <header class="drawer-header">
-        <div><h2>Filtro avançado de transportadoras</h2><p>Filtro de listagem avançado</p></div>
+        <div><h2 id="transportadora-painel-titulo">Filtro avançado de transportadoras</h2><p>Filtro de listagem avançado</p></div>
         <button type="button" class="close-btn" (click)="fechar()" aria-label="Fechar filtro">×</button>
       </header>
       <div class="drawer-body">
         <div class="form-grid">
           <label class="field"><span>Região</span>
-            <input [(ngModel)]="regiao" maxlength="100" placeholder="Cidade ou UF" aria-label="Região"/>
+            <input [(ngModel)]="filtroRascunho.regiao" maxlength="100" placeholder="Cidade ou UF" aria-label="Região"/>
           </label>
           <label class="field"><span>Situação</span>
-            <select [(ngModel)]="status" aria-label="Situação">
+            <select [(ngModel)]="filtroRascunho.status" aria-label="Situação">
               <option value="todas">Selecionar situação</option>
               <option value="ativas">Ativadas</option>
               <option value="inativas">Desativadas</option>
@@ -216,10 +251,9 @@
         <button type="button" class="btn outline" (click)="fechar()">Cancelar</button>
         <div class="filter-footer-right">
           <button type="button" class="btn reset" (click)="resetarFiltros()">Resetar</button>
-          <button type="button" class="btn primary" (click)="filtrar()">Filtrar</button>
+          <button type="button" class="btn primary" (click)="aplicarFiltro()">Filtrar</button>
         </div>
       </footer>
     }
   </aside>
-  </dialog>
-}
+</ng-template>

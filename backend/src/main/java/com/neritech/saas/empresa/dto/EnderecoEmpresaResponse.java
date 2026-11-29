@@ -19,5 +19,6 @@ public record EnderecoEmpresaResponse(
         Boolean principal,
         Boolean ativo,
         LocalDateTime dataCadastro,
-        LocalDateTime dataAtualizacao) {
+        LocalDateTime dataAtualizacao,
+        Integer versao) {
 }

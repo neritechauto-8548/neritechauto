@@ -24,6 +24,8 @@ export class UserButton implements OnInit {
   readonly siteUrl = 'https://neritechauto.com.br';
   activeDialog: 'shortcuts' | 'about' | 'account' | 'settings' | null = null;
   get theme(): string { return this.settings.options.theme; }
+  get textoNegrito(): boolean { return this.settings.options.textoNegrito === true; }
+  alternarTextoNegrito(): void { this.settings.setOptions({ textoNegrito: !this.textoNegrito }); }
   changeTheme(value: 'light' | 'auto' | 'dark'): void {
     const temaAnterior = this.theme as 'light' | 'auto' | 'dark';
     if (temaAnterior === value) return;

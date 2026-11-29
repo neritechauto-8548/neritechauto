@@ -1,303 +1,420 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit, Pipe, PipeTransform, ViewContainerRef } from '@angular/core';
+import { Component, DestroyRef, inject, OnDestroy, OnInit, TemplateRef, ViewContainerRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
-import { CadastroOS } from '../cadastro-os/cadastro-os';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-
-// Angular Material
-import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatButtonModule } from '@angular/material/button';
-
-// PrimeNG
-import { InputTextModule } from 'primeng/inputtext';
-
-// Shared
-import { OrdemServicoService } from '../ordem-servico.service';
-import { OrdemServicoResponse } from '../models/os.models';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MessageService } from 'primeng/api';
 import { NgxPermissionsService } from 'ngx-permissions';
+import { Subscription, concatMap, filter, finalize, from } from 'rxjs';
+import { addDays, addMonths, addYears, endOfMonth, endOfYear, format, startOfMonth, startOfWeek, startOfYear } from 'date-fns';
+import { ConfirmationService } from '@shared/services/confirmation.service';
+import { NeriTechIcon } from '@shared/components/neritech-icon/neritech-icon';
+import { CadastroOS } from '../cadastro-os/cadastro-os';
+import { OrdemServicoService } from '../ordem-servico.service';
+import { DataOrdem, FiltroConsultaOS, IndicadorOS, LinhaConsultaOS, OpcoesConsultaOS, OrdemServicoRequest, SituacaoOrdem, TipoOS } from '../models/os.models';
 
-@Pipe({ name: 'min', standalone: true })
-export class MinPipe implements PipeTransform {
-  transform(values: number[]): number {
-    return Math.min(...values);
-  }
-}
+type Painel = 'lista' | 'acompanhamento' | 'indicadores' | 'importacao';
+type Visualizacao = 'Dia' | 'Semana' | 'Mês' | 'Ano';
 
 @Component({
   selector: 'ordem-servico',
-  standalone: true,
   templateUrl: './ordem-servico.html',
-  styleUrls: ['./ordem-servico.scss'],
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
-    InputTextModule,
-    MatIconModule,
-    MatMenuModule,
-    MatButtonModule,
-    ConfirmDialogModule,
-    MinPipe,
-  ],
-  providers: [ConfirmationService],
+  styleUrl: './ordem-servico.scss',
+  imports: [CommonModule, FormsModule, RouterModule, MatMenuModule, MatDialogModule, MatIconModule, NeriTechIcon],
 })
 export class OrdemServico implements OnInit, OnDestroy {
-  private readonly sobreposicao = inject(Overlay);
-  private readonly contextoVisual = inject(ViewContainerRef);
-  private painelAbertura?: OverlayRef;
-  selecaoHabilitada = true;
-  readonly selecionadas = new Set<number>();
-  readonly colunas = ['Nº OS', 'Veículo', 'Cliente', 'Preço', 'Situação', 'Tipo', 'Status', 'Etiqueta'];
-  readonly colunasOcultas = new Set<number>();
+  private readonly os = inject(OrdemServicoService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly overlay = inject(Overlay);
+  private readonly dialogs = inject(MatDialog);
+  private readonly contexto = inject(ViewContainerRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly permissoes = inject(NgxPermissionsService);
+  private readonly mensagens = inject(MessageService);
+  private readonly confirmacao = inject(ConfirmationService);
+  private drawer?: OverlayRef;
+  private consulta?: Subscription;
 
-  colunaVisivel(indice: number): boolean { return !this.colunasOcultas.has(indice); }
-  alternarColuna(indice: number): void {
-    if (this.colunasOcultas.has(indice)) this.colunasOcultas.delete(indice);
-    else this.colunasOcultas.add(indice);
+  readonly painel: Painel = this.route.snapshot.data['painel'] ?? 'lista';
+  readonly situacoes: Record<SituacaoOrdem, string> = {
+    ABERTA: 'Aberta', AUTORIZADA: 'Autorizada', FECHADA: 'Fechada', CANCELADA: 'Cancelada',
+  };
+  readonly tipos: Record<TipoOS, string> = {
+    MANUTENCAO: 'Manutenção', REPARO: 'Reparo', REVISAO: 'Revisão', DIAGNOSTICO: 'Diagnóstico',
+    ORCAMENTO: 'Orçamento', GARANTIA: 'Garantia', RECALL: 'Recall', CORTESIA: 'Cortesia', PERDA_TOTAL: 'Perda total',
+  };
+  readonly datas: Record<DataOrdem, string> = {
+    ENTRADA: 'Entrada', AUTORIZACAO: 'Autorização', PREVISAO_ENTREGA: 'Saída prevista',
+    FECHAMENTO: 'Fechamento', ENTREGA: 'Entrega',
+  };
+  readonly colunas = [
+    { chave: 'numeroOS', titulo: 'Nº OS' }, { chave: 'veiculo', titulo: 'Veículo' },
+    { chave: 'cliente', titulo: 'Cliente' }, { chave: 'valorTotal', titulo: 'Preço' },
+    { chave: 'situacao', titulo: 'Situação' }, { chave: 'tipo', titulo: 'Tipo' },
+    { chave: 'status', titulo: 'Status' }, { chave: 'etiqueta', titulo: 'Etiqueta' },
+  ];
+  readonly colunasOcultas = new Set<string>();
+  readonly selecionadas = new Set<number>();
+  readonly modos: Visualizacao[] = ['Dia', 'Semana', 'Mês', 'Ano'];
+  readonly semana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  readonly situacoesChaves = Object.keys(this.situacoes) as SituacaoOrdem[];
+
+  nomeSituacao(situacao: SituacaoOrdem): string { return this.situacoes[situacao]; }
+  selecaoHabilitada = true;
+  filtrosAbertos = false;
+  filtro: FiltroConsultaOS = {};
+  private aplicado: FiltroConsultaOS = {};
+  opcoes: OpcoesConsultaOS = { status: [], etiquetas: [] };
+  ordens: LinhaConsultaOS[] = [];
+  indicadores: IndicadorOS[] = [];
+  carregando = false;
+  falhou = false;
+  processando = false;
+  pagina = 0;
+  total = 0;
+  chaveOrdenacao = 'numeroOS';
+  direcao: 'asc' | 'desc' = 'desc';
+  modo: Visualizacao = 'Mês';
+  dataCalendario = new Date();
+  dias: { data: Date; chave: string; eventos: LinhaConsultaOS[] }[] = [];
+  arquivoImportacao?: File;
+  importadas: { id: number; numeroOS: string }[] = [];
+
+  get tamanho(): number { return this.painel === 'lista' ? 15 : 100; }
+  get primeiraLinha(): number { return this.pagina * this.tamanho + 1; }
+  get ultimaLinha(): number { return Math.min((this.pagina + 1) * this.tamanho, this.total); }
+  get todasSelecionadas(): boolean {
+    return this.ordens.length > 0 && this.ordens.every(row => this.selecionadas.has(row.id));
   }
+
+  get rotuloPeriodo(): string {
+    if (this.modo === 'Ano') return format(this.dataCalendario, 'yyyy');
+    if (this.modo === 'Mês') return this.dataCalendario.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const [inicio, fim] = this.periodoCalendario();
+    const rotulo = (data: Date) => data.toLocaleDateString('pt-BR');
+    return this.modo === 'Dia' ? rotulo(inicio) : rotulo(inicio) + ' a ' + rotulo(fim);
+  }
+
+  get resumo() {
+    const grupos = this.situacoesChaves.map(situacao => ({ situacao, quantidade: 0, valor: 0 }));
+    let produtos = 0;
+    let servicos = 0;
+    for (const linha of this.indicadores) {
+      const grupo = grupos.find(g => g.situacao === linha.situacao);
+      if (grupo) {
+        grupo.quantidade += linha.quantidade;
+        grupo.valor += Math.round(linha.valorTotal * 100);
+      }
+      produtos += Math.round(linha.valorProdutos * 100);
+      servicos += Math.round(linha.valorServicos * 100);
+    }
+    return {
+      grupos: grupos.map(g => ({ ...g, valor: g.valor / 100 })),
+      quantidade: grupos.reduce((soma, g) => soma + g.quantidade, 0),
+      valor: grupos.reduce((soma, g) => soma + g.valor, 0) / 100,
+      produtos: produtos / 100,
+      servicos: servicos / 100,
+    };
+  }
+
+  ngOnInit(): void {
+    if (this.painel === 'importacao') return;
+    if (this.painel !== 'lista') {
+      this.filtro.dataReferencia = 'AUTORIZACAO';
+      const hoje = new Date();
+      this.filtro.de = format(startOfMonth(hoje), 'yyyy-MM-dd');
+      this.filtro.ate = format(endOfMonth(hoje), 'yyyy-MM-dd');
+    }
+    const status = this.route.snapshot.queryParamMap.get('status');
+    this.os.opcoesConsulta().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: opcoes => {
+        this.opcoes = opcoes;
+        const atual = status && opcoes.status.find(s => s.nome.toLowerCase() === status.toLowerCase());
+        if (atual) {
+          this.filtro.statusId = atual.id;
+          this.filtrosAbertos = true;
+          this.buscar();
+        }
+      },
+      error: erro => this.erro('Falha ao carregar opções de filtro', erro),
+    });
+    this.buscar();
+  }
+
+  ngOnDestroy(): void { this.drawer?.dispose(); }
+
+  pode(permissao: string): boolean {
+    return !!this.permissoes.getPermission(permissao);
+  }
+
+  get podeImportar(): boolean {
+    return this.pode('OS_INCLUIR') && this.pode('perm_orcamento_importar_orcamento');
+  }
+
+  async importar(): Promise<void> {
+    const arquivo = this.arquivoImportacao;
+    if (!this.podeImportar || !arquivo || this.processando) return;
+    this.processando = true;
+    this.importadas = [];
+    try {
+      if (!arquivo.name.toLowerCase().endsWith('.json') || arquivo.size > 512 * 1024) {
+        throw new Error('Selecione um arquivo JSON de até 512 KB.');
+      }
+      const ordens: unknown = JSON.parse((await arquivo.text()).replace(/^\uFEFF/, ''));
+      if (!Array.isArray(ordens) || !ordens.length || ordens.length > 50 ||
+          ordens.some(ordem => !ordem || typeof ordem !== 'object' || Array.isArray(ordem)
+            || typeof ordem.numeroOS !== 'string' || !ordem.numeroOS.trim() || ordem.numeroOS.trim().length > 20
+            || !Object.hasOwn(this.tipos, ordem.tipoOS) || typeof ordem.valorTotal !== 'number' || ordem.valorTotal < 0)) {
+        throw new Error('O arquivo deve conter de 1 a 50 ordens com número, tipo válido e valor total não negativo.');
+      }
+      this.os.importarOrdens(ordens as OrdemServicoRequest[])
+        .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.processando = false))
+        .subscribe({
+          next: resultado => {
+            this.importadas = resultado.ordens;
+            this.sucesso(resultado.ordens.length + ' ordem(ns) importada(s)');
+          },
+          error: erro => this.erro('Falha na importação de ordens', erro),
+        });
+    } catch (erro) {
+      this.processando = false;
+      this.erro('Arquivo de importação inválido', erro);
+    }
+  }
+
+  buscar(): void {
+    if (this.filtro.de && this.filtro.ate && this.filtro.de > this.filtro.ate) {
+      this.erro('Confira o período', { message: 'A data final deve ser igual ou posterior à inicial.' });
+      return;
+    }
+    this.aplicado = { ...this.filtro, busca: this.filtro.busca?.trim() };
+    this.pagina = 0;
+    this.carregar();
+  }
+
+  limpar(): void {
+    this.filtro = {};
+    this.buscar();
+  }
+
+  ordenar(chave: string): void {
+    this.direcao = chave === this.chaveOrdenacao && this.direcao === 'asc' ? 'desc' : 'asc';
+    this.chaveOrdenacao = chave;
+    this.pagina = 0;
+    this.carregar();
+  }
+
+  paginar(direcao: number): void {
+    this.pagina += direcao;
+    this.carregar();
+  }
+
+  mudarCalendario(direcao: number): void {
+    if (direcao === 0) this.dataCalendario = new Date();
+    else if (this.modo === 'Ano') this.dataCalendario = addYears(this.dataCalendario, direcao);
+    else if (this.modo === 'Mês') this.dataCalendario = addMonths(this.dataCalendario, direcao);
+    else this.dataCalendario = addDays(this.dataCalendario, direcao * (this.modo === 'Semana' ? 7 : 1));
+    this.buscar();
+  }
+
+  private periodoCalendario(): [Date, Date] {
+    const data = this.dataCalendario;
+    if (this.modo === 'Ano') return [startOfYear(data), endOfYear(data)];
+    if (this.modo === 'Mês') return [startOfMonth(data), endOfMonth(data)];
+    if (this.modo === 'Semana') {
+      const inicio = startOfWeek(data);
+      return [inicio, addDays(inicio, 6)];
+    }
+    return [data, data];
+  }
+
+  private preencherCalendario(): void {
+    const [inicio, fim] = this.periodoCalendario();
+    const porDia = new Map<string, LinhaConsultaOS[]>();
+    for (const ordem of this.ordens) {
+      const dia = ordem.dataReferencia?.slice(0, 10);
+      if (!dia) continue;
+      const eventos = porDia.get(dia) ?? [];
+      eventos.push(ordem);
+      porDia.set(dia, eventos);
+    }
+    this.dias = [];
+    if (this.modo === 'Ano') return;
+    const inicioGrade = this.modo === 'Mês' ? startOfWeek(inicio) : inicio;
+    const fimGrade = this.modo === 'Mês' ? addDays(startOfWeek(fim), 6) : fim;
+    for (let data = inicioGrade; data <= fimGrade; data = addDays(data, 1)) {
+      const chave = format(data, 'yyyy-MM-dd');
+      this.dias.push({ data, chave, eventos: porDia.get(chave) ?? [] });
+    }
+  }
+
+  private carregar(): void {
+    this.consulta?.unsubscribe();
+    this.carregando = true;
+    this.falhou = false;
+    this.selecionadas.clear();
+    const filtro = { ...this.aplicado };
+    if (this.painel === 'acompanhamento') {
+      const [inicio, fim] = this.periodoCalendario();
+      filtro.de = format(inicio, 'yyyy-MM-dd');
+      filtro.ate = format(fim, 'yyyy-MM-dd');
+    }
+    const falha = (erro: unknown) => {
+      this.falhou = true;
+      this.carregando = false;
+      this.erro('Falha ao consultar ordens de serviço', erro);
+    };
+    if (this.painel === 'indicadores') {
+      this.consulta = this.os.indicadores(filtro).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: dados => { this.indicadores = dados; this.carregando = false; },
+        error: falha,
+      });
+      return;
+    }
+    const ordenacao = this.painel === 'lista' ? this.chaveOrdenacao + ',' + this.direcao : 'data,asc';
+    this.consulta = this.os.consultar(filtro, this.pagina, this.tamanho, ordenacao).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: resposta => {
+        this.ordens = resposta.content;
+        this.total = resposta.totalElements;
+        if (this.pagina > 0 && this.primeiraLinha > this.total) {
+          this.pagina = Math.max(0, resposta.totalPages - 1);
+          this.carregar();
+          return;
+        }
+        if (this.painel === 'acompanhamento') this.preencherCalendario();
+        this.carregando = false;
+      },
+      error: falha,
+    });
+  }
+
+  alternarColuna(chave: string): void {
+    if (this.colunasOcultas.has(chave)) this.colunasOcultas.delete(chave);
+    else this.colunasOcultas.add(chave);
+  }
+
   alternarSelecao(id: number): void {
     if (this.selecionadas.has(id)) this.selecionadas.delete(id);
     else this.selecionadas.add(id);
   }
-  get todasSelecionadas(): boolean {
-    return this.orders.length > 0 && this.orders.every(row => this.selecionadas.has(row.os));
-  }
+
   selecionarPagina(): void {
-    const limpar = this.todasSelecionadas;
-    this.orders.forEach(row => limpar ? this.selecionadas.delete(row.os) : this.selecionadas.add(row.os));
+    if (this.todasSelecionadas) this.selecionadas.clear();
+    else this.ordens.forEach(row => this.selecionadas.add(row.id));
   }
+
   alternarModoSelecao(): void {
     this.selecaoHabilitada = !this.selecaoHabilitada;
     if (!this.selecaoHabilitada) this.selecionadas.clear();
   }
-  async alternarTelaCheia(elemento: HTMLElement): Promise<void> {
+
+  async telaCheia(elemento: HTMLElement): Promise<void> {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await elemento.requestFullscreen();
     } catch {
-      this.messageService.add({ severity: 'warn', summary: 'Tela cheia indisponível', detail: 'O navegador não permitiu ampliar a tabela.' });
+      this.erro('Não foi possível ampliar a tabela');
     }
   }
-  ngOnDestroy(): void { this.painelAbertura?.dispose(); }
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-  private readonly osService = inject(OrdemServicoService);
-  private readonly messageService = inject(MessageService);
-  private readonly confirmationService = inject(ConfirmationService);
-  private readonly permissionsService = inject(NgxPermissionsService);
 
-  // Filtro
-  search = '';
-  statusParam: string | null = null;
-
-  // Dados
-  orders: any[] = [];
-  currentRow: any = null;
-
-  // Paginação
-  loading = false;
-  totalItems = 0;
-  first = 0;
-  rows = 15;
-
-  ngOnInit() {
-    const qp = this.route.snapshot.queryParamMap;
-    this.statusParam = qp.get('status');
-    this.load();
+  visualizar(ordem: LinhaConsultaOS): void {
+    void this.router.navigate(['/os/visualizar-os', ordem.id]);
   }
 
-  onBuscar() {
-    this.first = 0;
-    this.load();
+  previsualizar(template: TemplateRef<unknown>, ordem: LinhaConsultaOS): void {
+    this.dialogs.open(template, { data: ordem, width: '620px', maxWidth: 'calc(100vw - 24px)', autoFocus: 'dialog' });
   }
 
-  setCurrent(row: any) {
-    this.currentRow = row;
+  editar(ordem: LinhaConsultaOS): void {
+    void this.router.navigate(['/os/cadastro', ordem.id]);
   }
 
-  podeExcluirOS(): boolean {
-    return !!this.permissionsService.getPermission('OS_EXCLUIR');
-  }
-
-  excluirOS(row: any): void {
-    if (!this.podeExcluirOS()) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Atenção',
-        detail: 'Seu perfil não possui permissão para excluir esta ordem de serviço.',
-      });
-      return;
-    }
-
-    this.confirmationService.confirm({
-      header: 'Excluir ordem de serviço',
-      message: `Deseja excluir a OS ${row.numeroOS}? Esta ação não pode ser desfeita.`,
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Excluir',
-      rejectLabel: 'Cancelar',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: () => this.osService.delete(row.os).subscribe({
-        next: () => {
-          this.messageService.add({ severity: 'success', summary: 'OS excluída', detail: `${row.numeroOS} foi removida.` });
-          this.load();
-        },
-        error: (err: any) => this.messageService.add({
-          severity: 'error',
-          summary: 'Não foi possível excluir a OS',
-          detail: err?.error?.message || 'Verifique os vínculos e tente novamente.',
-        }),
-      }),
+  excluir(ordem: LinhaConsultaOS): void {
+    if (this.processando) return;
+    this.confirmacao.confirm({
+      title: 'Excluir ordem de serviço',
+      message: 'A OS ' + ordem.numeroOS + ' e seus itens de rascunho serão removidos.',
+      type: 'danger', confirmText: 'Excluir OS',
+    }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.processando = true;
+      this.os.delete(ordem.id).pipe(finalize(() => this.processando = false), takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => { this.sucesso('Ordem de serviço excluída'); this.carregar(); },
+          error: erro => this.erro('Falha ao excluir ordem de serviço', erro),
+        });
     });
   }
 
-  goPrev() {
-    if (this.first >= this.rows) {
-      this.first -= this.rows;
-      this.load();
-    }
-  }
-
-  goNext() {
-    if (this.first + this.rows < this.totalItems) {
-      this.first += this.rows;
-      this.load();
-    }
-  }
-
-  onCadastrar() {
-    if (!this.permissionsService.getPermission('OS_INCLUIR')) {
-      this.messageService.add({ 
-        severity: 'warn', 
-        summary: 'Atenção', 
-        detail: 'Seu perfil não possui permissão para realizar esta operação.' 
+  trocarEtiqueta(ordem: LinhaConsultaOS, controle: HTMLSelectElement): void {
+    const id = controle.value ? Number(controle.value) : null;
+    this.processando = true;
+    this.os.atualizarEtiqueta(ordem, id).pipe(finalize(() => this.processando = false), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => { this.sucesso('Etiqueta atualizada'); this.carregar(); },
+        error: erro => {
+          controle.value = ordem.etiquetaId ? String(ordem.etiquetaId) : '';
+          this.erro('Falha ao atualizar etiqueta', erro);
+        },
       });
-      return;
-    }
-    if (this.painelAbertura?.hasAttached()) return;
-    const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const painel = this.sobreposicao.create({
-      hasBackdrop: true,
-      backdropClass: 'nt-os-abertura-fundo',
-      panelClass: 'nt-os-abertura-painel',
+  }
+
+  enviarSelecionadas(): void {
+    if (this.processando || !this.selecionadas.size) return;
+    const ordens = this.ordens.filter(row => this.selecionadas.has(row.id));
+    this.confirmacao.confirm({
+      title: 'Enviar ordens por e-mail',
+      message: 'Enviar para o e-mail cadastrado de cada cliente? Ordens selecionadas: ' + ordens.length + '.',
+      confirmText: 'Enviar',
+    }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.processando = true;
+      let enviados = 0;
+      from(ordens).pipe(
+        concatMap(ordem => this.os.enviarPorEmail(ordem.id)),
+        finalize(() => this.processando = false),
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe({
+        next: () => enviados++,
+        complete: () => this.sucesso(enviados + ' ordem(ns) enviada(s)'),
+        error: erro => {
+          this.erro('Envio interrompido após ' + enviados + ' ordem(ns)', erro);
+          ordens.slice(0, enviados).forEach(ordem => this.selecionadas.delete(ordem.id));
+        },
+      });
+    });
+  }
+
+  abrirCadastro(): void {
+    if (this.drawer?.hasAttached()) return;
+    const foco = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const drawer = this.overlay.create({
+      hasBackdrop: true, backdropClass: 'nt-os-abertura-fundo', panelClass: 'nt-os-abertura-painel',
       width: '900px', maxWidth: '100vw', height: '100dvh',
-      positionStrategy: this.sobreposicao.position().global().right('0').top('0'),
-      scrollStrategy: this.sobreposicao.scrollStrategies.block(),
+      positionStrategy: this.overlay.position().global().right('0').top('0'),
+      scrollStrategy: this.overlay.scrollStrategies.block(),
       disposeOnNavigation: true,
     });
-    this.painelAbertura = painel;
-    const fechar = () => { painel.dispose(); this.painelAbertura = undefined; focoAnterior?.focus(); };
-    const componente = painel.attach(new ComponentPortal(CadastroOS, this.contextoVisual));
-    componente.setInput('emPainel', true);
-    componente.instance.fecharPainel.subscribe(fechar);
-    painel.backdropClick().subscribe(fechar);
-    painel.keydownEvents().subscribe(evento => { if (evento.key === 'Escape') { evento.preventDefault(); fechar(); } });
-  }
-
-  onCadastrarOrcamento() {
-    if (!this.permissionsService.getPermission('OS_INCLUIR')) {
-      this.messageService.add({ 
-        severity: 'warn', 
-        summary: 'Atenção', 
-        detail: 'Seu perfil não possui permissão para realizar esta operação.' 
-      });
-      return;
-    }
-    this.router.navigate(['/os/cadastro'], { queryParams: { tipo: 'ORCAMENTO' } });
-  }
-
-  visualizarOS(row: any) {
-    const numero = row?.os ?? row?.id ?? null;
-    const url = numero ? `/os/visualizar-os/${numero}` : '/os/visualizar-os';
-    setTimeout(() => this.router.navigateByUrl(url), 0);
-  }
-
-  editarOS(row: any) {
-    if (!this.permissionsService.getPermission('OS_EDITAR')) {
-      this.messageService.add({ 
-        severity: 'warn', 
-        summary: 'Atenção', 
-        detail: 'Seu perfil não possui permissão para realizar esta operação.' 
-      });
-      return;
-    }
-    const id = row?.os ?? row?.id ?? null;
-    if (id) this.router.navigate(['/os/cadastro', id]);
-  }
-
-  getStatusClass(statusNome: string, cor?: string): string {
-    if (cor) return '';
-    const n = (statusNome || '').toLowerCase();
-    if (n.includes('aberta') || n.includes('aberto')) return 'bg-blue-50 text-blue-700 border-blue-200';
-    if (n.includes('andamento')) return 'bg-amber-50 text-amber-700 border-amber-200';
-    if (n.includes('conclu') || n.includes('finaliz')) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    if (n.includes('cancel')) return 'bg-red-50 text-red-700 border-red-200';
-    if (n.includes('orçamento') || n.includes('orcamento')) return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-    return 'bg-slate-100 text-slate-600 border-slate-200';
-  }
-
-  private load() {
-    this.loading = true;
-    const page = Math.floor(this.first / this.rows);
-    const params: any = { page, size: this.rows, sort: 'numeroOS,desc', search: this.search, tipo: 'SERVICO' };
-    if (this.statusParam) params.status = this.statusParam;
-
-    this.osService.list(params).subscribe({
-      next: (res) => {
-        let list = res?.content || [];
-        if (this.statusParam) {
-          const target = this.statusParam.toUpperCase();
-          list = list.filter(o => (o.statusNome || '').toUpperCase() === target);
-        }
-        this.orders = list.map(o => this.mapOS(o));
-        this.totalItems = res?.totalElements || list.length;
-        this.loading = false;
-      },
-      error: (err: any) => {
-        this.orders = [];
-        this.totalItems = 0;
-        this.loading = false;
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Não foi possível carregar as ordens de serviço',
-          detail: err?.error?.message || 'Verifique sua conexão e tente novamente.'
-        });
-      },
+    this.drawer = drawer;
+    const cadastro = drawer.attach(new ComponentPortal(CadastroOS, this.contexto));
+    cadastro.setInput('emPainel', true);
+    const fechar = () => { drawer.dispose(); this.drawer = undefined; foco?.focus(); };
+    cadastro.instance.fecharPainel.subscribe(fechar);
+    drawer.backdropClick().subscribe(fechar);
+    drawer.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(evento => {
+      evento.preventDefault();
+      fechar();
     });
   }
 
-  private mapOS(o: OrdemServicoResponse) {
-    let data = '', hora = '';
-    if (o?.dataAbertura) {
-      const date = new Date(o.dataAbertura);
-      data = date.toLocaleDateString('pt-BR');
-      hora = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    }
-    return {
-      os: o?.id ?? 0,
-      numeroOS: o?.numeroOS || '',
-      placa: o?.placaVeiculo || '',
-      cliente: o?.nomeCliente || 'Cliente N/A',
-      veiculo: o?.nomeVeiculo || '',
-      valorTotal: o?.valorTotal ?? null,
-      tipoOS: o?.tipoOS || '',
-      tipoLabel: this.getTipoLabel(o?.tipoOS),
-      data, hora,
-      statusNome: o?.statusNome || '',
-      statusCor: o?.statusCor || ''
-    };
-  }
+  private sucesso(summary: string): void { this.mensagens.add({ severity: 'success', summary }); }
 
-  private getTipoLabel(tipo?: string): string {
-    const labels: Record<string, string> = {
-      MANUTENCAO: 'Manutenção', REPARO: 'Reparo', REVISAO: 'Revisão',
-      DIAGNOSTICO: 'Diagnóstico', ORCAMENTO: 'Orçamento', GARANTIA: 'Garantia',
-      RECALL: 'Recall', VENDA_PRODUTO: 'Venda de produto', CORTESIA: 'Cortesia', PERDA_TOTAL: 'Perda total'
-    };
-    return tipo ? (labels[tipo] || tipo) : '—';
+  private erro(summary: string, erro?: unknown): void {
+    const resposta = erro as { error?: { message?: string }; message?: string } | undefined;
+    this.mensagens.add({ severity: 'error', summary, detail: resposta?.error?.message || resposta?.message });
   }
 }

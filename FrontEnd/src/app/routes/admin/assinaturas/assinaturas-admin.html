@@ -1,0 +1,25 @@
+<main class="min-h-screen space-y-6 bg-slate-50 p-5 md:p-8">
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <div><p class="text-xs font-bold uppercase tracking-wide text-indigo-600">NERITECH AUTO</p><h1 class="text-2xl font-extrabold text-slate-900">Administração de assinaturas</h1><p class="text-sm text-slate-500">Área exclusiva da plataforma; ações administrativas são auditadas.</p></div>
+    <button type="button" (click)="carregar()" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold">Atualizar</button>
+  </header>
+  <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Empresas</p><strong class="text-2xl">{{indicadores.empresas ?? '—'}}</strong></div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Pagamentos registrados</p><strong class="text-2xl">{{indicadores.pagamentos_registrados ?? '—'}}</strong></div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Receita confirmada</p><strong class="text-2xl">{{indicadores.receita_confirmada | currency:'BRL'}}</strong></div>
+    <div class="rounded-xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">Pagamentos pendentes</p><strong class="text-2xl">{{indicadores.pagamentos_pendentes ?? '—'}}</strong></div>
+  </section>
+  <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="border-b border-slate-100 px-5 py-4"><h2 class="font-bold">Empresas e estado comercial</h2></div>
+    <div *ngIf="loading" class="p-6 text-sm text-slate-500">Carregando…</div>
+    <div *ngIf="!loading" class="overflow-x-auto"><table class="w-full min-w-[950px] text-left text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Oficina</th><th class="px-4 py-3">Plano</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Vigência</th><th class="px-4 py-3">Controle</th></tr></thead>
+      <tbody><tr *ngFor="let e of empresas" class="border-t border-slate-100"><td class="px-4 py-3"><strong>{{e.nome_fantasia}}</strong><div class="text-xs text-slate-400">ID {{e.empresa_id}} · {{e.tipo_pessoa}}</div></td><td class="px-4 py-3">{{e.plano || '—'}}</td><td class="px-4 py-3">{{e.status_assinatura || 'Sem assinatura'}}<div class="text-xs text-slate-400">{{e.stripe_status || ''}}</div></td><td class="px-4 py-3">{{e.data_inicio || '—'}} – {{e.data_fim || e.trial_ends_at || '—'}}</td><td class="px-4 py-3"><div class="flex flex-wrap gap-2"><button *ngIf="!e.bloqueio_comercial_admin" type="button" (click)="acao('empresas/'+e.empresa_id+'/suspender','Acesso comercial suspenso.')" class="rounded border border-amber-200 px-2 py-1 text-xs text-amber-800">Suspender</button><button *ngIf="e.bloqueio_comercial_admin" type="button" (click)="acao('empresas/'+e.empresa_id+'/reativar','Acesso comercial reativado.')" class="rounded border border-emerald-200 px-2 py-1 text-xs text-emerald-800">Reativar</button><button type="button" (click)="acao('empresas/'+e.empresa_id+'/trial-excecao','Teste excepcional concedido.')" class="rounded border border-indigo-200 px-2 py-1 text-xs text-indigo-800">Conceder teste excepcional</button><button type="button" (click)="isencao(e)" class="rounded border border-slate-200 px-2 py-1 text-xs text-slate-700">{{e.isencao_cobranca_interna?'Remover isenção':'Isenção interna'}}</button></div></td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="border-b border-slate-100 px-5 py-4"><h2 class="font-bold">Falhas de sincronização Stripe</h2></div>
+    <div *ngIf="eventos.length===0" class="p-6 text-sm text-slate-500">Nenhum evento com falha registrada.</div>
+    <div *ngFor="let ev of eventos" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-sm"><div><strong>{{ev.tipo_evento}}</strong><div class="font-mono text-xs text-slate-500">{{ev.stripe_event_id}} · tentativas: {{ev.tentativas}} · {{ev.codigo_erro}}</div></div><button type="button" (click)="reprocessar(ev)" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white">Reconciliar estado atual</button></div>
+  </section>
+</main>

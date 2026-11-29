@@ -27,6 +27,7 @@ public class PlanoAssinaturaService {
 
     public PlanoAssinaturaResponse create(PlanoAssinaturaRequest request) {
         PlanoAssinatura plano = mapper.toEntity(request);
+        prepararConfiguracaoStripe(plano);
         PlanoAssinatura saved = repository.save(plano);
         return mapper.toResponse(saved);
     }
@@ -53,9 +54,10 @@ public class PlanoAssinaturaService {
     @Transactional(readOnly = true)
     public List<PlanoAssinaturaResponse> findPublicPlans() {
         return repository.findByAtivoTrue().stream()
-                .filter(p -> p.getNivel() != null && (p.getNivel() == 1 || p.getNivel() == 2))
-                .sorted(java.util.Comparator.comparing(PlanoAssinatura::getNivel))
-                .map(mapper::toResponse)
+                .filter(p -> Integer.valueOf(1).equals(p.getNivel()) || Integer.valueOf(2).equals(p.getNivel()))
+                .sorted(java.util.Comparator.comparing(PlanoAssinatura::getNivel,
+                        java.util.Comparator.nullsLast(Integer::compareTo)))
+                .map(mapper::toOfertaMensal)
                 .toList();
     }
 
@@ -64,6 +66,7 @@ public class PlanoAssinaturaService {
                 .orElseThrow(() -> new EntityNotFoundException("Plano nÃ£o encontrado com ID: " + id));
 
         mapper.updateEntityFromRequest(request, plano);
+        prepararConfiguracaoStripe(plano);
         PlanoAssinatura updated = repository.save(plano);
         return mapper.toResponse(updated);
     }
@@ -73,5 +76,20 @@ public class PlanoAssinaturaService {
             throw new EntityNotFoundException("Plano nÃ£o encontrado com ID: " + id);
         }
         repository.deleteById(id);
+    }
+
+    private void prepararConfiguracaoStripe(PlanoAssinatura plano) {
+        if (plano.getCodigo() == null || plano.getCodigo().isBlank()) {
+            String base = java.text.Normalizer.normalize(plano.getNome(), java.text.Normalizer.Form.NFD)
+                    .replaceAll("\\p{M}", "").toUpperCase(java.util.Locale.ROOT)
+                    .replaceAll("[^A-Z0-9]+", "_").replaceAll("^_|_$", "");
+            plano.setCodigo((base.length() < 2 ? "PLANO" : base).substring(0, Math.min(50, base.length() < 2 ? 5 : base.length())));
+        } else {
+            plano.setCodigo(plano.getCodigo().trim().toUpperCase(java.util.Locale.ROOT));
+        }
+        if (plano.getMoeda() == null || plano.getMoeda().isBlank()) plano.setMoeda("BRL");
+        else plano.setMoeda(plano.getMoeda().trim().toUpperCase(java.util.Locale.ROOT));
+        if (plano.getLimiteUnidades() == null) plano.setLimiteUnidades(1);
+        if (plano.getNivel() == null) plano.setNivel(1);
     }
 }

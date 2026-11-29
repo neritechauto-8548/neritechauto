@@ -115,15 +115,67 @@ public class ConfiguracoesSegurasService {
 
     @Transactional
     public void criarCertificado(String nome, String email, String senha, byte[] arquivo) {
-        Long empresa=TenantAccess.requireCurrent(); if(nome==null||nome.isBlank()||nome.length()>255||senha==null||senha.isBlank()||arquivo==null||arquivo.length<1||arquivo.length>5_242_880) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Informe arquivo A1 (.pfx/.p12) de até 5 MB, senha e nome válido");
+        salvarCertificado(null, nome, email, senha, arquivo, true);
+    }
+
+    @Transactional
+    public Long salvarCertificado(Long id, String nome, String email, String senha, byte[] arquivo, boolean ativo) {
+        Long empresa = TenantAccess.requireCurrent();
+        if (nome == null || nome.isBlank() || nome.length() > 255 || senha == null || senha.isBlank()
+                || arquivo == null || arquivo.length == 0 || arquivo.length > 5_242_880) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Informe arquivo A1 (.pfx/.p12) de até 5 MB, senha e nome válido");
+        }
+        X509Certificate certificado;
         try {
-            KeyStore cofre=KeyStore.getInstance("PKCS12"); cofre.load(new ByteArrayInputStream(arquivo),senha.toCharArray());
-            var aliases=cofre.aliases(); if(!aliases.hasMoreElements()) throw new IllegalArgumentException("Sem certificado");
-            X509Certificate cert=(X509Certificate)cofre.getCertificate(aliases.nextElement()); Date validade=cert.getNotAfter(); String titular=cert.getSubjectX500Principal().getName();
-            String cpfCnpj=java.util.Arrays.stream(titular.split(",")).filter(parte->parte.trim().toUpperCase().startsWith("SERIALNUMBER=")).map(parte->parte.substring(parte.indexOf('=')+1).replaceAll("[^0-9]","")).filter(valor->!valor.isBlank()).findFirst().orElse("");
-            String nomeFinal=nome==null||nome.isBlank()?"Certificado A1":nome;
-            banco.update("insert into certificados_digitais(empresa_id,tipo_certificado,nome_certificado,numero_serie,emissor,titular,cpf_cnpj_titular,data_emissao,data_vencimento,arquivo_certificado,senha_certificado,ativo,principal,usado_nfe,data_instalacao,data_cadastro,cadastrado_por,arquivo_cifrado,senha_cifrada,email_contato) values(?,'A1',?,?,?,?,?,?,?,null,null,true,false,true,current_timestamp,current_timestamp,?,?,?,?)",empresa,nomeFinal,cert.getSerialNumber().toString(16),cert.getIssuerX500Principal().getName(),titular,cpfCnpj,java.sql.Date.valueOf(cert.getNotBefore().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()),java.sql.Date.valueOf(validade.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()),usuarioAtualId(),cifrar(arquivo),cifrar(senha.getBytes(StandardCharsets.UTF_8)),email==null||email.isBlank()?null:email);
-        } catch(ResponseStatusException falha){throw falha;} catch(Exception falha){throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Arquivo ou senha inválidos. Use um certificado A1 válido no formato .pfx ou .p12.",falha);}
+            KeyStore cofre = KeyStore.getInstance("PKCS12");
+            cofre.load(new ByteArrayInputStream(arquivo), senha.toCharArray());
+            var aliases = cofre.aliases();
+            if (!aliases.hasMoreElements() || !(cofre.getCertificate(aliases.nextElement()) instanceof X509Certificate x509)) {
+                throw new IllegalArgumentException("Sem certificado X509");
+            }
+            certificado = x509;
+        } catch (java.io.IOException | java.security.GeneralSecurityException | IllegalArgumentException falha) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Arquivo ou senha inválidos. Use um certificado A1 válido no formato .pfx ou .p12.", falha);
+        }
+        String titular = certificado.getSubjectX500Principal().getName();
+        String cpfCnpj = java.util.Arrays.stream(titular.split(","))
+                .filter(parte -> parte.trim().toUpperCase(java.util.Locale.ROOT).startsWith("SERIALNUMBER="))
+                .map(parte -> parte.substring(parte.indexOf('=') + 1).replaceAll("[^0-9]", ""))
+                .filter(valor -> !valor.isBlank()).findFirst().orElse("");
+        String serie = certificado.getSerialNumber().toString(16);
+        String emissor = certificado.getIssuerX500Principal().getName();
+        var emissao = certificado.getNotBefore().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        var vencimento = certificado.getNotAfter().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        Long usuario = usuarioAtualId();
+        byte[] arquivoCifrado = cifrar(arquivo);
+        byte[] senhaCifrada = cifrar(senha.getBytes(StandardCharsets.UTF_8));
+
+        if (id == null) {
+            return banco.queryForObject("""
+                    insert into certificados_digitais
+                        (empresa_id, tipo_certificado, nome_certificado, numero_serie, emissor, titular,
+                         cpf_cnpj_titular, data_emissao, data_vencimento, ativo, data_instalacao,
+                         cadastrado_por, arquivo_cifrado, senha_cifrada, email_contato)
+                    values (?, 'A1', ?, ?, ?, ?, ?, ?, ?, ?, current_timestamp, ?, ?, ?, ?)
+                    returning id
+                    """, Long.class, empresa, nome, serie, emissor, titular, cpfCnpj, emissao, vencimento,
+                    ativo, usuario, arquivoCifrado, senhaCifrada, email == null || email.isBlank() ? null : email);
+        }
+        int alterados = banco.update("""
+                update certificados_digitais
+                   set tipo_certificado = 'A1', nome_certificado = ?, numero_serie = ?, emissor = ?,
+                       titular = ?, cpf_cnpj_titular = ?, data_emissao = ?, data_vencimento = ?, ativo = ?,
+                       arquivo_cifrado = ?, senha_cifrada = ?, atualizado_por = ?,
+                       data_atualizacao = current_timestamp, versao = versao + 1
+                 where empresa_id = ? and id = ?
+                """, nome, serie, emissor, titular, cpfCnpj, emissao, vencimento, ativo, arquivoCifrado,
+                senhaCifrada, usuario, empresa, id);
+        if (alterados == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Certificado digital não encontrado.");
+        }
+        return id;
     }
 
     @Transactional(readOnly = true)
@@ -166,6 +218,14 @@ public class ConfiguracoesSegurasService {
                 insert into logs_alteracoes (empresa_id,tabela_afetada,registro_id,operacao,campos_alterados,valores_antigos,valores_novos,usuario_responsavel,contexto_operacao,dados_adicionais,data_alteracao)
                 values (?,'credenciais_fiscais_empresa',?,'UPDATE',?,'{}','{\"atualizado\":true}',?,'ADM-013',?::jsonb,current_timestamp)
                 """, empresa, registro, "[\"" + campo + "\"]", usuario, "{\"secao\":\"" + secao + "\"}");
+    }
+
+    public byte[] cifrarSegredo(String valor) {
+        return valor == null ? null : cifrar(valor.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public String decifrarSegredo(byte[] valor) {
+        return valor == null ? null : new String(decifrar(valor), StandardCharsets.UTF_8);
     }
 
     private byte[] chaveProtecao() { try { byte[] bytes=Base64.getDecoder().decode(chaveBase64 == null ? "" : chaveBase64); if(bytes.length!=32) throw new IllegalArgumentException(); return bytes; } catch(Exception falha){ throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"A chave de proteção de dados não está configurada corretamente no servidor"); } }

@@ -23,6 +23,7 @@ public class PlanoAssinaturaController {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ADMIN_PLATAFORMA')")
     public ResponseEntity<PlanoAssinaturaResponse> create(@Valid @RequestBody PlanoAssinaturaRequest request) {
         PlanoAssinaturaResponse response = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -47,6 +48,7 @@ public class PlanoAssinaturaController {
     }
 
     @PutMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ADMIN_PLATAFORMA')")
     public ResponseEntity<PlanoAssinaturaResponse> update(@PathVariable Long id,
             @Valid @RequestBody PlanoAssinaturaRequest request) {
         PlanoAssinaturaResponse response = service.update(id, request);
@@ -54,6 +56,7 @@ public class PlanoAssinaturaController {
     }
 
     @DeleteMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('ADMIN_PLATAFORMA')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();

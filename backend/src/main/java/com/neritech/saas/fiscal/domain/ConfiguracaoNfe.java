@@ -1,6 +1,6 @@
 package com.neritech.saas.fiscal.domain;
 
-import com.neritech.saas.common.audit.BaseEntity;
+import com.neritech.saas.common.tenancy.TenantEntity;
 import com.neritech.saas.comunicacao.domain.enums.Ambiente;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -17,7 +17,7 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "configuracoes_nfe")
-public class ConfiguracaoNfe extends BaseEntity {
+public class ConfiguracaoNfe extends TenantEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

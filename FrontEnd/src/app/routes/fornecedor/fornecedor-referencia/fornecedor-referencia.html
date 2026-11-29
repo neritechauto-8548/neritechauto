@@ -1,16 +1,20 @@
 <main class="supplier-page">
-  <nav class="crumb" aria-label="Navegação">
-    <span>NERITECH AUTO</span><b>›</b><span>Gestão de recursos</span><b>›</b>
-    <button type="button" (click)="voltar()">Fornecedores</button>
-    @if (detalhe) { <b>›</b><span class="crumb-muted">{{ titulo }}</span><b>›</b><span class="crumb-muted">{{aba === 'geral'?'Geral':aba==='contato'?'Contato':aba==='devolvidos'?'Itens devolvidos':'Detalhamento de crédito'}}</span> }
-  </nav>
+  @if (detalhe) {
+    <nav class="crumb" aria-label="Navegação do fornecedor">
+      <button type="button" (click)="voltar()">‹ Fornecedores</button>
+      <b>›</b><span>{{ titulo }}</span>
+    </nav>
+  }
 
   @if (erro && !drawer){<p role="alert" class="notice error">{{erro}} <button type="button" (click)="erro=''">×</button></p>}
 
   @if (!detalhe) {
-    <header class="page-title">
+    <header class="supplier-heading">
       <h1>Fornecedores <span class="help" title="Cadastro de fornecedores">?</span></h1>
-      <button type="button" class="btn primary" (click)="novo()">＋ &nbsp; Novo fornecedor</button>
+      <button type="button" class="btn primary new-supplier-button" (click)="novo()">
+        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Novo fornecedor
+      </button>
     </header>
 
     <div class="search-row">
@@ -18,7 +22,14 @@
         <input type="search" [(ngModel)]="busca" (ngModelChange)="digitarBusca()" (keyup.enter)="listar(true)"
           placeholder="Pesquisar fornecedores" aria-label="Pesquisar fornecedores" maxlength="255"/>
       </label>
-      <button type="button" class="btn outline" (click)="drawer='filtro'">⚲ &nbsp; Filtrar</button>
+      <label class="sort-field">Ordenar por
+        <select [(ngModel)]="ordemLista" (ngModelChange)="listar(true)">
+          <option value="id,desc">Mais recentes</option>
+          <option value="razaoSocial,asc">Nome (A–Z)</option>
+          <option value="razaoSocial,desc">Nome (Z–A)</option>
+        </select>
+      </label>
+      <button type="button" class="btn outline" (click)="abrirFiltro()">⚲ &nbsp; Filtrar</button>
     </div>
     <section class="data-card" aria-label="Listagem de fornecedores">
       <div class="card-toolbar">
@@ -28,7 +39,7 @@
           <button type="button" class="btn outline" (click)="relatorio()" [disabled]="exporting||loading">▤ &nbsp; {{exporting?'Gerando...':'Relatórios'}}</button>
         </div>
       </div>
-      <div class="table-scroll" tabindex="0">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de fornecedores" [attr.aria-busy]="loading">
         <table class="listing">
           <thead><tr><th>Fornecedor</th><th>CPF/CNPJ</th><th>E-mail</th><th>Telefone</th><th aria-label="Ações"></th></tr></thead>
           <tbody>
@@ -46,13 +57,14 @@
                 </td>
               </tr>
             }
-            @if (!loading && !erro && itens.length===0) {
-              <tr><td colspan="5" class="empty"><span>▤</span> Não há dados</td></tr>
-            }
-            @if (loading){ <tr><td colspan="5" class="empty">Carregando fornecedores...</td></tr> }
           </tbody>
         </table>
       </div>
+      @if (loading) {
+        <p class="empty listing-state" role="status">Carregando fornecedores...</p>
+      } @else if (!erro && itens.length === 0) {
+        <p class="empty listing-state" role="status">Não há dados</p>
+      }
       @if (total>size) {
         <div class="pagination"><span>{{total}} registros</span>
           <button type="button" class="btn outline" [disabled]="page===0" (click)="navegarPagina(-1)">Anterior</button>
@@ -62,12 +74,14 @@
       }
     </section>
   } @else {
-    <header class="page-title detail-title">
+    <header class="supplier-heading detail-title">
       <h1>{{titulo}}</h1>
       <div class="detail-actions">
         <div class="segment" role="group" aria-label="Situação do fornecedor">
-          <button type="button" [class.chosen]="form.ativo" (click)="alterarSituacao(true)">Ativado</button>
-          <button type="button" [class.chosen]="form.ativo===false" (click)="alterarSituacao(false)">Desativado</button>
+          <button type="button" [class.chosen]="form.ativo" [attr.aria-pressed]="!!form.ativo"
+            [disabled]="saving" (click)="alterarSituacao(true)">Ativado</button>
+          <button type="button" [class.chosen]="form.ativo===false" [attr.aria-pressed]="form.ativo===false"
+            [disabled]="saving" (click)="alterarSituacao(false)">Desativado</button>
         </div>
         <button class="btn remove" type="button" [disabled]="saving" (click)="excluir()"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg> Excluir fornecedor</button>
       </div>
@@ -160,7 +174,7 @@
         <label class="field"><span>Nome completo <b>*</b></span><input [(ngModel)]="form.razaoSocial" placeholder="Informe um nome completo" maxlength="255"/></label>
         <label class="field">Email<input [(ngModel)]="form.emailPrincipal" type="email" placeholder="Informe um email" maxlength="255"/></label>
       } @else {
-        <label class="field">CNPJ<input [(ngModel)]="form.cnpj" (ngModelChange)="form.cnpj=formatarDocumento($event,'JURIDICA')" placeholder="Informe um CNPJ" maxlength="18" inputmode="numeric"/></label>
+        <label class="field">CNPJ<input [(ngModel)]="form.cnpj" (ngModelChange)="form.cnpj=formatarDocumento($event,'JURIDICA')" placeholder="Informe um CNPJ" maxlength="18" autocapitalize="characters"/></label>
         <label class="field"><span>Razão social <b>*</b></span><input [(ngModel)]="form.razaoSocial" placeholder="Informe a razão social" maxlength="255"/></label>
         <label class="field">Nome fantasia<input [(ngModel)]="form.nomeFantasia" placeholder="Informe um nome fantasia" maxlength="255"/></label>
         <label class="field">Inscrição estadual<input [(ngModel)]="form.inscricaoEstadual" placeholder="Informe uma inscrição estadual" maxlength="20"/></label>
@@ -173,7 +187,12 @@
   <section class="form-panel">
     <h2>Endereço</h2>
     <div class="fields">
-      <label class="field full">CEP<input [(ngModel)]="form.cep" (ngModelChange)="form.cep=formatarCep($event)" placeholder="⌾  Informe o CEP" maxlength="9" inputmode="numeric"/></label>
+      <label class="field full">CEP
+        <input [ngModel]="form.cep" (ngModelChange)="alterarCep($event)" (blur)="buscarCep()"
+          placeholder="Informe o CEP" maxlength="9" inputmode="numeric" autocomplete="postal-code"
+          [attr.aria-describedby]="mensagemCep ? 'fornecedor-cep-estado' : null" />
+        @if (mensagemCep) { <span id="fornecedor-cep-estado" role="status">{{ mensagemCep }}</span> }
+      </label>
       <label class="field full">Logradouro<input [(ngModel)]="form.logradouro" placeholder="Nome da rua, avenida ou estrada" maxlength="255"/></label>
       <label class="field one-third">Número<input [(ngModel)]="form.numero" placeholder="#  Número do imóvel" maxlength="30"/></label>
       <label class="field two-thirds">Bairro<input [(ngModel)]="form.bairro" placeholder="Nome do bairro" maxlength="120"/></label>
@@ -196,28 +215,26 @@
   </section>
 </ng-template>
 
-@if(drawer){
-  <dialog #fornecedorDialog class="supplier-dialog" (cancel)="cancelarDialogo($event)" aria-label="Painel de fornecedores">
-  <div class="backdrop" (click)="drawer=null" aria-hidden="true"></div>
-  <aside class="drawer" [class.wide]="drawer==='novo'" [class.import-drawer]="drawer==='importar'"
-    (keydown.escape)="drawer=null">
+<ng-template #fornecedorDialog>
+  <aside class="drawer supplier-dialog" [class.wide]="drawer==='novo'" [class.import-drawer]="drawer==='importar'"
+    role="dialog" aria-modal="true" aria-label="Painel de fornecedores" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     @if(drawer==='novo'){
-      <header class="drawer-head"><div><h2>Cadastro de fornecedor</h2><p>Preencha as informações para registrar um novo fornecedor</p></div><button (click)="drawer=null" aria-label="Fechar">×</button></header>
+      <header class="drawer-head"><div><h2>Cadastro de fornecedor</h2><p>Preencha as informações para registrar um novo fornecedor</p></div><button (click)="fecharPainel()" [disabled]="saving" aria-label="Fechar">×</button></header>
       <div class="drawer-scroll"><ng-container *ngTemplateOutlet="dadosFornecedor"></ng-container></div>
       @if(erro){<div class="form-error" role="alert">{{erro}}</div>}
-      <footer class="drawer-foot"><button class="btn outline" (click)="drawer=null">Cancelar</button>
+      <footer class="drawer-foot"><button class="btn outline" (click)="fecharPainel()" [disabled]="saving">Cancelar</button>
         <button class="btn primary" [disabled]="saving||!podeSalvar" (click)="salvar()">＋ &nbsp; {{saving?'Salvando...':'Cadastrar fornecedor'}}</button>
       </footer>
     } @else if(drawer==='filtro'){
-      <header class="drawer-head"><div><h2>Filtro avançado de fornecedores</h2><p>Filtro de listagem avançado</p></div><button (click)="drawer=null" aria-label="Fechar">×</button></header>
+      <header class="drawer-head"><div><h2>Filtro avançado de fornecedores</h2><p>Filtro de listagem avançado</p></div><button (click)="fecharPainel()" aria-label="Fechar">×</button></header>
       <div class="drawer-scroll"><div class="fields">
-        <label class="field">CPF/CNPJ<input [(ngModel)]="filtroDocumento" placeholder="Informe documento"/></label>
-        <label class="field">Nome<input [(ngModel)]="filtroNome" placeholder="Informe um nome"/></label>
-        <label class="field">Situação<select [(ngModel)]="filtroSituacao"><option value="">Selecionar situação</option><option value="true">Ativado</option><option value="false">Desativado</option></select></label>
+        <label class="field">CPF/CNPJ<input [(ngModel)]="filtroRascunho.documento" maxlength="18" placeholder="Informe documento"/></label>
+        <label class="field">Nome<input [(ngModel)]="filtroRascunho.nome" maxlength="255" placeholder="Informe um nome"/></label>
+        <label class="field">Situação<select [(ngModel)]="filtroRascunho.situacao"><option value="">Selecionar situação</option><option value="true">Ativado</option><option value="false">Desativado</option></select></label>
       </div></div>
-      <footer class="drawer-foot filter-foot"><button class="btn outline" (click)="drawer=null">Cancelar</button><div class="foot-right"><button class="btn reset" (click)="limparFiltro()">⌫ &nbsp; Resetar</button><button class="btn primary" (click)="filtrar()">⚲ &nbsp; Filtrar</button></div></footer>
+      <footer class="drawer-foot filter-foot"><button class="btn outline" (click)="fecharPainel()">Cancelar</button><div class="foot-right"><button class="btn reset" (click)="limparFiltro()">⌫ &nbsp; Resetar</button><button class="btn primary" (click)="filtrar()">⚲ &nbsp; Filtrar</button></div></footer>
     } @else if(drawer==='contato'){
-      <header class="drawer-head"><div><h2>{{contatoForm.id?'Edição do contato':'Criação do contato'}}</h2></div><button (click)="drawer=null" aria-label="Fechar">×</button></header>
+      <header class="drawer-head"><div><h2>{{contatoForm.id?'Edição do contato':'Criação do contato'}}</h2></div><button (click)="fecharPainel()" [disabled]="saving" aria-label="Fechar">×</button></header>
       <div class="drawer-scroll">
         <section class="form-panel">
           <h2>Dados do contato</h2>
@@ -239,9 +256,9 @@
         <button class="btn outline contact-add" (click)="adicionarCanal()">＋ &nbsp; Adicionar contato</button>
       </div>
       @if(erro){<div role="alert" class="form-error">{{erro}}</div>}
-      <footer class="drawer-foot"><button class="btn outline" (click)="drawer=null">Cancelar</button><button class="btn primary" (click)="salvarContato()" [disabled]="saving||!contatoForm.nome.trim()">＋ &nbsp; {{contatoForm.id?'Salvar contato':'Cadastrar contato'}}</button></footer>
+      <footer class="drawer-foot"><button class="btn outline" (click)="fecharPainel()" [disabled]="saving">Cancelar</button><button class="btn primary" (click)="salvarContato()" [disabled]="saving||!contatoForm.nome.trim()">＋ &nbsp; {{contatoForm.id?'Salvar contato':'Cadastrar contato'}}</button></footer>
     } @else {
-      <header class="drawer-head"><div><h2>Importações de fornecedores</h2><p>Envie, valide e confirme cadastros em poucos passos</p></div><button (click)="drawer=null" aria-label="Fechar">×</button></header>
+      <header class="drawer-head"><div><h2>Importações de fornecedores</h2><p>Envie, valide e confirme cadastros em poucos passos</p></div><button (click)="fecharPainel()" [disabled]="saving" aria-label="Fechar">×</button></header>
       <div class="drawer-scroll import-content">
         <p class="steps"><strong [class.current]="importarEtapa===1">1. Arquivo</strong><strong [class.current]="importarEtapa===2">2. Revisão</strong><strong [class.current]="importarEtapa===3">3. Conclusão</strong></p>
         @if(importarEtapa===1){
@@ -258,9 +275,8 @@
       </div>
       <footer class="drawer-foot"><button class="btn outline" (click)="baixarModelo()">⇩ &nbsp; Baixar modelo CSV</button>
         @if(importarEtapa===2){<button class="btn primary" [disabled]="saving" (click)="confirmarImportacao()">Confirmar importação</button>}
-        @if(importarEtapa===3){<button class="btn primary" (click)="drawer=null">Concluir</button>}
+        @if(importarEtapa===3){<button class="btn primary" (click)="fecharPainel()">Concluir</button>}
       </footer>
     }
   </aside>
-  </dialog>
-}
+</ng-template>

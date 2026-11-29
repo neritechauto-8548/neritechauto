@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.gestaoUsuarios.dto.GrupoUsuarioRequest;
 import com.neritech.saas.gestaoUsuarios.dto.GrupoUsuarioResponse;
 import com.neritech.saas.gestaoUsuarios.service.GrupoUsuarioService;
+import com.neritech.saas.security.JwtAuthenticationFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -31,6 +32,7 @@ class GrupoUsuarioControllerTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
     @MockBean private GrupoUsuarioService servico;
+    @MockBean private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Test
     void listaGruposDaEmpresa() throws Exception {
@@ -40,7 +42,7 @@ class GrupoUsuarioControllerTest {
 
         mvc.perform(get("/v1/grupos-usuarios").param("size", "20"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].nome").value("ADMINISTRADOR"));
+                .andExpect(jsonPath("$.data.content[0].nome").value("ADMINISTRADOR"));
     }
 
     @Test
@@ -51,8 +53,8 @@ class GrupoUsuarioControllerTest {
 
         mvc.perform(post("/v1/grupos-usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new GrupoUsuarioRequest("MECANICO", null, true, Set.of(), null))))
+                        .content(json.writeValueAsString(new GrupoUsuarioRequest("MECANICO", null, true, Set.of(10002L), null))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.nome").value("MECANICO"));
+                .andExpect(jsonPath("$.data.nome").value("MECANICO"));
     }
 }

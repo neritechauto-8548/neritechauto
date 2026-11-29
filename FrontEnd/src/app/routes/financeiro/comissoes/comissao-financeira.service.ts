@@ -1,6 +1,6 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, throwError, map } from 'rxjs';
+import { Observable, defer, throwError } from 'rxjs';
 import { LocalStorageService } from '@shared/services/storage.service';
 import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { environment } from '../../../../environments/environment';
@@ -32,7 +32,7 @@ export interface ComissaoLinha {
   dataPagamento?: string;
   observacoes?: string;
 }
-export interface PlanoContaComissao { id: number; nome: string; codigo: string; aceitaLancamento: boolean; ativo: boolean; }
+export interface PlanoContaComissao { id: number; nome: string; codigo: string; }
 export interface OpcoesQuitacao { gerarContaPagar: boolean; liquidarContaPagar?: boolean; planoContaId?: number; tipoDocumento?: string; }
 export interface ComissoesPage { content: ComissaoLinha[]; totalElements: number; totalPages: number; }
 export interface FiltrosComissoes {
@@ -54,7 +54,8 @@ export class ComissaoFinanceiraService {
   listar(filters: FiltrosComissoes, page = 0, size = 20): Observable<ComissoesPage> {
     return this.scoped((empresaId, headers) => {
       let params = new HttpParams().set('empresaId', String(empresaId))
-        .set('page', String(page)).set('size', String(size)).set('sort', 'dataCompetencia,desc');
+        .set('page', String(page)).set('size', String(size))
+        .append('sort', 'dataCompetencia,desc').append('sort', 'id,desc');
       for (const [key, value] of Object.entries(filters)) {
         if (value !== null && value !== undefined && value !== '') params = params.set(key, String(value));
       }
@@ -68,9 +69,8 @@ export class ComissaoFinanceiraService {
       }));
   }
   listarPlanos(): Observable<PlanoContaComissao[]> {
-    return this.scoped((empresaId, headers) => this.http.get<{ content: PlanoContaComissao[] }>(environment.baseUrl + '/v1/financeiro/plano-contas', {
-      headers, params: new HttpParams().set('empresaId', empresaId).set('page', 0).set('size', 100)
-    }).pipe(map(page => (page.content || []).filter(p => p.ativo && p.aceitaLancamento))));
+    return this.scoped((empresaId, headers) =>
+      this.http.get<PlanoContaComissao[]>(this.base + '/planos-contas', { headers, params: { empresaId } }));
   }
   quitar(id: number, dataPagamento: string, observacao?: string, opcoes?: OpcoesQuitacao): Observable<ComissaoLinha> {
     return this.scoped((empresaId, headers) =>

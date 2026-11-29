@@ -9,6 +9,10 @@
 export function isValidCpf(cpf: string): boolean {
   if (!cpf) return false;
 
+  // Aceita apenas pontuação usada na apresentação. Não transforme caracteres
+  // arbitrários em um documento aparentemente válido removendo-os em silêncio.
+  if (!/^[\d.\-\s]+$/.test(cpf.trim())) return false;
+
   const cleanCpf = cpf.replace(/\D/g, '');
 
   if (cleanCpf.length !== 11) return false;
@@ -38,10 +42,16 @@ export function isValidCpf(cpf: string): boolean {
 export function isValidCnpj(cnpj: string): boolean {
   if (!cnpj) return false;
 
+  // Pontos, barra, hífen e espaços são as únicas separações aceitas na máscara.
+  if (!/^[a-z\d.\-/\s]+$/i.test(cnpj.trim())) return false;
+
   // Remove formatação (mantém letras e números)
-  const cleanCnpj = cnpj.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const cleanCnpj = cnpj.replace(/[.\-/\s]/g, '').toUpperCase();
 
   if (cleanCnpj.length !== 14) return false;
+
+  // O DV não torna válido um número-base formado por um único caractere.
+  if ([...cleanCnpj.substring(0, 12)].every(char => char === cleanCnpj[0])) return false;
 
   // Os dois últimos caracteres devem ser sempre numéricos (Dígitos Verificadores)
   if (!/^\d{2}$/.test(cleanCnpj.substring(12))) return false;

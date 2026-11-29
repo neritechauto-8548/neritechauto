@@ -5,9 +5,14 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @RequiredArgsConstructor
@@ -51,6 +56,93 @@ public class EmailService {
         }
     }
 
+    public void sendTrialActivation(String to, String name, String workshop, String plan,
+                                    LocalDate trialStart, LocalDate trialEnd, String token) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(fromEmail);
+            helper.setTo(to);
+            helper.setSubject("Bem-vindo à NERITECH AUTO — Seu acesso está disponível!");
+            var formato = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+            String periodo = trialStart.format(formato) + " a " + trialEnd.format(formato);
+            String acesso = frontendUrl + "/auth/login";
+            String ativacao = frontendUrl + "/auth/reset-password#token=" + token;
+            String validade = "O link é de uso único e expira em 48 horas. Se ele expirar, solicite outro na tela de login.";
+            String texto = """
+                    Olá, %s!
+
+                    A oficina %s já tem uma conta na NERITECH AUTO.
+                    Seu teste grátis no plano %s (nível Plus) vai de %s.
+                    Use %s para entrar depois de definir sua senha.
+
+                    Ative sua conta e defina sua senha pelo link abaixo.
+                    %s
+                    %s
+
+                    Entrar no sistema %s
+                    Suporte pelo e-mail %s
+
+                    Equipe NERITECH AUTO
+                    """.formatted(name, workshop, plan, periodo, to, ativacao, validade, acesso, fromEmail);
+            String html = """
+                    <html lang="pt-BR">
+                    <body style="margin:0;padding:24px;background:#f4f6fa;color:#14243b;font:16px Arial,sans-serif">
+                      <div style="max-width:560px;margin:auto;background:#fff;padding:32px;border:1px solid #dce3ed;border-radius:12px">
+                        <img src="cid:neritech-logo" width="180" alt="NERITECH AUTO" style="display:block;margin-bottom:24px">
+                        <h1 style="font-size:24px;margin:0 0 16px">Sua oficina já tem acesso</h1>
+                        <p>Olá, %s!</p>
+                        <p>O cadastro da oficina <strong>%s</strong> na NERITECH AUTO foi confirmado.</p>
+                        <p>Seu teste grátis no plano <strong>%s (nível Plus)</strong> vai de <strong>%s</strong>.</p>
+                        <p>Seu login é <strong>%s</strong>.</p>
+                        <p style="margin:28px 0"><a href="%s" style="display:inline-block;padding:14px 22px;background:#173b85;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold">Ativar minha conta</a></p>
+                        <p>Use o <a href="%s">link de ativação</a> para definir sua senha. %s</p>
+                        <p><a href="%s">Acessar o sistema</a> · <a href="mailto:%s">Falar com o suporte</a></p>
+                        <p>Equipe NERITECH AUTO</p>
+                      </div>
+                    </body>
+                    </html>
+                    """.formatted(HtmlUtils.htmlEscape(name), HtmlUtils.htmlEscape(workshop), HtmlUtils.htmlEscape(plan),
+                    periodo, HtmlUtils.htmlEscape(to), HtmlUtils.htmlEscape(ativacao), HtmlUtils.htmlEscape(ativacao),
+                    validade, HtmlUtils.htmlEscape(acesso), HtmlUtils.htmlEscape(fromEmail));
+            helper.setText(texto, html);
+            helper.addInline("neritech-logo", new ClassPathResource("branding/neritech-auto-email.png"), "image/png");
+            mailSender.send(message);
+        } catch (Exception failure) {
+            throw new org.springframework.mail.MailSendException("Trial access delivery unavailable");
+        }
+    }
+
+    public void sendTrialVerificationCode(String to, String code) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(fromEmail);
+            helper.setTo(to);
+            helper.setSubject("Confirme seu e-mail — NERITECH AUTO");
+            helper.setText("<p>Use o código <strong>" + org.springframework.web.util.HtmlUtils.htmlEscape(code)
+                    + "</strong> para confirmar seu e-mail.</p><p>O código expira em 15 minutos. Se você não iniciou o cadastro, ignore esta mensagem.</p>", true);
+            mailSender.send(message);
+            log.info("Trial email verification accepted by SMTP transport");
+        } catch (Exception e) {
+            throw new org.springframework.mail.MailSendException("Trial email verification unavailable", e);
+        }
+    }
+
+    public void sendSubscriptionNotice(String to, String subject, String content) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+            helper.setFrom(fromEmail);
+            helper.setTo(to);
+            helper.setSubject(subject + " — NERITECH AUTO");
+            helper.setText(content + "\n\nAcompanhe em " + frontendUrl + "/configuracoes/assinatura");
+            mailSender.send(message);
+        } catch (MessagingException | org.springframework.mail.MailException failure) {
+            throw new org.springframework.mail.MailSendException("Subscription notice delivery unavailable");
+        }
+    }
+
     /** Synchronous delivery for recovery so outages cannot be silently swallowed. */
     public void sendPasswordResetLink(String to, String name, String token) {
         try {
@@ -61,7 +153,7 @@ public class EmailService {
             helper.setTo(to);
             helper.setSubject("Recuperação de Acesso - NeriTechAuto");
 
-            String htmlContent = buildResetEmailTemplate(name, token);
+            String htmlContent = buildResetEmailTemplate(org.springframework.web.util.HtmlUtils.htmlEscape(name), token);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);

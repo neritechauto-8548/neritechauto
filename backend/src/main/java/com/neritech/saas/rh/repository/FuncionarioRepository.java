@@ -61,6 +61,18 @@ public interface FuncionarioRepository extends JpaRepository<Funcionario, Long> 
 
     boolean existsByEmpresaIdAndCpf(Long empresaId, String cpf);
 
+    @org.springframework.data.jpa.repository.Query(value = """
+            select exists (select 1 from funcionarios
+              where empresa_id = :empresaId and translate(cpf, '.- ', '') = :cpf
+              and id <> :id)
+            """, nativeQuery = true)
+    boolean existeOutroCpf(
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
+            @org.springframework.data.repository.query.Param("cpf") String cpf,
+            @org.springframework.data.repository.query.Param("id") Long id);
+
+    boolean existsByEmpresaIdAndMatriculaAndIdNot(Long empresaId, String matricula, Long id);
+
     boolean existsByCpf(String cpf);
 
     List<Funcionario> findByCargoId(Long cargoId);

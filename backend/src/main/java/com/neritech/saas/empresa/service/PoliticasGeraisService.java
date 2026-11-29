@@ -120,6 +120,11 @@ public class PoliticasGeraisService {
         return obterSalva(TenantAccess.requireCurrent(), chave, PERMITIDAS.get(chave));
     }
 
+    @Transactional(readOnly = true)
+    public int prazoPadraoOrcamentoDias() {
+        return Integer.parseInt(obter("validadeOrcamentoDias").valorAplicado());
+    }
+
     @Transactional
     public Politica criar(Alterar request) {
         validarChave(request.chave());

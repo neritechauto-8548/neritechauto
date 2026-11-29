@@ -1,10 +1,10 @@
 package com.neritech.saas.security;
 
 import com.neritech.saas.common.tenancy.TenantContext;
-import com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository;
-import com.neritech.saas.empresa.repository.AssinaturaEmpresaRepository;
+import com.neritech.saas.empresa.service.AutorizacaoAssinaturaService;
 import com.neritech.saas.gestaoUsuarios.domain.SessaoUsuario;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
+import com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.AfterEach;
@@ -14,10 +14,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 
 import java.util.Optional;
 
@@ -25,11 +26,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class JwtAuthenticationFilterTest {
@@ -37,17 +38,28 @@ class JwtAuthenticationFilterTest {
     @Mock JwtService jwtService;
     @Mock UserDetailsService userDetailsService;
     @Mock SessaoUsuarioRepository sessaoUsuarioRepository;
-    @Mock AssinaturaEmpresaRepository assinaturaEmpresaRepository;
+    @Mock AutorizacaoAssinaturaService autorizacaoAssinaturaService;
     @Mock FilterChain filterChain;
 
     private final String testJwt = "jwt-de-teste";
     private final String testEmail = "admin@empresa-a.teste";
 
+    private JwtAuthenticationFilter filtro() {
+        return new JwtAuthenticationFilter(jwtService, userDetailsService, sessaoUsuarioRepository,
+                autorizacaoAssinaturaService);
+    }
+
+    private void permitirAssinatura() {
+        lenient().when(autorizacaoAssinaturaService.avaliar(any(Long.class), any(String.class), any(String.class),
+                any(Authentication.class)))
+                .thenReturn(new AutorizacaoAssinaturaService.Decisao(true, 200, ""));
+    }
+
     private void stubValidJwt(long empresaId, boolean isValid) {
         UserDetails details = User.withUsername(testEmail)
                 .password("senha-hash").authorities("ROLE_ADMIN").build();
         when(jwtService.extractUsername(testJwt)).thenReturn(testEmail);
-        doReturn(empresaId).when(jwtService).extractClaim(eq(testJwt), any());
+        org.mockito.Mockito.doReturn(empresaId).when(jwtService).extractClaim(eq(testJwt), any());
         when(userDetailsService.loadUserByUsername(testEmail)).thenReturn(details);
         when(jwtService.isTokenValid(testJwt, details)).thenReturn(isValid);
     }
@@ -60,6 +72,7 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void authenticatesOnlyWhenTokenSessionAndUserBelongToSameCompany() throws Exception {
+        permitirAssinatura();
         stubValidJwt(10L, true);
         SessaoUsuario sessao = mock(SessaoUsuario.class);
         Usuario usuario = mock(Usuario.class);
@@ -77,8 +90,7 @@ class JwtAuthenticationFilterTest {
             return null;
         }).when(filterChain).doFilter(request, response);
 
-        new JwtAuthenticationFilter(jwtService, userDetailsService, sessaoUsuarioRepository, assinaturaEmpresaRepository)
-                .doFilter(request, response, filterChain);
+        filtro().doFilter(request, response, filterChain);
         assertThat(TenantContext.getCurrentTenant()).isNull();
     }
 
@@ -97,8 +109,7 @@ class JwtAuthenticationFilterTest {
             return null;
         }).when(filterChain).doFilter(request, response);
 
-        new JwtAuthenticationFilter(jwtService, userDetailsService, sessaoUsuarioRepository, assinaturaEmpresaRepository)
-                .doFilter(request, response, filterChain);
+        filtro().doFilter(request, response, filterChain);
         assertThat(TenantContext.getCurrentTenant()).isNull();
     }
 
@@ -120,8 +131,7 @@ class JwtAuthenticationFilterTest {
             return null;
         }).when(filterChain).doFilter(request, response);
 
-        new JwtAuthenticationFilter(jwtService, userDetailsService, sessaoUsuarioRepository, assinaturaEmpresaRepository)
-                .doFilter(request, response, filterChain);
+        filtro().doFilter(request, response, filterChain);
         assertThat(TenantContext.getCurrentTenant()).isNull();
     }
 
@@ -136,8 +146,7 @@ class JwtAuthenticationFilterTest {
             return null;
         }).when(filterChain).doFilter(request, response);
 
-        new JwtAuthenticationFilter(jwtService, userDetailsService, sessaoUsuarioRepository, assinaturaEmpresaRepository)
-                .doFilter(request, response, filterChain);
+        filtro().doFilter(request, response, filterChain);
         assertThat(TenantContext.getCurrentTenant()).isNull();
     }
 
@@ -152,14 +161,11 @@ class JwtAuthenticationFilterTest {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/auth/login");
         MockHttpServletResponse response = new MockHttpServletResponse();
         doAnswer(invocation -> {
-            // A autenticacao publica estabelece a empresa dentro do proprio servico.
             TenantContext.setCurrentTenant(42L);
             return null;
         }).when(filterChain).doFilter(request, response);
 
-        new JwtAuthenticationFilter(jwtService, userDetailsService, sessaoUsuarioRepository, assinaturaEmpresaRepository)
-                .doFilter(request, response, filterChain);
-
+        filtro().doFilter(request, response, filterChain);
         assertThat(TenantContext.getCurrentTenant()).isNull();
     }
 
@@ -168,12 +174,9 @@ class JwtAuthenticationFilterTest {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/auth/refresh");
         MockHttpServletResponse response = new MockHttpServletResponse();
         TenantContext.setCurrentTenant(42L);
-        doThrow(new ServletException("falha na requisicao"))
-                .when(filterChain).doFilter(request, response);
+        doThrow(new ServletException("falha na requisicao")).when(filterChain).doFilter(request, response);
 
-        assertThatThrownBy(() -> new JwtAuthenticationFilter(
-                jwtService, userDetailsService, sessaoUsuarioRepository, assinaturaEmpresaRepository)
-                .doFilter(request, response, filterChain))
+        assertThatThrownBy(() -> filtro().doFilter(request, response, filterChain))
                 .isInstanceOf(ServletException.class);
         assertThat(TenantContext.getCurrentTenant()).isNull();
     }

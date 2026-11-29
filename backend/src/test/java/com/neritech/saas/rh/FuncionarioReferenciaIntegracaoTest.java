@@ -11,7 +11,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.Map;
 import java.util.List;
@@ -20,11 +19,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @AutoConfigureMockMvc
-@Sql(scripts={
-    "/db/migration/V294__funcionarios_referencia_profissional_contatos.sql",
-    "/db/migration/V295__perfil_profissional_funcionarios.sql",
-    "/db/migration/V296__remover_campos_legados_funcionarios.sql"
-}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class FuncionarioReferenciaIntegracaoTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -35,7 +29,7 @@ class FuncionarioReferenciaIntegracaoTest extends AbstractIntegrationTest {
 
     @Test
     void cadastroMinimoContatosEColunasPortuguesasComIsolamento() throws Exception {
-        // Confere que o contrato aditivo + limpeza destrutiva são executáveis no PostgreSQL 16.
+        // Confere o schema vigente criado pelo Flyway.
         for(String removida : List.of("nome_mae","banco_codigo","estado_civil","comissao_percentual",
                 "cnh_numero","email_pessoal","plano_saude","telefone_principal")) {
             Integer n=jdbc.queryForObject("""
@@ -60,11 +54,12 @@ class FuncionarioReferenciaIntegracaoTest extends AbstractIntegrationTest {
             values (?,?,?,?,'ATIVO',0,now()) returning id
             """,Long.class,empresaA,"REF"+empresaA,"Funcionário de teste","935.411.347-80");
         String body=json.writeValueAsString(Map.of("nome","Contato principal","principal",true,
-                "meios",List.of(Map.of("tipo","WHATSAPP","valor","81999998888"))));
+                "meios",List.of(Map.of("tipo","WHATSAPP","valor","+55 (81) 99999-8888"))));
         mvc.perform(post("/v1/rh/funcionarios/{id}/contatos",funcionario)
                 .header("Authorization","Bearer "+tokenA).contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.meios[0].tipo").value("WHATSAPP"));
+                .andExpect(jsonPath("$.data.meios[0].tipo").value("WHATSAPP"))
+                .andExpect(jsonPath("$.data.meios[0].valor").value("81999998888"));
         mvc.perform(get("/v1/rh/funcionarios/{id}/contatos",funcionario)
                 .header("Authorization","Bearer "+tokenA)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1));
@@ -79,8 +74,15 @@ class FuncionarioReferenciaIntegracaoTest extends AbstractIntegrationTest {
             Integer.class,empresaA)).isGreaterThan(0);
     }
     private long empresa(String nome) {
-        return jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id",
+        long id = jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id",
                 Long.class, nome + Long.toString(System.nanoTime(),36), "Empresa "+nome);
+        jdbc.update("""
+                insert into assinaturas_empresas
+                    (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status, subscription_ends_at)
+                select ?, id, CURRENT_DATE, CURRENT_DATE + 30, 0, 'ATIVO', now() + interval '30 days'
+                from planos_assinatura where nivel=3 and ativo
+                """, id);
+        return id;
     }
     private String token(long empresa,String email,String papel) throws Exception {
         var funcao=funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresa).comNome(papel).build());

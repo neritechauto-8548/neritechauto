@@ -29,6 +29,21 @@ public class PlanoAssinatura extends BaseEntity {
     @Column(name = "preco_anual", precision = 10, scale = 2)
     private BigDecimal precoAnual;
 
+    @Column(name = "codigo", nullable = false, length = 50)
+    private String codigo;
+
+    @Column(name = "moeda", nullable = false, length = 3)
+    private String moeda = "BRL";
+
+    @Column(name = "stripe_preco_mensal_id", length = 255)
+    private String stripePrecoMensalId;
+
+    @Column(name = "stripe_preco_anual_id", length = 255)
+    private String stripePrecoAnualId;
+
+    @Column(name = "limite_unidades", nullable = false)
+    private Integer limiteUnidades = 1;
+
     @Column(name = "max_usuarios")
     private Integer maxUsuarios = 5;
 
@@ -107,6 +122,17 @@ public class PlanoAssinatura extends BaseEntity {
     public void setPrecoAnual(BigDecimal precoAnual) {
         this.precoAnual = precoAnual;
     }
+
+    public String getCodigo() { return codigo; }
+    public void setCodigo(String codigo) { this.codigo = codigo; }
+    public String getMoeda() { return moeda; }
+    public void setMoeda(String moeda) { this.moeda = moeda; }
+    public String getStripePrecoMensalId() { return stripePrecoMensalId; }
+    public void setStripePrecoMensalId(String value) { this.stripePrecoMensalId = value; }
+    public String getStripePrecoAnualId() { return stripePrecoAnualId; }
+    public void setStripePrecoAnualId(String value) { this.stripePrecoAnualId = value; }
+    public Integer getLimiteUnidades() { return limiteUnidades; }
+    public void setLimiteUnidades(Integer value) { this.limiteUnidades = value; }
 
     public Integer getMaxUsuarios() {
         return maxUsuarios;

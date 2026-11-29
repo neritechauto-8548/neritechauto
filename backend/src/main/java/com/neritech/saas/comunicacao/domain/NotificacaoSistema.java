@@ -81,6 +81,9 @@ public class NotificacaoSistema extends BaseEntity {
     @Column(name = "origem_sistema", length = 100)
     private String origemSistema;
 
+    @Column(name = "chave_idempotencia", length = 180, unique = true)
+    private String chaveIdempotencia;
+
     // Getters and Setters
     public Long getEmpresaId() {
         return empresaId;
@@ -264,5 +267,13 @@ public class NotificacaoSistema extends BaseEntity {
 
     public void setOrigemSistema(String origemSistema) {
         this.origemSistema = origemSistema;
+    }
+
+    public String getChaveIdempotencia() {
+        return chaveIdempotencia;
+    }
+
+    public void setChaveIdempotencia(String chaveIdempotencia) {
+        this.chaveIdempotencia = chaveIdempotencia;
     }
 }

@@ -23,5 +23,5 @@ export const metadata: Metadata = {
   icons:{icon:'/favicon.svg'}
 };
 export default function RootLayout({children}:Readonly<{children:React.ReactNode}>) {
- return <html lang="pt-BR"><head><script dangerouslySetInnerHTML={{__html:`(function(){try{var s=localStorage.getItem('neritech-marketing-theme');document.documentElement.dataset.theme=s==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}})();`}} /></head><body><MarketingThemeProvider><a className="skip-link" href="#conteudo">Ir para o conteúdo</a><ReplicaChrome>{children}</ReplicaChrome></MarketingThemeProvider></body></html>;
+ return <html lang="pt-BR" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`(function(){try{var s=localStorage.getItem('neritech-marketing-theme');document.documentElement.dataset.theme=s==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}})();`}} /></head><body><MarketingThemeProvider><a className="skip-link" href="#conteudo">Ir para o conteúdo</a><ReplicaChrome>{children}</ReplicaChrome></MarketingThemeProvider></body></html>;
 }

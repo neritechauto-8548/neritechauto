@@ -87,5 +87,6 @@ public record ConfiguracaoFiscalResponse(
         String classificacaoTributariaIbsCbs,
 
         LocalDateTime dataCadastro,
-        LocalDateTime dataAtualizacao) {
+        LocalDateTime dataAtualizacao,
+        Integer versao) {
 }

@@ -22,6 +22,11 @@ public class ComissaoFuncionarioController {
 
     private final ComissaoFuncionarioService service;
 
+    @GetMapping("/planos-contas")
+    public java.util.List<ComissaoFuncionarioService.PlanoQuitacao> planosParaQuitacao(@RequestParam Long empresaId) {
+        return service.planosParaQuitacao(empresaId);
+    }
+
     @GetMapping
     @Operation(summary = "Listar comissÃµes")
     public ResponseEntity<Page<ComissaoFuncionarioResponse>> findAll(

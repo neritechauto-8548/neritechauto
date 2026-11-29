@@ -11,7 +11,7 @@ import java.util.Optional;
 
 @Repository
 public interface RegraComissaoRepository extends JpaRepository<RegraComissao, Long> {
-    Page<RegraComissao> findByFuncionarioId(Long funcionarioId, Pageable pageable);
-    List<RegraComissao> findByFuncionarioId(Long funcionarioId);
+    Page<RegraComissao> findByEmpresaIdAndFuncionarioId(Long empresaId, Long funcionarioId, Pageable pageable);
+    List<RegraComissao> findByEmpresaIdAndFuncionarioId(Long empresaId, Long funcionarioId);
     Optional<RegraComissao> findByIdAndEmpresaId(Long id, Long empresaId);
 }

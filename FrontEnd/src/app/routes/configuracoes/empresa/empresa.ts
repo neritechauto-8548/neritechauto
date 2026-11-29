@@ -5,7 +5,6 @@ import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ViewContainerRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
-import { ToastModule } from 'primeng/toast';
 import { InputMaskModule } from 'primeng/inputmask';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
@@ -38,7 +37,11 @@ import { LocalStorageService } from '@shared/services/storage.service';
 import { isValidCpf, isValidCnpj } from '@shared/utils/validators';
 import { UtilService } from '@shared/services/util.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
-import { catchError, finalize, forkJoin, of, tap, throwError } from 'rxjs';
+import {
+  emailEmpresaValido, formatarCepBrasil, formatarTelefoneBrasil,
+  normalizarCepBrasil, normalizarEmailEmpresa, normalizarTelefoneBrasil, siteHttpValido
+} from './empresa-validation';
+import { Observable, catchError, concatMap, finalize, forkJoin, from, map, of, tap, throwError, toArray } from 'rxjs';
 
 @Component({
   selector: 'empresa-config',
@@ -48,7 +51,6 @@ import { catchError, finalize, forkJoin, of, tap, throwError } from 'rxjs';
   imports: [
     FormsModule,
     DatePipe,
-    ToastModule,
     InputMaskModule,
     InputTextModule,
     SelectModule,
@@ -69,8 +71,7 @@ import { catchError, finalize, forkJoin, of, tap, throwError } from 'rxjs';
     TooltipModule,
     AccordionModule,
     FieldsetModule,
-  ],
-  providers: [MessageService]
+  ]
 })
 export class EmpresaConfig implements OnInit, OnDestroy {
   private readonly sobreposicao = inject(Overlay);
@@ -89,6 +90,7 @@ export class EmpresaConfig implements OnInit, OnDestroy {
   emailConfigWritable = false;
   erroCarregamento = '';
   private estadoOriginal: Record<string, string> = {};
+  private ultimoCepVerificado = '';
   empresaId = this.getTenantId();
   activeTab = 'dados';
   configuracoesAbertas = false;
@@ -126,7 +128,31 @@ export class EmpresaConfig implements OnInit, OnDestroy {
 
   // ── Models ──────────────────────────────────────────────────────
   empresa: Empresa = { nomeFantasia: '', razaoSocial: '', cnpj: '' };
-  tiposEmpresa = [{ label: 'Mecânica', value: 'MECANICA' }];
+  readonly tiposEmpresa = [
+    { label: 'Mecânica geral', value: 'MECANICA' },
+    { label: 'Centro automotivo', value: 'CENTRO AUTOMOTIVO' },
+    { label: 'Ar-condicionado e refrigeração automotiva', value: 'REFRIGERACAO AUTOMOTIVA' },
+    { label: 'Suspensão e direção', value: 'SUSPENSAO E DIRECAO' },
+    { label: 'Freios', value: 'FREIOS' },
+    { label: 'Alinhamento e balanceamento', value: 'ALINHAMENTO E BALANCEAMENTO' },
+    { label: 'Borracharia e pneus', value: 'BORRACHARIA' },
+    { label: 'Autoelétrica', value: 'AUTO ELETRICA' },
+    { label: 'Injeção eletrônica e diagnóstico', value: 'INJECAO ELETRONICA E DIAGNOSTICO' },
+    { label: 'Motor e retífica', value: 'MOTOR E RETIFICA' },
+    { label: 'Câmbio e transmissão', value: 'CAMBIO E TRANSMISSAO' },
+    { label: 'Sistema de arrefecimento', value: 'SISTEMA DE ARREFECIMENTO' },
+    { label: 'Escapamentos', value: 'ESCAPAMENTOS' },
+    { label: 'Oficina diesel', value: 'OFICINA DIESEL' },
+    { label: 'Oficina de motocicletas', value: 'OFICINA DE MOTOCICLETAS' },
+    { label: 'Oficina de híbridos e elétricos', value: 'OFICINA DE HIBRIDOS E ELETRICOS' },
+    { label: 'Instalação e manutenção de GNV', value: 'INSTALACAO E MANUTENCAO DE GNV' },
+    { label: 'Funilaria e pintura', value: 'FUNILARIA E PINTURA' },
+    { label: 'Vidros automotivos', value: 'VIDROS AUTOMOTIVOS' },
+    { label: 'Instalação de acessórios', value: 'INSTALACAO DE ACESSORIOS' },
+    { label: 'Autopeças', value: 'AUTOPECAS' },
+    { label: 'Estética automotiva', value: 'ESTETICA AUTOMOTIVA' },
+    { label: 'Lava-rápido', value: 'LAVA RAPIDO' },
+  ];
   contatosEmpresa: Array<{ tipoContato: 'EMAIL' | 'TELEFONE'; contato: string }> = [];
   tipoPessoa: 'Física' | 'Jurídica' = 'Jurídica';
 
@@ -137,10 +163,7 @@ export class EmpresaConfig implements OnInit, OnDestroy {
 
   configEmpresa: ConfiguracaoEmpresa = {
     empresaId: this.empresaId,
-    regimeTributario: 'SIMPLES_NACIONAL',
-    situacaoCadastral: 'ATIVA',
-    porteEmpresa: 'ME',
-    tipoEstabelecimento: 'MATRIZ'
+    regimeTributario: 'SIMPLES_NACIONAL'
   };
 
   configFiscal: ConfiguracaoFiscal = {
@@ -150,7 +173,7 @@ export class EmpresaConfig implements OnInit, OnDestroy {
   configOficina: ConfiguracaoOficina = {
     empresaId: this.empresaId, funcionaDomingo: false,
     possuiIntervalo: false, inicioIntervalo: '', fimIntervalo: '',
-    permiteAgendamentoOnline: true, emailAgendamento: '', enviaLembreteAgendamento: true,
+    permiteAgendamentoOnline: false, emailAgendamento: '', enviaLembreteAgendamento: true,
     margemLucroPadrao: 30, diasGarantiaPadrao: 90,
     tempoAgendamentoPadrao: 60, antecedenciaMinimaAgendamento: 24,
     tempoLembreteHoras: 24, timezone: 'America/Sao_Paulo',
@@ -292,7 +315,7 @@ export class EmpresaConfig implements OnInit, OnDestroy {
           const clean = (empresa.cnpj || '').replace(/[^a-zA-Z0-9]/g, '');
           this.tipoPessoa = clean.length > 11 ? 'Jurídica' : 'Física';
           this.empresa = empresa;
-          this.contatosEmpresa = empresa.contatos?.length
+          this.contatosEmpresa = empresa.contatos
             ? empresa.contatos.map(contato => ({ tipoContato: contato.tipoContato, contato: contato.contato }))
             : [
                 ...(empresa.email ? [{ tipoContato: 'EMAIL' as const, contato: empresa.email }] : []),
@@ -370,36 +393,29 @@ export class EmpresaConfig implements OnInit, OnDestroy {
   }
 
   removerContatoEmpresa(indice: number): void {
-    this.contatosEmpresa = this.contatosEmpresa.filter((_, atual) => atual !== indice);
-  }
+    const contato = this.contatosEmpresa[indice];
+    if (!contato) return;
 
-  removerEmpresa(): void {
-    if (this.loading || !this.empresa.id) return;
-    const versaoAtual = this.empresa.versao;
-    const dadosInativados = {
-      ...this.empresa,
-      ativo: false,
-      versao: versaoAtual,
-      contatos: this.contatosEmpresa.filter(contato => contato.contato.trim())
-    };
-    this.loading = true;
-    this.service.updateEmpresa(this.empresa.id, dadosInativados)
-      .pipe(finalize(() => this.loading = false))
-      .subscribe({
-        next: empresa => {
-          this.empresa = { ...this.empresa, ...empresa };
-          this.toast.add({ severity: 'success', summary: 'Empresa inativada', detail: 'A empresa foi marcada como inativa.' });
-        },
-        error: erro => {
-          const detalhe = erro?.error?.message || erro?.message || 'Não foi possível inativar a empresa.';
-          this.toast.add({ severity: 'error', summary: 'Erro ao inativar empresa', detail: detalhe });
-        }
-      });
+    const remover = () => this.contatosEmpresa = this.contatosEmpresa.filter(atual => atual !== contato);
+    if (!contato.contato.trim()) {
+      remover();
+      return;
+    }
+    this.confirmationService.confirm({
+      title: 'Remover contato?',
+      message: `O contato ${contato.contato} será removido da empresa ao salvar o cadastro.`,
+      confirmText: 'Remover contato',
+      cancelText: 'Manter contato',
+      type: 'warning',
+      icon: 'warning'
+    }).subscribe(confirmado => { if (confirmado) remover(); });
   }
 
   /** Formata dinamicamente o documento como CPF (se numérico com <=11 dígitos) ou CNPJ alfanumérico */
   formatarDocumento(event: Event): void {
     const input = event.target as HTMLInputElement;
+    const caracteresAntesDoCursor = input.value.slice(0, input.selectionStart ?? input.value.length)
+      .replace(/[^A-Z0-9]/gi, '').length;
     let raw = input.value.replace(/[^A-Z0-9]/gi, '').toUpperCase();
     if (raw.length > 14) raw = raw.substring(0, 14);
 
@@ -413,28 +429,71 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       if (raw.length > 9)  fmt = fmt.substring(0, 11) + '-' + raw.substring(9);
       this.tipoPessoa = 'Física';
     } else {
-      // CNPJ alfanumérico (padrão jul/2026): AA.AAA.AAA/AAAA-DD
-      if (raw.length > 2)  fmt = raw.substring(0, 2)  + '.' + raw.substring(2);
-      if (raw.length > 5)  fmt = fmt.substring(0, 6)  + '.' + raw.substring(5);
-      if (raw.length > 8)  fmt = fmt.substring(0, 10) + '/' + raw.substring(8);
-      if (raw.length > 12) fmt = fmt.substring(0, 15) + '-' + raw.substring(12);
+      // CNPJ: AA.AAA.AAA/AAAA-DD. A base aceita letras e números;
+      // os dígitos verificadores permanecem numéricos.
+      const base = raw.slice(0, 12);
+      const digitosVerificadores = raw.slice(12).replace(/\D/g, '').slice(0, 2);
+      raw = base + digitosVerificadores;
+      fmt = raw.slice(0, 2);
+      if (raw.length > 2) fmt += `.${raw.slice(2, 5)}`;
+      if (raw.length > 5) fmt += `.${raw.slice(5, 8)}`;
+      if (raw.length > 8) fmt += `/${raw.slice(8, 12)}`;
+      if (raw.length > 12) fmt += `-${raw.slice(12)}`
       this.tipoPessoa = 'Jurídica';
     }
 
     this.empresa.cnpj = fmt;
     input.value = fmt;
+    let cursor = 0;
+    let contagem = 0;
+    while (cursor < fmt.length && contagem < Math.min(caracteresAntesDoCursor, raw.length)) {
+      if (/[A-Z0-9]/i.test(fmt[cursor])) contagem++;
+      cursor++;
+    }
+    input.setSelectionRange(cursor, cursor);
+  }
+
+  formatarCep(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const cursor = input.selectionStart ?? input.value.length;
+    const digitosAntesDoCursor = input.value.slice(0, cursor).replace(/\D/g, '').length;
+    const valor = formatarCepBrasil(input.value);
+    this.endereco.cep = valor;
+    input.value = valor;
+    const novoCursor = digitosAntesDoCursor > 5 ? digitosAntesDoCursor + 1 : digitosAntesDoCursor;
+    input.setSelectionRange(Math.min(novoCursor, valor.length), Math.min(novoCursor, valor.length));
+  }
+
+  formatarTelefoneContato(contato: typeof this.contatosEmpresa[number], event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (contato.tipoContato !== 'TELEFONE') return;
+    const cursor = input.selectionStart ?? input.value.length;
+    const digitosAntesDoCursor = input.value.slice(0, cursor).replace(/\D/g, '').length;
+    const valor = formatarTelefoneBrasil(input.value);
+    contato.contato = valor;
+    input.value = valor;
+    let novoCursor = 0;
+    let contagem = 0;
+    while (novoCursor < valor.length && contagem < digitosAntesDoCursor) {
+      if (/\d/.test(valor[novoCursor])) contagem++;
+      novoCursor++;
+    }
+    input.setSelectionRange(novoCursor, novoCursor);
   }
 
   buscarCep(): void {
-    const cepLimpo = (this.endereco.cep || '').replace(/\D/g, '');
-    if (cepLimpo.length < 8) {
-      if (cepLimpo.length > 0) {
+    const cep = formatarCepBrasil(this.endereco.cep);
+    const temDados = !!(this.endereco.logradouro || this.endereco.bairro || this.endereco.cidade || this.endereco.estado);
+    if (temDados && cep === this.ultimoCepVerificado) return;
+    this.ultimoCepVerificado = cep;
+
+    if (!normalizarCepBrasil(cep)) {
+      if (cep) {
         this.toast.add({ severity: 'warn', summary: 'CEP inválido', detail: 'O CEP deve conter 8 dígitos.' });
       }
       return;
     }
 
-    const temDados = !!(this.endereco.logradouro || this.endereco.bairro || this.endereco.cidade || this.endereco.estado);
     if (temDados) {
       this.confirmationService.confirm({
         title: 'Alterar Endereço?',
@@ -442,15 +501,20 @@ export class EmpresaConfig implements OnInit, OnDestroy {
         confirmText: 'Sim, sobrescrever',
         cancelText: 'Não, manter atual',
         type: 'warning', icon: 'warning'
-      }).subscribe(ok => { if (ok) this.executarBuscaCep(this.endereco.cep); });
+      }).subscribe(ok => { if (ok) this.executarBuscaCep(cep); });
     } else {
-      this.executarBuscaCep(this.endereco.cep);
+      this.executarBuscaCep(cep);
     }
   }
 
   private executarBuscaCep(cep: string): void {
+    const endereco = this.endereco;
+    const cepContinuaAtual = () => this.endereco === endereco && formatarCepBrasil(endereco.cep) === cep;
+    if (!cepContinuaAtual()) return;
+
     this.utilService.buscarCep(cep).subscribe({
       next: (data) => {
+        if (!cepContinuaAtual()) return;
         if (data.erro) { this.toast.add({ severity: 'error', summary: 'Erro', detail: 'CEP não encontrado.' }); return; }
         this.endereco.logradouro = data.logradouro || '';
         this.endereco.bairro     = data.bairro     || '';
@@ -458,7 +522,12 @@ export class EmpresaConfig implements OnInit, OnDestroy {
         this.endereco.estado     = data.uf          || '';
         this.toast.add({ severity: 'success', summary: 'Sucesso', detail: 'Endereço preenchido automaticamente.' });
       },
-      error: (err) => console.error('Erro ao buscar CEP', err)
+      error: () => {
+        if (cepContinuaAtual()) this.toast.add({
+          severity: 'warn', summary: 'Consulta indisponível',
+          detail: 'Não foi possível consultar o CEP agora. Você pode preencher o endereço manualmente.'
+        });
+      }
     });
   }
 
@@ -468,9 +537,12 @@ export class EmpresaConfig implements OnInit, OnDestroy {
    * Valida todos os dados do formulário antes de salvar.
    * Retorna true se válido, false se inválido (já exibe o toast de erro).
    */
-  private validarFormulario(): boolean {
+  private validarFormulario(alteracoes: {
+    empresa: boolean; contatos: boolean; endereco: boolean; oficina: boolean; fiscal: boolean;
+  }): boolean {
 
     // ───── BLOCO 1: IDENTIFICAÇÃO DA EMPRESA ─────
+    if (alteracoes.empresa) {
     if (!this.empresa.nomeFantasia?.trim()) {
       this.toast.add({ severity: 'error', summary: 'Campo obrigatório', detail: 'O Nome Fantasia da oficina é obrigatório.' });
       this.activeTab = 'dados';
@@ -492,7 +564,7 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       return false;
     }
     if (!this.empresa.tipoEmpresa?.trim()) {
-      this.toast.add({ severity: 'error', summary: 'Campo obrigatório', detail: 'Selecione o tipo da empresa.' });
+      this.toast.add({ severity: 'error', summary: 'Campo obrigatório', detail: 'Selecione ou informe o tipo da empresa.' });
       return false;
     }
 
@@ -528,30 +600,38 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       }
     }
 
-    // ───── BLOCO 3: CONTATO ─────
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (this.configOficina.emailAgendamento?.trim() && !emailRegex.test(this.configOficina.emailAgendamento.trim())) {
+    }
+
+    // Valida somente contatos editados. Contatos legados sem alteração não
+    // podem impedir a gravação de outros campos da empresa.
+    if (alteracoes.contatos) {
+      for (const contato of this.contatosEmpresa) {
+        if (!contato.contato.trim()) {
+          this.toast.add({ severity: 'error', summary: 'Contato obrigatório', detail: 'Preencha ou remova cada linha de contato antes de salvar.' });
+          return false;
+        }
+        if (contato.tipoContato === 'EMAIL' && !emailEmpresaValido(contato.contato)) {
+          this.toast.add({ severity: 'error', summary: 'E-mail inválido', detail: `O contato ${contato.contato} não é um e-mail válido.` });
+          return false;
+        }
+        if (contato.tipoContato === 'TELEFONE' && !normalizarTelefoneBrasil(contato.contato)) {
+          this.toast.add({ severity: 'error', summary: 'Telefone inválido', detail: `O contato ${contato.contato} não é um telefone brasileiro válido.` });
+          return false;
+        }
+      }
+    }
+
+    if (alteracoes.oficina && this.configOficina.emailAgendamento?.trim() && !emailEmpresaValido(this.configOficina.emailAgendamento, 120)) {
       this.toast.add({ severity: 'error', summary: 'E-mail inválido', detail: 'O e-mail para recebimento de agendamentos não é válido.' });
       this.activeTab = 'dados';
       return false;
     }
-    if (this.configOficina.permiteAgendamentoOnline && !this.configOficina.emailAgendamento?.trim()) {
+    if (alteracoes.oficina && this.configOficina.permiteAgendamentoOnline && !this.configOficina.emailAgendamento?.trim()) {
       this.toast.add({ severity: 'error', summary: 'Campo obrigatório', detail: 'Informe o e-mail para recebimento de agendamentos.' });
       return false;
     }
-    for (const contato of this.contatosEmpresa) {
-      if (!contato.contato.trim()) {
-        this.toast.add({ severity: 'error', summary: 'Contato obrigatório', detail: 'Preencha ou remova cada linha de contato antes de salvar.' });
-        return false;
-      }
-      if (contato.tipoContato === 'EMAIL' && !emailRegex.test(contato.contato.trim())) {
-        this.toast.add({ severity: 'error', summary: 'E-mail inválido', detail: `O contato ${contato.contato} não é um e-mail válido.` });
-        return false;
-      }
-    }
-    if (this.empresa.site?.trim()) {
-      const site = this.empresa.site.trim();
-      if (!/^https?:\/\/.+\..+/.test(site)) {
+    if (alteracoes.empresa && this.empresa.site?.trim()) {
+      if (!siteHttpValido(this.empresa.site)) {
         this.toast.add({ severity: 'warn', summary: 'Site inválido', detail: 'O site deve começar com http:// ou https:// (ex: https://www.oficina.com.br).' });
         this.activeTab = 'dados';
         return false;
@@ -559,14 +639,10 @@ export class EmpresaConfig implements OnInit, OnDestroy {
     }
 
     // ───── BLOCO 4: ENDEREÇO ─────
-    const cepLimpo = (this.endereco.cep || '').replace(/\D/g, '');
-    if (!cepLimpo || cepLimpo.length === 0) {
+    if (alteracoes.endereco) {
+    const cepLimpo = normalizarCepBrasil(this.endereco.cep);
+    if (!cepLimpo) {
       this.toast.add({ severity: 'error', summary: 'Campo obrigatório', detail: 'O CEP do endereço é obrigatório.' });
-      this.activeTab = 'dados';
-      return false;
-    }
-    if (cepLimpo.length !== 8) {
-      this.toast.add({ severity: 'error', summary: 'CEP inválido', detail: 'O CEP deve conter 8 dígitos.' });
       this.activeTab = 'dados';
       return false;
     }
@@ -589,8 +665,28 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       this.toast.add({ severity: 'error', summary: 'Campo obrigatório', detail: 'Informe o estado e o número do endereço.' });
       return false;
     }
+    if (!/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/i.test(this.endereco.estado.trim())) {
+      this.toast.add({ severity: 'error', summary: 'UF inválida', detail: 'Informe uma sigla de estado brasileiro válida.' });
+      this.activeTab = 'dados';
+      return false;
+    }
+    const limitesEndereco = [
+      [this.endereco.logradouro, 255, 'Logradouro'], [this.endereco.numero, 20, 'Número'],
+      [this.endereco.complemento, 100, 'Complemento'], [this.endereco.bairro, 100, 'Bairro'],
+      [this.endereco.cidade, 100, 'Cidade']
+    ] as const;
+    for (const [valor, limite, campo] of limitesEndereco) {
+      if ((valor ?? '').trim().length > limite) {
+        this.toast.add({ severity: 'error', summary: 'Campo muito longo', detail: `${campo} excede ${limite} caracteres.` });
+        this.activeTab = 'dados';
+        return false;
+      }
+    }
 
-    // ───── BLOCO 5: HORÁRIOS ─────
+    }
+
+    // ───── BLOCO 5: HORÁRIOS E REGRAS OPERACIONAIS ─────
+    if (alteracoes.oficina) {
     // Seg–Sex: se um campo preenchido, o outro é obrigatório
     const abrSegSex = this.configOficina.horarioAberturaSegSex;
     const fchSegSex = this.configOficina.horarioFechamentoSegSex;
@@ -698,11 +794,14 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       return false;
     }
 
+    }
+
     // ───── BLOCO 7: E-MAIL SMTP ─────
     // (Sem validações obrigatórias — campos opcionais)
 
 
     // ───── BLOCO 8: DADOS FISCAIS ─────
+    if (alteracoes.fiscal) {
     // CFOP: deve ser numérico de 4 dígitos quando preenchido
     const cfopRegex = /^\d{4}$/;
     if (this.configFiscal.cfopVendaDentroEstado?.trim() && !cfopRegex.test(this.configFiscal.cfopVendaDentroEstado.trim())) {
@@ -720,6 +819,11 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       this.activeTab = 'fiscal';
       return false;
     }
+    if (this.configFiscal.cfopPadraoNfce?.trim() && !cfopRegex.test(this.configFiscal.cfopPadraoNfce.trim())) {
+      this.toast.add({ severity: 'error', summary: 'CFOP inválido', detail: 'O CFOP padrão da NFC-e deve conter exatamente 4 dígitos.' });
+      this.activeTab = 'fiscal';
+      return false;
+    }
 
     // Alíquotas: devem estar entre 0% e 100%
     const aliquotas: { valor: number | undefined, nome: string }[] = [
@@ -729,6 +833,12 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       { valor: this.configFiscal.aliquotaCsll,   nome: 'CSLL' },
       { valor: this.configFiscal.aliquotaIrpj,   nome: 'IRPJ' },
       { valor: this.configFiscal.aliquotaIss,    nome: 'ISS' },
+      { valor: this.configFiscal.aliquotaIbs, nome: 'IBS' },
+      { valor: this.configFiscal.percentualDiferimentoIbs, nome: 'diferimento do IBS' },
+      { valor: this.configFiscal.percentualReducaoIbs, nome: 'redução do IBS' },
+      { valor: this.configFiscal.aliquotaCbs, nome: 'CBS' },
+      { valor: this.configFiscal.percentualDiferimentoCbs, nome: 'diferimento da CBS' },
+      { valor: this.configFiscal.percentualReducaoCbs, nome: 'redução da CBS' },
     ];
     for (const aq of aliquotas) {
       if (aq.valor !== undefined && aq.valor !== null && (aq.valor < 0 || aq.valor > 100)) {
@@ -774,6 +884,7 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       }
     }
 
+    }
     return true;
   }
 
@@ -823,31 +934,28 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       this.toast.add({ severity: 'error', summary: 'Acesso indisponível', detail: 'Não foi possível identificar a empresa autenticada.' });
       return;
     }
-    // Executa as validações antes de enviar qualquer alteração.
-    if (!this.validarFormulario()) return;
-
-    this.empresa.contatos = this.contatosEmpresa.filter(contato => contato.contato.trim());
-
     const alteracoes = {
       empresa: this.alterado('empresa', this.empresa),
+      contatos: this.alterado('contatos', this.contatosEmpresa),
       endereco: this.alterado('endereco', this.endereco),
       configEmp: this.alterado('configEmp', this.configEmpresa),
       fiscal: this.alterado('fiscal', this.configFiscal),
       oficina: this.alterado('oficina', this.configOficina),
       email: this.emailConfigWritable && this.alterado('email', this.configEmail)
     };
+    if (!this.validarFormulario(alteracoes)) return;
     if (!Object.values(alteracoes).some(Boolean)) {
       this.toast.add({ severity: 'info', summary: 'Sem alterações', detail: 'Não há alterações para salvar.' });
       return;
     }
 
     this.loading = true;
-    const reqs: Record<string, any> = {};
-
-    if (alteracoes.empresa && this.empresa.id) reqs['empresa'] = this.service.updateEmpresa(this.empresa.id, this.empresa);
-    if (alteracoes.endereco) reqs['endereco'] = this.service.saveEndereco(this.endereco);
-    if (alteracoes.configEmp) reqs['configEmp'] = this.service.saveConfigEmpresa(this.configEmpresa);
-    if (alteracoes.fiscal) reqs['fiscal'] = this.service.saveConfigFiscal(this.configFiscal);
+    const tarefas: Array<{
+      chaves: Array<keyof typeof alteracoes>;
+      nome: string;
+      executar: () => Observable<any>;
+      aplicar: (resultado: any) => void;
+    }> = [];
 
     // Converte todos os campos de horário (Date → HH:mm) antes de enviar ao backend.
     // O p-datepicker retorna objetos Date completos; o Spring Boot espera LocalTime em HH:mm.
@@ -862,80 +970,187 @@ export class EmpresaConfig implements OnInit, OnDestroy {
       inicioIntervalo:          this.toHHmm(this.configOficina.inicioIntervalo),
       fimIntervalo:             this.toHHmm(this.configOficina.fimIntervalo),
     };
-    if (alteracoes.oficina) reqs['oficina'] = this.service.saveConfigOficina(oficinaPayload);
+    const chavesGerais: Array<'empresa' | 'endereco' | 'configEmp' | 'oficina'> =
+      (['endereco', 'configEmp', 'oficina'] as const).filter(chave => alteracoes[chave]);
+    const salvarEmpresa = alteracoes.empresa || alteracoes.contatos;
+    if (salvarEmpresa) chavesGerais.unshift('empresa');
+    if (chavesGerais.length) tarefas.push({
+      chaves: ['empresa', ...(alteracoes.contatos ? ['contatos' as const] : []), ...chavesGerais.filter(chave => chave !== 'empresa')],
+      nome: 'Dados gerais',
+      executar: () => this.service.salvarDadosGerais(this.empresaId, this.empresa.versao, {
+        empresa: salvarEmpresa ? {
+          ...this.empresa,
+          contatos: alteracoes.contatos ? this.contatosNormalizados() : undefined
+        } : undefined,
+        endereco: alteracoes.endereco ? this.endereco : undefined,
+        configEmp: alteracoes.configEmp ? this.configEmpresa : undefined,
+        oficina: alteracoes.oficina ? oficinaPayload : undefined
+      }),
+      aplicar: resultado => {
+        if (resultado.empresa) {
+          this.empresa = resultado.empresa;
+          if (alteracoes.contatos) this.empresa.contatos = this.contatosNormalizados();
+          this.contatosEmpresa = (this.empresa.contatos ?? []).map(contato => ({ ...contato }));
+        }
+        if (resultado.endereco) this.endereco = resultado.endereco;
+        if (resultado.configEmp) this.configEmpresa = resultado.configEmp;
+        if (resultado.oficina) {
+          this.configOficina = resultado.oficina;
+          if (this.configOficina.corTema) this.settings.setTheme(this.configOficina.corTema);
+        }
+      }
+    });
+    if (alteracoes.fiscal) tarefas.push({
+      chaves: ['fiscal'], nome: 'Configuração fiscal', executar: () => this.service.saveConfigFiscal(this.configFiscal),
+      aplicar: resultado => this.configFiscal = resultado
+    });
 
-    if (alteracoes.email && this.configEmail?.ativo) {
-      if (!this.configEmail.usuarioSmtp) this.configEmail.usuarioSmtp = this.configEmail.remetenteEmail;
-      reqs['email'] = this.service.saveConfigEmail(this.configEmail);
+    if (alteracoes.email) {
+      if (this.configEmail?.ativo && !this.configEmail.usuarioSmtp) this.configEmail.usuarioSmtp = this.configEmail.remetenteEmail;
+      tarefas.push({
+        chaves: ['email'], nome: 'Configuração de e-mail', executar: () => this.service.saveConfigEmail(this.configEmail),
+        aplicar: resultado => this.configEmail = resultado
+      });
     }
 
-    forkJoin(reqs).pipe(finalize(() => this.loading = false)).subscribe({
-      next: (res: any) => {
+    const concluidas: string[] = [];
+    from(tarefas).pipe(
+      concatMap(tarefa => tarefa.executar().pipe(tap(resultado => {
+        tarefa.aplicar(resultado);
+        concluidas.push(tarefa.nome);
+        this.registrarEstadoOriginal(tarefa.chaves);
+      }))),
+      toArray(),
+      finalize(() => this.loading = false)
+    ).subscribe({
+      next: () => {
         this.toast.add({ severity: 'success', summary: 'Sucesso', detail: 'Configurações salvas com sucesso!' });
-        if (res.empresa)   this.empresa       = { ...this.empresa, ...res.empresa };
         if (this.activeTab === 'historico') this.carregarHistorico();
-        if (res.endereco)  this.endereco      = res.endereco;
-        if (res.configEmp) this.configEmpresa = res.configEmp;
-        if (res.fiscal)    this.configFiscal  = res.fiscal;
-        if (res.oficina) {
-          this.configOficina = res.oficina;
-          if (res.oficina.corTema) this.settings.setTheme(res.oficina.corTema);
-        }
-        if (res.email)     this.configEmail   = res.email;
-        this.registrarEstadoOriginal();
       },
       error: (err: any) => {
         const tipo   = err?.error?.type;
         const msg    = err?.error?.message || err?.message || 'Erro ao salvar. Verifique os dados e tente novamente.';
         const status = err?.status;
 
+        const parcial = concluidas.length > 0;
+        const detalhe = parcial
+          ? `Salvo: ${concluidas.join(', ')}. A gravação parou em uma falha; as demais alterações continuam pendentes. ${msg}`
+          : msg;
         if (tipo === 'VALIDATION') {
-          this.toast.add({ severity: 'error', summary: 'Erro de validação', detail: msg });
+          this.toast.add({ severity: 'error', summary: parcial ? 'Salvamento parcial' : 'Erro de validação', detail: detalhe });
         } else if (tipo === 'BUSINESS_RULE') {
-          this.toast.add({ severity: 'warn', summary: 'Regra de negócio', detail: msg });
+          this.toast.add({ severity: 'warn', summary: parcial ? 'Salvamento parcial' : 'Regra de negócio', detail: detalhe });
         } else if (status === 409) {
-          this.toast.add({ severity: 'warn', summary: 'Conflito de dados', detail: msg });
+          this.toast.add({ severity: 'warn', summary: parcial ? 'Salvamento parcial' : 'Conflito de dados', detail: detalhe });
         } else if (status === 401 || status === 403) {
-          this.toast.add({ severity: 'error', summary: 'Sem permissão', detail: 'Você não tem permissão para alterar as configurações da empresa.' });
+          this.toast.add({ severity: 'error', summary: parcial ? 'Salvamento parcial' : 'Sem permissão', detail: parcial ? `${detalhe} Você não tem permissão para concluir a próxima alteração.` : 'Você não tem permissão para alterar as configurações da empresa.' });
         } else {
-          this.toast.add({ severity: 'error', summary: 'Erro ao salvar', detail: msg });
+          this.toast.add({ severity: 'error', summary: parcial ? 'Salvamento parcial' : 'Erro ao salvar', detail: detalhe });
         }
       }
     });
   }
 
   private alterado(chave: string, valor: unknown): boolean {
+    if (chave === 'empresa') {
+      return this.estadoOriginal[chave] !== this.serializarEmpresa();
+    }
+    if (chave === 'contatos') return this.estadoOriginal[chave] !== this.serializarContatos(valor as typeof this.contatosEmpresa);
     return this.estadoOriginal[chave] !== JSON.stringify(valor ?? null);
   }
 
-  private registrarEstadoOriginal(): void {
-    this.estadoOriginal = {
-      empresa: JSON.stringify(this.empresa),
+  private serializarEmpresa(): string {
+    const empresa = { ...this.empresa };
+    delete empresa.contatos;
+    return JSON.stringify(empresa ?? null);
+  }
+
+  private serializarContatos(contatos: typeof this.contatosEmpresa): string {
+    return JSON.stringify((contatos ?? []).filter(item => item.contato.trim()).map(item => ({
+      tipoContato: item.tipoContato,
+      contato: item.tipoContato === 'EMAIL'
+        ? normalizarEmailEmpresa(item.contato)
+        : (item.contato.replace(/\D/g, '') || null)
+    })));
+  }
+
+  private contatosNormalizados(): typeof this.contatosEmpresa {
+    return this.contatosEmpresa.filter(item => item.contato.trim()).map(item => ({
+      tipoContato: item.tipoContato,
+      contato: item.tipoContato === 'EMAIL'
+        ? (normalizarEmailEmpresa(item.contato) ?? '')
+        : (normalizarTelefoneBrasil(item.contato) ?? item.contato.replace(/\D/g, ''))
+    }));
+  }
+
+  private registrarEstadoOriginal(chaves?: Array<keyof typeof this.estadoOriginal>): void {
+    const estados: typeof this.estadoOriginal = {
+      empresa: this.serializarEmpresa(),
+      contatos: this.serializarContatos(this.contatosEmpresa),
       endereco: JSON.stringify(this.endereco),
       configEmp: JSON.stringify(this.configEmpresa),
       fiscal: JSON.stringify(this.configFiscal),
       oficina: JSON.stringify(this.configOficina),
       email: JSON.stringify(this.configEmail ?? null)
     };
+    for (const chave of chaves ?? Object.keys(estados) as Array<keyof typeof estados>) {
+      this.estadoOriginal[chave] = estados[chave];
+      if (chave === 'endereco') this.ultimoCepVerificado = formatarCepBrasil(this.endereco.cep);
+    }
   }
 
   resetar(): void {
     if (this.loading || !this.empresaCarregada) return;
+    if (!this.temAlteracoesPendentes()) {
+      this.toast.add({ severity: 'info', summary: 'Sem alterações', detail: 'Não há alterações para descartar.' });
+      return;
+    }
+    this.confirmationService.confirm({
+      title: 'Descartar alterações?',
+      message: 'As alterações ainda não salvas serão descartadas.',
+      confirmText: 'Descartar alterações',
+      cancelText: 'Continuar editando',
+      type: 'warning',
+      icon: 'warning'
+    }).subscribe(confirmado => { if (confirmado) this.restaurarEstadoOriginal(); });
+  }
+
+  private restaurarEstadoOriginal(): void {
     this.empresa = this.lerEstadoOriginal<Empresa>('empresa', this.empresa);
     this.endereco = this.lerEstadoOriginal<EnderecoEmpresa>('endereco', this.endereco);
+    this.ultimoCepVerificado = formatarCepBrasil(this.endereco.cep);
     this.configEmpresa = this.lerEstadoOriginal<ConfiguracaoEmpresa>('configEmp', this.configEmpresa);
     this.configFiscal = this.lerEstadoOriginal<ConfiguracaoFiscal>('fiscal', this.configFiscal);
     this.configOficina = this.lerEstadoOriginal<ConfiguracaoOficina>('oficina', this.configOficina);
     this.configEmail = this.lerEstadoOriginal<ConfiguracaoEmail>('email', this.configEmail);
-    this.contatosEmpresa = (this.empresa.contatos ?? []).map(contato => ({
-      tipoContato: contato.tipoContato,
-      contato: contato.contato
-    }));
+    this.contatosEmpresa = this.lerEstadoOriginal<typeof this.contatosEmpresa>('contatos', this.contatosEmpresa);
+    this.empresa.contatos = this.contatosNormalizados();
   }
 
   cancelar(): void {
     if (this.loading) return;
-    this.localizacao.back();
+    if (!this.empresaCarregada || !this.temAlteracoesPendentes()) {
+      this.localizacao.back();
+      return;
+    }
+    this.confirmationService.confirm({
+      title: 'Sair sem salvar?',
+      message: 'As alterações ainda não salvas serão perdidas.',
+      confirmText: 'Sair sem salvar',
+      cancelText: 'Continuar editando',
+      type: 'warning',
+      icon: 'warning'
+    }).subscribe(confirmado => { if (confirmado) this.localizacao.back(); });
+  }
+
+  private temAlteracoesPendentes(): boolean {
+    return this.alterado('empresa', this.empresa)
+      || this.alterado('contatos', this.contatosEmpresa)
+      || this.alterado('endereco', this.endereco)
+      || this.alterado('configEmp', this.configEmpresa)
+      || this.alterado('fiscal', this.configFiscal)
+      || this.alterado('oficina', this.configOficina)
+      || (this.emailConfigWritable && this.alterado('email', this.configEmail));
   }
 
   private lerEstadoOriginal<T>(chave: string, valorAtual: T): T {
@@ -1007,25 +1222,30 @@ export class EmpresaConfig implements OnInit, OnDestroy {
   }
 
   onLogoSelected(event: any): void {
-    const file = event.target.files[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file) return;
+    const limparSelecao = () => { input.value = ''; };
 
     // Validação de formato
     const tiposPermitidos = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
     if (!tiposPermitidos.includes(file.type)) {
       this.toast.add({ severity: 'error', summary: 'Formato inválido', detail: 'Somente imagens PNG, JPG ou WebP são aceitas.' });
+      limparSelecao();
       return;
     }
 
     // Validação de tamanho (2MB)
     if (file.size > 2 * 1024 * 1024) {
       this.toast.add({ severity: 'error', summary: 'Arquivo muito grande', detail: 'A imagem deve ter no máximo 2MB.' });
+      limparSelecao();
       return;
     }
+    if (this.uploadingLogo) { limparSelecao(); return; }
 
     this.uploadingLogo = true;
     this.service.uploadLogo(this.empresaId, file)
-      .pipe(finalize(() => this.uploadingLogo = false))
+      .pipe(finalize(() => { this.uploadingLogo = false; limparSelecao(); }))
       .subscribe({
         next: (res) => {
           this.empresa.logoPath = res.logoPath;
@@ -1033,7 +1253,14 @@ export class EmpresaConfig implements OnInit, OnDestroy {
           this.toast.add({ severity: 'success', summary: 'Sucesso', detail: 'Logomarca atualizada com sucesso!' });
         },
         error: (err) => {
-          this.toast.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao fazer upload da logomarca.' });
+          const detalhe = err?.status === 403
+            ? 'Você não tem permissão para alterar a logomarca desta empresa.'
+            : err?.status === 413 || err?.status === 422
+              ? 'A imagem não foi aceita. Confira o formato, tamanho e conteúdo do arquivo.'
+              : err?.status === 0
+                ? 'Sem conexão com o servidor. Tente novamente.'
+                : 'Falha ao validar ou salvar a logomarca.';
+          this.toast.add({ severity: 'error', summary: 'Erro no upload', detail: detalhe });
         }
       });
   }

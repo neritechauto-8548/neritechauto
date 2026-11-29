@@ -1,5 +1,19 @@
-.colaboradores-page {
-  .toolbar {
-    background: #5f8dd3; /* tom azulado leve para aproximar o print */
-  }
+@use 'funcionarios-tema' as tema;
+
+@include tema.superficies;
+
+:host { display: block; }
+
+:host-context(html.theme-dark) .nt-funcionarios-lista {
+  @include tema.escuro;
+  background: var(--func-fundo);
+
+  th { background-color: var(--func-painel); }
+  tbody > tr { border-color: var(--func-borda); }
+}
+
+// Os painéis anexados ao CDK ficam fora do host da listagem.
+::ng-deep html.theme-dark .nt-funcionarios-dialog {
+  @include tema.escuro;
+  border-color: var(--func-borda);
 }

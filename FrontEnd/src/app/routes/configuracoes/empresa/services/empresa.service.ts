@@ -13,6 +13,13 @@ import {
   EnderecoEmpresa
 } from '../models/empresa.models';
 
+export interface DadosGeraisEmpresa {
+  empresa?: Empresa;
+  endereco?: EnderecoEmpresa;
+  configEmp?: ConfiguracaoEmpresa;
+  oficina?: ConfiguracaoOficina;
+}
+
 @Injectable({ providedIn: 'root' })
 export class EmpresaService {
   private http = inject(HttpClient);
@@ -35,25 +42,39 @@ export class EmpresaService {
     return this.http.get<Empresa>(`/api/v1/empresas/${id}`, { headers: { 'X-Skip-Toast': 'true' } });
   }
   updateEmpresa(id: number, data: Empresa): Observable<Empresa> {
-    const payload = {
+    return this.http.put<Empresa>(`/api/v1/empresas/${id}`, this.dadosCadastro(data));
+  }
+
+  salvarDadosGerais(id: number, versao: number | undefined, dados: DadosGeraisEmpresa): Observable<DadosGeraisEmpresa> {
+    const { empresa, endereco, configEmp, oficina } = dados;
+    return this.http.put<DadosGeraisEmpresa>(`/api/v1/empresas/${id}/dados-gerais`, {
+      versao,
+      empresa: empresa ? this.dadosCadastro(empresa) : undefined,
+      endereco: endereco ? { id: endereco.id, dados: this.dadosEndereco(endereco) } : undefined,
+      configEmp: configEmp ? { id: configEmp.id, dados: this.dadosConfigEmpresa(configEmp) } : undefined,
+      oficina: oficina ? { id: oficina.id, dados: this.dadosOficina(oficina) } : undefined,
+    });
+  }
+
+  private dadosCadastro(data: Empresa) {
+    const documento = data.cnpj?.replace(/[^a-z0-9]/gi, '');
+    return {
       nomeFantasia: data.nomeFantasia,
       razaoSocial: data.razaoSocial,
       cnpj: data.cnpj,
+      tipoPessoa: documento ? (/^\d{11}$/.test(documento) ? 'PF' : 'PJ') : undefined,
       inscricaoEstadual: data.inscricaoEstadual,
       inscricaoMunicipal: data.inscricaoMunicipal,
-      email: data.email,
-      telefone: data.telefone,
       site: data.site,
       dataAbertura: data.dataAbertura,
       observacoes: data.observacoes,
       ativo: data.ativo,
       versao: data.versao,
       // O seletor apresenta o rótulo traduzido, mas a API armazena o código estável.
-      tipoEmpresa: data.tipoEmpresa?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase(),
+      tipoEmpresa: data.tipoEmpresa?.trim().toLocaleUpperCase('pt-BR'),
       empresaPrincipal: data.empresaPrincipal,
       contatos: data.contatos
     };
-    return this.http.put<Empresa>(`/api/v1/empresas/${id}`, payload);
   }
 
   uploadLogo(id: number, file: File): Observable<Empresa> {
@@ -83,8 +104,16 @@ export class EmpresaService {
     return this.http.get<EnderecoEmpresa[]>(`/api/v1/enderecos-empresa/empresa/${empresaId}`, { headers: { 'X-Skip-Toast': 'true' } });
   }
   saveEndereco(data: EnderecoEmpresa): Observable<EnderecoEmpresa> {
-    const payload = {
+    const payload = this.dadosEndereco(data);
+    return data.id
+      ? this.http.put<EnderecoEmpresa>(`/api/v1/enderecos-empresa/${data.id}`, payload)
+      : this.http.post<EnderecoEmpresa>(`/api/v1/enderecos-empresa`, payload);
+  }
+
+  private dadosEndereco(data: EnderecoEmpresa) {
+    return {
       empresaId: data.empresaId,
+      versao: data.versao,
       tipoEndereco: data.tipoEndereco,
       cep: data.cep,
       logradouro: data.logradouro,
@@ -97,9 +126,6 @@ export class EmpresaService {
       principal: data.principal,
       ativo: data.ativo
     };
-    return data.id
-      ? this.http.put<EnderecoEmpresa>(`/api/v1/enderecos-empresa/${data.id}`, payload)
-      : this.http.post<EnderecoEmpresa>(`/api/v1/enderecos-empresa`, payload);
   }
 
   // --- Configuração Empresa (dados cadastrais) ---
@@ -107,23 +133,18 @@ export class EmpresaService {
     return this.http.get<ConfiguracaoEmpresa>(`/api/v1/configuracoes-empresa/empresa/${empresaId}`, { headers: { 'X-Skip-Toast': 'true' } });
   }
   saveConfigEmpresa(data: ConfiguracaoEmpresa): Observable<ConfiguracaoEmpresa> {
-    const payload = {
-      empresaId: data.empresaId,
-      regimeTributario: data.regimeTributario,
-      codigoCnaePrincipal: data.codigoCnaePrincipal,
-      codigoCnaeSecundario: data.codigoCnaeSecundario,
-      capitalSocial: data.capitalSocial,
-      porteEmpresa: data.porteEmpresa,
-      tipoEstabelecimento: data.tipoEstabelecimento,
-      situacaoCadastral: data.situacaoCadastral,
-      dataSituacaoCadastral: data.dataSituacaoCadastral,
-      motivoSituacaoCadastral: data.motivoSituacaoCadastral,
-      situacaoEspecial: data.situacaoEspecial,
-      dataSituacaoEspecial: data.dataSituacaoEspecial
-    };
+    const payload = this.dadosConfigEmpresa(data);
     return data.id
       ? this.http.put<ConfiguracaoEmpresa>(`/api/v1/configuracoes-empresa/${data.id}`, payload)
       : this.http.post<ConfiguracaoEmpresa>(`/api/v1/configuracoes-empresa`, payload);
+  }
+
+  private dadosConfigEmpresa(data: ConfiguracaoEmpresa) {
+    return {
+      empresaId: data.empresaId,
+      regimeTributario: data.regimeTributario,
+      codigoCnaePrincipal: data.codigoCnaePrincipal
+    };
   }
 
   // --- Configuração Fiscal ---
@@ -133,6 +154,7 @@ export class EmpresaService {
   saveConfigFiscal(data: ConfiguracaoFiscal): Observable<ConfiguracaoFiscal> {
     const payload = {
       empresaId: data.empresaId,
+      versao: data.versao,
       regimeTributario: data.regimeTributario,
       anexoSimples: data.anexoSimples,
       aliquotaIss: data.aliquotaIss,
@@ -161,7 +183,21 @@ export class EmpresaService {
     return this.http.get<ConfiguracaoOficina>(`/api/v1/configuracoes-oficina/empresa/${empresaId}`, { headers: { 'X-Skip-Toast': 'true' } });
   }
   saveConfigOficina(data: ConfiguracaoOficina): Observable<ConfiguracaoOficina> {
-    const payload = {
+    const payload = this.dadosOficina(data);
+    if (data.id) {
+      return this.http.put<ConfiguracaoOficina>(`/api/v1/configuracoes-oficina/${data.id}`, payload);
+    }
+
+    return this.getConfigOficina(data.empresaId).pipe(
+      catchError(erro => erro?.status === 404 ? of(null) : throwError(() => erro)),
+      switchMap(existente => existente?.id
+        ? this.http.put<ConfiguracaoOficina>(`/api/v1/configuracoes-oficina/${existente.id}`, payload)
+        : this.http.post<ConfiguracaoOficina>('/api/v1/configuracoes-oficina', payload))
+    );
+  }
+
+  private dadosOficina(data: ConfiguracaoOficina) {
+    return {
       empresaId: data.empresaId,
       horarioAberturaSegSex: data.horarioAberturaSegSex,
       horarioFechamentoSegSex: data.horarioFechamentoSegSex,
@@ -189,18 +225,6 @@ export class EmpresaService {
       inicioIntervalo: data.inicioIntervalo,
       fimIntervalo: data.fimIntervalo
     };
-    if (data.id) {
-      return this.http.put<ConfiguracaoOficina>(`/api/v1/configuracoes-oficina/${data.id}`, payload);
-    }
-
-    // A primeira criação pode ter sido concluída mesmo que outra seção do
-    // salvamento conjunto tenha falhado. Consulte antes de repetir o POST.
-    return this.getConfigOficina(data.empresaId).pipe(
-      catchError(erro => erro?.status === 404 ? of(null) : throwError(() => erro)),
-      switchMap(existente => existente?.id
-        ? this.http.put<ConfiguracaoOficina>(`/api/v1/configuracoes-oficina/${existente.id}`, payload)
-        : this.http.post<ConfiguracaoOficina>('/api/v1/configuracoes-oficina', payload))
-    );
   }
 
   // --- Configuração Email ---

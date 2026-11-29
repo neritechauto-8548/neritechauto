@@ -51,6 +51,58 @@ export interface Page<T> {
   last?: boolean;
 }
 
+export type SituacaoOrdem = 'ABERTA' | 'AUTORIZADA' | 'FECHADA' | 'CANCELADA';
+export type DataOrdem = 'ENTRADA' | 'AUTORIZACAO' | 'PREVISAO_ENTREGA' | 'FECHAMENTO' | 'ENTREGA';
+
+export interface FiltroConsultaOS {
+  busca?: string;
+  situacao?: SituacaoOrdem;
+  tipo?: TipoOS;
+  statusId?: number;
+  etiquetaId?: number;
+  dataReferencia?: DataOrdem;
+  de?: string;
+  ate?: string;
+}
+
+export interface LinhaConsultaOS {
+  id: number;
+  numeroOS: string;
+  cliente?: string;
+  placa?: string;
+  veiculo?: string;
+  tipo: TipoOS;
+  situacao: SituacaoOrdem;
+  statusId?: number;
+  status?: string;
+  etiquetaId?: number;
+  etiqueta?: string;
+  valorTotal: number;
+  valorProdutos?: number;
+  valorServicos?: number;
+  entrada?: string;
+  autorizacao?: string;
+  previsao?: string;
+  fechamento?: string;
+  entrega?: string;
+  dataReferencia?: string;
+  versao: number;
+}
+
+export interface OpcoesConsultaOS {
+  status: { id: number; nome: string }[];
+  etiquetas: { id: number; nome: string }[];
+}
+
+export interface IndicadorOS {
+  dia: string;
+  situacao: SituacaoOrdem;
+  quantidade: number;
+  valorTotal: number;
+  valorProdutos: number;
+  valorServicos: number;
+}
+
 // ========== INTERFACES - STATUS OS ==========
 
 export interface StatusOSRequest {
@@ -182,6 +234,8 @@ export interface OrdemServicoResponse {
   nomeVeiculo?: string;
   statusNome?: string;
   statusCor?: string;
+  servicos?: ItemOSServicoResponse[];
+  produtos?: ItemOSProdutoResponse[];
   situacaoVenda?: 'ABERTA' | 'AUTORIZADA' | 'CANCELADA';
 }
 

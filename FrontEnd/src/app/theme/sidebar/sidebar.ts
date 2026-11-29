@@ -4,14 +4,13 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { Sidemenu } from '../sidemenu/sidemenu';
 import { SettingsService } from '@core';
-import { Branding } from '../widgets/branding';
 
 @Component({
   selector: 'app-sidebar',
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
   encapsulation: ViewEncapsulation.None,
-  imports: [CommonModule, MatTooltipModule, Sidemenu, Branding],
+  imports: [CommonModule, MatTooltipModule, Sidemenu],
 })
 export class Sidebar {
   public readonly settings = inject(SettingsService);
@@ -23,4 +22,8 @@ export class Sidebar {
 
   @Output() toggleCollapsed = new EventEmitter<void>();
   @Output() closeSidenav = new EventEmitter<void>();
+
+  expandIfCollapsed(): void {
+    if (this.toggleChecked) this.toggleCollapsed.emit();
+  }
 }

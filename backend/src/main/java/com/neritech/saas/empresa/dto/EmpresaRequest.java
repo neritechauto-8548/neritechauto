@@ -1,26 +1,39 @@
 package com.neritech.saas.empresa.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Schema(name = "EmpresaRequest", description = "Dados para criaÃ§Ã£o/atualizaÃ§Ã£o de empresa")
+@JsonIgnoreProperties(ignoreUnknown = false)
 public class EmpresaRequest {
     @Schema(description = "Nome fantasia", example = "Oficina ABC")
+    @NotBlank
     @Size(max = 255)
     private String nomeFantasia;
 
     @Schema(description = "RazÃ£o social", example = "Oficina ABC LTDA")
+    @NotBlank
     @Size(max = 255)
     private String razaoSocial;
 
-    @Schema(description = "CNPJ (somente dÃ­gitos)", example = "12345678000195", requiredMode = Schema.RequiredMode.REQUIRED)
-    @NotBlank
+    @Schema(description = "CPF ou CNPJ com ou sem máscara", example = "11.222.333/0001-81", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Pattern(regexp = "[a-zA-Z0-9./\\-\\s]+", message = "CPF ou CNPJ contém caracteres não permitidos")
     @Size(max = 20)
     private String cnpj;
+
+    @Pattern(regexp = "PF|PJ", flags = Pattern.Flag.CASE_INSENSITIVE, message = "Tipo de pessoa inválido")
+    private String tipoPessoa;
+
+    @Pattern(regexp = "[0-9.\\-\\s]*", message = "CEP contém caracteres não permitidos")
+    @Size(max = 9)
+    private String cepCadastro;
 
     @Schema(description = "InscriÃ§Ã£o estadual", example = "1234567890")
     @Size(max = 30)
@@ -31,7 +44,6 @@ public class EmpresaRequest {
     private String inscricaoMunicipal;
 
     @Schema(description = "E-mail de contato", example = "contato@oficinaabc.com")
-    @Email
     @Size(max = 120)
     private String email;
 
@@ -44,6 +56,7 @@ public class EmpresaRequest {
     private String site;
 
     @Schema(description = "Data de abertura", example = "2020-01-01")
+    @PastOrPresent(message = "A data de abertura não pode ser futura")
     private LocalDate dataAbertura;
 
     @Schema(description = "ObservaÃ§Ãµes gerais", example = "Atende veÃ­culos leves e utilitÃ¡rios")
@@ -51,7 +64,7 @@ public class EmpresaRequest {
     private String observacoes;
 
     @Schema(description = "Indicador de ativo", example = "true")
-    private Boolean ativo = true;
+    private Boolean ativo;
 
     @Schema(description = "Caminho da logomarca", example = "uploads/logomarcas/logo.png")
     @Size(max = 255)
@@ -72,7 +85,7 @@ public class EmpresaRequest {
     }
 
     public void setNomeFantasia(String nomeFantasia) {
-        this.nomeFantasia = nomeFantasia;
+        this.nomeFantasia = aparar(nomeFantasia);
     }
 
     public String getRazaoSocial() {
@@ -80,7 +93,7 @@ public class EmpresaRequest {
     }
 
     public void setRazaoSocial(String razaoSocial) {
-        this.razaoSocial = razaoSocial;
+        this.razaoSocial = aparar(razaoSocial);
     }
 
     public String getCnpj() {
@@ -88,15 +101,21 @@ public class EmpresaRequest {
     }
 
     public void setCnpj(String cnpj) {
-        this.cnpj = cnpj;
+        String valor = aparar(cnpj);
+        this.cnpj = valor == null || valor.isEmpty() ? null : valor;
     }
+
+    public String getTipoPessoa() { return tipoPessoa; }
+    public void setTipoPessoa(String tipoPessoa) { this.tipoPessoa = aparar(tipoPessoa); }
+    public String getCepCadastro() { return cepCadastro; }
+    public void setCepCadastro(String cepCadastro) { this.cepCadastro = aparar(cepCadastro); }
 
     public String getInscricaoEstadual() {
         return inscricaoEstadual;
     }
 
     public void setInscricaoEstadual(String inscricaoEstadual) {
-        this.inscricaoEstadual = inscricaoEstadual;
+        this.inscricaoEstadual = aparar(inscricaoEstadual);
     }
 
     public String getInscricaoMunicipal() {
@@ -104,7 +123,7 @@ public class EmpresaRequest {
     }
 
     public void setInscricaoMunicipal(String inscricaoMunicipal) {
-        this.inscricaoMunicipal = inscricaoMunicipal;
+        this.inscricaoMunicipal = aparar(inscricaoMunicipal);
     }
 
     public String getEmail() {
@@ -112,7 +131,9 @@ public class EmpresaRequest {
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        String normalizado = aparar(email);
+        this.email = normalizado == null || normalizado.isEmpty()
+                ? null : normalizado.toLowerCase(Locale.ROOT);
     }
 
     public String getTelefone() {
@@ -120,7 +141,7 @@ public class EmpresaRequest {
     }
 
     public void setTelefone(String telefone) {
-        this.telefone = telefone;
+        this.telefone = aparar(telefone);
     }
 
     public String getSite() {
@@ -128,7 +149,7 @@ public class EmpresaRequest {
     }
 
     public void setSite(String site) {
-        this.site = site;
+        this.site = aparar(site);
     }
 
     public LocalDate getDataAbertura() {
@@ -144,7 +165,7 @@ public class EmpresaRequest {
     }
 
     public void setObservacoes(String observacoes) {
-        this.observacoes = observacoes;
+        this.observacoes = aparar(observacoes);
     }
 
     public Boolean getAtivo() {
@@ -171,9 +192,13 @@ public class EmpresaRequest {
     }
 
     public String getTipoEmpresa() { return tipoEmpresa; }
-    public void setTipoEmpresa(String tipoEmpresa) { this.tipoEmpresa = tipoEmpresa; }
+    public void setTipoEmpresa(String tipoEmpresa) { this.tipoEmpresa = aparar(tipoEmpresa); }
     public Boolean getEmpresaPrincipal() { return empresaPrincipal; }
     public void setEmpresaPrincipal(Boolean empresaPrincipal) { this.empresaPrincipal = empresaPrincipal; }
     public List<ContatoEmpresaRequest> getContatos() { return contatos; }
     public void setContatos(List<ContatoEmpresaRequest> contatos) { this.contatos = contatos; }
+
+    private static String aparar(String valor) {
+        return valor == null ? null : valor.trim();
+    }
 }

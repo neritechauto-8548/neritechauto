@@ -5,7 +5,7 @@
       <div class="titulo-icone material-icons">upload_file</div>
       <div class="titulo-textos"><h1>Importações <span class="ajuda material-icons">help_outline</span></h1><p>Envie, valide e confirme cadastros em poucos passos</p></div>
       <button class="icon-button maximizar" type="button" aria-label="Tela cheia">⛶</button>
-      <button class="icon-button fechar" type="button" aria-label="Fechar">×</button>
+      <button class="icon-button fechar" type="button" aria-label="Fechar" (click)="fechar()">×</button>
     </header>
 
     <div class="busca"><span class="material-icons" aria-hidden="true">search</span><input aria-label="Buscar tipo de importação" placeholder="Buscar tipo de importação..." [(ngModel)]="termoBusca"></div>

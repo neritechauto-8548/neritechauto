@@ -1,47 +1,30 @@
-<main class="min-h-screen bg-[#f7f8fa] px-4 py-5 sm:px-6 lg:px-8 space-y-5">
-  <nav class="text-xs text-slate-500" aria-label="Navegação estrutural">
-      <span>Sistema Ultracar</span><span class="mx-2">›</span><span>Gestão de pessoas</span><span class="mx-2">›</span><span class="font-medium text-slate-700">Funcionários</span>
-  </nav>
-
-  <nav class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Gestão de pessoas">
-    <span aria-current="page" class="inline-flex items-center gap-2 rounded-lg bg-blue-100 px-3 py-2 text-sm font-medium text-blue-900">
-      <mat-icon class="!text-[18px]">groups</mat-icon> Funcionários
-    </span>
-    <a routerLink="/configuracoes/cargos" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-      <mat-icon class="!text-[18px]">work_outline</mat-icon> Cargos
-    </a>
-    <a routerLink="/configuracoes/epis" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-      <mat-icon class="!text-[18px]">shield</mat-icon> EPIs
-    </a>
-    <a routerLink="/financeiro/comissoes" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-      <mat-icon class="!text-[18px]">percent</mat-icon> Comissões
-    </a>
-  </nav>
+<main class="nt-funcionarios-lista min-h-screen bg-[#f7f8fa] px-4 py-5 sm:px-6 lg:px-8 space-y-5">
+  <app-abas-gestao-pessoas />
 
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-slate-950">Funcionários</h1>
     </div>
-    <button type="button" (click)="abrirCadastroFuncionario()" class="inline-flex items-center gap-2 rounded-lg bg-[#84ef48] px-4 py-2.5 text-sm font-semibold text-[#0c2600] hover:bg-[#78e63a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18328A]">
+    <button type="button" (click)="abrirCadastroFuncionario()" class="inline-flex items-center gap-2 rounded-lg nt-funcionarios-primario px-4 py-2.5 text-sm font-semibold text-[#0c2600] hover:bg-[#78e63a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18328A]">
       <mat-icon class="!text-[18px]">person_add</mat-icon> Novo funcionário
     </button>
   </div>
 
-  <div class="flex flex-col sm:flex-row gap-3">
-    <div class="relative flex-1">
-      <mat-icon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 !text-[19px]">search</mat-icon>
+  <div class="flex items-center gap-2">
+    <div class="relative min-w-0 flex-1">
+      <mat-icon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 !h-4 !w-4 !text-[16px]" aria-hidden="true">search</mat-icon>
       <label class="sr-only" for="funcionarios-search">Pesquisar funcionários</label>
-      <input id="funcionarios-search" [(ngModel)]="searchTerm" (ngModelChange)="onSearch()" (keyup.enter)="buscarAgora()" placeholder="Pesquisar funcionários"
-        class="h-11 w-full rounded-lg border border-slate-300 bg-white pl-11 pr-4 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-700 focus:ring-2 focus:ring-blue-100" />
+      <input id="funcionarios-search" [(ngModel)]="searchTerm" maxlength="120" (ngModelChange)="onSearch()" (keyup.enter)="buscarAgora()" placeholder="Pesquisar funcionários"
+        class="h-9 w-full rounded-md border border-slate-200 nt-funcionarios-superficie pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-700 focus:ring-2 focus:ring-blue-100" />
     </div>
     <button type="button" (click)="openFilters()" aria-haspopup="dialog" [attr.aria-label]="activeFilterCount ? 'Filtrar, ' + activeFilterCount + ' filtros ativos' : 'Filtrar funcionários'"
-      class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-900 hover:bg-slate-50">
-      <mat-icon class="!text-[19px]">filter_list</mat-icon> Filtrar
+      class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md border border-slate-200 nt-funcionarios-superficie px-3 text-sm font-medium text-slate-900 hover:bg-slate-50">
+      <mat-icon class="!h-4 !w-4 !text-[16px]" aria-hidden="true">filter_alt</mat-icon> Filtrar
       <span *ngIf="activeFilterCount" class="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-900">{{ activeFilterCount }}</span>
     </button>
   </div>
 
-  <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="employees-list-title">
+  <section class="overflow-hidden rounded-xl border border-slate-200 nt-funcionarios-superficie shadow-sm" aria-labelledby="employees-list-title">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
       <h2 id="employees-list-title" class="text-sm font-medium text-slate-600">Listagem de funcionários</h2>
       <div class="flex flex-wrap gap-2">
@@ -65,14 +48,14 @@
 
     <div *ngIf="!loading && !loadError" class="overflow-x-auto">
       <table class="w-full min-w-[700px] border-collapse text-left text-sm">
-        <thead class="border-b border-slate-200 bg-white text-slate-500">
+        <thead class="border-b border-slate-200 nt-funcionarios-superficie text-slate-500">
           <tr>
-            <th scope="col" class="px-4 py-4 font-medium">
+            <th scope="col" [attr.aria-sort]="ordemAcessivel('nomeCompleto')" class="px-4 py-4 font-medium">
               <button type="button" (click)="changeSort('nomeCompleto')" class="flex items-center gap-1 hover:text-blue-900">
                 Funcionário <mat-icon class="!text-[15px]">unfold_more</mat-icon>
               </button>
             </th>
-            <th *ngFor="let column of selectedColumns" scope="col" class="px-4 py-4 font-medium">
+            <th *ngFor="let column of selectedColumns" scope="col" [attr.aria-sort]="ordemAcessivel(column.key)" class="px-4 py-4 font-medium">
               <ng-container [ngSwitch]="column.key">
                 <button *ngSwitchCase="'sexo'" type="button" (click)="changeSort('sexo')" class="inline-flex items-center gap-1 hover:text-blue-900">Gênero <mat-icon class="!text-[15px]">unfold_more</mat-icon></button>
                 <button *ngSwitchCase="'matricula'" type="button" (click)="changeSort('matricula')" class="inline-flex items-center gap-1 hover:text-blue-900">Nº Registro <mat-icon class="!text-[15px]">unfold_more</mat-icon></button>
@@ -80,7 +63,6 @@
                 <span *ngSwitchDefault>{{ column.label }}</span>
               </ng-container>
             </th>
-            <th scope="col" class="px-4 py-4 text-right font-medium"><span class="sr-only">Ações</span></th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
@@ -99,21 +81,12 @@
                 <span *ngSwitchCase="'status'" [class]="getBadgeClass(row.status)">{{ row.status || 'Não informado' }}</span>
               </ng-container>
             </td>
-            <td class="px-4 py-4 text-right">
-              <div class="inline-flex items-center gap-2">
-                <button type="button" (click)="excluir(row.id)"
-                  [attr.aria-label]="'Inativar ' + row.nomeCompleto" title="Inativar funcionário (preserva histórico)"
-                  class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-red-500 hover:bg-red-50">
-                  <mat-icon class="!text-[18px]">delete_outline</mat-icon>
-                </button>
-              </div>
-            </td>
           </tr>
           <tr *ngIf="colaboradores.length === 0">
             <td [attr.colspan]="visibleColumnCount" class="p-12 text-center text-sm text-slate-500">
               <mat-icon class="mb-2 text-slate-400">groups</mat-icon>
               <p>Nenhum funcionário encontrado para os filtros aplicados.</p>
-              <button type="button" (click)="resetFilters(); searchTerm = ''; onSearch()" class="mt-2 text-sm font-semibold text-blue-800 underline">Limpar busca e filtros</button>
+              <button type="button" (click)="limparBuscaEFiltros()" class="mt-2 text-sm font-semibold text-blue-800 underline">Limpar busca e filtros</button>
             </td>
           </tr>
         </tbody>
@@ -131,12 +104,12 @@
 
   <!-- Mesmo componente de cadastro já integrado ao backend, agora aberto em drawer. -->
   <ng-template #painelCadastroFuncionarioPortal>
-  <div class="fixed inset-0 z-[3000]" (keydown.escape)="closeEmployeeDrawer(false)">
-    <button type="button" (click)="closeEmployeeDrawer(false)" class="absolute inset-0 h-full w-full bg-black/35" aria-label="Fechar cadastro de funcionário"></button>
+  <div class="fixed inset-0 z-[3000]" (keydown.escape)="cadastro.encerrar(false)">
+    <button type="button" (click)="cadastro.encerrar(false)" class="absolute inset-0 h-full w-full bg-black/35" aria-label="Fechar cadastro de funcionário" tabindex="-1"></button>
     <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="cadastro-funcionario-titulo"
-      class="absolute inset-y-0 right-0 flex w-full max-w-[760px] flex-col border-l border-slate-200 bg-white shadow-2xl">
+      class="nt-funcionarios-dialog absolute inset-y-0 right-0 flex w-full max-w-[760px] flex-col border-l border-slate-200 nt-funcionarios-superficie shadow-2xl">
       <div class="min-h-0 flex-1 overflow-hidden">
-        <cadastro-colaborador class="block h-full min-h-0"
+        <cadastro-colaborador #cadastro class="block h-full min-h-0"
           [drawerMode]="true"
           [drawerFuncionarioId]="drawerEmployeeId"
           (drawerClosed)="closeEmployeeDrawer($event)">
@@ -147,19 +120,20 @@
   </ng-template>
 
   <!-- Filtro avançado: contexto preservado e ações reais via API paginada. -->
-  <div *ngIf="filterDrawerOpen" class="fixed inset-0 z-50">
-    <button type="button" (click)="closeFilters()" class="absolute inset-0 h-full w-full bg-black/35" aria-label="Fechar filtros"></button>
-    <aside cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="filter-title" (keydown.escape)="closeFilters()"
-      class="absolute inset-y-0 right-0 flex w-full max-w-[580px] flex-col border-l border-slate-200 bg-white shadow-2xl">
+  <ng-template #painelFiltrosPortal>
+  <div class="fixed inset-0">
+    <button type="button" (click)="fecharPainelAuxiliar()" class="absolute inset-0 h-full w-full bg-black/35" aria-label="Fechar filtros" tabindex="-1"></button>
+    <aside cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="filter-title" (keydown.escape)="fecharPainelAuxiliar()"
+      class="nt-funcionarios-dialog absolute inset-y-0 right-0 flex w-full max-w-[580px] flex-col border-l border-slate-200 nt-funcionarios-superficie shadow-2xl">
       <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
         <div><h2 id="filter-title" class="font-semibold text-slate-900">Filtro avançado de funcionários</h2><p class="mt-1 text-xs text-slate-500">Filtro de listagem avançado</p></div>
-        <button type="button" (click)="closeFilters()" aria-label="Fechar" class="rounded-md p-2 hover:bg-slate-100"><mat-icon>close</mat-icon></button>
+        <button type="button" (click)="fecharPainelAuxiliar()" aria-label="Fechar" class="rounded-md p-2 hover:bg-slate-100"><mat-icon>close</mat-icon></button>
       </header>
       <div class="flex-1 overflow-y-auto px-5 py-5">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label class="flex flex-col gap-2 text-sm font-medium text-slate-900">
             Nome
-            <input [(ngModel)]="draftFilters.nome" maxlength="120" placeholder="Informe um nome" class="h-11 rounded-lg border border-slate-300 px-3 font-normal outline-none focus:border-blue-700" />
+            <input cdkFocusInitial [(ngModel)]="draftFilters.nome" maxlength="120" placeholder="Informe um nome" class="h-11 rounded-lg border border-slate-300 px-3 font-normal outline-none focus:border-blue-700" />
           </label>
           <label class="flex flex-col gap-2 text-sm font-medium text-slate-900">
             Função
@@ -171,14 +145,14 @@
           </label>
           <label class="flex flex-col gap-2 text-sm font-medium text-slate-900">
             Situação
-            <select [(ngModel)]="draftFilters.status" class="h-11 rounded-lg border border-slate-300 bg-white px-3 font-normal outline-none focus:border-blue-700">
+            <select [(ngModel)]="draftFilters.status" class="h-11 rounded-lg border border-slate-300 nt-funcionarios-superficie px-3 font-normal outline-none focus:border-blue-700">
               <option *ngFor="let status of statuses" [value]="status.value">{{ status.label }}</option>
             </select>
           </label>
         </div>
       </div>
       <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-4">
-        <button type="button" (click)="closeFilters()" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm">Cancelar</button>
+        <button type="button" (click)="fecharPainelAuxiliar()" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm">Cancelar</button>
         <div class="flex gap-2">
           <button type="button" (click)="resetFilters()" class="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">Resetar</button>
           <button type="button" (click)="applyFilters()" class="rounded-lg bg-[#18328A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900">Filtrar</button>
@@ -187,31 +161,34 @@
     </aside>
   </div>
 
+  </ng-template>
+
   <!-- Personalização de colunas: funcionário permanece visível e a ordem é editável. -->
-  <div *ngIf="columnPanelOpen" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-    <button type="button" (click)="columnPanelOpen = false" class="absolute inset-0 bg-black/55" aria-label="Fechar colunas"></button>
-    <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="columns-title" (keydown.escape)="columnPanelOpen = false"
-      class="relative flex max-h-[90vh] w-full max-w-[900px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-      <header class="flex items-center justify-between border-b border-slate-200 p-5">
+  <ng-template #painelColunasPortal>
+  <div class="fixed inset-0 flex items-center justify-center p-3 sm:p-5">
+    <button type="button" (click)="fecharPainelAuxiliar()" class="absolute inset-0 bg-black/55" aria-label="Fechar colunas" tabindex="-1"></button>
+    <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="columns-title" (keydown.escape)="fecharPainelAuxiliar()"
+      class="nt-funcionarios-dialog relative flex max-h-[90dvh] w-full max-w-[820px] flex-col overflow-hidden rounded-xl border border-slate-200 nt-funcionarios-superficie shadow-xl">
+      <header class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
         <div><h2 id="columns-title" class="font-semibold text-slate-900">Colunas de funcionários</h2><p class="text-xs text-slate-500">Selecione e ordene as colunas que deseja exibir nesta tabela.</p></div>
-        <button type="button" (click)="columnPanelOpen = false" aria-label="Fechar" class="rounded-md p-2 hover:bg-slate-100"><mat-icon>close</mat-icon></button>
+        <button type="button" (click)="fecharPainelAuxiliar()" aria-label="Fechar" class="rounded-md p-2 hover:bg-slate-100"><mat-icon>close</mat-icon></button>
       </header>
-      <div class="mx-5 mt-4 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">A coluna Funcionário é obrigatória. Suas preferências são salvas neste navegador para a empresa atual.</div>
-      <div class="grid flex-1 grid-cols-1 gap-0 overflow-y-auto sm:grid-cols-2">
-        <div class="space-y-3 border-b border-slate-200 p-5 sm:border-b-0 sm:border-r">
+      <div class="mx-4 mt-3 shrink-0 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">A coluna Funcionário é obrigatória. Suas preferências são salvas neste navegador para a empresa atual.</div>
+      <div class="grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-y-auto sm:grid-cols-2">
+        <div class="space-y-2 border-b border-slate-200 p-4 sm:border-b-0 sm:border-r">
           <h3 class="font-semibold text-slate-900">Opções de colunas</h3>
-          <input [(ngModel)]="buscaOpcoesColunas" placeholder="Buscar coluna..." aria-label="Buscar nas opções de colunas" class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-700" />
+          <input [(ngModel)]="buscaOpcoesColunas" placeholder="Buscar coluna..." aria-label="Buscar nas opções de colunas" class="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-700" />
           <label class="flex items-center gap-3 text-sm text-slate-400"><input type="checkbox" checked disabled /> Funcionário (fixa)</label>
           <label *ngFor="let column of opcoesColunasFiltradas" class="flex cursor-pointer items-center gap-3 text-sm text-slate-900">
             <input type="checkbox" [checked]="isColumnSelected(column.key)" (change)="toggleColumn(column.key, $any($event.target).checked)" />
             {{ column.label }}
           </label>
         </div>
-        <div class="space-y-3 p-5">
+        <div class="space-y-2 p-4">
           <h3 class="font-semibold text-slate-900">Colunas selecionadas <span class="rounded-md border border-slate-200 px-2 py-1 text-xs">{{ draftColumnKeys.length + 1 }}</span></h3>
-          <input [(ngModel)]="buscaColunasSelecionadas" placeholder="Buscar coluna..." aria-label="Buscar colunas selecionadas" class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-700" />
-          <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-500">Funcionário <span class="float-right">Fixa</span></div>
-          <div *ngFor="let column of colunasSelecionadasFiltradas; let i = index" class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <input [(ngModel)]="buscaColunasSelecionadas" placeholder="Buscar coluna..." aria-label="Buscar colunas selecionadas" class="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-700" />
+          <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">Funcionário <span class="float-right">Fixa</span></div>
+          <div *ngFor="let column of colunasSelecionadasFiltradas; let i = index" class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm">
             <span>{{ column.label }}</span>
             <div class="flex gap-1">
               <button type="button" [disabled]="draftColumnKeys.indexOf(column.key) === 0" (click)="moveColumn(column.key, -1)" [attr.aria-label]="'Mover ' + column.label + ' para cima'" class="rounded px-2 py-1 hover:bg-slate-100 disabled:opacity-30">↑</button>
@@ -221,13 +198,14 @@
           </div>
         </div>
       </div>
-      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-5">
+      <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
         <button type="button" (click)="restoreDefaultColumns()" class="text-sm text-slate-700 hover:underline">Restaurar padrão</button>
         <div class="flex gap-2">
-          <button type="button" (click)="columnPanelOpen = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancelar</button>
-          <button type="button" (click)="saveColumns()" class="rounded-lg bg-[#84ef48] px-4 py-2 text-sm font-medium text-[#102000]">Salvar</button>
+          <button type="button" (click)="fecharPainelAuxiliar()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancelar</button>
+          <button type="button" (click)="saveColumns()" class="rounded-lg nt-funcionarios-primario px-4 py-2 text-sm font-medium text-[#102000]">Salvar</button>
         </div>
       </footer>
     </section>
   </div>
+  </ng-template>
 </main>

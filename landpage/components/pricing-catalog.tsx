@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { ArrowUpRight, Check } from 'lucide-react';
-import { useState } from 'react';
 import { PlanComparison } from '@/components/plan-comparison';
 import type { PublicPlan } from '@/lib/trial-api';
 
@@ -19,22 +18,13 @@ const isPrice = (value: number | null | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 export function PricingCatalog({ plans }: { plans: PublicPlan[] | null }) {
-  const [period, setPeriod] = useState<'monthly' | 'annual'>('monthly');
-  const hasAnnual = names.every(name => {
-    const plan = plans?.find(item => item.nome === name);
-    return plan && isPrice(plan.precoAnual);
-  });
   const available = names.every(name => plans?.some(item => item.nome === name));
 
   return <>
-    {hasAnnual && <div className="pricing-period" role="group" aria-label="Período de cobrança">
-      <button type="button" aria-pressed={period === 'monthly'} onClick={() => setPeriod('monthly')}>Mensal</button>
-      <button type="button" aria-pressed={period === 'annual'} onClick={() => setPeriod('annual')}>Anual</button>
-    </div>}
     <div className="pricing-grid pricing-grid-reference">
       {names.map((name, index) => {
         const plan = plans?.find(item => item.nome === name);
-        const price = period === 'annual' ? plan?.precoAnual : plan?.precoMensal;
+        const price = plan?.precoMensal;
         const limits: Array<[string, number | null | undefined]> = plan ? [
           ['Usuários', plan.maxUsuarios],
           ['Clientes', plan.maxClientes],
@@ -55,7 +45,7 @@ export function PricingCatalog({ plans }: { plans: PublicPlan[] | null }) {
             <span className="plan-price-caption">Valor do plano</span>
             <div className="plan-price">
               <strong>{isPrice(price) ? money(price) : 'Sob consulta'}</strong>
-              {isPrice(price) && <span>/{period === 'annual' ? 'ano' : 'mês'}</span>}
+              {isPrice(price) && <span>/mês</span>}
             </div>
           </div>
           <div className="price-features">
@@ -66,7 +56,7 @@ export function PricingCatalog({ plans }: { plans: PublicPlan[] | null }) {
               ) : <li><Check size={17} aria-hidden="true"/><span>Consulte os limites e condições atuais do plano.</span></li>}
             </ul>
           </div>
-          <Link className="button plan-cta" href={plan ? `/teste-gratis?plano=${plan.id}` : '/teste-gratis'}>
+          <Link className="button plan-cta" href="/teste-gratis">
             Teste grátis <ArrowUpRight size={17} aria-hidden="true"/>
           </Link>
         </article>;

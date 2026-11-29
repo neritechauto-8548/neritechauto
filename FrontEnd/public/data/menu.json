@@ -7,7 +7,7 @@
       "icon": "home"
     },
     {
-      "name": "ATENDIMENTO",
+      "name": "Atendimento",
       "route": "",
       "type": "sub",
       "icon": "calendar",
@@ -62,7 +62,7 @@
       ]
     },
     {
-      "name": "OFICINA",
+      "name": "Oficina",
       "route": "",
       "type": "sub",
       "icon": "oficina",
@@ -106,7 +106,7 @@
       ]
     },
     {
-      "name": "CLIENTES",
+      "name": "Clientes",
       "route": "",
       "type": "sub",
       "icon": "clientes",
@@ -175,7 +175,7 @@
       ]
     },
     {
-      "name": "ESTOQUE & COMPRAS",
+      "name": "Estoque & Compras",
       "route": "",
       "type": "sub",
       "icon": "estoque",
@@ -239,7 +239,7 @@
       ]
     },
     {
-      "name": "VENDAS",
+      "name": "Vendas",
       "route": "",
       "type": "sub",
       "icon": "pdv",
@@ -253,7 +253,7 @@
       ]
     },
     {
-      "name": "FINANCEIRO",
+      "name": "Financeiro",
       "route": "",
       "type": "sub",
       "icon": "financeiro",
@@ -299,7 +299,7 @@
       ]
     },
     {
-      "name": "FISCAL",
+      "name": "Fiscal",
       "route": "",
       "type": "sub",
       "icon": "fiscal",
@@ -340,7 +340,7 @@
       ]
     },
     {
-      "name": "RELATÓRIOS",
+      "name": "Relatórios",
       "route": "",
       "type": "sub",
       "icon": "analytics",
@@ -354,7 +354,7 @@
       ]
     },
     {
-      "name": "ADMINISTRAÇÃO",
+      "name": "Administração",
       "route": "",
       "type": "sub",
       "icon": "settings",
@@ -364,6 +364,12 @@
           "route": "configuracoes/empresa",
           "type": "link",
           "icon": "empresa"
+        },
+        {
+          "name": "Assinatura",
+          "route": "configuracoes/assinatura",
+          "type": "link",
+          "icon": "financeiro"
         },
         {
           "name": "Pessoas e acessos",
@@ -382,20 +388,13 @@
               "route": "configuracoes/usuarios",
               "type": "link",
               "icon": "users",
-              "disabled": true
-            },
-            {
-              "name": "Cargos e permissões",
-              "route": "configuracoes/grupos",
-              "type": "link",
-              "icon": "users",
-              "disabled": true
-            },
-            {
-              "name": "Gestão de pessoas",
-              "route": "configuracoes/colaboradores",
-              "type": "link",
-              "icon": "users"
+              "permissions": {
+                "only": [
+                  "ADMIN",
+                  "perm_usuario_visualizar_usuarios",
+                  "perm_usuario_adicionar_usuarios"
+                ]
+              }
             }
           ]
         },
@@ -409,7 +408,10 @@
               "name": "Cadastros",
               "route": "produtos-servicos/recursos",
               "type": "link",
-              "icon": "clipboard"
+              "icon": "clipboard",
+              "permissions": {
+                "only": ["ADMIN", "PS_LISTAR_SERV", "GERAL_CONFIG_SISTEMA"]
+              }
             },
             {
               "name": "Seguradoras",
@@ -444,6 +446,11 @@
           "route": "configuracoes/integracoes",
           "type": "link",
           "icon": "settings",
+          "disabled": true,
+          "label": {
+            "color": "em-breve",
+            "value": "Em breve"
+          },
           "permissions": {
             "only": [
               "GERAL_CONFIG_SISTEMA",

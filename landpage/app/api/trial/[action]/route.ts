@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { apiBase } from '@/lib/trial-api';
+import { apiBase, unwrapTrialResponse } from '@/lib/trial-api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 type Context = {params:Promise<{action:string}>};
 const noCache = {'Cache-Control':'no-store'};
 const allowedGet = new Set(['status','plans']);
+const allowedPost = new Set(['register','update','verify-email','verify-phone','complete']);
 
 function unavailable() {
   return NextResponse.json({message:'Serviço de cadastro temporariamente indisponível.'},
@@ -26,7 +27,7 @@ async function forward(action:string, method:'GET'|'POST', body?:string) {
     if (response.status>=300 && response.status<400) return unavailable();
     const data:unknown = await response.json().catch(()=>null);
     if (data===null) return unavailable();
-    return NextResponse.json(data, {status:response.status,headers:noCache});
+    return NextResponse.json(unwrapTrialResponse(data), {status:response.status,headers:noCache});
   } catch {
     return unavailable();
   }
@@ -41,7 +42,7 @@ export async function GET(_request:Request, context:Context) {
 
 export async function POST(request:Request, context:Context) {
   const {action}=await context.params;
-  if (action!=='register')
+  if (!allowedPost.has(action))
     return NextResponse.json({message:'Rota não encontrada.'},{status:404,headers:noCache});
   if (Number(request.headers.get('content-length')||0)>12288)
     return NextResponse.json({message:'Dados enviados excedem o limite.'},{status:413,headers:noCache});
@@ -57,5 +58,5 @@ export async function POST(request:Request, context:Context) {
   }
   // O backend valida, limita tentativas e persiste o cadastro.
   // Não registrar credenciais, nem repetir automaticamente a operação.
-  return forward('register','POST',body);
+  return forward(action,'POST',body);
 }

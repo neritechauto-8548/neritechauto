@@ -36,4 +36,7 @@ public class TokenRecuperacaoSenha {
     @Column(nullable = false)
     @Builder.Default
     private Boolean usado = false;
+
+    @Column(nullable = false)
+    private boolean convite;
 }

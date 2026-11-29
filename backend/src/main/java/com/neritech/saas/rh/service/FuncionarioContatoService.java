@@ -5,7 +5,11 @@ import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Pattern;
+import com.neritech.saas.util.EmailEmpresaValidator;
+import com.neritech.saas.util.TelefoneBrasilValidator;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,7 +30,7 @@ public class FuncionarioContatoService {
     private final ObjectMapper json;
     public record MeioRequest(@NotBlank String tipo, @NotBlank @Size(max=255) String valor) {}
     public record ContatoRequest(@NotBlank @Size(max=160) String nome,
-        String sexo, LocalDate dataNascimento, boolean principal, @Valid List<MeioRequest> meios) {}
+        String sexo, @PastOrPresent LocalDate dataNascimento, boolean principal, @Size(max=30) List<@NotNull @Valid MeioRequest> meios) {}
     public record Meio(long id, String tipo, String valor) {}
     public record Contato(long id, String nome, String sexo, LocalDate dataNascimento,
         boolean principal, List<Meio> meios) {}
@@ -66,42 +70,67 @@ public class FuncionarioContatoService {
                     rs.getDate(4)==null?null:rs.getDate(4).toLocalDate(),rs.getBoolean(5),meios);
             },t,funcionarioId);
     }
-    private void validate(ContatoRequest request) {
-        if(request.nome()==null||request.nome().trim().length()<2)
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Nome obrigatório");
-        if(request.sexo()!=null&&!request.sexo().isBlank()&&!List.of("M","F","O").contains(request.sexo()))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Gênero inválido");
-        if(request.dataNascimento()!=null&&request.dataNascimento().isAfter(LocalDate.now()))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Nascimento inválido");
-        if(request.meios()!=null) for(var meio:request.meios()){
-            if(!List.of("EMAIL","WHATSAPP","CELULAR","TELEFONE").contains(meio.tipo())
-                    || meio.valor()==null||meio.valor().trim().length()<3)
-                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"Contato inválido");
-            if("EMAIL".equals(meio.tipo()) && !meio.valor().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
-                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"E-mail inválido");
+    private List<MeioRequest> validar(ContatoRequest request) {
+        if (request.nome() == null || request.nome().strip().length() < 2) {
+            throw new IllegalArgumentException("Informe o nome do contato.");
+        }
+        if (request.sexo() != null && !request.sexo().isBlank() && !List.of("M", "F", "O").contains(request.sexo())) {
+            throw new IllegalArgumentException("Gênero inválido.");
+        }
+        if (request.meios() == null) return List.of();
+        var normalizados = new java.util.LinkedHashSet<MeioRequest>();
+        for (var meio : request.meios()) {
+            String valor = switch (meio.tipo()) {
+                case "EMAIL" -> validarEmail(meio.valor());
+                case "TELEFONE", "CELULAR", "WHATSAPP" -> TelefoneBrasilValidator.normalizar(meio.valor());
+                default -> throw new IllegalArgumentException("Tipo de contato inválido.");
+            };
+            if (valor == null || ("CELULAR".equals(meio.tipo()) && valor.length() != 11)) {
+                throw new IllegalArgumentException("Informe um contato válido.");
+            }
+            if (!normalizados.add(new MeioRequest(meio.tipo(), valor))) {
+                throw new IllegalArgumentException("O mesmo meio de contato foi informado duas vezes.");
+            }
+        }
+        return List.copyOf(normalizados);
+    }
+
+    private String validarEmail(String entrada) {
+        String email = EmailEmpresaValidator.normalizarOpcional(entrada, 255);
+        if (email == null || !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new IllegalArgumentException("E-mail inválido.");
+        }
+        return email;
+    }
+
+    private void bloquearFuncionario(long id, long empresa) {
+        var encontrado = jdbc.query("select id from funcionarios where id=? and empresa_id=? for update",
+            rs -> { return rs.next(); }, id, empresa);
+        if (!Boolean.TRUE.equals(encontrado)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado");
         }
     }
     @Transactional
     public Contato criar(long funcionarioId, ContatoRequest request) {
-        long t=tenant(); funcionario(funcionarioId,t); validate(request);
-        // Bloqueia funcionário: evita corrida na troca do contato principal.
-        jdbc.queryForObject("select id from funcionarios where id=? and empresa_id=? for update",
-            Long.class,funcionarioId,t);
+        long t = tenant();
+        bloquearFuncionario(funcionarioId, t);
+        var meios = validar(request);
         if(request.principal()) jdbc.update("update rh_funcionario_contatos set principal=false where empresa_id=? and funcionario_id=?",t,funcionarioId);
         Long id=jdbc.queryForObject("""
             insert into rh_funcionario_contatos(empresa_id,funcionario_id,nome,sexo,data_nascimento,principal)
             values (?,?,?,?,?,?) returning id
-            """,Long.class,t,funcionarioId,request.nome().trim(),request.sexo(),
+            """,Long.class,t,funcionarioId,request.nome().trim(),request.sexo() == null || request.sexo().isBlank() ? null : request.sexo(),
                 request.dataNascimento(),request.principal());
         if(id==null) throw new IllegalStateException("Contato não gravado");
-        salvarMeios(id,request.meios());
+        salvarMeios(id, meios);
         audit(t,id,"INSERT",Map.of("funcionarioId",funcionarioId,"nome",request.nome().trim()));
         return listar(funcionarioId).stream().filter(c->c.id()==id).findFirst().orElseThrow();
     }
     @Transactional
     public Contato atualizar(long funcionarioId,long id,ContatoRequest request) {
-        long t=tenant();funcionario(funcionarioId,t);validate(request);
-        jdbc.queryForObject("select id from funcionarios where id=? and empresa_id=? for update",Long.class,funcionarioId,t);
+        long t = tenant();
+        bloquearFuncionario(funcionarioId, t);
+        var meios = validar(request);
         int exists=jdbc.queryForObject("select count(*) from rh_funcionario_contatos where id=? and empresa_id=? and funcionario_id=?",
             Integer.class,id,t,funcionarioId);
         if(exists==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Contato não encontrado");
@@ -109,9 +138,9 @@ public class FuncionarioContatoService {
         jdbc.update("""
             update rh_funcionario_contatos set nome=?,sexo=?,data_nascimento=?,principal=?,
             data_atualizacao=now(),versao=versao+1 where id=? and empresa_id=? and funcionario_id=?
-            """,request.nome().trim(),request.sexo(),request.dataNascimento(),request.principal(),id,t,funcionarioId);
+            """,request.nome().trim(),request.sexo() == null || request.sexo().isBlank() ? null : request.sexo(),request.dataNascimento(),request.principal(),id,t,funcionarioId);
         jdbc.update("delete from rh_funcionario_contato_meios where contato_id=?",id);
-        salvarMeios(id,request.meios());
+        salvarMeios(id, meios);
         audit(t,id,"UPDATE",Map.of("nome",request.nome().trim()));
         return listar(funcionarioId).stream().filter(c->c.id()==id).findFirst().orElseThrow();
     }
@@ -122,7 +151,7 @@ public class FuncionarioContatoService {
     }
     @Transactional
     public void excluir(long funcionarioId,long id) {
-        long t=tenant();funcionario(funcionarioId,t);
+        long t=tenant(); bloquearFuncionario(funcionarioId,t);
         long total=jdbc.queryForObject("select count(*) from rh_funcionario_contatos where id=? and empresa_id=? and funcionario_id=?",
             Long.class,id,t,funcionarioId);
         if(total==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Contato não encontrado");

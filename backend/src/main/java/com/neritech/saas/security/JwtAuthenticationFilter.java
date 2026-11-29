@@ -1,9 +1,7 @@
 package com.neritech.saas.security;
 
 import com.neritech.saas.common.tenancy.TenantContext;
-import com.neritech.saas.empresa.domain.enums.StatusAssinatura;
-import com.neritech.saas.empresa.repository.AssinaturaEmpresaRepository;
-import com.neritech.saas.trial.service.TrialPolicy;
+import com.neritech.saas.empresa.service.AutorizacaoAssinaturaService;
 import com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,7 +26,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final SessaoUsuarioRepository sessaoUsuarioRepository;
-    private final AssinaturaEmpresaRepository assinaturaEmpresaRepository;
+    private final AutorizacaoAssinaturaService autorizacaoAssinaturaService;
 
     @Override
     protected void doFilterInternal(
@@ -91,16 +89,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (Exception e) {
             // If token is invalid, we just ignore it and let the request continue
             // SecurityConfig will handle whether the request is allowed or not
-            logger.warn("JWT validation failed: " + e.getMessage());
+            logger.debug("Falha na validação da sessão: " + e.getClass().getSimpleName());
         }
         
         try {
-            if (validatedEmpresaId != null && !isSubscriptionRoute(request.getServletPath())
-                    && assinaturaEmpresaRepository.findFirstByEmpresaIdOrderByDataFimDesc(validatedEmpresaId)
-                        .filter(assinatura -> assinatura.getStatus() == StatusAssinatura.TESTE)
-                        .filter(TrialPolicy::isExpired).isPresent()) {
-                response.sendError(HttpServletResponse.SC_PAYMENT_REQUIRED, "Período de teste encerrado.");
-                return;
+            if (validatedEmpresaId != null) {
+                var decisao = autorizacaoAssinaturaService.avaliar(validatedEmpresaId,
+                        request.getMethod(), request.getServletPath(),
+                        SecurityContextHolder.getContext().getAuthentication());
+                if (!decisao.permitido()) {
+                    response.sendError(decisao.httpStatus(), decisao.mensagem());
+                    return;
+                }
             }
             filterChain.doFilter(request, response);
         } finally {
@@ -109,9 +109,4 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
-    private boolean isSubscriptionRoute(String path) {
-        return path.equals("/usuarios/me") || path.equals("/usuarios/menu")
-                || path.startsWith("/v1/assinatura/") || path.equals("/v1/assinatura")
-                || path.startsWith("/auth/");
-    }
 }

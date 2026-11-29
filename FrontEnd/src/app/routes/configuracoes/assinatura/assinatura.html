@@ -1,240 +1,100 @@
-<div class="flex flex-col h-full bg-slate-50 relative min-h-screen">
+<main class="nt-assinatura min-h-screen space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+  <div role="tablist" aria-label="Seções da assinatura" (keydown)="navegarAbas($event)"
+    class="nt-assinatura-superficie flex flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm">
+    <button *ngFor="let aba of abas" type="button" role="tab" [id]="'assinatura-aba-' + aba.id"
+      [attr.aria-selected]="abaAtiva === aba.id" [attr.aria-controls]="'assinatura-painel-' + aba.id"
+      [attr.tabindex]="abaAtiva === aba.id ? 0 : -1" (click)="abaAtiva = aba.id"
+      class="nt-assinatura-aba inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm">
+      <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">{{ aba.icone }}</mat-icon>
+      {{ aba.nome }}
+    </button>
+  </div>
 
-  <!-- ===== Sticky Action Bar ===== -->
-  <div class="bg-white px-6 py-3.5 border-b border-slate-200/60 flex items-center justify-between sticky top-0 z-30 shadow-sm">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-md bg-[#635bff]/10 border border-[#635bff]/20 flex items-center justify-center">
-        <mat-icon class="text-[#635bff] !text-[16px]">credit_card</mat-icon>
-      </div>
-      <div>
-        <h1 class="text-sm font-bold text-slate-900 leading-tight">Gerenciar Assinatura</h1>
-        <span class="text-xs text-slate-500">Plano atual, faturamento e upgrades</span>
-      </div>
-    </div>
-    <div class="flex gap-2 items-center">
-      <button (click)="loadStatus()" [disabled]="loading"
-        class="px-3 py-1.5 rounded-md border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-colors text-xs flex items-center gap-1.5 disabled:opacity-50">
-        <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">refresh</mat-icon>
-        Atualizar
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-2xl font-bold tracking-tight">Assinatura</h1>
+    <button type="button" (click)="carregar()" [disabled]="loading"
+      class="nt-assinatura-acao inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold">
+      <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">refresh</mat-icon> Atualizar
+    </button>
+  </header>
+
+  <div class="space-y-4">
+    <div *ngIf="loading" class="nt-assinatura-secundario flex justify-center py-16 text-sm" role="status">Carregando assinatura…</div>
+    <ng-template #gerenciarCobranca>
+      <button *ngIf="assinatura.portalDisponivel" type="button" (click)="abrirPortal()" [disabled]="portalLoading"
+        class="nt-assinatura-primaria inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold">
+        <mat-icon aria-hidden="true" class="!text-base">open_in_new</mat-icon>{{portalLoading?'Abrindo…':'Gerenciar cobrança'}}
       </button>
-    </div>
+    </ng-template>
+    <ng-container *ngIf="!loading">
+      <section [hidden]="abaAtiva !== 'inicio'" id="assinatura-painel-inicio" role="tabpanel"
+        aria-labelledby="assinatura-aba-inicio" tabindex="0"
+        class="nt-assinatura-superficie overflow-hidden rounded-xl border shadow-sm">
+        <div class="nt-assinatura-divisor flex flex-wrap items-start justify-between gap-4 border-b p-5 md:p-6">
+          <div>
+            <p class="nt-assinatura-secundario text-xs font-semibold uppercase tracking-wide">Plano atual</p>
+            <h2 class="mt-1 text-xl font-extrabold">{{assinatura.plano || 'Sem plano'}}</h2>
+            <span class="nt-assinatura-status mt-2 inline-flex rounded-full border px-2.5 py-1 text-xs font-bold" [attr.data-tom]="tomStatus()">{{getStatusLabel()}}</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <ng-container *ngTemplateOutlet="gerenciarCobranca"></ng-container>
+            <button *ngIf="assinatura.status==='ATIVA' && !assinatura.cancelamentoAgendado" type="button" (click)="cancelar()" class="nt-assinatura-acao rounded-lg border px-4 py-2 text-sm font-semibold">Cancelar ao fim do período</button>
+            <button *ngIf="assinatura.cancelamentoAgendado" type="button" (click)="reativar()" class="nt-assinatura-acao nt-assinatura-reativar rounded-lg border px-4 py-2 text-sm font-semibold">Reativar renovação</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-4 md:p-6">
+          <div><p class="nt-assinatura-secundario text-[10px] font-bold uppercase tracking-wider">Valor</p><p class="mt-1 text-sm font-bold">{{assinatura.precoFormatado || '—'}} <span *ngIf="assinatura.periodicidade" class="nt-assinatura-secundario font-normal">/ {{assinatura.periodicidade==='ANUAL'?'ano':'mês'}}</span></p></div>
+          <div><p class="nt-assinatura-secundario text-[10px] font-bold uppercase tracking-wider">Renovação / vigência até</p><p class="mt-1 text-sm font-bold">{{assinatura.proximaCobranca || '—'}}</p></div>
+          <div *ngIf="assinatura.trial"><p class="nt-assinatura-secundario text-[10px] font-bold uppercase tracking-wider">Fim do teste</p><p class="mt-1 text-sm font-bold">{{assinatura.fimTrial || '—'}}</p></div>
+          <div *ngIf="assinatura.trial"><p class="nt-assinatura-secundario text-[10px] font-bold uppercase tracking-wider">Dias restantes</p><p class="nt-assinatura-destaque mt-1 text-sm font-bold">{{assinatura.diasRestantesTrial}}</p></div>
+          <div *ngIf="assinatura.cancelamentoAgendado"><p class="nt-assinatura-secundario text-[10px] font-bold uppercase tracking-wider">Cancelamento programado</p><p class="nt-assinatura-data-aviso mt-1 text-sm font-bold">{{assinatura.dataCancelamento || assinatura.proximaCobranca}}</p></div>
+        </div>
+        <div *ngIf="assinatura.status==='PAGAMENTO_PENDENTE' || assinatura.status==='INADIMPLENTE'" class="nt-assinatura-status border-t px-5 py-4 text-sm" data-tom="aviso">
+          O pagamento precisa de atenção. Abra o portal de cobrança para revisar a forma de pagamento.
+        </div>
+        <div *ngIf="assinatura.status==='TESTE_EXPIRADO'" class="nt-assinatura-status border-t px-5 py-4 text-sm" data-tom="erro">
+          O teste gratuito terminou. Escolha um plano para continuar usando as operações da oficina.
+        </div>
+        <div *ngIf="assinatura.status==='PAGAMENTO_PENDENTE' && !assinatura.portalDisponivel" class="nt-assinatura-secundario nt-assinatura-divisor border-t px-5 py-4 text-sm">A confirmação do Checkout ocorre pelo Stripe. Atualize esta tela após a confirmação.</div>
+      </section>
+
+      <section [hidden]="abaAtiva !== 'planos'" id="assinatura-painel-planos" role="tabpanel"
+        aria-labelledby="assinatura-aba-planos" tabindex="0">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="text-lg font-extrabold">Planos disponíveis</h2><p class="nt-assinatura-secundario text-sm">Cobrança mensal</p></div>
+        </div>
+        <div *ngIf="planos.length===0" class="nt-assinatura-superficie nt-assinatura-secundario rounded-xl border border-dashed p-8 text-center text-sm">Nenhum plano comercial está publicado no momento.</div>
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <article *ngFor="let plano of planos" class="nt-assinatura-superficie relative flex flex-col rounded-xl border p-5 shadow-sm" [class.nt-assinatura-plano-atual]="isPlanoAtual(plano)">
+            <span *ngIf="isPlanoAtual(plano)" class="nt-assinatura-selo absolute right-4 top-4 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase">Plano atual</span>
+            <h3 class="pr-20 text-base font-extrabold">{{plano.nome}}</h3>
+            <p class="nt-assinatura-secundario mt-2 min-h-10 text-sm">{{plano.descricao || 'Plano para gestão da oficina.'}}</p>
+            <p class="mt-4 text-2xl font-black">{{formatPrice(plano.precoMensal,plano.moeda)}}<span *ngIf="plano.precoMensal!==null" class="nt-assinatura-secundario ml-1 text-xs font-medium">/mês</span></p>
+            <ul class="nt-assinatura-divisor my-5 flex-1 space-y-2 border-t pt-4">
+              <li *ngFor="let item of features(plano)" class="flex items-start gap-2 text-sm"><mat-icon class="nt-assinatura-destaque !h-4 !w-4 !text-base">check</mat-icon>{{item}}</li>
+            </ul>
+            <button type="button" (click)="selecionarPlano(plano)" [disabled]="!podeSelecionarPlano(plano)" class="nt-assinatura-primaria w-full rounded-lg px-4 py-2.5 text-sm font-bold">
+              {{acaoPlano(plano)}}
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <section [hidden]="abaAtiva !== 'pagamentos'" id="assinatura-painel-pagamentos" role="tabpanel"
+        aria-labelledby="assinatura-aba-pagamentos" tabindex="0"
+        class="nt-assinatura-superficie overflow-hidden rounded-xl border shadow-sm">
+        <div class="nt-assinatura-divisor flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+          <h2 class="font-bold">Pagamentos e faturas</h2>
+          <ng-container *ngTemplateOutlet="gerenciarCobranca"></ng-container>
+        </div>
+        <div *ngIf="pagamentos.length===0" class="nt-assinatura-secundario px-5 py-8 text-center text-sm">Nenhuma fatura registrada.</div>
+        <div *ngIf="pagamentos.length>0" class="overflow-x-auto">
+          <table class="w-full min-w-[640px] text-left text-sm">
+            <thead class="nt-assinatura-tabela-cabecalho text-xs uppercase"><tr><th class="px-5 py-3">Fatura</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Valor</th><th class="px-5 py-3">Atualização</th><th class="px-5 py-3">Ação</th></tr></thead>
+            <tbody><tr *ngFor="let item of pagamentos" class="nt-assinatura-divisor border-t"><td class="px-5 py-3 font-mono text-xs">{{item.referencia}}</td><td class="px-5 py-3">{{item.status}}</td><td class="px-5 py-3">{{formatPrice(item.valor,item.moeda)}}</td><td class="px-5 py-3">{{item.pago_em || item.atualizado_em || '—'}}</td><td class="px-5 py-3"><a *ngIf="item.url_fatura" [href]="item.url_fatura" target="_blank" rel="noopener noreferrer" class="nt-assinatura-destaque font-semibold hover:underline">Abrir fatura</a><span *ngIf="!item.url_fatura" class="nt-assinatura-secundario">—</span></td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </ng-container>
   </div>
-
-  <div class="p-6 w-full space-y-6">
-
-    <!-- ===== Loading State ===== -->
-    <div *ngIf="loading" class="flex items-center justify-center py-20">
-      <div class="flex flex-col items-center gap-3">
-        <div class="w-8 h-8 border-3 border-[#635bff]/30 border-t-[#635bff] rounded-full animate-spin"></div>
-        <span class="text-sm text-slate-500 font-medium">Carregando assinatura...</span>
-      </div>
-    </div>
-
-    <!-- ===== Main Content ===== -->
-    <div *ngIf="!loading" class="space-y-6">
-
-      <!-- ===== Blocking Alerts ===== -->
-      <div *ngIf="assinatura.status === 'ATRASADO'" class="bg-amber-50 border border-amber-200 rounded-xl p-5 flex items-start gap-4 shadow-sm animate-pulse">
-        <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
-          <mat-icon class="text-amber-600">warning</mat-icon>
-        </div>
-        <div class="flex-1">
-          <h3 class="text-amber-900 font-extrabold text-sm uppercase tracking-tight">Pagamento Pendente</h3>
-          <p class="text-amber-800 text-xs mt-1 leading-relaxed">Detectamos uma falha no processamento do seu último pagamento. Seu acesso aos módulos internos foi temporariamente limitado até a regularização.</p>
-          <button (click)="abrirPortal()" class="mt-3 text-xs font-bold bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition-all flex items-center gap-2">
-            Regularizar Agora <mat-icon class="!text-xs !w-3 !h-3">arrow_forward</mat-icon>
-          </button>
-        </div>
-      </div>
-
-      <div *ngIf="assinatura.status === 'SUSPENSO'" class="bg-red-50 border border-red-200 rounded-xl p-5 flex items-start gap-4 shadow-sm">
-        <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
-          <mat-icon class="text-red-600">block</mat-icon>
-        </div>
-        <div class="flex-1">
-          <h3 class="text-red-900 font-extrabold text-sm uppercase tracking-tight">Acesso Suspenso</h3>
-          <p class="text-red-800 text-xs mt-1 leading-relaxed">Seu acesso ao sistema foi suspenso devido à falta de pagamento prolongada. Regularize sua assinatura para recuperar o acesso aos seus dados.</p>
-          <button (click)="abrirPortal()" class="mt-3 text-xs font-bold bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-all">
-            Reativar Assinatura
-          </button>
-        </div>
-      </div>
-
-      <div *ngIf="assinatura.status === 'CANCELADO'" class="bg-slate-50 border border-slate-200 rounded-xl p-5 flex items-start gap-4 shadow-sm">
-        <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
-          <mat-icon class="text-slate-600">no_sim</mat-icon>
-        </div>
-        <div class="flex-1">
-          <h3 class="text-slate-900 font-extrabold text-sm uppercase tracking-tight">Assinatura Cancelada</h3>
-          <p class="text-slate-700 text-xs mt-1 leading-relaxed">Sua assinatura foi cancelada e você não possui mais acesso aos módulos operacionais. Escolha um plano abaixo para reativar seu sistema.</p>
-        </div>
-      </div>
-
-      <!-- ===== Status Card ===== -->
-      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-        <div class="bg-gradient-to-r from-[#635bff]/5 to-transparent px-6 py-5 border-b border-slate-100">
-          <div class="flex items-center justify-between flex-wrap gap-4">
-            <div class="flex items-center gap-4">
-              <div class="w-12 h-12 rounded-xl bg-[#635bff] flex items-center justify-center shadow-lg shadow-[#635bff]/25">
-                <mat-icon class="text-white !text-[24px]">workspace_premium</mat-icon>
-              </div>
-              <div>
-                <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">{{ assinatura.plano || 'Carregando...' }}</h2>
-                <div class="flex items-center gap-2 mt-0.5">
-                  <span class="text-xs font-bold px-2 py-0.5 rounded-full border" [ngClass]="getStatusColor()">
-                    {{ getStatusLabel() }}
-                  </span>
-                  <span *ngIf="assinatura.precoFormatado" class="text-xs text-slate-500">
-                    · {{ assinatura.precoFormatado }}/mês
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button (click)="abrirPortal()" [disabled]="portalLoading || !assinatura.stripeCustomerId"
-                class="px-4 py-2 rounded-md bg-[#635bff] text-white font-semibold hover:bg-[#5147e5] shadow-sm transition-all text-sm flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
-                <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">open_in_new</mat-icon>
-                {{ portalLoading ? 'Abrindo...' : 'Gerenciar no Stripe' }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Details Row -->
-        <div class="px-6 py-4 grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div class="space-y-1">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</span>
-            <p class="text-sm font-bold text-slate-800">{{ getStatusLabel() }}</p>
-          </div>
-          <div class="space-y-1">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Próxima Cobrança</span>
-            <p class="text-sm font-bold text-slate-800">{{ assinatura.proximaCobranca || '—' }}</p>
-          </div>
-          <div class="space-y-1" *ngIf="assinatura.trial">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Início Trial</span>
-            <p class="text-sm font-bold text-slate-700">{{ assinatura.inicioTrial || '—' }}</p>
-          </div>
-          <div class="space-y-1" *ngIf="assinatura.trial">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Fim Trial</span>
-            <p class="text-sm font-bold text-slate-700">{{ assinatura.fimTrial || '—' }}</p>
-          </div>
-        </div>
-
-        <!-- Trial Banner -->
-        <div *ngIf="assinatura.trial" class="mx-6 mb-4 px-4 py-3 bg-[#635bff]/5 border border-[#635bff]/10 rounded-lg flex items-center gap-3">
-          <mat-icon class="text-[#635bff] !text-[20px]">info</mat-icon>
-          <div class="flex flex-col">
-            <span class="text-xs text-slate-900 font-bold">
-              Período de teste gratuito ativo ({{ assinatura.diasRestantesTrial }} dias restantes)
-            </span>
-            <span class="text-[11px] text-slate-600 mt-0.5">
-              Seu plano será cobrado automaticamente em {{ assinatura.fimTrial }}. Você pode gerenciar seu faturamento no portal Stripe.
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- ===== Plans Grid ===== -->
-      <div>
-        <h3 class="text-sm font-bold text-slate-700 mb-4">Planos Disponíveis</h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-
-          <div *ngFor="let plano of planos"
-            class="bg-white rounded-xl border overflow-hidden shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg relative"
-            [ngClass]="isPlanoAtual(plano) ? 'border-[#635bff] ring-1 ring-[#635bff]/20' : 'border-slate-200'">
-
-            <!-- Current Plan Badge -->
-            <div *ngIf="isPlanoAtual(plano)"
-              class="absolute -top-px left-1/2 -translate-x-1/2 bg-[#635bff] text-white text-[10px] font-bold px-3 py-0.5 rounded-b-md shadow-sm">
-              PLANO ATUAL
-            </div>
-
-            <!-- Promo Badge -->
-            <div *ngIf="plano.badge && !isPlanoAtual(plano)"
-              class="absolute -top-px left-1/2 -translate-x-1/2 bg-amber-500 text-white text-[9px] font-extrabold px-3 py-0.5 rounded-b-md shadow-sm tracking-wider uppercase">
-              {{ plano.badge }}
-            </div>
-
-            <!-- Popular Badge -->
-            <div *ngIf="plano.destaque && !plano.badge && !isPlanoAtual(plano)"
-              class="absolute -top-px left-1/2 -translate-x-1/2 bg-emerald-500 text-white text-[10px] font-bold px-3 py-0.5 rounded-b-md shadow-sm">
-              MAIS POPULAR
-            </div>
-
-            <div class="p-5 pt-6">
-              <!-- Plan Name -->
-              <h4 class="text-base font-extrabold text-slate-900 tracking-tight">{{ plano.nome }}</h4>
-              <p class="text-xs text-slate-500 mt-0.5 mb-3 leading-relaxed">{{ plano.descricao }}</p>
-
-              <!-- Price -->
-              <div class="flex items-baseline gap-1 mb-2">
-                <ng-container *ngIf="plano.preco !== 'Sob Consulta'">
-                  <span class="text-xs font-bold text-slate-400">R$</span>
-                  <span class="text-3xl font-extrabold text-slate-900 tracking-tighter">{{ plano.preco }}</span>
-                  <span class="text-xs text-slate-400">/mês</span>
-                </ng-container>
-                <ng-container *ngIf="plano.preco === 'Sob Consulta'">
-                  <span class="text-2xl font-extrabold text-slate-900 tracking-tight">{{ plano.preco }}</span>
-                </ng-container>
-              </div>
-
-              <!-- Promo Info Box -->
-              <div *ngIf="plano.promoInfo" class="mb-4 p-2.5 bg-amber-50 border border-amber-100 text-[#d97706] text-[11px] font-semibold rounded-lg leading-normal">
-                {{ plano.promoInfo }}
-              </div>
-
-              <!-- Action Button -->
-              <button (click)="selecionarPlano(plano)" [disabled]="portalLoading"
-                class="w-full py-2 rounded-md font-bold text-sm transition-all flex items-center justify-center gap-1.5"
-                [ngClass]="isPlanoAtual(plano)
-                  ? 'bg-slate-100 text-slate-500 cursor-default'
-                  : plano.destaque
-                    ? 'bg-[#635bff] text-white hover:bg-[#5147e5] shadow-sm'
-                    : 'border border-slate-200 text-slate-700 hover:border-[#635bff] hover:text-[#635bff]'">
-                {{ isPlanoAtual(plano) ? 'Seu plano atual' : (plano.buttonLabel || 'Alterar para este plano') }}
-              </button>
-
-
-              <!-- Divider -->
-              <div class="border-t border-slate-100 my-4"></div>
-
-              <!-- Features -->
-              <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">O que está incluído:</p>
-              <ul class="space-y-2">
-                <li *ngFor="let f of plano.features" class="flex items-start gap-2 text-xs text-slate-700 leading-relaxed">
-                  <span class="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-                    [ngClass]="isPlanoAtual(plano) ? 'bg-[#635bff] text-white' : 'bg-[#635bff]/10 text-[#635bff]'">
-                    <mat-icon class="!text-[10px] !w-[10px] !h-[10px]">check</mat-icon>
-                  </span>
-                  {{ f }}
-                </li>
-              </ul>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <!-- ===== Help Footer ===== -->
-      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-        <div class="px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-md bg-emerald-50 border border-emerald-100 flex items-center justify-center">
-              <mat-icon class="text-emerald-600 !text-[16px]">support_agent</mat-icon>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-slate-800">Precisa de ajuda com sua assinatura?</p>
-              <p class="text-[11px] text-slate-500">Nosso time está disponível via Chat Online de Seg. a Sex. das 8:30 às 18:00</p>
-            </div>
-          </div>
-          <a href="https://tawk.to/chat/6a42ce3ad118e21d49b241b4/1jsafb5hm" target="_blank" rel="noopener" (click)="openChat($event)"
-            class="px-3 py-1.5 rounded-md border border-emerald-200 text-emerald-700 font-semibold hover:bg-emerald-50 transition-colors text-xs flex items-center gap-1.5">
-            <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">chat</mat-icon>
-            Iniciar Chat Online
-          </a>
-        </div>
-      </div>
-
-    </div>
-  </div>
-</div>
+</main>

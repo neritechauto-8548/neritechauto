@@ -46,7 +46,8 @@ em `matriz.md`.
 | Fundação FIPE | A consulta oficial cobre carros e utilitários, motos e caminhões. A Fundação informa que não oferece API. [Consulta oficial](https://fipe.org.br/pt-br/indices/veiculos) | Referência para consulta manual. |
 | Carpedia | A API v2 oferece catálogo e consultas por credencial. Os termos exigem licença própria para guardar e reutilizar o catálogo. As imagens são identificadas como ilustrações geradas por IA. [API v2](https://www.carpedia.com.br/desenvolvedores/docs) · [Termos](https://www.carpedia.com.br/termos) | Candidato de dados técnicos condicionado a contrato. As imagens disponíveis não atendem ao requisito de fotografia real. |
 | FIPE API Brasil | A documentação sinaliza mídia opcional nos planos pagos. Uma foto pode representar a família e não garante ano, cor ou versão. [Documentação do provedor](https://fipeapibrasil.com.br/docs) | Candidato a mídia complementar após confirmação da licença comercial de cada origem e da correspondência por geração. |
-| Placadata | A API documenta consultas autenticadas por placa, com ficha técnica e galeria. [Documentação do provedor](https://placadata.com/docs/) | Consulta pontual depende de credencial e autorização para a finalidade. A documentação consultada não comprova autorização para reconstruir um catálogo. |
+| Placadata | A
+ltada não comprova autorização para reconstruir um catálogo. |
 
 A carga externa depende de autorização comercial comprovada e de credenciais.
 Foram importadas zero marcas, zero modelos, zero versões e zero imagens nesta

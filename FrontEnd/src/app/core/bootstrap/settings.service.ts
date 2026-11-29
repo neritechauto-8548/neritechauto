@@ -35,7 +35,7 @@ export class SettingsService {
 
   private storedOptions: AppSettings = this.store.get(this.key);
 
-  options: AppSettings = Object.assign(defaults, this.storedOptions);
+  options: AppSettings = { ...defaults, ...this.storedOptions };
 
   languages = ['en-US', 'zh-CN', 'zh-TW', 'pt-BR'];
 
@@ -44,6 +44,7 @@ export class SettingsService {
   constructor() {
     this.translate.addLangs(this.languages);
     this.applyThemeColors();
+    this.aplicarPesoDoTexto();
   }
 
   applyThemeColors() {
@@ -80,10 +81,15 @@ export class SettingsService {
   }
 
   setOptions(options?: Partial<AppSettings>) {
-    this.options = Object.assign(defaults, this.options, options);
+    this.options = { ...this.options, ...options };
     this.store.set(this.key, this.options);
     this.applyThemeColors();
+    this.aplicarPesoDoTexto();
     this.notify$.next(this.options);
+  }
+
+  private aplicarPesoDoTexto(): void {
+    this.htmlElement.classList.toggle('tema-texto-negrito', this.options.textoNegrito === true);
   }
 
   setDirection(dir?: Direction) {

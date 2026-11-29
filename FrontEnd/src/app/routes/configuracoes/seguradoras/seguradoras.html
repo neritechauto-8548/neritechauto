@@ -1,10 +1,4 @@
 <main class="seguradoras-page">
-  <nav class="breadcrumb" aria-label="Caminho de navegação">
-    <span>Sistema Ultracar</span><span class="separator">›</span>
-    <span>Gestão de recursos</span><span class="separator">›</span>
-    <span class="current">Seguradoras</span>
-  </nav>
-
   <header class="page-heading">
     <h1>Seguradoras <span class="help-icon" title="Cadastros de seguradoras">?</span></h1>
     <button type="button" class="btn primary new-button" (click)="novo()">
@@ -88,6 +82,7 @@
 @if (drawer) {
   <dialog #seguradoraDialog class="seguradora-dialog" (cancel)="cancelarDialogo($event)"
     [attr.aria-label]="drawer==='cadastro'?'Cadastro de seguradora':'Filtro avançado de seguradoras'">
+  <p-toast position="top-right" [baseZIndex]="2147483000" [style]="{ top: '76px', zIndex: '2147483000' }" />
   <div class="drawer-backdrop" (click)="fechar()" aria-hidden="true"></div>
   <aside class="drawer" [class.wide-drawer]="drawer==='cadastro'">
     @if (drawer === 'cadastro') {
@@ -104,7 +99,7 @@
           <h3>Dados gerais</h3>
           <div class="fields two-cols">
             <label class="field full-width"><span class="field-label">CNPJ <span class="required">*</span></span>
-              <input #cnpjInput name="cnpj" type="text" inputmode="numeric" autocomplete="off"
+              <input #cnpjInput name="cnpj" type="text" autocapitalize="characters" autocomplete="off"
                 [(ngModel)]="form.cnpj" (ngModelChange)="alterarCnpj($event)" maxlength="18"
                 placeholder="Informe um CNPJ" required [attr.aria-invalid]="form.cnpj && !cnpjValido"/>
             </label>
@@ -128,14 +123,26 @@
               <input name="email" [(ngModel)]="form.email" type="email" maxlength="255"
                 placeholder="Informe um email" email/>
             </label>
-            <label class="field">Estado (UF)
-              <input name="estado" [(ngModel)]="form.estado" maxlength="2" pattern="[A-Za-z]{2}"
-                placeholder="UF" autocapitalize="characters"/>
+            <label class="field"><span>Estado (UF) <span class="required">*</span></span>
+              <select name="estado" [(ngModel)]="form.estado" (ngModelChange)="mudarEstado($event)"
+                aria-label="Selecione o estado" required>
+                <option value="">Selecione um estado</option>
+                @for (uf of estados; track uf[0]) { <option [value]="uf[0]">{{uf[0]}} — {{uf[1]}}</option> }
+              </select>
             </label>
-            <label class="field">Cidade
-              <input name="cidade" [(ngModel)]="form.cidade" maxlength="100"
-                placeholder="Informe a cidade"/>
+            <label class="field"><span>Cidade</span>
+              @if (cidadesErro) {
+                <input name="cidade" [(ngModel)]="form.cidade" maxlength="100"
+                  placeholder="Informe a cidade" [disabled]="!form.estado"/>
+              } @else {
+                <select name="cidade" [(ngModel)]="form.cidade" [disabled]="!form.estado || buscandoCidades">
+                  <option value="">{{buscandoCidades ? 'Carregando cidades...' : form.estado ? 'Selecione uma cidade' : 'Selecione um estado primeiro'}}</option>
+                  @if (form.cidade && !cidades.includes(form.cidade)) { <option [value]="form.cidade">{{form.cidade}}</option> }
+                  @for (cidade of cidades; track cidade) { <option [value]="cidade">{{cidade}}</option> }
+                </select>
+              }
             </label>
+            @if (cidadesErro) { <p class="city-warning full-width" role="status">{{cidadesErro}}</p> }
             <label class="field full-width">Observações
               <textarea name="observacoes" [(ngModel)]="form.observacoes" maxlength="4000"
                 placeholder="Informe uma observação" rows="2"></textarea>
@@ -201,19 +208,19 @@
       <form class="drawer-form filter-form" id="seguradora-filtros" (ngSubmit)="aplicarFiltro()">
         <div class="fields two-cols">
           <label class="field">CNPJ
-            <input name="filtroCnpj" [(ngModel)]="filtroCnpj"
-              (ngModelChange)="alterarFiltroCnpj($event)" maxlength="18" inputmode="numeric"
+            <input name="filtroCnpj" [(ngModel)]="filtroRascunho.cnpj"
+              (ngModelChange)="alterarFiltroCnpj($event)" maxlength="18" autocapitalize="characters"
               placeholder=""/>
           </label>
           <label class="field">Nome
-            <input name="filtroNome" [(ngModel)]="filtroNome" maxlength="255" placeholder="Informe um nome"/>
+            <input name="filtroNome" [(ngModel)]="filtroRascunho.nome" maxlength="255" placeholder="Informe um nome"/>
           </label>
           <label class="field">Nome fantasia
-            <input name="filtroFantasia" [(ngModel)]="filtroFantasia" maxlength="255"
+            <input name="filtroFantasia" [(ngModel)]="filtroRascunho.fantasia" maxlength="255"
               placeholder="Informe um nome fantasia"/>
           </label>
           <label class="field">Situação
-            <select name="filtroSituacao" [(ngModel)]="filtroSituacao">
+            <select name="filtroSituacao" [(ngModel)]="filtroRascunho.situacao">
               <option value="">Selecionar situação</option>
               <option value="ativo">Ativado</option>
               <option value="inativo">Desativado</option>

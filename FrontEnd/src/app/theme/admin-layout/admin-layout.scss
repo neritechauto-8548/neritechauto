@@ -257,8 +257,10 @@ html.theme-dark .nt-collapse-button{color:#e5e7eb}
 html.theme-dark .nt-collapse-button:hover,
 html.theme-dark .matero-sidemenu .menu-heading:hover{background:#303030;color:#fff}
 html.theme-dark .matero-sidemenu .menu-heading{color:#e5e7eb}
+html.theme-dark .matero-sidemenu .menu-item.expanded > .menu-toggle{background:#303030}
 html.theme-dark .matero-sidemenu .menu-item.active > .menu-heading{background:#10213c;color:#c7dcff}
 html.theme-dark .matero-sidemenu .menu-icon{color:#d1d5db}
+html.theme-dark .matero-sidemenu .menu-item.active > .menu-heading .menu-icon{color:#c7dcff!important}
 html.theme-dark .nt-attendance{background:#292929;border-color:#414141}
 html.theme-dark .nt-attendance-out{background:#222;color:#f1f1f1;border-color:#4a4a4a}
 html.theme-dark .nt-sidebar-footer{border-color:#3b3b3b}
@@ -266,11 +268,6 @@ html.theme-dark .nt-sidebar-footer{border-color:#3b3b3b}
 .matero-page-content{min-height:100%}
 
 /* Help shortcut goes to the configured, real support portal (not a fake chat). */
-.nt-floating-help{position:fixed;z-index:1090;right:20px;bottom:18px;display:grid;place-items:center;width:50px;height:50px;border:1px solid #79d933;border-radius:50%;background:#8bf14f;color:#10223e;box-shadow:0 3px 12px rgba(0,0,0,.11);text-decoration:none}
-.nt-floating-help:hover{background:#a3ff64}
-.nt-floating-help:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}
-.nt-floating-help svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:600px){.nt-floating-help{right:12px;bottom:12px;width:44px;height:44px}}
 
 /* Dedicated CRM navigation; same auth session, no duplicated global sidebar. */
 .nt-crm-layout.is-crm{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100%}

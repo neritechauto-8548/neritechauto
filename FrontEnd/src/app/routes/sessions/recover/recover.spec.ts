@@ -80,16 +80,11 @@ describe('AUTH-002 Recuperar acesso — seguro e acessível', () => {
     expect(back?.getAttribute('href')).toBe('/auth/login');
     expect(back?.textContent).toContain('Voltar para o login');
   });
-  it('abre o modal de ajuda para recuperar o login', () => {
-    const toggle = fixture.nativeElement.querySelector('.auth-help-toggle') as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    toggle.click();
-    fixture.detectChanges();
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(fixture.nativeElement.querySelector('#recover-dialog-title')?.textContent)
-      .toContain('Recuperação da conta de acesso');
-    expect(fixture.nativeElement.querySelector('.auth-dialog-card')?.textContent)
-      .toContain('administrador de contas');
+  it('não exibe atalhos auxiliares removidos da recuperação de senha', () => {
+    const conteudo = fixture.nativeElement.textContent as string;
+    expect(conteudo).not.toContain('Não lembro meu login');
+    expect(conteudo).not.toContain('Central de ajuda');
+    expect(fixture.nativeElement.querySelector('.auth-dialog-backdrop')).toBeNull();
   });
 
 });

@@ -1,4 +1,8 @@
-/* ADM-004 — Ficha de Funcionários. Somente estilos necessários às imagens de referência. */
+@use '../funcionarios-tema' as tema;
+
+@include tema.superficies;
+
+/* ADM-004 — Ficha de Funcionários. */
 :host {
   display: block;
   height: 100%;
@@ -7,54 +11,81 @@
   font-family: inherit;
 }
 
-/* A ficha tem cores explícitas no template para preservar o tema claro; adapte
-   as superfícies e os controles quando a preferência global estiver escura. */
-:host-context(html.theme-dark) > div {
-  background-color: #1f1f1f !important;
-  color: #e5e7eb;
+.nt-funcionario-conteudo {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
-:host-context(html.theme-dark) header,
-:host-context(html.theme-dark) nav,
-:host-context(html.theme-dark) section,
-:host-context(html.theme-dark) fieldset {
-  border-color: #414141 !important;
+
+.nt-funcionario-salvar {
+  position: fixed;
+  z-index: 1200;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(800px, calc(100% - 24px));
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #dce1e8;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px #17203324;
 }
-:host-context(html.theme-dark) section,
-:host-context(html.theme-dark) fieldset,
-:host-context(html.theme-dark) form > div,
-:host-context(html.theme-dark) .bg-white {
-  background-color: #222 !important;
-  color: #e5e7eb;
+
+@mixin ficha-escura {
+  @include tema.escuro;
+
+  :is(.border-\[\#e1e5eb\], .border-\[\#e3e7ed\], .border-\[\#d8dee8\]) {
+    border-color: var(--func-borda);
+  }
+
+  button.border-\[\#cbd3df\] { border-color: var(--func-borda-campo); }
+
+  :is(.text-\[\#101828\], .text-\[\#111827\], .text-\[\#252a30\]) {
+    color: var(--func-texto);
+  }
+
+  :is(.text-\[\#8a96a6\], .text-\[\#8996a6\], .text-\[\#8b98a7\]) {
+    color: var(--func-suave);
+  }
+
+  :is(.bg-\[\#eef0f2\], .bg-\[\#f1f3f5\], .bg-\[\#f3f4f6\], .bg-\[\#f3f5f7\], .bg-\[\#f4f5f7\], .hover\:bg-\[\#e8ecf2\]:hover) {
+    background-color: var(--func-realce);
+  }
+
+  :is(.text-\[\#1d7fc9\], .text-\[\#173b8f\]) { color: var(--func-acento); }
+
+  :is(.bg-\[\#d8e7ff\], .bg-\[\#d9e7ff\], .bg-\[\#dae9ff\], .bg-\[\#e8efff\], .bg-\[\#e7f4ff\], .bg-\[\#18328A\], nav button[aria-current='page']) {
+    background-color: var(--func-selecao);
+    color: var(--func-acento);
+  }
+
+  label.bg-\[\#eef0f3\]:not(.bg-\[\#18328A\]),
+  nav button:not(:disabled, [aria-current='page']):hover {
+    background-color: var(--func-realce);
+  }
+
+  .nt-funcionario-perfil-opcao:not(.bg-\[\#18328A\]) {
+    background-color: var(--func-realce) !important;
+    color: var(--func-texto) !important;
+  }
+
+  :is(.border-\[\#b8c9f8\], .border-sky-300) { border-color: #52668b; }
+
+  .nt-funcionario-salvar {
+    border-color: var(--func-borda);
+    box-shadow: 0 4px 18px rgb(0 0 0 / 36%);
+  }
 }
-:host-context(html.theme-dark) h1,
-:host-context(html.theme-dark) h2,
-:host-context(html.theme-dark) h3,
-:host-context(html.theme-dark) label,
-:host-context(html.theme-dark) p,
-:host-context(html.theme-dark) span,
-:host-context(html.theme-dark) legend {
-  color: #e5e7eb;
+
+:host-context(html.theme-dark) > .nt-funcionario-ficha {
+  @include ficha-escura;
+  background-color: var(--func-fundo);
 }
-:host-context(html.theme-dark) input:not([type="file"]),
-:host-context(html.theme-dark) select,
-:host-context(html.theme-dark) textarea {
-  border-color: #51596a !important;
-  background-color: #2d2d2d !important;
-  color: #f3f4f6 !important;
-}
-:host-context(html.theme-dark) input::placeholder,
-:host-context(html.theme-dark) textarea::placeholder {
-  color: #9ca3af !important;
-}
-:host-context(html.theme-dark) button {
-  color: #e5e7eb;
-}
-:host-context(html.theme-dark) .text-slate-500,
-:host-context(html.theme-dark) .text-slate-400,
-:host-context(html.theme-dark) .text-\[\#8a96a6\],
-:host-context(html.theme-dark) .text-\[\#8996a6\],
-:host-context(html.theme-dark) .text-\[\#8b98a7\] {
-  color: #9ca3af !important;
+
+::ng-deep html.theme-dark .nt-funcionario-dialog {
+  @include ficha-escura;
 }
 :host input,
 :host select,

@@ -2,13 +2,13 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
-import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
-import { finalize } from 'rxjs';
+import { finalize, map, of, switchMap } from 'rxjs';
 import { ItemConfiguracao, ItensConfiguracaoService } from '../preferencias/itens-configuracao.service';
 import { ConfiguracaoComplementarEmpresaService } from './services/configuracao-complementar-empresa.service';
 import { AreaRecurso, RecursosApi } from '../../produtos-servicos/servicos/recursos-api.service';
 import { ConfiguracoesFiscaisEmpresaComponent } from './fiscal/configuracoes-fiscais-empresa';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 
 type SecaoConfig = 'ATENDIMENTO' | 'COMERCIAL' | 'ESTOQUE_FINANCEIRO' | 'INTEGRACOES' | 'GESTAO_PATIO'
   | 'TAGS_ITENS' | 'FERIADOS_LOCAIS' | 'PRODUTO_COMPOSICAO' | 'PRODUTO_CUSTO_LUCRO' | 'COMPRAS'
@@ -21,7 +21,7 @@ const PADROES: Record<string, Record<string, any>> = {
   ATENDIMENTO: { campoKmObrigatorio: false, campoPrismaObrigatorio: false, campoNivelTanqueObrigatorio: false, exibirCamposIndicacaoCorretor: false, vincularObservacoesOrdensAtividades: false, preencherFolhaMecanicoAutomaticamente: false },
   COMERCIAL: { margemReferencia: 0, descontoMaximoPeca: 0, descontoMaximoServico: 0, aplicarAcrescimoOs: false },
   ESTOQUE_FINANCEIRO: { baixaAutomaticaEstoque: true, notificarEstoqueMinimo: false, modoCondicaoPagamento: 'CONDICOES_PAGAMENTO' },
-  INTEGRACOES: { valorHoraPintura: 0, areaPintura: '', valorHoraTroca: 0, areaTroca: '', valorHoraReparacao: 0, areaReparacao: '', utilizarChecklistBosch: false, enviarOsMyBcsAutomaticamente: false, receberEventosMyBcs: false },
+  INTEGRACOES: { valorHoraPintura: 0, areaPintura: '', valorHoraTroca: 0, areaTroca: '', valorHoraReparacao: 0, areaReparacao: '' },
   GESTAO_PATIO: { criarAtividadeAoGerarOs: false, moverCartaoAoFecharOs: false },
   FERIADOS_LOCAIS: { feriados: [] },
   PRODUTO_COMPOSICAO: { percentualIpi: false, frete: false, custoFixo: false, despesasOperacionais: false, substituicaoTributaria: false, outrasDespesas: false, icmsDesoneracao: false, calcularMargemLucro: false },
@@ -35,7 +35,7 @@ const PADROES: Record<string, Record<string, any>> = {
 @Component({
   selector: 'nt-configuracoes-empresa',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, ToastModule, ConfiguracoesFiscaisEmpresaComponent],
+  imports: [CommonModule, FormsModule, ButtonModule, ConfiguracoesFiscaisEmpresaComponent],
   templateUrl: './configuracoes-empresa.html',
   styleUrl: './configuracoes-empresa.scss'
 })
@@ -45,6 +45,7 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
   private readonly recursosApi = inject(RecursosApi);
   private readonly mensagens = inject(MessageService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly confirmacao = inject(ConfirmationService);
   @Input() nomeEmpresa = '';
   @Input() cnpjEmpresa = '';
   @Output() fechar = new EventEmitter<void>();
@@ -78,6 +79,7 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
   loading = true;
   saving = false;
   erro = '';
+  erroTags = '';
   dados: Record<string, Record<string, any>> = {};
   originais: Record<string, string> = {};
   versoes: Record<string, number | null> = {};
@@ -104,7 +106,7 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
       ATENDIMENTO: 'Campos obrigatórios e rotina de atendimento dos orçamentos e O.S.',
       COMERCIAL: 'Margens, descontos e acréscimos aplicados aos itens da O.S.',
       ESTOQUE_FINANCEIRO: 'Baixa automática de estoque e geração financeira da O.S.',
-      INTEGRACOES: 'Valores, áreas e regras usadas nas integrações da ordem de serviço.',
+      INTEGRACOES: 'Valores por hora e áreas usados na criação de peças da ordem de serviço.',
       GESTAO_PATIO: 'Criação e conclusão automática de atividades vinculadas à O.S.',
       TAGS_ITENS: 'Tags usadas para classificar itens da ordem de serviço.',
       FERIADOS_LOCAIS: 'Feriados estaduais e municipais descontados da validade do Atestado de GNV.',
@@ -132,10 +134,22 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
   get alterado(): boolean { return this.secaoAtual !== 'TAGS_ITENS' && !this.secaoAtual.startsWith('FISCAL_') && this.serializar(this.dados[this.secaoAtual] || {}) !== (this.originais[this.secaoAtual] || this.serializar(PADROES[this.secaoAtual] || {})); }
 
   ngOnInit(): void {
+    this.carregarConfiguracoes();
+  }
+
+  recarregarConfiguracoes(): void {
+    if (!this.loading) this.carregarConfiguracoes();
+  }
+
+  private carregarConfiguracoes(): void {
+    this.loading = true;
+    this.erro = '';
+    this.versoes = {};
+    this.originais = {};
+    for (const secao of Object.keys(PADROES)) this.dados[secao] = structuredClone(PADROES[secao]);
     this.recursosApi.areas({ ativo: true }).subscribe({ next: areas => this.areasRecursos = areas || [], error: () => this.areasRecursos = [] });
     this.api.listar().pipe(finalize(() => { this.loading = false; this.cdr.markForCheck(); })).subscribe({
       next: configuracoes => {
-        for (const secao of Object.keys(PADROES)) this.dados[secao] = structuredClone(PADROES[secao]);
         for (const configuracao of configuracoes || []) {
           this.dados[configuracao.secao] = { ...(this.dados[configuracao.secao] || {}), ...configuracao.dados };
           this.versoes[configuracao.secao] = configuracao.versao;
@@ -148,14 +162,19 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
   }
 
   selecionar(secao: SecaoConfig): void {
+    if (this.saving || secao === this.secaoAtual) return;
+    this.confirmarDescarte(() => this.abrirSecao(secao));
+  }
+
+  private abrirSecao(secao: SecaoConfig): void {
     this.secaoAtual = secao;
     if (secao === 'TAGS_ITENS') this.carregarTags();
   }
   alternarGrupo(grupo: string): void { this.aberto[grupo] = !this.aberto[grupo]; }
-  fecharPainel(): void { this.fechar.emit(); }
+  fecharPainel(): void { this.confirmarDescarte(() => this.fechar.emit()); }
   alternarTamanho(): void { this.maximizada = !this.maximizada; }
   salvar(): void {
-    if (!this.alterado || this.saving) return;
+    if (!this.alterado || this.saving || this.loading || this.erro) return;
     const secao = this.secaoAtual;
     this.saving = true;
     this.api.salvar(secao, this.dados[secao], this.versoes[secao] ?? null).pipe(finalize(() => this.saving = false)).subscribe({
@@ -172,6 +191,25 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
     const secao = this.secaoAtual;
     this.dados[secao] = JSON.parse(this.originais[secao] || this.serializar(PADROES[secao] || {}));
   }
+  private confirmarDescarte(continuar: () => void): void {
+    if (this.saving) return;
+    if (!this.alterado) {
+      continuar();
+      return;
+    }
+    this.confirmacao.confirm({
+      title: 'Descartar alterações?',
+      message: 'As alterações desta seção ainda não foram salvas.',
+      confirmText: 'Descartar alterações',
+      cancelText: 'Continuar editando',
+      type: 'warning',
+      icon: 'warning'
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.cancelar();
+      continuar();
+    });
+  }
   isBooleano(chave: string): boolean { return typeof this.dados[this.secaoAtual]?.[chave] === 'boolean'; }
   alternar(chave: string): void { this.dados[this.secaoAtual][chave] = !this.dados[this.secaoAtual][chave]; }
   rotulo(chave: string): string {
@@ -179,7 +217,7 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
       campoKmObrigatorio: 'Campo KM obrigatório', campoPrismaObrigatorio: 'Campo Prisma obrigatório', campoNivelTanqueObrigatorio: 'Campo nível de tanque obrigatório',
       exibirCamposIndicacaoCorretor: 'Exibir campos de indicação de corretor', vincularObservacoesOrdensAtividades: 'Vincular observações de ordens de serviço e atividades', preencherFolhaMecanicoAutomaticamente: 'Preencher folha do mecânico automaticamente',
       aplicarAcrescimoOs: 'Aplicar acréscimo na O.S', baixaAutomaticaEstoque: 'Dar baixa automática no estoque', notificarEstoqueMinimo: 'Notificação de estoque mínimo',
-      utilizarChecklistBosch: 'Utilizar checklist Bosch', enviarOsMyBcsAutomaticamente: 'Enviar O.S automaticamente para MyBCS', receberEventosMyBcs: 'Receber eventos MyBCS', criarAtividadeAoGerarOs: 'Criar atividade ao gerar O.S', moverCartaoAoFecharOs: 'Mover card para concluído ao fechar/cancelar O.S',
+      criarAtividadeAoGerarOs: 'Criar atividade ao gerar O.S', moverCartaoAoFecharOs: 'Mover card para concluído ao fechar/cancelar O.S',
       percentualIpi: 'Percentual do IPI', frete: 'Frete', custoFixo: 'Custo fixo', despesasOperacionais: 'Despesas operacionais', substituicaoTributaria: 'Substituição tributária', outrasDespesas: 'Outras despesas', icmsDesoneracao: 'ICMS desoneração', calcularMargemLucro: 'Calcular margem de lucro',
       bloquearCfopSaida: 'Bloquear CFOP de saída na importação da compra', permitirExcluirItensImportados: 'Permitir exclusão de itens na importação de compras', permitirPrecoVendaNaCompra: 'Permitir informar preço de venda no item da compra', exigirMotivoCancelamento: 'Exigir motivo ao cancelar compra',
       parcelasLivresVendaDireta: 'Permitir parcelas livres na venda direta', dataVendaReferenciaVencimento: 'Usar a data da venda como referência do vencimento', permitirLiquidoNegativoPagar: 'Permitir valor líquido negativo em contas a pagar'
@@ -198,7 +236,16 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
   }
   itensFiltrados(): ItemConfiguracao[] { const q = this.buscaTag.trim().toLocaleLowerCase('pt-BR'); return this.itens.filter(item => item.descricao.toLocaleLowerCase('pt-BR').includes(q)); }
   abrirCriacaoTag(): void { this.descricaoTag = ''; this.corTag = '#899198'; this.modalTag = true; }
-  carregarTags(): void { this.itensApi.listar('ORDEM_SERVICO_TAG_ITEM', this.buscaTag).subscribe({ next: itens => this.itens = itens || [], error: () => this.itens = [] }); }
+  carregarTags(): void {
+    this.erroTags = '';
+    this.itensApi.listar('ORDEM_SERVICO_TAG_ITEM', this.buscaTag).subscribe({
+      next: itens => this.itens = itens || [],
+      error: erro => {
+        this.itens = [];
+        this.erroTags = erro?.error?.message || erro?.message || 'Não foi possível carregar as tags. Tente novamente.';
+      }
+    });
+  }
   salvarTag(): void {
     const descricao = this.descricaoTag.trim();
     if (descricao.length < 2 || this.saving) return;
@@ -209,11 +256,36 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
     });
   }
   excluirTag(item: ItemConfiguracao): void {
-    this.itensApi.excluir(item.id, item.grupo).subscribe({ next: () => { this.itens = this.itens.filter(atual => atual.id !== item.id); this.mensagens.add({ severity: 'success', summary: 'Tag removida', detail: 'Tag removida com sucesso.' }); }, error: erro => this.mensagens.add({ severity: 'error', summary: 'Erro ao remover tag', detail: erro?.error?.message || 'Não foi possível remover.' }) });
+    if (this.saving) return;
+    this.confirmacao.confirm({
+      title: 'Remover tag?',
+      message: `A tag “${item.descricao}” será removida desta empresa.`,
+      confirmText: 'Remover tag',
+      cancelText: 'Manter tag',
+      type: 'danger',
+      icon: 'danger'
+    }).pipe(
+      switchMap(confirmado => {
+        if (!confirmado) return of({ confirmado: false });
+        this.saving = true;
+        return this.itensApi.excluir(item.id, item.grupo).pipe(map(() => ({ confirmado: true })));
+      }),
+      finalize(() => this.saving = false)
+    ).subscribe({
+      next: resposta => {
+        if (!resposta.confirmado) return;
+        this.itens = this.itens.filter(atual => atual.id !== item.id);
+        this.mensagens.add({ severity: 'success', summary: 'Tag removida', detail: 'Tag removida com sucesso.' });
+      },
+      error: erro => this.mensagens.add({ severity: 'error', summary: 'Erro ao remover tag', detail: erro?.error?.message || 'Não foi possível remover.' })
+    });
   }
   adicionarFeriado(): void {
     const valor = this.feriadoEntrada.trim();
-    if (!/^(\d{2}\/\d{2})(\/\d{4})?$/.test(valor)) return;
+    if (!this.dataFeriadoValida(valor)) {
+      this.mensagens.add({ severity: 'warn', summary: 'Data inválida', detail: 'Informe um feriado válido no formato DD/MM ou DD/MM/AAAA.' });
+      return;
+    }
     const lista: string[] = this.dados['FERIADOS_LOCAIS']['feriados'];
     if (!lista.includes(valor)) this.dados['FERIADOS_LOCAIS']['feriados'] = [...lista, valor];
     this.feriadoEntrada = '';
@@ -222,10 +294,33 @@ export class ConfiguracoesEmpresaComponent implements OnInit {
   periodoVazio(): PeriodoIndisponivel { return { descricao: '', data: '', recursos: 1, todosRecursos: false, inicio: '', fim: '' }; }
   adicionarIndisponibilidade(): void {
     const periodo = this.novoPeriodo;
-    if (!periodo.descricao.trim() || !periodo.data || !periodo.inicio || !periodo.fim || periodo.fim <= periodo.inicio) return;
-    this.dados['AGENDAMENTO']['indisponibilidades'] = [...this.dados['AGENDAMENTO']['indisponibilidades'], { ...periodo, descricao: periodo.descricao.trim() }];
+    const descricao = periodo.descricao.trim();
+    const partesData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(periodo.data);
+    const data = partesData
+      ? new Date(Date.UTC(Number(partesData[1]), Number(partesData[2]) - 1, Number(partesData[3])))
+      : null;
+    const dataValida = !!data && data.getUTCFullYear() === Number(partesData![1])
+      && data.getUTCMonth() === Number(partesData![2]) - 1
+      && data.getUTCDate() === Number(partesData![3]);
+    const horarioValido = (valor: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(valor);
+    if (!descricao || descricao.length > 120 || !dataValida
+        || !horarioValido(periodo.inicio) || !horarioValido(periodo.fim)
+        || periodo.fim <= periodo.inicio
+        || !Number.isInteger(periodo.recursos) || periodo.recursos < 1 || periodo.recursos > 10000) {
+      this.mensagens.add({ severity: 'warn', summary: 'Indisponibilidade inválida', detail: 'Confira descrição, data, horário e quantidade de recursos (de 1 a 10.000).' });
+      return;
+    }
+    this.dados['AGENDAMENTO']['indisponibilidades'] = [...this.dados['AGENDAMENTO']['indisponibilidades'], { ...periodo, descricao }];
     this.modalIndisponibilidade = false; this.novoPeriodo = this.periodoVazio();
   }
   removerIndisponibilidade(index: number): void { this.dados['AGENDAMENTO']['indisponibilidades'].splice(index, 1); }
+  private dataFeriadoValida(valor: string): boolean {
+    if (!/^(\d{2})\/(\d{2})(?:\/(\d{4}))?$/.test(valor)) return false;
+    const [, dia, mes, ano] = valor.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?$/)!;
+    const data = new Date(Date.UTC(Number(ano || 2000), Number(mes) - 1, Number(dia)));
+    return data.getUTCFullYear() === Number(ano || 2000)
+      && data.getUTCMonth() === Number(mes) - 1
+      && data.getUTCDate() === Number(dia);
+  }
   private serializar(valor: unknown): string { return JSON.stringify(valor); }
 }

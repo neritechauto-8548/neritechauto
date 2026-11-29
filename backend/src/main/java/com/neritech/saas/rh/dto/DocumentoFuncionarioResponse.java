@@ -8,6 +8,7 @@ public record DocumentoFuncionarioResponse(
                 Long id,
                 Long funcionarioId,
                 TipoDocumento tipoDocumento,
+                String nomeDocumento,
                 String numeroDocumento,
                 String orgaoEmissor,
                 LocalDate dataEmissao,

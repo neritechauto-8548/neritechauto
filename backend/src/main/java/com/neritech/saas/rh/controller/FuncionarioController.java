@@ -4,6 +4,9 @@ import com.neritech.saas.rh.dto.FuncionarioRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.neritech.saas.rh.dto.FuncionarioResponse;
 import com.neritech.saas.rh.service.FuncionarioService;
+import com.neritech.saas.rh.domain.enums.StatusFuncionario;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -77,6 +80,13 @@ public class FuncionarioController {
         return ResponseEntity.ok(service.update(id, request));
     }
 
+    public record SituacaoRequest(@NotNull StatusFuncionario status, @NotNull @PositiveOrZero Integer versao) {}
+
+    @PatchMapping("/{id}/situacao")
+    public FuncionarioResponse alterarSituacao(@PathVariable Long id, @Valid @RequestBody SituacaoRequest request) {
+        return service.alterarSituacao(id, request.status(), request.versao());
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Excluir funcionário permanentemente")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -90,34 +100,34 @@ public class FuncionarioController {
     public ResponseEntity<FuncionarioResponse> uploadFoto(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
         service.validateFotoUpload(id); // validar tenant e usuario vinculado antes do arquivo
         String path = fotoStorageService.store(id, file);
-        FuncionarioResponse saved = service.updateFotoPath(id, path);
-        return ResponseEntity.ok(saved);
+        FuncionarioService.TrocaFoto troca;
+        try {
+            troca = service.updateFotoPath(id, path);
+        } catch (RuntimeException falha) {
+            fotoStorageService.descartar(path);
+            throw falha;
+        }
+        fotoStorageService.descartar(troca.anterior());
+        return ResponseEntity.ok(troca.funcionario());
     }
 
     @DeleteMapping("/{id}/foto")
     @Operation(summary = "Remover foto do funcionário", description = "Remove a imagem atual do funcionário")
     public ResponseEntity<Void> removerFoto(@PathVariable Long id) {
-        service.updateFotoPath(id, null);
+        var troca = service.updateFotoPath(id, null);
+        fotoStorageService.descartar(troca.anterior());
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/foto")
     @Operation(summary = "Obter foto do funcionário", description = "Retorna a imagem do funcionário")
     public ResponseEntity<org.springframework.core.io.Resource> getFoto(@PathVariable Long id) {
-        FuncionarioResponse f = service.findById(id);
-        if (f.fotoFuncionarioUrl() == null || f.fotoFuncionarioUrl().isBlank()) {
-            return ResponseEntity.notFound().build();
-        }
-        org.springframework.core.io.Resource r = fotoStorageService.load(f.fotoFuncionarioUrl());
-        String contentType = "image/png";
-        if (f.fotoFuncionarioUrl().toLowerCase().endsWith(".jpg") || f.fotoFuncionarioUrl().toLowerCase().endsWith(".jpeg")) {
-            contentType = "image/jpeg";
-        } else if (f.fotoFuncionarioUrl().toLowerCase().endsWith(".gif")) {
-            contentType = "image/gif";
-        } else if (f.fotoFuncionarioUrl().toLowerCase().endsWith(".svg")) {
-            contentType = "image/svg+xml";
-        }
+        var r = fotoStorageService.load(service.buscarFoto(id));
+        String contentType = r.getFilename().toLowerCase(java.util.Locale.ROOT).endsWith(".png")
+                ? "image/png" : "image/jpeg";
         return ResponseEntity.ok()
+                .header("X-Content-Type-Options", "nosniff")
+                .cacheControl(org.springframework.http.CacheControl.noStore())
                 .contentType(org.springframework.http.MediaType.parseMediaType(contentType))
                 .body(r);
     }

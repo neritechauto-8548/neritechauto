@@ -1,6 +1,6 @@
 package com.neritech.saas.integracao.domain;
 
-import com.neritech.saas.common.audit.BaseEntity;
+import com.neritech.saas.common.tenancy.TenantEntity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,7 +15,7 @@ import lombok.experimental.SuperBuilder;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "webhooks")
-public class Webhook extends BaseEntity {
+public class Webhook extends TenantEntity {
 
     @Column(nullable = false)
     private String nome;
@@ -28,10 +28,8 @@ public class Webhook extends BaseEntity {
 
     private String metodoHttp = "POST";
 
-    @Column(columnDefinition = "TEXT")
+    @jakarta.persistence.Transient
     private String headers; // JSON com headers customizados
-
-    private String secretKey; // Para validaÃƒÂ§ÃƒÂ£o de assinatura
 
     private boolean ativo = true;
 
@@ -61,13 +59,6 @@ public class Webhook extends BaseEntity {
     public void setHeaders(String headers) {
         this.headers = headers;
     }
-    public String getSecretKey() {
-        return this.secretKey;
-    }
-    public void setSecretKey(String secretKey) {
-        this.secretKey = secretKey;
-    }
-
     public String getMetodoHttp() {
         return this.metodoHttp;
     }

@@ -46,12 +46,15 @@ public class TenantFilterConfiguration implements WebMvcConfigurer {
         registry.addInterceptor(tenantInterceptor)
                 .addPathPatterns("/api/**", "/**")
                 .excludePathPatterns(
+                        "/actuator/health/readiness",
                         "/auth/**",
                         "/api/auth/**",
                         "/v3/api-docs/**",
                         "/swagger-ui/**",
                         "/swagger-ui.html",
                         "/api-docs/**",
+                        "/v1/assinatura/webhook",
+                        "/api/v1/assinatura/webhook",
                         "/v1/ordens-servico/fotos/*/download",
                         "/api/v1/ordens-servico/fotos/*/download"
                 );

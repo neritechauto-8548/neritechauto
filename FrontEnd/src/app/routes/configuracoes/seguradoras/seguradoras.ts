@@ -1,21 +1,25 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import { debounceTime, distinctUntilChanged, finalize, firstValueFrom, Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
 import { ConfirmationService } from '@shared/services/confirmation.service';
+import { isValidCnpj } from '@shared/utils/validators';
 import {
   FiltrosSeguradoras, Seguradora, SeguradoraForm, SeguradoraService
 } from './seguradora.service';
 
 type Drawer = 'cadastro' | 'filtro' | null;
 type Situacao = '' | 'ativo' | 'inativo';
+const UFS = new Set(['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']);
 
 @Component({
   selector: 'nt-seguradoras',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ToastModule],
   templateUrl: './seguradoras.html',
   styleUrls: ['./seguradoras.scss']
 })
@@ -23,6 +27,7 @@ export class SeguradorasComponent implements OnInit {
   private readonly api = inject(SeguradoraService);
   private readonly notificacoes = inject(MessageService);
   private readonly confirmacoes = inject(ConfirmationService);
+  private readonly http = inject(HttpClient);
   private readonly destroyed = inject(DestroyRef);
   private readonly buscaAlterada = new Subject<string>();
   @ViewChild('cnpjInput') cnpjInput?: ElementRef<HTMLInputElement>;
@@ -45,7 +50,21 @@ export class SeguradorasComponent implements OnInit {
   filtroNome = '';
   filtroFantasia = '';
   filtroSituacao: Situacao = '';
+  filtroRascunho: { cnpj: string; nome: string; fantasia: string; situacao: Situacao } =
+    { cnpj: '', nome: '', fantasia: '', situacao: '' };
   private requestSeq = 0;
+  private cityRequestSeq = 0;
+  cidades: string[] = [];
+  buscandoCidades = false;
+  cidadesErro = '';
+  readonly estados: ReadonlyArray<readonly [string, string]> = [
+    ['AC','Acre'],['AL','Alagoas'],['AP','Amapá'],['AM','Amazonas'],['BA','Bahia'],['CE','Ceará'],
+    ['DF','Distrito Federal'],['ES','Espírito Santo'],['GO','Goiás'],['MA','Maranhão'],['MT','Mato Grosso'],
+    ['MS','Mato Grosso do Sul'],['MG','Minas Gerais'],['PA','Pará'],['PB','Paraíba'],['PR','Paraná'],
+    ['PE','Pernambuco'],['PI','Piauí'],['RJ','Rio de Janeiro'],['RN','Rio Grande do Norte'],
+    ['RS','Rio Grande do Sul'],['RO','Rondônia'],['RR','Roraima'],['SC','Santa Catarina'],
+    ['SP','São Paulo'],['SE','Sergipe'],['TO','Tocantins']
+  ];
 
   ngOnInit(): void {
     this.buscaAlterada.pipe(debounceTime(280), distinctUntilChanged(),
@@ -66,7 +85,7 @@ export class SeguradorasComponent implements OnInit {
   }
 
   get cnpjValido(): boolean {
-    return this.validarCnpj(this.form.cnpj);
+    return isValidCnpj(this.form.cnpj ?? '');
   }
 
   get formularioValido(): boolean {
@@ -75,31 +94,16 @@ export class SeguradorasComponent implements OnInit {
     const estado = (this.form.estado ?? '').trim();
     const cidade = (this.form.cidade ?? '').trim();
     const margem = this.form.margemRefatoramento;
-    return this.cnpjValido && !!this.form.razaoSocial?.trim() &&
+    return this.cnpjValido && !!this.form.razaoSocial?.trim() && !!estado &&
       this.form.razaoSocial.trim().length <= 255 &&
       (!email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) &&
       (!site || /^https?:\/\/[^\s.]+(?:\.[^\s]+|:\d+)(?:\/\S*)?$/i.test(site)) &&
-      (!estado || /^[A-Za-z]{2}$/.test(estado)) && (!cidade || !!estado) &&
+      UFS.has(estado.toUpperCase()) && (!cidade || !!estado) &&
       (margem == null || (Number(margem) >= 0 && Number(margem) <= 100));
   }
 
-  private validarCnpj(valor: string | null): boolean {
-    const digits = (valor ?? '').replace(/\D/g, '');
-    if (digits.length !== 14 || /^(\d)\1+$/.test(digits)) return false;
-    for (const length of [12, 13]) {
-      let sum = 0, weight = length === 12 ? 5 : 6;
-      for (let i = 0; i < length; i++) {
-        sum += Number(digits[i]) * weight;
-        weight = weight === 2 ? 9 : weight - 1;
-      }
-      const remainder = sum % 11;
-      if (Number(digits[length]) !== (remainder < 2 ? 0 : 11 - remainder)) return false;
-    }
-    return true;
-  }
-
   formatarCnpj(value: string): string {
-    const digits = (value || '').replace(/\D/g, '').slice(0, 14);
+    const digits = (value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14);
     if (digits.length <= 2) return digits;
     if (digits.length <= 5) return digits.slice(0, 2) + '.' + digits.slice(2);
     if (digits.length <= 8) return digits.slice(0, 2) + '.' + digits.slice(2, 5) + '.' + digits.slice(5);
@@ -108,7 +112,7 @@ export class SeguradorasComponent implements OnInit {
   }
 
   alterarCnpj(value: string): void { this.form.cnpj = this.formatarCnpj(value); }
-  alterarFiltroCnpj(value: string): void { this.filtroCnpj = this.formatarCnpj(value); }
+  alterarFiltroCnpj(value: string): void { this.filtroRascunho.cnpj = this.formatarCnpj(value); }
   buscaDigitada(): void { this.buscaAlterada.next(this.busca); }
 
   listar(reset = false): void {
@@ -157,8 +161,9 @@ export class SeguradorasComponent implements OnInit {
           email: value.email ?? '',
           observacoes: value.observacoes ?? '',
           margemRefatoramento: value.margemRefatoramento,
-          site: value.site ?? '', estado: value.estado ?? '', cidade: value.cidade ?? '', retencaoIss: !!value.retencaoIss, ativo: value.ativo
+          site: value.site ?? '', estado: (value.estado ?? '').toUpperCase(), cidade: value.cidade ?? '', retencaoIss: !!value.retencaoIss, ativo: value.ativo
         };
+        if (this.form.estado) this.carregarCidades(this.form.estado);
         this.drawer = 'cadastro';
         this.abrirDialogo();
       },
@@ -166,7 +171,37 @@ export class SeguradorasComponent implements OnInit {
     });
   }
 
-  abrirFiltro(): void { this.formError = ''; this.drawer = 'filtro'; this.abrirDialogo(); }
+  mudarEstado(estado: string): void {
+    this.form.estado = estado;
+    this.form.cidade = '';
+    this.carregarCidades(estado);
+  }
+
+  private carregarCidades(uf: string): void {
+    const request = ++this.cityRequestSeq;
+    this.cidades = [];
+    this.cidadesErro = '';
+    if (!this.estados.some(([sigla]) => sigla === uf)) return;
+    this.buscandoCidades = true;
+    this.http.get<Array<{ id: number; nome: string }>>(
+      `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${encodeURIComponent(uf)}/municipios`
+    ).pipe(finalize(() => { if (request === this.cityRequestSeq) this.buscandoCidades = false; }))
+      .subscribe({
+        next: items => {
+          if (request !== this.cityRequestSeq) return;
+          this.cidades = items.map(item => item.nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        },
+        error: () => {
+          if (request !== this.cityRequestSeq) return;
+          this.cidadesErro = 'Não foi possível carregar as cidades. Digite a cidade para continuar.';
+        }
+      });
+  }
+
+  abrirFiltro(): void {
+    this.filtroRascunho = { cnpj: this.filtroCnpj, nome: this.filtroNome, fantasia: this.filtroFantasia, situacao: this.filtroSituacao };
+    this.formError = ''; this.drawer = 'filtro'; this.abrirDialogo();
+  }
   private abrirDialogo(): void {
     setTimeout(() => {
       const dialogo = this.seguradoraDialog?.nativeElement;
@@ -184,7 +219,13 @@ export class SeguradorasComponent implements OnInit {
     if (this.seguradoraDialog?.nativeElement.open) this.seguradoraDialog.nativeElement.close();
     this.drawer = null; this.formError = '';
   }
-  aplicarFiltro(): void { this.fechar(); this.listar(true); }
+  aplicarFiltro(): void {
+    this.filtroCnpj = this.filtroRascunho.cnpj;
+    this.filtroNome = this.filtroRascunho.nome;
+    this.filtroFantasia = this.filtroRascunho.fantasia;
+    this.filtroSituacao = this.filtroRascunho.situacao;
+    this.fechar(); this.listar(true);
+  }
   resetarFiltro(): void {
     this.filtroCnpj = ''; this.filtroNome = ''; this.filtroFantasia = ''; this.filtroSituacao = '';
     this.fechar(); this.listar(true);
@@ -192,15 +233,32 @@ export class SeguradorasComponent implements OnInit {
 
   salvar(): void {
     if (this.saving) return;
-    if (!this.formularioValido) { this.formError = 'Revise CNPJ, razão social, e-mail, site e margem.'; return; }
+    if (!this.formularioValido) { this.formError = 'Revise CNPJ, razão social, estado (UF), e-mail, site e margem.'; return; }
     this.saving = true; this.formError = '';
+    if (this.selected?.ativo && !this.form.ativo) {
+      this.seguradoraDialog?.nativeElement.close();
+      this.confirmacoes.confirm({
+        title: 'Desativar seguradora',
+        message: `Deseja desativar “${this.selected.nomeFantasia || this.selected.razaoSocial}”? Ela não poderá ser usada em novos atendimentos. Os vínculos anteriores serão preservados.`,
+        confirmText: 'Desativar', cancelText: 'Cancelar', type: 'warning', icon: 'warning'
+      }).pipe(takeUntilDestroyed(this.destroyed)).subscribe(confirmado => {
+        if (confirmado) this.salvarDados();
+        else { this.saving = false; this.abrirDialogo(); }
+      });
+      return;
+    }
+    this.salvarDados();
+  }
+
+  private salvarDados(): void {
     const payload: SeguradoraForm = {
       ...this.form,
-      cnpj: this.form.cnpj.replace(/\D/g, ''),
+      cnpj: this.form.cnpj.replace(/[.\/-]/g, '').toUpperCase(),
       razaoSocial: this.form.razaoSocial.trim(),
       nomeFantasia: this.form.nomeFantasia?.trim() ?? '',
       email: this.form.email?.trim() ?? '',
-      site: this.form.site?.trim() ?? ''
+      site: this.form.site?.trim() ?? '',
+      estado: this.form.estado?.trim().toUpperCase() ?? null
     };
     const req = this.selected
       ? this.api.editar(this.selected.id, payload, this.selected.versao)
@@ -212,7 +270,10 @@ export class SeguradorasComponent implements OnInit {
         this.notificacoes.add({ severity: 'success', summary: 'Sucesso', detail: 'Seguradora salva com sucesso.' });
         this.listar(true);
       },
-      error: err => this.formError = this.descreverErro(err)
+      error: err => {
+        this.formError = this.descreverErro(err);
+        this.abrirDialogo();
+      }
     });
   }
 
@@ -249,7 +310,7 @@ export class SeguradorasComponent implements OnInit {
         if (page >= res.totalPages) break;
       }
       const csvRow = (values: string[]) => values.map(v =>
-        '"' + v.replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"').join(';');
+        '"' + (/^\s*[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"').join(';');
       const rows = [
         csvRow(['Seguradora', 'CNPJ', 'E-mail', 'Website']),
         ...registros.map(s => csvRow([

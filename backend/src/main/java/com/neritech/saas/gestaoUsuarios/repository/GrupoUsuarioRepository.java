@@ -30,7 +30,4 @@ public interface GrupoUsuarioRepository extends JpaRepository<GrupoUsuario, Long
     @Query("select count(u) from Usuario u where u.empresaId=:empresaId and u.grupo.id=:grupoId")
     long countUsers(@Param("empresaId") Long empresaId, @Param("grupoId") Long grupoId);
 
-    @Query("select count(u) from Usuario u where u.empresaId=:empresaId and u.ativo=true and u.bloqueado=false " +
-            "and upper(u.grupo.descricao) in ('ADMIN','ADMINISTRADOR','SUPER_ADMIN') and u.grupo.ativo=true and u.grupo.id<>:grupoId")
-    long countAdminsOutsideGroup(@Param("empresaId") Long empresaId, @Param("grupoId") Long grupoId);
 }

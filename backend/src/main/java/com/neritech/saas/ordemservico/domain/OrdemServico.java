@@ -35,6 +35,17 @@ public class OrdemServico extends BaseEntity {
     @JoinColumn(name = "status_id")
     private StatusOS status;
 
+    @Column(name = "etiqueta_id")
+    private Long etiquetaId;
+
+    @Column(name = "data_fechamento")
+    private LocalDateTime dataFechamento;
+
+    public Long getEtiquetaId() { return etiquetaId; }
+    public void setEtiquetaId(Long etiquetaId) { this.etiquetaId = etiquetaId; }
+    public LocalDateTime getDataFechamento() { return dataFechamento; }
+    public void setDataFechamento(LocalDateTime dataFechamento) { this.dataFechamento = dataFechamento; }
+
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_os", nullable = false, length = 20)
     private TipoOS tipoOS;
@@ -68,11 +79,11 @@ public class OrdemServico extends BaseEntity {
     @Column(name = "quilometragem_saida")
     private Integer quilometragemSaida;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = NivelCombustivelConverter.class)
     @Column(name = "nivel_combustivel_entrada", length = 10)
     private NivelCombustivel nivelCombustivelEntrada;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = NivelCombustivelConverter.class)
     @Column(name = "nivel_combustivel_saida", length = 10)
     private NivelCombustivel nivelCombustivelSaida;
 

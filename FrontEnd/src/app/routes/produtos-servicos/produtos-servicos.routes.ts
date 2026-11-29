@@ -23,6 +23,6 @@ export const routes: Routes = [
   { path: 'cadastro-produto', component: CadastroProduto, data: { title: 'Novo Produto' } },
   { path: 'cadastro-produto/:id', component: CadastroProduto, data: { title: 'Editar Produto' } },
   { path: 'incluir-xml', component: IncluirXml, data: { title: 'Importar XML' } },
-  { path: 'servicos', component: RecursosComponent, data: { title: 'Serviços', requiredPermissions: ['PS_LISTAR_SERV','ADMIN'], permissionMode: 'any' } },
-  { path: 'recursos', component: RecursosComponent, data: { title: 'Gestão de recursos', requiredPermissions: ['PS_LISTAR_SERV','ADMIN'], permissionMode: 'any' } },
+  { path: 'servicos', component: RecursosComponent, canActivate: [permissionGuard], data: { title: 'Serviços', requiredPermissions: ['PS_LISTAR_SERV','ADMIN'], permissionMode: 'any' } },
+  { path: 'recursos', component: RecursosComponent, canActivate: [permissionGuard], data: { title: 'Gestão de recursos', requiredPermissions: ['PS_LISTAR_SERV','GERAL_CONFIG_SISTEMA','ADMIN'], permissionMode: 'any' } },
 ];

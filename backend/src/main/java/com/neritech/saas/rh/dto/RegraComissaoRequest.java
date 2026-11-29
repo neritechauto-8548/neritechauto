@@ -4,6 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class RegraComissaoRequest {
@@ -12,11 +16,13 @@ public class RegraComissaoRequest {
     private Long empresaId;
     private Long funcionarioId;
     private Long setorId;
+    @NotNull @PositiveOrZero @DecimalMax("100") @Digits(integer = 3, fraction = 2)
     private BigDecimal percentual;
     private String sobreServico;
     private String sobreProdutos;
     private String faturamentoGeral;
     private Boolean ativo;
+    @NotNull
     private LocalDateTime dataInicio;
     private LocalDateTime dataFinal;
 

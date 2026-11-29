@@ -10,21 +10,21 @@ import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonIgnoreProperties(ignoreUnknown = false)
 public record ConfiguracaoFiscalRequest(
         @NotNull Long empresaId,
         RegimeTributario regimeTributario,
         AnexoSimples anexoSimples,
-        BigDecimal aliquotaIss,
-        BigDecimal aliquotaIcms,
-        BigDecimal aliquotaPis,
-        BigDecimal aliquotaCofins,
-        BigDecimal aliquotaCsll,
-        BigDecimal aliquotaIrpj,
-        String codigoMunicipioPrestacao,
-        String cfopVendaDentroEstado,
-        String cfopVendaForaEstado,
-        String cfopServico,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaIss,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaIcms,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaPis,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaCofins,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaCsll,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaIrpj,
+        @Pattern(regexp = "^\\s*$|\\s*\\d{7}\\s*") @Size(max = 7) String codigoMunicipioPrestacao,
+        @Pattern(regexp = "^\\s*$|\\s*\\d{4}\\s*") @Size(max = 4) String cfopVendaDentroEstado,
+        @Pattern(regexp = "^\\s*$|\\s*\\d{4}\\s*") @Size(max = 4) String cfopVendaForaEstado,
+        @Pattern(regexp = "^\\s*$|\\s*\\d{4}\\s*") @Size(max = 4) String cfopServico,
         Integer serieNfe,
         Long numeracaoNfe,
         AmbienteNFe ambienteNfe,
@@ -46,7 +46,7 @@ public record ConfiguracaoFiscalRequest(
         String situacaoTributariaCofinsNfce,
         String mensagemDadosAdicionaisNfce,
         Integer serieNfce,
-        String cfopPadraoNfce,
+        @Pattern(regexp = "^\\s*$|\\s*\\d{4}\\s*") @Size(max = 4) String cfopPadraoNfce,
 
         // --- NFSe Homologacao ---
         Long sequencialRpseHomologacao,
@@ -77,12 +77,13 @@ public record ConfiguracaoFiscalRequest(
         String logoNfsePath,
 
         // --- Reforma Tributaria ---
-        BigDecimal aliquotaIbs,
-        BigDecimal percentualDiferimentoIbs,
-        BigDecimal percentualReducaoIbs,
-        BigDecimal aliquotaCbs,
-        BigDecimal percentualDiferimentoCbs,
-        BigDecimal percentualReducaoCbs,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaIbs,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal percentualDiferimentoIbs,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal percentualReducaoIbs,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal aliquotaCbs,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal percentualDiferimentoCbs,
+        @Digits(integer = 4, fraction = 4) @DecimalMin("0.0000") @DecimalMax("100.0000") BigDecimal percentualReducaoCbs,
         String situacaoTributariaIbsCbs,
-        String classificacaoTributariaIbsCbs) {
+        String classificacaoTributariaIbsCbs,
+        @Min(0) Integer versao) {
 }

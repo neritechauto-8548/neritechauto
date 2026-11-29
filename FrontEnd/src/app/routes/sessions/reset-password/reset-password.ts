@@ -37,7 +37,8 @@ export class ResetPassword {
     || new URLSearchParams(this.route.snapshot.fragment || '').get('token') || '';
   linkError: string | null = this.token ? null : 'Link de recuperação inválido. Solicite um novo.';
   resetForm = this.fb.nonNullable.group({
-    password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
+    password: ['', [Validators.required, Validators.minLength(12),
+      (control: AbstractControl<string>) => new TextEncoder().encode(control.value).length > 72 ? { maxlength: true } : null]],
     confirmPassword: ['', Validators.required],
   }, { validators: passwordMatchValidator });
 
@@ -82,7 +83,7 @@ export class ResetPassword {
           } else if (error.status === 403) {
             this.errorMessage = 'Redefinição não permitida. Solicite um novo link ou entre em contato com o suporte.';
           } else if (error.status === 422) {
-            this.password.setErrors({ remote: 'Use uma senha segura de 12 a 128 caracteres, diferente da anterior.' });
+            this.password.setErrors({ remote: 'Use uma senha segura de pelo menos 12 caracteres e até 72 bytes, diferente da anterior.' });
             this.password.markAsTouched();
             this.errorMessage = 'A nova senha não atende à política de segurança.';
           } else if (error.status === 0) {

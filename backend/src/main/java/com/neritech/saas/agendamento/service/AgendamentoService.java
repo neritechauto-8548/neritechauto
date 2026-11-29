@@ -74,6 +74,10 @@ public class AgendamentoService {
         lockCalendar(tenant);
         assertReferences(tenant, request.clienteId(), request.veiculoId(),
                 request.mecanicoAlocadoId(), request.mecanicoPreferidoId());
+        exigirFuncionarioAtivo(tenant, request.mecanicoAlocadoId());
+        if (!java.util.Objects.equals(request.mecanicoAlocadoId(), request.mecanicoPreferidoId())) {
+            exigirFuncionarioAtivo(tenant, request.mecanicoPreferidoId());
+        }
         assertResourceIntervalAvailable(tenant, request.recursosNecessarios(), request.status(),
                 request.dataAgendamento(), request.horaInicio(), request.horaFim());
         if (request.dataAgendamento() != null && request.dataAgendamento().isBefore(java.time.LocalDate.now())) {
@@ -143,6 +147,9 @@ public class AgendamentoService {
                 .orElseThrow(() -> new EntityNotFoundException("Agendamento nÃƒÂ£o encontrado"));
         assertReferences(tenant, agendamento.getClienteId(), agendamento.getVeiculoId(),
                 request.mecanicoAlocadoId(), agendamento.getMecanicoPreferidoId());
+        if (!java.util.Objects.equals(request.mecanicoAlocadoId(), agendamento.getMecanicoAlocadoId())) {
+            exigirFuncionarioAtivo(tenant, request.mecanicoAlocadoId());
+        }
         assertResourceIntervalAvailable(tenant, agendamento.getRecursosNecessarios(), request.status(),
                 request.dataAgendamento(), request.horaInicio(), request.horaFim());
 
@@ -190,6 +197,15 @@ public class AgendamentoService {
 
     private void lockCalendar(Long tenant) {
         jdbc.queryForObject("select id from empresa where id=? for update", Long.class, tenant);
+    }
+
+    private void exigirFuncionarioAtivo(Long empresa, Long id) {
+        if (id == null) return;
+        Boolean ativo = jdbc.query("select id from funcionarios where id=? and empresa_id=? and status='ATIVO' for share",
+                rs -> { return rs.next(); }, id, empresa);
+        if (!Boolean.TRUE.equals(ativo)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Selecione um funcionário ativo nesta empresa.");
+        }
     }
 
     private void assertReferences(Long tenant, Long clientId, Long vehicleId,

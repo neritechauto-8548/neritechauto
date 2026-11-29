@@ -19,7 +19,7 @@ html.theme-dark {
       color: var(--cliente-texto);
     }
 
-    :is(h1, .nt-clients-results-top h2, .nt-clients-table td, .nt-clients-person-copy strong) {
+    :is(h1, .nt-clients-results-top h2, .nt-clients-empty h3, .nt-clients-table td, .nt-clients-person-copy strong) {
       color: var(--cliente-texto);
     }
 
@@ -149,4 +149,502 @@ html.theme-dark {
       color: var(--cliente-texto);
     }
   }
+}
+
+/* Tema escuro da página completa de edição de cliente. */
+html.theme-dark cadastro-cliente .nt-client-record-page {
+  background: var(--body-background-color, #1f1f1f) !important;
+  color: var(--cliente-texto, #e5e7eb);
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .cliente-edicao-secao,
+  .nt-client-form-tabs,
+  .nt-client-address-list,
+  .nt-client-address-table-wrap,
+  .nt-client-vehicle-list-panel,
+  .nt-client-documents,
+  .nt-client-attachments-empty,
+  .nt-client-vehicle-state
+) {
+  background: var(--cliente-painel, #262626) !important;
+  border-color: var(--cliente-borda, #454545) !important;
+  color: var(--cliente-texto, #e5e7eb);
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-record-name strong,
+  .cliente-edicao-secao h2,
+  .cliente-edicao-grade label,
+  .cliente-edicao-linha-legal,
+  .nt-client-vehicles-header h2,
+  .nt-client-address-list h2,
+  .nt-client-address-table td,
+  .nt-client-vehicle-table td,
+  .nt-client-document-list li strong
+) {
+  color: var(--cliente-texto, #e5e7eb) !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .cliente-edicao-grade input:not([type=checkbox]),
+  .cliente-edicao-grade select,
+  .cliente-edicao-grade textarea,
+  .nt-client-address-form input,
+  .nt-client-document-draft input,
+  .nt-client-document-draft select,
+  .nt-client-vehicle-search,
+  .nt-client-vehicle-search input
+) {
+  background: var(--cliente-campo, #2c2c2c) !important;
+  border-color: var(--cliente-borda, #454545) !important;
+  color: var(--cliente-texto, #e5e7eb) !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .cliente-edicao-grade input,
+  .cliente-edicao-grade textarea,
+  .nt-client-address-form input,
+  .nt-client-document-draft input,
+  .nt-client-vehicle-search input
+)::placeholder {
+  color: #a3a3a3 !important;
+  opacity: 1;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-record-status,
+  .cliente-edicao-alternancia,
+  .cliente-edicao-opcoes,
+  .nt-client-attachments-empty,
+  .nt-client-address-settings
+) {
+  background: var(--cliente-campo, #2c2c2c) !important;
+  border-color: var(--cliente-borda, #454545) !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-record-status button.selected-active,
+  .nt-client-record-status button.selected-inactive,
+  .cliente-edicao-alternancia button.ativa,
+  .cliente-edicao-opcoes button.ativa
+) {
+  background: #263754 !important;
+  border-color: #38527c !important;
+  color: #c3d4ff !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-form-tabs button:not(.active),
+  .nt-client-record-status button,
+  .cliente-edicao-alternancia button,
+  .cliente-edicao-opcoes button,
+  .nt-client-record-attachments,
+  .nt-client-vehicle-report,
+  .nt-client-vehicle-filter,
+  .nt-client-address-actions button,
+  .nt-client-document-actions button,
+  .nt-client-documents-pages button
+) {
+  color: var(--cliente-texto, #e5e7eb);
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-record-attachments,
+  .nt-client-vehicle-report,
+  .nt-client-vehicle-filter,
+  .nt-client-form-bottom-actions,
+  .nt-client-form-bottom-actions button:not(.nt-client-form-save),
+  .nt-client-category-trigger,
+  .nt-client-category-popover,
+  .nt-client-category-popover button,
+  .nt-client-attachments-content td button
+) {
+  background: var(--cliente-painel, #262626) !important;
+  border-color: var(--cliente-borda, #454545) !important;
+  color: var(--cliente-texto, #e5e7eb) !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page .nt-client-form-tabs button.active {
+  background: #263754 !important;
+  color: #c3d4ff !important;
+  box-shadow: inset 0 0 0 1px #38527c !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page .nt-client-form-tabs button:not(.active):hover {
+  background: #303030 !important;
+  color: #f3f4f6 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page .nt-client-category-popover button:hover {
+  background: #303030 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-form-bottom-actions,
+  .nt-client-record-heading,
+  .nt-client-attachments-content > header,
+  .nt-client-address-list > header,
+  .nt-client-vehicle-table th,
+  .nt-client-vehicle-table td,
+  .nt-client-address-table th,
+  .nt-client-address-table td,
+  .nt-client-document-list li,
+  .nt-client-document-upload
+) {
+  border-color: var(--cliente-borda, #454545) !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-vehicle-table th,
+  .nt-client-address-table th,
+  .nt-client-attachments-content th,
+  .nt-client-vehicle-list-toolbar,
+  .nt-client-address-muted,
+  .nt-client-document-list li small,
+  .nt-client-vehicle-model small
+) {
+  color: var(--cliente-secundario, #b2bbc8) !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-page :is(
+  .nt-client-address-table tr:hover,
+  .nt-client-vehicle-table tbody tr:hover,
+  .nt-client-record-attachments:hover,
+  .nt-client-vehicle-filter:hover,
+  .nt-client-vehicle-report:hover
+) {
+  background: #303030 !important;
+}
+
+/* Drawer de cadastro de endereço anexado ao body pelo PrimeNG. */
+html.theme-dark .nt-client-address-dialog :is(.p-dialog-content, .nt-client-address-drawer,
+  .nt-client-address-drawer-body, .nt-client-address-drawer-footer, .nt-client-address-settings) {
+  background: #262626 !important;
+  border-color: #454545 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-address-dialog :is(.nt-client-address-fields label,
+  .nt-client-address-description, .nt-client-address-settings > div > span:nth-child(2)) {
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-address-dialog .nt-client-address-section-title {
+  color: #b2bbc8 !important;
+}
+
+html.theme-dark .nt-client-address-dialog .nt-client-address-section-title:after {
+  background: #454545 !important;
+}
+
+html.theme-dark .nt-client-address-dialog :is(.nt-client-address-fields input,
+  .nt-client-address-fields select, .nt-client-address-description textarea) {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+  color-scheme: dark;
+}
+
+html.theme-dark .nt-client-address-dialog :is(.nt-client-address-fields input,
+  .nt-client-address-description textarea)::placeholder {
+  color: #a3a3a3 !important;
+  opacity: 1;
+}
+
+html.theme-dark .nt-client-address-dialog .nt-address-setting-choice {
+  background: #303030 !important;
+}
+
+html.theme-dark .nt-client-address-dialog .nt-address-setting-choice button {
+  color: #b2bbc8 !important;
+}
+
+html.theme-dark .nt-client-address-dialog .nt-address-setting-choice button.selecionado {
+  background: #263754 !important;
+  color: #c3d4ff !important;
+}
+
+html.theme-dark .nt-client-address-dialog .nt-client-address-button-secondary {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-address-dialog .nt-client-address-button-secondary:hover {
+  background: #383838 !important;
+}
+
+/* Drawer secundário para criar/editar contatos do cliente. */
+html.theme-dark .nt-ref-contact-dialog :is(.p-dialog-content, .nt-ref-contact-layout,
+  .nt-ref-contact-scroll, .nt-ref-contact-footer) {
+  background: #262626 !important;
+  border-color: #454545 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-ref-contact-dialog :is(.nt-ref-contact-data, .nt-ref-contact-channel-row) {
+  background: #262626 !important;
+  border-color: #454545 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-ref-contact-dialog :is(.nt-ref-contact-data h2, .nt-ref-contact-data label,
+  .nt-ref-contact-channels > h2, .nt-ref-contact-channel-row label) {
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-ref-contact-dialog :is(.nt-ref-contact-data input:not([type=checkbox]),
+  .nt-ref-contact-data select, .nt-ref-contact-channel-row input, .nt-ref-contact-channel-row select) {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+  color-scheme: dark;
+}
+
+html.theme-dark .nt-ref-contact-dialog .nt-ref-contact-footer button:not(.nt-ref-save),
+html.theme-dark .nt-ref-contact-dialog .nt-ref-add-contact {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-ref-contact-dialog :is(.nt-ref-contact-footer button:not(.nt-ref-save),
+  .nt-ref-add-contact):hover {
+  background: #383838 !important;
+}
+
+html.theme-dark .nt-ref-contact-dialog .nt-ref-contact-footer .nt-ref-save:disabled {
+  background: #3a3a3a !important;
+  border-color: #4a4a4a !important;
+  color: #a3a3a3 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-address-link {
+  color: #c3d4ff !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-address-link:hover {
+  color: #e2ebff !important;
+  text-decoration: underline;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contacts-add {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #c3d4ff !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contacts-add:hover {
+  background: #383838 !important;
+  border-color: #65748b !important;
+  color: #e2ebff !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contacts-panel {
+  background: #262626 !important;
+  border-color: #454545 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contacts-head {
+  background: #303030 !important;
+  border-color: #454545 !important;
+  color: #b2bbc8 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contacts-body {
+  color: #e5e7eb !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contact-row {
+  border-color: #454545 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contact-row:hover {
+  background: #303030 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contact-type {
+  background: #303030 !important;
+  border-color: #4a4a4a !important;
+  color: #c3d4ff !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contact-value {
+  color: #e5e7eb !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contact-action {
+  color: #b2bbc8 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contact-action:hover {
+  color: #c3d4ff !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contact-delete:hover {
+  color: #fda4af !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-record-contacts-empty {
+  color: #a3a3a3 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-category-create-trigger {
+  border-top-color: #454545 !important;
+  color: #c3d4ff !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-category-create-form > label {
+  color: #e5e7eb !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-category-create-form > input {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-category-popover .nt-client-category-create-actions button:not(.save) {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-category-popover .nt-client-category-create-actions button.save {
+  background: #35548a !important;
+  border-color: #4b6590 !important;
+  color: #f3f4f6 !important;
+}
+
+html.theme-dark cadastro-cliente .nt-client-category-popover .nt-client-category-create-colors button.selected {
+  outline-color: #c3d4ff !important;
+}
+
+/* Drawer de cadastro de veículo aberto a partir do cliente. */
+html.theme-dark .nt-client-vehicle-dialog .p-dialog-content {
+  background: #222 !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-drawer,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-header,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-scroll,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-footer {
+  background: #222 !important;
+  border-color: #454545 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-header h2,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-section-title,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-block h3,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-fields label,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup label,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-card h3,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup-card h4 {
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-block,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup-card,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-capability-grid > span,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-image,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-menu,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-items > button,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-menu .nt-ref-new-customer {
+  background: #262626 !important;
+  border-color: #454545 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-card,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-card.nt-ref-customer-empty {
+  background: #263754 !important;
+  border-color: #38527c !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-card h3 small,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-block h3 small,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-section-actions small {
+  background: #354d75 !important;
+  color: #e2ebff !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-title-icon {
+  background: #354d75 !important;
+  color: #d7e4ff !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog :is(.nt-ref-vehicle-section-description,
+  .nt-ref-vehicle-block p, .nt-ref-vehicle-header p, .nt-ref-capability-grid small,
+  .nt-ref-vehicle-image-empty, .nt-ref-vehicle-image-empty small,
+  .nt-ref-customer-selected small, .nt-ref-customer-items small) {
+  color: #b2bbc8 !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog :is(.nt-ref-vehicle-fields input,
+  .nt-ref-vehicle-fields select, .nt-ref-vehicle-fields textarea,
+  .nt-ref-vehicle-lookup input, .nt-ref-customer-trigger, .nt-ref-customer-menu > input,
+  .nt-ref-source-selector select) {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+  color-scheme: dark;
+}
+
+html.theme-dark .nt-client-vehicle-dialog :is(.nt-ref-vehicle-fields input,
+  .nt-ref-vehicle-lookup input, .nt-ref-customer-menu > input)::placeholder {
+  color: #a3a3a3 !important;
+  opacity: 1;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-segment,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup-card .nt-ref-vehicle-segment {
+  background: #303030 !important;
+  border-color: #454545 !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-segment button,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup-card .nt-ref-vehicle-segment button {
+  color: #b2bbc8 !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-segment button.active,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup-card .nt-ref-vehicle-segment button.active {
+  background: #263754 !important;
+  color: #e2ebff !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-trigger,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-footer button:not(.nt-ref-vehicle-save),
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup button {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-footer .nt-ref-vehicle-save:disabled {
+  background: #3a3a3a !important;
+  border-color: #4a4a4a !important;
+  color: #a3a3a3 !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-items > button:hover,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-items > button:focus-visible,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-customer-menu .nt-ref-new-customer:hover,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-footer button:not(.nt-ref-vehicle-save):hover,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup button:hover {
+  background: #383838 !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup-banner,
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-lookup-banner {
+  background: #292929 !important;
+  border-color: #454545 !important;
+  color: #d1d5db !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-vehicle-lookup-banner :is(span, strong),
+html.theme-dark .nt-client-vehicle-dialog .nt-ref-lookup-banner :is(span, strong) {
+  color: #c4cedb !important;
 }

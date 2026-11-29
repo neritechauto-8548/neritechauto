@@ -148,6 +148,11 @@ export class FuncionarioService {
     return this.withEmpresa(() => this.http.put<FuncionarioResponse>(`${this.base}/${id}`, { ...dto, empresaId: Number(this.tenantId) }, { headers }));
   }
 
+  alterarSituacao(id: number, status: 'ATIVO' | 'INATIVO', versao: number): Observable<FuncionarioResponse> {
+    const headers = this.headers.set('X-Skip-Toast', 'true');
+    return this.withEmpresa(() => this.http.patch<FuncionarioResponse>(`${this.base}/${id}/situacao`, { status, versao }, { headers }));
+  }
+
   delete(id: number): Observable<void> {
     return this.withEmpresa(() => this.http.delete<void>(`${this.base}/${id}`, { headers: this.headers }));
   }

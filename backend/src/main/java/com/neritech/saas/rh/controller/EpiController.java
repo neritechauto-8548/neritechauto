@@ -6,6 +6,8 @@ import com.neritech.saas.rh.service.EpiService.EpiResponse;
 import com.neritech.saas.rh.service.EpiService.EntregaRequest;
 import com.neritech.saas.rh.service.EpiService.EntregaResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -56,5 +58,24 @@ public class EpiController {
     public ResponseEntity<EntregaResponse> entregar(@PathVariable long id,
             @Valid @RequestBody EntregaRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.entregar(id, request));
+    }
+
+    public record LoteEntregaRequest(@NotNull @Size(min=1,max=50) List<@NotNull @Valid EntregaRequest> itens) {}
+
+    @PostMapping("/funcionarios/{id}/epis/lote")
+    public ResponseEntity<List<EntregaResponse>> entregarLote(@PathVariable long id,
+            @Valid @RequestBody LoteEntregaRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.entregarLote(id, request.itens()));
+    }
+
+    @GetMapping("/funcionarios/{id}/epis/{entregaId}/movimentos")
+    public List<EpiService.MovimentoResponse> movimentos(@PathVariable long id, @PathVariable long entregaId) {
+        return service.movimentos(id, entregaId);
+    }
+
+    @PostMapping("/funcionarios/{id}/epis/{entregaId}/movimentos")
+    public ResponseEntity<EpiService.MovimentoResponse> movimentar(@PathVariable long id, @PathVariable long entregaId,
+            @Valid @RequestBody EpiService.MovimentoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.movimentar(id, entregaId, request));
     }
 }

@@ -4,6 +4,7 @@ import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.common.tenancy.TenantContext;
 import com.neritech.saas.gestaoUsuarios.domain.Permissao;
 import com.neritech.saas.gestaoUsuarios.repository.PermissaoRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,11 @@ class PermissaoServiceTest {
     void setUp() {
         permissao = TestDataBuilder.umaPermissao().build();
         TenantContext.setCurrentTenant(1L);
+    }
+
+    @AfterEach
+    void limparTenant() {
+        TenantContext.clear();
     }
 
     @Test

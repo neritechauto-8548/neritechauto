@@ -4,23 +4,36 @@ import com.neritech.saas.ordemservico.domain.FotoOS;
 import com.neritech.saas.ordemservico.domain.ItemOSProduto;
 import com.neritech.saas.ordemservico.domain.ItemOSServico;
 import com.neritech.saas.ordemservico.domain.OrdemServico;
+import com.neritech.saas.ordemservico.domain.StatusOS;
 import com.neritech.saas.ordemservico.dto.*;
 import com.neritech.saas.ordemservico.mapper.*;
 import com.neritech.saas.ordemservico.repository.*;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.common.exception.ResourceNotFoundException;
+import com.neritech.saas.empresa.service.ConfiguracaoComplementarEmpresaService;
+import com.neritech.saas.empresa.repository.EmpresaRepository;
+import com.neritech.saas.financeiro.repository.FaturaRepository;
+import com.neritech.saas.ordemservico.domain.enums.TipoOS;
+import com.neritech.saas.ordemservico.domain.enums.MetodoAprovacao;
+import com.neritech.saas.rh.domain.enums.StatusFuncionario;
+import com.neritech.saas.rh.repository.FuncionarioRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -48,23 +61,74 @@ public class OrdemServicoService {
     private final com.neritech.saas.produtoServico.repository.ProdutoRepository produtoRepository;
     private final com.neritech.saas.estoque.repository.EstoqueRepository estoqueRepository;
     private final com.neritech.saas.estoque.repository.MovimentacaoEstoqueRepository movimentacaoEstoqueRepository;
+    private final ConfiguracaoComplementarEmpresaService configuracoesEmpresa;
+    private final EmpresaRepository empresas;
+    private final FuncionarioRepository funcionarios;
+    private final FaturaRepository faturas;
+    private final NamedParameterJdbcTemplate jdbc;
+    private final IntegridadeItensOrdem integridadeItens;
+
+    public record Responsavel(Long id, String nome) {}
+    public record OpcoesAbertura(String empresa, List<Responsavel> responsaveis,
+                                 boolean quilometragemObrigatoria, boolean nivelCombustivelObrigatorio) {}
+    public record OrdemImportada(Long id, String numeroOS) {}
+    public record ResultadoImportacao(List<OrdemImportada> ordens) {}
+
+    public ResultadoImportacao importar(List<OrdemServicoRequest> ordens) {
+        var criadas = new java.util.ArrayList<OrdemImportada>();
+        for (var ordem : ordens) {
+            var criada = create(ordem);
+            criadas.add(new OrdemImportada(criada.id(), criada.numeroOS()));
+        }
+        return new ResultadoImportacao(List.copyOf(criadas));
+    }
+
+    @Transactional(readOnly = true)
+    public OpcoesAbertura opcoesAbertura() {
+        long empresaId = TenantAccess.requireCurrent();
+        var empresa = empresas.findById(empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Empresa não encontrada"));
+        var nome = empresa.getNomeFantasia() == null || empresa.getNomeFantasia().isBlank()
+                ? empresa.getRazaoSocial() : empresa.getNomeFantasia();
+        var responsaveis = funcionarios.findByEmpresaIdAndStatus(empresaId, StatusFuncionario.ATIVO).stream()
+                .map(f -> new Responsavel(f.getId(), f.getNomeCompleto()))
+                .sorted(java.util.Comparator.comparing(Responsavel::nome, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Responsavel::id))
+                .toList();
+        var campos = configuracoesEmpresa.camposObrigatoriosOs();
+        return new OpcoesAbertura(nome, responsaveis, campos.quilometragem(), campos.nivelCombustivel());
+    }
 
     public OrdemServicoResponse create(OrdemServicoRequest request) {
         Long empresaId = TenantAccess.require(request.empresaId());
+        if (request.tipoOS() == TipoOS.VENDA_PRODUTO) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A venda direta deve ser criada pelo fluxo próprio.");
+        }
         validateRelations(request, empresaId);
-        if (repository.existsByEmpresaIdAndNumeroOS(request.empresaId(), request.numeroOS())) {
-            throw new IllegalArgumentException("Número de OS já existe para esta empresa");
+        if (repository.existsByEmpresaIdAndNumeroOS(empresaId, request.numeroOS().strip())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Número de OS já existe para esta empresa");
         }
 
         OrdemServico entity = mapper.toEntity(request);
+        entity.setNumeroOS(request.numeroOS().strip());
+        if (Boolean.TRUE.equals(entity.getAprovadoCliente())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A autorização deve ocorrer após a abertura da ordem.");
+        }
         entity.setEmpresaId(empresaId);
+        validarResponsavel(request.consultorResponsavelId(), empresaId);
+        validarResponsavel(request.mecanicoResponsavelId(), empresaId);
+        validarCamposAtendimento(entity);
 
         if (request.statusId() != null) {
-            entity.setStatus(statusOSRepository.findByIdAndEmpresaId(request.statusId(), empresaId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Status não encontrado")));
+            StatusOS status = buscarStatus(request.statusId(), empresaId);
+            if (terminal(status) || Boolean.TRUE.equals(status.getExigeAprovacao())) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Abra a ordem com um status de atendimento ativo.");
+            }
+            entity.setStatus(status);
         }
 
-        OrdemServico saved = repository.save(entity);
+        OrdemServico saved = repository.saveAndFlush(entity);
         return enrichResponse(mapper.toResponse(saved));
     }
 
@@ -273,39 +337,193 @@ public class OrdemServicoService {
     }
 
     public OrdemServicoResponse update(Long id, OrdemServicoRequest request) {
-        OrdemServico entity = findOwned(id);
+        return update(id, request, null);
+    }
+
+    public OrdemServicoResponse update(Long id, OrdemServicoRequest request, Integer versao) {
+        Long empresaId = TenantAccess.require(request.empresaId());
+        OrdemServico entity = repository.lockByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ordem de serviço não encontrada"));
         if (entity.getTipoOS() == com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
             throw new IllegalStateException("Venda direta deve ser alterada pelo fluxo próprio enquanto estiver aberta.");
         }
-        Long empresaId = TenantAccess.require(request.empresaId());
+        if (request.tipoOS() == TipoOS.VENDA_PRODUTO) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A venda direta deve ser criada pelo fluxo próprio.");
+        }
+        conferirVersao(entity, versao);
         validateRelations(request, empresaId);
-
-        Long oldStatusId = entity.getStatus() != null ? entity.getStatus().getId() : null;
+        var statusAtual = entity.getStatus();
+        boolean alterouStatus = request.statusId() != null
+                && (statusAtual == null || !request.statusId().equals(statusAtual.getId()));
+        if (terminal(statusAtual)) {
+            if (versao == null && request.statusId() != null && !alterouStatus && request.tipoOS() == entity.getTipoOS()) {
+                return enrichResponse(mapper.toResponse(entity));
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A ordem já foi fechada ou cancelada.");
+        }
+        String numero = request.numeroOS().strip();
+        if (!Objects.equals(entity.getNumeroOS(), numero)) {
+            if (Boolean.TRUE.equals(entity.getAprovadoCliente()) || possuiDependenciasDeExclusao(entity)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "O número de uma ordem com histórico deve ser preservado.");
+            }
+            if (repository.existsByEmpresaIdAndNumeroOS(empresaId, numero)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Número de OS já existe para esta empresa.");
+            }
+        }
+        if (request.consultorResponsavelId() != null
+                && !request.consultorResponsavelId().equals(entity.getConsultorResponsavelId())) {
+            validarResponsavel(request.consultorResponsavelId(), empresaId);
+        }
+        if (request.mecanicoResponsavelId() != null
+                && !request.mecanicoResponsavelId().equals(entity.getMecanicoResponsavelId())) {
+            validarResponsavel(request.mecanicoResponsavelId(), empresaId);
+        }
+        boolean autorizada = Boolean.TRUE.equals(entity.getAprovadoCliente());
+        if (autorizada && Boolean.FALSE.equals(request.aprovadoCliente())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "O histórico de autorização da ordem deve ser preservado.");
+        }
         mapper.updateEntityFromRequest(request, entity);
-
-        if (request.statusId() != null) {
-            com.neritech.saas.ordemservico.domain.StatusOS newStatus = statusOSRepository.findByIdAndEmpresaId(request.statusId(), empresaId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Status não encontrado"));
-            
-            // Verifica se está finalizando agora
-            if (newStatus.getFinalizaOS() && (oldStatusId == null || !oldStatusId.equals(newStatus.getId()))) {
-                processarFinalizacaoOS(entity);
+        entity.setNumeroOS(numero);
+        integridadeItens.recalcular(entity, false);
+        validarCamposAtendimento(entity);
+        if (!autorizada && Boolean.TRUE.equals(entity.getAprovadoCliente())) {
+            if (entity.getClienteId() == null || entity.getMetodoAprovacao() == null) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Vincule o cliente e informe o meio de autorização.");
             }
-            
-            // Verifica se deve notificar o cliente
-            if (newStatus.getNotificaCliente() && (oldStatusId == null || !oldStatusId.equals(newStatus.getId()))) {
-                notificacaoClienteService.enviarNotificacaoOS(entity, newStatus.getTemplateNotificacaoId());
-            }
-
-            entity.setStatus(newStatus);
+            entity.setDataAprovacaoCliente(LocalDateTime.now());
         }
 
-        OrdemServico updated = repository.save(entity);
+        if (alterouStatus) {
+            aplicarStatus(entity, buscarStatus(request.statusId(), empresaId));
+        }
+
+        OrdemServico updated = repository.saveAndFlush(entity);
         return enrichResponse(mapper.toResponse(updated));
     }
 
-    private void processarFinalizacaoOS(OrdemServico os) {
-        // 1. Baixa de Estoque
+    public OrdemServicoResponse autorizar(Long id, MetodoAprovacao metodo, Integer versao) {
+        var ordem = bloquearOrdem(id);
+        conferirVersao(ordem, versao);
+        exigirOrdemEmAtendimento(ordem);
+        if (Boolean.TRUE.equals(ordem.getAprovadoCliente())) {
+            return enrichResponse(mapper.toResponse(ordem));
+        }
+        if (ordem.getClienteId() == null) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Vincule o cliente antes de registrar a autorização.");
+        }
+        ordem.setAprovadoCliente(true);
+        ordem.setMetodoAprovacao(metodo);
+        ordem.setDataAprovacaoCliente(LocalDateTime.now());
+        return enrichResponse(mapper.toResponse(repository.saveAndFlush(ordem)));
+    }
+
+    public OrdemServicoResponse alterarStatus(Long id, Long statusId, Integer versao) {
+        var ordem = bloquearOrdem(id);
+        conferirVersao(ordem, versao);
+        exigirOrdemEmAtendimento(ordem);
+        var status = buscarStatus(statusId, ordem.getEmpresaId());
+        if (ordem.getStatus() == null || !Objects.equals(ordem.getStatus().getId(), status.getId())) {
+            aplicarStatus(ordem, status);
+        }
+        return enrichResponse(mapper.toResponse(repository.saveAndFlush(ordem)));
+    }
+
+    private void aplicarStatus(OrdemServico ordem, StatusOS status) {
+        if (Boolean.TRUE.equals(status.getExigeAprovacao()) && !Boolean.TRUE.equals(ordem.getAprovadoCliente())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este status exige autorização do cliente.");
+        }
+        if (Boolean.TRUE.equals(status.getFinalizaOS())) {
+            if (ordem.getClienteId() == null || ordem.getTipoOS() == TipoOS.ORCAMENTO) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Para concluir, vincule o cliente e converta o orçamento em ordem de serviço.");
+            }
+            integridadeItens.recalcular(ordem, false);
+            validarCamposAtendimento(ordem);
+            processarFinalizacaoOS(ordem);
+            ordem.setDataFechamento(LocalDateTime.now());
+        }
+        ordem.setStatus(status);
+        if (Boolean.TRUE.equals(status.getNotificaCliente())) {
+            notificacaoClienteService.enviarNotificacaoOS(ordem, status.getTemplateNotificacaoId());
+        }
+    }
+
+    private void exigirOrdemEmAtendimento(OrdemServico ordem) {
+        if (ordem.getTipoOS() == TipoOS.VENDA_PRODUTO || terminal(ordem.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A ordem não está em atendimento.");
+        }
+    }
+
+    private OrdemServico bloquearOrdem(Long id) {
+        return repository.lockByIdAndEmpresaId(id, TenantAccess.requireCurrent())
+                .orElseThrow(() -> new ResourceNotFoundException("Ordem de serviço não encontrada"));
+    }
+
+    public void atualizarEtiqueta(Long id, Long etiquetaId, Integer versao) {
+        Long empresaId = TenantAccess.requireCurrent();
+        var ordem = repository.lockByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ordem de serviço não encontrada"));
+        conferirVersao(ordem, versao);
+        if (ordem.getTipoOS() == TipoOS.VENDA_PRODUTO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Etiquetas de oficina se aplicam apenas a ordens de serviço.");
+        }
+        if (etiquetaId != null && !Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from etiquetas_ordem_servico where id=:id and empresa_id=:empresa)
+                """, Map.of("id", etiquetaId, "empresa", empresaId), Boolean.class))) {
+            throw new ResourceNotFoundException("Etiqueta não encontrada");
+        }
+        ordem.setEtiquetaId(etiquetaId);
+    }
+
+    private void conferirVersao(OrdemServico entity, Integer versao) {
+        if (versao != null && !Objects.equals(versao, entity.getVersao())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A ordem foi alterada. Atualize os dados antes de continuar.");
+        }
+    }
+
+    private void validarCamposAtendimento(OrdemServico ordem) {
+        if (ordem.getTipoOS() == TipoOS.VENDA_PRODUTO) return;
+
+        if (ordem.getDataAbertura() != null && ordem.getDataPromessa() != null
+                && ordem.getDataPromessa().isBefore(ordem.getDataAbertura())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "A saída prevista deve ser igual ou posterior à entrada.");
+        }
+        if (ordem.getValorEntrada() != null && ordem.getValorEntrada().compareTo(ordem.getValorTotal()) > 0) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "O valor de entrada não pode superar o total da ordem.");
+        }
+        var obrigatorios = configuracoesEmpresa.camposObrigatoriosOs();
+        Integer quilometragem = ordem.getQuilometragemEntrada();
+        if (quilometragem == null && obrigatorios.quilometragem()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe a quilometragem de entrada.");
+        }
+        if (quilometragem != null && quilometragem < 0) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A quilometragem de entrada não pode ser negativa.");
+        }
+        if (ordem.getNivelCombustivelEntrada() == null && obrigatorios.nivelCombustivel()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe o nível de combustível na entrada.");
+        }
+    }
+
+    private StatusOS buscarStatus(Long id, Long empresaId) {
+        return statusOSRepository.findByIdAndEmpresaId(id, empresaId)
+                .filter(status -> Boolean.TRUE.equals(status.getAtivo()))
+                .orElseThrow(() -> new ResourceNotFoundException("Status ativo não encontrado"));
+    }
+
+    private boolean terminal(StatusOS status) {
+        return status != null && (Boolean.TRUE.equals(status.getFinalizaOS()) || Boolean.TRUE.equals(status.getCancelaOS()));
+    }
+
+    private void validarResponsavel(Long id, Long empresaId) {
+        if (id != null && funcionarios.findByIdAndEmpresaId(id, empresaId)
+                .filter(f -> f.getStatus() == StatusFuncionario.ATIVO).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Selecione um responsável ativo da empresa.");
+        }
+    }
+
+    private void baixarEstoqueOs(OrdemServico os) {
         List<ItemOSProduto> produtos = itemOSProdutoRepository.findByOrdemServicoId(os.getId());
         for (ItemOSProduto item : produtos) {
             if (item.getProdutoId() != null && item.getQuantidade() != null) {
@@ -333,7 +551,12 @@ public class OrdemServicoService {
                 ));
             }
         }
+    }
 
+    private void processarFinalizacaoOS(OrdemServico os) {
+        if (configuracoesEmpresa.baixaAutomaticaEstoqueOs()) {
+            baixarEstoqueOs(os);
+        }
         boolean isVendaBalcao = os.getTipoOS() == com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO;
         var statusTitulo = isVendaBalcao ? com.neritech.saas.financeiro.domain.enums.StatusTitulo.PAGO : com.neritech.saas.financeiro.domain.enums.StatusTitulo.ABERTO;
         var valorRecebido = isVendaBalcao ? os.getValorTotal() : java.math.BigDecimal.ZERO;
@@ -383,7 +606,7 @@ public class OrdemServicoService {
         }
 
         // 3. Fatura (Para visualização de pagamentos no front-end)
-        if (!isVendaBalcao) {
+        if (!isVendaBalcao && faturas.findByOrdemServicoIdAndEmpresaId(os.getId(), os.getEmpresaId()).isEmpty()) {
             faturaService.create(os.getEmpresaId(), new com.neritech.saas.financeiro.dto.FaturaRequest(
                     os.getNumeroOS(), // numeroFatura
                     os.getClienteId(),
@@ -392,7 +615,7 @@ public class OrdemServicoService {
                     java.time.LocalDate.now(), // dataEmissao
                     java.time.LocalDate.now().plusDays(30), // dataVencimento
                     os.getValorDesconto(), // valorDescontos
-                    java.math.BigDecimal.ZERO, // valorAcrescimos
+                    os.getValorAcrescimo(), // valorAcrescimos
                     com.neritech.saas.financeiro.domain.enums.StatusFatura.ABERTA, // status
                     os.getFormaPagamentoId(), // formaPagamentoId
                     null, // condicaoPagamentoId
@@ -535,11 +758,29 @@ public class OrdemServicoService {
     }
 
     public void delete(Long id) {
-        OrdemServico entity = findOwned(id);
+        Long empresaId = TenantAccess.requireCurrent();
+        OrdemServico entity = repository.lockByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ordem de Serviço não encontrada"));
         if (entity.getTipoOS() == com.neritech.saas.ordemservico.domain.enums.TipoOS.VENDA_PRODUTO) {
             throw new IllegalStateException("Venda direta não pode ser excluída. Use o cancelamento para manter o histórico.");
         }
+        if (terminal(entity.getStatus()) || Boolean.TRUE.equals(entity.getAprovadoCliente())
+                || Boolean.TRUE.equals(entity.getNfeEmitida()) || possuiDependenciasDeExclusao(entity)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A ordem possui histórico operacional, financeiro ou fiscal e deve ser preservada.");
+        }
         repository.delete(entity);
+        repository.flush();
+    }
+
+    private boolean possuiDependenciasDeExclusao(OrdemServico ordem) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from fin_faturas where ordem_servico_id=:id and empresa_id=:empresa)
+                    or exists(select 1 from fin_pagamentos where ordem_servico_id=:id and empresa_id=:empresa)
+                    or exists(select 1 from nfe_interna where ordem_servico_id=:id and empresa_id=:empresa)
+                    or exists(select 1 from patio_atividades where ordem_servico_id=:id and empresa_id=:empresa)
+                    or exists(select 1 from inspecoes_veiculos where ordem_servico_id=:id and empresa_id=:empresa)
+                """, Map.of("id", ordem.getId(), "empresa", ordem.getEmpresaId()), Boolean.class));
     }
 
     private String gerarNumeroVenda(Long empresaId) {
@@ -605,7 +846,8 @@ public class OrdemServicoService {
         if (request.veiculoId() != null) {
             var veiculo = veiculoRepository.findByIdAndEmpresaId(request.veiculoId(), empresaId)
                     .orElseThrow(() -> new ResourceNotFoundException("Veículo não encontrado"));
-            if (request.clienteId() == null || !request.clienteId().equals(veiculo.getCliente().getId())) {
+            if (request.clienteId() == null || veiculo.getCliente() == null
+                    || !request.clienteId().equals(veiculo.getCliente().getId())) {
                 throw new ResourceNotFoundException("Veículo não encontrado");
             }
         }

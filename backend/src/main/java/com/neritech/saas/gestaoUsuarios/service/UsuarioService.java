@@ -11,8 +11,6 @@ import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
 import com.neritech.saas.empresa.repository.AssinaturaEmpresaRepository;
 import com.neritech.saas.empresa.domain.AssinaturaEmpresa;
-import com.neritech.saas.empresa.service.StripeService;
-import com.neritech.saas.empresa.repository.EmpresaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -39,13 +37,15 @@ public class UsuarioService {
     private final GrupoUsuarioService grupoUsuarioService;
     private final PasswordEncoder passwordEncoder;
     private final AssinaturaEmpresaRepository assinaturaEmpresaRepository;
-    private final StripeService stripeService;
-    private final EmpresaRepository empresaRepository;
     private final com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository sessaoUsuarioRepository;
     private final com.neritech.saas.gestaoUsuarios.repository.TokenRecuperacaoSenhaRepository tokenRepository;
     private final com.neritech.saas.common.mail.EmailService emailService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final AuthService authService;
+
+    @org.springframework.beans.factory.annotation.Value("${neritech.platform-admin.email:}")
+    private String emailAdministradorPlataforma;
 
     @Transactional(readOnly = true)
     public List<UsuarioResponse> findAll() {
@@ -54,22 +54,53 @@ public class UsuarioService {
             return Collections.emptyList();
         }
         return usuarioRepository.findAllByEmpresaId(empresaId).stream()
+                .filter(usuario -> usuario.getDataExclusao() == null)
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<UsuarioResponse> search(String query, Boolean ativo,
+    public org.springframework.data.domain.Page<UsuarioResponse> search(String query, Boolean ativo, Long grupoId,
             org.springframework.data.domain.Pageable pageable) {
         Long empresaId = TenantAccess.requireCurrent();
         if (!java.util.List.of(20, 50, 100).contains(pageable.getPageSize())) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Paginação inválida");
         }
-        // PostgreSQL infere um parâmetro String nulo usado em lower/concat como bytea.
-        // A string vazia mantém a semântica de "sem filtro" por resultar em LIKE '%%'.
-        String normalized = query == null || query.isBlank() ? "" : query.trim();
-        return usuarioRepository.searchByTenant(empresaId, normalized, ativo, pageable).map(this::toResponse);
+        String termo = query == null ? "" : query.trim();
+        if (termo.length() > 255 || pageable.getSort().stream().anyMatch(ordem ->
+                !java.util.Set.of("nomeCompleto", "email", "login", "ativo", "grupo.descricao").contains(ordem.getProperty()))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Pesquisa ou ordenação inválida");
+        }
+        String padrao = "%" + termo.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        var ordem = pageable.getSort().and(org.springframework.data.domain.Sort.by("id"));
+        var pagina = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), ordem);
+        var resultado = usuarioRepository.searchByTenant(empresaId, padrao, ativo, grupoId, pagina);
+        var vinculos = new java.util.HashMap<Long, FuncionarioVinculado>();
+        var convites = new java.util.HashMap<Long, LocalDateTime>();
+        var ids = resultado.getContent().stream().map(Usuario::getId).toList();
+        if (!ids.isEmpty()) {
+            var consultas = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc);
+            var parametros = java.util.Map.of("empresa", empresaId, "ids", ids);
+            consultas.query("""
+                    select f.usuario_id, f.id, f.nome_completo, f.cargo_id, c.nome from funcionarios f
+                    left join cargos c on c.id = f.cargo_id and c.empresa_id = f.empresa_id
+                    where f.empresa_id = :empresa and f.usuario_id in (:ids)
+                    """, parametros, rs -> {
+                vinculos.put(rs.getLong(1), new FuncionarioVinculado(rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class), rs.getString(5)));
+            });
+            consultas.query("""
+                    select usuario_id, max(data_expiracao) from tokens_recuperacao_senha
+                    where usuario_id in (:ids) and convite and not usado group by usuario_id
+                    """, parametros, rs -> { convites.put(rs.getLong(1), rs.getObject(2, LocalDateTime.class)); });
+        }
+        return resultado.map(usuario -> {
+            var resposta = resumoUsuario(usuario);
+            preencherVinculo(resposta, vinculos.get(usuario.getId()));
+            resposta.setConviteTokenExpira(convites.get(usuario.getId()));
+            return resposta;
+        });
     }
 
     @Transactional
@@ -81,8 +112,7 @@ public class UsuarioService {
     public OpcoesCadastroUsuario listarOpcoesCadastro(Long usuarioId) {
         Long empresaId = TenantAccess.requireCurrent();
         if (usuarioId != null) {
-            Usuario usuario = usuarioRepository.findByIdAndEmpresaId(usuarioId, empresaId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+            Usuario usuario = buscarUsuario(usuarioId, empresaId);
             validarAlteracaoDeUsuario(usuario);
         }
         var grupos = grupoUsuarioRepository.findAllByEmpresaId(empresaId).stream()
@@ -93,34 +123,21 @@ public class UsuarioService {
                 .sorted(java.util.Comparator.comparing(OpcoesCadastroUsuario.Grupo::nome, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         var funcionarios = jdbc.query("""
-                select id, nome_completo from funcionarios
-                where empresa_id = ? and status = 'ATIVO'
-                  and (usuario_id is null or usuario_id = ?)
-                order by nome_completo, id
-                """, (rs, linha) -> new OpcoesCadastroUsuario.Funcionario(rs.getLong(1), rs.getString(2)),
+                select f.id, f.nome_completo, c.nome from funcionarios f
+                left join cargos c on c.id = f.cargo_id and c.empresa_id = f.empresa_id
+                where f.empresa_id = ? and ((f.status = 'ATIVO' and f.usuario_id is null) or f.usuario_id = ?)
+                order by f.nome_completo, f.id
+                """, (rs, linha) -> new OpcoesCadastroUsuario.Funcionario(rs.getLong(1), rs.getString(2), rs.getString(3)),
                 empresaId, usuarioId);
         return new OpcoesCadastroUsuario(grupos, funcionarios);
     }
 
     @Transactional
     public UsuarioResponse invite(UsuarioRequest request) {
-        if (!emailService.isPasswordResetConfigured()) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-                    "Envio de convites temporariamente indisponível");
-        }
+        verificarEnvioEmail();
         UsuarioResponse response = createInternal(request, true);
-        Usuario usuario = usuarioRepository.findByIdAndEmpresaId(response.getId(), TenantAccess.requireCurrent())
-                .orElseThrow();
-        byte[] random = new byte[32];
-        new java.security.SecureRandom().nextBytes(random);
-        String rawToken = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(random);
-        LocalDateTime expires = LocalDateTime.now().plusHours(48);
-        tokenRepository.saveAndFlush(com.neritech.saas.gestaoUsuarios.domain.TokenRecuperacaoSenha.builder()
-                .token(hashToken(rawToken)).usuario(usuario).dataExpiracao(expires).build());
-        emailService.sendUserInvitationLink(usuario.getEmail(), usuario.getNomeCompleto(), rawToken);
-        response.setConviteTokenExpira(expires);
-        audit(usuario, "CONVITE", java.util.Map.of("convite", "enviado"));
+        Usuario usuario = buscarUsuario(response.getId(), TenantAccess.requireCurrent());
+        response.setConviteTokenExpira(enviarLink(usuario, true));
         return response;
     }
 
@@ -128,32 +145,28 @@ public class UsuarioService {
         Long empresaId = TenantAccess.requireCurrent();
         String email = normalizeEmail(request.getEmail());
         String login = obterLogin(request.getLogin());
-        if (usuarioRepository.existsByEmailIgnoreCaseAndEmpresaId(email, empresaId)) {
+        validarEmailAdministrativo(email, null);
+        if (usuarioRepository.existsByEmailIgnoreCase(email)) {
             throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.CONFLICT, "E-mail já cadastrado nesta empresa");
+                    org.springframework.http.HttpStatus.CONFLICT, "E-mail indisponível para cadastro");
         }
         if (usuarioRepository.existsByLoginIgnoreCaseAndEmpresaId(login, empresaId)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "Login já cadastrado nesta empresa");
         }
-        if (!invitation && (request.getSenha() == null || request.getSenha().isBlank())) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Senha é obrigatória no cadastro direto");
-        }
-        if (!invitation && request.getSenha().length() < 8) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Senha deve ter pelo menos 8 caracteres");
-        }
-        String secret = invitation ? java.util.UUID.randomUUID() + "-" + java.util.UUID.randomUUID() : request.getSenha();
+        if (!invitation) AuthService.validarNovaSenha(request.getSenha());
+        String secret = invitation ? java.util.UUID.randomUUID().toString() : request.getSenha();
 
         Usuario usuario = Usuario.builder()
                 .nomeCompleto(request.getNomeCompleto().trim())
+                .empresaId(empresaId)
                 .login(login)
                 .email(email)
                 .senha(passwordEncoder.encode(secret))
-                .ativo(request.isAtivo())
-                .bloqueado(request.isBloqueado())
+                .ativo(invitation || request.isAtivo())
+                .bloqueado(!invitation && request.isBloqueado())
                 .deveTrocarSenha(invitation)
+                .convitePendente(invitation)
                 .build();
 
         com.neritech.saas.gestaoUsuarios.domain.PerfilUsuario perfil = new com.neritech.saas.gestaoUsuarios.domain.PerfilUsuario();
@@ -167,7 +180,7 @@ public class UsuarioService {
 
         usuario.setGrupo(obterGrupoSolicitado(request, empresaId));
 
-        usuario = usuarioRepository.save(usuario);
+        usuario = usuarioRepository.saveAndFlush(usuario);
         vincularFuncionario(usuario, request.getFuncionarioId());
         java.util.Map<String, Object> valoresAuditoria = new java.util.LinkedHashMap<>();
         valoresAuditoria.put("login", login);
@@ -181,42 +194,38 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public UsuarioResponse findById(Long id) {
-        Long empresaId = com.neritech.saas.common.tenancy.TenantContext.getCurrentTenant();
-        return usuarioRepository.findByIdAndEmpresaId(id, empresaId)
-                .map(this::toResponse)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        return toResponse(buscarUsuario(id, TenantAccess.requireCurrent()));
     }
 
     @Transactional
     public UsuarioResponse update(Long id, UsuarioRequest request) {
         Long empresaId = TenantAccess.requireCurrent();
-        Usuario usuario = usuarioRepository.findByIdAndEmpresaId(id, empresaId)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        bloquearAlteracoesDeAcesso(empresaId);
+        Usuario usuario = buscarUsuario(id, empresaId);
         validarAlteracaoDeUsuario(usuario);
+        Long autorId = autorDaAlteracao(empresaId);
 
-        if (request.getVersao() != null && !java.util.Objects.equals(request.getVersao(), usuario.getVersao())) {
+        if (request.getVersao() == null || !java.util.Objects.equals(request.getVersao(), usuario.getVersao())) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "Usuário foi alterado; recarregue antes de salvar");
         }
         String normalizedEmail = normalizeEmail(request.getEmail());
+        validarEmailAdministrativo(normalizedEmail, usuario);
         String normalizedLogin = request.getLogin() == null || request.getLogin().isBlank()
                 ? usuario.getLogin() : normalizeLogin(request.getLogin());
-        usuarioRepository.findByEmailIgnoreCaseAndEmpresaId(normalizedEmail, empresaId)
+        usuarioRepository.findByEmailIgnoreCase(normalizedEmail)
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> { throw new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.CONFLICT, "E-mail já cadastrado nesta empresa"); });
+                        org.springframework.http.HttpStatus.CONFLICT, "E-mail indisponível para cadastro"); });
         usuarioRepository.findByLoginIgnoreCaseAndEmpresaId(normalizedLogin, empresaId)
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> { throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.CONFLICT, "Login já cadastrado nesta empresa"); });
         boolean wasEnabled = Boolean.TRUE.equals(usuario.getAtivo()) && !Boolean.TRUE.equals(usuario.getBloqueado());
-        boolean wasAdmin = containsAdminRole(usuario.getGrupo());
+        String emailAnterior = usuario.getEmail();
         Long grupoAnterior = usuario.getGrupo() == null ? null : usuario.getGrupo().getId();
-        if (wasAdmin && (!request.isAtivo() || request.isBloqueado()
-                || !requestedAdmin(request.getGrupoId(), empresaId)) && isLastActiveAdmin(empresaId)) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.CONFLICT, "Não é possível remover ou bloquear o último administrador");
-        }
+        GrupoUsuario novoGrupo = obterGrupoSolicitado(request, empresaId);
+        if (!request.isAtivo() || request.isBloqueado() || !containsAdminRole(novoGrupo)) protegerUltimoAdministrador(usuario);
         usuario.setNomeCompleto(request.getNomeCompleto().trim());
         usuario.setLogin(normalizedLogin);
         usuario.setEmail(normalizedEmail);
@@ -224,12 +233,12 @@ public class UsuarioService {
         usuario.setBloqueado(request.isBloqueado());
         usuario.setDataBloqueio(request.isBloqueado() ? LocalDateTime.now() : null);
         
-        if (request.getSenha() != null && !request.getSenha().isEmpty()) {
-            if (request.getSenha().length() < 8) {
-                throw new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Senha deve ter pelo menos 8 caracteres");
-            }
+        boolean senhaAlterada = request.getSenha() != null && !request.getSenha().isEmpty();
+        if (senhaAlterada) {
+            AuthService.validarNovaSenha(request.getSenha());
             usuario.setSenha(passwordEncoder.encode(request.getSenha()));
+            usuario.setDeveTrocarSenha(false);
+            usuario.setConvitePendente(false);
         }
 
         if (usuario.getPerfil() == null) {
@@ -238,27 +247,33 @@ public class UsuarioService {
             perfil.setEmpresaId(empresaId);
             usuario.setPerfil(perfil);
         }
-        usuario.getPerfil().setPreferencias(request.getPreferencias());
-        usuario.getPerfil().setCargo(request.getCargo());
-        usuario.getPerfil().setDepartamento(request.getDepartamento());
-        usuario.getPerfil().setTelefone(request.getTelefone());
+        if (request.getPreferencias() != null) usuario.getPerfil().setPreferencias(request.getPreferencias());
+        if (request.getCargo() != null) usuario.getPerfil().setCargo(request.getCargo());
+        if (request.getDepartamento() != null) usuario.getPerfil().setDepartamento(request.getDepartamento());
+        if (request.getTelefone() != null) usuario.getPerfil().setTelefone(request.getTelefone());
 
-        usuario.setGrupo(obterGrupoSolicitado(request, empresaId));
+        usuario.setGrupo(novoGrupo);
 
-        usuario = usuarioRepository.save(usuario);
-        vincularFuncionario(usuario, request.getFuncionarioId());
+        usuario.setDataAtualizacao(LocalDateTime.now());
+        usuario = usuarioRepository.saveAndFlush(usuario);
+        if (request.getFuncionarioId() != null) vincularFuncionario(usuario, request.getFuncionarioId());
+        else if (request.isVinculoInformado()) desvincularFuncionario(usuario);
         boolean enabled = Boolean.TRUE.equals(usuario.getAtivo()) && !Boolean.TRUE.equals(usuario.getBloqueado());
         Long grupoAtual = usuario.getGrupo() == null ? null : usuario.getGrupo().getId();
-        if ((wasEnabled && !enabled) || !java.util.Objects.equals(grupoAnterior, grupoAtual)) revokeSessions(usuario.getId());
+        boolean credenciaisAlteradas = senhaAlterada || !emailAnterior.equals(normalizedEmail);
+        if ((wasEnabled && !enabled) || credenciaisAlteradas || !java.util.Objects.equals(grupoAnterior, grupoAtual)) {
+            revokeSessions(usuario.getId());
+            invalidarLinks(usuario.getId());
+        }
         java.util.Map<String, Object> valoresAuditoria = new java.util.LinkedHashMap<>();
         valoresAuditoria.put("login", normalizedLogin);
         valoresAuditoria.put("email", normalizedEmail);
         valoresAuditoria.put("ativo", usuario.getAtivo());
         valoresAuditoria.put("bloqueado", usuario.getBloqueado());
         valoresAuditoria.put("grupoId", grupoId(usuario));
-        Long funcionarioAtual = funcionarioId(usuario);
-        if (funcionarioAtual != null) valoresAuditoria.put("funcionarioId", funcionarioAtual);
-        audit(usuario, "UPDATE", valoresAuditoria);
+        var vinculoAtual = buscarVinculo(usuario);
+        if (request.isVinculoInformado() || vinculoAtual != null) valoresAuditoria.put("funcionarioId", vinculoAtual == null ? null : vinculoAtual.id());
+        registrarAuditoria(usuario, "UPDATE", valoresAuditoria, autorId);
         return toResponse(usuario);
     }
 
@@ -295,6 +310,7 @@ public class UsuarioService {
     }
 
     private void validarAlteracaoDeUsuario(Usuario usuario) {
+        validarEmailAdministrativo(usuario.getEmail(), usuario);
         if (callerIsAdmin()) return;
         if (containsAdminRole(usuario.getGrupo())) {
             throw new AccessDeniedException("Somente administradores podem alterar contas administrativas");
@@ -305,22 +321,148 @@ public class UsuarioService {
     @Transactional
     public void delete(Long id) {
         Long empresaId = TenantAccess.requireCurrent();
-        Usuario usuario = usuarioRepository.findByIdAndEmpresaId(id, empresaId)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        bloquearAlteracoesDeAcesso(empresaId);
+        Usuario usuario = buscarUsuario(id, empresaId);
         validarAlteracaoDeUsuario(usuario);
-        if (containsAdminRole(usuario.getGrupo()) && isLastActiveAdmin(empresaId)) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.CONFLICT, "Não é possível inativar o último administrador");
-        }
+        protegerUltimoAdministrador(usuario);
+        usuario.setDataExclusao(LocalDateTime.now());
         usuario.setAtivo(false);
-        usuarioRepository.save(usuario);
+        usuarioRepository.saveAndFlush(usuario);
         revokeSessions(usuario.getId());
-        audit(usuario, "UPDATE", java.util.Map.of("ativo", false));
+        invalidarLinks(usuario.getId());
+        desvincularFuncionario(usuario);
+        audit(usuario, "DELETE", java.util.Map.of("dataExclusao", usuario.getDataExclusao().toString()));
+    }
+
+    @Transactional
+    public UsuarioResponse alterarSituacao(Long id, boolean ativo) {
+        Long empresaId = TenantAccess.requireCurrent();
+        bloquearAlteracoesDeAcesso(empresaId);
+        Usuario usuario = buscarUsuario(id, empresaId);
+        validarAlteracaoDeUsuario(usuario);
+        boolean desbloquear = ativo && Boolean.TRUE.equals(usuario.getBloqueado());
+        if (Boolean.TRUE.equals(usuario.getAtivo()) == ativo && !desbloquear) return toResponse(usuario);
+        if (!ativo) protegerUltimoAdministrador(usuario);
+        usuario.setAtivo(ativo);
+        if (desbloquear) {
+            usuario.setBloqueado(false);
+            usuario.setDataBloqueio(null);
+            usuario.setMotivoBloqueio(null);
+        }
+        usuarioRepository.saveAndFlush(usuario);
+        if (!ativo) {
+            revokeSessions(id);
+            invalidarLinks(id);
+        }
+        audit(usuario, "UPDATE", desbloquear ? java.util.Map.of("ativo", true, "bloqueado", false) : java.util.Map.of("ativo", ativo));
+        return toResponse(usuario);
+    }
+
+    @Transactional
+    public void revogarSessoes(Long id) {
+        Long empresaId = TenantAccess.requireCurrent();
+        bloquearAlteracoesDeAcesso(empresaId);
+        Usuario usuario = buscarUsuario(id, empresaId);
+        validarAlteracaoDeUsuario(usuario);
+        revokeSessions(id);
+        audit(usuario, "UPDATE", java.util.Map.of("sessoes", "revogadas"));
+    }
+
+    @Transactional
+    public void enviarLinkDeAcesso(Long id, boolean convite) {
+        Long empresaId = TenantAccess.requireCurrent();
+        bloquearAlteracoesDeAcesso(empresaId);
+        Usuario usuario = buscarUsuario(id, empresaId);
+        validarAlteracaoDeUsuario(usuario);
+        if (!Boolean.TRUE.equals(usuario.getAtivo()) || Boolean.TRUE.equals(usuario.getBloqueado())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Ative e desbloqueie o usuário antes de enviar um link");
+        }
+        authService.bloquearIdentidade(id);
+        if (convite != usuario.isConvitePendente()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, convite ? "O usuário já definiu sua senha" : "Reenvie o convite de primeiro acesso");
+        }
+        verificarEnvioEmail();
+        if (tokenRepository.countByUsuarioIdAndDataCriacaoAfter(id, LocalDateTime.now().minusMinutes(15)) >= 3) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "Aguarde alguns minutos antes de solicitar outro link");
+        }
+        enviarLink(usuario, convite);
+    }
+
+    private LocalDateTime enviarLink(Usuario usuario, boolean convite) {
+        authService.bloquearIdentidade(usuario.getId());
+        invalidarLinks(usuario.getId());
+        LocalDateTime agora = LocalDateTime.now();
+        LocalDateTime expiraEm = convite ? agora.plusHours(48) : agora.plusMinutes(30);
+        String token = authService.emitirTokenDefinicaoSenha(usuario, expiraEm, convite);
+        audit(usuario, "UPDATE", java.util.Map.of(convite ? "convite" : "redefinicaoSenha", "link emitido"));
+        try {
+            if (convite) emailService.sendUserInvitationLink(usuario.getEmail(), usuario.getNomeCompleto(), token);
+            else emailService.sendPasswordResetLink(usuario.getEmail(), usuario.getNomeCompleto(), token);
+        } catch (org.springframework.mail.MailException ex) {
+            log.warn("Falha no envio de link administrativo: {}", ex.getClass().getSimpleName());
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Não foi possível enviar o e-mail. Tente novamente.");
+        }
+        return expiraEm;
+    }
+
+    private void verificarEnvioEmail() {
+        if (!emailService.isPasswordResetConfigured()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Envio de e-mails temporariamente indisponível");
+        }
+    }
+
+    private Usuario buscarUsuario(Long id, Long empresaId) {
+        return usuarioRepository.findByIdAndEmpresaId(id, empresaId)
+                .filter(usuario -> usuario.getDataExclusao() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+    }
+
+    private void bloquearAlteracoesDeAcesso(Long empresaId) {
+        jdbc.queryForObject("select id from empresa where id = ? for update", Long.class, empresaId);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void validarAlteracaoDeAcessoPorFuncionario(Long usuarioId, boolean retirarAcesso) {
+        Long empresaId = TenantAccess.requireCurrent();
+        bloquearAlteracoesDeAcesso(empresaId);
+        Usuario usuario = buscarUsuario(usuarioId, empresaId);
+        validarAlteracaoDeUsuario(usuario);
+        if (retirarAcesso) protegerUltimoAdministrador(usuario);
+    }
+
+    private void protegerUltimoAdministrador(Usuario usuario) {
+        if (Boolean.TRUE.equals(usuario.getAtivo()) && !Boolean.TRUE.equals(usuario.getBloqueado()) && !usuario.isConvitePendente()
+                && containsAdminRole(usuario.getGrupo()) && Boolean.TRUE.equals(usuario.getGrupo().getAtivo())
+                && !Boolean.TRUE.equals(jdbc.queryForObject("""
+                       select exists(select 1 from funcionarios where empresa_id = ? and usuario_id = ?
+                         and status in ('INATIVO','DEMITIDO','APOSENTADO'))
+                       """, Boolean.class, usuario.getEmpresaId(), usuario.getId()))
+                && usuarioRepository.countActiveAdmins(usuario.getEmpresaId()) <= 1) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "A empresa precisa manter pelo menos um administrador ativo");
+        }
+    }
+
+    private void validarEmailAdministrativo(String email, Usuario usuario) {
+        if (emailAdministradorPlataforma == null || !email.equals(normalizeEmail(emailAdministradorPlataforma))) return;
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (usuario == null || !email.equalsIgnoreCase(usuario.getEmail()) || auth == null
+                || auth.getAuthorities().stream().noneMatch(autoridade -> "ADMIN_PLATAFORMA".equals(autoridade.getAuthority()))) {
+            throw new AccessDeniedException("Endereço reservado à administração da plataforma");
+        }
+    }
+
+    private void invalidarLinks(Long usuarioId) {
+        for (var token : tokenRepository.findByUsuarioIdAndUsadoFalse(usuarioId)) token.setUsado(true);
     }
 
     @Transactional(readOnly = true)
     public UsuarioResponse getCurrentUser() {
-        log.info("Starting getCurrentUser profile load");
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new UsernameNotFoundException("Usuário não autenticado");
@@ -329,11 +471,9 @@ public class UsuarioService {
         String email = authentication.getName();
         Long empresaId = TenantAccess.requireCurrent();
         Usuario usuario = usuarioRepository.findByEmailIgnoreCaseAndEmpresaId(email, empresaId)
-                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado: " + email));
+                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
         
-        UsuarioResponse response = toResponse(usuario);
-        log.info("Profile load completed for user: {}", email);
-        return response;
+        return toResponse(usuario);
     }
 
     @Transactional
@@ -375,13 +515,18 @@ public class UsuarioService {
                 .orElseThrow(() -> new AccessDeniedException("Usuário autenticado não encontrado nesta empresa"));
         if (!passwordEncoder.matches(senhaAtual, usuario.getSenha())) throw new AccessDeniedException("Senha atual incorreta");
         String emailNormalizado = normalizeEmail(email);
-        usuarioRepository.findByEmailIgnoreCaseAndEmpresaId(emailNormalizado, empresaId)
+        validarEmailAdministrativo(emailNormalizado, usuario);
+        if (emailNormalizado.equals(usuario.getEmail())) return toResponse(usuario);
+        var autorId = usuario.getId();
+        usuarioRepository.findByEmailIgnoreCase(emailNormalizado)
                 .filter(outro -> !outro.getId().equals(usuario.getId()))
                 .ifPresent(outro -> { throw new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.CONFLICT, "E-mail já cadastrado nesta empresa"); });
+                        org.springframework.http.HttpStatus.CONFLICT, "E-mail indisponível para cadastro"); });
         usuario.setEmail(emailNormalizado);
-        Usuario salvo = usuarioRepository.save(usuario);
-        audit(salvo, "UPDATE", java.util.Map.of("email", emailNormalizado));
+        Usuario salvo = usuarioRepository.saveAndFlush(usuario);
+        revokeSessions(autorId);
+        invalidarLinks(autorId);
+        registrarAuditoria(salvo, "UPDATE", java.util.Map.of("email", emailNormalizado), autorId);
         return toResponse(salvo);
     }
 
@@ -393,121 +538,79 @@ public class UsuarioService {
     private Long grupoId(Usuario usuario) { return usuario.getGrupo() == null ? null : usuario.getGrupo().getId(); }
     private String grupoNome(Usuario usuario) { return usuario.getGrupo() == null ? null : usuario.getGrupo().getDescricao(); }
 
-    private UsuarioResponse toResponse(Usuario usuario) {
-        Long empresaId = usuario.getEmpresaId();
-        boolean assinaturaAtiva = false;
-        String stripeUrl = null;
-        Integer planoNivel = 1;
-
-        if (empresaId != null) {
-            java.util.Optional<AssinaturaEmpresa> assinaturaOpt = assinaturaEmpresaRepository
-                .findFirstByEmpresaIdOrderByDataFimDesc(empresaId);
-            
-            if (assinaturaOpt.isPresent()) {
-                AssinaturaEmpresa assinatura = assinaturaOpt.get();
-                com.neritech.saas.empresa.domain.enums.StatusAssinatura status = assinatura.getStatus();
-                
-                // Validação de período de graça (Grace Period)
-                if (status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.ATRASADO && 
-                    assinatura.getGracePeriodEndsAt() != null && 
-                    assinatura.getGracePeriodEndsAt().isBefore(java.time.LocalDateTime.now())) {
-                    status = com.neritech.saas.empresa.domain.enums.StatusAssinatura.SUSPENSO;
-                }
-
-                if (status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.TESTE) {
-                    if (com.neritech.saas.trial.service.TrialPolicy.isExpired(assinatura)) {
-                        status = com.neritech.saas.empresa.domain.enums.StatusAssinatura.INATIVO;
-                    }
-                }
-
-                // Validação de assinatura ativa/liberada
-                if (status != null) {
-                    assinaturaAtiva = (status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.ATIVO || 
-                                       status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.TESTE ||
-                                       "ACTIVE".equals(status.name()) || 
-                                       "TRIAL".equals(status.name()));
-                } else {
-                    assinaturaAtiva = false;
-                }
-                
-                log.info("Empresa: {} - Status Assinatura: {} - Ativa: {}", empresaId, status, assinaturaAtiva);
-                
-                planoNivel = (assinatura.getPlano() != null) ? assinatura.getPlano().getNivel() : 1;
-                
-                UsuarioResponse response = UsuarioResponse.builder()
-                        .id(usuario.getId())
-                        .empresaId(empresaId)
-                        .nomeCompleto(usuario.getNomeCompleto())
-                        .login(usuario.getLogin())
-                        .email(usuario.getEmail())
-                        .ativo(usuario.getAtivo())
-                        .bloqueado(usuario.getBloqueado())
-                        .ultimoAcesso(usuario.getUltimoAcesso())
-                        .conviteTokenExpira(inviteExpiry(usuario.getId()))
-                        .versao(usuario.getVersao())
-                        .cargo(usuario.getPerfil() != null ? usuario.getPerfil().getCargo() : null)
-                        .departamento(usuario.getPerfil() != null ? usuario.getPerfil().getDepartamento() : null)
-                        .telefone(usuario.getPerfil() != null ? usuario.getPerfil().getTelefone() : null)
-                        .avatarUrl(usuario.getPerfil() != null ? usuario.getPerfil().getAvatarUrl() : null)
-                        .preferencias(usuario.getPerfil() != null ? usuario.getPerfil().getPreferencias() : null)
-                        .funcionarioId(funcionarioId(usuario))
-                        .grupoId(grupoId(usuario))
-                        .grupoNome(grupoNome(usuario))
-                        .administrador(containsAdminRole(usuario.getGrupo()) && Boolean.TRUE.equals(usuario.getGrupo().getAtivo()))
-                        .permissions(obterPermissoesUsuario(usuario))
-                        .assinaturaAtiva(assinaturaAtiva)
-                        .subscriptionStatus(status)
-                        .planoNivel(planoNivel)
-                        .build();
-
-                if (!assinaturaAtiva && stripeService.isConfigured()) {
-                    try {
-                        String customerId = empresaRepository.findById(empresaId)
-                            .map(e -> e.getStripeCustomerId())
-                            .orElse(null);
-                        
-                        if (customerId != null) {
-                            response.setStripeUrl(stripeService.createBillingPortalSession(customerId, "https://app.neritechauto.com.br/auth/login"));
-                        }
-                    } catch (Exception e) {
-                        // Log error
-                    }
-                }
-                return response;
-            }
-        }
-
+    private UsuarioResponse resumoUsuario(Usuario usuario) {
         return UsuarioResponse.builder()
                 .id(usuario.getId())
-                .empresaId(empresaId)
+                .empresaId(usuario.getEmpresaId())
                 .nomeCompleto(usuario.getNomeCompleto())
                 .login(usuario.getLogin())
                 .email(usuario.getEmail())
-                .ativo(usuario.getAtivo())
-                .bloqueado(usuario.getBloqueado())
+                .ativo(Boolean.TRUE.equals(usuario.getAtivo()))
+                .bloqueado(Boolean.TRUE.equals(usuario.getBloqueado()))
                 .ultimoAcesso(usuario.getUltimoAcesso())
-                .conviteTokenExpira(inviteExpiry(usuario.getId()))
+                .convitePendente(usuario.isConvitePendente())
                 .versao(usuario.getVersao())
-                .cargo(usuario.getPerfil() != null ? usuario.getPerfil().getCargo() : null)
-                .departamento(usuario.getPerfil() != null ? usuario.getPerfil().getDepartamento() : null)
-                .telefone(usuario.getPerfil() != null ? usuario.getPerfil().getTelefone() : null)
-                .avatarUrl(usuario.getPerfil() != null ? usuario.getPerfil().getAvatarUrl() : null)
-                .preferencias(usuario.getPerfil() != null ? usuario.getPerfil().getPreferencias() : null)
-                .funcionarioId(funcionarioId(usuario))
                 .grupoId(grupoId(usuario))
                 .grupoNome(grupoNome(usuario))
                 .administrador(containsAdminRole(usuario.getGrupo()) && Boolean.TRUE.equals(usuario.getGrupo().getAtivo()))
-                .permissions(obterPermissoesUsuario(usuario))
-                .planoNivel(planoNivel)
-                .assinaturaAtiva(false)
-                .subscriptionStatus(com.neritech.saas.empresa.domain.enums.StatusAssinatura.INATIVO)
-                .stripeUrl(stripeUrl)
                 .build();
     }
 
-    private LocalDateTime inviteExpiry(Long usuarioId) {
-        return tokenRepository.findFirstByUsuarioIdAndUsadoFalseOrderByDataExpiracaoDesc(usuarioId)
-                .map(com.neritech.saas.gestaoUsuarios.domain.TokenRecuperacaoSenha::getDataExpiracao).orElse(null);
+    private UsuarioResponse toResponse(Usuario usuario) {
+        var resposta = resumoUsuario(usuario);
+        var perfil = usuario.getPerfil();
+        if (perfil != null) {
+            resposta.setCargo(perfil.getCargo());
+            resposta.setDepartamento(perfil.getDepartamento());
+            resposta.setTelefone(perfil.getTelefone());
+            resposta.setAvatarUrl(perfil.getAvatarUrl());
+            resposta.setPreferencias(perfil.getPreferencias());
+        }
+        resposta.setPermissions(obterPermissoesUsuario(usuario));
+        preencherVinculo(resposta, buscarVinculo(usuario));
+        if (usuario.isConvitePendente()) {
+            resposta.setConviteTokenExpira(tokenRepository
+                    .findFirstByUsuarioIdAndConviteTrueAndUsadoFalseOrderByDataExpiracaoDesc(usuario.getId())
+                    .map(com.neritech.saas.gestaoUsuarios.domain.TokenRecuperacaoSenha::getDataExpiracao).orElse(null));
+        }
+        var inativo = com.neritech.saas.empresa.domain.enums.StatusAssinatura.INATIVO;
+        resposta.setSubscriptionStatus(inativo);
+        resposta.setPlanoNivel(1);
+        assinaturaEmpresaRepository.findFirstByEmpresaIdOrderByDataFimDesc(usuario.getEmpresaId()).ifPresent(assinatura -> {
+            var status = assinatura.getStatus();
+            if (status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.ATRASADO
+                    && assinatura.getGracePeriodEndsAt() != null
+                    && assinatura.getGracePeriodEndsAt().isBefore(LocalDateTime.now())) {
+                status = com.neritech.saas.empresa.domain.enums.StatusAssinatura.SUSPENSO;
+            }
+            if (status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.TESTE
+                    && com.neritech.saas.trial.service.TrialPolicy.isExpired(assinatura)) status = inativo;
+            resposta.setSubscriptionStatus(status);
+            resposta.setAssinaturaAtiva(status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.ATIVO
+                    || status == com.neritech.saas.empresa.domain.enums.StatusAssinatura.TESTE);
+            if (assinatura.getPlano() != null) resposta.setPlanoNivel(assinatura.getPlano().getNivel());
+        });
+        return resposta;
+    }
+
+    private record FuncionarioVinculado(Long id, String nome, Long cargoId, String cargoNome) {}
+
+    private void preencherVinculo(UsuarioResponse resposta, FuncionarioVinculado funcionario) {
+        if (funcionario == null) return;
+        resposta.setFuncionarioId(funcionario.id());
+        resposta.setFuncionarioNome(funcionario.nome());
+        resposta.setCargoId(funcionario.cargoId());
+        resposta.setCargoNome(funcionario.cargoNome());
+    }
+
+    private FuncionarioVinculado buscarVinculo(Usuario usuario) {
+        return jdbc.query("""
+                select f.id, f.nome_completo, f.cargo_id, c.nome from funcionarios f
+                left join cargos c on c.id = f.cargo_id and c.empresa_id = f.empresa_id
+                where f.empresa_id = ? and f.usuario_id = ?
+                """, rs -> rs.next()
+                ? new FuncionarioVinculado(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class), rs.getString(4)) : null,
+                usuario.getEmpresaId(), usuario.getId());
     }
 
     private void revokeSessions(Long usuarioId) {
@@ -515,15 +618,6 @@ public class UsuarioService {
             session.setAtivo(false);
             sessaoUsuarioRepository.save(session);
         }
-    }
-
-    private boolean isLastActiveAdmin(Long empresaId) {
-        return usuarioRepository.countActiveAdmins(empresaId) <= 1;
-    }
-
-    private boolean requestedAdmin(Long id, Long empresaId) {
-        return id != null && grupoUsuarioRepository.findByIdAndEmpresaId(id, empresaId)
-                .map(this::containsAdminRole).orElse(false);
     }
 
     private static String normalizeEmail(String email) {
@@ -542,47 +636,52 @@ public class UsuarioService {
     private void vincularFuncionario(Usuario usuario, Long funcionarioId) {
         if (funcionarioId == null) return;
         Long empresaId = TenantAccess.requireCurrent();
-        Integer elegivel = jdbc.queryForObject("""
-                select count(*) from funcionarios
-                where id = ? and empresa_id = ? and status = 'ATIVO'
+        Boolean elegivel = jdbc.query("""
+                select id from funcionarios
+                where id = ? and empresa_id = ? and (status = 'ATIVO' or usuario_id = ?)
                 and (usuario_id is null or usuario_id = ?)
-                """, Integer.class, funcionarioId, empresaId, usuario.getId());
-        if (elegivel == null || elegivel != 1) {
+                for update
+                """, rs -> { return rs.next(); }, funcionarioId, empresaId, usuario.getId(), usuario.getId());
+        if (!Boolean.TRUE.equals(elegivel)) {
             throw new ResourceNotFoundException("Funcionário não encontrado, inativo ou já vinculado");
         }
-        jdbc.update("update funcionarios set usuario_id = null where empresa_id = ? and usuario_id = ?",
-                empresaId, usuario.getId());
-        jdbc.update("update funcionarios set usuario_id = ? where empresa_id = ? and id = ?",
-                usuario.getId(), empresaId, funcionarioId);
+        jdbc.update("""
+                update funcionarios set usuario_id = null, versao = versao + 1, data_atualizacao = now()
+                where empresa_id = ? and usuario_id = ? and id <> ?
+                """, empresaId, usuario.getId(), funcionarioId);
+        jdbc.update("""
+                update funcionarios set usuario_id = ?, versao = versao + 1, data_atualizacao = now()
+                where empresa_id = ? and id = ? and usuario_id is null
+                """, usuario.getId(), empresaId, funcionarioId);
     }
 
-    private Long funcionarioId(Usuario usuario) {
-        return jdbc.query("select id from funcionarios where empresa_id = ? and usuario_id = ?",
-                rs -> rs.next() ? rs.getLong("id") : null, usuario.getEmpresaId(), usuario.getId());
+    private void desvincularFuncionario(Usuario usuario) {
+        jdbc.update("""
+                update funcionarios set usuario_id = null, versao = versao + 1, data_atualizacao = now()
+                where empresa_id = ? and usuario_id = ?
+                """, usuario.getEmpresaId(), usuario.getId());
     }
 
-    private static String hashToken(String token) {
-        try {
-            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(digest);
-        } catch (java.security.NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 indisponível", ex);
-        }
-    }
-
-    private void audit(Usuario usuario, String operation, java.util.Map<String, ?> values) {
+    private Long autorDaAlteracao(Long empresaId) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        Usuario actor = auth == null ? null : usuarioRepository
-                .findByEmailIgnoreCaseAndEmpresaId(auth.getName(), usuario.getEmpresaId()).orElse(null);
-        if (actor == null) throw new AccessDeniedException("Autor da alteração não pertence à empresa");
+        if (auth == null) throw new AccessDeniedException("Autor da alteração não autenticado");
+        return usuarioRepository.findByEmailIgnoreCaseAndEmpresaId(auth.getName(), empresaId)
+                .map(Usuario::getId)
+                .orElseThrow(() -> new AccessDeniedException("Autor da alteração não pertence à empresa"));
+    }
+
+    private void audit(Usuario usuario, String operacao, java.util.Map<String, ?> valores) {
+        registrarAuditoria(usuario, operacao, valores, autorDaAlteracao(usuario.getEmpresaId()));
+    }
+
+    private void registrarAuditoria(Usuario usuario, String operacao, java.util.Map<String, ?> valores, Long autorId) {
         try {
             jdbc.update("""
                     insert into logs_alteracoes (empresa_id, tabela_afetada, registro_id, operacao,
                     campos_alterados, valores_novos, usuario_responsavel, contexto_operacao, data_alteracao)
                     values (?, 'usuarios', ?, ?, ?, ?, ?, 'ADM-003', current_timestamp)
-                    """, usuario.getEmpresaId(), usuario.getId(), "INSERT".equals(operation) ? "INSERT" : "UPDATE",
-                    objectMapper.writeValueAsString(values.keySet()), objectMapper.writeValueAsString(values), actor.getId());
+                    """, usuario.getEmpresaId(), usuario.getId(), operacao,
+                    objectMapper.writeValueAsString(valores.keySet()), objectMapper.writeValueAsString(valores), autorId);
         } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
             throw new IllegalStateException("Falha ao auditar usuário", ex);
         }

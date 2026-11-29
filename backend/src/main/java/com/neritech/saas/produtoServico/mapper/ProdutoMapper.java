@@ -19,6 +19,7 @@ public interface ProdutoMapper {
     @Mapping(target = "atualizadoPor", ignore = true)
     @Mapping(target = "versao", ignore = true)
     @Mapping(target = "quantidadeEstoque", ignore = true)
+    @Mapping(target = "disponivelDiagnostico", defaultValue = "false")
     Produto toEntity(ProdutoRequest request);
 
     @Mapping(source = "empresaId", target = "empresaId")
@@ -39,5 +40,7 @@ public interface ProdutoMapper {
     @Mapping(target = "atualizadoPor", ignore = true)
     @Mapping(target = "versao", ignore = true)
     @Mapping(target = "quantidadeEstoque", ignore = true)
+    @Mapping(target = "disponivelDiagnostico", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "tipoProduto", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromRequest(ProdutoRequest request, @MappingTarget Produto entity);
 }

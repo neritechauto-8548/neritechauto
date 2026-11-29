@@ -66,9 +66,9 @@ export class TransportadoraService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.baseUrl}/v1/transportadoras`;
 
-  listar(page = 0, size = 20, busca = '', regiao = '', ativo?: boolean): Observable<Pagina<Transportadora>> {
+  listar(page = 0, size = 20, busca = '', regiao = '', ativo?: boolean, ordem = 'id,desc'): Observable<Pagina<Transportadora>> {
     let params = new HttpParams().set('page', String(page)).set('size', String(size))
-      .set('sort', 'id,desc');
+      .set('sort', ordem);
     if (busca.trim()) params = params.set('busca', busca.trim());
     if (regiao.trim()) params = params.set('regiao', regiao.trim());
     if (ativo !== undefined) params = params.set('ativo', String(ativo));

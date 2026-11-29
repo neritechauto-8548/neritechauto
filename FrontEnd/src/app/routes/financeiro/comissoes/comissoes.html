@@ -1,25 +1,8 @@
-<main class="com-page">
-  <nav class="com-crumbs" aria-label="Caminho de navegação">
-    <span>NERITECH AUTO</span><span aria-hidden="true">›</span><span>Gestão de pessoas</span><span aria-hidden="true">›</span><span>Comissões</span>
-  </nav>
-
-  <nav class="com-navigation" aria-label="Gestão de pessoas">
-    <a routerLink="/configuracoes/colaboradores">
-      <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v3"/></svg>Funcionários
-    </a>
-    <a routerLink="/configuracoes/cargos">
-      <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12c5 4 13 4 18 0"/></svg>Cargos
-    </a>
-    <a routerLink="/configuracoes/epis">
-      <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 4v5c0 6-4.5 9-8 11-3.5-2-8-5-8-11V6z"/></svg>EPIs
-    </a>
-    <a class="active" routerLink="/financeiro/comissoes" aria-current="page">
-      <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><path d="M7 21v-5a5 5 0 0 1 10 0v5M19 10h2m-1-1v3m-1 2h3"/></svg>Comissões
-    </a>
-  </nav>
+<main class="nt-gestao-pessoas-page com-page px-4 pt-5 sm:px-6 lg:px-8">
+  <app-abas-gestao-pessoas class="mb-3" />
 
   <header class="com-heading">
-    <h1>Comissões <svg class="com-icon help-icon" role="img" aria-label="Informações sobre comissões" viewBox="0 0 24 24"><path d="M8 3h8l5 9-5 9H8l-5-9z"/><path d="M9.5 9a2.5 2.5 0 1 1 4.5 1.5c-1 1-2 1.2-2 3"/><path d="M12 17h.01"/></svg></h1>
+    <h1>Comissões</h1>
     <button class="com-btn" type="button" (click)="imprimirRelatorio()" [disabled]="pdfLoading">
       <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/></svg>
       {{ pdfLoading ? 'Gerando...' : 'Relatório' }}
@@ -30,14 +13,13 @@
     <label class="com-search">
       <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.7"/><path d="m16 16 5 5"/></svg>
       <span class="sr-only">Pesquisar funcionário</span>
-      <input type="search" [ngModel]="busca" (ngModelChange)="alterarBusca($event)" (keyup.enter)="pesquisar()" placeholder="Pesquisar funcionário" />
+      <input type="search" [ngModel]="busca" (ngModelChange)="alterarBusca($event)" maxlength="120" placeholder="Pesquisar funcionário" />
     </label>
     <button class="com-btn" type="button" (click)="abrirFiltros()" aria-haspopup="dialog">
       <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7.2 8v5.5l-4 2V13z"/></svg>Filtrar
     </button>
   </div>
 
-  <div *ngIf="notice" class="com-notice" role="status">{{ notice }}</div>
   <div *ngIf="error" class="com-notice error" role="alert">{{ error }} <button type="button" (click)="carregar()">Tentar novamente</button></div>
 
   <section class="com-card" aria-label="Listagem de comissões">
@@ -50,12 +32,13 @@
       </button>
     </div>
     <p *ngIf="loading" class="com-empty" role="status" style="display:grid;place-items:center">Carregando comissões...</p>
-    <div class="com-table-scroller" *ngIf="!loading">
+    <div class="com-table-scroller" *ngIf="!loading && !error" role="region" aria-label="Comissões" tabindex="0">
       <table class="com-table">
         <thead>
           <tr>
             <th scope="col" class="cell-select"><input type="checkbox" aria-label="Selecionar todas as comissões pendentes da página"
-              [checked]="todosSelecionados" [disabled]="totalSelecionaveis === 0 || busy" (change)="selecionarTodos($any($event.target).checked)"/></th>
+              [checked]="todosSelecionados" [indeterminate]="selecionados.size > 0 && !todosSelecionados"
+              [disabled]="totalSelecionaveis === 0 || busy" (change)="selecionarTodos($any($event.target).checked)"/></th>
             <th scope="col" class="cell-employee">Funcionário</th>
             <th scope="col" class="cell-os">O.S.</th>
             <th scope="col" class="cell-plate">Placa</th>
@@ -108,15 +91,15 @@
     </div>
   </section>
   <nav *ngIf="totalPaginas > 1" class="com-pager" aria-label="Paginação de comissões">
-    <span>{{ total }} registros · Página {{ pagina + 1 }} de {{ totalPaginas }}</span>
     <div class="com-pager-controls">
       <button class="com-btn" type="button" [disabled]="pagina === 0 || loading" (click)="mudarPagina(-1)">Anterior</button>
       <button class="com-btn" type="button" [disabled]="pagina + 1 >= totalPaginas || loading" (click)="mudarPagina(1)">Próximo</button>
     </div>
+    <span>{{ total }} registros · Página {{ pagina + 1 }} de {{ totalPaginas }}</span>
   </nav>
 
-  <div *ngIf="filtroAberto" class="com-overlay">
-    <button class="com-dismiss" type="button" (click)="fecharFiltros()" aria-label="Fechar filtros"></button>
+  <ng-template #filtroPortal><div class="com-overlay">
+    <button class="com-dismiss" type="button" (click)="fecharFiltros()" tabindex="-1" aria-label="Fechar filtros"></button>
     <section class="com-drawer filter" role="dialog" aria-modal="true" aria-labelledby="com-filtro-titulo"
       cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="fecharFiltros()">
       <header class="com-drawer-header">
@@ -128,7 +111,7 @@
           <legend><span>Ordem de serviço</span></legend>
           <div class="com-fields">
             <label class="com-field">O.S.
-              <input type="text" [(ngModel)]="rascunho.os" maxlength="20" placeholder="Número da ordem de serviço"/>
+              <input type="text" [(ngModel)]="rascunho.os" maxlength="20" placeholder="Número da ordem de serviço" cdkFocusInitial/>
             </label>
             <label class="com-field">Situação
               <select [(ngModel)]="rascunho.paga" aria-label="Situação da comissão">
@@ -174,36 +157,34 @@
     </section>
   </div>
 
-  <div *ngIf="operacao === 'quitar' && selecionada" class="com-overlay">
-    <button class="com-dismiss" type="button" (click)="fecharOperacao()" aria-label="Fechar quitação"></button>
+  </ng-template>
+
+  <ng-template #quitacaoPortal><div class="com-overlay">
+    <button class="com-dismiss" type="button" (click)="fecharOperacao()" [disabled]="busy" tabindex="-1" aria-label="Fechar quitação"></button>
     <section class="com-drawer" role="dialog" aria-modal="true" aria-labelledby="com-quitar-titulo"
       cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="fecharOperacao()">
       <header class="com-drawer-header">
         <h2 id="com-quitar-titulo">{{ lote ? 'Quitar comissões selecionadas' : 'Quitar comissão' }}</h2>
-        <button class="com-close" type="button" (click)="fecharOperacao()" aria-label="Fechar quitação">×</button>
+        <button class="com-close" type="button" (click)="fecharOperacao()" [disabled]="busy" aria-label="Fechar quitação">×</button>
       </header>
       <form id="com-form-quitar" class="com-drawer-body" (ngSubmit)="confirmarOperacao()">
-        <p class="com-help">Informe os dados necessários para realizar a quitação desta comissão. Verifique as informações antes de confirmar o pagamento.</p>
-        <p *ngIf="lote" class="com-inline-help">{{ selecionados.size }} comissões selecionadas para quitação</p>
+        <p class="com-help">Use a data em que o pagamento da comissão foi realizado.</p>
+        <p *ngIf="lote" class="com-inline-help">{{ idsQuitacao.length }} comissões selecionadas para quitação</p>
         <div class="com-fields">
           <label class="com-field">Data pagamento <span class="req">*</span>
-            <input type="date" name="dataPagamento" required [(ngModel)]="dataPagamento" [max]="hoje"/>
+            <input type="date" name="dataPagamento" required [(ngModel)]="dataPagamento" [max]="hoje" [disabled]="busy" cdkFocusInitial/>
           </label>
           <label class="com-field">Observação
-            <input type="text" name="observacao" [(ngModel)]="observacao" maxlength="2000" placeholder="Adicione uma observação"/>
+            <input type="text" name="observacao" [(ngModel)]="observacao" maxlength="2000" [disabled]="busy" placeholder="Adicione uma observação"/>
           </label>
         </div>
         <div class="com-check-row">
-          <label class="com-check"><input type="checkbox" name="gerarContaPagar" [(ngModel)]="gerarContaPagar" (ngModelChange)="aoMarcarConta()"/>
+          <label class="com-check"><input type="checkbox" name="gerarContaPagar" [ngModel]="gerarContaPagar" (ngModelChange)="aoMarcarConta($event)" [disabled]="busy"/>
             <span class="com-check-text">Gerar conta a pagar automaticamente
               <small>Cria lançamento financeiro pendente após quitar comissão</small>
             </span>
           </label>
-          <label *ngIf="gerarContaPagar" class="com-check"><input type="checkbox" name="liquidarContaPagar" [(ngModel)]="liquidarContaPagar"/>
-            <span class="com-check-text">Liquidar contas a pagar automaticamente
-              <small>As parcelas geradas a partir da comissão já serão criadas como liquidadas</small>
-            </span>
-          </label>
+
         </div>
         <div *ngIf="gerarContaPagar" class="com-warning" role="note">
           <strong>⚠ &nbsp;Conta a pagar será criada</strong>
@@ -211,13 +192,13 @@
         </div>
         <div *ngIf="gerarContaPagar" class="com-fields">
           <label class="com-field">Plano de contas <span class="req">*</span>
-            <select name="planoContaId" [(ngModel)]="planoContaId" [disabled]="carregandoPlanos" required>
-              <option [ngValue]="null">{{ carregandoPlanos ? 'Carregando planos...' : 'Selecionar plano de contas' }}</option>
+            <select name="planoContaId" [(ngModel)]="planoContaId" [disabled]="carregandoPlanos || busy" required>
+              <option [ngValue]="null">{{ carregandoPlanos ? 'Carregando planos...' : (planosContas.length ? 'Selecionar plano de contas' : 'Nenhum plano disponível') }}</option>
               <option *ngFor="let plano of planosContas" [ngValue]="plano.id">{{ plano.codigo }} — {{ plano.nome }}</option>
             </select>
           </label>
           <label class="com-field">Tipo de documento <span class="req">*</span>
-            <select name="tipoDocumento" [(ngModel)]="tipoDocumento" required>
+            <select name="tipoDocumento" [(ngModel)]="tipoDocumento" [disabled]="busy" required>
               <option value="">Selecionar tipo de documento</option>
               <option value="DUPLICATA">Duplicata</option><option value="PROMISSORIA">Promissória</option>
               <option value="CHEQUE">Cheque</option><option value="CONVENIO">Convênio</option>
@@ -226,36 +207,20 @@
             </select>
           </label>
         </div>
-        <p *ngIf="gerarContaPagar && liquidarContaPagar" role="alert" class="com-notice error">
-          A liquidação automática está indisponível sem confirmação de pagamento em caixa ou banco. Desmarque a opção para criar o título em aberto.
-        </p>
+        <button *ngIf="gerarContaPagar && erroPlanos" class="com-btn" type="button" (click)="aoMarcarConta()">Tentar carregar os planos novamente</button>
+
         <p *ngIf="operacaoErro" role="alert" class="com-notice error">{{ operacaoErro }}</p>
       </form>
       <footer class="com-drawer-footer">
         <button class="com-btn" type="button" (click)="fecharOperacao()" [disabled]="busy">Cancelar</button>
         <button class="com-btn com-btn-primary" type="submit" form="com-form-quitar"
-          [disabled]="busy || !dataPagamento || !planoSelecionado || liquidarContaPagar || carregandoPlanos">
+          [disabled]="busy || !dataPagamento || dataPagamento > hoje || !planoSelecionado || carregandoPlanos">
           <svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
-          {{ busy ? 'Salvando...' : 'Quitar comissão' }}
+          {{ busy ? 'Salvando...' : (lote ? 'Quitar comissões' : 'Quitar comissão') }}
         </button>
       </footer>
     </section>
   </div>
 
-  <div *ngIf="operacao === 'estornar' && selecionada" class="com-overlay dark">
-    <button class="com-dismiss" type="button" (click)="fecharOperacao()" aria-label="Cancelar estorno"></button>
-    <section class="com-dialog" role="dialog" aria-modal="true" aria-labelledby="com-estorno-titulo"
-      cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="fecharOperacao()">
-      <div class="com-dialog-title" id="com-estorno-titulo">
-        <span class="com-dialog-icon"><svg class="com-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7-5 5 5 5M4 12h10a6 6 0 0 1 0 12"/></svg></span>
-        Estornar comissão
-      </div>
-      <p>Deseja realmente estornar a comissão quitada do funcionário <strong>{{ selecionada.funcionarioNome }}</strong>?</p>
-      <p *ngIf="operacaoErro" role="alert" class="com-notice error">{{ operacaoErro }}</p>
-      <div class="com-dialog-actions">
-        <button class="com-btn" type="button" (click)="fecharOperacao()" [disabled]="busy">Cancelar</button>
-        <button class="com-btn com-btn-orange" type="button" (click)="confirmarOperacao()" [disabled]="busy">{{ busy ? 'Estornando...' : 'Estornar' }}</button>
-      </div>
-    </section>
-  </div>
+  </ng-template>
 </main>

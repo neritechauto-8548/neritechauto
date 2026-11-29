@@ -11,7 +11,7 @@ public record TransportadoraRequest(
         @Size(max = 14) String cpf,
         @Size(max = 18) String cnpj,
         @Size(max = 255) String contato,
-        @Pattern(regexp = "^$|^[0-9+() .-]{10,20}$", message = "Telefone inválido") String telefone,
+        @Pattern(regexp = "^$|^\\+?[0-9() .-]{8,20}$", message = "Telefone inválido") String telefone,
         @Email @Size(max = 255) String email,
         @Size(max = 1000) String endereco,
         @Pattern(regexp = "^$|^[0-9]{5}-?[0-9]{3}$", message = "CEP inválido") String cep,

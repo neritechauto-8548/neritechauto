@@ -1,45 +1,42 @@
 package com.neritech.saas.ordemservico.dto;
 
-import com.neritech.saas.comunicacao.domain.enums.Prioridade;
-import com.neritech.saas.ordemservico.domain.*;
 import com.neritech.saas.ordemservico.domain.enums.MetodoAprovacao;
 import com.neritech.saas.ordemservico.domain.enums.NivelCombustivel;
 import com.neritech.saas.ordemservico.domain.enums.PrioridadeOS;
 import com.neritech.saas.ordemservico.domain.enums.TipoOS;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record OrdemServicoRequest(
-        @NotNull Long empresaId,
+        @NotNull @Positive Long empresaId,
         @NotBlank @Size(max = 20) String numeroOS,
-        Long clienteId,
-        Long veiculoId,
-        Long statusId,
+        @Positive Long clienteId,
+        @Positive Long veiculoId,
+        @Positive Long statusId,
         @NotNull TipoOS tipoOS,
         PrioridadeOS prioridade,
         LocalDateTime dataAbertura,
         LocalDateTime dataPromessa,
-        Integer quilometragemEntrada,
+        @PositiveOrZero Integer quilometragemEntrada,
         NivelCombustivel nivelCombustivelEntrada,
-        Long consultorResponsavelId,
-        Long mecanicoResponsavelId,
-        String equipeExecucao,
-        String problemaRelatado,
-        String solucaoAplicada,
-        String observacoesInternas,
-        String observacoesCliente,
-        String comentarios,
-        BigDecimal valorServicos,
-        BigDecimal valorProdutos,
-        BigDecimal valorDesconto,
-        BigDecimal valorAcrescimo,
-        @NotNull BigDecimal valorTotal,
-        Long formaPagamentoId,
-        Long condicaoPagamentoId,
-        BigDecimal valorEntrada,
+        @Positive Long consultorResponsavelId,
+        @Positive Long mecanicoResponsavelId,
+        @Size(max = 20000) String equipeExecucao,
+        @Size(max = 8000) String problemaRelatado,
+        @Size(max = 8000) String solucaoAplicada,
+        @Size(max = 8000) String observacoesInternas,
+        @Size(max = 8000) String observacoesCliente,
+        @Size(max = 100000) String comentarios,
+        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal valorServicos,
+        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal valorProdutos,
+        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal valorDesconto,
+        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal valorAcrescimo,
+        @NotNull @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal valorTotal,
+        @Positive Long formaPagamentoId,
+        @Positive Long condicaoPagamentoId,
+        @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal valorEntrada,
         Boolean aprovadoCliente,
         MetodoAprovacao metodoAprovacao,
-        Integer garantiaDias) {
+        @PositiveOrZero Integer garantiaDias) {
 }

@@ -1,3 +1,5 @@
+@use 'empresa-tema' as tema;
+
 /* ================================================================
    empresa.scss — NeriTech Auto Design System
    Padrão: Minimal Enterprise (Stripe / Linear / Notion)
@@ -14,12 +16,105 @@
   overflow: hidden;
 }
 
+:host-context(html.theme-dark) {
+  @include tema.escuro;
+
+  .nt-empresa-cabecalho h1,
+  .nt-empresa-campo,
+  .nt-panel-title,
+  .nt-lbl {
+    color: var(--empresa-texto);
+  }
+
+  .nt-empresa-botao,
+  .nt-empresa-logomarca {
+    background: var(--empresa-painel);
+    border-color: var(--empresa-borda-campo);
+    color: var(--empresa-texto);
+
+    &:hover { background: var(--empresa-realce); }
+  }
+
+  .nt-empresa-logomarca i,
+  .nt-empresa-subabas button,
+  .nt-empresa-cabecalho-contatos,
+  .nt-empresa-transacoes,
+  .nt-panel-sub,
+  .nt-hint {
+    color: var(--empresa-texto-suave);
+  }
+
+  .nt-empresa-subabas button.selecionado {
+    color: var(--empresa-foco);
+    border-bottom-color: currentColor;
+  }
+
+  .nt-empresa-subabas,
+  .nt-empresa-tabela-contatos,
+  .nt-empresa-cabecalho-contatos,
+  .nt-empresa-linha-contato + .nt-empresa-linha-contato {
+    border-color: var(--empresa-borda);
+  }
+
+  .nt-empresa-campo > input,
+  .nt-empresa-campo > textarea,
+  .nt-empresa-linha-contato select,
+  .nt-empresa-linha-contato input {
+    background: var(--empresa-campo);
+    border-color: var(--empresa-borda-campo);
+    color: var(--empresa-texto);
+  }
+
+  .nt-empresa-campo > input::placeholder,
+  .nt-empresa-campo > textarea::placeholder {
+    color: var(--empresa-texto-suave);
+  }
+
+  .nt-empresa-pagina button:focus-visible,
+  .nt-empresa-campo > input:focus-visible,
+  .nt-empresa-campo > textarea:focus-visible,
+  .nt-empresa-linha-contato :is(select, input):focus-visible {
+    outline: 2px solid var(--empresa-foco);
+    outline-offset: 2px;
+  }
+
+  .nt-empresa-remover-contato,
+  .nt-empresa-botao--perigo {
+    background: var(--empresa-perigo-fundo);
+    color: var(--empresa-perigo);
+  }
+
+  .nt-empresa-campo-titulo b,
+  .nt-req {
+    color: var(--empresa-perigo);
+  }
+
+  .nt-empresa-salvar--fixo {
+    box-shadow: 0 4px 18px rgb(0 0 0 / 36%);
+    --p-button-outlined-secondary-color: var(--empresa-texto);
+    --p-button-outlined-secondary-border-color: var(--empresa-borda-campo);
+    --p-button-outlined-secondary-hover-background: var(--empresa-realce);
+    --p-button-outlined-secondary-active-background: var(--empresa-realce);
+  }
+
+  ::ng-deep .nt-empresa .p-select {
+    --p-select-background: var(--empresa-campo);
+    --p-select-border-color: var(--empresa-borda-campo);
+    --p-select-hover-border-color: var(--empresa-texto-suave);
+    --p-select-focus-border-color: var(--empresa-foco);
+    --p-select-color: var(--empresa-texto);
+    --p-select-placeholder-color: var(--empresa-texto-suave);
+    --p-select-dropdown-color: var(--empresa-texto-suave);
+  }
+}
+
 .nt-empresa {
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--p-surface-50, #f8fafc);
+  background: var(--empresa-fundo, var(--p-surface-50, #f8fafc));
+  color: var(--empresa-texto, inherit);
   font-size: 13px;
 }
 
@@ -116,21 +211,11 @@
   margin: 0 auto;
   padding-top: 18px;
 }
-.nt-empresa-caminho { display:flex; align-items:center; gap:8px; color:#8792a1; font-size:11px; padding-bottom:14px; }
-.nt-empresa-caminho span:first-child { color:#202a38; }
-.nt-empresa-caminho [aria-current="page"] { color:#aab2bd; }
 .nt-empresa-cabecalho { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:16px; }
 .nt-empresa-cabecalho h1 { margin:0; font-size:21px; line-height:28px; font-weight:650; color:#111827; }
 .nt-empresa-acoes { display:flex; align-items:center; gap:12px; }
-.nt-empresa-situacao { display:flex; align-items:center; padding:3px; border-radius:8px; background:#f1f3f5; }
-.nt-empresa-situacao button { height:30px; padding:0 13px; border:0; border-radius:6px; background:transparent; color:#5f6875; cursor:pointer; }
-.nt-empresa-situacao button.selecionado { background:white; color:#36b85d; box-shadow:0 1px 3px #11182720; }
-.nt-empresa-situacao button:last-child.selecionado { color:#d55a5a; }
 .nt-empresa-botao { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:36px; padding:0 14px; border:1px solid #d5dce4; border-radius:7px; background:#fff; color:#172033; font-size:12px; font-weight:600; cursor:pointer; }
 .nt-empresa-botao--perigo { color:#dc5555; border-color:#ffdddd; background:#ffeded; }
-.nt-empresa-abas { display:flex; height:36px; align-items:stretch; padding:3px; margin-bottom:0; border:1px solid #ebedf0; border-radius:8px; background:#fff; box-shadow:0 1px 2px #1018280d; }
-.nt-empresa-abas button { display:flex; align-items:center; gap:7px; border:0; border-radius:6px; padding:0 15px; background:transparent; color:#626c79; font-size:12px; cursor:pointer; }
-.nt-empresa-abas button.selecionado { background:#dce9ff; color:#24488e; font-weight:600; }
 .nt-empresa-subabas { display:flex; align-items:stretch; gap:4px; width:min(1108px,calc(100% - 32px)); margin:10px auto 0; overflow-x:auto; border-bottom:1px solid #e2e6eb; }
 .nt-empresa-subabas button { flex:0 0 auto; height:34px; padding:0 12px; border:0; border-bottom:2px solid transparent; background:transparent; color:#657080; cursor:pointer; font-size:12px; }
 .nt-empresa-subabas button.selecionado { border-bottom-color:#24488e; color:#24488e; font-weight:600; }
@@ -149,8 +234,6 @@
 .nt-coluna-2 { grid-column:span 2; }
 .nt-coluna-3 { grid-column:span 3; }
 .nt-empresa-opcoes { display:flex; flex-direction:column; align-items:flex-start; gap:10px; padding-top:12px; }
-.nt-empresa-opcoes>label:not(.nt-empresa-campo) { display:flex; align-items:center; gap:8px; font-size:11.5px; color:#333c47; cursor:pointer; }
-.nt-empresa-opcoes .pi-info-circle { color:#66717e; font-size:12px; }
 .nt-email-agendamento { width:min(440px,100%); padding-top:4px; }
 .nt-empresa-endereco { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .nt-empresa-tabela-contatos { overflow:hidden; border:1px solid #e0e4e9; border-radius:7px; }
@@ -173,13 +256,17 @@
   justify-content: space-between;
   gap: 14px;
   padding: 12px 16px;
-  border: 1px solid #dce1e8;
+  border: 1px solid var(--empresa-borda, #dce1e8);
   border-radius: 8px;
-  background: var(--p-surface-0, #fff);
+  background: var(--empresa-painel, var(--p-surface-0, #fff));
   box-shadow: 0 4px 14px #17203324;
 }
 .nt-empresa-salvar-acoes { display:flex; align-items:center; justify-content:flex-end; gap:12px; }
-::ng-deep .nt-empresa-botao-resetar.p-button { color:#d93232; background:#ffe5e5; border-color:#ffe5e5; }
+:host ::ng-deep .nt-empresa-botao-resetar.p-button {
+  color: var(--empresa-perigo, #d93232);
+  background: var(--empresa-perigo-fundo, #ffe5e5);
+  border-color: var(--empresa-perigo-fundo, #ffe5e5);
+}
 .nt-empresa-transacoes { min-height:160px; display:grid; place-items:center; color:#8792a1; font-size:13px; }
 .nt-empresa-pagina button:focus-visible,.nt-empresa-linha-contato select:focus-visible,.nt-empresa-linha-contato input:focus-visible { outline:3px solid #3159b5; outline-offset:2px; }
 @media(max-width:768px) {
@@ -204,18 +291,18 @@
 
 // ── p-panel → Card Minimal Enterprise ─────────────────────────
 // Remove toda sombra e decoração padrão do PrimeNG;
-// mantém apenas borda fina + fundo branco.
-::ng-deep .nt-panel.p-panel {
-  border: 1px solid var(--p-surface-200, #e2e8f0) !important;
+// Mantém uma borda fina e as superfícies do tema atual.
+:host ::ng-deep .nt-panel.p-panel {
+  border: 1px solid var(--empresa-borda, var(--p-surface-200, #e2e8f0)) !important;
   border-radius: 8px !important;
   box-shadow: none !important;
-  background: var(--p-surface-0, #ffffff) !important;
+  background: var(--empresa-painel, var(--p-surface-0, #ffffff)) !important;
   overflow: hidden;
 
   .p-panel-header {
     padding: 12px 18px;
-    background: var(--p-surface-50, #f8fafc) !important;
-    border-bottom: 1px solid var(--p-surface-100, #f1f5f9) !important;
+    background: var(--empresa-realce, var(--p-surface-50, #f8fafc)) !important;
+    border-bottom: 1px solid var(--empresa-borda, var(--p-surface-100, #f1f5f9)) !important;
     border-radius: 0 !important;
     min-height: unset;
     gap: 0;
@@ -226,7 +313,7 @@
 
   .p-panel-content {
     padding: 18px 18px;
-    background: var(--p-surface-0, #ffffff) !important;
+    background: var(--empresa-painel, var(--p-surface-0, #ffffff)) !important;
     border-radius: 0 0 8px 8px;
     display: flex;
     flex-direction: column;

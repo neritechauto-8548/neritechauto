@@ -2,10 +2,17 @@ package com.neritech.saas.ordemservico.controller;
 
 import com.neritech.saas.ordemservico.dto.OrdemServicoRequest;
 import com.neritech.saas.ordemservico.dto.OrdemServicoResponse;
+import com.neritech.saas.ordemservico.domain.enums.MetodoAprovacao;
 import com.neritech.saas.ordemservico.service.OrdemServicoService;
+import com.neritech.saas.ordemservico.service.ConsultaOrdemServicoService;
+import com.neritech.saas.ordemservico.service.PatioAtividadeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -19,9 +26,80 @@ import org.springframework.web.bind.annotation.*;
 public class OrdemServicoController {
 
     private final OrdemServicoService service;
+    private final PatioAtividadeService atividades;
+    private final ConsultaOrdemServicoService consulta;
 
-    public OrdemServicoController(OrdemServicoService service) {
+    public OrdemServicoController(OrdemServicoService service, PatioAtividadeService atividades,
+                                  ConsultaOrdemServicoService consulta) {
         this.service = service;
+        this.atividades = atividades;
+        this.consulta = consulta;
+    }
+
+    @GetMapping("/consulta")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    public Page<ConsultaOrdemServicoService.Linha> consultar(@Valid @ModelAttribute ConsultaOrdemServicoService.Filtro filtro,
+                                                          Pageable pageable) {
+        return consulta.consultar(filtro, pageable);
+    }
+
+    @GetMapping("/consulta/opcoes")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    public ConsultaOrdemServicoService.Opcoes opcoesConsulta() {
+        return consulta.opcoes();
+    }
+
+    @GetMapping("/consulta/indicadores")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    public java.util.List<ConsultaOrdemServicoService.Indicador> indicadores(
+            @Valid @ModelAttribute ConsultaOrdemServicoService.Filtro filtro) {
+        return consulta.indicadores(filtro);
+    }
+
+    public record EtiquetaRequest(@Positive Long etiquetaId, @NotNull @PositiveOrZero Integer versao) {}
+    public record AutorizacaoRequest(@NotNull MetodoAprovacao metodo, @NotNull @PositiveOrZero Integer versao) {}
+    public record AlteracaoStatusRequest(@NotNull @Positive Long statusId, @NotNull @PositiveOrZero Integer versao) {}
+    public record ImportacaoRequest(@NotNull @Size(min = 1, max = 50)
+                                    java.util.List<@NotNull @Valid OrdemServicoRequest> ordens) {}
+
+    @PostMapping("/importacao")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('OS_INCLUIR') and hasAuthority('perm_orcamento_importar_orcamento')")
+    public ResponseEntity<OrdemServicoService.ResultadoImportacao> importar(@Valid @RequestBody ImportacaoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.importar(request.ordens()));
+    }
+
+    @PutMapping("/{id}/etiqueta")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('OS_EDITAR')")
+    public ResponseEntity<Void> atualizarEtiqueta(@PathVariable Long id, @Valid @RequestBody EtiquetaRequest request) {
+        service.atualizarEtiqueta(id, request.etiquetaId(), request.versao());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/autorizacao")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('OS_EDITAR')")
+    public OrdemServicoResponse autorizar(@PathVariable Long id, @Valid @RequestBody AutorizacaoRequest request) {
+        return service.autorizar(id, request.metodo(), request.versao());
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('OS_EDITAR')")
+    public OrdemServicoResponse alterarStatus(@PathVariable Long id, @Valid @RequestBody AlteracaoStatusRequest request) {
+        return service.alterarStatus(id, request.statusId(), request.versao());
+    }
+
+    @GetMapping("/abertura/opcoes")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('OS_INCLUIR', 'OS_EDITAR', 'GERAL_USUARIO')")
+    public OrdemServicoService.OpcoesAbertura opcoesAbertura() {
+        return service.opcoesAbertura();
+    }
+
+    public record AberturaRequest(@NotNull @Valid OrdemServicoRequest ordem, boolean gerarAtividade) {}
+
+    @PostMapping("/abertura")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('OS_INCLUIR')")
+    public ResponseEntity<OrdemServicoResponse> abrir(@Valid @RequestBody AberturaRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(atividades.abrirOrdem(request.ordem(), request.gerarAtividade()));
     }
 
     @PostMapping
@@ -106,8 +184,9 @@ public class OrdemServicoController {
     @Operation(summary = "Atualizar ordem de serviço")
     public ResponseEntity<OrdemServicoResponse> update(
             @PathVariable Long id,
+            @RequestParam(required = false) Integer versao,
             @Valid @RequestBody OrdemServicoRequest request) {
-        OrdemServicoResponse response = service.update(id, request);
+        OrdemServicoResponse response = service.update(id, request, versao);
         return ResponseEntity.ok(response);
     }
 

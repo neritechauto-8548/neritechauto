@@ -6,10 +6,12 @@ import com.neritech.saas.rh.service.RegraComissaoService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/rh/regras-comissao")
+@PreAuthorize("hasRole('ADMIN') or hasAuthority('FIN_COMISSOES') or hasAuthority('GERAL_CONFIG_SISTEMA')")
 public class RegraComissaoController {
 
     private final RegraComissaoService service;
@@ -27,12 +29,12 @@ public class RegraComissaoController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public RegraComissaoResponse criar(@RequestBody RegraComissaoRequest request) {
+    public RegraComissaoResponse criar(@jakarta.validation.Valid @RequestBody RegraComissaoRequest request) {
         return service.criar(request);
     }
 
     @PutMapping("/{id}")
-    public RegraComissaoResponse atualizar(@PathVariable Long id, @RequestBody RegraComissaoRequest request) {
+    public RegraComissaoResponse atualizar(@PathVariable Long id, @jakarta.validation.Valid @RequestBody RegraComissaoRequest request) {
         return service.atualizar(id, request);
     }
 

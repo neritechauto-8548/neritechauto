@@ -1,82 +1,128 @@
 <main class="pagina-usuarios">
-  <div class="caminho"><span>Comercial Ultracar</span><i class="pi pi-angle-right"></i><span>Usuários &amp; Grupos</span></div>
-
   <nav class="abas" aria-label="Gerenciamento de usuários e grupos">
-    <button type="button" class="aba aba--selecionada" aria-current="page"><i class="pi pi-users"></i> Usuários</button>
-    <button *ngIf="podeVisualizarGrupos" type="button" class="aba" (click)="abrirGrupos()"><i class="pi pi-sitemap"></i> Grupos de usuários</button>
+    <span class="aba aba--selecionada" aria-current="page"><i aria-hidden="true" class="pi pi-users"></i> Usuários</span>
+    <button *ngIf="podeVisualizarGrupos" type="button" class="aba" (click)="abrirGrupos()"><i aria-hidden="true" class="pi pi-sitemap"></i> Grupos de usuários</button>
   </nav>
 
   <header class="titulo-pagina">
     <h1>Usuários</h1>
-    <button *ngIf="podeAdicionar" class="botao-principal" type="button" (click)="novaConta()"><i class="pi pi-plus"></i> Novo usuário</button>
+    <button *ngIf="podeAdicionar" class="botao-principal" type="button" (click)="novaConta()"><i aria-hidden="true" class="pi pi-plus"></i> Novo usuário</button>
   </header>
 
+  <form *ngIf="podeVisualizar" (ngSubmit)="filtrar()" class="filtros-usuarios" aria-label="Filtros de usuários">
+    <label>Pesquisar<input type="search" name="busca" [(ngModel)]="busca" maxlength="255" placeholder="Nome, e-mail, login ou grupo" /></label>
+    <label>Situação<select name="situacao" [(ngModel)]="situacao" (ngModelChange)="filtrar()"><option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option></select></label>
+    <label>Ordenar por<select name="ordem" [(ngModel)]="ordem" (ngModelChange)="filtrar()"><option value="nomeCompleto,asc">Nome (A–Z)</option><option value="nomeCompleto,desc">Nome (Z–A)</option><option value="email,asc">E-mail (A–Z)</option><option value="login,asc">Login (A–Z)</option></select></label>
+    <button type="submit" class="botao-secundario">Buscar</button>
+  </form>
+
   <section *ngIf="podeVisualizar" class="tabela-cartao" aria-label="Usuários cadastrados">
-    <div class="rolagem-tabela">
+    <div class="rolagem-tabela" tabindex="0" role="region" aria-label="Lista de usuários" [attr.aria-busy]="carregando">
       <table>
         <thead><tr>
-          <th>Usuário / E-mail</th><th>Funcionário</th><th>Grupo de usuário</th><th>Situação</th><th><span class="sr-only">Histórico</span></th>
+          <th scope="col">Usuário / E-mail</th><th scope="col">Funcionário</th><th scope="col">Grupo de usuário</th><th scope="col">Situação</th><th scope="col">Ações</th>
         </tr></thead>
         <tbody>
-          <tr *ngIf="carregando"><td colspan="5" class="estado-tabela">Carregando usuários...</td></tr>
+          <tr *ngIf="carregando"><td colspan="5" class="estado-tabela"><span role="status">Carregando usuários...</span></td></tr>
           <tr *ngIf="erroCarregamento && !carregando"><td colspan="5" class="estado-tabela erro" role="alert">{{ erroCarregamento }} <button type="button" (click)="carregar()">Tentar novamente</button></td></tr>
-          <tr *ngFor="let usuario of usuarios">
+          <tr *ngFor="let usuario of carregando ? [] : usuarios">
             <td class="identidade-usuario">
-              <button type="button" class="link-usuario" [disabled]="!podeEditar" (click)="abrirFormulario(usuario)" [attr.aria-label]="'Editar usuário ' + usuario.login">{{ usuario.login || usuario.nomeCompleto }}</button>
+              <button type="button" class="link-usuario" (click)="podeEditar ? abrirFormulario(usuario) : visualizarUsuario(usuario)" [attr.aria-label]="(podeEditar ? 'Editar usuário ' : 'Visualizar usuário ') + usuario.login">{{ usuario.login || usuario.nomeCompleto }}</button>
               <span>{{ usuario.email }}</span>
             </td>
-            <td><div class="identidade-funcionario"><span class="avatar" [attr.aria-label]="'Iniciais de ' + funcionarioDoUsuario(usuario)">{{ nomeIniciais(funcionarioDoUsuario(usuario)) }}</span><span>{{ funcionarioDoUsuario(usuario) }}</span></div></td>
+            <td><div class="identidade-funcionario"><span *ngIf="usuario.funcionarioNome" class="avatar" aria-hidden="true">{{ nomeIniciais(funcionarioDoUsuario(usuario)) }}</span><span>{{ funcionarioDoUsuario(usuario) }}</span></div></td>
             <td>{{ grupoDoUsuario(usuario) }}</td>
             <td>
               <div class="controle-situacao" role="group" [attr.aria-label]="'Situação de ' + usuario.login">
-                <button type="button" [class.selecionado]="usuario.ativo" [disabled]="!podeEditar || salvandoId === usuario.id" (click)="alternarSituacao(usuario, true, $event)">Ativo</button>
-                <button type="button" [class.selecionado]="!usuario.ativo" [disabled]="!podeEditar || salvandoId === usuario.id" (click)="alternarSituacao(usuario, false, $event)">Inativo</button>
+                <button type="button" [class.selecionado]="usuario.ativo" [attr.aria-pressed]="usuario.ativo" [disabled]="!podeEditar || salvandoId === usuario.id" (click)="alternarSituacao(usuario, true, $event)">Ativo</button>
+                <button type="button" [class.selecionado]="!usuario.ativo" [attr.aria-pressed]="!usuario.ativo" [disabled]="!podeEditar || salvandoId === usuario.id" (click)="alternarSituacao(usuario, false, $event)">Inativo</button>
               </div>
+              <span *ngIf="usuario.bloqueado" class="situacao-adicional">Bloqueado</span>
+              <span *ngIf="usuario.convitePendente" class="situacao-adicional" [attr.title]="usuario.conviteTokenExpira ? 'Expiração do convite: ' + (usuario.conviteTokenExpira | date:'short') : null">Convite pendente</span>
             </td>
-            <td class="acao-historico"><button type="button" class="botao-historico" [attr.aria-label]="'Ver histórico de ' + usuario.login" (click)="abrirHistorico(usuario, $event)"><i class="pi pi-clock"></i></button></td>
+            <td class="acao-historico">
+              <button type="button" class="botao-historico" [attr.aria-label]="'Ver histórico de ' + usuario.login" title="Ver histórico" (click)="abrirHistorico(usuario, $event)"><i aria-hidden="true" class="pi pi-clock"></i></button>
+              <button type="button" class="botao-menu-acoes" [matMenuTriggerFor]="menuAcoesUsuario" [matMenuTriggerData]="{ usuario: usuario }"
+                [attr.aria-label]="'Mais ações para ' + usuario.login" title="Mais ações"><i aria-hidden="true" class="pi pi-ellipsis-h"></i></button>
+            </td>
           </tr>
-          <tr *ngIf="!carregando && !erroCarregamento && usuarios.length === 0"><td colspan="5" class="estado-tabela">Nenhum usuário cadastrado.</td></tr>
+          <tr *ngIf="!carregando && !erroCarregamento && usuarios.length === 0"><td colspan="5" class="estado-tabela">Nenhum usuário encontrado.</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
-  <nav *ngIf="total > tamanhoPagina" class="paginacao" aria-label="Paginação de usuários">
-    <button type="button" [disabled]="pagina === 0" (click)="mudarPagina(-1)">Anterior</button>
-    <span>Página {{ pagina + 1 }} de {{ paginaAtual() }}</span>
-    <button type="button" [disabled]="pagina + 1 >= paginaAtual()" (click)="mudarPagina(1)">Próxima</button>
+  <mat-menu #menuAcoesUsuario="matMenu" xPosition="before" panelClass="nt-menu-acoes-usuario">
+    <ng-template matMenuContent let-usuario="usuario">
+      <button mat-menu-item type="button" (click)="visualizarUsuario(usuario)">
+        <i aria-hidden="true" class="pi pi-eye menu-acao-icone"></i><span>Visualizar usuário</span>
+      </button>
+      <button *ngIf="podeEditar && usuario.bloqueado" mat-menu-item type="button" [disabled]="salvandoId !== null" (click)="alternarSituacao(usuario, true, $event)">
+        <i aria-hidden="true" class="pi pi-lock-open menu-acao-icone"></i><span>Desbloquear acesso</span>
+      </button>
+      <button *ngIf="podeEditar && usuario.ativo && !usuario.bloqueado" mat-menu-item type="button" [disabled]="salvandoId !== null" (click)="enviarLink(usuario)">
+        <i aria-hidden="true" class="pi pi-envelope menu-acao-icone"></i><span>{{ usuario.convitePendente ? 'Reenviar convite' : 'Enviar redefinição de senha' }}</span>
+      </button>
+      <button *ngIf="podeEditar" mat-menu-item type="button" [disabled]="salvandoId !== null" (click)="revogarSessoes(usuario)">
+        <i aria-hidden="true" class="pi pi-sign-out menu-acao-icone"></i><span>Revogar sessões</span>
+      </button>
+      <button *ngIf="podeExcluir" mat-menu-item type="button" class="acao-excluir" [disabled]="salvandoId !== null" (click)="excluirUsuario(usuario)">
+        <i aria-hidden="true" class="pi pi-trash menu-acao-icone"></i><span>Excluir usuário</span>
+      </button>
+    </ng-template>
+  </mat-menu>
+
+  <nav *ngIf="podeVisualizar && total" class="paginacao" aria-label="Paginação de usuários">
+    <label>Por página <select [(ngModel)]="tamanhoPagina" (ngModelChange)="filtrar()"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label>
+    <button type="button" [disabled]="carregando || pagina === 0" (click)="mudarPagina(-1)">Anterior</button>
+    <span aria-live="polite">Página {{ pagina + 1 }} de {{ paginaAtual() }}</span>
+    <button type="button" [disabled]="carregando || pagina + 1 >= paginaAtual()" (click)="mudarPagina(1)">Próxima</button>
   </nav>
 
   <ng-template #modalUsuarioPortal>
   <div *ngIf="modalAberto" class="fundo-modal" (click)="fecharFormulario()" (keydown.escape)="fecharFormulario()">
-    <section class="modal-usuario" role="dialog" aria-modal="true" [attr.aria-label]="usuarioEmEdicao ? 'Editar usuário' : 'Cadastrar um usuário'" (click)="$event.stopPropagation()">
+    <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="modal-usuario" role="dialog" aria-modal="true" [attr.aria-label]="usuarioEmConsulta ? 'Visualizar usuário' : usuarioEmEdicao ? 'Editar usuário' : 'Cadastrar um usuário'" (click)="$event.stopPropagation()">
       <header class="cabecalho-modal">
-        <div><h2>{{ usuarioEmEdicao ? 'Editar um usuário' : 'Cadastrar um usuário' }}</h2><p>Preencha as informações para salvar os dados do usuário</p></div>
+        <div><h2>{{ usuarioEmConsulta ? 'Dados do usuário' : usuarioEmEdicao ? 'Editar um usuário' : 'Cadastrar um usuário' }}</h2></div>
         <button type="button" class="fechar-modal" aria-label="Fechar" (click)="fecharFormulario()"><i class="pi pi-times"></i></button>
       </header>
 
+      <dl *ngIf="usuarioEmConsulta as conta" class="corpo-modal detalhes-conta">
+        <dt>Nome</dt><dd>{{ conta.nomeCompleto }}</dd><dt>Login</dt><dd>{{ conta.login }}</dd><dt>E-mail</dt><dd>{{ conta.email }}</dd>
+        <dt>Funcionário</dt><dd>{{ funcionarioDoUsuario(conta) }}</dd><dt>Cargo do funcionário</dt><dd>{{ conta.cargoNome || '—' }}</dd>
+        <dt>Grupo de usuário</dt><dd>{{ grupoDoUsuario(conta) }}</dd>
+        <dt>Situação</dt><dd>{{ conta.bloqueado ? 'Bloqueado' : !conta.ativo ? 'Inativo' : conta.convitePendente ? 'Convite pendente' : 'Ativo' }}</dd>
+        <dt>Último acesso</dt><dd>{{ conta.ultimoAcesso ? (conta.ultimoAcesso | date:'short') : 'Sem acesso registrado' }}</dd>
+      </dl>
+
+      <ng-container *ngIf="!usuarioEmConsulta">
       <div class="corpo-modal" *ngIf="!carregandoFormulario; else carregandoDados">
         <section class="secao-formulario">
           <h3>Dados de acesso</h3>
-          <label><span class="rotulo-campo">Login <b>*</b></span><span class="campo-com-icone"><i class="pi pi-user"></i><input [(ngModel)]="formulario.login" autocomplete="username" maxlength="80" placeholder="Login de acesso" /></span></label>
-          <label><span class="rotulo-campo">E-mail <b>*</b></span><span class="campo-com-icone"><i class="pi pi-envelope"></i><input [(ngModel)]="formulario.email" type="email" autocomplete="email" maxlength="255" placeholder="E-mail de recuperação" /></span></label>
-          <label *ngIf="!usuarioEmEdicao"><span class="rotulo-campo">Senha <b>*</b></span><span class="campo-com-icone"><i class="pi pi-lock"></i><input [(ngModel)]="formulario.senha" [type]="mostrarSenha ? 'text' : 'password'" autocomplete="new-password" placeholder="Sua senha forte" /><button type="button" (click)="mostrarSenha = !mostrarSenha" [attr.aria-label]="mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'"><i class="pi" [class.pi-eye]="!mostrarSenha" [class.pi-eye-slash]="mostrarSenha"></i></button></span></label>
-          <label *ngIf="!usuarioEmEdicao"><span class="rotulo-campo">Confirmação de senha <b>*</b></span><span class="campo-com-icone"><i class="pi pi-lock"></i><input [(ngModel)]="formulario.confirmacaoSenha" [type]="mostrarConfirmacao ? 'text' : 'password'" autocomplete="new-password" placeholder="Confirme sua senha" /><button type="button" (click)="mostrarConfirmacao = !mostrarConfirmacao" [attr.aria-label]="mostrarConfirmacao ? 'Ocultar confirmação' : 'Mostrar confirmação'"><i class="pi" [class.pi-eye]="!mostrarConfirmacao" [class.pi-eye-slash]="mostrarConfirmacao"></i></button></span></label>
-          <small *ngIf="usuarioEmEdicao" class="ajuda-campo">A senha permanece igual. Para alterá-la, use o fluxo de redefinição de senha.</small>
+          <label><span class="rotulo-campo">Login <b>*</b></span><span class="campo-com-icone"><i class="pi pi-user" aria-hidden="true"></i><input #login="ngModel" [(ngModel)]="formulario.login" autocomplete="username" maxlength="80" placeholder="Login de acesso" required [attr.aria-invalid]="login.touched && !loginValido()" [attr.aria-describedby]="login.touched && !loginValido() ? 'erro-login-usuario' : null" /></span></label>
+          <small *ngIf="login.touched && !loginValido()" id="erro-login-usuario" class="erro-campo">Use de 3 a 80 letras, números, pontos, hífens ou sublinhados.</small>
+          <label><span class="rotulo-campo">E-mail <b>*</b></span><span class="campo-com-icone"><i class="pi pi-envelope" aria-hidden="true"></i><input #email="ngModel" [(ngModel)]="formulario.email" type="email" autocomplete="email" maxlength="255" placeholder="E-mail de recuperação" required [attr.aria-invalid]="email.touched && !emailValido()" [attr.aria-describedby]="email.touched && !emailValido() ? 'erro-email-usuario' : null" /></span></label>
+          <small *ngIf="email.touched && !emailValido()" id="erro-email-usuario" class="erro-campo">Informe um endereço de e-mail válido.</small>
+          <label *ngIf="!usuarioEmEdicao" class="opcao-convite"><input type="checkbox" [(ngModel)]="enviarConvite" /> Enviar convite por e-mail</label>
+          <label *ngIf="!usuarioEmEdicao && !enviarConvite"><span class="rotulo-campo">Senha <b>*</b></span><span class="campo-com-icone"><i class="pi pi-lock"></i><input [(ngModel)]="formulario.senha" [type]="mostrarSenha ? 'text' : 'password'" maxlength="72" autocomplete="new-password" placeholder="Sua senha forte" aria-describedby="usuario-ajuda-senha" /><button type="button" (click)="mostrarSenha = !mostrarSenha" [attr.aria-label]="mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'"><i class="pi" [class.pi-eye]="!mostrarSenha" [class.pi-eye-slash]="mostrarSenha"></i></button></span></label>
+          <small *ngIf="!usuarioEmEdicao && !enviarConvite" id="usuario-ajuda-senha" class="ajuda-campo">Use pelo menos 12 caracteres e no máximo 72 bytes.</small>
+          <label *ngIf="!usuarioEmEdicao && !enviarConvite"><span class="rotulo-campo">Confirmação de senha <b>*</b></span><span class="campo-com-icone"><i class="pi pi-lock"></i><input [(ngModel)]="formulario.confirmacaoSenha" [type]="mostrarConfirmacao ? 'text' : 'password'" maxlength="72" autocomplete="new-password" placeholder="Confirme sua senha" /><button type="button" (click)="mostrarConfirmacao = !mostrarConfirmacao" [attr.aria-label]="mostrarConfirmacao ? 'Ocultar confirmação' : 'Mostrar confirmação'"><i class="pi" [class.pi-eye]="!mostrarConfirmacao" [class.pi-eye-slash]="mostrarConfirmacao"></i></button></span></label>
+          <small *ngIf="!enviarConvite && formulario.confirmacaoSenha && formulario.confirmacaoSenha !== formulario.senha" class="erro-campo">As senhas devem ser iguais.</small>
         </section>
 
         <section class="secao-formulario">
           <h3>Dados de perfil</h3>
-          <label><span class="rotulo-campo">Grupo de usuário <b>*</b></span><select [(ngModel)]="formulario.grupoId"><option [ngValue]="null">Selecionar grupo de usuário</option><option *ngFor="let grupo of grupos" [ngValue]="grupo.id">{{ grupo.nome }}</option></select></label>
-          <label><span class="rotulo-campo">Funcionário <b>*</b></span><select [(ngModel)]="formulario.funcionarioId"><option [ngValue]="null">Selecionar funcionário</option><option *ngFor="let funcionario of funcionarios" [ngValue]="funcionario.id">{{ funcionario.nomeCompleto }}</option></select></label>
-          <p *ngIf="funcionarios.length === 0" class="ajuda-campo">Não há funcionários ativos disponíveis para vincular.</p>
+          <label><span class="rotulo-campo">Grupo de usuário <b>*</b></span><select [(ngModel)]="formulario.grupoId"><option [ngValue]="null">Selecione um grupo</option><option *ngFor="let grupo of grupos" [ngValue]="grupo.id">{{ grupo.nome }}</option></select></label>
+          <label><span class="rotulo-campo">Funcionário</span><select [(ngModel)]="formulario.funcionarioId"><option [ngValue]="null">Sem vínculo</option><option *ngFor="let funcionario of funcionarios" [ngValue]="funcionario.id">{{ funcionario.nomeCompleto }}</option></select></label>
+          <label *ngIf="!formulario.funcionarioId"><span class="rotulo-campo">Nome completo <b>*</b></span><input [(ngModel)]="formulario.nomeCompleto" autocomplete="off" maxlength="255" /></label>
         </section>
       </div>
       <ng-template #carregandoDados><div class="carregando-modal">Carregando dados do usuário...</div></ng-template>
+      </ng-container>
 
       <footer class="rodape-modal">
-        <button type="button" class="botao-secundario" (click)="fecharFormulario()" [disabled]="salvando">Cancelar</button>
-        <button type="button" class="botao-principal" (click)="salvar()" [disabled]="!formularioValido() || salvando"><i class="pi pi-save"></i> {{ salvando ? 'Salvando...' : 'Salvar' }}</button>
+        <button type="button" class="botao-secundario" (click)="fecharFormulario()" [disabled]="salvando">{{ usuarioEmConsulta ? 'Fechar' : 'Cancelar' }}</button>
+        <button *ngIf="!usuarioEmConsulta" type="button" class="botao-principal" (click)="salvar()" [disabled]="carregandoFormulario || !formularioValido() || salvando"><i aria-hidden="true" class="pi pi-save"></i> {{ salvando ? 'Salvando...' : enviarConvite ? 'Enviar convite' : 'Salvar' }}</button>
       </footer>
     </section>
   </div>
@@ -84,11 +130,13 @@
 
   <ng-template #modalHistoricoPortal>
   <div *ngIf="historicoUsuario" class="fundo-modal" (click)="fecharHistorico()" (keydown.escape)="fecharHistorico()">
-    <section class="modal-historico" role="dialog" aria-modal="true" aria-label="Histórico do usuário" (click)="$event.stopPropagation()">
+    <section cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="modal-historico" role="dialog" aria-modal="true" aria-label="Histórico do usuário" (click)="$event.stopPropagation()">
       <header class="cabecalho-modal"><div><h2>Histórico de {{ historicoUsuario.login }}</h2><p>Alterações registradas na conta.</p></div><button type="button" class="fechar-modal" aria-label="Fechar histórico" (click)="fecharHistorico()"><i class="pi pi-times"></i></button></header>
       <div class="corpo-modal corpo-historico">
-        <p *ngIf="historico.length === 0" class="estado-tabela">Nenhuma alteração registrada.</p>
-        <ul *ngIf="historico.length" class="lista-historico"><li *ngFor="let item of historico"><strong>{{ item.operacao }}</strong><span>{{ item.data | date:'short' }} · autor #{{ item.autor }}</span><small>{{ item.campos }}</small></li></ul>
+        <p *ngIf="carregandoHistorico" class="estado-tabela" role="status">Carregando histórico...</p>
+        <p *ngIf="!carregandoHistorico && historico.length === 0" class="estado-tabela">Nenhuma alteração registrada.</p>
+        <ul *ngIf="!carregandoHistorico && historico.length" class="lista-historico"><li *ngFor="let item of historico"><strong>{{ item.operacao }}</strong><span>{{ item.data | date:'short' }} · autor #{{ item.autor }}</span><small>{{ item.campos }}</small></li></ul>
+        <nav *ngIf="totalPaginasHistorico > 1" class="paginacao" aria-label="Paginação do histórico"><button type="button" [disabled]="carregandoHistorico || paginaHistorico === 0" (click)="mudarPaginaHistorico(-1)">Anterior</button><span>{{ paginaHistorico + 1 }} de {{ totalPaginasHistorico }}</span><button type="button" [disabled]="carregandoHistorico || paginaHistorico + 1 >= totalPaginasHistorico" (click)="mudarPaginaHistorico(1)">Próxima</button></nav>
       </div>
       <footer class="rodape-modal"><button type="button" class="botao-secundario" (click)="fecharHistorico()">Fechar</button></footer>
     </section>

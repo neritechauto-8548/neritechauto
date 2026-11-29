@@ -721,18 +721,6 @@ export class Cliente implements OnInit {
     return items;
   }
 
-  cadastrarCliente() {
-    if (!this.isUxPreview && !this.permissionsService.getPermission('CLIENTE_CRIAR')) {
-      this.messageService.add({ 
-        severity: 'warn', 
-        summary: 'Atenção', 
-        detail: 'Seu perfil não possui permissão para realizar esta operação.' 
-      });
-      return;
-    }
-    this.router.navigate(['/cliente/cadastro'], { queryParams: this.listQueryParams() });
-  }
-
   abrirCadastroRapido() {
     if (!this.isUxPreview && !this.permissionsService.getPermission('CLIENTE_CRIAR')) {
       this.messageService.add({ severity: 'warn', summary: 'Atenção', detail: 'Seu perfil não possui permissão para cadastrar clientes.' });

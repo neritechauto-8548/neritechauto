@@ -8,6 +8,7 @@ import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class OrcamentoHttpContractIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -42,6 +43,11 @@ class OrcamentoHttpContractIntegrationTest extends AbstractIntegrationTest {
                 Long.class, empresaA, "OS-" + Long.toString(System.nanoTime(), 36), clienteA);
         String numero = "ORC-" + Long.toString(System.nanoTime(), 36);
         String tokenA = login(empresaA, "orc-a-" + empresaA + "@t.co");
+
+        mvc.perform(post("/v1/politicas-gerais").header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("chave", "validadeOrcamentoDias", "valor", "23"))))
+                .andExpect(status().isCreated());
 
         mvc.perform(get("/v1/orcamentos/ordem-servico/{id}", osA))
                 .andExpect(status().isUnauthorized());
@@ -73,6 +79,7 @@ class OrcamentoHttpContractIntegrationTest extends AbstractIntegrationTest {
                 .content(payload))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.ordemServicoId").value(osA))
+                .andExpect(jsonPath("$.data.prazoValidadeDias").value(23))
                 .andExpect(jsonPath("$.data.tipoOrcamento").value("SIMPLES"))
                 .andExpect(jsonPath("$.data.status").value("RASCUNHO"))
                 .andExpect(jsonPath("$.data.metodoEnvio").value("PRESENCIAL"))
@@ -115,8 +122,8 @@ class OrcamentoHttpContractIntegrationTest extends AbstractIntegrationTest {
 
     private long empresa(String suffix) {
         return jdbc.queryForObject(
-                "insert into empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro) " +
-                "values (?, ?, ?, true, now()) returning id",
+                "insert into empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro, empresa_principal) " +
+                "values (?, ?, ?, true, now(), false) returning id",
                 Long.class, suffix + "-" + Long.toString(System.nanoTime(), 36),
                 "Empresa " + suffix, "Empresa " + suffix);
     }

@@ -1,6 +1,7 @@
-<header class="nt-sidebar-header"><div class="nt-sidebar-brand-link"><app-branding [showName]="true" /></div></header>
-<div class="nt-sidebar-scroll">
-  <div class="nt-sidebar-menu"><app-sidemenu /></div>
+<div class="nt-sidebar-scroll" (click)="expandIfCollapsed()">
+  <div class="nt-sidebar-menu">
+    <app-sidemenu [isCollapsed]="toggleChecked" />
+  </div>
 </div>
 <footer class="nt-sidebar-footer">
   @if (showToggle) {

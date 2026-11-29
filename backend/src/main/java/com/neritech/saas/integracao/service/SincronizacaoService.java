@@ -1,5 +1,7 @@
 package com.neritech.saas.integracao.service;
 
+import com.neritech.saas.common.tenancy.TenantAccess;
+
 import com.neritech.saas.integracao.domain.IntegracaoAtiva;
 import com.neritech.saas.integracao.domain.Sincronizacao;
 import com.neritech.saas.integracao.dto.SincronizacaoRequest;
@@ -25,14 +27,14 @@ public class SincronizacaoService {
 
     @Transactional(readOnly = true)
     public List<SincronizacaoResponse> findAll() {
-        return repository.findAll().stream()
+        return repository.findAllByEmpresaId(TenantAccess.requireCurrent()).stream()
                 .map(mapper::toResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public SincronizacaoResponse findById(Long id) {
-        return repository.findById(id)
+        return repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .map(mapper::toResponse)
                 .orElseThrow(() -> new EntityNotFoundException("SincronizaÃ§Ã£o nÃ£o encontrada com id: " + id));
     }
@@ -40,9 +42,10 @@ public class SincronizacaoService {
     @Transactional
     public SincronizacaoResponse create(SincronizacaoRequest request) {
         Sincronizacao entity = mapper.toEntity(request);
+        entity.setEmpresaId(TenantAccess.requireCurrent());
 
         if (request.integracaoId() != null) {
-            IntegracaoAtiva integracao = integracaoAtivaRepository.findById(request.integracaoId())
+            IntegracaoAtiva integracao = integracaoAtivaRepository.findByIdAndEmpresaId(request.integracaoId(), TenantAccess.requireCurrent())
                     .orElseThrow(() -> new EntityNotFoundException("IntegraÃ§Ã£o nÃ£o encontrada"));
             entity.setIntegracao(integracao);
         }
@@ -52,13 +55,13 @@ public class SincronizacaoService {
 
     @Transactional
     public SincronizacaoResponse update(Long id, SincronizacaoRequest request) {
-        Sincronizacao entity = repository.findById(id)
+        Sincronizacao entity = repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .orElseThrow(() -> new EntityNotFoundException("SincronizaÃ§Ã£o nÃ£o encontrada com id: " + id));
 
         mapper.updateEntityFromRequest(request, entity);
 
         if (request.integracaoId() != null) {
-            IntegracaoAtiva integracao = integracaoAtivaRepository.findById(request.integracaoId())
+            IntegracaoAtiva integracao = integracaoAtivaRepository.findByIdAndEmpresaId(request.integracaoId(), TenantAccess.requireCurrent())
                     .orElseThrow(() -> new EntityNotFoundException("IntegraÃ§Ã£o nÃ£o encontrada"));
             entity.setIntegracao(integracao);
         }
@@ -68,7 +71,7 @@ public class SincronizacaoService {
 
     @Transactional
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
+        if (repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent()).isEmpty()) {
             throw new EntityNotFoundException("SincronizaÃ§Ã£o nÃ£o encontrada com id: " + id);
         }
         repository.deleteById(id);

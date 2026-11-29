@@ -90,6 +90,7 @@ public class TestDataBuilder {
                     .id(id)
                     .nomeCompleto(nomeCompleto)
                     .email(email)
+                    .login("qa-" + java.util.UUID.randomUUID())
                     .senha(senha)
                     .ativo(ativo)
                     .bloqueado(bloqueado)

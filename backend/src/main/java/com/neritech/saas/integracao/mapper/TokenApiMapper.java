@@ -10,6 +10,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring", uses = { IntegracaoAtivaMapper.class })
 public interface TokenApiMapper {
     @Mapping(target = "integracao", ignore = true)
+    @Mapping(target = "token", ignore = true)
     TokenApi toEntity(TokenApiRequest request);
 
     TokenApiResponse toResponse(TokenApi entity);
@@ -18,5 +19,6 @@ public interface TokenApiMapper {
     @Mapping(target = "dataCadastro", ignore = true)
     @Mapping(target = "dataAtualizacao", ignore = true)
     @Mapping(target = "integracao", ignore = true)
+    @Mapping(target = "token", ignore = true)
     void updateEntityFromRequest(TokenApiRequest request, @MappingTarget TokenApi entity);
 }

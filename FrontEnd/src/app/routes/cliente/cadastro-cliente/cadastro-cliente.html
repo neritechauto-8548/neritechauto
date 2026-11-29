@@ -119,7 +119,6 @@
   } @else {
 
   @if (isEditMode && !modalMode) {
-    <nav class="nt-client-record-breadcrumb" aria-label="Navegação estrutural"><span>Sistema Ultracar</span><b>›</b><span>Cliente</span><b>›</b><span>{{ nomeExibicaoCliente }}</span><b>›</b><span>Geral</span></nav>
     <section class="nt-client-record-heading" aria-label="Identificação e ações do cliente">
       <div class="nt-client-record-identity">
         <span class="nt-client-record-avatar" aria-hidden="true">{{ iniciaisCliente }}</span>
@@ -130,15 +129,33 @@
               <span class="nt-client-category-color" [class.sem-cor]="!obterCorCategoriaCliente()" [style.backgroundColor]="obterCorCategoriaCliente()" aria-hidden="true"></span>{{ model.categoria || 'Selecionar' }}⌄
             </button>
             @if (categoriaAberta) {
-              <div class="nt-client-category-popover" role="listbox" aria-label="Categorias do cliente">
-                @if (carregandoCategoriasCliente) { <p>Carregando categorias…</p> }
-                @else if (erroCategoriasCliente) { <p role="alert">{{ erroCategoriasCliente }}</p> }
-                @else if (categoriasCliente.length) {
-                  @for (categoria of categoriasCliente; track categoria.id) {
-                    <button type="button" role="option" [attr.aria-selected]="model.categoria === categoria.descricao" (click)="selecionarCategoriaCliente(categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{ categoria.descricao }}</button>
-                  }
-                  @if (model.categoria) { <button type="button" role="option" (click)="selecionarCategoriaCliente(null)">Remover categoria</button> }
-                } @else { <p>Nenhuma opção disponível</p> }
+              <div class="nt-client-category-popover" role="group" aria-label="Categorias do cliente">
+                @if (criacaoCategoriaRapidaAberta) {
+                  <div class="nt-client-category-create-form">
+                    <label for="nt-categoria-rapida">Criar categoria rápida</label>
+                    <input id="nt-categoria-rapida" type="text" [(ngModel)]="descricaoCategoriaRapida" maxlength="100" placeholder="Nome da categoria" (keydown.enter)="$event.preventDefault();salvarCategoriaRapida()" />
+                    <div class="nt-client-category-create-colors" role="group" aria-label="Cor da categoria">
+                      @for (cor of coresCategoriaRapida; track cor) {
+                        <button type="button" [style.backgroundColor]="cor" [class.selected]="corCategoriaRapida === cor" [attr.aria-label]="'Selecionar cor ' + cor" [attr.aria-pressed]="corCategoriaRapida === cor" (click)="corCategoriaRapida = cor"></button>
+                      }
+                    </div>
+                    @if (erroCategoriaRapida) { <p class="nt-client-category-create-error" role="alert">{{erroCategoriaRapida}}</p> }
+                    <div class="nt-client-category-create-actions">
+                      <button type="button" (click)="cancelarCriacaoCategoriaRapida()" [disabled]="salvandoCategoriaRapida">Cancelar</button>
+                      <button type="button" class="save" (click)="salvarCategoriaRapida()" [disabled]="descricaoCategoriaRapida.trim().length < 2 || salvandoCategoriaRapida">{{salvandoCategoriaRapida ? 'Salvando…' : 'Criar e selecionar'}}</button>
+                    </div>
+                  </div>
+                } @else {
+                  @if (carregandoCategoriasCliente) { <p>Carregando categorias…</p> }
+                  @else if (erroCategoriasCliente) { <p role="alert">{{ erroCategoriasCliente }}</p> }
+                  @else if (categoriasCliente.length) {
+                    @for (categoria of categoriasCliente; track categoria.id) {
+                      <button type="button" role="option" [attr.aria-selected]="model.categoria === categoria.descricao" (click)="selecionarCategoriaCliente(categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{ categoria.descricao }}</button>
+                    }
+                    @if (model.categoria) { <button type="button" role="option" (click)="selecionarCategoriaCliente(null)">Remover categoria</button> }
+                  } @else { <p>Nenhuma opção disponível</p> }
+                  @if (!isUxPreview) { <button type="button" class="nt-client-category-create-trigger" (click)="abrirCriacaoCategoriaRapida()">＋ &nbsp; Criar categoria rápida</button> }
+                }
               </div>
             }
           </div>
@@ -321,7 +338,7 @@
                 <thead><tr><th>Endereço</th><th>Descrição</th><th><span class="sr-only">Ações</span></th></tr></thead>
                 <tbody>
                   @for (endereco of enderecosCliente; track endereco.id; let indice = $index) {
-                    <tr><td><button type="button" class="nt-client-address-link" (click)="abrirMapaEndereco(endereco)">{{formatarEnderecoCliente(endereco)}}</button>@if (endereco.principal) { <small class="nt-client-address-principal">★ &nbsp;Principal</small> }</td>
+                    <tr><td><button type="button" class="nt-client-address-link" (click)="editarEnderecoCliente(endereco)" [attr.aria-label]="'Editar endereço: ' + formatarEnderecoCliente(endereco)">{{formatarEnderecoCliente(endereco)}}</button>@if (endereco.principal) { <small class="nt-client-address-principal">★ &nbsp;Principal</small> }</td>
                       <td class="nt-client-address-muted">{{endereco.descricao || 'Não informado'}}</td>
                       <td class="nt-client-address-actions">
                         <button type="button" title="Ver localização" aria-label="Ver localização" (click)="abrirMapaEndereco(endereco)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
@@ -340,38 +357,38 @@
 
         <!-- Tab 2: Contato -->
         @if (activeIndex === 2) {
-            <div class="space-y-4">
+            <div class="space-y-4 nt-client-record-contacts">
                  <div class="flex justify-end">
-                     <button (click)="abrirDialogContato()" class="text-sm font-medium text-blue-600 bg-white hover:bg-blue-50 px-3.5 py-2 rounded-md transition-colors border border-blue-300 shadow-sm">
+                     <button (click)="abrirDialogContato()" class="nt-client-record-contacts-add text-sm font-medium text-blue-600 bg-white hover:bg-blue-50 px-3.5 py-2 rounded-md transition-colors border border-blue-300 shadow-sm">
                          + Adicionar Contato
                      </button>
                  </div>
 
-                 <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                     <table class="w-full text-sm text-left">
-                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
+                 <div class="nt-client-record-contacts-panel bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                     <table class="nt-client-record-contacts-table w-full text-sm text-left">
+                         <thead class="nt-client-record-contacts-head bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-xs">
                              <tr>
                                  <th class="px-6 py-3">Tipo</th>
                                  <th class="px-6 py-3">Valor</th>
                                  <th class="px-6 py-3 text-right">Ações</th>
                              </tr>
                          </thead>
-                         <tbody class="divide-y divide-slate-100">
+                         <tbody class="nt-client-record-contacts-body divide-y divide-slate-100">
                              @for (cont of contatosList; track i; let i = $index) {
-                                 <tr class="hover:bg-slate-50/50">
+                                 <tr class="nt-client-record-contact-row hover:bg-slate-50/50">
                                      <td class="px-6 py-3">
-                                         <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs border border-slate-200">{{ getTipoContatoLabel(cont.tipoContato) }}</span>
+                                         <span class="nt-client-record-contact-type bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs border border-slate-200">{{ getTipoContatoLabel(cont.tipoContato) }}</span>
                                      </td>
-                                     <td class="px-6 py-3 font-medium text-slate-800">{{ formatarContato(cont) }}</td>
+                                     <td class="nt-client-record-contact-value px-6 py-3 font-medium text-slate-800">{{ formatarContato(cont) }}</td>
                                      <td class="px-6 py-3 text-right">
-                                         <button (click)="editarContatoLista(i)" class="text-slate-400 hover:text-blue-500 transition-colors mr-3" title="Editar Contato"><i class="pi pi-pencil"></i></button>
-                                         <button (click)="removerContatoLista(i)" class="text-slate-400 hover:text-rose-500 transition-colors" title="Excluir Contato"><i class="pi pi-trash"></i></button>
+                                         <button (click)="editarContatoLista(i)" class="nt-client-record-contact-action text-slate-400 hover:text-blue-500 transition-colors mr-3" title="Editar Contato"><i class="pi pi-pencil"></i></button>
+                                         <button (click)="removerContatoLista(i)" class="nt-client-record-contact-action nt-client-record-contact-delete text-slate-400 hover:text-rose-500 transition-colors" title="Excluir Contato"><i class="pi pi-trash"></i></button>
                                      </td>
                                  </tr>
                              }
                              @if (contatosList.length === 0) {
                                  <tr>
-                                     <td colspan="4" class="px-6 py-8 text-center text-slate-400 italic">Nenhum contato adicionado.</td>
+                                     <td colspan="4" class="nt-client-record-contacts-empty px-6 py-8 text-center text-slate-400 italic">Nenhum contato adicionado.</td>
                                  </tr>
                              }
                          </tbody>
@@ -536,19 +553,19 @@
 
 @if (enderecoNovoAberto) {
   <p-dialog [(visible)]="enderecoNovoAberto" [modal]="true" [draggable]="false" [resizable]="false" [baseZIndex]="20000" appendTo="body" [dismissableMask]="true"
-    [style]="{width:'min(900px,100vw)',height:'100dvh',maxHeight:'100dvh'}" position="right" header="Cadastro de endereço"
+    [style]="{width:'min(900px,100vw)',height:'100dvh',maxHeight:'100dvh'}" position="right" [header]="enderecoEmEdicao ? 'Edição de endereço' : 'Cadastro de endereço'"
     styleClass="nt-reference-client-drawer nt-client-address-dialog">
     <div class="nt-client-address-drawer">
       <div class="nt-client-address-drawer-body">
         <section class="nt-client-address-form-section">
           <div class="nt-client-address-section-title"><span>Localização</span></div>
           <div class="nt-client-address-fields">
-            <label class="endereco-cep"><span>CEP <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.cep" maxlength="9" placeholder="Informe o CEP" autocomplete="postal-code" (blur)="buscarCepNovoEndereco()" /></label>
-            <label class="endereco-logradouro"><span>Logradouro <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.logradouro" placeholder="Nome da rua, avenida ou estrada" autocomplete="address-line1" /></label>
-            <label class="endereco-numero"><span>Número <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.numero" placeholder="Número do imóvel" autocomplete="address-line2" /></label>
-            <label class="endereco-bairro"><span>Bairro <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.bairro" placeholder="Nome do bairro" /></label>
-            <label class="endereco-estado"><span>Estado <em>*</em></span><select [(ngModel)]="enderecoFormulario.estado"><option value="">Selecione um estado</option>@for (uf of estadosBrasil; track uf) { <option [value]="uf">{{uf}}</option> }</select></label>
-            <label class="endereco-cidade"><span>Cidade <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.cidade" placeholder="Informe a cidade" /></label>
+            <label class="endereco-cep"><span>CEP <em>*</em></span><input pInputText [ngModel]="enderecoFormulario.cep" (ngModelChange)="aoAlterarCepNovoEndereco($event)" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code" aria-label="CEP obrigatório" required (blur)="buscarCepNovoEndereco()" /></label>
+            <label class="endereco-logradouro"><span>Logradouro <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.logradouro" placeholder="Nome da rua, avenida ou estrada" autocomplete="address-line1" required /></label>
+            <label class="endereco-numero"><span>Número <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.numero" placeholder="Número do imóvel" autocomplete="address-line2" required /></label>
+            <label class="endereco-bairro"><span>Bairro <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.bairro" placeholder="Nome do bairro" required /></label>
+            <label class="endereco-estado"><span>Estado <em>*</em></span><select [(ngModel)]="enderecoFormulario.estado" required><option value="">Selecione um estado</option>@for (uf of estadosBrasil; track uf) { <option [value]="uf">{{uf}}</option> }</select></label>
+            <label class="endereco-cidade"><span>Cidade <em>*</em></span><input pInputText [(ngModel)]="enderecoFormulario.cidade" placeholder="Informe a cidade" required /></label>
             <label class="endereco-complemento">Complemento<input pInputText [(ngModel)]="enderecoFormulario.complemento" placeholder="Apartamento, bloco, sala, etc." /></label>
           </div>
         </section>
@@ -564,7 +581,7 @@
           </div>
         </section>
       </div>
-      <footer class="nt-client-address-drawer-footer"><button type="button" class="nt-client-address-button-secondary" (click)="cancelarCadastroEndereco()">Cancelar</button><button type="button" class="nt-client-address-button-primary" (click)="salvarNovoEndereco()">＋ &nbsp; Cadastrar</button></footer>
+      <footer class="nt-client-address-drawer-footer"><button type="button" class="nt-client-address-button-secondary" (click)="cancelarCadastroEndereco()">Cancelar</button><button type="button" class="nt-client-address-button-primary" (click)="salvarNovoEndereco()">{{enderecoEmEdicao ? 'Salvar alterações' : '＋  Cadastrar'}}</button></footer>
     </div>
   </p-dialog>
 }

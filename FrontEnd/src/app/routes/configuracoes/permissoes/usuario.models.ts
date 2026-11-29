@@ -12,7 +12,7 @@ export interface UsuarioRequest {
   telefone?: string;
   preferencias?: Record<string, any>;
   versao?: number;
-  funcionarioId?: number;
+  funcionarioId?: number | null;
 }
 
 export interface UsuarioResponse {
@@ -25,6 +25,7 @@ export interface UsuarioResponse {
   bloqueado: boolean;
   ultimoAcesso?: string;
   conviteTokenExpira?: string;
+  convitePendente?: boolean;
   versao?: number;
   funcoes: string[];
   funcoesIds: number[];
@@ -36,6 +37,9 @@ export interface UsuarioResponse {
   avatarUrl?: string;
   preferencias?: Record<string, any>;
   funcionarioId?: number;
+  funcionarioNome?: string;
+  cargoId?: number;
+  cargoNome?: string;
 }
 
 export interface Permissao {

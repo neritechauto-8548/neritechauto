@@ -38,6 +38,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
@@ -74,6 +75,8 @@ class AuthServiceTest {
     private RecoveryRequestThrottle recoveryRequestThrottle;
     @Mock
     private TokenRecuperacaoSenhaRepository tokenRepository;
+    @Mock
+    private com.neritech.saas.security.CustomUserDetailsService detalhesUsuarios;
     @Mock
     private EmailService emailService;
     @Mock
@@ -113,7 +116,8 @@ class AuthServiceTest {
             when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                     .thenReturn(authentication);
             when(authentication.getPrincipal()).thenReturn(userDetails);
-            when(usuarioRepository.findByEmailIgnoreCase(usuario.getEmail())).thenReturn(Optional.of(usuario));
+            when(usuarioRepository.findByEmailIgnoreCaseOrLoginIgnoreCase(usuario.getEmail(), usuario.getEmail()))
+                    .thenReturn(Optional.of(usuario));
             
             // Corrigido: generateToken recebe apenas UserDetails (ou Map + UserDetails)
             when(jwtService.generateToken(anyMap(), any(UserDetails.class))).thenReturn("access.token");
@@ -143,7 +147,8 @@ class AuthServiceTest {
             when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                     .thenThrow(new BadCredentialsException("Bad credentials"));
             // Login falho de usuário conhecido deve registrar o log na empresa correta.
-            when(usuarioRepository.findByEmailIgnoreCase(loginRequest.getEmail())).thenReturn(Optional.of(usuario));
+            when(usuarioRepository.findByEmailIgnoreCaseOrLoginIgnoreCase(loginRequest.getEmail(), loginRequest.getEmail()))
+                    .thenReturn(Optional.of(usuario));
 
             // Act & Assert
             assertThatThrownBy(() -> authService.login(loginRequest))
@@ -260,6 +265,7 @@ class AuthServiceTest {
             TokenRecuperacaoSenha expired = TokenRecuperacaoSenha.builder().token(hash)
                     .usuario(usuario).usado(false)
                     .dataExpiracao(LocalDateTime.now().minusMinutes(1)).build();
+            when(tokenRepository.findUsuarioIdByToken(hash)).thenReturn(Optional.of(usuario.getId()));
             when(tokenRepository.findWithLockByToken(hash)).thenReturn(Optional.of(expired));
             ResetPasswordRequest request = new ResetPasswordRequest();
             request.setToken(raw);
@@ -304,7 +310,7 @@ class AuthServiceTest {
 
         @Test
         void invalidTokenDoesNotUpdateCredentials() throws Exception {
-            when(tokenRepository.findWithLockByToken(hash("token-desconhecido"))).thenReturn(Optional.empty());
+            when(tokenRepository.findUsuarioIdByToken(hash("token-desconhecido"))).thenReturn(Optional.empty());
             assertThatThrownBy(() -> authService.resetPassword(
                     request("token-desconhecido", "Uma frase senha longa e segura ✓")))
                     .isInstanceOf(IllegalArgumentException.class);
@@ -323,6 +329,7 @@ class AuthServiceTest {
             SessaoUsuario session = SessaoUsuario.builder()
                     .usuario(usuario).empresaId(usuario.getEmpresaId())
                     .tokenSessao("old-access").refreshToken("old-refresh").ativo(true).build();
+            when(tokenRepository.findUsuarioIdByToken(hash(raw))).thenReturn(Optional.of(usuario.getId()));
             when(tokenRepository.findWithLockByToken(hash(raw))).thenReturn(Optional.of(reset));
             when(tokenRepository.findByUsuarioIdAndUsadoFalse(usuario.getId())).thenReturn(java.util.List.of(another));
             when(sessaoUsuarioRepository.findByUsuarioIdAndAtivoTrue(usuario.getId()))
@@ -350,6 +357,7 @@ class AuthServiceTest {
             TokenRecuperacaoSenha reset = TokenRecuperacaoSenha.builder().token(hash(raw))
                     .usuario(usuario).usado(false)
                     .dataExpiracao(LocalDateTime.now().plusMinutes(15)).build();
+            when(tokenRepository.findUsuarioIdByToken(hash(raw))).thenReturn(Optional.of(usuario.getId()));
             when(tokenRepository.findWithLockByToken(hash(raw))).thenReturn(Optional.of(reset));
             when(passwordEncoder.matches(anyString(), eq(usuario.getSenha()))).thenReturn(true);
             assertThatThrownBy(() -> authService.resetPassword(request(raw, "Senha anterior mais de 12 caracteres")))
@@ -364,6 +372,35 @@ class AuthServiceTest {
     @Nested
     @DisplayName("Refresh Token")
     class RefreshTokenTests {
+
+        @Test
+        void deveRejeitarRefreshQuandoUsuarioNaoExiste() {
+            RefreshTokenRequest request = TestDataBuilder.umRefreshTokenRequest().build();
+            when(jwtService.extractUsername(request.getRefreshToken())).thenReturn(usuario.getEmail());
+            when(usuarioRepository.findByEmailIgnoreCase(usuario.getEmail())).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> authService.refreshToken(request))
+                    .isInstanceOf(BadCredentialsException.class);
+            verifyNoInteractions(sessaoUsuarioRepository, detalhesUsuarios);
+            verify(jwtService, never()).generateToken(anyMap(), any(UserDetails.class));
+        }
+
+        @Test
+        void deveRejeitarRefreshQuandoDadosDeAutenticacaoJaNaoExistem() {
+            RefreshTokenRequest request = TestDataBuilder.umRefreshTokenRequest().build();
+            String email = usuario.getEmail();
+            when(jwtService.extractUsername(request.getRefreshToken())).thenReturn(email);
+            when(usuarioRepository.findByEmailIgnoreCase(email)).thenReturn(Optional.of(usuario));
+            when(sessaoUsuarioRepository.findByRefreshToken(request.getRefreshToken()))
+                    .thenReturn(Optional.of(SessaoUsuario.builder()
+                            .usuario(usuario).empresaId(usuario.getEmpresaId()).ativo(true).build()));
+            when(detalhesUsuarios.loadUserByUsername(email))
+                    .thenThrow(new UsernameNotFoundException("Usuário não encontrado"));
+
+            assertThatThrownBy(() -> authService.refreshToken(request))
+                    .isInstanceOf(BadCredentialsException.class);
+            verify(jwtService, never()).generateToken(anyMap(), any(UserDetails.class));
+        }
 
         @Test
         @DisplayName("Deve rejeitar sessão pertencente a empresa diferente")
@@ -418,6 +455,8 @@ class AuthServiceTest {
             
             when(jwtService.extractUsername(request.getRefreshToken())).thenReturn(email);
             when(usuarioRepository.findByEmailIgnoreCase(email)).thenReturn(Optional.of(usuario));
+            when(detalhesUsuarios.loadUserByUsername(email)).thenReturn(org.springframework.security.core.userdetails.User
+                    .withUsername(email).password("hash-da-fixture").authorities("ROLE_ADMIN").build());
             when(jwtService.isTokenValid(eq(request.getRefreshToken()), any(UserDetails.class))).thenReturn(true);
             when(sessaoUsuarioRepository.findByRefreshToken(request.getRefreshToken())).thenReturn(Optional.of(SessaoUsuario.builder().usuario(usuario).empresaId(usuario.getEmpresaId()).refreshToken(request.getRefreshToken()).ativo(true).build()));
             when(jwtService.generateToken(anyMap(), any(UserDetails.class))).thenReturn("new.access.token");

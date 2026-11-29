@@ -34,6 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false) // Desabilita filtros de segurança para focar no controller
 class AuthControllerTest {
 
+    @MockBean
+    private com.neritech.saas.empresa.service.AutorizacaoAssinaturaService autorizacaoAssinaturaService;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -112,6 +115,18 @@ class AuthControllerTest {
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("access.token"));
+    }
+
+    @Test
+    void deveRetornar401QuandoSessaoNaoPodeSerRenovada() throws Exception {
+        RefreshTokenRequest request = TestDataBuilder.umRefreshTokenRequest().build();
+        when(authService.refreshToken(any(RefreshTokenRequest.class)))
+                .thenThrow(new BadCredentialsException("Sessão inválida ou expirada"));
+
+        mockMvc.perform(post("/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

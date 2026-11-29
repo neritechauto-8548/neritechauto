@@ -22,6 +22,7 @@ export interface Empresa {
 // --- Endereço da Empresa ---
 export interface EnderecoEmpresa {
   id?: number;
+  versao?: number;
   empresaId: number;
   tipoEndereco?: 'MATRIZ' | 'FILIAL' | 'ADMINISTRATIVO' | 'DEPOSITO';
   cep: string;
@@ -42,21 +43,12 @@ export interface ConfiguracaoEmpresa {
   empresaId: number;
   regimeTributario?: 'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL';
   codigoCnaePrincipal?: string;
-  codigoCnaeSecundario?: string;
-  capitalSocial?: number;
-  anexoSimples?: 'I' | 'II' | 'III' | 'IV' | 'V';
-  porteEmpresa?: 'MEI' | 'ME' | 'EPP' | 'MEDIO' | 'GRANDE';
-  tipoEstabelecimento?: 'MATRIZ' | 'FILIAL';
-  situacaoCadastral?: 'ATIVA' | 'SUSPENSA' | 'INAPTA' | 'BAIXADA' | 'NULA';
-  dataSituacaoCadastral?: string;
-  motivoSituacaoCadastral?: string;
-  situacaoEspecial?: string;
-  dataSituacaoEspecial?: string;
 }
 
 // --- Configuração Fiscal ---
 export interface ConfiguracaoFiscal {
   id?: number;
+  versao?: number;
   empresaId: number;
   regimeTributario?: 'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL';
   anexoSimples?: string;

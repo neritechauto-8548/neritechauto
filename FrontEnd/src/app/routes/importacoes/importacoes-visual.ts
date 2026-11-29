@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { AfterViewInit, Component, inject, OnDestroy, ViewChild } from '@angular/core';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { CdkPortal } from '@angular/cdk/portal';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 type TipoImportacao = {
   nome: string;
@@ -23,9 +23,11 @@ type TipoImportacao = {
 })
 export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   private readonly rota = inject(ActivatedRoute);
+  private readonly roteador = inject(Router);
   private readonly sobreposicao = inject(Overlay);
   readonly referenciaTela = this.rota.snapshot.queryParamMap.get('ref') ?? '';
   private referenciaSobreposicao?: OverlayRef;
+  private rotaAoFechar = '/home';
 
   @ViewChild(CdkPortal) private portalImportacoes!: CdkPortal;
 
@@ -108,6 +110,9 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   ];
 
   constructor() {
+    const rotaAnterior = this.roteador.getCurrentNavigation()?.previousNavigation?.finalUrl?.toString();
+    if (rotaAnterior && rotaAnterior !== this.roteador.url) this.rotaAoFechar = rotaAnterior;
+
     const nome = this.rota.snapshot.queryParamMap.get('tipo');
     if (nome) this.tipoSelecionado = this.tipos.find(t => t.nome.toLowerCase() === nome.toLowerCase()) ?? this.tipoSelecionado;
     const referencia = this.rota.snapshot.queryParamMap.get('ref');
@@ -150,6 +155,10 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.referenciaSobreposicao?.dispose();
+  }
+
+  fechar(): void {
+    void this.roteador.navigateByUrl(this.rotaAoFechar);
   }
 
   get exibeHistorico(): boolean { return ['historico', 'detalhe-sucesso', 'detalhe-falha'].includes(this.estado); }

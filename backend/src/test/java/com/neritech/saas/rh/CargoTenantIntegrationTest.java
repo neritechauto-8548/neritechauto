@@ -19,8 +19,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @AutoConfigureMockMvc
-@org.springframework.test.context.jdbc.Sql(scripts="/db/migration/V297__tipo_cargos_referencia.sql",
-    executionPhase=org.springframework.test.context.jdbc.Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class CargoTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -30,7 +28,7 @@ class CargoTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired PasswordEncoder encoder;
 
     @Test
-    void cargoTemUnicidadeConcorrenciaSoftDeleteAuditoriaETenant() throws Exception {
+    void cargoTemUnicidadeConcorrenciaExclusaoAuditoriaETenant() throws Exception {
         long a = empresa("A"); long b = empresa("B");
         String tokenA = login(a, "admin" + a + "@t.co", "ADMIN");
         String tokenB = login(b, "admin" + b + "@t.co", "ADMIN");
@@ -55,6 +53,9 @@ class CargoTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(post("/v1/rh/cargos").header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(payload(a, " TÉCNICO ", "OUT", true, null)))
                 .andExpect(status().isConflict());
+        mvc.perform(post("/v1/rh/cargos").header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content(payload(a, "Outro cargo", "TEC", true, null)))
+                .andExpect(status().isConflict());
         mvc.perform(put("/v1/rh/cargos/{id}", cargoA).header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(payload(a, "Técnico Sênior", "TEC", true, version)))
                 .andExpect(status().isOk());
@@ -64,10 +65,34 @@ class CargoTenantIntegrationTest extends AbstractIntegrationTest {
 
         jdbc.update("insert into funcionarios (empresa_id,cargo_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao) values (?,?,?,'Funcionário',current_date,'ATIVO',now(),0)", a, cargoA, "MAT" + a);
         mvc.perform(delete("/v1/rh/cargos/{id}", cargoA).header("Authorization", "Bearer " + tokenA))
-                .andExpect(status().isNoContent());
-        assertThat(jdbc.queryForObject("select ativo from cargos where id=?", Boolean.class, cargoA)).isFalse();
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select ativo from cargos where id=?", Boolean.class, cargoA)).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from funcionarios where cargo_id=?", Integer.class, cargoA)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from logs_alteracoes where empresa_id=? and tabela_afetada='cargos' and contexto_operacao='ADM-005'", Integer.class, a)).isGreaterThanOrEqualTo(3);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from logs_alteracoes where empresa_id=? and registro_id=?
+                and tabela_afetada='cargos' and contexto_operacao='ADM-005'
+                """, Integer.class, a, cargoA)).isEqualTo(2);
+        mvc.perform(get("/v1/rh/cargos").param("empresaId", Long.toString(a)).param("q", "TEC").param("ativo", "true")
+                .header("Authorization", "Bearer " + tokenA)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1));
+
+        long semVinculos = jdbc.queryForObject("""
+                insert into cargos (empresa_id,nome,ativo,data_cadastro,versao)
+                values (?,'QA Cargo sem vínculos',false,now(),0) returning id
+                """, Long.class, a);
+        mvc.perform(delete("/v1/rh/cargos/{id}", semVinculos).header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/v1/rh/cargos/{id}", semVinculos).header("Authorization", "Bearer " + viewer))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/v1/rh/cargos/{id}", semVinculos).header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/v1/rh/cargos/{id}", semVinculos).header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("select count(*) from cargos where id=?", Integer.class, semVinculos)).isZero();
+        assertThat(jdbc.queryForObject("""
+                select count(*) from logs_alteracoes where empresa_id=? and registro_id=?
+                and tabela_afetada='cargos' and operacao='DELETE'
+                """, Integer.class, a, semVinculos)).isEqualTo(1);
     }
 
     private String payload(long empresa, String nome, String codigo, boolean ativo, Integer versao) throws Exception {
@@ -77,7 +102,14 @@ class CargoTenantIntegrationTest extends AbstractIntegrationTest {
         return json.writeValueAsString(body);
     }
     private long empresa(String suffix) {
-        return jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id", Long.class, suffix + Long.toString(System.nanoTime(),36), "Empresa " + suffix);
+        long id = jdbc.queryForObject("insert into empresa (cnpj,nome_fantasia,ativo,data_cadastro) values (?,?,true,now()) returning id", Long.class, suffix + Long.toString(System.nanoTime(),36), "Empresa " + suffix);
+        jdbc.update("""
+                insert into assinaturas_empresas
+                    (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status, subscription_ends_at)
+                select ?, id, current_date, current_date + 30, 0, 'ATIVO', now() + interval '30 days'
+                from planos_assinatura where nivel=3 and ativo
+                """, id);
+        return id;
     }
     private String login(long empresa, String email, String role) throws Exception {
         var funcao = funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresa).comNome(role).build());

@@ -1,5 +1,7 @@
 package com.neritech.saas.rh.service;
 
+import com.neritech.saas.common.tenancy.TenantAccess;
+import com.neritech.saas.empresa.domain.Setor;
 import com.neritech.saas.empresa.repository.SetorRepository;
 import com.neritech.saas.rh.domain.Funcionario;
 import com.neritech.saas.rh.domain.RegraComissao;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.neritech.saas.common.exception.BusinessException;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class RegraComissaoService {
@@ -35,31 +38,38 @@ public class RegraComissaoService {
         this.mapper = mapper;
     }
 
+    @Transactional(readOnly = true)
     public Page<RegraComissaoResponse> listarPorFuncionario(Long funcionarioId, Pageable pageable) {
-        return repository.findByFuncionarioId(funcionarioId, pageable)
+        Long empresaId = TenantAccess.requireCurrent();
+        buscarFuncionario(funcionarioId, empresaId);
+        return repository.findByEmpresaIdAndFuncionarioId(empresaId, funcionarioId, pageable)
                 .map(mapper::toResponse);
     }
 
-    private void validarRegraDeNegocio(Long id, Long funcionarioId, Long setorId, java.time.LocalDateTime dataInicio, java.time.LocalDateTime dataFinal, String sobreServico, String sobreProdutos, String faturamentoGeral) {
-        boolean temServico = "SIM".equals(sobreServico);
-        boolean temProdutos = "SIM".equals(sobreProdutos);
+    private void validarRegraDeNegocio(RegraComissaoRequest request) {
+        boolean temServico = "SIM".equals(request.getSobreServico());
+        boolean temProdutos = "SIM".equals(request.getSobreProdutos());
+        String faturamentoGeral = request.getFaturamentoGeral();
         boolean temFaturamento = faturamentoGeral != null && faturamentoGeral.startsWith("SIM");
 
         if (!temServico && !temProdutos && !temFaturamento) {
             throw new BusinessException("A regra deve comissionar sobre serviços, produtos ou faturamento geral.");
         }
 
-        if (dataInicio == null) {
+        if (request.getDataInicio() == null) {
             throw new BusinessException("A data de início da regra é obrigatória.");
         }
 
-        if (dataFinal != null && dataFinal.isBefore(dataInicio)) {
+        if (request.getDataFinal() != null && request.getDataFinal().isBefore(request.getDataInicio())) {
             throw new BusinessException("A data final não pode ser anterior à data de início.");
         }
     }
 
-    private void processarAutoFechamento(Long currentId, Long funcionarioId, Long setorId, java.time.LocalDateTime dataInicio) {
-        List<RegraComissao> regrasExistentes = repository.findByFuncionarioId(funcionarioId);
+    private void processarAutoFechamento(Long currentId, Long empresaId, Long funcionarioId, RegraComissaoRequest request) {
+        if (Boolean.FALSE.equals(request.getAtivo())) return;
+        var dataInicio = request.getDataInicio();
+        var setorId = request.getSetorId();
+        List<RegraComissao> regrasExistentes = repository.findByEmpresaIdAndFuncionarioId(empresaId, funcionarioId);
         for (RegraComissao regra : regrasExistentes) {
             if (currentId != null && regra.getId().equals(currentId)) {
                 continue;
@@ -91,20 +101,17 @@ public class RegraComissaoService {
 
     @Transactional
     public RegraComissaoResponse criar(RegraComissaoRequest request) {
-        Funcionario funcionario = funcionarioRepository.findById(request.getFuncionarioId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionario não encontrado"));
-
-        processarAutoFechamento(null, request.getFuncionarioId(), request.getSetorId(), request.getDataInicio());
-        validarRegraDeNegocio(null, request.getFuncionarioId(), request.getSetorId(), request.getDataInicio(), request.getDataFinal(), request.getSobreServico(), request.getSobreProdutos(), request.getFaturamentoGeral());
+        Long empresaId = empresaDoPedido(request);
+        Funcionario funcionario = buscarFuncionario(request.getFuncionarioId(), empresaId);
+        validarRegraDeNegocio(request);
+        Setor setor = buscarSetor(request.getSetorId(), empresaId);
+        processarAutoFechamento(null, empresaId, funcionario.getId(), request);
 
         RegraComissao entity = mapper.toEntity(request);
         entity.setFuncionario(funcionario);
-        entity.setEmpresaId(funcionario.getEmpresaId());
-
-        if (request.getSetorId() != null) {
-            entity.setSetor(setorRepository.findById(request.getSetorId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Setor não encontrado")));
-        }
+        entity.setEmpresaId(empresaId);
+        entity.setSetor(setor);
+        if (entity.getAtivo() == null) entity.setAtivo(true);
 
         entity = repository.save(entity);
         return mapper.toResponse(entity);
@@ -112,20 +119,21 @@ public class RegraComissaoService {
 
     @Transactional
     public RegraComissaoResponse atualizar(Long id, RegraComissaoRequest request) {
-        RegraComissao entity = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Regra não encontrada"));
-
-        processarAutoFechamento(id, entity.getFuncionario().getId(), request.getSetorId(), request.getDataInicio());
-        validarRegraDeNegocio(id, entity.getFuncionario().getId(), request.getSetorId(), request.getDataInicio(), request.getDataFinal(), request.getSobreServico(), request.getSobreProdutos(), request.getFaturamentoGeral());
+        Long empresaId = empresaDoPedido(request);
+        RegraComissao entity = buscarRegra(id, empresaId);
+        Long funcionarioId = entity.getFuncionario().getId();
+        if (request.getFuncionarioId() != null && !Objects.equals(request.getFuncionarioId(), funcionarioId)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Funcionário da regra não pode ser alterado");
+        }
+        buscarFuncionario(funcionarioId, empresaId);
+        validarRegraDeNegocio(request);
+        Setor setor = buscarSetor(request.getSetorId(), empresaId);
+        if (request.getAtivo() == null) request.setAtivo(entity.getAtivo());
+        processarAutoFechamento(id, empresaId, funcionarioId, request);
 
         mapper.updateEntity(request, entity);
 
-        if (request.getSetorId() != null) {
-            entity.setSetor(setorRepository.findById(request.getSetorId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Setor não encontrado")));
-        } else {
-            entity.setSetor(null);
-        }
+        entity.setSetor(setor);
 
         entity = repository.save(entity);
         return mapper.toResponse(entity);
@@ -133,9 +141,27 @@ public class RegraComissaoService {
 
     @Transactional
     public void excluir(Long id) {
-        if (!repository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Regra não encontrada");
-        }
-        repository.deleteById(id);
+        repository.delete(buscarRegra(id, TenantAccess.requireCurrent()));
+    }
+
+    private Long empresaDoPedido(RegraComissaoRequest request) {
+        return request.getEmpresaId() == null ? TenantAccess.requireCurrent() : TenantAccess.require(request.getEmpresaId());
+    }
+
+    private Funcionario buscarFuncionario(Long id, Long empresaId) {
+        if (id == null) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe o funcionário");
+        return funcionarioRepository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado"));
+    }
+
+    private Setor buscarSetor(Long id, Long empresaId) {
+        if (id == null) return null;
+        return setorRepository.findById(id).filter(setor -> empresaId.equals(setor.getEmpresa().getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Setor não encontrado"));
+    }
+
+    private RegraComissao buscarRegra(Long id, Long empresaId) {
+        return repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Regra não encontrada"));
     }
 }
