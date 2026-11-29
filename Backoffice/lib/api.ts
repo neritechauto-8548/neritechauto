@@ -205,6 +205,14 @@ export type BackofficeAdministrator = {
   ultimoAcesso: string | null;
   sessoesAtivas: number;
 };
+
+export type BackofficeAdministratorSession = {
+  id: string;
+  criadaEm: string;
+  ultimoUsoEm: string;
+  expiraEm: string;
+  ativa: boolean;
+};
 export type BackofficeWorkshopUser = {
   id: number; empresaId: number; empresa: string; nome: string; email: string; login: string;
   grupo: string | null; situacao: 'ATIVO' | 'INATIVO' | 'BLOQUEADO' | 'CONVITE_PENDENTE';

@@ -47,5 +47,39 @@ test('exige senha, MFA recente e justificativa antes de revogar sessões', { tag
   await page.getByRole('button', { name: 'Confirmar desativação' }).click();
   const linha = page.getByRole('row', { name: /Financeiro QA financeiro@example\.test/ });
   await expect(linha).toContainText('Desativado');
-  await expect(linha.getByRole('cell').nth(4)).toHaveText('0');
+  await expect(linha.getByRole('cell').nth(4)).toContainText('0');
+});
+
+test('permite revogar uma sessão individual exigindo senha, MFA e motivo', { tag: ['@regression', '@backoffice', '@usuarios', '@security'] }, async ({ page }) => {
+  let ativa = true;
+  await page.route('**/v1/backoffice/auth/me', route => route.fulfill({
+    json: { id: 1, nome: 'Superadministrador QA', email: 'root@example.test', perfis: ['SUPERADMINISTRADOR'], permissoes: ['usuarios.visualizar', 'usuarios.editar'] },
+  }));
+  await page.route('**/v1/backoffice/usuarios/administradores?**', route => route.fulfill({
+    json: {
+      itens: [{ id: 17, nome: 'Financeiro QA', email: 'financeiro@example.test', perfis: 'Financeiro', ativo: true, bloqueadoTemporariamente: false, falhasLogin: 0, bloqueadoAte: null, ultimoAcesso: null, sessoesAtivas: ativa ? 1 : 0 }],
+      pagina: 0, tamanho: 25, totalItens: 1, totalPaginas: 1,
+    },
+  }));
+  await page.route('**/v1/backoffice/usuarios/administradores/17/sessoes', route => route.fulfill({
+    json: [{ id: '9c8b7a6d-5e4f-4321-9876-123456789abc', criadaEm: '2026-11-29T10:00:00', ultimoUsoEm: '2026-11-29T11:00:00', expiraEm: '2099-11-29T12:00:00', ativa }],
+  }));
+  await page.route('**/v1/backoffice/usuarios/administradores/17/sessoes/*/revogar', async route => {
+    const payload = route.request().postDataJSON() as { senhaAtual: string; codigoMfa: string; justificativa: string };
+    expect(payload).toEqual({ senhaAtual: 'SenhaDeTeste!2026', codigoMfa: '654321', justificativa: 'Sessão encerrada por solicitação do operador.' });
+    ativa = false;
+    await route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/usuarios', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Gerenciar' }).click();
+  await expect(page.getByRole('dialog', { name: /Sessões/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Revogar' }).click();
+  await page.getByLabel('Sua senha atual').fill('SenhaDeTeste!2026');
+  await page.getByLabel('Novo código MFA').fill('654321');
+  await page.getByLabel('Justificativa').fill('Sessão encerrada por solicitação do operador.');
+  await page.getByRole('button', { name: 'Confirmar revogação' }).click();
+
+  await expect(page.getByText('Encerrada')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revogar' })).toHaveCount(0);
 });
