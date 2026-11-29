@@ -57,6 +57,16 @@ public class StripeAssinaturaService {
     @Transactional
     public void cancelarAoFimDoPeriodo(Long empresaId) throws StripeException {
         TenantAccess.require(empresaId);
+        cancelarAoFimDoPeriodoInterno(empresaId);
+    }
+
+    /** Entrada privilegiada para administração global; autorização deve ocorrer no controller Backoffice. */
+    @Transactional
+    public void cancelarAdministrativamente(Long empresaId) throws StripeException {
+        cancelarAoFimDoPeriodoInterno(empresaId);
+    }
+
+    private void cancelarAoFimDoPeriodoInterno(Long empresaId) throws StripeException {
         bloquearEmpresa(empresaId);
         AssinaturaEmpresa assinatura = assinaturaRepository.findFirstByEmpresaIdOrderByDataFimDesc(empresaId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
@@ -81,6 +91,16 @@ public class StripeAssinaturaService {
     @Transactional
     public void reativar(Long empresaId) throws StripeException {
         TenantAccess.require(empresaId);
+        reativarInterno(empresaId);
+    }
+
+    /** Entrada privilegiada para administração global; autorização deve ocorrer no controller Backoffice. */
+    @Transactional
+    public void reativarAdministrativamente(Long empresaId) throws StripeException {
+        reativarInterno(empresaId);
+    }
+
+    private void reativarInterno(Long empresaId) throws StripeException {
         bloquearEmpresa(empresaId);
         AssinaturaEmpresa assinatura = assinaturaRepository.findFirstByEmpresaIdOrderByDataFimDesc(empresaId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
