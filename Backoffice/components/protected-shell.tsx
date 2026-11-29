@@ -22,7 +22,7 @@ const navigation = [
     { label: 'Administradores', href: '/usuarios', icon: IconUsers, permission: 'usuarios.visualizar', active: true },
   ] },
   { title: 'Operações', items: [
-    { label: 'Suporte', href: '/suporte', icon: IconHelpCircle, permission: 'suporte.visualizar' },
+    { label: 'Suporte', href: '/suporte', icon: IconHelpCircle, permission: 'suporte.visualizar', active: true },
     { label: 'Comunicação', href: '/comunicacao', icon: IconMessage, permission: 'comunicacao.editar' },
     { label: 'Integrações', href: '/integracoes', icon: IconPlugConnected, permission: 'integracoes.visualizar' },
     { label: 'Monitoramento', href: '/monitoramento', icon: IconActivity, permission: 'monitoramento.visualizar' },

@@ -149,6 +149,20 @@ export type BackofficeAdministrator = {
   sessoesAtivas: number;
 };
 
+export type SupportTicket = {
+  id: number; empresaId: number; empresa: string; solicitanteNome: string; solicitanteEmail: string | null;
+  assunto: string; categoria: 'ACESSO' | 'COBRANCA' | 'CADASTRO' | 'VEICULO' | 'TECNICO' | 'OUTRO';
+  prioridade: 'BAIXA' | 'NORMAL' | 'ALTA' | 'URGENTE';
+  status: 'ABERTO' | 'EM_ANDAMENTO' | 'AGUARDANDO_CLIENTE' | 'RESOLVIDO' | 'FECHADO';
+  responsavelId: number | null; responsavel: string | null; slaVenceEm: string; criadoEm: string; atualizadoEm: string;
+};
+
+export type SupportTicketDetail = {
+  chamado: SupportTicket;
+  interacoes: { id: number; administradorId: number | null; administrador: string | null; tipo: string;
+    statusAnterior: string | null; statusNovo: string | null; conteudo: string; criadoEm: string }[];
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;

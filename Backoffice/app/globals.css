@@ -154,6 +154,39 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .audit-panel .data-table { min-width: 1020px; }
 .audit-reason { min-width: 210px; max-width: 360px; white-space: normal; }
 .audit-panel td small { display: block; max-width: 240px; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.support-form-panel, .support-detail-panel { margin-bottom: 14px; padding: 16px; }
+.support-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 13px; }
+.support-section-heading h2 { margin: 3px 0 0; color: var(--text); font-size: 14px; }
+.support-section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.support-form { display: grid; gap: 12px; }
+.support-form label, .support-reply-form label { display: grid; gap: 5px; color: var(--text); font-size: 11px; font-weight: 650; }
+.support-form input, .support-form select, .support-form textarea, .support-reply-form select, .support-reply-form textarea { width: 100%; min-height: 37px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 11px; }
+.support-form textarea, .support-reply-form textarea { resize: vertical; }
+.support-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.support-company-options { display: grid; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.support-company-options > span { padding: 12px; color: var(--muted); font-size: 11px; }
+.support-company-options button { display: grid; gap: 3px; padding: 9px 11px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; text-align: left; }
+.support-company-options button:hover { background: var(--surface-muted); }
+.support-company-options button small, .support-company-selected { color: var(--muted); font-size: 10px; }
+.support-company-selected { margin: 0; }
+.support-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.support-selected-row { background: var(--surface-muted); }
+.support-ticket-link { padding: 0; border: 0; background: transparent; color: #2d6fcd; cursor: pointer; font: inherit; font-weight: 650; text-align: left; }
+.support-ticket-link:hover { text-decoration: underline; }
+.support-overdue { color: #a52d38 !important; font-weight: 700; }
+.support-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0 17px; color: var(--muted); font-size: 11px; }
+.support-timeline { display: grid; gap: 0; margin: 0 0 18px; padding: 0; list-style: none; }
+.support-timeline li { position: relative; display: grid; grid-template-columns: 15px 1fr; gap: 10px; padding-bottom: 17px; }
+.support-timeline li:not(:last-child)::before { position: absolute; top: 13px; bottom: 0; left: 6px; width: 1px; background: var(--line); content: ""; }
+.support-timeline-dot { z-index: 1; width: 13px; height: 13px; border: 3px solid #dbeafe; border-radius: 50%; background: #4779bb; }
+.support-timeline li strong { color: var(--text); font-size: 11px; }
+.support-timeline li p { margin: 5px 0; color: var(--muted); font-size: 11px; }
+.support-timeline .support-note-content { color: var(--text); white-space: pre-wrap; }
+.support-timeline time { color: var(--muted); font-size: 10px; }
+.support-reply-form { display: grid; gap: 11px; padding-top: 15px; border-top: 1px solid var(--line); }
+.support-reply-form h3 { margin: 0; color: var(--text); font-size: 12px; }
+.support-reply-form .support-form-grid { grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr); }
+@media (max-width: 700px) { .support-form-grid, .support-reply-form .support-form-grid { grid-template-columns: 1fr; } }
 .finance-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .finance-currency-card { display: flex; flex-direction: column; gap: 13px; padding: 17px; }
 .finance-currency-card > strong { color: var(--text); font-size: 25px; font-weight: 700; letter-spacing: -.03em; }
