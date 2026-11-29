@@ -10,7 +10,7 @@ export default function PlanosPage() {
 
   return <>
     <div className="page-heading"><div><span className="eyebrow">PLATAFORMA · GESTÃO COMERCIAL</span><h1>Planos e preços</h1><p>Preços, limites e referências Stripe conforme persistidos na plataforma.</p></div></div>
-    <nav className="report-tabs admin-user-tabs" aria-label="Gestão de assinaturas"><Link href="/assinaturas">Assinaturas</Link><Link className="selected" href="/assinaturas/planos" aria-current="page">Planos e preços</Link></nav>
+    <nav className="report-tabs admin-user-tabs" aria-label="Gestão de assinaturas"><Link href="/assinaturas">Assinaturas</Link><Link className="selected" href="/assinaturas/planos" aria-current="page">Planos e preços</Link><Link href="/assinaturas/eventos">Eventos Stripe</Link></nav>
     <div className="alert info" role="note">Esta consulta mostra o cadastro atual. O painel não altera preços Stripe; para evitar divergência entre cobrança e valor local, esse fluxo requer criação do preço no Stripe e sincronização do respectivo ID.</div>
     {planos.isError && <div className="alert error" role="alert">{mensagem(planos.error)}<button onClick={() => planos.refetch()}>Tentar novamente</button></div>}
     {planos.isPending ? <div className="panel loading-table"><span className="spinner" />Carregando planos…</div> : planos.data?.length ? <section className="plan-cards">{planos.data.map(plano => <article className="panel plan-card" key={plano.id}>

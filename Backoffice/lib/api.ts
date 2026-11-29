@@ -88,6 +88,15 @@ export type BackofficePlanSummary = {
   oficinasAtivas: number;
 };
 
+export type BackofficeStripeFailedEvent = {
+  eventId: string;
+  tipoEvento: string;
+  objetoId: string | null;
+  tentativas: number;
+  codigoErro: string | null;
+  recebidoEm: string | null;
+};
+
 export type DashboardMetrics = {
   totalOficinas: number;
   oficinasOperacionalmenteAtivas: number;
