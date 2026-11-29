@@ -170,6 +170,13 @@ export type SupportKnowledgeArticle = {
   criadoEm: string; atualizadoEm: string;
 };
 
+export type BackofficeIntegration = { codigo: string; nome: string; categoria: string; estado: string; evidencias: string; validadoEm: string | null };
+export type BackofficeMonitoring = {
+  componentes: { codigo: string; nome: string; estado: string; verificacao: string; detalhe: string }[];
+  webhooksStripe: { recebidos: number; processando: number; falhas: number; ultimoRecebidoEm: string | null; estado: string; disponivel: boolean };
+  filaSuporte: { emAberto: number; slaVencido: number; disponivel: boolean };
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;

@@ -180,6 +180,18 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .support-assign-form label { color: var(--text); font-size: 11px; font-weight: 650; }
 .support-assign-form select { min-width: min(260px, 100%); min-height: 34px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 11px; }
 .support-assignment-error { width: 100%; color: #a52d38; font-size: 10px; }
+.integration-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.integration-card { display: flex; min-height: 165px; flex-direction: column; align-items: flex-start; gap: 9px; padding: 16px; }
+.integration-card-top { display: flex; width: 100%; align-items: center; justify-content: space-between; }
+.integration-icon { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-muted); color: #456d9c; }
+.integration-card h2 { margin: 0; color: var(--text); font-size: 14px; }
+.integration-card p, .integration-card small { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.integration-footnote { margin: 13px 2px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.monitoring-panel { margin-top: 14px; padding: 16px; }
+.monitor-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.monitor-metric-grid > div { display: grid; min-height: 75px; align-content: space-between; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
+.monitor-metric span { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; }
+.monitor-metric strong, .monitor-metric-grid > div > strong { color: var(--text); font-size: 20px; font-weight: 700; }
 .support-timeline { display: grid; gap: 0; margin: 0 0 18px; padding: 0; list-style: none; }
 .support-timeline li { position: relative; display: grid; grid-template-columns: 15px 1fr; gap: 10px; padding-bottom: 17px; }
 .support-timeline li:not(:last-child)::before { position: absolute; top: 13px; bottom: 0; left: 6px; width: 1px; background: var(--line); content: ""; }
