@@ -65,7 +65,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
             {!collapsed && <h2>{group.title}</h2>}
             {group.items.filter(item => identity.data.permissoes.includes(item.permission)).map(item => {
               const Icon = item.icon;
-              const selected = pathname === item.href || (['/suporte', '/integracoes', '/monitoramento', '/comunicacao'].includes(item.href) && pathname.startsWith(`${item.href}/`));
+              const selected = pathname === item.href || (['/suporte', '/integracoes', '/monitoramento', '/comunicacao', '/usuarios'].includes(item.href) && pathname.startsWith(`${item.href}/`));
               if (!item.active) return <div className="nav-item disabled" key={item.href} title="Módulo previsto para uma próxima fase" aria-disabled="true">
                 <Icon size={18} stroke={1.7} /><span>{item.label}</span>{!collapsed && <small>Fase futura</small>}
               </div>;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconChevronRight, IconSearch, IconUsers } from '@tabler/icons-react';
 import { api, type BackofficeAdministrator, type BackofficeIdentity, type PageResponse } from '@/lib/api';
@@ -54,6 +55,7 @@ export default function AdministradoresPage() {
 
   return <>
     <div className="page-heading"><div><span className="eyebrow">ACESSO ADMINISTRATIVO</span><h1>Administradores</h1><p>Contas do Backoffice, perfis, bloqueios temporários e sessões ativas.</p></div></div>
+    <nav className="report-tabs admin-user-tabs" aria-label="Tipos de usuários"><Link className="selected" href="/usuarios" aria-current="page">Administradores</Link><Link href="/usuarios/oficinas">Usuários das oficinas</Link></nav>
     <section className="panel admin-users-panel" aria-label="Administradores do Backoffice">
       <div className="table-toolbar"><form className="search-form" onSubmit={pesquisar}><IconSearch size={18} /><input aria-label="Pesquisar administradores" maxLength={100} placeholder="Buscar por nome, e-mail, perfil ou ID" value={busca} onChange={event => setBusca(event.target.value)} /><button type="submit">Buscar</button></form><select className="catalog-select" aria-label="Filtrar estado do administrador" value={situacao} onChange={event => { setSituacao(event.target.value); setPagina(0); }}><option value="">Todos os estados</option><option value="ATIVO">Ativos</option><option value="BLOQUEADO">Bloqueados por tentativas</option><option value="INATIVO">Desativados</option></select><span>{administradores.data?.totalItens.toLocaleString('pt-BR') ?? '—'} administradores</span></div>
       {administradores.isError && <div className="alert error" role="alert">{administradores.error.message}<button onClick={() => administradores.refetch()}>Tentar novamente</button></div>}

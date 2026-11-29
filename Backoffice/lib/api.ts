@@ -148,6 +148,11 @@ export type BackofficeAdministrator = {
   ultimoAcesso: string | null;
   sessoesAtivas: number;
 };
+export type BackofficeWorkshopUser = {
+  id: number; empresaId: number; empresa: string; nome: string; email: string; login: string;
+  grupo: string | null; situacao: 'ATIVO' | 'INATIVO' | 'BLOQUEADO' | 'CONVITE_PENDENTE';
+  sessoesAtivas: number; ultimoAcesso: string | null; cadastradoEm: string | null;
+};
 
 export type SupportTicket = {
   id: number; empresaId: number; empresa: string; solicitanteNome: string; solicitanteEmail: string | null;
