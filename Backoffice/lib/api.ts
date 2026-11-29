@@ -266,7 +266,19 @@ export type CatalogSummary = {
   referenciasFipe: number;
   imagensAprovadas: number;
   importacoesComFalha: number;
-  fontes: { codigo: string; nome: string; situacaoLicenca: 'PENDENTE' | 'VALIDADA' | 'RECUSADA'; ativo: boolean }[];
+  fontes: CatalogSource[];
+};
+
+export type CatalogSource = {
+  codigo: string;
+  nome: string;
+  situacaoLicenca: 'PENDENTE' | 'VALIDADA' | 'RECUSADA';
+  ativo: boolean;
+  termosUrl: string | null;
+  avaliadaEm: string | null;
+  avaliador: string | null;
+  observacaoLicenca: string | null;
+  versaoLicenca: number;
 };
 
 export type CatalogType = { id: number; codigoFonte: string; nome: string; ativo: boolean };

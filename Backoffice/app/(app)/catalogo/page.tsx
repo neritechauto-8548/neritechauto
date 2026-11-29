@@ -1,25 +1,43 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createColumnHelper, flexRender, getCoreRowModel, useReactTable,
   type PaginationState,
 } from '@tanstack/react-table';
 import { IconAlertTriangle, IconCar, IconChevronLeft, IconChevronRight, IconDatabase, IconPhoto, IconSearch } from '@tabler/icons-react';
-import { api, type CatalogLine, type CatalogSummary, type CatalogType, type PageResponse } from '@/lib/api';
+import { api, type BackofficeIdentity, type CatalogLine, type CatalogSource, type CatalogSummary, type CatalogType, type PageResponse } from '@/lib/api';
 
 type CatalogTab = 'marcas' | 'modelos';
 const columns = createColumnHelper<CatalogLine>();
 
 export default function CatalogPage() {
+  const queryClient = useQueryClient();
   const [aba, setAba] = useState<CatalogTab>('marcas');
   const [busca, setBusca] = useState('');
   const [termo, setTermo] = useState('');
   const [tipoId, setTipoId] = useState('');
   const [paginacao, setPaginacao] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
+  const [fonteEditando, setFonteEditando] = useState<string | null>(null);
+  const [situacaoLicenca, setSituacaoLicenca] = useState<'VALIDADA' | 'RECUSADA'>('VALIDADA');
+  const [termosUrl, setTermosUrl] = useState('');
+  const [justificativaLicenca, setJustificativaLicenca] = useState('');
+  const [senhaAtual, setSenhaAtual] = useState('');
+  const [codigoMfa, setCodigoMfa] = useState('');
+  const [confirmacao, setConfirmacao] = useState(false);
+  const identidade = useQuery({ queryKey: ['backoffice', 'me'], queryFn: () => api<BackofficeIdentity>('/v1/backoffice/auth/me'), retry: false });
   const resumo = useQuery({ queryKey: ['backoffice', 'catalogo', 'resumo'], queryFn: () => api<CatalogSummary>('/v1/backoffice/catalogo/resumo') });
   const tipos = useQuery({ queryKey: ['backoffice', 'catalogo', 'tipos'], queryFn: () => api<CatalogType[]>('/v1/backoffice/catalogo/tipos') });
+  const revisarLicenca = useMutation({
+    mutationFn: (fonte: CatalogSource) => api<void>(`/v1/backoffice/catalogo/fontes/${encodeURIComponent(fonte.codigo)}/licenca`, {
+      method: 'PUT', body: JSON.stringify({ versao: fonte.versaoLicenca, situacao: situacaoLicenca, termosUrl, justificativa: justificativaLicenca, senhaAtual, codigoMfa }),
+    }),
+    onSuccess: async () => {
+      setFonteEditando(null); setSenhaAtual(''); setCodigoMfa(''); setJustificativaLicenca(''); setConfirmacao(false);
+      await queryClient.invalidateQueries({ queryKey: ['backoffice', 'catalogo', 'resumo'] });
+    },
+  });
   const itens = useQuery({
     queryKey: ['backoffice', 'catalogo', aba, termo, tipoId, paginacao],
     queryFn: () => {
@@ -53,8 +71,17 @@ export default function CatalogPage() {
       <Metric label="Imagens aprovadas" value={resumo.data?.imagensAprovadas} loading={resumo.isPending} icon={<IconPhoto />} />
     </section>
     <section className="panel catalog-source-panel" aria-label="Situação das fontes">
-      <div><span className="catalog-alert-icon"><IconAlertTriangle size={18} /></span><div><h2>Fonte externa aguardando validação de licença</h2><p>A Parallelum é uma fonte de terceiros. A importação fica indisponível até a licença e as condições de armazenamento e redistribuição serem confirmadas.</p></div></div>
-      <div className="source-status-list">{resumo.data?.fontes.map(fonte => <span key={fonte.codigo} className="source-status"><b>{fonte.nome}</b><em className={fonte.situacaoLicenca.toLowerCase()}>{licenseLabel(fonte.situacaoLicenca)}</em></span>)}</div>
+      <div><span className="catalog-alert-icon"><IconAlertTriangle size={18} /></span><div><h2>Revisão de licença das fontes</h2><p>Registre a evidência e a decisão do responsável. A validação não faz chamadas externas nem inicia importações.</p></div></div>
+      <div className="source-status-list">{resumo.data?.fontes.map(fonte => <div key={fonte.codigo} className="source-status-row"><div className="source-info"><span className="source-status"><b>{fonte.nome}</b><em className={fonte.situacaoLicenca.toLowerCase()}>{licenseLabel(fonte.situacaoLicenca)}</em></span>{fonte.avaliador && <small className="source-review-meta">Avaliado por {fonte.avaliador}{fonte.avaliadaEm ? ` · ${formatCatalogReviewDate(fonte.avaliadaEm)}` : ''}</small>}{fonte.observacaoLicenca && <small className="source-review-meta">{fonte.observacaoLicenca}</small>}</div>{fonte.termosUrl && <a href={fonte.termosUrl} target="_blank" rel="noreferrer">Ver termos</a>}{identidade.data?.permissoes.includes('catalogo.editar') && <button className="button-secondary" type="button" onClick={() => abrirRevisao(fonte)}>{fonte.situacaoLicenca === 'PENDENTE' ? 'Revisar licença' : 'Atualizar avaliação'}</button>}</div>)}</div>
+      {fonteEditando && <form className="catalog-license-form" onSubmit={enviarRevisao}>
+        <h3>Avaliar licença · {resumo.data?.fontes.find(fonte => fonte.codigo === fonteEditando)?.nome}</h3>
+        <div className="catalog-license-fields"><label>Decisão<select className="catalog-select" value={situacaoLicenca} onChange={event => setSituacaoLicenca(event.target.value as 'VALIDADA' | 'RECUSADA')}><option value="VALIDADA">Licença validada</option><option value="RECUSADA">Licença recusada</option></select></label><label>URL HTTPS dos termos<input type="url" required maxLength={500} value={termosUrl} onChange={event => setTermosUrl(event.target.value)} placeholder="https://fornecedor.example/termos" /></label></div>
+        <label>Justificativa<textarea required minLength={10} maxLength={1000} value={justificativaLicenca} onChange={event => setJustificativaLicenca(event.target.value)} placeholder="Resuma o que foi analisado e as permissões relevantes para armazenamento e redistribuição." /></label>
+        <div className="catalog-license-fields"><label>Senha atual<input type="password" required autoComplete="current-password" maxLength={200} value={senhaAtual} onChange={event => setSenhaAtual(event.target.value)} /></label><label>Código MFA<input inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={8} pattern="[0-9]{6,8}" value={codigoMfa} onChange={event => setCodigoMfa(event.target.value)} /></label></div>
+        <label className="catalog-license-confirm"><input type="checkbox" checked={confirmacao} onChange={event => setConfirmacao(event.target.checked)} />Confirmo que revisei a evidência e as permissões aplicáveis à fonte.</label>
+        {revisarLicenca.isError && <div className="alert error" role="alert">{revisarLicenca.error.message}</div>}
+        <div className="catalog-license-actions"><button className="button-secondary" type="button" onClick={() => { setFonteEditando(null); revisarLicenca.reset(); }}>Cancelar</button><button className="button-primary" type="submit" disabled={!confirmacao || justificativaLicenca.trim().length < 10 || revisarLicenca.isPending}>{revisarLicenca.isPending ? 'Salvando avaliação…' : 'Registrar decisão'}</button></div>
+      </form>}
     </section>
     <section className="panel catalog-table-panel">
       <div className="catalog-toolbar">
@@ -81,6 +108,20 @@ export default function CatalogPage() {
     setTermo('');
     setPaginacao(current => ({ ...current, pageIndex: 0 }));
   }
+
+  function abrirRevisao(fonte: CatalogSource) {
+    setFonteEditando(fonte.codigo);
+    setSituacaoLicenca(fonte.situacaoLicenca === 'RECUSADA' ? 'RECUSADA' : 'VALIDADA');
+    setTermosUrl(fonte.termosUrl ?? '');
+    setJustificativaLicenca(fonte.observacaoLicenca ?? '');
+    setSenhaAtual(''); setCodigoMfa(''); setConfirmacao(false); revisarLicenca.reset();
+  }
+
+  function enviarRevisao(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fonte = resumo.data?.fontes.find(item => item.codigo === fonteEditando);
+    if (fonte && confirmacao) revisarLicenca.mutate(fonte);
+  }
 }
 
 function Metric({ label, value, loading, icon }: { label: string; value?: number; loading: boolean; icon: ReactNode }) {
@@ -93,4 +134,8 @@ function labelRevision(status: string) {
 
 function licenseLabel(status: string) {
   return ({ PENDENTE: 'Licença pendente', VALIDADA: 'Licença validada', RECUSADA: 'Licença recusada' } as Record<string, string>)[status] ?? status;
+}
+
+function formatCatalogReviewDate(value: string) {
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
 }

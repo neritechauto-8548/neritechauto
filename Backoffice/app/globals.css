@@ -283,6 +283,20 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .source-status em { padding: 4px 7px; border-radius: 999px; background: #fff4dc; color: #98620f; font-size: 9px; font-style: normal; }
 .source-status em.validada { background: #e6f6ed; color: #237547; }
 .source-status em.recusada { background: #fff0f0; color: #a13941; }
+.source-status-row { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+.source-info { display: grid; justify-items: end; gap: 4px; }
+.source-review-meta { max-width: 390px; color: var(--ink-muted); font-size: 9px; line-height: 1.4; text-align: right; white-space: normal; }
+.source-status-row > a { color: var(--accent-strong); font-size: 10px; }
+.source-status-row .button-secondary { min-height: 30px; padding: 5px 8px; font-size: 10px; }
+.catalog-license-form { display: grid; gap: 10px; width: min(760px, 100%); margin-top: 12px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.catalog-license-form h3 { margin: 0; color: var(--ink); font-size: 13px; }
+.catalog-license-form label { display: grid; gap: 5px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
+.catalog-license-form input:not([type="checkbox"]), .catalog-license-form textarea { width: 100%; min-height: 35px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 11px; }
+.catalog-license-form textarea { min-height: 64px; resize: vertical; }
+.catalog-license-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.catalog-license-confirm { display: flex !important; align-items: center; grid-template-columns: auto 1fr; }
+.catalog-license-confirm input { margin: 0 3px 0 0; }
+.catalog-license-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .catalog-table-panel { overflow: hidden; }
 .catalog-toolbar { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
 .catalog-tabs { display: flex; align-items: center; gap: 3px; padding: 3px; border-radius: 7px; background: #f1f4f7; }

@@ -4,15 +4,26 @@ import com.neritech.saas.backoffice.dto.BackofficeCatalogoLinha;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoResumo;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoTipo;
 import com.neritech.saas.backoffice.dto.BackofficePageResponse;
+import com.neritech.saas.backoffice.security.BackofficeIdentity;
+import com.neritech.saas.backoffice.service.BackofficeCatalogoFontesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,6 +36,24 @@ import java.util.List;
 @Tag(name = "Backoffice — catálogo automotivo")
 public class BackofficeCatalogoController {
     private final JdbcTemplate banco;
+    private final BackofficeCatalogoFontesService fontesService;
+
+    public record RevisaoLicencaRequest(@NotNull Integer versao,
+                                        @NotBlank @Size(max = 24) String situacao,
+                                        @NotBlank @Size(max = 500) String termosUrl,
+                                        @NotBlank @Size(min = 10, max = 1000) String justificativa,
+                                        @NotBlank String senhaAtual,
+                                        @NotBlank @Size(min = 6, max = 8) String codigoMfa) {}
+
+    @PutMapping("/fontes/{codigo}/licenca")
+    @PreAuthorize("hasAuthority('catalogo.editar')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Registrar avaliação administrativa da licença de uma fonte do catálogo")
+    public void revisarLicenca(@PathVariable String codigo, @Valid @RequestBody RevisaoLicencaRequest request,
+                               @AuthenticationPrincipal BackofficeIdentity administrador) {
+        fontesService.revisar(codigo, request.versao(), request.situacao(), request.termosUrl(),
+                request.justificativa(), request.senhaAtual(), request.codigoMfa(), administrador);
+    }
 
     @GetMapping("/resumo")
     @Operation(summary = "Consultar os totais reais do catálogo global")
@@ -41,10 +70,14 @@ public class BackofficeCatalogoController {
                 rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4),
                 rs.getLong(5), rs.getLong(6), rs.getLong(7)));
         List<BackofficeCatalogoResumo.Fonte> fontes = banco.query("""
-                select codigo, nome, situacao_licenca, ativo
-                from catalogo_fontes order by nome
+                select f.codigo, f.nome, f.situacao_licenca, f.ativo, f.termos_url, f.avaliada_em,
+                       u.nome as avaliador, f.observacao_licenca, f.versao_licenca
+                from catalogo_fontes f left join administradores_plataforma u on u.id = f.avaliada_por_id
+                order by f.nome
                 """, (rs, row) -> new BackofficeCatalogoResumo.Fonte(
-                rs.getString("codigo"), rs.getString("nome"), rs.getString("situacao_licenca"), rs.getBoolean("ativo")));
+                rs.getString("codigo"), rs.getString("nome"), rs.getString("situacao_licenca"), rs.getBoolean("ativo"),
+                rs.getString("termos_url"), rs.getTimestamp("avaliada_em") == null ? null : rs.getTimestamp("avaliada_em").toLocalDateTime(),
+                rs.getString("avaliador"), rs.getString("observacao_licenca"), rs.getInt("versao_licenca")));
         return new BackofficeCatalogoResumo(totais.get(0), totais.get(1), totais.get(2), totais.get(3),
                 totais.get(4), totais.get(5), totais.get(6), fontes);
     }

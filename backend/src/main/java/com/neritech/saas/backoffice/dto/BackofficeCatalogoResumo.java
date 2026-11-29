@@ -11,5 +11,7 @@ public record BackofficeCatalogoResumo(
         long imagensAprovadas,
         long importacoesComFalha,
         List<Fonte> fontes) {
-    public record Fonte(String codigo, String nome, String situacaoLicenca, boolean ativo) {}
+    public record Fonte(String codigo, String nome, String situacaoLicenca, boolean ativo,
+                        String termosUrl, java.time.LocalDateTime avaliadaEm, String avaliador,
+                        String observacaoLicenca, int versaoLicenca) {}
 }
