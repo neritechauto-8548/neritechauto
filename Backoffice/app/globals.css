@@ -156,6 +156,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .audit-panel td small { display: block; max-width: 240px; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .support-form-panel, .support-detail-panel { margin-bottom: 14px; padding: 16px; }
 .support-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 13px; }
+.support-heading-actions { display: flex; align-items: center; gap: 9px; }
 .support-section-heading h2 { margin: 3px 0 0; color: var(--text); font-size: 14px; }
 .support-section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
 .support-form { display: grid; gap: 12px; }

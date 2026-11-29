@@ -165,6 +165,11 @@ export type SupportTicketDetail = {
 
 export type SupportResponsible = { id: number; nome: string };
 
+export type SupportKnowledgeArticle = {
+  id: number; titulo: string; categoria: string; conteudo: string; ativo: boolean; versao: number;
+  criadoEm: string; atualizadoEm: string;
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;

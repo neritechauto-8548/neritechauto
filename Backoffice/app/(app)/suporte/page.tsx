@@ -36,7 +36,7 @@ export default function SuportePage() {
   function pesquisar(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setPagina(0); setTermo(busca.trim()); }
 
   return <>
-    <div className="page-heading"><div><span className="eyebrow">OPERAÇÕES</span><h1>Suporte</h1><p>Fila interna de atendimento às oficinas, com prazos e histórico administrativo.</p></div>{podeEditar && <button className="button-primary" type="button" onClick={() => setCriando(value => !value)}>{criando ? 'Fechar cadastro' : '+ Abrir chamado'}</button>}</div>
+    <div className="page-heading"><div><span className="eyebrow">OPERAÇÕES</span><h1>Suporte</h1><p>Fila interna de atendimento às oficinas, com prazos e histórico administrativo.</p></div><div className="support-heading-actions"><Link className="button-secondary" href="/suporte/conhecimento">Base de conhecimento</Link>{podeEditar && <button className="button-primary" type="button" onClick={() => setCriando(value => !value)}>{criando ? 'Fechar cadastro' : '+ Abrir chamado'}</button>}</div></div>
     {criando && podeEditar && <NovoChamado onCancel={() => { setCriando(false); criar.reset(); }} onSubmit={body => criar.mutate(body)} pending={criar.isPending} error={criar.error?.message} />}
     <section className="panel audit-panel" aria-label="Fila de suporte">
       <div className="table-toolbar">
