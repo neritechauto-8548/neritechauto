@@ -163,6 +163,8 @@ export type SupportTicketDetail = {
     statusAnterior: string | null; statusNovo: string | null; conteudo: string; criadoEm: string }[];
 };
 
+export type SupportResponsible = { id: number; nome: string };
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;

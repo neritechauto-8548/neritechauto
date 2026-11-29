@@ -3,8 +3,10 @@ package com.neritech.saas.backoffice.service;
 import com.neritech.saas.backoffice.dto.BackofficeChamadoDetalhe;
 import com.neritech.saas.backoffice.dto.BackofficeChamadoResumo;
 import com.neritech.saas.backoffice.dto.BackofficePageResponse;
+import com.neritech.saas.backoffice.dto.BackofficeResponsavelSuporte;
 import com.neritech.saas.backoffice.security.BackofficeIdentity;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,22 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class BackofficeSuporteService {
     private final JdbcTemplate banco;
+    @Value("${neritech.backoffice.suporte.sla.baixa-horas:72}") private int slaBaixaHoras = 72;
+    @Value("${neritech.backoffice.suporte.sla.normal-horas:24}") private int slaNormalHoras = 24;
+    @Value("${neritech.backoffice.suporte.sla.alta-horas:8}") private int slaAltaHoras = 8;
+    @Value("${neritech.backoffice.suporte.sla.urgente-horas:4}") private int slaUrgenteHoras = 4;
+
+    @Transactional(readOnly = true)
+    public List<BackofficeResponsavelSuporte> listarResponsaveis() {
+        return banco.query("""
+                select distinct a.id, a.nome
+                from administradores_plataforma a
+                join administradores_perfis_backoffice ap on ap.administrador_id=a.id
+                join perfis_backoffice p on p.id=ap.perfil_id
+                where a.ativo=true and p.codigo in ('SUPORTE','ADMINISTRADOR','SUPERADMINISTRADOR')
+                order by a.nome, a.id
+                """, (rs, row) -> new BackofficeResponsavelSuporte(rs.getLong("id"), rs.getString("nome")));
+    }
 
     @Transactional(readOnly = true)
     public BackofficePageResponse<BackofficeChamadoResumo> listar(int pagina, int tamanho, String busca,
@@ -69,7 +87,8 @@ public class BackofficeSuporteService {
         String prio = enumObrigatorio(prioridade, List.of("BAIXA", "NORMAL", "ALTA", "URGENTE"), "prioridade");
         boolean existe = Boolean.TRUE.equals(banco.queryForObject("select exists(select 1 from empresa where id=?)", Boolean.class, empresaId));
         if (!existe) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada.");
-        int sla = switch (prio) { case "URGENTE" -> 4; case "ALTA" -> 8; case "BAIXA" -> 72; default -> 24; };
+        int sla = switch (prio) { case "URGENTE" -> slaUrgenteHoras; case "ALTA" -> slaAltaHoras; case "BAIXA" -> slaBaixaHoras; default -> slaNormalHoras; };
+        if (sla < 1 || sla > 720) throw new IllegalStateException("A configuração de SLA do suporte deve ficar entre 1 e 720 horas.");
         LocalDateTime vence = LocalDateTime.now().plusHours(sla);
         Long id = banco.queryForObject("""
                 insert into chamados_suporte_backoffice
@@ -80,6 +99,32 @@ public class BackofficeSuporteService {
         banco.update("insert into interacoes_chamados_backoffice (chamado_id, administrador_id, tipo, conteudo) values (?, ?, 'ABERTURA', ?)", id, admin.id(), descricao.trim());
         auditar(admin, "CRIAR_CHAMADO", id, "Chamado aberto na fila administrativa.");
         return id;
+    }
+
+    @Transactional
+    public void atribuir(long chamadoId, Long responsavelId, BackofficeIdentity admin) {
+        BackofficeChamadoResumo chamado = buscar(chamadoId, true);
+        if (responsavelId != null) {
+            Boolean elegivel = banco.queryForObject("""
+                    select exists(
+                        select 1 from administradores_plataforma a
+                        join administradores_perfis_backoffice ap on ap.administrador_id=a.id
+                        join perfis_backoffice p on p.id=ap.perfil_id
+                        where a.id=? and a.ativo=true
+                          and p.codigo in ('SUPORTE','ADMINISTRADOR','SUPERADMINISTRADOR')
+                    )
+                    """, Boolean.class, responsavelId);
+            if (!Boolean.TRUE.equals(elegivel)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um responsável ativo da equipe administrativa de suporte.");
+        }
+        if (java.util.Objects.equals(chamado.responsavelId(), responsavelId)) throw new ResponseStatusException(HttpStatus.CONFLICT, "O chamado já está atribuído a esse responsável.");
+        String nomeAnterior = chamado.responsavel() == null ? "sem responsável" : chamado.responsavel();
+        String nomeNovo = responsavelId == null ? "sem responsável" : banco.queryForObject(
+                "select nome from administradores_plataforma where id=?", String.class, responsavelId);
+        banco.update("update chamados_suporte_backoffice set responsavel_id=?, atualizado_em=?, atualizado_por_id=? where id=?",
+                responsavelId, Timestamp.valueOf(LocalDateTime.now()), admin.id(), chamadoId);
+        String historico = "Responsável alterado de " + nomeAnterior + " para " + nomeNovo + ".";
+        banco.update("insert into interacoes_chamados_backoffice (chamado_id, administrador_id, tipo, conteudo) values (?, ?, 'MUDANCA_RESPONSAVEL', ?)", chamadoId, admin.id(), historico);
+        auditar(admin, "ATRIBUIR_CHAMADO", chamadoId, historico);
     }
 
     @Transactional

@@ -97,6 +97,12 @@ neritech:
       email: ${BACKOFFICE_BOOTSTRAP_EMAIL:}
       senha: ${BACKOFFICE_BOOTSTRAP_PASSWORD:}
       totp-segredo: ${BACKOFFICE_BOOTSTRAP_TOTP_SECRET:}
+    suporte:
+      sla:
+        baixa-horas: ${BACKOFFICE_SUPORTE_SLA_BAIXA_HORAS:72}
+        normal-horas: ${BACKOFFICE_SUPORTE_SLA_NORMAL_HORAS:24}
+        alta-horas: ${BACKOFFICE_SUPORTE_SLA_ALTA_HORAS:8}
+        urgente-horas: ${BACKOFFICE_SUPORTE_SLA_URGENTE_HORAS:4}
   identidade:
     hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY:${NERITECH_IDENTIDADE_HMAC_CHAVE:}}
     chave-aes: ${NERITECH_IDENTITY_AES_KEY:${NERITECH_IDENTIDADE_CHAVE_AES:}}

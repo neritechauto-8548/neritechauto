@@ -175,6 +175,10 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .support-ticket-link:hover { text-decoration: underline; }
 .support-overdue { color: #a52d38 !important; font-weight: 700; }
 .support-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0 17px; color: var(--muted); font-size: 11px; }
+.support-assign-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 15px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
+.support-assign-form label { color: var(--text); font-size: 11px; font-weight: 650; }
+.support-assign-form select { min-width: min(260px, 100%); min-height: 34px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 11px; }
+.support-assignment-error { width: 100%; color: #a52d38; font-size: 10px; }
 .support-timeline { display: grid; gap: 0; margin: 0 0 18px; padding: 0; list-style: none; }
 .support-timeline li { position: relative; display: grid; grid-template-columns: 15px 1fr; gap: 10px; padding-bottom: 17px; }
 .support-timeline li:not(:last-child)::before { position: absolute; top: 13px; bottom: 0; left: 6px; width: 1px; background: var(--line); content: ""; }
