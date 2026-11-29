@@ -18,7 +18,7 @@ const navigation = [
     { label: 'Empresas', href: '/empresas', icon: IconBuilding, permission: 'empresas.visualizar', active: true },
     { label: 'Assinaturas', href: '/assinaturas', icon: IconCreditCard, permission: 'assinaturas.visualizar' },
     { label: 'Financeiro SaaS', href: '/financeiro', icon: IconChartBar, permission: 'financeiro.visualizar' },
-    { label: 'Catálogo automotivo', href: '/catalogo', icon: IconCar, permission: 'catalogo.visualizar' },
+    { label: 'Catálogo automotivo', href: '/catalogo', icon: IconCar, permission: 'catalogo.visualizar', active: true },
     { label: 'Usuários', href: '/usuarios', icon: IconUsers, permission: 'usuarios.visualizar' },
   ] },
   { title: 'Operações', items: [

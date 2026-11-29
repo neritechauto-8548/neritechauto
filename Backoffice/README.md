@@ -9,6 +9,7 @@ Aplicação React independente do SaaS Angular, da Landing Page e do Portal do C
 - Perfis/permissões normalizados no PostgreSQL e verificados no servidor.
 - Dashboard com contagens reais de empresas.
 - Listagem pesquisável e paginada de empresas.
+- Base relacional do catálogo global, listagens administrativas e consultas autenticadas para o SaaS. Registros servidos ao SaaS precisam estar aprovados e vir de uma fonte com licença validada.
 - Módulos previstos ficam visualmente marcados como fases futuras enquanto suas APIs não estiverem prontas.
 
 ## Inicialização local
@@ -31,3 +32,9 @@ As chaves TOTP e AES são necessárias para validar sessões já criadas. Protej
 - No backend: `mvn -Dtest=BackofficeTokenServiceTest,BackofficeMfaServiceTest test`.
 
 Os testes Playwright da fundação cobrem validações locais do formulário. Fluxos com persistência, MFA, Stripe e catálogo necessitam do backend e serão adicionados com suas respectivas fases.
+
+## Catálogo automotivo
+
+A migration `V375__catalogo_automotivo_global.sql` mantém o catálogo global separado dos cadastros de veículos das oficinas. Ela cria estruturas para tipos, marcas, modelos, versões, anos-modelo, preços FIPE por competência, importações e metadados de imagens. A lista de tipos é apenas a taxonomia identificada pela fonte; não representa marcas ou modelos carregados.
+
+A fonte Parallelum está registrada como terceiro e com licença `PENDENTE`. Não há carga automática nem consulta externa até a validação de licença, armazenamento e redistribuição. A API consumida pelo SaaS só retorna marcas, modelos e anos-modelo aprovados e de fontes validadas.

@@ -66,3 +66,26 @@ export type PageResponse<T> = {
   totalItens: number;
   totalPaginas: number;
 };
+
+export type CatalogSummary = {
+  tiposVeiculo: number;
+  marcas: number;
+  modelos: number;
+  versoes: number;
+  referenciasFipe: number;
+  imagensAprovadas: number;
+  importacoesComFalha: number;
+  fontes: { codigo: string; nome: string; situacaoLicenca: 'PENDENTE' | 'VALIDADA' | 'RECUSADA'; ativo: boolean }[];
+};
+
+export type CatalogType = { id: number; codigoFonte: string; nome: string; ativo: boolean };
+
+export type CatalogLine = {
+  id: number;
+  nome: string;
+  codigoFonte: string;
+  situacao: string;
+  revisao: string;
+  agrupador: string;
+  relacionados: number;
+};
