@@ -19,7 +19,7 @@ const navigation = [
     { label: 'Assinaturas', href: '/assinaturas', icon: IconCreditCard, permission: 'assinaturas.visualizar' },
     { label: 'Financeiro SaaS', href: '/financeiro', icon: IconChartBar, permission: 'financeiro.visualizar', active: true },
     { label: 'Catálogo automotivo', href: '/catalogo', icon: IconCar, permission: 'catalogo.visualizar', active: true },
-    { label: 'Usuários', href: '/usuarios', icon: IconUsers, permission: 'usuarios.visualizar' },
+    { label: 'Administradores', href: '/usuarios', icon: IconUsers, permission: 'usuarios.visualizar', active: true },
   ] },
   { title: 'Operações', items: [
     { label: 'Suporte', href: '/suporte', icon: IconHelpCircle, permission: 'suporte.visualizar' },
@@ -27,8 +27,10 @@ const navigation = [
     { label: 'Integrações', href: '/integracoes', icon: IconPlugConnected, permission: 'integracoes.visualizar' },
     { label: 'Monitoramento', href: '/monitoramento', icon: IconActivity, permission: 'monitoramento.visualizar' },
     { label: 'Relatórios', href: '/relatorios', icon: IconFileAnalytics, permission: 'relatorios.visualizar' },
+  ] },
+  { title: 'Administração', items: [
     { label: 'Auditoria', href: '/auditoria', icon: IconHistory, permission: 'auditoria.visualizar', active: true },
-    { label: 'Administração', href: '/administracao', icon: IconSettings, permission: 'administracao.editar' },
+    { label: 'Configurações', href: '/administracao', icon: IconSettings, permission: 'administracao.editar' },
   ] },
 ];
 

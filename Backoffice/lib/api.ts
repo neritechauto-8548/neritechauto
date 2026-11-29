@@ -136,6 +136,19 @@ export type BackofficeFinancePayment = {
   atualizadoEm: string;
 };
 
+export type BackofficeAdministrator = {
+  id: number;
+  nome: string;
+  email: string;
+  perfis: string | null;
+  ativo: boolean;
+  bloqueadoTemporariamente: boolean;
+  falhasLogin: number;
+  bloqueadoAte: string | null;
+  ultimoAcesso: string | null;
+  sessoesAtivas: number;
+};
+
 export type CatalogSummary = {
   tiposVeiculo: number;
   marcas: number;
