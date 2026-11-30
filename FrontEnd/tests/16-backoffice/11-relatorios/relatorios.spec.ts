@@ -9,10 +9,17 @@ test('apresenta relatórios agregados reais e exporta a seção selecionada', { 
   await page.route('**/v1/backoffice/relatorios/resumo', route => route.fulfill({ json: {
     empresas: [{ situacao: 'ATIVA', quantidade: 12 }, { situacao: 'INATIVA', quantidade: 2 }],
     assinaturas: [{ plano: 'Topada Plus', situacao: 'ATIVO', quantidade: 8 }],
-    receitaMensal: [{ competencia: '2026-11-01', moeda: 'BRL', pagamentos: 5, recebido: 1250.5 }],
+    receitaMensal: [
+      { competencia: '2026-11-01', moeda: 'BRL', pagamentos: 5, recebido: 1250.5 },
+      { competencia: '2026-10-01', moeda: 'BRL', pagamentos: 3, recebido: 800 },
+    ],
     catalogo: [{ tipoVeiculo: 'Carros e utilitários leves', marcas: 3, modelos: 7, versoes: 10, anosModelo: 12, imagensAprovadas: 1 }],
     telemetriaUtilizacaoDisponivel: false,
   } }));
+  await page.route('**/v1/backoffice/relatorios/exportacoes', route => route.fulfill({
+    status: 201,
+    json: { id: 1, secao: 'RECEITA', registrada: true },
+  }));
 
   await page.goto('/relatorios', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Relatórios' })).toBeVisible();

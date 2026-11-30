@@ -12,7 +12,7 @@ test('exibe estado vazio do histórico sem inventar uma importação', { tag: ['
 
   await expect(page.getByRole('heading', { name: 'Importações do catálogo' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nenhuma importação registrada' })).toBeVisible();
-  await expect(page.getByText('Importações externas desabilitadas')).toBeVisible();
+  await expect(page.getByText(/APIs externas não são consultadas/)).toBeVisible();
 });
 
 test('mostra contadores, checkpoint e itens da execução real', { tag: ['@regression', '@backoffice', '@catalogo'] }, async ({ page }) => {

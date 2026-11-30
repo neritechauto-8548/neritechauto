@@ -6,9 +6,9 @@ spring:
     name: fiscal-service
   datasource:
     # Mesmo banco do backend principal
-    url: jdbc:postgresql://localhost:5432/neritech_saas
-    username: ${DB_USER:postgres}
-    password: ${DB_PASS:postgres}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -40,7 +40,7 @@ management:
 nfe:
   # Caminho para o certificado digital A1 (.pfx / .p12)
   certificado-caminho: ${NFE_CERTIFICADO_CAMINHO:/certs/certificado.pfx}
-  certificado-senha: ${NFE_CERTIFICADO_SENHA:senha}
+  certificado-senha: ${NFE_CERTIFICADO_SENHA:}
 
   # Caminho para a pasta de schemas XML (schemas.zip extraído do Java_NFe)
   schemas-caminho: ${NFE_SCHEMAS_CAMINHO:/schemas}
@@ -52,6 +52,6 @@ nfe:
   uf: ${NFE_UF:SP}
 
   # CNPJ do emitente (apenas números, 14 dígitos)
-  cnpj-emitente: ${NFE_CNPJ_EMITENTE:00000000000000}
+  cnpj-emitente: ${NFE_CNPJ_EMITENTE:}
 
-  timeout: 30
+  timeout: ${NFE_TIMEOUT:30}

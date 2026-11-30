@@ -8,7 +8,7 @@ O profile `codex` foi removido. O DEV aceita somente host Supabase Direct Connec
 
 ## Estado do provisionamento
 
-O usuário informou a existência do projeto Supabase no host `db.qgmuonufqtmfpdrounai.supabase.co`, database `postgres`, role `postgres`. Nome do projeto, região, plano, versão PostgreSQL e tamanho do banco ainda não foram verificados no painel. A política de rede Cloud atual não permite conexão a esse host e a senha ainda não está disponível como variável segura de runtime. Nenhuma conexão remota, backup, migration, seed, alteração de grants ou teste Stripe foi executado neste checkout. O antigo PostgreSQL isolado do Codex não é uma origem aprovada para migração.
+As capturas fornecidas mostram o Supavisor Session Pooler `aws-1-us-east-2.pooler.supabase.com:5432`, database `postgres` e role `postgres.qgmuonufqtmfpdrounai`. A senha está mascarada; a senha de DEV não está disponível como variável segura neste runtime. O projeto também corresponde ao ref `qgmuonufqtmfpdrounai`, mas plano, versão PostgreSQL, grants e políticas da Data API ainda não foram verificados no painel. A resolução DNS do host pooler falhou nesta execução. Nenhuma conexão autenticada, backup, migration, seed, alteração de grants ou teste Stripe foi concluído. O PostgreSQL local legado não é uma origem aprovada para migração nem fallback do Codex.
 
 Quando houver acesso à conta, conferir primeiro se já existe um projeto DEV adequado. Usar plano gratuito e região São Paulo caso estejam disponíveis. Não criar outro projeto enquanto a existência do projeto anterior não estiver esclarecida. Não transferir dados sem identificar a origem e produzir um backup validado.
 
