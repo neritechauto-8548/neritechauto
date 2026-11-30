@@ -92,6 +92,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .dashboard-trend-heading h2 { margin: 0; color: var(--ink); font-size: 14px; font-weight: 650; }
 .dashboard-trend-heading p { margin: 5px 0 0; color: var(--ink-muted); font-size: 11px; }
 .dashboard-trend-heading a { flex: 0 0 auto; color: var(--accent-strong); font-size: 10px; font-weight: 600; }
+.dashboard-trend-filter { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-bottom: -7px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
+.dashboard-trend-filter .catalog-select { min-width: 160px; }
 .dashboard-trend-chart { width: 100%; height: 230px; margin-top: 14px; }
 .metric-card > strong { color: #1f3148; font-size: 27px; font-weight: 650; letter-spacing: -.03em; line-height: 1; }
 .metric-card > small { margin-top: auto; color: #8997a8; font-size: 10px; }

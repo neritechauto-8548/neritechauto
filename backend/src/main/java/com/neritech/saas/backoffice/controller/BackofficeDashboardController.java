@@ -1,18 +1,22 @@
 package com.neritech.saas.backoffice.controller;
 
 import com.neritech.saas.backoffice.dto.BackofficeDashboardResponse;
-import com.neritech.saas.backoffice.dto.BackofficeDashboardMensal;
+import com.neritech.saas.backoffice.dto.BackofficeDashboardPonto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/v1/backoffice/dashboard")
@@ -23,8 +27,9 @@ public class BackofficeDashboardController {
     private final JdbcTemplate banco;
 
     @GetMapping("/metrics")
-    @Operation(summary = "Indicadores reais de cadastro e situação comercial das oficinas")
-    public BackofficeDashboardResponse indicadores() {
+    @Operation(summary = "Indicadores reais de cadastro e situação comercial das oficinas, com séries diárias, semanais, mensais ou anuais")
+    public BackofficeDashboardResponse indicadores(@RequestParam(defaultValue = "MES") String agrupamentoSolicitado) {
+        Agrupamento agrupamento = Agrupamento.de(agrupamentoSolicitado);
         BackofficeDashboardResponse atuais = banco.queryForObject("""
                 with ultima_assinatura as (
                     select distinct on (a.empresa_id) a.*
@@ -87,43 +92,69 @@ public class BackofficeDashboardController {
                     rs.getLong("pagantes"), rs.getLong("inadimplentes"), rs.getLong("suspensas"),
                     rs.getLong("canceladas"), rs.getLong("hoje"), rs.getLong("mes"),
                     rs.getLong("vencendo"), mrr, mrr.multiply(BigDecimal.valueOf(12)),
-                    rs.getBigDecimal("receita_recebida"), rs.getBigDecimal("ticket_medio"), true, List.of());
+                    rs.getBigDecimal("receita_recebida"), rs.getBigDecimal("ticket_medio"), true,
+                    agrupamento.name(), List.of());
         });
-        List<BackofficeDashboardMensal> serie = banco.query("""
-                with meses as (
-                    select generate_series(
-                        date_trunc('month', current_date) - interval '11 months',
-                        date_trunc('month', current_date), interval '1 month') as mes
+        String sqlSerie = """
+                with limites as (
+                    select date_trunc('%s', current_timestamp at time zone 'America/Fortaleza')
+                               - interval '%d %s' as inicio,
+                           date_trunc('%s', current_timestamp at time zone 'America/Fortaleza') as fim,
+                           interval '1 %s' as passo
+                ), periodos as (
+                    select generate_series(l.inicio, l.fim, l.passo) as periodo from limites l
                 ), cadastros as (
-                    select date_trunc('month', data_cadastro) as mes, count(*) as total
+                    select date_trunc('%s', data_cadastro) as periodo, count(*) as total
                     from empresa
-                    where data_cadastro >= date_trunc('month', current_date) - interval '11 months'
-                      and data_cadastro < date_trunc('month', current_date) + interval '1 month'
+                    where data_cadastro >= (select inicio from limites)
+                      and data_cadastro < (select fim + passo from limites)
                     group by 1
                 ), recebimentos as (
-                    select date_trunc('month', pago_em at time zone 'America/Fortaleza') as mes,
+                    select date_trunc('%s', pago_em at time zone 'America/Fortaleza') as periodo,
                            sum(valor) as total
                     from pagamentos_assinaturas
                     where status = 'PAGO' and moeda = 'BRL'
-                      and pago_em >= ((date_trunc('month', current_timestamp at time zone 'America/Fortaleza') - interval '11 months')
-                                      at time zone 'America/Fortaleza')
-                      and pago_em < ((date_trunc('month', current_timestamp at time zone 'America/Fortaleza') + interval '1 month')
-                                     at time zone 'America/Fortaleza')
+                      and pago_em >= ((select inicio from limites) at time zone 'America/Fortaleza')
+                      and pago_em < ((select fim + passo from limites) at time zone 'America/Fortaleza')
                     group by 1
                 )
-                select to_char(m.mes, 'YYYY-MM') as competencia,
+                select to_char(p.periodo::date, 'YYYY-MM-DD') as competencia,
                        coalesce(c.total, 0) as novos_cadastros,
                        coalesce(r.total, 0) as receita_recebida_brl
-                from meses m left join cadastros c on c.mes = m.mes
-                left join recebimentos r on r.mes = m.mes
-                order by m.mes
-                """, (rs, row) -> new BackofficeDashboardMensal(rs.getString("competencia"),
+                from periodos p left join cadastros c on c.periodo = p.periodo
+                left join recebimentos r on r.periodo = p.periodo
+                order by p.periodo
+                """.formatted(agrupamento.granularidade, agrupamento.periodosAnteriores, agrupamento.unidade,
+                agrupamento.granularidade, agrupamento.unidade, agrupamento.granularidade,
+                agrupamento.granularidade);
+        List<BackofficeDashboardPonto> serie = banco.query(sqlSerie, (rs, row) -> new BackofficeDashboardPonto(rs.getString("competencia"),
                 rs.getLong("novos_cadastros"), rs.getBigDecimal("receita_recebida_brl")));
         return new BackofficeDashboardResponse(atuais.totalOficinas(), atuais.oficinasOperacionalmenteAtivas(),
                 atuais.oficinasComAcessoLiberado(), atuais.oficinasEmAvaliacao(), atuais.oficinasPagantes(),
                 atuais.oficinasInadimplentes(), atuais.oficinasSuspensas(), atuais.oficinasCanceladas(),
                 atuais.novosCadastrosHoje(), atuais.novosCadastrosNoMes(), atuais.assinaturasProximasVencimento(),
                 atuais.mrrBrl(), atuais.arrBrl(), atuais.receitaRecebidaBrl(), atuais.ticketMedioBrl(),
-                atuais.metricasComerciaisDisponiveis(), serie);
+                atuais.metricasComerciaisDisponiveis(), agrupamento.name(), serie);
+    }
+
+    private enum Agrupamento {
+        DIA("day", 29, "day"), SEMANA("week", 11, "week"), MES("month", 11, "month"), ANO("year", 4, "year");
+
+        private final String granularidade;
+        private final int periodosAnteriores;
+        private final String unidade;
+
+        Agrupamento(String granularidade, int periodosAnteriores, String unidade) {
+            this.granularidade = granularidade;
+            this.periodosAnteriores = periodosAnteriores;
+            this.unidade = unidade;
+        }
+
+        static Agrupamento de(String valor) {
+            try { return Agrupamento.valueOf(valor == null ? "" : valor.trim().toUpperCase(Locale.ROOT)); }
+            catch (IllegalArgumentException invalido) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Agrupamento deve ser DIA, SEMANA, MES ou ANO.");
+            }
+        }
     }
 }

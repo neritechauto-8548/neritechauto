@@ -114,7 +114,8 @@ export type DashboardMetrics = {
   receitaRecebidaBrl: number;
   ticketMedioBrl: number;
   metricasComerciaisDisponiveis: boolean;
-  serieMensal: { competencia: string; novosCadastros: number; receitaRecebidaBrl: number }[];
+  agrupamento: 'DIA' | 'SEMANA' | 'MES' | 'ANO';
+  serieTemporal: { competencia: string; novosCadastros: number; receitaRecebidaBrl: number }[];
 };
 
 export type EmpresaResumo = {
