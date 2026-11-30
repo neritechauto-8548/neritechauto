@@ -349,6 +349,33 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .catalog-badge { display: inline-flex; padding: 4px 7px; border-radius: 999px; background: #fff4dc; color: #98620f; font-size: 9px; white-space: nowrap; }
 .catalog-badge.aprovada { background: #e6f6ed; color: #237547; }
 .catalog-badge.reprovada { background: #fff0f0; color: #a13941; }
+.import-history-note { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; padding: 14px 16px; border-color: #f2dfb4; background: #fffaf0; }
+.import-history-note strong { color: #805d1b; font-size: 12px; }
+.import-history-note p { margin: 4px 0 0; color: #7d6d4d; font-size: 11px; line-height: 1.5; }
+.import-history-note > span { color: #80621f; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.import-history-panel { overflow: hidden; }
+.import-history-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 13px 15px; border-bottom: 1px solid var(--line); }
+.import-history-toolbar > div { display: flex; align-items: baseline; gap: 9px; }
+.import-history-toolbar h2 { margin: 0; color: var(--ink); font-size: 13px; }
+.import-history-toolbar span { color: var(--ink-muted); font-size: 10px; }
+.import-history-toolbar button { display: inline-flex; align-items: center; gap: 5px; }
+.import-id { color: #66778c; font-size: 9px; }
+.import-subtext { display: block; margin-top: 4px; color: var(--ink-muted); font-size: 9px; line-height: 1.4; }
+.import-progress { min-width: 125px; }
+.import-progress > div { display: flex; justify-content: space-between; gap: 8px; color: var(--ink); font-size: 9px; }
+.import-progress progress { display: block; width: 100%; height: 6px; margin: 6px 0 3px; accent-color: #4379b7; }
+.import-progress small { color: var(--ink-muted); font-size: 9px; }
+.import-checkpoint { display: block; max-width: 180px; overflow-wrap: anywhere; color: var(--ink-muted); font-size: 9px; }
+.import-error-text { display: block; max-width: 210px; margin-top: 4px; color: #a13941; font-size: 9px; line-height: 1.4; }
+.import-details-button { min-height: 29px; padding: 4px 8px; font-size: 10px; }
+.import-details { min-width: 280px; max-width: 440px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-muted); color: var(--ink); font-size: 10px; }
+.import-details > strong { display: block; margin-bottom: 6px; }
+.import-details > p { margin: 0; color: var(--ink-muted); }
+.import-details ul { display: grid; max-height: 230px; gap: 5px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.import-details li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.import-details li > span:first-child { color: var(--ink); }
+.import-details li small { flex-basis: 100%; color: var(--ink-muted); }
+.import-details > small { display: block; margin-top: 7px; color: var(--ink-muted); }
 .login-footnote { margin: 19px 0 0; padding-top: 14px; border-top: 1px solid #edf0f3; color: #8895a4; font-size: 9px; line-height: 1.55; text-align: center; }
 .boot-screen { display: flex; min-height: 100dvh; align-items: center; justify-content: center; gap: 10px; background: var(--page); color: #76869a; font-size: 12px; }
 .spinner { width: 17px; height: 17px; border: 2px solid #dfe7ef; border-top-color: #4881c3; border-radius: 50%; animation: spin .75s linear infinite; }
@@ -454,6 +481,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 
 @media (max-width: 1050px) { .catalog-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .catalog-source-panel { flex-direction: column; } .source-status-list { align-items: flex-start; } .catalog-toolbar { align-items: stretch; flex-direction: column; } .catalog-search { max-width: none; margin: 0; } .catalog-select { width: 100%; } }
+@media (max-width: 760px) { .import-history-note { align-items: flex-start; flex-direction: column; } .import-history-note > span { white-space: normal; } .import-history-toolbar > div { align-items: flex-start; flex-direction: column; gap: 3px; } }
 @media (max-width: 760px) { .company-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .company-detail-grid { grid-template-columns: 1fr; } .company-detail-heading { align-items: flex-start; flex-direction: column; gap: 10px; } }
 @media (max-width: 560px) { .detail-tabs { overflow-x: auto; } .detail-tabs button { flex: 0 0 auto; } }

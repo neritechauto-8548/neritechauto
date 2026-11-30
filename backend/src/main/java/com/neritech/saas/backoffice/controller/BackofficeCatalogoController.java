@@ -1,11 +1,14 @@
 package com.neritech.saas.backoffice.controller;
 
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoLinha;
+import com.neritech.saas.backoffice.dto.BackofficeCatalogoImportacao;
+import com.neritech.saas.backoffice.dto.BackofficeCatalogoImportacaoItem;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoResumo;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoTipo;
 import com.neritech.saas.backoffice.dto.BackofficePageResponse;
 import com.neritech.saas.backoffice.security.BackofficeIdentity;
 import com.neritech.saas.backoffice.service.BackofficeCatalogoFontesService;
+import com.neritech.saas.backoffice.service.BackofficeCatalogoImportacoesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/backoffice/catalogo")
@@ -37,6 +41,7 @@ import java.util.List;
 public class BackofficeCatalogoController {
     private final JdbcTemplate banco;
     private final BackofficeCatalogoFontesService fontesService;
+    private final BackofficeCatalogoImportacoesService importacoesService;
 
     public record RevisaoLicencaRequest(@NotNull Integer versao,
                                         @NotBlank @Size(max = 24) String situacao,
@@ -80,6 +85,23 @@ public class BackofficeCatalogoController {
                 rs.getString("avaliador"), rs.getString("observacao_licenca"), rs.getInt("versao_licenca")));
         return new BackofficeCatalogoResumo(totais.get(0), totais.get(1), totais.get(2), totais.get(3),
                 totais.get(4), totais.get(5), totais.get(6), fontes);
+    }
+
+    @GetMapping("/importacoes")
+    @Operation(summary = "Consultar o histórico paginado de importações do catálogo")
+    public BackofficePageResponse<BackofficeCatalogoImportacao> importacoes(
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "25") int tamanho) {
+        return importacoesService.listar(pagina, tamanho);
+    }
+
+    @GetMapping("/importacoes/{id}/itens")
+    @Operation(summary = "Consultar os registros processados em uma importação")
+    public BackofficePageResponse<BackofficeCatalogoImportacaoItem> itensImportacao(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "25") int tamanho) {
+        return importacoesService.listarItens(id, pagina, tamanho);
     }
 
     @GetMapping("/tipos")

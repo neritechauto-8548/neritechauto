@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createColumnHelper, flexRender, getCoreRowModel, useReactTable,
@@ -61,7 +62,7 @@ export default function CatalogPage() {
   });
 
   return <>
-    <div className="page-heading"><div><span className="eyebrow">DADOS COMPARTILHADOS DA PLATAFORMA</span><h1>Catálogo automotivo</h1><p>Marcas, modelos, referências FIPE e imagens do catálogo global.</p></div></div>
+    <div className="page-heading"><div><span className="eyebrow">DADOS COMPARTILHADOS DA PLATAFORMA</span><h1>Catálogo automotivo</h1><p>Marcas, modelos, referências FIPE e imagens do catálogo global.</p></div><Link className="button-secondary" href="/catalogo/importacoes">Histórico de importações</Link></div>
     {resumo.isError && <div className="alert error" role="alert">{resumo.error.message}<button onClick={() => resumo.refetch()}>Tentar novamente</button></div>}
     <section className="metrics-grid catalog-metrics" aria-label="Resumo do catálogo">
       <Metric label="Tipos de veículo" value={resumo.data?.tiposVeiculo} loading={resumo.isPending} icon={<IconCar />} />

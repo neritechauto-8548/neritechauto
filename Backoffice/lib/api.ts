@@ -309,3 +309,31 @@ export type CatalogLine = {
   agrupador: string;
   relacionados: number;
 };
+
+export type CatalogImport = {
+  id: string;
+  fornecedor: string;
+  tipoVeiculo: string | null;
+  competencia: string | null;
+  status: 'AGUARDANDO' | 'EXECUTANDO' | 'PAUSADA' | 'CANCELANDO' | 'CANCELADA' | 'CONCLUIDA' | 'FALHA';
+  etapa: string;
+  descobertos: number;
+  processados: number;
+  inseridos: number;
+  atualizados: number;
+  ignorados: number;
+  comErro: number;
+  iniciadaEm: string;
+  concluidaEm: string | null;
+  duracaoSegundos: number;
+  checkpoint: string | null;
+  ultimoErro: string | null;
+  criadaPor: string | null;
+};
+
+export type CatalogImportItem = {
+  numeroLinha: number;
+  codigoExterno: string | null;
+  status: 'INSERIDO' | 'ATUALIZADO' | 'IGNORADO' | 'ERRO';
+  mensagem: string | null;
+};
