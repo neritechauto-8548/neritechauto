@@ -23,6 +23,10 @@ Aplicação React independente do SaaS Angular, da Landing Page e do Portal do C
 
 As chaves TOTP e AES são necessárias para validar sessões já criadas. Proteja-as no gerenciador de segredos do ambiente e inclua sua rotação no processo de recuperação. Não guarde cópias de senhas ou segredos dentro do repositório.
 
+## Perfis administrativos
+
+`/usuarios/perfis` consulta, em modo somente leitura, os perfis e permissões relacionais definidos em `perfis_backoffice`, `permissoes_backoffice` e `perfis_permissoes_backoffice`. A consulta requer `usuarios.visualizar`; atribuição e edição de privilégios permanecem indisponíveis nesta tela.
+
 ## Testes
 
 - `npm run typecheck`

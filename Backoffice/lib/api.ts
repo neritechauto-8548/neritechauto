@@ -207,6 +207,12 @@ export type BackofficeAdministrator = {
   sessoesAtivas: number;
 };
 
+export type BackofficeAccessProfile = {
+  codigo: string;
+  nome: string;
+  permissoes: { codigo: string; descricao: string }[];
+};
+
 export type BackofficeAdministratorSession = {
   id: string;
   criadaEm: string;
