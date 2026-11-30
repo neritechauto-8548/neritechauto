@@ -21,5 +21,6 @@ public record BackofficeDashboardResponse(
         BigDecimal ticketMedioBrl,
         boolean metricasComerciaisDisponiveis,
         String agrupamento,
+        BackofficeDashboardComparacao comparacao,
         List<BackofficeDashboardPonto> serieTemporal
 ) {}

@@ -93,7 +93,7 @@ public class BackofficeDashboardController {
                     rs.getLong("canceladas"), rs.getLong("hoje"), rs.getLong("mes"),
                     rs.getLong("vencendo"), mrr, mrr.multiply(BigDecimal.valueOf(12)),
                     rs.getBigDecimal("receita_recebida"), rs.getBigDecimal("ticket_medio"), true,
-                    agrupamento.name(), List.of());
+                    agrupamento.name(), null, List.of());
         });
         String sqlSerie = """
                 with limites as (
@@ -129,12 +129,41 @@ public class BackofficeDashboardController {
                 agrupamento.granularidade);
         List<BackofficeDashboardPonto> serie = banco.query(sqlSerie, (rs, row) -> new BackofficeDashboardPonto(rs.getString("competencia"),
                 rs.getLong("novos_cadastros"), rs.getBigDecimal("receita_recebida_brl")));
+        String sqlComparacao = """
+                with limites as (
+                    select date_trunc('%s', current_timestamp at time zone 'America/Fortaleza')
+                               - interval '%d %s' as inicio,
+                           date_trunc('%s', current_timestamp at time zone 'America/Fortaleza')
+                               + interval '1 %s' as fim,
+                           interval '%d %s' as janela
+                ), empresas as (
+                    select count(*) filter (where data_cadastro >= l.inicio and data_cadastro < l.fim) as atual,
+                           count(*) filter (where data_cadastro >= l.inicio - l.janela and data_cadastro < l.inicio) as anterior
+                    from empresa cross join limites l
+                ), receita as (
+                    select coalesce(sum(valor) filter (where pago_em >= (l.inicio at time zone 'America/Fortaleza')
+                                                         and pago_em < (l.fim at time zone 'America/Fortaleza')), 0) as atual,
+                           coalesce(sum(valor) filter (where pago_em >= ((l.inicio - l.janela) at time zone 'America/Fortaleza')
+                                                         and pago_em < (l.inicio at time zone 'America/Fortaleza')), 0) as anterior
+                    from pagamentos_assinaturas cross join limites l
+                    where status = 'PAGO' and moeda = 'BRL'
+                )
+                select e.atual as cadastros_atual, e.anterior as cadastros_anterior,
+                       r.atual as receita_atual, r.anterior as receita_anterior
+                from empresas e cross join receita r
+                """.formatted(agrupamento.granularidade, agrupamento.periodosAnteriores,
+                agrupamento.unidade, agrupamento.granularidade, agrupamento.unidade,
+                agrupamento.periodosAnteriores + 1, agrupamento.unidade);
+        com.neritech.saas.backoffice.dto.BackofficeDashboardComparacao comparacao = banco.queryForObject(
+                sqlComparacao, (rs, row) -> new com.neritech.saas.backoffice.dto.BackofficeDashboardComparacao(
+                        rs.getLong("cadastros_atual"), rs.getLong("cadastros_anterior"),
+                        rs.getBigDecimal("receita_atual"), rs.getBigDecimal("receita_anterior")));
         return new BackofficeDashboardResponse(atuais.totalOficinas(), atuais.oficinasOperacionalmenteAtivas(),
                 atuais.oficinasComAcessoLiberado(), atuais.oficinasEmAvaliacao(), atuais.oficinasPagantes(),
                 atuais.oficinasInadimplentes(), atuais.oficinasSuspensas(), atuais.oficinasCanceladas(),
                 atuais.novosCadastrosHoje(), atuais.novosCadastrosNoMes(), atuais.assinaturasProximasVencimento(),
                 atuais.mrrBrl(), atuais.arrBrl(), atuais.receitaRecebidaBrl(), atuais.ticketMedioBrl(),
-                atuais.metricasComerciaisDisponiveis(), agrupamento.name(), serie);
+                atuais.metricasComerciaisDisponiveis(), agrupamento.name(), comparacao, serie);
     }
 
     private enum Agrupamento {

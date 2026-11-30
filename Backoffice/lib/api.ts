@@ -115,6 +115,7 @@ export type DashboardMetrics = {
   ticketMedioBrl: number;
   metricasComerciaisDisponiveis: boolean;
   agrupamento: 'DIA' | 'SEMANA' | 'MES' | 'ANO';
+  comparacao: { novosCadastrosAtual: number; novosCadastrosAnterior: number; receitaAtualBrl: number; receitaAnteriorBrl: number };
   serieTemporal: { competencia: string; novosCadastros: number; receitaRecebidaBrl: number }[];
 };
 

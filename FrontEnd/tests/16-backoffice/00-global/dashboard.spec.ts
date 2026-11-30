@@ -14,6 +14,7 @@ test('apresenta séries temporais reais e troca o agrupamento', { tag: ['@regres
       assinaturasProximasVencimento: 0, mrrBrl: 99, arrBrl: 1188, receitaRecebidaBrl: 99,
       ticketMedioBrl: 99, metricasComerciaisDisponiveis: true,
       agrupamento,
+      comparacao: { novosCadastrosAtual: 3, novosCadastrosAnterior: 2, receitaAtualBrl: 300, receitaAnteriorBrl: 200 },
       serieTemporal: [{ competencia: agrupamento === 'DIA' ? '2026-11-29' : '2026-11-01', novosCadastros: 1, receitaRecebidaBrl: 99 }],
     } });
   });
@@ -22,9 +23,11 @@ test('apresenta séries temporais reais e troca o agrupamento', { tag: ['@regres
 
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Novas oficinas' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Receita recebida' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Receita recebida', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ver financeiro' })).toHaveAttribute('href', '/financeiro');
   await expect(page.locator('.dashboard-trend-chart svg.recharts-surface')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Novos cadastros' })).toBeVisible();
+  await expect(page.getByText('+50% versus período anterior')).toHaveCount(2);
   await page.getByLabel('Agrupar por').selectOption('DIA');
   await expect(page.getByText('Cadastros nos últimos 30 dias.')).toBeVisible();
 });
