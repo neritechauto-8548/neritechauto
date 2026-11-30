@@ -1,16 +1,18 @@
 package com.neritech.saas.gestaoUsuarios.integration;
 
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.dto.LoginRequest;
-import com.neritech.saas.gestaoUsuarios.dto.UsuarioRequest;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
-import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,9 +45,14 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private long empresa;
+
     @BeforeEach
     void setUp() {
-        usuarioRepository.deleteAll();
+        empresa = TestDataBuilder.criarEmpresaPersistida(jdbc);
     }
 
     @Test
@@ -54,24 +61,26 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
         // 1. Criar usuário (via repository pois endpoint pode estar protegido ou não existir registro público)
         // O recurso /usuarios/{id} exige role ADMIN ou permissão GERAL_USUARIO.
         // O teste precisa autenticar um usuário com essa permissão de verdade.
+        long outraEmpresa = TestDataBuilder.criarEmpresaPersistida(jdbc);
+        String email = "integration-" + empresa + "@example.test";
         var funcaoAdmin = GrupoUsuarioRepository.save(
-                TestDataBuilder.umGrupoUsuario().comNome("ADMIN").comEmpresaId(1L).build());
+                TestDataBuilder.umGrupoUsuario().comNome("ADMIN").comEmpresaId(empresa).build());
         var usuario = TestDataBuilder.umUsuario()
-                .comEmail("integration@test.com")
+                .comEmail(email)
                 .comSenha(passwordEncoder.encode("senha123"))
-                .comEmpresaId(1L)
+                .comEmpresaId(empresa)
                  .comGrupo(funcaoAdmin)
                 .build();
         usuarioRepository.save(usuario);
 
         // 2. Realizar Login
         LoginRequest loginRequest = TestDataBuilder.umLoginRequest()
-                .comEmail("integration@test.com")
+                .comEmail(email)
                 .comSenha("senha123")
                 .build();
 
         MvcResult loginResult = mockMvc.perform(post("/auth/login")
-                .header("X-Tenant-Id", "1")
+                .header("X-Tenant-Id", Long.toString(empresa))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(loginRequest)))
                 .andExpect(status().isOk())
@@ -83,14 +92,14 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
 
         // 3. Acessar endpoint protegido
         mockMvc.perform(get("/usuarios/" + usuario.getId())
-                .header("X-Tenant-Id", "1")
+                .header("X-Tenant-Id", Long.toString(empresa))
                 .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.email").value("integration@test.com"));
+                .andExpect(jsonPath("$.data.email").value(email));
 
         // Usuário autenticado na empresa 1 não pode trocar de empresa pelo cabeçalho.
         mockMvc.perform(get("/usuarios/" + usuario.getId())
-                .header("X-Tenant-Id", "2")
+                .header("X-Tenant-Id", Long.toString(outraEmpresa))
                 .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isForbidden());
     }
@@ -98,11 +107,14 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("Cinco senhas inválidas persistem e a sexta tentativa retorna 429")
     void devePersistirTentativasFalhasEAplicarRateLimitReal() throws Exception {
-        String email = "ratelimit.auth001@exemplo.com";
+        String email = "ratelimit-" + empresa + "@example.test";
+        var grupo = GrupoUsuarioRepository.save(
+                TestDataBuilder.umGrupoUsuario().comEmpresaId(empresa).build());
         var usuario = TestDataBuilder.umUsuario()
                 .comEmail(email)
                 .comSenha(passwordEncoder.encode("senha-correta"))
-                .comEmpresaId(1L)
+                .comGrupo(grupo)
+                .comEmpresaId(empresa)
                 .build();
         usuarioRepository.saveAndFlush(usuario);
 
@@ -112,7 +124,7 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
                     .comSenha("senha-errada")
                     .build();
             mockMvc.perform(post("/auth/login")
-                    .header("X-Tenant-Id", "1")
+                    .header("X-Tenant-Id", Long.toString(empresa))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(invalid)))
                     .andExpect(status().isUnauthorized());
@@ -123,7 +135,7 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
                         email, java.time.LocalDateTime.now().minusMinutes(15)));
 
         mockMvc.perform(post("/auth/login")
-                .header("X-Tenant-Id", "1")
+                .header("X-Tenant-Id", Long.toString(empresa))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(TestDataBuilder.umLoginRequest()
                         .comEmail(email).comSenha("senha-correta").build())))
@@ -134,7 +146,7 @@ class AuthenticationFlowIntegrationTest extends AbstractIntegrationTest {
     @DisplayName("Deve falhar acesso sem token")
     void deveFalharAcessoSemToken() throws Exception {
         mockMvc.perform(get("/usuarios/1")
-                .header("X-Tenant-Id", "1"))
+                .header("X-Tenant-Id", Long.toString(empresa)))
                 .andExpect(status().isForbidden()); // ou Unauthorized dependendo da config
     }
 }

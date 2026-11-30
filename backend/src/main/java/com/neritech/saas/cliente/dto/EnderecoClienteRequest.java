@@ -1,6 +1,7 @@
 package com.neritech.saas.cliente.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -50,6 +51,13 @@ public class EnderecoClienteRequest {
 
     private Boolean enderecoEntrega = false;
     private Boolean principal = false;
+
+    @AssertTrue(message = "Informe um CEP brasileiro com oito dígitos, diferente de 00000-000.")
+    public boolean isCepValido() {
+        boolean brasileiro = pais == null || pais.isBlank() || pais.strip().equalsIgnoreCase("Brasil");
+        return !brasileiro || cep == null || cep.isBlank()
+                || (cep.matches("[0-9]{5}-?[0-9]{3}") && !cep.replace("-", "").equals("00000000"));
+    }
 
     // Getters e Setters
     public String getCep() {

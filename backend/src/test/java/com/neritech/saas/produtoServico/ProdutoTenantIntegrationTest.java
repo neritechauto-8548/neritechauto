@@ -122,11 +122,11 @@ class ProdutoTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long empresa(String suffix) {
-        return jdbc.queryForObject(
+        return comAssinaturaAtiva(jdbc, jdbc.queryForObject(
                 "insert into empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro) " +
                 "values (?, ?, ?, true, now()) returning id",
                 Long.class, suffix + "-" + Long.toString(System.nanoTime(), 36),
-                "Empresa " + suffix, "Empresa " + suffix);
+                "Empresa " + suffix, "Empresa " + suffix));
     }
 
     private long produto(long empresa, String suffix) {

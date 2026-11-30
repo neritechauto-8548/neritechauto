@@ -50,6 +50,7 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
   await expect(page.locator('html')).not.toHaveClass(/theme-dark/);
   await page.getByRole('button', { name: 'Novo cliente', exact: true }).press('Enter');
   const cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
+  await expect(cadastro.getByRole('button', { name: 'Fechar cadastro de cliente', exact: true })).toBeVisible();
   const cadastrar = cadastro.getByRole('button', { name: /Cadastrar cliente$/ });
   const nomeInput = cadastro.getByPlaceholder('Informe o nome completo', { exact: true });
 
@@ -207,10 +208,7 @@ test('aplica o tema escuro e mantém o toast acima do cadastro', { tag: ["@regre
   await page.screenshot({ path: info.outputPath('cadastro-escuro-toast.png'), animations: 'disabled' });
 });
 
-test('API autenticada valida campos e filtra após inativação e reativação', {
-  tag: ['@regression', '@write', '@clientes', '@business'],
-}, async ({ page, apiURL }) => {
-  await abrirClientes(page);
+async function autenticarApi(page: Page) {
   const credenciais = await page.evaluate(() => {
     const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
     const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
@@ -225,6 +223,14 @@ test('API autenticada valida campos e filtra após inativação e reativação',
     Authorization: `Bearer ${credenciais.token}`,
     'X-Tenant-Id': String(credenciais.tenantId),
   };
+  return { headers, empresaId: Number(credenciais.tenantId) };
+}
+
+test('API autenticada valida campos e filtra após inativação e reativação', {
+  tag: ['@regression', '@write', '@clientes', '@business'],
+}, async ({ page, apiURL }) => {
+  await abrirClientes(page);
+  const { headers } = await autenticarApi(page);
   const clientes = `${apiURL}/v1/clientes`;
   const cadastro = {
     tipoCliente: 'PESSOA_FISICA',
@@ -262,5 +268,72 @@ test('API autenticada valida campos e filtra após inativação e reativação',
     }
   } finally {
     expect((await page.request.delete(cliente, { headers })).status()).toBe(204);
+  }
+});
+
+test('cliente e endereço persistidos preservam a ordem de serviço e o histórico', {
+  tag: ['@regression', '@write', '@clientes', '@business'],
+}, async ({ page, apiURL }) => {
+  await abrirClientes(page);
+  const { headers, empresaId } = await autenticarApi(page);
+  const api = page.request;
+  const sufixo = Date.now().toString(36);
+  const cadastro = { tipoCliente: 'PESSOA_FISICA', nomeCompleto: `Cliente OS QA ${sufixo}`, status: 'ATIVO' };
+  const criado = await api.post(`${apiURL}/v1/clientes`, { headers, data: cadastro });
+  expect(criado.status()).toBe(201);
+  const { data: { id: clienteId } } = await criado.json();
+  const cliente = `${apiURL}/v1/clientes/${clienteId}`;
+  let ordem: string | undefined;
+  try {
+    const endereco = {
+      cep: '01001-000', logradouro: 'Praça da Sé', numero: '1', bairro: 'Sé',
+      cidade: 'São Paulo', estado: 'SP', pais: 'Brasil', principal: true,
+    };
+    for (const cep of ['ABCDE-123', '00000-000', '0100100']) {
+      const invalido = await api.post(`${cliente}/enderecos`, { headers, data: { ...endereco, cep } });
+      expect(invalido.status()).toBe(422);
+    }
+    expect((await api.post(`${cliente}/enderecos`, { headers, data: endereco })).status()).toBe(201);
+
+    const numeroOS = `QA-${sufixo}`;
+    const criada = await api.post(`${apiURL}/v1/ordens-servico`, {
+      headers, data: { empresaId, numeroOS, clienteId, tipoOS: 'MANUTENCAO', valorTotal: 0 },
+    });
+    expect(criada.status()).toBe(201);
+    const { data: { id: ordemId } } = await criada.json();
+    ordem = `${apiURL}/v1/ordens-servico/${ordemId}`;
+
+    expect((await api.delete(cliente, { headers })).status()).toBe(409);
+    const enderecos = await api.get(`${cliente}/enderecos`, { headers });
+    expect(enderecos.status()).toBe(200);
+    expect(await enderecos.json()).toMatchObject({ data: { content: [endereco] } });
+    expect((await api.put(cliente, { headers, data: { ...cadastro, status: 'INATIVO' } })).status()).toBe(200);
+    const historico = await api.get(ordem, { headers });
+    expect(historico.status()).toBe(200);
+    expect(await historico.json()).toMatchObject({ data: { clienteId, numeroOS } });
+    const pdf = await api.get(`${apiURL}/v1/relatorios/os/${ordemId}`, { headers });
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()['content-type']).toContain('application/pdf');
+    const bytes = await pdf.body();
+    expect(bytes.subarray(0, 4).toString()).toBe('%PDF');
+
+    const documentos = `${cliente}/documentos`;
+    const upload = await api.post(`${documentos}/upload`, {
+      headers,
+      multipart: {
+        tipoDocumento: 'ORDEM_SERVICO',
+        file: { name: 'ordem-qa.pdf', mimeType: 'application/pdf', buffer: bytes },
+      },
+    });
+    expect(upload.status()).toBe(201);
+    const { data: { id: documentoId } } = await upload.json();
+    const arquivo = await api.get(`${documentos}/${documentoId}/download`, { headers });
+    expect(arquivo.status()).toBe(200);
+    expect(arquivo.headers()['x-content-type-options']).toBe('nosniff');
+    expect(await arquivo.body()).toEqual(bytes);
+    expect((await api.delete(`${documentos}/${documentoId}`, { headers })).status()).toBe(204);
+  } finally {
+    if (ordem) expect((await api.delete(ordem, { headers })).status()).toBe(204);
+    expect((await api.delete(cliente, { headers })).status()).toBe(204);
   }
 });

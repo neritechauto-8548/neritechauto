@@ -1,5 +1,7 @@
 package com.neritech.saas;
 
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.neritech.saas.gestaoUsuarios.domain.*;
 import com.neritech.saas.gestaoUsuarios.dto.*;
 
@@ -16,6 +18,13 @@ public class TestDataBuilder {
     // ============================================
     // BUILDERS DE DOMAIN
     // ============================================
+
+    public static long criarEmpresaPersistida(JdbcTemplate jdbc) {
+        return jdbc.queryForObject("""
+                insert into empresa (cnpj, nome_fantasia, ativo, data_cadastro)
+                values (?, 'Oficina QA', true, current_timestamp) returning id
+                """, Long.class, UUID.randomUUID().toString().substring(0, 14));
+    }
 
     public static UsuarioBuilder umUsuario() {
         return new UsuarioBuilder();
@@ -90,7 +99,7 @@ public class TestDataBuilder {
                     .id(id)
                     .nomeCompleto(nomeCompleto)
                     .email(email)
-                    .login("qa-" + java.util.UUID.randomUUID())
+                    .login("qa-" + UUID.randomUUID())
                     .senha(senha)
                     .ativo(ativo)
                     .bloqueado(bloqueado)
@@ -145,7 +154,6 @@ public class TestDataBuilder {
         private String descricao = "ADMIN";
         private Boolean sistema = true;
         private Boolean ativo = true;
-
 
         public GrupoUsuarioBuilder comId(Long id) {
             this.id = id;

@@ -56,7 +56,7 @@ class ComunicacaoEnviadaServiceStatusTest {
         when(mapper.toEntity(any())).thenReturn(entity);
         when(repository.save(entity)).thenReturn(entity);
         doThrow(new IllegalStateException("SMTP indisponível"))
-            .when(email).sendEmail(anyString(), anyString(), anyString());
+            .when(email).enviarEmailCrm(anyString(), anyString(), anyString());
         service.create(req(TipoComunicacao.EMAIL, StatusComunicacao.ENTREGUE));
         assertThat(entity.getStatus()).isEqualTo(StatusComunicacao.FALHOU);
         assertThat(entity.getDataEnvio()).isNull();

@@ -5,10 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
-import com.neritech.saas.gestaoUsuarios.domain.Permissao;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
-import com.neritech.saas.gestaoUsuarios.repository.PermissaoRepository;
 import com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -36,13 +34,12 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UsuarioRepository usuarios;
     @Autowired GrupoUsuarioRepository funcoes;
-    @Autowired PermissaoRepository permissoes;
     @Autowired SessaoUsuarioRepository sessoes;
     @Autowired PasswordEncoder encoder;
 
+
     private final List<Long> userIds = new ArrayList<>();
     private final List<Long> roleIds = new ArrayList<>();
-    private final List<Long> permissionIds = new ArrayList<>();
 
     @Test
     void loginRefreshELogoutPreservamJwtLongoSemQuebrarIsolamentoAB() throws Exception {
@@ -50,16 +47,8 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
         long b = empresa("TOKEN-B");
         GrupoUsuario adminA = funcao(a);
         GrupoUsuario adminB = funcao(b);
-        // Real capability claims exercise the prior >255 storage failure.
-        for (int i = 0; i < 15; i++) {
-            String value = "TEST_SESSION_CAPABILITY_" + a + "_" + i + "_" + "X".repeat(80);
-            Permissao permissao = permissoes.save(TestDataBuilder.umaPermissao()
-                    .comChave("TOKEN_CAP_" + a + "_" + i).comValor(value).build());
-            permissionIds.add(permissao.getId());
-            jdbc.update("insert into funcoes_permissoes (funcao_id, permissao_id) values (?, ?)",
-                    adminA.getId(), permissao.getId());
-        }
-        String emailA = "a" + a + "_" + "x".repeat(45) + "@" + "d".repeat(55) + "." + "e".repeat(50) + ".com";
+        // E-mail válido dentro do limite do cadastro, suficiente para superar o antigo VARCHAR(255).
+        String emailA = "a" + a + "_" + "x".repeat(40) + "@" + "d".repeat(32) + "." + "e".repeat(32) + ".com";
         String emailB = "b" + b + "@t.co";
         Usuario userA = usuario(a, emailA, adminA);
         Usuario userB = usuario(b, emailB, adminB);
@@ -67,7 +56,7 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
         JsonNode loginA = login(a, emailA);
         String accessA = loginA.get("accessToken").asText();
         String refreshA = loginA.get("refreshToken").asText();
-        assertThat(accessA.length()).isGreaterThan(500);
+        assertThat(accessA.length()).isGreaterThan(255);
         assertThat(refreshA.length()).isGreaterThan(255);
         assertThat(sessoes.findByTokenSessao(accessA)).isPresent();
         assertThat(sessoes.findByRefreshToken(refreshA)).isPresent();
@@ -97,13 +86,13 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk()).andReturn();
         String refreshedA = json.readTree(refreshResult.getResponse().getContentAsString())
                 .get("accessToken").asText();
-        assertThat(refreshedA.length()).isGreaterThan(500);
+        assertThat(refreshedA.length()).isGreaterThan(255);
         assertThat(sessoes.findByTokenSessao(refreshedA)).isPresent();
         mvc.perform(get("/usuarios/{id}", userA.getId())
                 .header("Authorization", "Bearer " + refreshedA))
                 .andExpect(status().isOk());
 
-        mvc.perform(post("/auth/logout").header("Authorization", "Bearer " + refreshedA))
+        mvc.perform(post("/auth/logout").servletPath("/auth/logout").header("Authorization", "Bearer " + refreshedA))
                 .andExpect(status().isNoContent());
         assertThat(sessoes.findByTokenSessao(refreshedA).orElseThrow().getAtivo()).isFalse();
         mvc.perform(get("/usuarios/{id}", userA.getId())
@@ -197,19 +186,14 @@ class AuthSessionTokenLengthIntegrationTest extends AbstractIntegrationTest {
             jdbc.update("delete from logs_acesso where usuario_id in (" + binds + ")", ids);
             jdbc.update("delete from sessoes_usuario where usuario_id in (" + binds + ")", ids);
             jdbc.update("delete from perfis_usuario where usuario_id in (" + binds + ")", ids);
-            jdbc.update("delete from usuarios_funcoes where usuario_id in (" + binds + ")", ids);
             jdbc.update("delete from usuarios where id in (" + binds + ")", ids);
         }
         if (!roleIds.isEmpty()) {
             String binds = String.join(",", Collections.nCopies(roleIds.size(), "?"));
             Object[] ids = roleIds.toArray();
-            jdbc.update("delete from funcoes_permissoes where funcao_id in (" + binds + ")", ids);
-            jdbc.update("delete from funcoes where id in (" + binds + ")", ids);
+            jdbc.update("delete from grupos_usuarios where id in (" + binds + ")", ids);
         }
-        if (!permissionIds.isEmpty()) {
-            String binds = String.join(",", Collections.nCopies(permissionIds.size(), "?"));
-            jdbc.update("delete from permissoes where id in (" + binds + ")", permissionIds.toArray());
-        }
+
     }
 
     private long empresa(String suffix) {

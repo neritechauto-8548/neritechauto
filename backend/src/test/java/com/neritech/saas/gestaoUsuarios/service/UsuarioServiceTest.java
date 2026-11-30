@@ -1,5 +1,7 @@
 package com.neritech.saas.gestaoUsuarios.service;
 
+import com.neritech.saas.trial.service.TrialPolicy;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.common.tenancy.TenantContext;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
@@ -22,7 +24,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
-import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -49,7 +50,7 @@ class UsuarioServiceTest {
     @Mock
     private com.neritech.saas.common.mail.EmailService emailService;
     @Mock
-    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private JdbcTemplate jdbc;
     @Mock
     private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
@@ -151,7 +152,7 @@ class UsuarioServiceTest {
         void deveLiberarTesteVigente() {
             AssinaturaEmpresa assinatura = new AssinaturaEmpresa();
             assinatura.setStatus(StatusAssinatura.TESTE);
-            assinatura.setTrialEndsAt(LocalDateTime.now().plusDays(1));
+            assinatura.setTrialEndsAt(TrialPolicy.now().plusDays(1));
             when(usuarioRepository.findByIdAndEmpresaId(1L, 1L)).thenReturn(Optional.of(usuario));
             when(assinaturaEmpresaRepository.findFirstByEmpresaIdOrderByDataFimDesc(1L))
                     .thenReturn(Optional.of(assinatura));
@@ -167,7 +168,7 @@ class UsuarioServiceTest {
         void deveBloquearTesteVencido() {
             AssinaturaEmpresa assinatura = new AssinaturaEmpresa();
             assinatura.setStatus(StatusAssinatura.TESTE);
-            assinatura.setTrialEndsAt(LocalDateTime.now().minusSeconds(1));
+            assinatura.setTrialEndsAt(TrialPolicy.now().minusSeconds(1));
             when(usuarioRepository.findByIdAndEmpresaId(1L, 1L)).thenReturn(Optional.of(usuario));
             when(assinaturaEmpresaRepository.findFirstByEmpresaIdOrderByDataFimDesc(1L))
                     .thenReturn(Optional.of(assinatura));

@@ -1,7 +1,6 @@
 package com.neritech.saas.gestaoUsuarios.repository;
 
 import com.neritech.saas.BaseRepositoryTest;
-import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.domain.SessaoUsuario;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +24,7 @@ class SessaoUsuarioRepositoryTest extends BaseRepositoryTest {
     @DisplayName("Deve encontrar sessão por refresh token")
     void deveEncontrarSessaoPorRefreshToken() {
         // Arrange
-        Usuario usuario = TestDataBuilder.umUsuario().build();
+        Usuario usuario = usuarioComGrupo(criarEmpresaPersistida()).build();
         usuarioRepository.save(usuario);
 
         SessaoUsuario sessao = new SessaoUsuario();

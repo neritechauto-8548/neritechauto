@@ -1,5 +1,6 @@
 package com.neritech.saas.security;
 
+import com.neritech.saas.rh.repository.FuncionarioRepository;
 import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
@@ -30,6 +31,9 @@ class CustomUserDetailsServiceTest {
 
     @Mock
     private GrupoUsuarioService grupoUsuarioService;
+
+    @Mock
+    private FuncionarioRepository funcionarios;
 
     @InjectMocks
     private CustomUserDetailsService userDetailsService;

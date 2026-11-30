@@ -1,5 +1,6 @@
 package com.neritech.saas;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -37,6 +38,20 @@ public abstract class AbstractIntegrationTest {
         if (postgres != null) {
             postgres.start();
         }
+    }
+
+    protected static long comAssinaturaAtiva(JdbcTemplate jdbc, long empresaId) {
+        int assinaturas = jdbc.update("""
+                insert into assinaturas_empresas
+                    (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status)
+                select ?, id, current_date, current_date + 30, 0, 'ATIVO'
+                from planos_assinatura where nivel = 3 and ativo
+                order by id limit 1
+                """, empresaId);
+        if (assinaturas != 1) {
+            throw new IllegalStateException("Plano ativo de nível 3 indisponível na fixture.");
+        }
+        return empresaId;
     }
 
     @DynamicPropertySource

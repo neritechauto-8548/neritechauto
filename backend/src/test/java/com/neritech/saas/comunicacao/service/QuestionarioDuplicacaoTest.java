@@ -50,13 +50,13 @@ class QuestionarioDuplicacaoTest {
         assertThat(novo.getEmpresaId()).isEqualTo(7L);
         assertThat(novo.getStatusPesquisa()).isEqualTo(StatusPesquisa.DRAFT);
         assertThat(novo.getDsQuestionario()).isEqualTo("Nova versão");
-        verify(itens).saveAll(argThat((Iterable<ItQuestionario> list) -> {
-            var iterator = list.iterator();
-            if (!iterator.hasNext()) return false;
-            ItQuestionario answer = iterator.next();
-            return !iterator.hasNext() && answer.getQuestionario() == novo
-                && answer.getTpItQuestionario() == TipoItemQuestionario.AV;
-        }));
+        var perguntaCaptor = org.mockito.ArgumentCaptor.forClass(ItQuestionario.class);
+        verify(itens).save(perguntaCaptor.capture());
+        ItQuestionario perguntaCopiada = perguntaCaptor.getValue();
+        assertThat(perguntaCopiada).isNotSameAs(it);
+        assertThat(perguntaCopiada.getQuestionario()).isSameAs(novo);
+        assertThat(perguntaCopiada.getDsItQuestionario()).isEqualTo(it.getDsItQuestionario());
+        assertThat(perguntaCopiada.getTpItQuestionario()).isEqualTo(TipoItemQuestionario.AV);
         assertThat(original.getStatusPesquisa()).isEqualTo(StatusPesquisa.PUBLISHED);
     }
 

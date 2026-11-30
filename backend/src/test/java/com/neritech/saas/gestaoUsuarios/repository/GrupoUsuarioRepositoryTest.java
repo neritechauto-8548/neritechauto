@@ -15,20 +15,22 @@ class GrupoUsuarioRepositoryTest extends BaseRepositoryTest {
 
     @Test
     void listaSomenteGruposDaEmpresaInformada() {
+        long empresaA = criarEmpresaPersistida();
+        long empresaB = criarEmpresaPersistida();
         GrupoUsuario administrador = TestDataBuilder.umGrupoUsuario()
-                .comDescricao("ADMINISTRADOR").comEmpresaId(1L).build();
+                .comDescricao("ADMINISTRADOR").comEmpresaId(empresaA).build();
         GrupoUsuario mecanico = TestDataBuilder.umGrupoUsuario()
-                .comDescricao("MECANICO").comEmpresaId(1L).build();
+                .comDescricao("MECANICO").comEmpresaId(empresaA).build();
         GrupoUsuario outroTenant = TestDataBuilder.umGrupoUsuario()
-                .comDescricao("ADMINISTRADOR").comEmpresaId(2L).build();
+                .comDescricao("ADMINISTRADOR").comEmpresaId(empresaB).build();
 
-        com.neritech.saas.common.tenancy.TenantContext.setCurrentTenant(1L);
+        com.neritech.saas.common.tenancy.TenantContext.setCurrentTenant(empresaA);
         grupos.saveAllAndFlush(List.of(administrador, mecanico));
-        com.neritech.saas.common.tenancy.TenantContext.setCurrentTenant(2L);
+        com.neritech.saas.common.tenancy.TenantContext.setCurrentTenant(empresaB);
         grupos.saveAndFlush(outroTenant);
-        com.neritech.saas.common.tenancy.TenantContext.setCurrentTenant(1L);
+        com.neritech.saas.common.tenancy.TenantContext.setCurrentTenant(empresaA);
 
-        assertThat(grupos.findAllByEmpresaId(1L))
+        assertThat(grupos.findAllByEmpresaId(empresaA))
                 .extracting(GrupoUsuario::getDescricao)
                 .containsExactlyInAnyOrder("ADMINISTRADOR", "MECANICO");
     }

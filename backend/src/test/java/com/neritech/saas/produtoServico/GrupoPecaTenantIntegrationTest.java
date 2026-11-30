@@ -8,6 +8,7 @@ import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@AutoConfigureMockMvc
 class GrupoPecaTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -34,24 +36,24 @@ class GrupoPecaTenantIntegrationTest extends AbstractIntegrationTest {
                 "subgrupos",java.util.List.of(Map.of("descricao","Discos"),Map.of("descricao","Pastilhas"))));
         var criado=mvc.perform(post("/v1/grupos-pecas").header("Authorization","Bearer "+tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(corpo))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.descricao").value("Freios dianteiros"))
-                .andExpect(jsonPath("$.area").value("Freios")).andExpect(jsonPath("$.subgrupos.length()").value(2))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.descricao").value("Freios dianteiros"))
+                .andExpect(jsonPath("$.data.area").value("Freios")).andExpect(jsonPath("$.data.subgrupos.length()").value(2))
                 .andReturn();
-        long id=json.readTree(criado.getResponse().getContentAsString()).get("id").asLong();
+        long id=json.readTree(criado.getResponse().getContentAsString()).path("data").path("id").asLong();
 
         mvc.perform(get("/v1/grupos-pecas").header("Authorization","Bearer "+tokenA).param("busca","Discos"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(id));
         mvc.perform(get("/v1/grupos-pecas").header("Authorization","Bearer "+tokenB))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
 
         String alteracao=json.writeValueAsString(Map.of("descricao","Freios revisados","areaId",area,"ativo",false,
                 "versao",0,"subgrupos",java.util.List.of(Map.of("descricao","Pastilhas premium"))));
         mvc.perform(put("/v1/grupos-pecas/{id}",id).header("Authorization","Bearer "+tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(alteracao))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.descricao").value("Freios revisados"))
-                .andExpect(jsonPath("$.ativo").value(false)).andExpect(jsonPath("$.subgrupos.length()").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.descricao").value("Freios revisados"))
+                .andExpect(jsonPath("$.data.ativo").value(false)).andExpect(jsonPath("$.data.subgrupos.length()").value(1));
         mvc.perform(get("/v1/grupos-pecas").header("Authorization","Bearer "+tokenA).param("ativo","false"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(id));
 
         mvc.perform(delete("/v1/grupos-pecas/{id}",id).header("Authorization","Bearer "+tokenB))
                 .andExpect(status().isNotFound());
@@ -63,8 +65,8 @@ class GrupoPecaTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long empresa(String sufixo) {
-        return jdbc.queryForObject("insert into empresa(cnpj,nome_fantasia,razao_social,ativo,data_cadastro) values(?,?,?,true,now()) returning id",
-                Long.class,sufixo+"-"+Long.toString(System.nanoTime(),36),"Empresa "+sufixo,"Empresa "+sufixo);
+        return comAssinaturaAtiva(jdbc, jdbc.queryForObject("insert into empresa(cnpj,nome_fantasia,razao_social,ativo,data_cadastro) values(?,?,?,true,now()) returning id",
+                Long.class,sufixo+"-"+Long.toString(System.nanoTime(),36),"Empresa "+sufixo,"Empresa "+sufixo));
     }
     private String login(long empresa,String email) throws Exception {
         var grupo=funcoes.save(TestDataBuilder.umGrupoUsuario().comNome("ADMIN").comEmpresaId(empresa).build());

@@ -19,18 +19,19 @@ class TentativaLoginRepositoryTest extends BaseRepositoryTest {
     @Test
     @DisplayName("Deve contar tentativas falhas recentes")
     void deveContarTentativasFalhas() {
+        long empresa = criarEmpresaPersistida();
         // Arrange
         TentativaLogin t1 = new TentativaLogin();
         t1.setEmail("test@email.com");
         t1.setIpAddress("127.0.0.1");
-        t1.setEmpresaId(1L);
+        t1.setEmpresaId(empresa);
         t1.setSucesso(false);
         t1.setDataTentativa(LocalDateTime.now());
         
         TentativaLogin t2 = new TentativaLogin();
         t2.setEmail("test@email.com");
         t2.setIpAddress("127.0.0.1");
-        t2.setEmpresaId(1L);
+        t2.setEmpresaId(empresa);
         t2.setSucesso(true);
         t2.setDataTentativa(LocalDateTime.now());
         
@@ -38,7 +39,7 @@ class TentativaLoginRepositoryTest extends BaseRepositoryTest {
 
         // Act
         long count = tentativaLoginRepository.countByEmailAndEmpresaIdAndSucessoFalseAndDataTentativaAfter(
-                "test@email.com", 1L, LocalDateTime.now().minusMinutes(10));
+                "test@email.com", empresa, LocalDateTime.now().minusMinutes(10));
 
         // Assert
         assertThat(count).isEqualTo(1);

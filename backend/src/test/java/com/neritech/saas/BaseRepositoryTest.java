@@ -1,5 +1,8 @@
 package com.neritech.saas;
 
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.neritech.saas.common.tenancy.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -14,6 +17,22 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 public abstract class BaseRepositoryTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private GrupoUsuarioRepository gruposUsuarios;
+
+    protected long criarEmpresaPersistida() {
+        return TestDataBuilder.criarEmpresaPersistida(jdbc);
+    }
+
+    protected TestDataBuilder.UsuarioBuilder usuarioComGrupo(long empresaId) {
+        TenantContext.setCurrentTenant(empresaId);
+        var grupo = gruposUsuarios.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresaId).build());
+        return TestDataBuilder.umUsuario().comEmpresaId(empresaId).comGrupo(grupo);
+    }
 
     @BeforeEach
     @AfterEach

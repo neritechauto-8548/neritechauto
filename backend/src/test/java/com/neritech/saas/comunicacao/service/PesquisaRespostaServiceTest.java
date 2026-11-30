@@ -8,12 +8,18 @@ import com.neritech.saas.comunicacao.domain.enums.TipoItemQuestionario;
 import com.neritech.saas.comunicacao.domain.enums.StatusPesquisa;
 import com.neritech.saas.comunicacao.dto.PesquisaRespostaRequest;
 import com.neritech.saas.comunicacao.repository.*;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Root;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
+import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -93,8 +99,25 @@ class PesquisaRespostaServiceTest {
     @Test void countsOnlyAuthenticatedCompany() {
         TenantContext.setCurrentTenant(7L);
         when(questionarios.findById(5L)).thenReturn(Optional.of(q(7L)));
-        when(repo.countByQuestionarioIdAndEmpresaId(5L, 7L)).thenReturn(12L);
+        when(repo.count(ArgumentMatchers.<Specification<PesquisaResposta>>any())).thenReturn(12L);
         assertThat(service.resumo(5L).totalRespostas()).isEqualTo(12L);
-        verify(repo).countByQuestionarioIdAndEmpresaId(5L, 7L);
+
+        ArgumentCaptor<Specification<PesquisaResposta>> filtros = ArgumentCaptor.captor();
+        verify(repo).count(filtros.capture());
+        @SuppressWarnings("unchecked")
+        Root<PesquisaResposta> raiz = mock(Root.class);
+        @SuppressWarnings("unchecked")
+        Path<Object> empresa = mock(Path.class);
+        @SuppressWarnings("unchecked")
+        Path<Object> questionario = mock(Path.class);
+        @SuppressWarnings("unchecked")
+        Path<Object> id = mock(Path.class);
+        when(raiz.get("empresaId")).thenReturn(empresa);
+        when(raiz.get("questionario")).thenReturn(questionario);
+        when(questionario.get("id")).thenReturn(id);
+        var criterios = mock(CriteriaBuilder.class);
+        filtros.getValue().toPredicate(raiz, null, criterios);
+        verify(criterios).equal(empresa, 7L);
+        verify(criterios).equal(id, 5L);
     }
 }

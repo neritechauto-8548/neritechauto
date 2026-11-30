@@ -43,7 +43,7 @@ class EmpresaTenantIntegrationTest extends AbstractIntegrationTest {
 
         var cadastro = new java.util.HashMap<>(Map.<String, Object>of("nomeFantasia", "Oficina QA",
                 "razaoSocial", "Oficina QA Ltda.", "tipoEmpresa", "MECANICA", "versao", versao,
-                "cnpj", documentoLegado));
+                "tipoPessoa", "PF", "cnpj", documentoLegado));
         mvc.perform(put("/v1/empresas/{id}", empresaA).header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(cadastro)))
                 .andExpect(status().isConflict());
@@ -64,7 +64,7 @@ class EmpresaTenantIntegrationTest extends AbstractIntegrationTest {
         String token = login(empresa, "cadastro-" + empresa + "@example.test", "ADMIN");
         String nome = "Oficina editada";
         var cadastro = Map.of("nomeFantasia", nome, "razaoSocial", "Oficina editada Ltda.",
-                "cnpj", cpfDaEmpresa(empresa), "tipoEmpresa", "MECANICA");
+                "tipoPessoa", "PF", "cnpj", cpfDaEmpresa(empresa), "tipoEmpresa", "MECANICA");
         var endereco = Map.of("empresaId", empresa, "cep", "60000-001", "logradouro", "Rua QA", "numero", "2",
                 "bairro", "Centro", "cidade", "Fortaleza", "estado", "CE", "tipoEndereco", "MATRIZ");
         var oficina = Map.of("empresaId", empresa, "permiteAgendamentoOnline", true);
@@ -224,7 +224,7 @@ class EmpresaTenantIntegrationTest extends AbstractIntegrationTest {
         String atualizacao = json.writeValueAsString(Map.of(
                 "nomeFantasia", "Empresa A",
                 "razaoSocial", "Empresa A Ltda",
-                "cnpj", cpfDaEmpresa(empresaA),
+                "tipoPessoa", "PF", "cnpj", cpfDaEmpresa(empresaA),
                 "tipoEmpresa", "MECANICA",
                 "versao", versao,
                 "contatos", java.util.List.of(
@@ -257,7 +257,7 @@ class EmpresaTenantIntegrationTest extends AbstractIntegrationTest {
         String payloadInicial = json.writeValueAsString(Map.of(
                 "nomeFantasia", "Oficina contato",
                 "razaoSocial", "Oficina contato Ltda",
-                "cnpj", cpfDaEmpresa(empresaA),
+                "tipoPessoa", "PF", "cnpj", cpfDaEmpresa(empresaA),
                 "tipoEmpresa", "MECANICA",
                 "versao", versao,
                 "contatos", java.util.List.of(Map.of("tipoContato", "EMAIL", "contato", "ok@oficina.test"))));
@@ -270,7 +270,7 @@ class EmpresaTenantIntegrationTest extends AbstractIntegrationTest {
         String payloadInvalido = json.writeValueAsString(Map.of(
                 "nomeFantasia", "Oficina contato",
                 "razaoSocial", "Oficina contato Ltda",
-                "cnpj", cpfDaEmpresa(empresaA),
+                "tipoPessoa", "PF", "cnpj", cpfDaEmpresa(empresaA),
                 "tipoEmpresa", "MECANICA",
                 "versao", versaoAtual,
                 "contatos", java.util.List.of(Map.of("tipoContato", "TELEFONE", "contato", "(00) 99999-1010"))));
@@ -319,8 +319,8 @@ class EmpresaTenantIntegrationTest extends AbstractIntegrationTest {
         int versao = jdbc.queryForObject("select versao from empresa where id=?", Integer.class, empresaA);
         String atualizacao = json.writeValueAsString(Map.of(
                 "nomeFantasia", "Oficina segura", "razaoSocial", "Empresa segura",
-                "cnpj", cpfDaEmpresa(empresaA), "versao", versao,
-                "logoPath", "/etc/passwd"));
+                "tipoPessoa", "PF", "cnpj", cpfDaEmpresa(empresaA), "versao", versao,
+                "tipoEmpresa", "MECANICA", "logoPath", "/etc/passwd"));
         mvc.perform(put("/v1/empresas/{id}", empresaA)
                 .header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(atualizacao))
@@ -599,10 +599,10 @@ class EmpresaTenantIntegrationTest extends AbstractIntegrationTest {
 
     private long empresa(String suffix) {
         String document = suffix + "-" + Long.toString(System.nanoTime(), 36);
-        return jdbc.queryForObject(
+        return comAssinaturaAtiva(jdbc, jdbc.queryForObject(
                 "insert into empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro, empresa_principal) " +
                 "values (?, ?, ?, true, now(), false) returning id",
-                Long.class, document, "Empresa " + suffix, "Empresa " + suffix);
+                Long.class, document, "Empresa " + suffix, "Empresa " + suffix));
     }
 
     private String login(long empresa, String email, String role) throws Exception {

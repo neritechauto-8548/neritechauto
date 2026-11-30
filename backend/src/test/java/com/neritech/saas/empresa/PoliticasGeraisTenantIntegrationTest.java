@@ -12,17 +12,12 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.context.jdbc.Sql;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @AutoConfigureMockMvc
-// application-test.properties desabilita Flyway; executa a migração real apenas nesta suíte.
-@Sql(scripts = {"classpath:db/migration/V276__adm011_politicas_gerais.sql",
-                "classpath:db/migration/V317__normalizar_politicas_gerais_empresa.sql"},
-     executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class PoliticasGeraisTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -165,14 +160,17 @@ class PoliticasGeraisTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long empresa(String suffix) {
-        return jdbc.queryForObject("""
+        return comAssinaturaAtiva(jdbc, jdbc.queryForObject("""
             INSERT INTO empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro)
             VALUES (?, ?, ?, true, now()) RETURNING id
             """, Long.class, suffix + "-" + Long.toString(System.nanoTime(), 36),
-                "Empresa " + suffix, "Empresa " + suffix);
+                "Empresa " + suffix, "Empresa " + suffix));
     }
     private String login(long empresa, String email, String role) throws Exception {
-        var funcao = funcoes.save(TestDataBuilder.umGrupoUsuario().comNome(role).comEmpresaId(empresa).build());
+        var funcao = funcoes.findAllByEmpresaId(empresa).stream()
+                .filter(grupo -> grupo.getDescricao().equals(role))
+                .findFirst().orElseGet(() -> funcoes.save(
+                        TestDataBuilder.umGrupoUsuario().comNome(role).comEmpresaId(empresa).build()));
         usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa)
                 .comEmail(email).comSenha(encoder.encode("senha123")) .comGrupo(funcao).build());
         var response = mvc.perform(post("/auth/login").header("X-Tenant-Id", Long.toString(empresa))

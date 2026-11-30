@@ -172,11 +172,11 @@ class SeguradoraTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long company(String suffix) {
-        return jdbc.queryForObject("""
+        return comAssinaturaAtiva(jdbc, jdbc.queryForObject("""
           INSERT INTO empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro)
           VALUES (?, ?, ?, true, now()) RETURNING id
           """, Long.class, suffix + Long.toString(System.nanoTime(), 36),
-            "Empresa " + suffix, "Empresa " + suffix);
+            "Empresa " + suffix, "Empresa " + suffix));
     }
 
     private long ordem(long empresa) {

@@ -19,21 +19,22 @@ class LogAcessoRepositoryTest extends BaseRepositoryTest {
     @Test
     @DisplayName("Deve listar logs da empresa ordenados por data")
     void deveListarLogsOrdenados() {
+        long empresa = criarEmpresaPersistida();
         // Arrange
         LogAcesso l1 = new LogAcesso();
-        l1.setEmpresaId(1L);
+        l1.setEmpresaId(empresa);
         l1.setTipoEvento(LogAcesso.TipoEvento.LOGIN_SUCCESS);
         l1.setDataEvento(LocalDateTime.now().minusHours(1));
         
         LogAcesso l2 = new LogAcesso();
-        l2.setEmpresaId(1L);
+        l2.setEmpresaId(empresa);
         l2.setTipoEvento(LogAcesso.TipoEvento.LOGOUT);
         l2.setDataEvento(LocalDateTime.now());
         
         logAcessoRepository.saveAll(List.of(l1, l2));
 
         // Act
-        List<LogAcesso> logs = logAcessoRepository.findByEmpresaIdOrderByDataEventoDesc(1L);
+        List<LogAcesso> logs = logAcessoRepository.findByEmpresaIdOrderByDataEventoDesc(empresa);
 
         // Assert
         assertThat(logs).hasSize(2);

@@ -113,3 +113,55 @@ A execução do Cloud utilizou Chromium do sistema. O CDN do FFmpeg do Playwrigh
 | APIs e PostgreSQL | Isolamento confirmado para consulta, edição, exclusão, relatórios JSON e PDF, inclusive sem movimentação. A persistência de vínculos foi confirmada antes da limpeza das massas sintéticas. |
 
 As evidências exportadas estão na pasta compartilhada `/workspace/shared/gerenciar-clientes` da execução. O pacote inclui HTML, JSON, XML, screenshots e traces de Playwright. A senha de QA e JWTs foram redigidos na cópia compartilhada. Os arquivos de sessão ficaram fora da entrega e do Git.
+
+## Continuidade a partir de 0db96627
+
+A retomada usou o mesmo ambiente descartável no Codex Cloud. O Flyway aplicou a V385 para proteger `ordens_servico(cliente_id, empresa_id)`. A constraint rejeita novos vínculos inválidos e exclusões que comprometeriam o histórico. A inclusão como `NOT VALID` mantém registros legados para auditoria antes de validar a população histórica em outro ambiente.
+
+O cadastro de endereço brasileiro passou a rejeitar CEP não numérico, com comprimento incorreto ou composto somente por zeros. O backend aceita as representações válidas com e sem hífen e mantém o tratamento existente de endereços de outros países. O fluxo autenticado conferiu CEP, persistência, criação da OS, exclusão recusada, endereço preservado após rollback, inativação, consulta posterior e PDF. O artefato Jasper de OS anteriormente versionado em `target/` foi removido para o build copiar o recurso fonte atual.
+
+A auditoria axe em Chromium encontrou controles sem nome acessível no indicador de carregamento e no fechamento do cadastro. Os nomes foram adicionados e o reteste eliminou as ocorrências das duas regras. O teste de teclado verifica a abertura via Enter e a identificação do botão de fechar. Contraste, foco, leitura assistiva e zoom real a 200% permanecem pendentes de homologação.
+
+Os erros de regressão foram separados em empresas sem assinatura na fixture, fixtures com IDs sem FK válida, scripts de schema obsoletos, contratos atuais de CPF e API, e mocks anteriores às implementações atuais de comunicação, pesquisas e autenticação. As correções mantêm a validação comercial, usam grupos/empresas persistidos no PostgreSQL, verificam o filtro de tenant na contagem de pesquisas e usam o fuso da política de trial. O teste de JWT longo preserva o limite histórico de 255 caracteres e reproduz o servlet path real em logout.
+
+### Rastreabilidade da retomada
+
+O [inventário de controles](inventario-controles-retomada.csv) registra 218 entradas estáticas de bindings, navegação, ações e overlays nos dois templates principais. Dezesseis têm evidência associada e continuam em teste até completar os cenários individuais. O inventário ainda precisa incorporar estados e controles dinâmicos e associar contratos, permissões e persistência por elemento. O percentual global só poderá ser calculado depois de fechar esse denominador.
+
+| ID | Regra | Frontend e API | Backend e persistência | Evidência e resultado |
+| --- | --- | --- | --- | --- |
+| CLI-R385-01 | Endereço brasileiro aceita CEP válido e rejeita letras, zeros e comprimento incorreto | Drawer de endereço, POST de endereços do cliente | `EnderecoClienteRequest`, `enderecos_clientes` | Aprovado no contrato HTTP com administrador no Chromium. Casos de edição e CEP externo ainda pendentes. |
+| CLI-R385-02 | Cliente com OS vinculada tem exclusão recusada | DELETE de cliente | `ClienteService`, FK V385 | Aprovado no cenário com OS existente. O retorno 409 preservou também o endereço. |
+| CLI-R385-03 | Inativar cliente mantém histórico vinculado | PUT de cliente, GET de OS e PDF | `ClienteService`, ordens e Jasper | Aprovado no caso autenticado com cliente inativado, OS consultável e PDF válido. |
+| CLI-R385-04 | Fechar cadastro tem nome acessível | Cadastro rápido em `cliente.html` | Controle PrimeNG | Aprovado por Playwright e axe. |
+| CLI-R385-05 | Indicador de carregamento tem nome acessível | `admin-layout.html` | Componente de progresso | Aprovado por axe nas seis combinações de largura e estado. |
+| CLI-R385-06 | Busca paginada retorna total exato | GET de clientes com busca, página 0 e tamanho 25 | `ClienteSpecification`, `cliente` | Aprovado com mil registros sintéticos e 30 requisições sequenciais, p50 37,55 ms, p95 64,03 ms. Carga concorrente e volume de produção pendentes. |
+| CLI-R385-07 | PDF real pode ser anexado, baixado sem alteração e removido | POST upload, GET download e DELETE de documento | `DocumentoClienteService`, `documentos_clientes` | Aprovado com o PDF da OS fictícia e cabeçalho `nosniff`. Interface e limites de arquivo ainda pendentes. |
+
+A jornada H ficou comprovada para o histórico de OS e a jornada C avançou no trecho cliente, endereço, OS, consulta e impressão. A aprovação de toda a jornada C ainda exige execução, finalização e entrega. Permanecem abertas as jornadas integrais A, B, D, E, F e G e as partes financeira e fiscal da H.
+
+Os dois casos condicionais da suíte ampla foram identificados. `preparaContaFicticiaDoPlaywright` é um provisionamento opt-in de transportadora. O caso de `TrialStripeSandboxIntegrationTest` depende da credencial autorizada da Stripe. Nenhum deles foi desabilitado nesta rodada.
+
+Evidências da retomada em `/workspace/shared/gerenciar-clientes-retomada`. O pacote Playwright inclui HTML, JSON, XML, screenshots e traces com senha de QA e JWT redigidos. O vídeo ficou indisponível pela restrição no CDN do FFmpeg. A massa de carga foi removida após a medição.
+
+### Comparativo verificado
+
+| Indicador | Execução anterior | Retomada |
+| --- | --- | --- |
+| Playwright aprovados | 6 | 7, incluindo preservação de OS, rollback, impressão e anexos |
+| Angular aprovados | 16 | 16 |
+| Backend direcionado e Jasper | 28 | 28 aprovados na rodada completa |
+| Regressão ampla | 462 | 464 |
+| Aprovados backend | 421 | 462 |
+| Falhas backend | 21 | 0 |
+| Erros backend | 18 | 0 |
+| Ignorados backend | 2 | 2, ambos condicionais conforme descrito acima |
+| Campos homologados | Parcial | Parcial, com CEP brasileiro provado no contrato HTTP |
+| Ações homologadas | Parcial | Parcial, com upload, download e remoção de PDF verificados via API |
+| Jornadas completas | Parcial | Parcial, com preservação de histórico de OS verificada |
+| Acessibilidade | Parcial | Parcial, com nomes acessíveis verificados em seis combinações |
+| Performance | Pendente | Amostra local sequencial com mil clientes sintéticos |
+| Integrações externas | Pendente | Pendente |
+| Parecer HML | NO-GO | NO-GO |
+
+**Gerenciar Clientes:** parcialmente homologado no PostgreSQL temporário. Os sete requisitos novos da tabela foram aprovados no recorte de cada caso. O inventário maior continua aberto. **Regressão geral:** suíte interna passou, com dois opt-ins registrados. **HML:** NO-GO enquanto faltarem jornadas, requisitos de acessibilidade e validação das integrações reais.
