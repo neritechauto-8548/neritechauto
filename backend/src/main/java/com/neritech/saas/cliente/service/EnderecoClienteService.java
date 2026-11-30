@@ -5,7 +5,6 @@ import com.neritech.saas.cliente.domain.EnderecoCliente;
 import com.neritech.saas.cliente.dto.EnderecoClienteRequest;
 import com.neritech.saas.cliente.mapper.EnderecoClienteMapper;
 import com.neritech.saas.cliente.repository.EnderecoClienteRepository;
-import com.neritech.saas.cliente.service.ClienteService;
 import com.neritech.saas.common.exception.ResourceNotFoundException;
 
 import org.springframework.data.domain.Page;
@@ -41,7 +40,7 @@ public class EnderecoClienteService {
     public EnderecoCliente create(Long clienteId, EnderecoClienteRequest request) {
         Cliente cliente = clienteService.findById(clienteId);
         if (Boolean.TRUE.equals(request.getPrincipal())) {
-            repository.limparPrincipalPorCliente(clienteId);
+            repository.limparPrincipalPorCliente(clienteId, null);
         }
         EnderecoCliente e = EnderecoClienteMapper.toEntity(request);
         e.setCliente(cliente);
@@ -59,7 +58,7 @@ public class EnderecoClienteService {
         }
 
         if (Boolean.TRUE.equals(request.getPrincipal())) {
-            repository.limparPrincipalPorCliente(clienteId);
+            repository.limparPrincipalPorCliente(clienteId, id);
         }
 
         EnderecoClienteMapper.updateEntity(current, request);

@@ -33,6 +33,6 @@ public interface ContatoClienteRepository extends JpaRepository<ContatoCliente, 
     int deleteByClienteIdScoped(@Param("clienteId") Long clienteId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update ContatoCliente c set c.principal = false where c.cliente.id = :clienteId and c.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
-    int clearPrincipal(@Param("clienteId") Long clienteId);
+    @Query("update ContatoCliente c set c.principal = false where c.cliente.id = :clienteId and (:preservarId is null or c.id <> :preservarId) and c.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
+    int clearPrincipal(@Param("clienteId") Long clienteId, @Param("preservarId") Long preservarId);
 }

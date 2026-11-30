@@ -48,7 +48,7 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
   await page.getByRole('button', { name: /Abrir menu do usuário/ }).click();
   await page.getByRole('button', { name: 'Tema claro', exact: true }).click();
   await expect(page.locator('html')).not.toHaveClass(/theme-dark/);
-  await page.getByRole('button', { name: 'Novo cliente', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo cliente', exact: true }).press('Enter');
   const cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
   const cadastrar = cadastro.getByRole('button', { name: /Cadastrar cliente$/ });
   const nomeInput = cadastro.getByPlaceholder('Informe o nome completo', { exact: true });
@@ -205,4 +205,62 @@ test('aplica o tema escuro e mantém o toast acima do cadastro', { tag: ["@regre
     return !!primeiro?.closest('.nt-toast-config');
   })).toBe(true);
   await page.screenshot({ path: info.outputPath('cadastro-escuro-toast.png'), animations: 'disabled' });
+});
+
+test('API autenticada valida campos e filtra após inativação e reativação', {
+  tag: ['@regression', '@write', '@clientes', '@business'],
+}, async ({ page, apiURL }) => {
+  await abrirClientes(page);
+  const credenciais = await page.evaluate(() => {
+    const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
+    const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
+    return {
+      token: token?.access_token,
+      tenantId: typeof tenant === 'object' ? tenant?.id ?? tenant?.empresaId ?? tenant?.tenantId : tenant,
+    };
+  });
+  expect(Boolean(credenciais.token)).toBe(true);
+  expect(Number(credenciais.tenantId)).toBeGreaterThan(0);
+  const headers = {
+    Authorization: `Bearer ${credenciais.token}`,
+    'X-Tenant-Id': String(credenciais.tenantId),
+  };
+  const clientes = `${apiURL}/v1/clientes`;
+  const cadastro = {
+    tipoCliente: 'PESSOA_FISICA',
+    nomeCompleto: `Cliente status QA ${Date.now()}`,
+    status: 'ATIVO',
+  };
+  const criacao = await page.request.post(clientes, { headers, data: cadastro });
+  expect(criacao.status()).toBe(201);
+  const { data: { id } } = await criacao.json();
+  const cliente = `${clientes}/${id}`;
+  try {
+    for (const data of [
+      { ...cadastro, nomeCompleto: '  ' },
+      { ...cadastro, email: 'email inválido' },
+      { ...cadastro, categoria: 'X'.repeat(61) },
+      { ...cadastro, limiteCredito: 1.001 },
+      { ...cadastro, dataNascimento: '2999-01-01' },
+    ]) {
+      expect((await page.request.put(cliente, { headers, data })).status()).toBe(422);
+    }
+
+    for (const status of ['INATIVO', 'ATIVO']) {
+      expect((await page.request.put(cliente, { headers, data: { ...cadastro, status } })).status()).toBe(200);
+      const listagem = await page.request.get(clientes, {
+        headers,
+        params: { busca: cadastro.nomeCompleto, status, page: 0, size: 1, sort: 'nomeCompleto,asc' },
+      });
+      expect(listagem.status()).toBe(200);
+      const { data: { content, totalElements } } = await listagem.json();
+      expect(totalElements).toBe(1);
+      expect(content).toMatchObject([{ id, status }]);
+      const consulta = await page.request.get(cliente, { headers });
+      expect(consulta.status()).toBe(200);
+      expect(await consulta.json()).toMatchObject({ data: { id, status, nomeCompleto: cadastro.nomeCompleto } });
+    }
+  } finally {
+    expect((await page.request.delete(cliente, { headers })).status()).toBe(204);
+  }
 });

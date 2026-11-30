@@ -100,6 +100,7 @@
               </select>
             </label>
             <ng-container *ngTemplateOutlet="camposQuilometragem" />
+            <ng-container *ngTemplateOutlet="modoIdentificacao" />
             @if (modoManual) { <ng-container *ngTemplateOutlet="camposManuais" /> } @else {
             <label><span>Marca <em>*</em></span><select required [(ngModel)]="form.marcaId" (focus)="erroMarcas && loadMarcas()" (ngModelChange)="onMarcaChange()" [disabled]="loadingMarcas">
               <option [ngValue]="undefined">{{ loadingMarcas ? 'Carregando marcas…' : erroMarcas || (marcas.length ? 'Selecione a marca do veículo' : 'Nenhuma marca disponível') }}</option>
@@ -313,6 +314,7 @@
                         <input required type="text" pInputText [(ngModel)]="form.placa" class="w-full modern-input uppercase tracking-wider font-mono" placeholder="AAA0A00" maxlength="8" />
                     </div>
 
+                    <ng-container *ngTemplateOutlet="modoIdentificacao" />
                     @if (modoManual) { <ng-container *ngTemplateOutlet="camposManuais" /> } @else {
                     <!-- Marca -->
                     <div class="col-span-12 md:col-span-3 space-y-1">
@@ -476,6 +478,15 @@
 </div>
 
 }
+
+<ng-template #modoIdentificacao>
+  <label class="col-span-12 md:col-span-4">Identificação do veículo
+    <select [(ngModel)]="modoManual">
+      <option [ngValue]="false">Selecionar do catálogo</option>
+      <option [ngValue]="true">Preencher manualmente</option>
+    </select>
+  </label>
+</ng-template>
 
 <ng-template #camposManuais>
   <div class="nt-veiculo-manual">

@@ -80,7 +80,16 @@ export class StartupService {
   }
 
   private setPermissions(user: User) {
-    let permissions = user?.permissions || [];
+    const permissoesClientes = new Map([
+      ['perm_cliente_visualizar_clientes', 'CLIENTE_VISUALIZAR'],
+      ['perm_cliente_adicionar_clientes', 'CLIENTE_CRIAR'],
+      ['perm_cliente_editar_clientes', 'CLIENTE_EDITAR'],
+      ['perm_cliente_excluir_clientes', 'CLIENTE_EXCLUIR'],
+    ]);
+    let permissions = [...new Set((user?.permissions ?? []).flatMap(permissao => {
+      const equivalente = permissoesClientes.get(permissao);
+      return equivalente ? [permissao, equivalente] : [permissao];
+    }))];
     // A API publica o papel administrativo no JWT como `ROLE_ADMIN`, enquanto
     // respostas antigas podem trazê-lo em `funcoes` como `ADMIN`. Normalize
     // ambos os contratos sem conceder privilégios a nomes parecidos.

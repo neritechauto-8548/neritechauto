@@ -6,7 +6,9 @@ import com.neritech.saas.cliente.domain.enums.TipoCliente;
 import com.neritech.saas.rh.domain.enums.Sexo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,9 +26,11 @@ public class ClienteRequest {
     private String nomeCompleto;
 
     @Schema(description = "Nome fantasia (PJ)", example = "Loja XPTO")
+    @Size(max = 255)
     private String nomeFantasia;
 
     @Schema(description = "Razão social (PJ)", example = "Loja XPTO LTDA")
+    @Size(max = 255)
     private String razaoSocial;
 
     @Schema(description = "Email do cliente", example = "joao@email.com")
@@ -41,12 +45,15 @@ public class ClienteRequest {
     private String cnpj;
 
     @Schema(description = "Inscrição estadual", example = "1234567890")
+    @Size(max = 20)
     private String inscricaoEstadual;
 
     @Schema(description = "Inscrição municipal", example = "987654321")
+    @Size(max = 20)
     private String inscricaoMunicipal;
 
     @Schema(description = "Data de nascimento", example = "1990-05-20")
+    @PastOrPresent
     private LocalDate dataNascimento;
 
     @Schema(description = "Sexo", example = "M")
@@ -87,7 +94,8 @@ public class ClienteRequest {
     public void setNumeroApolice(String value) { this.numeroApolice = value; }
 
     @jakarta.validation.constraints.DecimalMin("0")
-        private java.math.BigDecimal limiteCredito;
+    @Digits(integer = 12, fraction = 2)
+    private java.math.BigDecimal limiteCredito;
     public java.math.BigDecimal getLimiteCredito() { return limiteCredito; }
     public void setLimiteCredito(java.math.BigDecimal value) { this.limiteCredito = value; }
 
@@ -125,14 +133,17 @@ public class ClienteRequest {
     public Boolean getAutorizacaoLgpd() { return autorizacaoLgpd; }
     public void setAutorizacaoLgpd(Boolean value) { this.autorizacaoLgpd = value; }
 
+    @Size(max = 30)
     private String rg;
     public String getRg() { return rg; }
     public void setRg(String value) { this.rg = value; }
 
+    @Size(max = 60)
     private String categoria;
     public String getCategoria() { return categoria; }
     public void setCategoria(String value) { this.categoria = value; }
 
+    @Size(max = 40)
     private String indicadorIsencao;
     public String getIndicadorIsencao() { return indicadorIsencao; }
     public void setIndicadorIsencao(String value) { this.indicadorIsencao = value; }
@@ -143,6 +154,7 @@ public class ClienteRequest {
     public String getEmailSecundario() { return emailSecundario; }
     public void setEmailSecundario(String value) { this.emailSecundario = value; }
 
+    @Size(max = 255)
     private String outrosContatos;
     public String getOutrosContatos() { return outrosContatos; }
     public void setOutrosContatos(String value) { this.outrosContatos = value; }

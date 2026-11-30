@@ -121,11 +121,18 @@ class OrcamentoHttpContractIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long empresa(String suffix) {
-        return jdbc.queryForObject(
+        long empresaId = jdbc.queryForObject(
                 "insert into empresa (cnpj, nome_fantasia, razao_social, ativo, data_cadastro, empresa_principal) " +
                 "values (?, ?, ?, true, now(), false) returning id",
                 Long.class, suffix + "-" + Long.toString(System.nanoTime(), 36),
                 "Empresa " + suffix, "Empresa " + suffix);
+        jdbc.update("""
+                insert into assinaturas_empresas
+                    (empresa_id, plano_id, data_inicio, data_fim, valor_mensal, status)
+                select ?, id, current_date, current_date + 30, 0, 'ATIVO'
+                from planos_assinatura where nivel = 3 and ativo
+                """, empresaId);
+        return empresaId;
     }
 
     private String login(long empresa, String email) throws Exception {

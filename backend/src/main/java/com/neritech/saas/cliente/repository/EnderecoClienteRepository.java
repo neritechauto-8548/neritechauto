@@ -26,8 +26,8 @@ public interface EnderecoClienteRepository extends JpaRepository<EnderecoCliente
     List<EnderecoCliente> buscarDemaisPorCliente(@Param("clienteId") Long clienteId, @Param("enderecoId") Long enderecoId);
 
     @Modifying(flushAutomatically = true)
-    @Query("update EnderecoCliente e set e.principal = false where e.cliente.id = :clienteId and e.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
-    int limparPrincipalPorCliente(@Param("clienteId") Long clienteId);
+    @Query("update EnderecoCliente e set e.principal = false where e.cliente.id = :clienteId and (:preservarId is null or e.id <> :preservarId) and e.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
+    int limparPrincipalPorCliente(@Param("clienteId") Long clienteId, @Param("preservarId") Long preservarId);
 
     @Query("select case when (count(e) > 0) then true else false end from EnderecoCliente e where e.id = :id and e.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
     boolean existsByIdScoped(@Param("id") Long id);

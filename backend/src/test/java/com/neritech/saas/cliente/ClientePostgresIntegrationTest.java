@@ -7,8 +7,10 @@ import com.neritech.saas.cliente.domain.enums.TipoCliente;
 import com.neritech.saas.cliente.domain.enums.TipoContato;
 import com.neritech.saas.cliente.dto.ClienteRequest;
 import com.neritech.saas.cliente.dto.ContatoClienteRequest;
+import com.neritech.saas.cliente.dto.EnderecoClienteRequest;
 import com.neritech.saas.cliente.service.ClienteService;
 import com.neritech.saas.cliente.service.ContatoClienteService;
+import com.neritech.saas.cliente.service.EnderecoClienteService;
 import com.neritech.saas.common.exception.BusinessException;
 import com.neritech.saas.common.exception.ResourceNotFoundException;
 import com.neritech.saas.common.tenancy.TenantContext;
@@ -19,10 +21,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,6 +38,7 @@ class ClientePostgresIntegrationTest extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ClienteService clientes;
     @Autowired ContatoClienteService contatos;
+    @Autowired EnderecoClienteService enderecos;
     @Autowired EntityManager entidade;
 
     @AfterEach
@@ -115,6 +122,93 @@ class ClientePostgresIntegrationTest extends AbstractIntegrationTest {
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(jdbc.queryForObject("select count(*) from contatos_clientes where id = ? and empresa_id = ?",
                 Long.class, contatoId, outraEmpresa)).isZero();
+    }
+
+    @Test
+    void mantemContatoPrincipalAoEditarEPromoveSomenteOContatoSelecionado() {
+        oficina();
+        Long clienteId = clientes.create(pessoaFisica("Pessoa QA", null)).getId();
+        ContatoClienteRequest contato = new ContatoClienteRequest();
+        contato.setTipoContato(TipoContato.OUTROS);
+        contato.setContato("Primeiro contato");
+        contato.setPrincipal(true);
+        Long primeiro = contatos.criar(clienteId, contato).getId();
+
+        contato.setContato("Segundo contato");
+        contato.setPrincipal(false);
+        Long segundo = contatos.criar(clienteId, contato).getId();
+        contato.setPrincipal(true);
+        contatos.atualizar(segundo, contato);
+        contato.setContato("Segundo contato revisado");
+        contatos.atualizar(segundo, contato);
+        entidade.flush();
+        entidade.clear();
+
+        assertThat(contatos.buscarPorId(primeiro).getPrincipal()).isFalse();
+        assertThat(contatos.buscarPorId(segundo).getPrincipal()).isTrue();
+        assertThat(contatos.buscarPorId(segundo).getContato()).isEqualTo("Segundo contato revisado");
+    }
+
+    @Test
+    void mantemEnderecoPrincipalAoEditarEPreservaDemaisEnderecos() {
+        oficina();
+        Long clienteId = clientes.create(pessoaFisica("Pessoa QA", null)).getId();
+        EnderecoClienteRequest endereco = new EnderecoClienteRequest();
+        endereco.setCep("01001-000");
+        endereco.setLogradouro("Praça da Sé");
+        endereco.setNumero("1");
+        endereco.setBairro("Sé");
+        endereco.setCidade("São Paulo");
+        endereco.setEstado("SP");
+        endereco.setPrincipal(true);
+        Long principal = enderecos.create(clienteId, endereco).getId();
+
+        endereco.setPrincipal(false);
+        endereco.setNumero("2");
+        Long outro = enderecos.create(clienteId, endereco).getId();
+        endereco.setPrincipal(true);
+        endereco.setNumero("10");
+        enderecos.update(clienteId, principal, endereco);
+        entidade.flush();
+        entidade.clear();
+
+        assertThat(enderecos.findById(principal).getPrincipal()).isTrue();
+        assertThat(enderecos.findById(principal).getNumero()).isEqualTo("10");
+        assertThat(enderecos.findById(outro).getPrincipal()).isFalse();
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void cadastrosConcorrentesComMesmoCpfGravamApenasUmCliente() throws Exception {
+        long empresa = oficina();
+        var inicio = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var primeiro = executor.submit(() -> tentarCadastro(empresa, "529.982.247-25", inicio));
+            var segundo = executor.submit(() -> tentarCadastro(empresa, "52998224725", inicio));
+            inicio.countDown();
+            assertThat(java.util.List.of(primeiro.get(15, TimeUnit.SECONDS), segundo.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.CONFLICT);
+            assertThat(jdbc.queryForObject("select count(*) from cliente where empresa_id = ?",
+                    Long.class, empresa)).isOne();
+        } finally {
+            jdbc.update("delete from cliente where empresa_id = ?", empresa);
+            jdbc.update("delete from empresa where id = ?", empresa);
+        }
+    }
+
+    private HttpStatus tentarCadastro(long empresa, String cpf, CountDownLatch inicio) throws InterruptedException {
+        TenantContext.setCurrentTenant(empresa);
+        try {
+            if (!inicio.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Os dois cadastros não iniciaram.");
+            }
+            clientes.create(pessoaFisica("Cliente concorrente QA", cpf));
+            return HttpStatus.CREATED;
+        } catch (ResponseStatusException erro) {
+            return HttpStatus.valueOf(erro.getStatusCode().value());
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     private long oficina() {

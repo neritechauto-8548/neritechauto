@@ -1,6 +1,7 @@
 package com.neritech.saas.cliente.service;
 
 import com.neritech.saas.common.exception.ResourceNotFoundException;
+import com.neritech.saas.common.tenancy.TenantContext;
 import com.neritech.saas.cliente.domain.Cliente;
 import com.neritech.saas.cliente.domain.enums.StatusCliente;
 import com.neritech.saas.cliente.domain.enums.TipoCliente;
@@ -136,6 +137,8 @@ public class ClienteService {
             throw new BusinessException("O " + tipo + " informado é inválido.");
         }
         String documento = ClienteSpecification.normalizarDocumento(valor);
+        String chave = "cliente:" + TenantContext.getCurrentTenant() + ":" + tipo + ":" + documento;
+        repository.bloquearDocumentoParaEscrita(chave);
         if (repository.exists(ClienteSpecification.documentoDeOutroCliente(documento, juridica, id))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um cliente com este " + tipo + ".");
         }

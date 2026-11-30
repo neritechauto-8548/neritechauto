@@ -30,7 +30,7 @@ public class ContatoClienteController {
         this.service = service;
     }
 
-    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','CLIENTE_CRIAR','CLIENTE_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','CLIENTE_CRIAR','CLIENTE_EDITAR','perm_cliente_visualizar_clientes','perm_cliente_adicionar_clientes','perm_cliente_editar_clientes')")
     @GetMapping
     @Operation(summary = "Listar contatos do cliente")
     public Page<ContatoClienteResponse> listar(@PathVariable Long clienteId, Pageable pageable) {
@@ -38,7 +38,7 @@ public class ContatoClienteController {
         return page.map(ContatoClienteMapper::toResponse);
     }
 
-    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','CLIENTE_CRIAR','CLIENTE_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','CLIENTE_CRIAR','CLIENTE_EDITAR','perm_cliente_visualizar_clientes','perm_cliente_adicionar_clientes','perm_cliente_editar_clientes')")
     @GetMapping("/{id}")
     @Operation(summary = "Buscar contato por ID")
     public ContatoClienteResponse buscar(@PathVariable Long clienteId, @PathVariable Long id) {
@@ -49,7 +49,7 @@ public class ContatoClienteController {
         return ContatoClienteMapper.toResponse(contato);
     }
 
-    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('CLIENTE_CRIAR','CLIENTE_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('CLIENTE_CRIAR','CLIENTE_EDITAR','perm_cliente_adicionar_clientes','perm_cliente_editar_clientes')")
     @PostMapping
     @Operation(summary = "Criar contato para cliente")
     public ResponseEntity<ContatoClienteResponse> criar(@PathVariable Long clienteId,
@@ -58,7 +58,7 @@ public class ContatoClienteController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ContatoClienteMapper.toResponse(criado));
     }
 
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('CLIENTE_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('CLIENTE_EDITAR','perm_cliente_editar_clientes')")
     @PutMapping("/{id}")
     @Operation(summary = "Atualizar contato do cliente")
     public ContatoClienteResponse atualizar(@PathVariable Long clienteId,
@@ -73,7 +73,7 @@ public class ContatoClienteController {
         return ContatoClienteMapper.toResponse(service.atualizar(id, request));
     }
 
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('CLIENTE_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('CLIENTE_EDITAR','perm_cliente_editar_clientes')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Remover contato do cliente")

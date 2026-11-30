@@ -54,6 +54,16 @@ describe('Application Shell roles and navigation', () => {
     expect(roles.addRole).toHaveBeenCalledWith('MECANICO', ['OS_VISUALIZAR']);
   });
 
+  it('permite consultar clientes com a permissão do catálogo sem liberar edição ou módulos gerais', () => {
+    (startup as any).setPermissions({
+      funcoes: ['CONSULTA'],
+      permissions: ['perm_cliente_visualizar_clientes'],
+    });
+    expect(permissions.loadPermissions).toHaveBeenCalledWith([
+      'perm_cliente_visualizar_clientes', 'CLIENTE_VISUALIZAR',
+    ]);
+  });
+
   it('applies administrator permissions only to an administrator', () => {
     (startup as any).setPermissions({ funcoes: ['ADMIN'], permissions: ['OS_VISUALIZAR'] });
     const loaded = permissions.loadPermissions.calls.mostRecent().args[0] as string[];

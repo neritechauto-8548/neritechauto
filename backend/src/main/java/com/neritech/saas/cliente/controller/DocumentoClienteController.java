@@ -23,19 +23,19 @@ public class DocumentoClienteController {
     public DocumentoClienteController(DocumentoClienteService service) { this.service = service; }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','perm_cliente_visualizar_clientes')")
     public Page<DocumentoClienteResponse> list(@PathVariable Long clienteId, Pageable pageable) {
         return service.list(clienteId, pageable);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','perm_cliente_visualizar_clientes')")
     public DocumentoClienteResponse get(@PathVariable Long clienteId, @PathVariable Long id) {
         return service.get(clienteId, id);
     }
 
     @PostMapping(path = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('CLIENTE_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('CLIENTE_EDITAR','perm_cliente_editar_clientes')")
     public ResponseEntity<DocumentoClienteResponse> upload(
             @PathVariable Long clienteId,
             @RequestPart("file") MultipartFile file,
@@ -45,7 +45,7 @@ public class DocumentoClienteController {
     }
 
     @GetMapping("/{id}/download")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','perm_cliente_visualizar_clientes')")
     public ResponseEntity<byte[]> download(@PathVariable Long clienteId, @PathVariable Long id) {
         var doc = service.requireDocumento(clienteId, id);
         HttpHeaders headers = new HttpHeaders();
@@ -58,7 +58,7 @@ public class DocumentoClienteController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('CLIENTE_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('CLIENTE_EDITAR','perm_cliente_editar_clientes')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long clienteId, @PathVariable Long id) {
         service.delete(clienteId, id);

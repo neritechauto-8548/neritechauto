@@ -19,6 +19,11 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 @Repository
 public interface ClienteRepository extends JpaRepository<Cliente, Long>, JpaSpecificationExecutor<Cliente> {
     Optional<Cliente> findByIdAndEmpresaId(Long id, Long empresaId);
+
+    // Serializa a verificação de duplicidade até o fim da transação.
+    @Query(value = "select true from pg_advisory_xact_lock(hashtextextended(:chave, 0))", nativeQuery = true)
+    boolean bloquearDocumentoParaEscrita(@Param("chave") String chave);
+
     @Query("select c from Cliente c where c.id = :id and c.empresaId = ?#{T(com.neritech.saas.common.tenancy.TenantContext).getCurrentTenant()}")
     Optional<Cliente> findByIdScoped(@Param("id") Long id);
 

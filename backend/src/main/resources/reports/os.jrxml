@@ -7,6 +7,7 @@
 	<parameter name="NOME_CLIENTE" class="java.lang.String"/>
 	<parameter name="PLACA_VEICULO" class="java.lang.String"/>
 	<parameter name="TOTAL_OS" class="java.math.BigDecimal"/>
+	<parameter name="SEM_ITENS" class="java.lang.Boolean"/>
 	
     <!-- FIELDS -->
     <field name="descricao" class="java.lang.String"/>
@@ -20,6 +21,7 @@
 	</background>
 	<title>
 		<band height="79" splitType="Stretch">
+			<printWhenExpression><![CDATA[!Boolean.TRUE.equals($P{SEM_ITENS})]]></printWhenExpression>
 			<textField>
 				<reportElement x="0" y="10" width="555" height="30" uuid="6f08226e-41e9-467b-b02f-38290e447545"/>
 				<textElement textAlignment="Center">
@@ -41,6 +43,13 @@
             <rectangle>
 				<reportElement x="0" y="0" width="555" height="60" uuid="63d23714-d830-4e45-8173-9a3d463c7b74"/>
 			</rectangle>
+			<textField>
+				<reportElement x="285" y="10" width="260" height="20">
+					<printWhenExpression><![CDATA[Boolean.TRUE.equals($P{SEM_ITENS})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right"><font isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$P{NOME_EMPRESA}]]></textFieldExpression>
+			</textField>
 			<textField>
 				<reportElement x="100" y="10" width="180" height="20" uuid="a1b2c3d4-e5f6-4789-8901-234567890abc"/>
 				<textFieldExpression><![CDATA[$P{NUMERO_OS}]]></textFieldExpression>

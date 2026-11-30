@@ -34,6 +34,7 @@ fi
 maven_settings_args=()
 proxy_url="${HTTPS_PROXY:-${https_proxy:-${HTTP_PROXY:-${http_proxy:-}}}}"
 if [[ -n "$proxy_url" ]]; then
+  mkdir -p "$DEV_RUNTIME_DIR/tools"
   maven_settings_file="$DEV_RUNTIME_DIR/tools/maven-test-settings.xml"
   python3 - "$proxy_url" "$maven_settings_file" <<'PY'
 import sys

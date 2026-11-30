@@ -220,6 +220,7 @@ public class RelatorioImpressaoController {
         params.put("NOME_CLIENTE", os.nomeCliente() != null ? os.nomeCliente() : "Consumidor");
         params.put("PLACA_VEICULO", os.placaVeiculo() != null ? os.placaVeiculo() : "N/A");
         params.put("TOTAL_OS", os.valorTotal() != null ? os.valorTotal() : BigDecimal.ZERO);
+        params.put("SEM_ITENS", itens.isEmpty());
 
         // 4. Gerar PDF com DataSource
         byte[] pdfBytes = jasperService.gerarRelatorioPdf("os", params, itens);

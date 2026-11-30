@@ -588,7 +588,10 @@ export class Cliente implements OnInit {
   }
 
   get canOpenClient(): boolean {
-    return this.isUxPreview || !!this.permissionsService.getPermission('CLIENTE_EDITAR') || !!this.permissionsService.getPermission('GERAL_USUARIO');
+    return this.isUxPreview
+      || !!this.permissionsService.getPermission('CLIENTE_VISUALIZAR')
+      || !!this.permissionsService.getPermission('CLIENTE_EDITAR')
+      || !!this.permissionsService.getPermission('GERAL_USUARIO');
   }
 
   get canOpenVehicles(): boolean {

@@ -5,8 +5,6 @@ import com.neritech.saas.cliente.domain.ContatoCliente;
 import com.neritech.saas.cliente.dto.ContatoClienteRequest;
 import com.neritech.saas.cliente.mapper.ContatoClienteMapper;
 import com.neritech.saas.cliente.repository.ContatoClienteRepository;
-import com.neritech.saas.cliente.service.ClienteService;
-import com.neritech.saas.common.tenancy.TenantContext;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,7 +44,7 @@ public class ContatoClienteService {
         c.setCliente(cliente);
 
         if (Boolean.TRUE.equals(c.getPrincipal())) {
-            repository.clearPrincipal(clienteId);
+            repository.clearPrincipal(clienteId, null);
         }
         return repository.save(c);
     }
@@ -54,11 +52,10 @@ public class ContatoClienteService {
     @Transactional
     public ContatoCliente atualizar(Long id, ContatoClienteRequest request) {
         ContatoCliente existente = buscarPorId(id);
-        ContatoClienteMapper.updateEntity(existente, request);
-
-        if (Boolean.TRUE.equals(existente.getPrincipal())) {
-            repository.clearPrincipal(existente.getCliente().getId());
+        if (Boolean.TRUE.equals(request.getPrincipal())) {
+            repository.clearPrincipal(existente.getCliente().getId(), id);
         }
+        ContatoClienteMapper.updateEntity(existente, request);
         return repository.save(existente);
     }
 
