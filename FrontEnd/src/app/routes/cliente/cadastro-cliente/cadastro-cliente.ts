@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, OnInit, inject, forwardRef } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, Output, OnInit, inject, forwardRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -290,6 +290,14 @@ export class CadastroCliente implements OnInit {
   alternarCategoriasCliente(): void {
     this.categoriaAberta = !this.categoriaAberta;
     if (this.categoriaAberta && !this.categoriasCliente.length) this.carregarCategoriasCliente();
+  }
+
+  @HostListener('document:click', ['$event'])
+  fecharCategoriasAoClicarFora(event: MouseEvent): void {
+    if (!this.categoriaAberta) return;
+    const alvo = event.target;
+    if (alvo instanceof Element && alvo.closest('.nt-client-record-category')) return;
+    this.categoriaAberta = false;
   }
 
   carregarCategoriasCliente(): void {

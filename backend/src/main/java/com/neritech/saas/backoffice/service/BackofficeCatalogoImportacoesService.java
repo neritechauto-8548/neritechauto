@@ -31,7 +31,8 @@ public class BackofficeCatalogoImportacoesService {
                        i.atualizados, i.ignorados, i.com_erro, i.iniciada_em, i.concluida_em,
                        floor(extract(epoch from (coalesce(i.concluida_em, current_timestamp) - i.iniciada_em)))
                            as duracao_segundos,
-                       i.checkpoint, i.ultimo_erro, a.nome as criada_por
+                       i.checkpoint, i.ultimo_erro, a.nome as criada_por,
+                       i.arquivo_nome, i.arquivo_sha256, i.arquivo_tamanho_bytes, i.publicar_no_cadastro
                 from catalogo_importacoes i
                 join catalogo_fontes f on f.id = i.fonte_id
                 left join catalogo_tipos_veiculo t on t.id = i.tipo_veiculo_id
@@ -76,7 +77,9 @@ public class BackofficeCatalogoImportacoesService {
                 rs.getLong("atualizados"), rs.getLong("ignorados"), rs.getLong("com_erro"),
                 iniciada == null ? null : iniciada.toInstant(), concluida == null ? null : concluida.toInstant(),
                 Math.max(0, rs.getLong("duracao_segundos")), rs.getString("checkpoint"),
-                rs.getString("ultimo_erro"), rs.getString("criada_por"));
+                rs.getString("ultimo_erro"), rs.getString("criada_por"), rs.getString("arquivo_nome"),
+                rs.getString("arquivo_sha256"), (Long) rs.getObject("arquivo_tamanho_bytes"),
+                rs.getBoolean("publicar_no_cadastro"));
     }
 
     private void validarPagina(int pagina, int tamanho) {

@@ -20,6 +20,9 @@
   </div>
 
   <div class="nt-topbar-actions">
+    @if (ambiente === 'dev' || ambiente === 'hml') {
+      <span class="nt-environment-badge" [attr.data-environment]="ambiente">{{ ambiente === 'dev' ? 'DEV' : 'HML' }}</span>
+    }
     <button class="nt-topbar-icon nt-help-action" type="button" (click)="abrirAjuda()" aria-label="Abrir Central de ajuda" matTooltip="Central de ajuda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4v12l-8 4-8-4V6l8-4Z"/><path d="M9.5 9a2.7 2.7 0 0 1 5 1.3c0 2-2.5 2-2.5 3.8M12 17h.01"/></svg></button>
     <app-notification />
     <app-user />

@@ -150,3 +150,79 @@
 :host-context(html.tema-texto-negrito) :is(.nt-vehicle-page, .nt-vehicle-filter) :is(button, label, a, strong) {
   font-weight: var(--neritech-weight-medium);
 }
+
+:host-context(html.theme-dark) .nt-vehicle-page {
+  color: #e5e7eb;
+  background: #1f2022;
+}
+
+:host-context(html.theme-dark) .nt-vehicle-head h1 { color: #f1f3f5; }
+:host-context(html.theme-dark) .nt-vehicle-head h1 small { color: #a9c2ff; }
+
+:host-context(html.theme-dark) .nt-vehicle-toolbar input,
+:host-context(html.theme-dark) .nt-vehicle-sort select,
+:host-context(html.theme-dark) .nt-vehicle-toolbar button,
+:host-context(html.theme-dark) .nt-vehicle-outline,
+:host-context(html.theme-dark) .nt-vehicle-paging button,
+:host-context(html.theme-dark) .nt-vehicle-message button {
+  color: #e5e7eb;
+  background: #2b2d30;
+  border-color: #484b50;
+  color-scheme: dark;
+}
+
+:host-context(html.theme-dark) .nt-vehicle-toolbar input::placeholder,
+:host-context(html.theme-dark) .nt-vehicle-message { color: #aab4c2; }
+
+:host-context(html.theme-dark) .nt-vehicle-toolbar button:hover,
+:host-context(html.theme-dark) .nt-vehicle-outline:hover,
+:host-context(html.theme-dark) .nt-vehicle-paging button:not(:disabled):hover {
+  background: #383b40;
+}
+
+:host-context(html.theme-dark) .nt-vehicle-results {
+  background: #252729;
+  border-color: #414449;
+  box-shadow: none;
+}
+
+:host-context(html.theme-dark) .nt-vehicle-results-bar,
+:host-context(html.theme-dark) .nt-vehicle-table th,
+:host-context(html.theme-dark) .nt-vehicle-table td,
+:host-context(html.theme-dark) .nt-vehicle-paging {
+  border-color: #414449;
+}
+
+:host-context(html.theme-dark) .nt-vehicle-results-bar,
+:host-context(html.theme-dark) .nt-vehicle-table th { color: #aab4c2; }
+:host-context(html.theme-dark) .nt-vehicle-table td { color: #e1e5ea; }
+:host-context(html.theme-dark) .nt-vehicle-table td strong { color: #f1f3f5; }
+:host-context(html.theme-dark) .nt-vehicle-model button,
+:host-context(html.theme-dark) .nt-vehicle-table td>a { color: #a9c2ff; }
+:host-context(html.theme-dark) .nt-vehicle-model small,
+:host-context(html.theme-dark) .nt-vehicle-brand-type { color: #aab4c2; }
+:host-context(html.theme-dark) .nt-vehicle-table tbody tr:hover { background: #303338; }
+
+:host-context(html.theme-dark) .nt-vehicle-model img,
+:host-context(html.theme-dark) .nt-vehicle-no-image {
+  color: #b7c0cc;
+  background: #2b2d30;
+  border-color: #484b50;
+}
+
+:host-context(html.theme-dark) .nt-vehicle-delete:hover { background: #492d32; }
+:host-context(html.theme-dark) .nt-vehicle-filter,
+:host-context(html.theme-dark) .nt-vehicle-create-panel { color: #e5e7eb; background: #252729; }
+:host-context(html.theme-dark) .nt-vehicle-filter header,
+:host-context(html.theme-dark) .nt-vehicle-filter footer { border-color: #414449; }
+:host-context(html.theme-dark) .nt-vehicle-filter-grid input {
+  color: #e5e7eb;
+  background: #2b2d30;
+  border-color: #484b50;
+  color-scheme: dark;
+}
+:host-context(html.theme-dark) .nt-vehicle-filter footer button:not(.nt-vehicle-primary) {
+  color: #e5e7eb;
+  background: #2b2d30;
+  border-color: #484b50;
+}

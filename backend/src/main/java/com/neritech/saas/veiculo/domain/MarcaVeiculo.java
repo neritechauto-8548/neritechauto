@@ -17,7 +17,7 @@ public class MarcaVeiculo extends TenantEntity {
 
     @NotBlank(message = "O nome da marca é obrigatório")
     @Size(max = 100, message = "O nome da marca deve ter no máximo 100 caracteres")
-    @Column(name = "nome", nullable = false, length = 100, unique = true)
+    @Column(name = "nome", nullable = false, length = 100)
     private String nome;
 
     public MarcaVeiculo() {

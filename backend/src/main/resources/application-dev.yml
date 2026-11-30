@@ -1,4 +1,20 @@
 spring:
+  datasource:
+    url: ${DATABASE_URL_DEV}
+    username: ${DATABASE_USERNAME_DEV}
+    password: ${DATABASE_PASSWORD_DEV}
+  security:
+    jwt:
+      secret: ${JWT_SECRET_DEV}
+  mail:
+    host: ${DEV_MAIL_HOST:localhost}
+    port: ${DEV_MAIL_PORT:1025}
+    username: ${DEV_MAIL_USERNAME:}
+    password: ${DEV_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: false
   mvc:
     throw-exception-if-no-handler-found: true
   web:
@@ -11,8 +27,49 @@ server:
     context-path: /api
 
 stripe:
+  api:
+    key: ${STRIPE_SECRET_KEY_DEV:}
+  publishable-key: ${STRIPE_PUBLISHABLE_KEY_DEV:}
+  webhook.secret: ${STRIPE_WEBHOOK_SECRET_DEV:}
   require-test-key: true
+  price:
+    monthly-id: ${STRIPE_PRICE_MONTHLY_ID_DEV:}
+    yearly-id: ${STRIPE_PRICE_YEARLY_ID_DEV:}
+  checkout:
+    success-url: ${STRIPE_SUCCESS_URL_DEV:http://localhost:4200/configuracoes/assinatura?checkout=success}
+    cancel-url: ${STRIPE_CANCEL_URL_DEV:http://localhost:4200/configuracoes/assinatura?checkout=cancel}
+  portal.return-url: ${STRIPE_PORTAL_RETURN_URL_DEV:http://localhost:4200/configuracoes/assinatura}
+  default.plan-id: ${STRIPE_DEFAULT_PLAN_ID_DEV:}
+  trial:
+    days: ${STRIPE_TRIAL_DAYS_DEV:14}
+    product-id: ${STRIPE_PRODUCT_PLUS_ID_DEV:}
+    price.id: ${STRIPE_PRICE_PLUS_ID_DEV:}
+  segundo-plano:
+    price-id: ${STRIPE_PRICE_SEGUNDO_PLANO_ID_DEV:}
+    product-id: ${STRIPE_PRODUCT_SEGUNDO_PLANO_ID_DEV:}
 
 neritech:
+  ambiente:
+    id: dev
+    database-name: ${DB_NAME_DEV:nerisys}
+    database-hosts: ${DATABASE_ALLOWED_HOSTS_DEV:localhost,127.0.0.1,::1}
+  cors:
+    allowed-origins: http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:4200,http://127.0.0.1:4200,http://localhost:4201,http://127.0.0.1:4201,http://localhost:5173,http://localhost:5174
+  backoffice:
+    jwt-secret: ${BACKOFFICE_JWT_SECRET_DEV:}
+    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY_DEV:}
+    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY_DEV:}
+    allowed-origin: ${BACKOFFICE_ORIGIN_DEV:http://localhost:3002}
+    cookie-secure: false
+    bootstrap:
+      nome: ${BACKOFFICE_BOOTSTRAP_DEV_NAME:}
+      email: ${BACKOFFICE_BOOTSTRAP_DEV_EMAIL:}
+      senha: ${BACKOFFICE_BOOTSTRAP_DEV_PASSWORD:}
+      totp-segredo: ${BACKOFFICE_BOOTSTRAP_DEV_TOTP_SECRET:}
+  identidade:
+    hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY_DEV:}
+    chave-aes: ${NERITECH_IDENTITY_AES_KEY_DEV:}
   diagnostics:
     expose-exceptions: ${NERITECH_DEBUG_ERRORS:false}
+  platform-admin:
+    email: ${NERITECH_PLATFORM_ADMIN_EMAIL_DEV:}

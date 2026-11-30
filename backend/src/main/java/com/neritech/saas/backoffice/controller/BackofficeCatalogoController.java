@@ -3,12 +3,14 @@ package com.neritech.saas.backoffice.controller;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoLinha;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoImportacao;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoImportacaoItem;
+import com.neritech.saas.backoffice.dto.BackofficeCatalogoArquivoImportacaoRecebida;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoResumo;
 import com.neritech.saas.backoffice.dto.BackofficeCatalogoTipo;
 import com.neritech.saas.backoffice.dto.BackofficePageResponse;
 import com.neritech.saas.backoffice.security.BackofficeIdentity;
 import com.neritech.saas.backoffice.service.BackofficeCatalogoFontesService;
 import com.neritech.saas.backoffice.service.BackofficeCatalogoImportacoesService;
+import com.neritech.saas.backoffice.service.BackofficeCatalogoArquivoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -17,16 +19,19 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -42,13 +47,13 @@ public class BackofficeCatalogoController {
     private final JdbcTemplate banco;
     private final BackofficeCatalogoFontesService fontesService;
     private final BackofficeCatalogoImportacoesService importacoesService;
+    private final BackofficeCatalogoArquivoService arquivoService;
 
     public record RevisaoLicencaRequest(@NotNull Integer versao,
                                         @NotBlank @Size(max = 24) String situacao,
                                         @NotBlank @Size(max = 500) String termosUrl,
                                         @NotBlank @Size(min = 10, max = 1000) String justificativa,
-                                        @NotBlank String senhaAtual,
-                                        @NotBlank @Size(min = 6, max = 8) String codigoMfa) {}
+                                        @NotBlank String senhaAtual) {}
 
     @PutMapping("/fontes/{codigo}/licenca")
     @PreAuthorize("hasAuthority('catalogo.editar')")
@@ -57,7 +62,19 @@ public class BackofficeCatalogoController {
     public void revisarLicenca(@PathVariable String codigo, @Valid @RequestBody RevisaoLicencaRequest request,
                                @AuthenticationPrincipal BackofficeIdentity administrador) {
         fontesService.revisar(codigo, request.versao(), request.situacao(), request.termosUrl(),
-                request.justificativa(), request.senhaAtual(), request.codigoMfa(), administrador);
+                request.justificativa(), request.senhaAtual(), administrador);
+    }
+
+    @PostMapping(value = "/importacoes/arquivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('catalogo.editar')")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Validar e enfileirar uma carga CSV autorizada do catálogo")
+    public BackofficeCatalogoArquivoImportacaoRecebida importarArquivo(
+            @RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(defaultValue = "false") boolean publicarNoCadastro,
+            @RequestParam String senhaAtual,
+            @AuthenticationPrincipal BackofficeIdentity administrador) {
+        return arquivoService.receber(arquivo, publicarNoCadastro, senhaAtual, administrador);
     }
 
     @GetMapping("/resumo")

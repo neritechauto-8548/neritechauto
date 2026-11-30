@@ -11,11 +11,11 @@ const PROXY_CONFIG = {
 
   // Backend local da aplicação
   '/api/**': {
-    target: 'http://localhost:8080',
+    target: process.env.NERITECH_LOCAL_API_URL || 'http://localhost:8080',
     changeOrigin: true,
     secure: false,
     logLevel: 'debug',
-    // Mantém o prefixo /api no destino: /api/foo -> http://localhost:8080/api/foo
+    // Mantém o prefixo /api no destino: /api/foo -> <API local>/api/foo
     // Se o backend não tiver o prefixo /api, descomente a linha abaixo:
     // pathRewrite: { '^/api': '' },
   },

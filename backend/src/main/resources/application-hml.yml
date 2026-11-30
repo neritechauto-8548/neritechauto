@@ -1,0 +1,91 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL_HML}
+    username: ${DATABASE_USERNAME_HML}
+    password: ${DATABASE_PASSWORD_HML}
+  security:
+    jwt:
+      secret: ${JWT_SECRET_HML}
+  mail:
+    host: ${SMTP_HOST_HML}
+    port: ${SMTP_PORT_HML:1025}
+    username: ${SMTP_USERNAME_HML:}
+    password: ${SMTP_PASSWORD_HML:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH_HML:false}
+          starttls:
+            enable: ${SMTP_STARTTLS_HML:false}
+
+server:
+  port: ${PORT:8080}
+  servlet:
+    context-path: /api
+  forward-headers-strategy: framework
+
+stripe:
+  api:
+    key: ${STRIPE_SECRET_KEY_HML}
+  publishable-key: ${STRIPE_PUBLISHABLE_KEY_HML}
+  webhook.secret: ${STRIPE_WEBHOOK_SECRET_HML}
+  require-test-key: true
+  price:
+    monthly-id: ${STRIPE_PRICE_MONTHLY_ID_HML}
+    yearly-id: ${STRIPE_PRICE_YEARLY_ID_HML}
+  checkout:
+    success-url: ${STRIPE_SUCCESS_URL_HML}
+    cancel-url: ${STRIPE_CANCEL_URL_HML}
+  portal:
+    return-url: ${STRIPE_PORTAL_RETURN_URL_HML}
+    configuration-id: ${STRIPE_PORTAL_CONFIGURATION_ID_HML:}
+  default.plan-id: ${STRIPE_DEFAULT_PLAN_ID_HML}
+  trial:
+    days: ${STRIPE_TRIAL_DAYS_HML:14}
+    product-id: ${STRIPE_PRODUCT_PLUS_ID_HML}
+    price.id: ${STRIPE_PRICE_PLUS_ID_HML}
+  segundo-plano:
+    price-id: ${STRIPE_PRICE_SEGUNDO_PLANO_ID_HML}
+    product-id: ${STRIPE_PRODUCT_SEGUNDO_PLANO_ID_HML}
+
+frontend.url: ${SAAS_URL_HML:https://app-hml.neritechauto.com.br}
+
+neritech:
+  bootstrap:
+    enabled: false
+    email: ""
+    password: ""
+  ambiente:
+    id: hml
+    database-name: ${DB_NAME_HML}
+    database-hosts: ${DATABASE_ALLOWED_HOSTS_HML}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS_HML:https://hml.neritechauto.com.br,https://app-hml.neritechauto.com.br,https://portal-hml.neritechauto.com.br,https://backoffice-hml.neritechauto.com.br}
+  backoffice:
+    jwt-secret: ${BACKOFFICE_JWT_SECRET_HML}
+    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY_HML}
+    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY_HML}
+    allowed-origin: ${BACKOFFICE_URL_HML:https://backoffice-hml.neritechauto.com.br}
+    cookie-secure: true
+    bootstrap:
+      nome: ${BACKOFFICE_BOOTSTRAP_HML_NAME:}
+      email: ${BACKOFFICE_BOOTSTRAP_HML_EMAIL:}
+      senha: ${BACKOFFICE_BOOTSTRAP_HML_PASSWORD:}
+      totp-segredo: ${BACKOFFICE_BOOTSTRAP_HML_TOTP_SECRET:}
+  identidade:
+    hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY_HML}
+    chave-aes: ${NERITECH_IDENTITY_AES_KEY_HML}
+  platform-admin:
+    email: ${NERITECH_PLATFORM_ADMIN_EMAIL_HML:}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED_HML:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED_HML:false}
+
+logging:
+  level:
+    root: INFO
+    com.neritech.saas: INFO
+    org.hibernate: WARN

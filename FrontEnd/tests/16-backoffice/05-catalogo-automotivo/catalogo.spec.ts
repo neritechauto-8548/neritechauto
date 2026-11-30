@@ -49,7 +49,8 @@ test('registra avaliação da licença da fonte com confirmação e reautentica�
   await page.route('**/v1/backoffice/catalogo/marcas**', route => route.fulfill({ json: { itens: [], pagina: 0, tamanho: 25, totalItens: 0, totalPaginas: 0 } }));
   await page.route('**/v1/backoffice/catalogo/fontes/IMPORTACAO_AUTORIZADA/licenca', async route => {
     const body = route.request().postDataJSON();
-    expect(body).toMatchObject({ versao: 0, situacao: 'VALIDADA', termosUrl: 'https://fornecedor.example/termos', senhaAtual: 'senha-de-teste', codigoMfa: '123456' });
+    expect(body).toMatchObject({ versao: 0, situacao: 'VALIDADA', termosUrl: 'https://fornecedor.example/termos', senhaAtual: 'senha-de-teste' });
+    expect(body).not.toHaveProperty('codigoMfa');
     avaliada = true;
     await route.fulfill({ status: 204 });
   });
@@ -59,7 +60,6 @@ test('registra avaliação da licença da fonte com confirmação e reautentica�
   await page.getByLabel('URL HTTPS dos termos').fill('https://fornecedor.example/termos');
   await page.getByLabel('Justificativa').fill('Termos permitem importação e armazenamento conforme contrato.');
   await page.getByLabel('Senha atual').fill('senha-de-teste');
-  await page.getByLabel('Código MFA').fill('123456');
   await page.getByRole('checkbox', { name: /Confirmo que revisei/ }).check();
   await page.getByRole('button', { name: 'Registrar decisão' }).click();
 

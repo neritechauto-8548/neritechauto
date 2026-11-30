@@ -592,6 +592,40 @@ html.theme-dark .nt-client-vehicle-dialog :is(.nt-ref-vehicle-fields input,
   color-scheme: dark;
 }
 
+html.theme-dark .nt-client-vehicle-dialog .modern-select,
+html.theme-dark .nt-client-vehicle-dialog .modern-select .p-select-label,
+html.theme-dark .nt-client-vehicle-dialog .modern-select .p-select-dropdown {
+  background: #2c2c2c !important;
+  border-color: #555 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .nt-client-vehicle-dialog .modern-select .p-select-label.p-placeholder {
+  color: #a3a3a3 !important;
+}
+
+/* Os menus dos p-select são anexados ao body, fora do drawer. */
+html.theme-dark .p-select-overlay {
+  background: #262626 !important;
+  border-color: #505050 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .p-select-overlay .p-select-list,
+html.theme-dark .p-select-overlay .p-select-option {
+  background: #262626 !important;
+  color: #e5e7eb !important;
+}
+
+html.theme-dark .p-select-overlay .p-select-option:not(.p-select-option-selected):not(.p-disabled):hover {
+  background: #383838 !important;
+}
+
+html.theme-dark .p-select-overlay .p-select-option.p-select-option-selected {
+  background: #304766 !important;
+  color: #edf3ff !important;
+}
+
 html.theme-dark .nt-client-vehicle-dialog :is(.nt-ref-vehicle-fields input,
   .nt-ref-vehicle-lookup input, .nt-ref-customer-menu > input)::placeholder {
   color: #a3a3a3 !important;

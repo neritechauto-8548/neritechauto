@@ -1,15 +1,12 @@
 spring:
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:prod}
+    active: ${SPRING_PROFILES_ACTIVE:dev}
   servlet:
     multipart:
       max-file-size: 30MB
       max-request-size: 32MB
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME}
-    password: ${DATABASE_PASSWORD}
 
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
@@ -33,63 +30,41 @@ spring:
     default-schema: public
     schemas: public
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+          show-details: never
+
   security:
     jwt:
-      secret: ${JWT_SECRET:}
       expiration: ${JWT_EXPIRATION:86400000}
       refresh-token:
         expiration: ${JWT_REFRESH_EXPIRATION:604800000}
-
-  mail:
-    host: ${SMTP_HOST}
-    port: ${SMTP_PORT}
-    username: ${SMTP_USERNAME}
-    password: ${SMTP_PASSWORD}
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
-
-stripe:
-  api:
-    key: ${STRIPE_SECRET_KEY:}
-  require-test-key: ${STRIPE_REQUIRE_TEST_KEY:true}
-  publishable-key: ${STRIPE_PUBLISHABLE_KEY:${STRIPE_PUBLIC_KEY:}}
-  price:
-    monthly-id: ${STRIPE_PRICE_MONTHLY_ID:}
-    yearly-id: ${STRIPE_PRICE_YEARLY_ID:}
-  checkout:
-    success-url: ${STRIPE_SUCCESS_URL:${STRIPE_CHECKOUT_SUCCESS_URL:http://localhost:4200/configuracoes/assinatura?checkout=success}}
-    cancel-url: ${STRIPE_CANCEL_URL:${STRIPE_CHECKOUT_CANCEL_URL:http://localhost:4200/configuracoes/assinatura?checkout=cancel}}
-  portal:
-    return-url: ${STRIPE_PORTAL_RETURN_URL:http://localhost:4200/configuracoes/assinatura}
-    configuration-id: ${STRIPE_PORTAL_CONFIGURATION_ID:}
-  default:
-    plan-id: ${STRIPE_DEFAULT_PLAN_ID:}
-  trial:
-    days: ${STRIPE_TRIAL_DAYS:14}
-    product-id: ${STRIPE_PRODUCT_PLUS_ID:${STRIPE_PRODUCT_NERITECH_ULTRA:}}
-    price:
-      id: ${STRIPE_PRICE_PLUS_ID:${STRIPE_TRIAL_PRICE_ID:}}
-  segundo-plano:
-    price-id: ${STRIPE_PRICE_SEGUNDO_PLANO_ID:}
-    product-id: ${STRIPE_PRODUCT_SEGUNDO_PLANO_ID:${STRIPE_PRODUCT_NERITECH_PRO:}}
-  webhook:
-    secret: ${STRIPE_WEBHOOK_SECRET:}
 
 # Para diagnosticar EXCEÇÕES no computador local (inclusive com profile prod):
 # PowerShell: $env:NERITECH_DEBUG_ERRORS='true'
 # Resposta detalhada somente para conexões locais (127.0.0.1 / ::1).
 neritech:
+  ambiente:
+    database-name: ${NERITECH_DATABASE_NAME:}
+    database-hosts: ${NERITECH_DATABASE_ALLOWED_HOSTS:}
   platform-admin:
     email: ${NERITECH_PLATFORM_ADMIN_EMAIL:}
   backoffice:
     jwt-secret: ${BACKOFFICE_JWT_SECRET:}
     mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY:}
     audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY:}
-    allowed-origin: ${BACKOFFICE_ORIGIN:http://localhost:3001}
+    allowed-origin: ${BACKOFFICE_ORIGIN:http://localhost:3002}
     cookie-secure: ${BACKOFFICE_COOKIE_SECURE:false}
     sessao-duracao: PT30M
     bootstrap:

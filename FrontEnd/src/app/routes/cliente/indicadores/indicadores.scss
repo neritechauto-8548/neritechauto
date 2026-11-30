@@ -106,3 +106,72 @@
 .nt-ci-age-summary>span,.nt-ci-age-summary b{font-size:11px}
 @media(max-width:900px){.nt-ci-page{padding:16px 18px 30px}.nt-ci-bottom article{min-height:480px}}
 @media(max-width:580px){.nt-ci-page{padding:14px 12px 25px}.nt-ci-summary article{min-height:170px}.nt-ci-line-svg{height:210px}.nt-ci-chart{min-height:310px}.nt-ci-pie-wrap{height:240px}.nt-ci-pie{width:190px;height:190px}.nt-ci-age-chart{height:260px}}
+
+:host-context(html.theme-dark) .nt-ci-page {
+  color: #e5e7eb;
+  background: #1f2022;
+}
+
+:host-context(html.theme-dark) .nt-ci-page h1,
+:host-context(html.theme-dark) .nt-ci-chart h2,
+:host-context(html.theme-dark) .nt-ci-bottom h2 { color: #f1f3f5; }
+:host-context(html.theme-dark) .nt-ci-page h1 small { color: #a9c2ff; }
+:host-context(html.theme-dark) .nt-ci-filters label { color: #e1e5ea; }
+
+:host-context(html.theme-dark) .nt-ci-filters select,
+:host-context(html.theme-dark) .nt-ci-filters input {
+  color: #e5e7eb;
+  background: #2b2d30;
+  border-color: #484b50;
+  color-scheme: dark;
+}
+
+:host-context(html.theme-dark) .nt-ci-note,
+:host-context(html.theme-dark) .nt-ci-error,
+:host-context(html.theme-dark) .nt-ci-loading,
+:host-context(html.theme-dark) .nt-ci-summary article,
+:host-context(html.theme-dark) .nt-ci-chart,
+:host-context(html.theme-dark) .nt-ci-bottom article {
+  color: #d6dbe2;
+  background: #252729;
+  border-color: #414449;
+}
+
+:host-context(html.theme-dark) .nt-ci-summary article.blue { border-left-color: #369af3; }
+:host-context(html.theme-dark) .nt-ci-summary article.pink { border-left-color: #f75d96; }
+:host-context(html.theme-dark) .nt-ci-summary article.grey { border-left-color: #aab5bf; }
+:host-context(html.theme-dark) .nt-ci-note,
+:host-context(html.theme-dark) .nt-ci-summary article header,
+:host-context(html.theme-dark) .nt-ci-chart p,
+:host-context(html.theme-dark) .nt-ci-bottom header p,
+:host-context(html.theme-dark) .nt-ci-legend,
+:host-context(html.theme-dark) .nt-ci-empty,
+:host-context(html.theme-dark) .nt-ci-age-chart small,
+:host-context(html.theme-dark) .nt-ci-age-summary > span { color: #aab4c2; }
+
+:host-context(html.theme-dark) .nt-ci-preview {
+  color: #c5d7f6;
+  background: #29364a;
+}
+:host-context(html.theme-dark) .nt-ci-error { color: #ffb4b4; }
+:host-context(html.theme-dark) .nt-ci-error button {
+  color: #e5e7eb;
+  background: #2b2d30;
+  border-color: #484b50;
+}
+:host-context(html.theme-dark) .nt-ci-pill { color: #b0bdcc; border-color: #505760; }
+:host-context(html.theme-dark) .nt-ci-summary article.blue .nt-ci-pill:first-of-type { color: #8cc5ff; }
+:host-context(html.theme-dark) .nt-ci-summary article.pink .nt-ci-pill:first-of-type { color: #ff9fbe; }
+:host-context(html.theme-dark) .nt-ci-pill.nt-ci-neutral { color: #b0bdcc; }
+:host-context(html.theme-dark) .nt-ci-summary article > strong { color: #8cc5ff; }
+:host-context(html.theme-dark) .nt-ci-summary article.pink > strong { color: #ff9fbe; }
+:host-context(html.theme-dark) .nt-ci-summary article.grey > strong { color: #c0c8d1; }
+:host-context(html.theme-dark) .nt-ci-summary article > b { color: #c0cad6; }
+:host-context(html.theme-dark) .nt-ci-card-rule { border-top-color: #484b50; }
+:host-context(html.theme-dark) .nt-ci-line-svg text { fill: #aab4c2; }
+:host-context(html.theme-dark) .nt-ci-line-svg line { stroke: #484b50; }
+:host-context(html.theme-dark) .nt-ci-breakdown > div,
+:host-context(html.theme-dark) .nt-ci-age-chart { border-color: #414449; }
+:host-context(html.theme-dark) .nt-ci-breakdown > div { color: #b0bdcc; }
+:host-context(html.theme-dark) .nt-ci-age-summary b { color: #c5d7f6; }
+:host-context(html.theme-dark) .nt-ci-pie { border-color: #414449; }

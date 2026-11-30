@@ -30,17 +30,17 @@ class BackofficeCatalogoFontesServiceTest {
     @Test
     void naoAceitaUrlSemHttpsNemConsultaBanco() {
         assertThatThrownBy(() -> service.revisar("PARALLELUM", 0, "VALIDADA", "http://example.test/terms",
-                "Licença revisada com autorização vigente.", "senha", "123456", admin))
+                "Licença revisada com autorização vigente.", "senha", admin))
                 .isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(banco, stepUp);
     }
 
     @Test
-    void naoConsomeMfaQuandoVersaoDaAvaliacaoEstaDesatualizada() {
+    void naoReautenticaQuandoVersaoDaAvaliacaoEstaDesatualizada() {
         when(banco.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(2);
 
         assertThatThrownBy(() -> service.revisar("PARALLELUM", 1, "VALIDADA", "https://example.test/terms",
-                "Licença revisada com autorização vigente.", "senha", "123456", admin))
+                "Licença revisada com autorização vigente.", "senha", admin))
                 .isInstanceOf(ResponseStatusException.class);
 
         verifyNoInteractions(stepUp);
@@ -52,13 +52,13 @@ class BackofficeCatalogoFontesServiceTest {
     void exigeReautenticacaoAntesDeAlterarAFonte() {
         when(banco.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(0);
         org.mockito.Mockito.doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED))
-                .when(stepUp).validar(17, "senha", "123456");
+                .when(stepUp).validarSenhaAtual(17, "senha");
 
         assertThatThrownBy(() -> service.revisar("PARALLELUM", 0, "VALIDADA", "https://example.test/terms",
-                "Licença revisada com autorização vigente.", "senha", "123456", admin))
+                "Licença revisada com autorização vigente.", "senha", admin))
                 .isInstanceOf(ResponseStatusException.class);
 
-        verify(stepUp).validar(17, "senha", "123456");
+        verify(stepUp).validarSenhaAtual(17, "senha");
         org.mockito.Mockito.verify(banco, org.mockito.Mockito.never()).update(anyString(), any(Object[].class));
     }
 
@@ -68,9 +68,9 @@ class BackofficeCatalogoFontesServiceTest {
         when(banco.update(anyString(), any(Object[].class))).thenReturn(1);
 
         service.revisar("parallelum", 0, "validada", "https://example.test/terms",
-                "Licença revisada com autorização vigente.", "senha", "123456", admin);
+                "Licença revisada com autorização vigente.", "senha", admin);
 
-        verify(stepUp).validar(17, "senha", "123456");
+        verify(stepUp).validarSenhaAtual(17, "senha");
         verify(banco).update(org.mockito.ArgumentMatchers.contains("update catalogo_fontes"), any(Object[].class));
         verify(banco).update(org.mockito.ArgumentMatchers.contains("insert into auditoria_backoffice"),
                 eq(new Object[]{17L, "AVALIAR_LICENCA_CATALOGO_VALIDADA", "PARALLELUM",

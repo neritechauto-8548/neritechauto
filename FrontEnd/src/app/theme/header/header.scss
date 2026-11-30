@@ -6,6 +6,8 @@
 .nt-topbar-left .branding .logo-text{font-size:14px;font-weight:780;letter-spacing:-.045em;color:#15307e}
 .nt-topbar-left .branding .logo-accent{color:#15307e}
 .nt-topbar-actions{flex:0 0 auto;gap:10px;margin-left:9px}
+.nt-environment-badge{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border:1px solid #d8b04a;border-radius:999px;background:#fff7d6;color:#684b00;font:700 10px/1 Inter,system-ui,sans-serif;letter-spacing:.06em}
+.nt-environment-badge[data-environment="hml"]{border-color:#7798e8;background:#edf3ff;color:#244889}
 .nt-topbar-icon{display:grid;place-items:center;width:36px;height:36px;min-width:36px;padding:0;border:1px solid #d8dee8;border-radius:8px;background:transparent;color:#101820;cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .nt-topbar-icon:hover{background:#f1f4f8;color:#101820}
 .nt-topbar-icon:focus-visible,.nt-reference-navigation a:focus-visible,.nt-reference-navigation button:focus-visible{outline:3px solid #3557a233;outline-offset:2px}

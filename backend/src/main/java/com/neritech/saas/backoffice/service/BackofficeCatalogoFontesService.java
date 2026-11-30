@@ -20,8 +20,7 @@ public class BackofficeCatalogoFontesService {
 
     @Transactional
     public void revisar(String codigo, Integer versao, String situacao, String termosUrl,
-                        String justificativa, String senhaAtual, String codigoMfa,
-                        BackofficeIdentity administrador) {
+                        String justificativa, String senhaAtual, BackofficeIdentity administrador) {
         String fonte = codigo == null ? "" : codigo.trim().toUpperCase(Locale.ROOT);
         if (!fonte.matches("[A-Z0-9_]{2,50}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código da fonte inválido.");
@@ -36,9 +35,8 @@ public class BackofficeCatalogoFontesService {
         String url = validarUrl(termosUrl);
         String motivo = texto(justificativa, 10, 1000,
                 "A justificativa deve ter entre 10 e 1000 caracteres.");
-        if (senhaAtual == null || senhaAtual.isBlank() || senhaAtual.length() > 200
-                || codigoMfa == null || !codigoMfa.matches("[0-9]{6,8}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe sua senha e um código MFA válido.");
+        if (senhaAtual == null || senhaAtual.isBlank() || senhaAtual.length() > 200) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe sua senha atual.");
         }
         Integer atual;
         try {
@@ -52,7 +50,7 @@ public class BackofficeCatalogoFontesService {
                     "A avaliação da fonte foi alterada. Atualize os dados e tente novamente.");
         }
 
-        stepUp.validar(administrador.id(), senhaAtual, codigoMfa);
+        stepUp.validarSenhaAtual(administrador.id(), senhaAtual);
         int atualizados = banco.update("""
                 update catalogo_fontes set situacao_licenca = ?, termos_url = ?,
                     validado_em = case when ? = 'VALIDADA' then current_timestamp else null end,

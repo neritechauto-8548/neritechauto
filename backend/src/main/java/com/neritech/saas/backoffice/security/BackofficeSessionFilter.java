@@ -7,8 +7,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.UUID;
 
 @Component
-@RequiredArgsConstructor
 public class BackofficeSessionFilter extends OncePerRequestFilter {
     public static final String COOKIE = "BACKOFFICE_SESSION";
     private final BackofficeTokenService tokens;
@@ -32,6 +31,13 @@ public class BackofficeSessionFilter extends OncePerRequestFilter {
     private final JdbcTemplate banco;
     @Value("${neritech.backoffice.allowed-origin:http://localhost:3001}")
     private String origemPermitida;
+
+    public BackofficeSessionFilter(BackofficeTokenService tokens, @Lazy BackofficeAuthService authService,
+                                   JdbcTemplate banco) {
+        this.tokens = tokens;
+        this.authService = authService;
+        this.banco = banco;
+    }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {

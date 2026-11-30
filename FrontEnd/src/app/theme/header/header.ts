@@ -59,6 +59,7 @@ export class Header {
   readonly settings = inject(SettingsService);
   readonly suporteUrl = environment.supportUrl;
   readonly preVisualizacao = environment.uxPreview;
+  readonly ambiente = environment.environmentName;
   private readonly roteador = inject(Router);
   private readonly elemento = inject(ElementRef<HTMLElement>);
   private readonly menu = inject(MenuService);

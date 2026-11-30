@@ -20,6 +20,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     .nt-clientes-tabs a.active{background:#dce9ff;color:#153d85;font-weight:650}
     .nt-clientes-tabs a:hover:not(.active){background:#f0f4f8}
     .nt-clientes-tabs a:focus-visible{outline:2px solid #2252a5;outline-offset:1px}
+    :host-context(html.theme-dark) .nt-clientes-tabs{background:#252729;border-color:#414449}
+    :host-context(html.theme-dark) .nt-clientes-tabs a{color:#c4ccd6}
+    :host-context(html.theme-dark) .nt-clientes-tabs a.active{background:#263a5d;color:#c6d8ff}
+    :host-context(html.theme-dark) .nt-clientes-tabs a:hover:not(.active){background:#34373c}
   `],
 })
 export class ClientesNav {}

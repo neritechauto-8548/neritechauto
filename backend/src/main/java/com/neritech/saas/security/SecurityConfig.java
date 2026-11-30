@@ -28,6 +28,7 @@ import com.neritech.saas.backoffice.security.BackofficeSessionFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.Arrays;
 import java.util.List;
@@ -41,6 +42,8 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final UserDetailsService userDetailsService;
     private final BackofficeSessionFilter backofficeSessionFilter;
+    @Value("${neritech.cors.allowed-origins:}")
+    private String corsAllowedOrigins;
 
     @Bean
     @Order(1)
@@ -138,24 +141,10 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowCredentials(true);
-        configuration.setAllowedOriginPatterns(List.of(
-            // Desenvolvimento
-            "http://localhost:3000",
-            "http://localhost:4200",
-            "http://127.0.0.1:4200",
-            "http://localhost:5173",
-            "http://localhost:5174",
-            "http://localhost:3001",
-            "http://127.0.0.1:3001",
-            // Produção (Site e Dashboard)
-            "https://www.neritechauto.com.br",
-            "https://neritechauto.com.br",
-            "https://neritechauto.vercel.app",
-            "https://api.neritechauto.com.br",
-            "https://sistema.neritechauto.com.br",
-            "https://backoffice-hml.neritechauto.com.br",
-            "https://backoffice.neritechauto.com.br"
-        ));
+        configuration.setAllowedOrigins(Arrays.stream(corsAllowedOrigins.split(","))
+            .map(String::trim)
+            .filter(origin -> !origin.isEmpty())
+            .toList());
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "X-Tenant-Id", "X-Tenant-Header"));
         configuration.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition", "X-Tenant-Id"));

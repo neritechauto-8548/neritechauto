@@ -16,6 +16,20 @@ public class BackofficeStepUpService {
     private final PasswordEncoder codificador;
     private final BackofficeMfaService mfa;
 
+    @Transactional(readOnly = true)
+    public void validarSenhaAtual(long administradorId, String senhaAtual) {
+        String senhaHash;
+        try {
+            senhaHash = banco.queryForObject("select senha_hash from administradores_plataforma where id = ? and ativo = true",
+                    String.class, administradorId);
+        } catch (org.springframework.dao.EmptyResultDataAccessException inexistente) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Reautenticação administrativa inválida.");
+        }
+        if (senhaAtual == null || senhaAtual.isBlank() || !codificador.matches(senhaAtual, senhaHash)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Reautenticação administrativa inválida.");
+        }
+    }
+
     /** Consome o fator em transação própria para que uma operação negada não permita reutilizá-lo. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void validar(long administradorId, String senhaAtual, String codigoMfa) {

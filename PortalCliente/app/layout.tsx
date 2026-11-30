@@ -8,5 +8,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {width:'device-width',initialScale:1};
 export default function RootLayout({children}:{children:React.ReactNode}){
-  return <html lang="pt-BR"><body>{children}</body></html>;
+  const ambiente=process.env.APP_ENV;
+  const etiqueta=ambiente==='hml'?'HML':ambiente==='dev'?'DEV':null;
+  return <html lang="pt-BR"><body>{etiqueta&&<span aria-label={`Ambiente ${etiqueta}`} style={{position:'fixed',zIndex:9999,top:8,left:8,padding:'4px 8px',borderRadius:999,border:'1px solid #d8b04a',background:'#fff7d6',color:'#684b00',fontSize:10,fontWeight:700,letterSpacing:'.06em'}}>{etiqueta}</span>}{children}</body></html>;
 }

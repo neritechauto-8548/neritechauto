@@ -72,6 +72,18 @@
               ],
               "outputHashing": "all"
             },
+            "homologation": {
+              "optimization": true,
+              "extractLicenses": true,
+              "sourceMap": false,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.homologation.ts"
+                }
+              ],
+              "outputHashing": "all"
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -89,6 +101,9 @@
           "configurations": {
             "production": {
               "buildTarget": "ng-matero:build:production"
+            },
+            "homologation": {
+              "buildTarget": "ng-matero:build:homologation"
             },
             "development": {
               "buildTarget": "ng-matero:build:development"

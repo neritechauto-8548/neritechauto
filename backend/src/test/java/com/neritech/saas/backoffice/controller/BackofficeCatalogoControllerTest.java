@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import com.neritech.saas.backoffice.service.BackofficeCatalogoFontesService;
 import com.neritech.saas.backoffice.service.BackofficeCatalogoImportacoesService;
+import com.neritech.saas.backoffice.service.BackofficeCatalogoArquivoService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,7 +15,8 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 class BackofficeCatalogoControllerTest {
     private final JdbcTemplate banco = mock(JdbcTemplate.class);
     private final BackofficeCatalogoController controller = new BackofficeCatalogoController(
-            banco, mock(BackofficeCatalogoFontesService.class), mock(BackofficeCatalogoImportacoesService.class));
+            banco, mock(BackofficeCatalogoFontesService.class), mock(BackofficeCatalogoImportacoesService.class),
+            mock(BackofficeCatalogoArquivoService.class));
 
     @Test
     void rejeitaPaginaNegativaAntesDeConsultarBanco() {

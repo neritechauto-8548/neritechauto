@@ -136,7 +136,7 @@
                     <input id="nt-categoria-rapida" type="text" [(ngModel)]="descricaoCategoriaRapida" maxlength="100" placeholder="Nome da categoria" (keydown.enter)="$event.preventDefault();salvarCategoriaRapida()" />
                     <div class="nt-client-category-create-colors" role="group" aria-label="Cor da categoria">
                       @for (cor of coresCategoriaRapida; track cor) {
-                        <button type="button" [style.backgroundColor]="cor" [class.selected]="corCategoriaRapida === cor" [attr.aria-label]="'Selecionar cor ' + cor" [attr.aria-pressed]="corCategoriaRapida === cor" (click)="corCategoriaRapida = cor"></button>
+                        <button type="button" [class.selected]="corCategoriaRapida === cor" [attr.aria-label]="'Selecionar cor ' + cor" [attr.aria-pressed]="corCategoriaRapida === cor" (click)="corCategoriaRapida = cor"><span [style.backgroundColor]="cor" aria-hidden="true"></span></button>
                       }
                     </div>
                     @if (erroCategoriaRapida) { <p class="nt-client-category-create-error" role="alert">{{erroCategoriaRapida}}</p> }

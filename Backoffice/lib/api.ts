@@ -10,10 +10,11 @@ const baseUrl = process.env.NEXT_PUBLIC_BACKOFFICE_API_URL || 'http://localhost:
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
+    const corpoFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
     response = await fetch(`${baseUrl}${path}`, {
       ...init,
       credentials: 'include',
-      headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+      headers: { Accept: 'application/json', ...(init.body && !corpoFormData ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
       cache: 'no-store',
     });
   } catch {
@@ -329,6 +330,10 @@ export type CatalogImport = {
   checkpoint: string | null;
   ultimoErro: string | null;
   criadaPor: string | null;
+  arquivoNome: string | null;
+  arquivoSha256: string | null;
+  arquivoTamanhoBytes: number | null;
+  publicarNoCadastro: boolean;
 };
 
 export type CatalogImportItem = {
@@ -336,4 +341,13 @@ export type CatalogImportItem = {
   codigoExterno: string | null;
   status: 'INSERIDO' | 'ATUALIZADO' | 'IGNORADO' | 'ERRO';
   mensagem: string | null;
+};
+
+export type CatalogImportUpload = {
+  id: string;
+  arquivoNome: string;
+  arquivoSha256: string;
+  descobertos: number;
+  publicarNoCadastro: boolean;
+  status: string;
 };

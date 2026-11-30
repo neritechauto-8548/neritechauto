@@ -2,9 +2,9 @@ spring:
   datasource:
     driver-class-name: org.postgresql.Driver
     # Parâmetros para desabilitar cache de prepared statements e evitar erro "prepared statement already exists"
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME}
-    password: ${DATABASE_PASSWORD}
+    url: ${DATABASE_URL_PROD}
+    username: ${DATABASE_USERNAME_PROD}
+    password: ${DATABASE_PASSWORD_PROD}
     hikari:
       maximum-pool-size: 4
       minimum-idle: 2
@@ -35,14 +35,14 @@ spring:
 
   security:
     jwt:
-      secret: ${JWT_SECRET}
+      secret: ${JWT_SECRET_PROD}
       expiration: ${JWT_EXPIRATION:86400000}
 
   mail:
-    host: ${SMTP_HOST}
-    port: ${SMTP_PORT}
-    username: ${SMTP_USERNAME}
-    password: ${SMTP_PASSWORD}
+    host: ${SMTP_HOST_PROD}
+    port: ${SMTP_PORT_PROD}
+    username: ${SMTP_USERNAME_PROD}
+    password: ${SMTP_PASSWORD_PROD}
     properties:
       mail:
         smtp:
@@ -53,7 +53,7 @@ spring:
             trust: "*"
 
 frontend:
-  url: ${FRONTEND_URL:https://sistema.neritechauto.com.br}
+  url: ${SAAS_URL_PROD:https://app.neritechauto.com.br}
 
 server:
   port: ${PORT:8080}
@@ -76,7 +76,7 @@ springdoc:
     path: /swagger-ui.html
     operationsSorter: method
     tagsSorter: alpha
-    enabled: true
+    enabled: ${SPRINGDOC_ENABLED_PROD:false}
   packages-to-scan: com.neritech.saas
 
 # Logging
@@ -108,6 +108,53 @@ management:
           show-details: never
 
 stripe:
-  require-test-key: ${STRIPE_REQUIRE_TEST_KEY:false}
+  require-test-key: false
   api:
-    key: ${STRIPE_SECRET_KEY}
+    key: ${STRIPE_SECRET_KEY_PROD}
+  publishable-key: ${STRIPE_PUBLISHABLE_KEY_PROD}
+  webhook.secret: ${STRIPE_WEBHOOK_SECRET_PROD}
+  price:
+    monthly-id: ${STRIPE_PRICE_MONTHLY_ID_PROD}
+    yearly-id: ${STRIPE_PRICE_YEARLY_ID_PROD}
+  checkout:
+    success-url: ${STRIPE_SUCCESS_URL_PROD}
+    cancel-url: ${STRIPE_CANCEL_URL_PROD}
+  portal:
+    return-url: ${STRIPE_PORTAL_RETURN_URL_PROD}
+    configuration-id: ${STRIPE_PORTAL_CONFIGURATION_ID_PROD}
+  default.plan-id: ${STRIPE_DEFAULT_PLAN_ID_PROD}
+  trial:
+    days: ${STRIPE_TRIAL_DAYS_PROD:14}
+    product-id: ${STRIPE_PRODUCT_PLUS_ID_PROD}
+    price.id: ${STRIPE_PRICE_PLUS_ID_PROD}
+  segundo-plano:
+    price-id: ${STRIPE_PRICE_SEGUNDO_PLANO_ID_PROD}
+    product-id: ${STRIPE_PRODUCT_SEGUNDO_PLANO_ID_PROD}
+
+neritech:
+  bootstrap:
+    enabled: false
+    email: ""
+    password: ""
+  ambiente:
+    id: prd
+    database-name: ${DB_NAME_PROD}
+    database-hosts: ${DATABASE_ALLOWED_HOSTS_PROD}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS_PROD:https://neritechauto.com.br,https://www.neritechauto.com.br,https://app.neritechauto.com.br,https://portal.neritechauto.com.br,https://backoffice.neritechauto.com.br}
+  backoffice:
+    jwt-secret: ${BACKOFFICE_JWT_SECRET_PROD}
+    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY_PROD}
+    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY_PROD}
+    allowed-origin: ${BACKOFFICE_URL_PROD:https://backoffice.neritechauto.com.br}
+    cookie-secure: true
+    bootstrap:
+      nome: ${BACKOFFICE_BOOTSTRAP_PROD_NAME:}
+      email: ${BACKOFFICE_BOOTSTRAP_PROD_EMAIL:}
+      senha: ${BACKOFFICE_BOOTSTRAP_PROD_PASSWORD:}
+      totp-segredo: ${BACKOFFICE_BOOTSTRAP_PROD_TOTP_SECRET:}
+  identidade:
+    hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY_PROD}
+    chave-aes: ${NERITECH_IDENTITY_AES_KEY_PROD}
+  platform-admin:
+    email: ${NERITECH_PLATFORM_ADMIN_EMAIL_PROD:}

@@ -20,11 +20,11 @@ export default function CatalogImportsPage() {
   return <>
     <div className="page-heading">
       <div><span className="eyebrow">DADOS COMPARTILHADOS DA PLATAFORMA</span><h1>Importações do catálogo</h1><p>Histórico real das execuções, checkpoints e ocorrências registradas no banco.</p></div>
-      <Link className="button-secondary" href="/catalogo"><IconChevronLeft size={15} /> Voltar ao catálogo</Link>
+      <Link className="button-secondary" href="/catalogo/atualizacoes"><IconChevronLeft size={15} /> Atualizar carga</Link>
     </div>
     <section className="panel import-history-note">
-      <div><strong>Importações externas desabilitadas</strong><p>A fonte precisa ter licença validada e origem autorizada antes de iniciar uma sincronização. Esta tela exibe apenas execuções efetivamente registradas.</p></div>
-      <span>Sem início manual enquanto houver licença pendente</span>
+      <div><strong>Somente cargas autorizadas</strong><p>APIs externas não são consultadas. Arquivos CSV só são aceitos quando a licença e a origem do fornecedor estão validadas.</p></div>
+      <span>O histórico exibe execuções persistidas</span>
     </section>
     <section className="panel import-history-panel" aria-label="Histórico de importações">
       <div className="import-history-toolbar"><div><h2>Execuções</h2><span>{(importacoes.data?.totalItens ?? 0).toLocaleString('pt-BR')} registros</span></div><button className="button-secondary" type="button" onClick={() => importacoes.refetch()} disabled={importacoes.isFetching}><IconRefresh size={15} /> Atualizar</button></div>
@@ -33,7 +33,7 @@ export default function CatalogImportsPage() {
         <div className="table-scroll"><table><thead><tr><th>Identificador</th><th>Fornecedor / tipo</th><th>Competência</th><th>Status / etapa</th><th>Progresso</th><th>Resultado</th><th>Início / duração</th><th>Checkpoint / erro</th><th>Ações</th></tr></thead><tbody>
           {importacoes.data.itens.map(item => <tr key={item.id}>
             <td><code className="import-id">{item.id}</code></td>
-            <td><strong>{item.fornecedor}</strong><small className="import-subtext">{item.tipoVeiculo ?? 'Tipo não definido'}</small></td>
+            <td><strong>{item.fornecedor}</strong><small className="import-subtext">{item.tipoVeiculo ?? (item.arquivoNome ? 'Tipos do arquivo' : 'Tipo não definido')}</small>{item.arquivoNome && <small className="import-subtext">{item.arquivoNome} · SHA-256 {item.arquivoSha256?.slice(0, 12)}…</small>}</td>
             <td>{item.competencia ? formatCompetencia(item.competencia) : '—'}</td>
             <td><span className={`catalog-badge ${statusClass(item.status)}`}>{statusLabel(item.status)}</span><small className="import-subtext">{etapaLabel(item.etapa)}</small></td>
             <td><Progress run={item} /></td>

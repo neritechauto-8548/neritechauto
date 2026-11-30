@@ -25,17 +25,16 @@ export default function CatalogPage() {
   const [termosUrl, setTermosUrl] = useState('');
   const [justificativaLicenca, setJustificativaLicenca] = useState('');
   const [senhaAtual, setSenhaAtual] = useState('');
-  const [codigoMfa, setCodigoMfa] = useState('');
   const [confirmacao, setConfirmacao] = useState(false);
   const identidade = useQuery({ queryKey: ['backoffice', 'me'], queryFn: () => api<BackofficeIdentity>('/v1/backoffice/auth/me'), retry: false });
   const resumo = useQuery({ queryKey: ['backoffice', 'catalogo', 'resumo'], queryFn: () => api<CatalogSummary>('/v1/backoffice/catalogo/resumo') });
   const tipos = useQuery({ queryKey: ['backoffice', 'catalogo', 'tipos'], queryFn: () => api<CatalogType[]>('/v1/backoffice/catalogo/tipos') });
   const revisarLicenca = useMutation({
     mutationFn: (fonte: CatalogSource) => api<void>(`/v1/backoffice/catalogo/fontes/${encodeURIComponent(fonte.codigo)}/licenca`, {
-      method: 'PUT', body: JSON.stringify({ versao: fonte.versaoLicenca, situacao: situacaoLicenca, termosUrl, justificativa: justificativaLicenca, senhaAtual, codigoMfa }),
+      method: 'PUT', body: JSON.stringify({ versao: fonte.versaoLicenca, situacao: situacaoLicenca, termosUrl, justificativa: justificativaLicenca, senhaAtual }),
     }),
     onSuccess: async () => {
-      setFonteEditando(null); setSenhaAtual(''); setCodigoMfa(''); setJustificativaLicenca(''); setConfirmacao(false);
+      setFonteEditando(null); setSenhaAtual(''); setJustificativaLicenca(''); setConfirmacao(false);
       await queryClient.invalidateQueries({ queryKey: ['backoffice', 'catalogo', 'resumo'] });
     },
   });
@@ -62,7 +61,7 @@ export default function CatalogPage() {
   });
 
   return <>
-    <div className="page-heading"><div><span className="eyebrow">DADOS COMPARTILHADOS DA PLATAFORMA</span><h1>Catálogo automotivo</h1><p>Marcas, modelos, referências FIPE e imagens do catálogo global.</p></div><Link className="button-secondary" href="/catalogo/importacoes">Histórico de importações</Link></div>
+    <div className="page-heading"><div><span className="eyebrow">DADOS COMPARTILHADOS DA PLATAFORMA</span><h1>Catálogo automotivo</h1><p>Marcas, modelos, referências FIPE e imagens do catálogo global.</p></div><Link className="button-primary" href="/catalogo/atualizacoes">Atualizar carga de veículos</Link></div>
     {resumo.isError && <div className="alert error" role="alert">{resumo.error.message}<button onClick={() => resumo.refetch()}>Tentar novamente</button></div>}
     <section className="metrics-grid catalog-metrics" aria-label="Resumo do catálogo">
       <Metric label="Tipos de veículo" value={resumo.data?.tiposVeiculo} loading={resumo.isPending} icon={<IconCar />} />
@@ -78,7 +77,7 @@ export default function CatalogPage() {
         <h3>Avaliar licença · {resumo.data?.fontes.find(fonte => fonte.codigo === fonteEditando)?.nome}</h3>
         <div className="catalog-license-fields"><label>Decisão<select className="catalog-select" value={situacaoLicenca} onChange={event => setSituacaoLicenca(event.target.value as 'VALIDADA' | 'RECUSADA')}><option value="VALIDADA">Licença validada</option><option value="RECUSADA">Licença recusada</option></select></label><label>URL HTTPS dos termos<input type="url" required maxLength={500} value={termosUrl} onChange={event => setTermosUrl(event.target.value)} placeholder="https://fornecedor.example/termos" /></label></div>
         <label>Justificativa<textarea required minLength={10} maxLength={1000} value={justificativaLicenca} onChange={event => setJustificativaLicenca(event.target.value)} placeholder="Resuma o que foi analisado e as permissões relevantes para armazenamento e redistribuição." /></label>
-        <div className="catalog-license-fields"><label>Senha atual<input type="password" required autoComplete="current-password" maxLength={200} value={senhaAtual} onChange={event => setSenhaAtual(event.target.value)} /></label><label>Código MFA<input inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={8} pattern="[0-9]{6,8}" value={codigoMfa} onChange={event => setCodigoMfa(event.target.value)} /></label></div>
+        <label>Senha atual<input type="password" required autoComplete="current-password" maxLength={200} value={senhaAtual} onChange={event => setSenhaAtual(event.target.value)} /></label>
         <label className="catalog-license-confirm"><input type="checkbox" checked={confirmacao} onChange={event => setConfirmacao(event.target.checked)} />Confirmo que revisei a evidência e as permissões aplicáveis à fonte.</label>
         {revisarLicenca.isError && <div className="alert error" role="alert">{revisarLicenca.error.message}</div>}
         <div className="catalog-license-actions"><button className="button-secondary" type="button" onClick={() => { setFonteEditando(null); revisarLicenca.reset(); }}>Cancelar</button><button className="button-primary" type="submit" disabled={!confirmacao || justificativaLicenca.trim().length < 10 || revisarLicenca.isPending}>{revisarLicenca.isPending ? 'Salvando avaliação…' : 'Registrar decisão'}</button></div>
@@ -115,7 +114,7 @@ export default function CatalogPage() {
     setSituacaoLicenca(fonte.situacaoLicenca === 'RECUSADA' ? 'RECUSADA' : 'VALIDADA');
     setTermosUrl(fonte.termosUrl ?? '');
     setJustificativaLicenca(fonte.observacaoLicenca ?? '');
-    setSenhaAtual(''); setCodigoMfa(''); setConfirmacao(false); revisarLicenca.reset();
+    setSenhaAtual(''); setConfirmacao(false); revisarLicenca.reset();
   }
 
   function enviarRevisao(event: FormEvent<HTMLFormElement>) {

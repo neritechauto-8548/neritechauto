@@ -22,5 +22,9 @@ public record BackofficeCatalogoImportacao(
         long duracaoSegundos,
         String checkpoint,
         String ultimoErro,
-        String criadaPor) {
+        String criadaPor,
+        String arquivoNome,
+        String arquivoSha256,
+        Long arquivoTamanhoBytes,
+        boolean publicarNoCadastro) {
 }
