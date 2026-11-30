@@ -41,7 +41,7 @@
     "qa:e2e": "node playwright/qa.mjs run dev --grep @e2e",
     "qa:portal": "node playwright/qa.mjs run dev --grep @portal",
     "qa:landing": "node playwright/qa.mjs run landing",
-    "qa:backoffice": "node playwright/qa.mjs run dev --grep @backoffice",
+    "qa:backoffice": "bash ../scripts/dev/test.sh --backoffice-only",
     "qa:failed": "node playwright/qa.mjs run dev --last-failed",
     "qa:report": "node playwright/qa.mjs report dev",
     "build": "ng build",

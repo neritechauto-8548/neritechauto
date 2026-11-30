@@ -1,6 +1,6 @@
 # Contrato de integração — Portal do Cliente (Next.js)
 
-## Estado verificado na branch feature/develop
+## Estado verificado na branch `neritech/master` em 30/11/2026
 
 O backend atual tem `/auth/login` para **usuários internos da oficina**, não proprietários.
 `PublicOrdemServicoController` exige `hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')` e `SecurityConfig` marca `/public/ordem-servico/**` como autenticado.

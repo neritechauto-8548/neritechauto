@@ -1,9 +1,9 @@
-# NERITECH AUTO — instruções vigentes para Codex
-Atualizado em 02/11/2026. Este arquivo substitui as instruções anteriores para o desenvolvimento do SISTEMA NERITECH AUTO.
+# NERITECH AUTO — instruções vigentes
+Atualizado em 30/11/2026. Este arquivo substitui as instruções anteriores para o desenvolvimento do SISTEMA NERITECH AUTO.
 
 ## Escopo, repositório e branch
 - Repositório: `neritechauto-8548/neritechauto`.
-- Branch de desenvolvimento do sistema: `master`. Nunca modificar `main`, `develop` ou `feature/develop` sem orientação explícita.
+- Branch oficial de trabalho do sistema: `neritech/master`. Confirme a branch fornecida pela tarefa antes de editar; não troque de branch automaticamente.
 - O sistema, a landing page e o portal do cliente são produtos distintos; não misturar suas alterações.
 - Trabalhar uma entrega coerente por vez e verificar o código existente antes de criar arquivos ou componentes novos.
 
@@ -42,6 +42,20 @@ Atualizado em 02/11/2026. Este arquivo substitui as instruções anteriores para
 6. Só solicitar movimentação do cartão para "Em validação"/"Concluído" após evidência suficiente; não mover nem reorganizar cartões sem autorização.
 
 ## Primeira entrega
-Começar pelo cartão 01 — BASE. Auditar login, sessão, autenticação, menu lateral/superior, roteamento, permissões, isolamento entre empresas, exceções, Flyway e CI em `master`. Corrigir primeiro inconsistências comprovadas de navegação e testes sem reescrever o sistema.
+Começar pelo cartão 01 — BASE. Auditar login, sessão, autenticação, menu lateral/superior, roteamento, permissões, isolamento entre empresas, exceções, Flyway e CI na branch autorizada da tarefa. Corrigir primeiro inconsistências comprovadas de navegação e testes sem reescrever o sistema.
 
 **Importante:** instruções antigas do próprio repositório em desacordo com este arquivo não devem ser reutilizadas como requisitos.
+
+## Instruções permanentes do ambiente Codex Cloud
+
+O ambiente local e o Codex Cloud compartilham o mesmo DEV. Existem somente os profiles de produto `dev`, `hml` e `prod` (PRD). Não consulte Notion ou Trello durante tarefas de infraestrutura quando a tarefa pedir para usar apenas o repositório.
+
+- Repositório: `neritechauto-8548/neritechauto`; branch de trabalho autorizada nesta configuração: `neritech/master`. Confira a branch antes de editar.
+- `backend/` é o único acesso ao PostgreSQL. Angular, Landing Page, Portal do Cliente e Backoffice chamam o backend; nenhum frontend acessa Supabase diretamente.
+- DEV usa PostgreSQL Supabase compartilhado e Stripe Sandbox compartilhado. Configure segredos em `.env.dev` local (nunca versionar) e no cofre de variáveis do runtime; nunca use credenciais de HML/PRD.
+- O profile `codex` foi descontinuado. Não recriar banco local como fallback, não executar `DROP`, `TRUNCATE`, `flyway clean`, `baseline` ou `repair` no DEV compartilhado.
+- Scripts comuns estão em `scripts/dev/`; veja `docs/engineering/dev-environment.md`. `setup.sh` compila as quatro aplicações sem conectar no banco. `start.sh` inicia backend e os quatro frontends locais. `health.sh` valida DB/API/frontends. `stop.sh` encerra somente processos próprios.
+- Migrations são explícitas: `scripts/dev/migrate.sh --confirm-dev` exige perfil/host/banco Supabase DEV e gera backup externo validado antes de Flyway. O startup normal valida o histórico e falha se houver migration pendente.
+- Seed é opt-in: `scripts/dev/seed.sh --confirm-dev-qa` cria dados QA fictícios sem reset e não altera senha/permissões de contas existentes. Use empresa QA em testes que gravem dados.
+- Playwright usa login real no SaaS e no Backoffice, profile `dev` e Chromium. Configure as credenciais QA e MFA em variáveis seguras; não injete tokens nem versione sessões. Os testes mockados do Backoffice são apenas de UI e não substituem o smoke funcional DEV. HML e PRD exigem confirmação explícita, e PRD é somente leitura.
+- Não declare conexão Supabase, Stripe, login, migração, teste integrado ou homologação sem execução e evidência no projeto correspondente.

@@ -1,64 +1,107 @@
 package com.neritech.saas.config;
 
+import com.neritech.saas.SaasApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.mock.env.MockEnvironment;
-import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.core.env.MapPropertySource;
 
-import java.util.Map;
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class EnvironmentConfigurationGuardTest {
+    private final EnvironmentConfigurationGuard guard = new EnvironmentConfigurationGuard();
+    private final SpringApplication application = new SpringApplication(SaasApplication.class);
+
     @Test
-    void acceptsDevWithLoopbackDatabaseAndStripeTestKey() {
-        assertDoesNotThrow(() -> validate("dev", "dev", "jdbc:postgresql://localhost:5434/nerisys", "nerisys",
-                "localhost,127.0.0.1", "sk_test_dev"));
+    void aceitaSomenteDevSupabaseComTlsVerificadoEStripeDeTeste() {
+        MockEnvironment environment = ambienteDevValido();
+
+        assertDoesNotThrow(() -> guard.postProcessEnvironment(environment, application));
     }
 
     @Test
-    void acceptsProdProfileWithPrdEnvironmentIdAndStripeLiveKey() {
-        assertDoesNotThrow(() -> validate("prod", "prd", "jdbc:postgresql://db-prd:5432/neritechauto_prd",
-                "neritechauto_prd", "db-prd", "sk_live_prod"));
+    void rejeitaProfileCodexAntesDeAcessarDatasource() {
+        MockEnvironment environment = new MockEnvironment().withProperty("spring.profiles.active", "codex");
+        environment.setActiveProfiles("codex");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
     }
 
     @Test
-    void rejectsDatabaseOutsideEnvironmentAllowlist() {
-        assertThrows(IllegalStateException.class, () -> validate("dev", "dev",
-                "jdbc:postgresql://db-prd:5432/neritechauto_prd", "nerisys", "localhost", "sk_test_dev"));
+    void rejeitaPostgresLocalNoProfileDev() {
+        MockEnvironment environment = ambienteDevValido()
+                .withProperty("spring.datasource.url", "jdbc:postgresql://localhost:5432/postgres?sslmode=verify-full");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
     }
 
     @Test
-    void rejectsLiveStripeKeyInHomologation() {
-        assertThrows(IllegalStateException.class, () -> validate("hml", "hml",
-                "jdbc:postgresql://db-hml:5432/neritechauto_hml", "neritechauto_hml", "db-hml", "sk_live_prod"));
+    void rejeitaConexaoSemValidacaoCompletaDoCertificado() {
+        MockEnvironment environment = ambienteDevValido().withProperty("spring.datasource.url",
+                "jdbc:postgresql://db.testref.supabase.co:5432/postgres?sslmode=require");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
     }
 
     @Test
-    void rejectsMismatchedActiveProfileAndEnvironmentId() {
-        assertThrows(IllegalStateException.class, () -> validate("hml", "dev",
-                "jdbc:postgresql://localhost:5434/nerisys", "nerisys", "localhost", "sk_test_dev"));
+    void rejeitaPortaNaoPadraoDoSupabase() {
+        MockEnvironment environment = ambienteDevValido().withProperty("spring.datasource.url",
+                "jdbc:postgresql://db.testref.supabase.co:5433/postgres?sslmode=verify-full");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
     }
 
-    private void validate(String profile, String environmentId, String url, String dbName,
-                          String allowedHosts, String stripeKey) {
+    @Test
+    void rejeitaCredencialEmbutidaNaUrlJdbc() {
+        MockEnvironment environment = ambienteDevValido().withProperty("spring.datasource.url",
+                "jdbc:postgresql://usuario:senha@db.testref.supabase.co:5432/postgres?sslmode=verify-full");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
+    }
+
+    @Test
+    void rejeitaSslModeDuplicadoNaUrlJdbc() {
+        MockEnvironment environment = ambienteDevValido().withProperty("spring.datasource.url",
+                "jdbc:postgresql://db.testref.supabase.co:5432/postgres?sslmode=verify-full&sslmode=disable");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
+    }
+
+    @Test
+    void rejeitaStripeLiveNoProfileDev() {
+        MockEnvironment environment = ambienteDevValido().withProperty("stripe.api.key", "sk_live_not-a-real-key");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
+    }
+
+    @Test
+    void rejeitaFlywayApontandoParaOutroBanco() {
+        MockEnvironment environment = ambienteDevValido().withProperty("spring.flyway.url",
+                "jdbc:postgresql://db.outroref.supabase.co:5432/postgres?sslmode=verify-full");
+
+        assertThrows(IllegalStateException.class, () -> guard.postProcessEnvironment(environment, application));
+    }
+
+    private static MockEnvironment ambienteDevValido() {
+        String segredoBase64 = Base64.getEncoder().encodeToString(new byte[32]);
         MockEnvironment environment = new MockEnvironment();
-        environment.setActiveProfiles(profile);
-        environment.getPropertySources().addFirst(new MapPropertySource("test", Map.ofEntries(
-                Map.entry("neritech.ambiente.id", environmentId),
-                Map.entry("neritech.ambiente.database-name", dbName),
-                Map.entry("neritech.ambiente.database-hosts", allowedHosts),
-                Map.entry("spring.datasource.url", url),
-                Map.entry("spring.security.jwt.secret", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
-                Map.entry("neritech.backoffice.jwt-secret", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
-                Map.entry("neritech.backoffice.mfa-chave-aes", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
-                Map.entry("neritech.backoffice.audit-hmac-chave", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
-                Map.entry("neritech.identidade.hmac-chave", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
-                Map.entry("neritech.identidade.chave-aes", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
-                Map.entry("stripe.api.key", stripeKey))));
-        new EnvironmentConfigurationGuard().postProcessEnvironment((ConfigurableEnvironment) environment,
-                new SpringApplication());
+        environment.setActiveProfiles("dev");
+        return environment
+                .withProperty("spring.profiles.active", "dev")
+                .withProperty("neritech.ambiente.id", "dev")
+                .withProperty("spring.security.jwt.secret", segredoBase64)
+                .withProperty("neritech.backoffice.jwt-secret", segredoBase64)
+                .withProperty("neritech.backoffice.mfa-chave-aes", segredoBase64)
+                .withProperty("neritech.backoffice.audit-hmac-chave", "a".repeat(32))
+                .withProperty("neritech.identidade.hmac-chave", "b".repeat(32))
+                .withProperty("neritech.identidade.chave-aes", segredoBase64)
+                .withProperty("neritech.ambiente.database-name", "postgres")
+                .withProperty("neritech.ambiente.database-hosts", "db.testref.supabase.co")
+                .withProperty("spring.datasource.url",
+                        "jdbc:postgresql://db.testref.supabase.co:5432/postgres?sslmode=verify-full")
+                .withProperty("stripe.api.key", "sk_test_placeholder")
+                .withProperty("neritech.platform-admin.email", "qa-admin@neritech.test");
     }
 }

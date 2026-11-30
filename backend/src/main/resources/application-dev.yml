@@ -1,20 +1,44 @@
 spring:
   datasource:
-    url: ${DATABASE_URL_DEV}
-    username: ${DATABASE_USERNAME_DEV}
-    password: ${DATABASE_PASSWORD_DEV}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${SPRING_DATASOURCE_MAXIMUM_POOL_SIZE:4}
+      minimum-idle: ${SPRING_DATASOURCE_MINIMUM_IDLE:1}
+      connection-timeout: ${SPRING_DATASOURCE_CONNECTION_TIMEOUT_MS:10000}
+      validation-timeout: ${SPRING_DATASOURCE_VALIDATION_TIMEOUT_MS:5000}
+      keepalive-time: ${SPRING_DATASOURCE_KEEPALIVE_TIME_MS:30000}
+  flyway:
+    url: ${SPRING_FLYWAY_URL:${SPRING_DATASOURCE_URL}}
+    user: ${SPRING_FLYWAY_USER:${SPRING_DATASOURCE_USERNAME}}
+    password: ${SPRING_FLYWAY_PASSWORD:${SPRING_DATASOURCE_PASSWORD}}
+    baseline-on-migrate: false
+    ignore-missing-migrations: false
+    out-of-order: false
+    clean-disabled: true
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        show_sql: false
   security:
     jwt:
-      secret: ${JWT_SECRET_DEV}
+      secret: ${JWT_SECRET}
   mail:
-    host: ${DEV_MAIL_HOST:localhost}
-    port: ${DEV_MAIL_PORT:1025}
-    username: ${DEV_MAIL_USERNAME:}
-    password: ${DEV_MAIL_PASSWORD:}
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
-          auth: false
+          auth: ${SPRING_MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${SPRING_MAIL_STARTTLS_ENABLE:false}
+          connectiontimeout: ${SPRING_MAIL_CONNECTION_TIMEOUT_MS:5000}
+          timeout: ${SPRING_MAIL_TIMEOUT_MS:5000}
+          writetimeout: ${SPRING_MAIL_WRITE_TIMEOUT_MS:5000}
   mvc:
     throw-exception-if-no-handler-found: true
   web:
@@ -28,48 +52,48 @@ server:
 
 stripe:
   api:
-    key: ${STRIPE_SECRET_KEY_DEV:}
-  publishable-key: ${STRIPE_PUBLISHABLE_KEY_DEV:}
-  webhook.secret: ${STRIPE_WEBHOOK_SECRET_DEV:}
+    key: ${STRIPE_SECRET_KEY:}
+  publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
+  webhook.secret: ${STRIPE_WEBHOOK_SECRET:}
   require-test-key: true
   price:
-    monthly-id: ${STRIPE_PRICE_MONTHLY_ID_DEV:}
-    yearly-id: ${STRIPE_PRICE_YEARLY_ID_DEV:}
+    monthly-id: ${STRIPE_PRICE_MONTHLY_ID:}
+    yearly-id: ${STRIPE_PRICE_YEARLY_ID:}
   checkout:
-    success-url: ${STRIPE_SUCCESS_URL_DEV:http://localhost:4200/configuracoes/assinatura?checkout=success}
-    cancel-url: ${STRIPE_CANCEL_URL_DEV:http://localhost:4200/configuracoes/assinatura?checkout=cancel}
-  portal.return-url: ${STRIPE_PORTAL_RETURN_URL_DEV:http://localhost:4200/configuracoes/assinatura}
-  default.plan-id: ${STRIPE_DEFAULT_PLAN_ID_DEV:}
+    success-url: ${STRIPE_SUCCESS_URL:http://localhost:4200/configuracoes/assinatura?checkout=success}
+    cancel-url: ${STRIPE_CANCEL_URL:http://localhost:4200/configuracoes/assinatura?checkout=cancel}
+  portal.return-url: ${STRIPE_PORTAL_RETURN_URL:http://localhost:4200/configuracoes/assinatura}
+  default.plan-id: ${STRIPE_DEFAULT_PLAN_ID:}
   trial:
-    days: ${STRIPE_TRIAL_DAYS_DEV:14}
-    product-id: ${STRIPE_PRODUCT_PLUS_ID_DEV:}
-    price.id: ${STRIPE_PRICE_PLUS_ID_DEV:}
+    days: ${STRIPE_TRIAL_DAYS:14}
+    product-id: ${STRIPE_PRODUCT_PLUS_ID:}
+    price.id: ${STRIPE_PRICE_PLUS_ID:}
   segundo-plano:
-    price-id: ${STRIPE_PRICE_SEGUNDO_PLANO_ID_DEV:}
-    product-id: ${STRIPE_PRODUCT_SEGUNDO_PLANO_ID_DEV:}
+    price-id: ${STRIPE_PRICE_SEGUNDO_PLANO_ID:}
+    product-id: ${STRIPE_PRODUCT_SEGUNDO_PLANO_ID:}
 
 neritech:
   ambiente:
     id: dev
-    database-name: ${DB_NAME_DEV:nerisys}
-    database-hosts: ${DATABASE_ALLOWED_HOSTS_DEV:localhost,127.0.0.1,::1}
+    database-name: ${SUPABASE_DB_NAME}
+    database-hosts: ${SUPABASE_DB_HOST}
   cors:
-    allowed-origins: http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:4200,http://127.0.0.1:4200,http://localhost:4201,http://127.0.0.1:4201,http://localhost:5173,http://localhost:5174
+    allowed-origins: ${NERITECH_DEV_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:4200,http://127.0.0.1:4200,http://localhost:4201,http://127.0.0.1:4201,http://localhost:5173,http://localhost:5174}
   backoffice:
-    jwt-secret: ${BACKOFFICE_JWT_SECRET_DEV:}
-    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY_DEV:}
-    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY_DEV:}
-    allowed-origin: ${BACKOFFICE_ORIGIN_DEV:http://localhost:3002}
-    cookie-secure: false
+    jwt-secret: ${BACKOFFICE_JWT_SECRET:}
+    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY:}
+    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY:}
+    allowed-origin: ${BACKOFFICE_ORIGIN:http://localhost:3002,http://127.0.0.1:3002}
+    cookie-secure: ${BACKOFFICE_COOKIE_SECURE:false}
     bootstrap:
-      nome: ${BACKOFFICE_BOOTSTRAP_DEV_NAME:}
-      email: ${BACKOFFICE_BOOTSTRAP_DEV_EMAIL:}
-      senha: ${BACKOFFICE_BOOTSTRAP_DEV_PASSWORD:}
-      totp-segredo: ${BACKOFFICE_BOOTSTRAP_DEV_TOTP_SECRET:}
+      nome: ${BACKOFFICE_BOOTSTRAP_NAME:}
+      email: ${BACKOFFICE_BOOTSTRAP_EMAIL:}
+      senha: ${BACKOFFICE_BOOTSTRAP_PASSWORD:}
+      totp-segredo: ${BACKOFFICE_BOOTSTRAP_TOTP_SECRET:}
   identidade:
-    hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY_DEV:}
-    chave-aes: ${NERITECH_IDENTITY_AES_KEY_DEV:}
+    hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY:}
+    chave-aes: ${NERITECH_IDENTITY_AES_KEY:}
   diagnostics:
     expose-exceptions: ${NERITECH_DEBUG_ERRORS:false}
   platform-admin:
-    email: ${NERITECH_PLATFORM_ADMIN_EMAIL_DEV:}
+    email: ${NERITECH_PLATFORM_ADMIN_EMAIL:}

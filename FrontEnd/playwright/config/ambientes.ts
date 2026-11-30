@@ -8,8 +8,8 @@ const confirmacaoPrd = process.env.PLAYWRIGHT_PRD_CONFIRMED === '1';
 
 export const ambientes = {
   dev: {
-    baseURL: process.env.PLAYWRIGHT_DEV_URL ?? 'http://127.0.0.1:4200',
-    apiURL: process.env.PLAYWRIGHT_DEV_API_URL ?? 'http://127.0.0.1:8080/api',
+    baseURL: process.env.PLAYWRIGHT_DEV_URL ?? process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4200',
+    apiURL: process.env.PLAYWRIGHT_DEV_API_URL ?? process.env.E2E_API_URL ?? 'http://127.0.0.1:8080/api',
     enabled: true,
     writes: true,
   },

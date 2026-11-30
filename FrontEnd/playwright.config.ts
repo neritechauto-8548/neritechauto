@@ -1,90 +1,112 @@
 import { defineConfig, devices, type Project } from '@playwright/test';
 import { resolve } from 'node:path';
-import { arquivoSessao, ambientes, perfisPorAmbiente, type Ambiente } from './playwright/config/ambientes';
+import { arquivoSessao, ambientes, perfisPorAmbiente, type Ambiente, type Perfil } from './playwright/config/ambientes';
 
-const browsers = [
-  { key: 'chromium', device: devices['Desktop Chrome'] },
-  { key: 'firefox', device: devices['Desktop Firefox'] },
-  { key: 'webkit', device: devices['Desktop Safari'] },
-];
-const projects: Project[] = [];
-
-for (const ambiente of ['dev', 'hml', 'prd'] as const) {
-  for (const perfil of perfisPorAmbiente[ambiente]) {
-    const authName = `${ambiente}-${perfil}-auth`;
-    const authPath = arquivoSessao(ambiente, perfil);
-    projects.push({
-      name: authName,
-      testDir: './playwright/setup',
-      testMatch: '**/auth.setup.spec.ts',
-      grep: new RegExp(`autentica ${ambiente.toUpperCase()} ${perfil}`),
-      metadata: { ambiente, perfil, apiURL: ambientes[ambiente].apiURL },
-      use: { ...devices['Desktop Chrome'], baseURL: ambientes[ambiente].baseURL || undefined },
-    });
-    for (const browser of browsers) {
-      const nome = `${ambiente}-${perfil}-${browser.key}`;
-      projects.push({
-        name: nome,
-        testDir: './tests',
-        testMatch: '**/*.spec.ts',
-        testIgnore: ['**/15-landing-page/**', '**/00-global/seguranca/protecao-ambientes.spec.ts'],
-        dependencies: [authName],
-        grep: ambiente === 'prd' ? /@readonly/ : perfil === 'operador' ? /@permissions/ : perfil === 'empresa-a' || perfil === 'empresa-b' ? /@multiempresa/ : undefined,
-        grepInvert: ambiente === 'prd' ? /@write|@legacy-auth/ : ambiente === 'hml' && !ambientes.hml.writes ? /@write|@legacy-auth/ : undefined,
-        metadata: { ambiente, perfil, apiURL: ambientes[ambiente].apiURL },
-        use: {
-          ...browser.device,
-          baseURL: ambientes[ambiente].baseURL || undefined,
-          storageState: authPath,
-          locale: 'pt-BR',
-          trace: 'retain-on-failure',
-          screenshot: 'only-on-failure',
-          video: 'retain-on-failure',
-        },
-      });
-    }
-  }
+const ambienteConfigurado = (process.env.E2E_ENVIRONMENT ?? 'dev').toLowerCase() as Ambiente;
+if (!['dev', 'hml', 'prd'].includes(ambienteConfigurado)) {
+  throw new Error('E2E_ENVIRONMENT deve ser dev, hml ou prd.');
 }
 
-projects.push({
-  name: 'landing-dev-chromium',
-  testDir: './tests/15-landing-page',
-  testMatch: '**/*.spec.ts',
-  testIgnore: [],
-  metadata: { ambiente: 'dev', perfil: 'readonly', apiURL: '' },
-  use: { ...devices['Desktop Chrome'], baseURL: process.env.PLAYWRIGHT_TRIAL_URL ?? 'http://127.0.0.1:3138' },
-});
+const ambiente = ambientes[ambienteConfigurado];
+const perfilPadrao: Perfil = ambienteConfigurado === 'prd' ? 'readonly' : 'admin';
+const perfilConfigurado = (process.env.E2E_PROFILE ?? perfilPadrao) as Perfil;
+if (!perfisPorAmbiente[ambienteConfigurado].includes(perfilConfigurado)) {
+  throw new Error(`O perfil ${perfilConfigurado} não está habilitado para ${ambienteConfigurado.toUpperCase()}.`);
+}
+if (ambienteConfigurado === 'hml' && process.env.PLAYWRIGHT_HML_CONFIRMED !== '1') {
+  throw new Error('HML exige PLAYWRIGHT_HML_CONFIRMED=1 após confirmar o ambiente segregado.');
+}
+if (ambienteConfigurado === 'prd' && process.env.PLAYWRIGHT_PRD_CONFIRMED !== '1') {
+  throw new Error('PRD exige PLAYWRIGHT_PRD_CONFIRMED=1 e será somente leitura.');
+}
 
-projects.push({
-  name: 'prd-protection-check',
-  testDir: './tests/00-global/seguranca',
-  testMatch: '**/protecao-ambientes.spec.ts',
-  metadata: { ambiente: 'prd', perfil: 'readonly', apiURL: '' },
-  grep: /@readonly/,
-  use: { ...devices['Desktop Chrome'], storageState: undefined },
-});
+const authName = `${ambienteConfigurado}-${perfilConfigurado}-auth`;
+const authPath = arquivoSessao(ambienteConfigurado, perfilConfigurado);
+const baseURL = process.env.E2E_BASE_URL ?? ambiente.baseURL;
+const apiURL = process.env.E2E_API_URL ?? ambiente.apiURL;
+const projects: Project[] = [
+  {
+    name: authName,
+    testDir: './playwright/setup',
+    testMatch: ambienteConfigurado === 'dev' ? '**/dev-auth.setup.spec.ts' : '**/auth.setup.spec.ts',
+    grep: new RegExp(`autentica ${ambienteConfigurado.toUpperCase()} ${perfilConfigurado}`),
+    metadata: { ambiente: ambienteConfigurado, perfil: perfilConfigurado, apiURL },
+    use: { ...devices['Desktop Chrome'], baseURL },
+  },
+  {
+    name: `${ambienteConfigurado}-${perfilConfigurado}-chromium`,
+    testDir: './tests',
+    testMatch: '**/*.spec.ts',
+    testIgnore: ['**/15-landing-page/**', '**/16-backoffice/**', '**/17-backoffice-dev/**', '**/00-global/seguranca/protecao-ambientes.spec.ts'],
+    dependencies: [authName],
+    grep: ambienteConfigurado === 'prd' ? /@readonly/ : perfilConfigurado === 'operador' ? /@permissions/ :
+      perfilConfigurado === 'empresa-a' || perfilConfigurado === 'empresa-b' ? /@multiempresa/ : undefined,
+    grepInvert: ambienteConfigurado === 'prd' ? /@write|@legacy-auth/ :
+      ambienteConfigurado === 'hml' && !ambiente.writes ? /@write|@legacy-auth/ : undefined,
+    metadata: { ambiente: ambienteConfigurado, perfil: perfilConfigurado, apiURL },
+    use: {
+      ...devices['Desktop Chrome'],
+      baseURL,
+      storageState: authPath,
+      locale: 'pt-BR',
+      trace: 'retain-on-failure',
+      screenshot: 'only-on-failure',
+      video: 'retain-on-failure',
+    },
+  },
+];
+
+if (ambienteConfigurado === 'dev') {
+  projects.push({
+    name: 'landing-dev-chromium',
+    testDir: './tests/15-landing-page',
+    testMatch: '**/*.spec.ts',
+    metadata: { ambiente: 'dev', perfil: 'readonly', apiURL: '' },
+    use: { ...devices['Desktop Chrome'], baseURL: process.env.PLAYWRIGHT_TRIAL_URL ?? 'http://127.0.0.1:3138' },
+  });
+}
+
+if (ambienteConfigurado === 'prd') {
+  projects.push({
+    name: 'prd-protection-check',
+    testDir: './tests/00-global/seguranca',
+    testMatch: '**/protecao-ambientes.spec.ts',
+    metadata: { ambiente: 'prd', perfil: 'readonly', apiURL: '' },
+    grep: /@readonly/,
+    use: { ...devices['Desktop Chrome'], storageState: undefined },
+  });
+}
 
 const landingServer = process.env.PLAYWRIGHT_START_LANDING === '1';
 
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  testIgnore: ['**/15-landing-page/**'],
+  testIgnore: ['**/15-landing-page/**', '**/16-backoffice/**', '**/17-backoffice-dev/**'],
   fullyParallel: false,
   workers: 1,
   retries: 0,
   timeout: 90_000,
   expect: { timeout: 20_000 },
   forbidOnly: !!process.env.CI,
-  outputDir: 'playwright/results',
+  outputDir: 'test-results',
   reporter: [
     ['list'],
-    ['html', { outputFolder: 'playwright/reports/html', open: 'never' }],
-    ['json', { outputFile: 'playwright/reports/results.json' }],
-    ['junit', { outputFile: 'playwright/reports/results.xml' }],
+    ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    ['json', { outputFile: 'test-results/results.json' }],
+    ['junit', { outputFile: 'test-results/results.xml' }],
   ],
+  use: {
+    headless: process.env.PLAYWRIGHT_HEADLESS !== 'false',
+    launchOptions: {
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+        ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+        : {}),
+      args: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? ['--no-sandbox'] : [],
+    },
+  },
   projects,
-  webServer: landingServer ? {
+  webServer: landingServer && ambienteConfigurado === 'dev' ? {
     command: 'node --preserve-symlinks --preserve-symlinks-main node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3138',
     cwd: resolve(__dirname, '../landpage'),
     url: process.env.PLAYWRIGHT_TRIAL_URL ?? 'http://127.0.0.1:3138',

@@ -14,7 +14,6 @@ import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -23,7 +22,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-@Component
 public class BackofficeSessionFilter extends OncePerRequestFilter {
     public static final String COOKIE = "BACKOFFICE_SESSION";
     private final BackofficeTokenService tokens;
@@ -41,7 +39,9 @@ public class BackofficeSessionFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getMethod().equalsIgnoreCase("OPTIONS");
+        String path = pathWithoutContext(request);
+        return request.getMethod().equalsIgnoreCase("OPTIONS")
+                || !(path.equals("/v1/backoffice") || path.startsWith("/v1/backoffice/"));
     }
 
     @Override
@@ -51,7 +51,7 @@ public class BackofficeSessionFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Origem da requisição administrativa não permitida");
             return;
         }
-        if (request.getRequestURI().equals("/v1/backoffice/auth/login")) {
+        if (pathWithoutContext(request).equals("/v1/backoffice/auth/login")) {
             chain.doFilter(request, response);
             return;
         }
@@ -111,5 +111,12 @@ public class BackofficeSessionFilter extends OncePerRequestFilter {
         if (cookies == null) return null;
         return Arrays.stream(cookies).filter(cookie -> COOKIE.equals(cookie.getName()))
                 .map(Cookie::getValue).findFirst().orElse(null);
+    }
+
+    private String pathWithoutContext(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        return !contextPath.isEmpty() && path.startsWith(contextPath)
+                ? path.substring(contextPath.length()) : path;
     }
 }

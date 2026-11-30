@@ -19,6 +19,13 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: backofficeUrl,
     locale: 'pt-BR',
+    headless: process.env.PLAYWRIGHT_HEADLESS !== 'false',
+    launchOptions: {
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+        ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+        : {}),
+      args: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? ['--no-sandbox'] : [],
+    },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

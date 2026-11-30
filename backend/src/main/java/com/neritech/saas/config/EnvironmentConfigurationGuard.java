@@ -5,6 +5,7 @@ import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 
 import java.net.URI;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Arrays;
@@ -18,7 +19,11 @@ public final class EnvironmentConfigurationGuard implements EnvironmentPostProce
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        Set<String> activeProfiles = Arrays.stream(environment.getActiveProfiles())
+        String[] configuredProfiles = environment.getActiveProfiles();
+        if (Arrays.stream(configuredProfiles).anyMatch(profile -> profile.equalsIgnoreCase("codex"))) {
+            throw invalidConfiguration();
+        }
+        Set<String> activeProfiles = Arrays.stream(configuredProfiles)
                 .map(profile -> profile.toLowerCase(Locale.ROOT))
                 .filter(OPERATIONAL_PROFILES::contains)
                 .collect(Collectors.toSet());
@@ -52,12 +57,26 @@ public final class EnvironmentConfigurationGuard implements EnvironmentPostProce
                     .map(host -> host.toLowerCase(Locale.ROOT))
                     .collect(Collectors.toSet());
             if (!"postgresql".equalsIgnoreCase(jdbc.getScheme())
-                    || jdbc.getHost() == null
+                    || jdbc.getHost() == null || jdbc.getUserInfo() != null
                     || !allowedHosts.contains(jdbc.getHost().toLowerCase(Locale.ROOT))
                     || !databaseName.equals(actualDatabase)) {
                 throw invalidConfiguration();
             }
+            if (expectedProfile.equals("dev")) {
+                String host = jdbc.getHost().toLowerCase(Locale.ROOT);
+                boolean supabaseHost = host.matches("db\\.[a-z0-9]+\\.supabase\\.co")
+                        || host.matches("[a-z0-9.-]+\\.pooler\\.supabase\\.com");
+                if (!supabaseHost || jdbc.getPort() != 5432 || !verifiedTls(databaseUrl)) {
+                    throw invalidConfiguration();
+                }
+            }
         } catch (IllegalArgumentException ex) {
+            throw invalidConfiguration();
+        }
+
+        String flywayUrl = environment.getProperty("spring.flyway.url", "");
+        if (!flywayUrl.isBlank() && (!sameDatabase(databaseUrl, flywayUrl)
+                || (expectedProfile.equals("dev") && !verifiedTls(flywayUrl)))) {
             throw invalidConfiguration();
         }
 
@@ -67,6 +86,47 @@ public final class EnvironmentConfigurationGuard implements EnvironmentPostProce
         if ((expectedProfile.equals("prod") && !isLiveKey)
                 || (!expectedProfile.equals("prod") && !isTestKey)) {
             throw invalidConfiguration();
+        }
+    }
+
+    private static boolean sameDatabase(String first, String second) {
+        try {
+            URI left = URI.create(first.replaceFirst("^jdbc:", ""));
+            URI right = URI.create(second.replaceFirst("^jdbc:", ""));
+            return "postgresql".equalsIgnoreCase(left.getScheme())
+                    && "postgresql".equalsIgnoreCase(right.getScheme())
+                    && left.getHost() != null && right.getHost() != null
+                    && left.getUserInfo() == null && right.getUserInfo() == null
+                    && left.getHost().equalsIgnoreCase(right.getHost())
+                    && left.getPort() == right.getPort()
+                    && left.getPath() != null && left.getPath().equals(right.getPath());
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private static boolean verifiedTls(String databaseUrl) {
+        try {
+            URI jdbc = URI.create(databaseUrl.replaceFirst("^jdbc:", ""));
+            if (jdbc.getUserInfo() != null || jdbc.getQuery() == null) return false;
+            String[] query = jdbc.getQuery().split("&");
+            long totalModes = Arrays.stream(query)
+                    .map(parameter -> parameter.split("=", 2))
+                    .filter(parameter -> parameter.length > 0)
+                    .filter(parameter -> URLDecoder.decode(parameter[0], StandardCharsets.UTF_8)
+                            .equalsIgnoreCase("sslmode"))
+                    .count();
+            long verifiedModes = Arrays.stream(query)
+                    .map(parameter -> parameter.split("=", 2))
+                    .filter(parameter -> parameter.length == 2)
+                    .filter(parameter -> URLDecoder.decode(parameter[0], StandardCharsets.UTF_8)
+                            .equalsIgnoreCase("sslmode"))
+                    .filter(parameter -> URLDecoder.decode(parameter[1], StandardCharsets.UTF_8)
+                            .equalsIgnoreCase("verify-full"))
+                    .count();
+            return totalModes == 1 && verifiedModes == 1;
+        } catch (IllegalArgumentException ex) {
+            return false;
         }
     }
 

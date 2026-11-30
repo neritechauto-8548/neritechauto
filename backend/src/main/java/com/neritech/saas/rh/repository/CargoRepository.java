@@ -14,6 +14,7 @@ public interface CargoRepository extends JpaRepository<Cargo, Long> {
 
     Page<Cargo> findByEmpresaId(Long empresaId, Pageable pageable);
     Optional<Cargo> findByIdAndEmpresaId(Long id, Long empresaId);
+    Optional<Cargo> findByEmpresaIdAndNomeIgnoreCase(Long empresaId, String nome);
 
     @org.springframework.data.jpa.repository.Query("select c from Cargo c where c.empresaId=:empresaId " +
             "and (:q is null or lower(c.nome) like lower(concat('%',:q,'%')) or lower(c.codigoCbo) like lower(concat('%',:q,'%'))) " +

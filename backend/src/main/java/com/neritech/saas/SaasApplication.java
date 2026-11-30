@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
 
 @SpringBootApplication
 public class SaasApplication {
@@ -12,7 +13,10 @@ public class SaasApplication {
 
 	public static void main(String[] args) {
 		log.info("Starting SaasApplication with component scanning from: com.neritech.saas");
-		SpringApplication.run(SaasApplication.class, args);
+		ConfigurableApplicationContext context = SpringApplication.run(SaasApplication.class, args);
+		if (java.util.Arrays.asList(args).contains("--neritech.flyway.migrate-only=true")) {
+			context.close();
+		}
 	}
 
 }

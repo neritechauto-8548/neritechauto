@@ -9,8 +9,9 @@
     "start": "next start --hostname 0.0.0.0 --port 3002",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test:e2e": "npm --prefix ../FrontEnd exec -- playwright test --config ../FrontEnd/playwright.backoffice.config.ts",
-    "test:e2e:ui": "npm --prefix ../FrontEnd exec -- playwright test --ui --config ../FrontEnd/playwright.backoffice.config.ts"
+    "test:e2e": "bash ../scripts/dev/test.sh --backoffice-only",
+    "test:e2e:ui": "npm --prefix ../FrontEnd exec -- playwright test --ui --config ../FrontEnd/playwright.backoffice.config.ts",
+    "test:e2e:ui:mocks": "npm --prefix ../FrontEnd exec -- playwright test --config ../FrontEnd/playwright.backoffice.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

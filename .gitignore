@@ -8,8 +8,34 @@
 .env
 .env.local
 .env.*.local
+.env.dev
+.env.hml
+.env.prod
 .env.portainer
 .env.portainer_producao
+/FrontEnd/playwright/.auth/
+/FrontEnd/playwright/reports/
+/FrontEnd/playwright/results/
+/FrontEnd/playwright-report/
+/FrontEnd/test-results/
+/.codex/
+/.dev/
+
+# Playwright output and private authentication state
+playwright/.auth/
+playwright-report/
+test-results/
+playwright/.cache/
+*.webm
+*.trace
+
+# Local PostgreSQL clusters, logs, and dumps
+postgres-data/
+pgdata/
+*.dump
+*.sql.gz
+*.pid
+*.pid.lock
 
 
 # ── Node / JavaScript ──
@@ -81,6 +107,7 @@ uploads/
 
 # ── Scripts PowerShell temporários ──
 *.ps1
+!scripts/dev/dev.ps1
 
 
 # ── IDE — VSCode ──

@@ -30,6 +30,12 @@ spring:
     default-schema: public
     schemas: public
 
+stripe:
+  checkout:
+    success-url: ${STRIPE_SUCCESS_URL:http://localhost:4200/configuracoes/assinatura?checkout=success}
+    cancel-url: ${STRIPE_CANCEL_URL:http://localhost:4200/configuracoes/assinatura?checkout=cancel}
+  portal.return-url: ${STRIPE_PORTAL_RETURN_URL:http://localhost:4200/configuracoes/assinatura}
+
 management:
   endpoints:
     web:
