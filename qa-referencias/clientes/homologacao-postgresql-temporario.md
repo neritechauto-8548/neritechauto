@@ -100,3 +100,16 @@ npx playwright show-report
 ```
 
 A execução do Cloud utilizou Chromium do sistema. O CDN do FFmpeg do Playwright recusou o download, então a configuração local da rodada suprimiu apenas a gravação de vídeo. Screenshots, traces e relatórios foram gerados. A execução completa de 6 casos passou após um teste de tema anterior ter falhado intermitentemente na navegação. O reteste preservou as asserções.
+
+### Resultado da rodada final
+
+| Execução | Resultado |
+| --- | --- |
+| Chromium, suite completa `tests/04-clientes` | 6 aprovados, incluindo login real, CRUD PF, PJ e veículo, situação por API, tema e CRUD de veículo. |
+| Angular direcionado | 16 aprovados, incluindo listagem e equivalência de permissões para consulta. |
+| Backend direcionado | 26 aprovados, incluindo concorrência de CPF no PostgreSQL, cliente, orçamento e OS. |
+| Jasper clientes | 2 aprovados, com dados e sem resultados em cada modelo. |
+| Regressão ampla backend | 462 casos, 421 aprovados, 21 falhas, 18 erros e 2 ignorados. Os testes direcionados passaram também nesta execução. Sobraram falhas de fixtures e contratos em empresa/assinatura, segurança de usuários, comunicação, seguradora e produto, entre outros. |
+| APIs e PostgreSQL | Isolamento confirmado para consulta, edição, exclusão, relatórios JSON e PDF, inclusive sem movimentação. A persistência de vínculos foi confirmada antes da limpeza das massas sintéticas. |
+
+As evidências exportadas estão na pasta compartilhada `/workspace/shared/gerenciar-clientes` da execução. O pacote inclui HTML, JSON, XML, screenshots e traces de Playwright. A senha de QA e JWTs foram redigidos na cópia compartilhada. Os arquivos de sessão ficaram fora da entrega e do Git.
