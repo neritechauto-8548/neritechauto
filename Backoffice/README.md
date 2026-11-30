@@ -44,3 +44,5 @@ Administradores com `catalogo.editar` podem registrar a avaliação de licença 
 ## Dashboard e fórmulas temporais
 
 O dashboard mostra, nas últimas 12 competências, novos cadastros contados pela `empresa.data_cadastro` e recebimentos pela soma de `pagamentos_assinaturas.valor` com status `PAGO`, moeda `BRL` e `pago_em` dentro do mês em `America/Fortaleza`. As duas séries não convertem moedas nem representam projeções. A migration `V382__indice_recebimentos_dashboard.sql` adiciona um índice parcial para a consulta de pagamentos liquidados em BRL.
+
+O CSV da central de relatórios é construído somente com os dados agregados já consultados, registra a seção exportada em `auditoria_backoffice` e prefixa células textuais iniciadas por caracteres de fórmula com apóstrofo para evitar execução ao abrir a planilha. A série de receita inclui moedas separadas e usa competência mensal em `America/Fortaleza`; não faz conversão cambial.

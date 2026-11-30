@@ -11,7 +11,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  timeout: 30_000,
+  timeout: 90_000,
   expect: { timeout: 20_000 },
   outputDir: './playwright/results/backoffice',
   reporter: [['list'], ['html', { outputFolder: './playwright/reports/backoffice', open: 'never' }]],

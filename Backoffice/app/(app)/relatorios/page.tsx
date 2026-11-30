@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { IconDownload, IconFileAnalytics } from '@tabler/icons-react';
 import { api, type BackofficeReports } from '@/lib/api';
 
@@ -16,6 +16,11 @@ const secoes: { id: Secao; titulo: string }[] = [
 export default function RelatoriosPage() {
   const [secao, setSecao] = useState<Secao>('empresas');
   const relatorio = useQuery({ queryKey: ['backoffice', 'relatorios'], queryFn: () => api<BackofficeReports>('/v1/backoffice/relatorios/resumo') });
+  const registrarExportacao = useMutation({
+    mutationFn: () => api<void>('/v1/backoffice/relatorios/exportacoes', {
+      method: 'POST', body: JSON.stringify({ secao: secao.toUpperCase() }),
+    }),
+  });
 
   const linhas: (string | number)[][] = relatorio.data ? {
     empresas: [['Situação operacional', 'Empresas'], ...relatorio.data.empresas.map(item => [label(item.situacao), item.quantidade])],
@@ -24,18 +29,29 @@ export default function RelatoriosPage() {
     catalogo: [['Tipo de veículo', 'Marcas', 'Modelos', 'Versões', 'Anos-modelo', 'Imagens aprovadas'], ...relatorio.data.catalogo.map(item => [item.tipoVeiculo, item.marcas, item.modelos, item.versoes, item.anosModelo, item.imagensAprovadas])],
   }[secao] : [];
 
-  function exportar() {
-    const conteudo = linhas.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  async function exportar() {
+    if (!relatorio.data || linhas.length <= 1) return;
+    try {
+      await registrarExportacao.mutateAsync();
+    } catch {
+      return;
+    }
+    const conteudo = linhas.map(row => row.map(value => {
+      let texto = String(value);
+      if (typeof value === 'string' && /^[\u0000-\u0020]*[=+\-@]/.test(texto)) texto = `'${texto}`;
+      return `"${texto.replaceAll('"', '""')}"`;
+    }).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff', conteudo], { type: 'text/csv;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = `neritech-relatorio-${secao}.csv`;
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   return <>
-    <div className="page-heading"><div><span className="eyebrow">OPERAÇÕES · DADOS AGREGADOS</span><h1>Relatórios</h1><p>Consultas consolidadas do banco da plataforma. Os valores refletem os dados disponíveis no momento da consulta.</p></div><button className="button-secondary" onClick={exportar} disabled={!relatorio.data || linhas.length <= 1}><IconDownload size={17} /> Exportar CSV</button></div>
+    <div className="page-heading"><div><span className="eyebrow">OPERAÇÕES · DADOS AGREGADOS</span><h1>Relatórios</h1><p>Consultas consolidadas do banco da plataforma. Os valores refletem os dados disponíveis no momento da consulta.</p></div><button className="button-secondary" onClick={exportar} disabled={!relatorio.data || linhas.length <= 1 || registrarExportacao.isPending}>{registrarExportacao.isPending ? 'Registrando…' : <><IconDownload size={17} /> Exportar CSV</>}</button></div>
+    {registrarExportacao.isError && <div className="alert error" role="alert">{registrarExportacao.error.message}</div>}
     {!relatorio.data?.telemetriaUtilizacaoDisponivel && <div className="alert info" role="status">Indicadores de utilização por módulo indisponíveis: ainda não há telemetria confiável para esse relatório.</div>}
     {relatorio.isError && <div className="alert error" role="alert">{relatorio.error.message}<button onClick={() => relatorio.refetch()}>Tentar novamente</button></div>}
     <section className="panel report-panel" aria-label="Relatórios administrativos">
