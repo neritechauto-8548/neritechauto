@@ -1,6 +1,7 @@
 package com.neritech.saas.backoffice.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record BackofficeDashboardResponse(
         long totalOficinas,
@@ -18,5 +19,6 @@ public record BackofficeDashboardResponse(
         BigDecimal arrBrl,
         BigDecimal receitaRecebidaBrl,
         BigDecimal ticketMedioBrl,
-        boolean metricasComerciaisDisponiveis
+        boolean metricasComerciaisDisponiveis,
+        List<BackofficeDashboardMensal> serieMensal
 ) {}

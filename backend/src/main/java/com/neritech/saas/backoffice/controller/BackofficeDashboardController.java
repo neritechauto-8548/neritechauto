@@ -1,6 +1,7 @@
 package com.neritech.saas.backoffice.controller;
 
 import com.neritech.saas.backoffice.dto.BackofficeDashboardResponse;
+import com.neritech.saas.backoffice.dto.BackofficeDashboardMensal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/v1/backoffice/dashboard")
@@ -23,7 +25,7 @@ public class BackofficeDashboardController {
     @GetMapping("/metrics")
     @Operation(summary = "Indicadores reais de cadastro e situação comercial das oficinas")
     public BackofficeDashboardResponse indicadores() {
-        return banco.queryForObject("""
+        BackofficeDashboardResponse atuais = banco.queryForObject("""
                 with ultima_assinatura as (
                     select distinct on (a.empresa_id) a.*
                     from assinaturas_empresas a
@@ -85,7 +87,43 @@ public class BackofficeDashboardController {
                     rs.getLong("pagantes"), rs.getLong("inadimplentes"), rs.getLong("suspensas"),
                     rs.getLong("canceladas"), rs.getLong("hoje"), rs.getLong("mes"),
                     rs.getLong("vencendo"), mrr, mrr.multiply(BigDecimal.valueOf(12)),
-                    rs.getBigDecimal("receita_recebida"), rs.getBigDecimal("ticket_medio"), true);
+                    rs.getBigDecimal("receita_recebida"), rs.getBigDecimal("ticket_medio"), true, List.of());
         });
+        List<BackofficeDashboardMensal> serie = banco.query("""
+                with meses as (
+                    select generate_series(
+                        date_trunc('month', current_date) - interval '11 months',
+                        date_trunc('month', current_date), interval '1 month') as mes
+                ), cadastros as (
+                    select date_trunc('month', data_cadastro) as mes, count(*) as total
+                    from empresa
+                    where data_cadastro >= date_trunc('month', current_date) - interval '11 months'
+                      and data_cadastro < date_trunc('month', current_date) + interval '1 month'
+                    group by 1
+                ), recebimentos as (
+                    select date_trunc('month', pago_em at time zone 'America/Fortaleza') as mes,
+                           sum(valor) as total
+                    from pagamentos_assinaturas
+                    where status = 'PAGO' and moeda = 'BRL'
+                      and pago_em >= ((date_trunc('month', current_timestamp at time zone 'America/Fortaleza') - interval '11 months')
+                                      at time zone 'America/Fortaleza')
+                      and pago_em < ((date_trunc('month', current_timestamp at time zone 'America/Fortaleza') + interval '1 month')
+                                     at time zone 'America/Fortaleza')
+                    group by 1
+                )
+                select to_char(m.mes, 'YYYY-MM') as competencia,
+                       coalesce(c.total, 0) as novos_cadastros,
+                       coalesce(r.total, 0) as receita_recebida_brl
+                from meses m left join cadastros c on c.mes = m.mes
+                left join recebimentos r on r.mes = m.mes
+                order by m.mes
+                """, (rs, row) -> new BackofficeDashboardMensal(rs.getString("competencia"),
+                rs.getLong("novos_cadastros"), rs.getBigDecimal("receita_recebida_brl")));
+        return new BackofficeDashboardResponse(atuais.totalOficinas(), atuais.oficinasOperacionalmenteAtivas(),
+                atuais.oficinasComAcessoLiberado(), atuais.oficinasEmAvaliacao(), atuais.oficinasPagantes(),
+                atuais.oficinasInadimplentes(), atuais.oficinasSuspensas(), atuais.oficinasCanceladas(),
+                atuais.novosCadastrosHoje(), atuais.novosCadastrosNoMes(), atuais.assinaturasProximasVencimento(),
+                atuais.mrrBrl(), atuais.arrBrl(), atuais.receitaRecebidaBrl(), atuais.ticketMedioBrl(),
+                atuais.metricasComerciaisDisponiveis(), serie);
     }
 }

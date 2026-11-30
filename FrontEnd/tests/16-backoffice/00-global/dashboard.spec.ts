@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test';
+
+test('apresenta séries mensais reais de cadastro e recebimentos', { tag: ['@regression', '@backoffice', '@dashboard'] }, async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.route('**/v1/backoffice/auth/me', route => route.fulfill({
+    json: { id: 1, nome: 'Operações QA', email: 'ops@example.test', perfis: ['OPERACOES'], permissoes: ['dashboard.visualizar'] },
+  }));
+  await page.route('**/v1/backoffice/dashboard/metrics', route => route.fulfill({
+    json: {
+      totalOficinas: 3, oficinasOperacionalmenteAtivas: 2, oficinasComAcessoLiberado: 2,
+      oficinasEmAvaliacao: 1, oficinasPagantes: 1, oficinasInadimplentes: 0,
+      oficinasSuspensas: 0, oficinasCanceladas: 0, novosCadastrosHoje: 0, novosCadastrosNoMes: 1,
+      assinaturasProximasVencimento: 0, mrrBrl: 99, arrBrl: 1188, receitaRecebidaBrl: 99,
+      ticketMedioBrl: 99, metricasComerciaisDisponiveis: true,
+      serieMensal: [{ competencia: '2026-11', novosCadastros: 1, receitaRecebidaBrl: 99 }],
+    },
+  }));
+
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+  await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Novas oficinas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Receita recebida' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver financeiro' })).toHaveAttribute('href', '/financeiro');
+  await expect(page.locator('.dashboard-trend-chart svg.recharts-surface')).toHaveCount(2);
+});

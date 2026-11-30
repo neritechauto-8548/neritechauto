@@ -40,3 +40,7 @@ A migration `V375__catalogo_automotivo_global.sql` mantém o catálogo global se
 A fonte Parallelum está registrada como terceiro e com licença `PENDENTE`. Não há carga automática nem consulta externa até a validação de licença, armazenamento e redistribuição. A API consumida pelo SaaS só retorna marcas, modelos e anos-modelo aprovados e de fontes validadas.
 
 Administradores com `catalogo.editar` podem registrar a avaliação de licença no painel do catálogo. A revisão exige URL HTTPS dos termos, decisão (`VALIDADA` ou `RECUSADA`), justificativa e nova autenticação por senha e MFA; o registro é versionado para detectar concorrência e gravado na auditoria global. Validar a licença é uma declaração do responsável: não verifica automaticamente o contrato, não consulta a fonte e não inicia importação. A migration `V381__revisao_licenca_fontes_catalogo.sql` adiciona os metadados da avaliação sem alterar os dados já importados.
+
+## Dashboard e fórmulas temporais
+
+O dashboard mostra, nas últimas 12 competências, novos cadastros contados pela `empresa.data_cadastro` e recebimentos pela soma de `pagamentos_assinaturas.valor` com status `PAGO`, moeda `BRL` e `pago_em` dentro do mês em `America/Fortaleza`. As duas séries não convertem moedas nem representam projeções. A migration `V382__indice_recebimentos_dashboard.sql` adiciona um índice parcial para a consulta de pagamentos liquidados em BRL.
