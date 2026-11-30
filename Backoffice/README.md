@@ -25,7 +25,7 @@ As chaves TOTP e AES são necessárias para validar sessões já criadas. Protej
 
 ## Perfis administrativos
 
-`/usuarios/perfis` consulta, em modo somente leitura, os perfis e permissões relacionais definidos em `perfis_backoffice`, `permissoes_backoffice` e `perfis_permissoes_backoffice`. A consulta requer `usuarios.visualizar`; atribuição e edição de privilégios permanecem indisponíveis nesta tela.
+`/usuarios/perfis` consulta, em modo somente leitura, os perfis e permissões relacionais definidos em `perfis_backoffice`, `permissoes_backoffice` e `perfis_permissoes_backoffice`. A consulta requer `usuarios.visualizar`. A atribuição de perfis é feita na gestão de administradores e é restrita a superadministradores; exige senha, novo código MFA e justificativa, é auditada e impede autogerenciamento e remoção do último superadministrador ativo.
 
 ## Testes
 

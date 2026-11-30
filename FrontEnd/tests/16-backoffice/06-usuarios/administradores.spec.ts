@@ -83,3 +83,40 @@ test('permite revogar uma sessão individual exigindo senha, MFA e motivo', { ta
   await expect(page.getByText('Encerrada')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Revogar' })).toHaveCount(0);
 });
+
+test('altera perfis somente com step-up, motivo e auditoria', { tag: ['@regression', '@backoffice', '@usuarios', '@security'] }, async ({ page }) => {
+  let perfis = ['SUPORTE'];
+  await page.route('**/v1/backoffice/auth/me', route => route.fulfill({ json: {
+    id: 1, nome: 'Superadministrador QA', email: 'root@example.test', perfis: ['SUPERADMINISTRADOR'], permissoes: ['usuarios.visualizar', 'usuarios.editar'],
+  } }));
+  await page.route('**/v1/backoffice/usuarios/administradores**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/acesso/perfis') && route.request().method() === 'GET') return route.fulfill({ json: perfis });
+    if (url.pathname.endsWith('/acesso/perfis') && route.request().method() === 'PUT') {
+      const payload = route.request().postDataJSON() as { perfis: string[]; senhaAtual: string; codigoMfa: string; justificativa: string };
+      expect(payload).toEqual({ perfis: ['FINANCEIRO'], senhaAtual: 'SenhaDeTeste!2026', codigoMfa: '654321', justificativa: 'Ajuste de função aprovado pela direção.' });
+      perfis = payload.perfis;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: {
+      itens: [{ id: 17, nome: 'Financeiro QA', email: 'financeiro@example.test', perfis: perfis[0] === 'SUPORTE' ? 'Suporte' : 'Financeiro', ativo: true, bloqueadoTemporariamente: false, falhasLogin: 0, bloqueadoAte: null, ultimoAcesso: null, sessoesAtivas: 1 }],
+      pagina: 0, tamanho: 25, totalItens: 1, totalPaginas: 1,
+    } });
+  });
+  await page.route('**/v1/backoffice/usuarios/perfis', route => route.fulfill({ json: [
+    { codigo: 'SUPORTE', nome: 'Suporte', permissoes: [{ codigo: 'suporte.visualizar', descricao: 'Consultar chamados' }] },
+    { codigo: 'FINANCEIRO', nome: 'Financeiro', permissoes: [{ codigo: 'financeiro.visualizar', descricao: 'Consultar financeiro' }] },
+  ] }));
+
+  await page.goto('/usuarios', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Perfis' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Perfis de Financeiro QA' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel(/Suporte/).uncheck();
+  await dialog.getByLabel(/Financeiro/).check();
+  await dialog.getByLabel('Sua senha atual').fill('SenhaDeTeste!2026');
+  await dialog.getByLabel('Novo código MFA').fill('654321');
+  await dialog.getByLabel('Justificativa').fill('Ajuste de função aprovado pela direção.');
+  await dialog.getByRole('button', { name: 'Salvar perfis' }).click();
+  await expect(dialog).toHaveCount(0);
+});

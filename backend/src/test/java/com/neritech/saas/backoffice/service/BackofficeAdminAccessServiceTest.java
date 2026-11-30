@@ -21,7 +21,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.http.HttpStatus.CONFLICT;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,7 +63,7 @@ class BackofficeAdminAccessServiceTest {
                 "senhaAtual", "123456", administrador, null, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         erro -> assertThat(erro.getStatusCode()).isEqualTo(CONFLICT));
-        verify(banco).queryForList(anyString(), eq(Long.class));
+        verify(banco, org.mockito.Mockito.times(2)).queryForList(anyString(), eq(Long.class));
     }
 
     @Test
@@ -81,6 +83,50 @@ class BackofficeAdminAccessServiceTest {
         assertThatThrownBy(() -> service.atualizarAcesso(42L, false, "Desativação solicitada pelo responsável.",
                 "senhaAtual", "123456", auditor, null, null))
                 .isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(banco, stepUp);
+    }
+
+    @Test
+    void substituiPerfisComStepUpERegistraResumoNaAuditoria() {
+        doReturn(List.of("FINANCEIRO")).when(banco).queryForList(contains("from perfis_backoffice where codigo in"), eq(String.class), org.mockito.ArgumentMatchers.any(Object[].class));
+        doReturn(List.of("SUPORTE")).doReturn(List.of("SUPORTE")).when(banco).queryForList(contains("where ap.administrador_id = ? order by p.codigo"), eq(String.class), eq(42L));
+        when(banco.queryForObject("select ativo from administradores_plataforma where id = ?", Boolean.class, 42L)).thenReturn(true, true);
+
+        service.atualizarPerfis(42L, Set.of("FINANCEIRO"), "Mudança aprovada pela liderança.",
+                "senhaAtual", "123456", administrador, "127.0.0.1", "Playwright");
+
+        verify(stepUp).validar(7L, "senhaAtual", "123456");
+        verify(banco).update(contains("delete from administradores_perfis_backoffice"), eq(42L));
+        verify(banco).update(contains("insert into administradores_perfis_backoffice"), eq(42L), eq("FINANCEIRO"));
+        verify(banco).update(contains("insert into auditoria_backoffice"), org.mockito.ArgumentMatchers.eq(7L),
+                org.mockito.ArgumentMatchers.eq("ALTERAR_PERFIS_ADMINISTRADOR"), org.mockito.ArgumentMatchers.eq("42"),
+                org.mockito.ArgumentMatchers.contains("perfis anteriores=SUPORTE"),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("Playwright"));
+    }
+
+    @Test
+    void naoPermiteRemoverPerfilDoUltimoSuperadministradorAtivo() {
+        doReturn(List.of("FINANCEIRO")).when(banco).queryForList(contains("from perfis_backoffice where codigo in"), eq(String.class), org.mockito.ArgumentMatchers.any(Object[].class));
+        doReturn(List.of("SUPERADMINISTRADOR")).doReturn(List.of("SUPERADMINISTRADOR")).when(banco)
+                .queryForList(contains("where ap.administrador_id = ? order by p.codigo"), eq(String.class), eq(42L));
+        when(banco.queryForObject("select ativo from administradores_plataforma where id = ?", Boolean.class, 42L)).thenReturn(true, true);
+        when(banco.queryForObject(contains("select count(*) from administradores_plataforma"), eq(Integer.class))).thenReturn(1);
+
+        assertThatThrownBy(() -> service.atualizarPerfis(42L, Set.of("FINANCEIRO"), "Mudança aprovada pela liderança.",
+                "senhaAtual", "123456", administrador, null, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        erro -> assertThat(erro.getStatusCode()).isEqualTo(CONFLICT));
+
+        verify(stepUp).validar(7L, "senhaAtual", "123456");
+        verify(banco, never()).update(contains("delete from administradores_perfis_backoffice"), eq(42L));
+    }
+
+    @Test
+    void impedeAutogerenciamentoDePerfisAntesDeConsultarBanco() {
+        assertThatThrownBy(() -> service.atualizarPerfis(7L, Set.of("AUDITOR"), "Mudança aprovada pela liderança.",
+                "senhaAtual", "123456", administrador, null, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        erro -> assertThat(erro.getStatusCode()).isEqualTo(CONFLICT));
         verifyNoInteractions(banco, stepUp);
     }
 }
