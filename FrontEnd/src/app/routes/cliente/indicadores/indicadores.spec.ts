@@ -6,6 +6,8 @@ describe('Indicadores de clientes — dados sem estimativas', () => {
   beforeEach(() => {
     component = Object.create(ClientesIndicadores.prototype) as ClientesIndicadores;
     component.grouping = 'mes';
+    component.from = '2026-01-01';
+    component.to = '2026-12-31';
     component.male = component.female = component.unknown = 0;
     component.bars = [];
   });

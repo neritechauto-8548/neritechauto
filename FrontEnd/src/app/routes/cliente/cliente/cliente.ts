@@ -77,6 +77,9 @@ export class Cliente implements OnInit {
   private readonly confirmacoes = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchChanges = new Subject<string>();
+  private compactViewport = false;
+  private lastComplementErrorToastRequest = -1;
+  private complementRequestVersion = 0;
 
   // Expose enums to template
   readonly TipoCliente = TipoCliente;
@@ -310,6 +313,7 @@ export class Cliente implements OnInit {
     this.selectedColumns = [...this.draftColumns];
     try { window.localStorage.setItem('neritech-clients-column-order', JSON.stringify(this.selectedColumns)); } catch {}
     this.columnsOpen = false;
+    this.loadContatosForRows(this.requestVersion);
   }
   get filteredColumnOptions() {
     const term = this.columnsSearch.toLocaleLowerCase('pt-BR').trim();
@@ -527,6 +531,8 @@ export class Cliente implements OnInit {
     contato: string;
     dataCadastro?: string;
     quantidadeVeiculos: number | null;
+    contatoFalhou?: boolean;
+    veiculosFalharam?: boolean;
     email: string;
     categoria: string;
     sexo?: string;
@@ -769,6 +775,16 @@ export class Cliente implements OnInit {
 
 
   ngOnInit() {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const media = window.matchMedia('(max-width: 900px)');
+      this.compactViewport = media.matches;
+      const onViewportChange = (event: MediaQueryListEvent) => {
+        this.compactViewport = event.matches;
+        if (event.matches) this.loadContatosForRows(this.requestVersion);
+      };
+      media.addEventListener('change', onViewportChange);
+      this.destroyRef.onDestroy(() => media.removeEventListener('change', onViewportChange));
+    }
     // Carrega as cores junto às categorias para que a listagem mostre a cor já atribuída.
     this.carregarCategorias();
     this.searchChanges.pipe(
@@ -923,32 +939,68 @@ export class Cliente implements OnInit {
   }
 
   private loadContatosForRows(requestId: number) {
+    const complementRequestVersion = ++this.complementRequestVersion;
     const currentPageRows = this.clients;
     if (!currentPageRows || !currentPageRows.length) return;
+
+    // Desktop só consulta os dados complementares quando a coluna está visível.
+    // O cartão compacto usa ambos os campos mesmo quando não há configuração de colunas.
+    const needsContacts = this.compactViewport || this.selectedColumns.includes('contato');
+    const needsVehicles = this.compactViewport || this.selectedColumns.includes('veiculos');
+    if (!needsContacts && !needsVehicles) {
+      this.clients = this.clients.map(row => ({
+        ...row,
+        contato: row.email,
+        quantidadeVeiculos: null,
+        contatoFalhou: false,
+        veiculosFalharam: false,
+      }));
+      return;
+    }
 
     const requests = currentPageRows.map(row => {
       const id = row.id ?? row.uuid;
       return forkJoin({
-        contatos: this.clientesService.listarContatos(id).pipe(
-          map((res: Page<ContatoClienteResponse>) => res.content || []),
-          catchError(() => of([] as ContatoClienteResponse[]))
-        ),
-        veiculos: this.veiculosService.list(Number(id)).pipe(catchError(() => of(null)))
+        contatos: needsContacts
+          ? this.clientesService.listarContatos(id).pipe(
+              map((res: Page<ContatoClienteResponse>) => ({ items: res.content || [], failed: false })),
+              catchError(() => of({ items: [] as ContatoClienteResponse[], failed: true }))
+            )
+          : of({ items: [] as ContatoClienteResponse[], failed: false }),
+        veiculos: needsVehicles
+          ? this.veiculosService.list(Number(id)).pipe(
+              map(items => ({ items: items || [], failed: false })),
+              catchError(() => of({ items: [], failed: true }))
+            )
+          : of({ items: [], failed: false }),
       }).pipe(map(result => ({ id, ...result })));
     });
 
     forkJoin(requests).subscribe(results => {
-      if (requestId !== this.requestVersion) return;
+      if (requestId !== this.requestVersion || complementRequestVersion !== this.complementRequestVersion) return;
       const byId = new Map(results.map(r => [r.id, r]));
       this.clients = this.clients.map(c => {
         const key = (c as any).id ?? c.uuid;
         const result = byId.get(key);
         return {
           ...c,
-          contato: this.formatContatoLabel((c as any).email, result?.contatos || []),
-          quantidadeVeiculos: result?.veiculos?.length ?? null,
+          contato: result?.contatos.failed
+            ? ''
+            : this.formatContatoLabel(c.email, result?.contatos.items || []),
+          quantidadeVeiculos: result?.veiculos.failed ? null : result?.veiculos.items.length ?? null,
+          contatoFalhou: needsContacts && !!result?.contatos.failed,
+          veiculosFalharam: needsVehicles && !!result?.veiculos.failed,
         };
       });
+      const houveFalhaComplementar = results.some(result => result.contatos.failed || result.veiculos.failed);
+      if (houveFalhaComplementar && this.lastComplementErrorToastRequest !== requestId) {
+        this.lastComplementErrorToastRequest = requestId;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Dados complementares indisponíveis',
+          detail: 'Não foi possível carregar contatos ou veículos de alguns clientes. Atualize a listagem para tentar novamente.',
+        });
+      }
     });
   }
 

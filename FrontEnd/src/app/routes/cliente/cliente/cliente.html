@@ -110,9 +110,13 @@
                       }
                       @case ('tipo') { <span class="nt-reference-type" [class.is-company]="row.tipo === TipoCliente.PESSOA_JURIDICA">{{ getTipoClienteLabel(row.tipo) }}</span> }
                       @case ('criacao') { <span class="nt-ref-date-value">{{ formatDataCadastro(row.dataCadastro) }}</span> }
-                      @case ('contato') { <span class="nt-clients-muted">{{ row.contato || row.email || '—' }}</span> }
+                      @case ('contato') {
+                        @if (row.contatoFalhou) { <span class="nt-clients-muted" role="status">Falha ao carregar</span> }
+                        @else { <span class="nt-clients-muted">{{ row.contato || row.email || '—' }}</span> }
+                      }
                       @case ('veiculos') {
-                        @if (canOpenVehicles) { <button type="button" class="nt-clients-vehicles" (click)="abrirVeiculos(row)">{{ row.quantidadeVeiculos ?? '—' }} veículos</button> }
+                        @if (row.veiculosFalharam) { <span class="nt-clients-muted" role="status">Falha ao carregar</span> }
+                        @else if (canOpenVehicles) { <button type="button" class="nt-clients-vehicles" (click)="abrirVeiculos(row)">{{ row.quantidadeVeiculos ?? '—' }} veículos</button> }
                         @else { <span>{{ row.quantidadeVeiculos ?? '—' }}</span> }
                       }
                       @case ('situacao') { <span class="nt-clients-status">{{ getStatusLabel(row.status) }}</span> }
@@ -151,8 +155,8 @@
             </div>
             <dl class="nt-clients-mobile-details">
               <div><dt>Documento</dt><dd>{{ formatCpfCnpj(row.cpfCnpj) || '—' }}</dd></div>
-              <div><dt>Contato</dt><dd>{{ row.contato || row.email || '—' }}</dd></div>
-              <div><dt>Veículos</dt><dd>{{ row.quantidadeVeiculos ?? '—' }}</dd></div>
+              <div><dt>Contato</dt><dd>{{ row.contatoFalhou ? 'Falha ao carregar' : (row.contato || row.email || '—') }}</dd></div>
+              <div><dt>Veículos</dt><dd>{{ row.veiculosFalharam ? 'Falha ao carregar' : (row.quantidadeVeiculos ?? '—') }}</dd></div>
               <div><dt>Cadastro</dt><dd>{{ formatDataCadastro(row.dataCadastro) }}</dd></div>
             </dl>
             <div class="nt-clients-mobile-actions">
