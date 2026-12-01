@@ -214,6 +214,276 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
   }
 });
 
+test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela do cliente', {
+  tag: ['@regression', '@write', '@clientes', '@business'],
+}, async ({ page, apiURL }, info) => {
+  test.setTimeout(240_000);
+  page.setDefaultTimeout(15_000);
+  page.setDefaultNavigationTimeout(45_000);
+  await abrirClientes(page);
+  const { headers } = await autenticarApi(page);
+  const sufixo = Date.now().toString(36);
+  const clienteInicial = `Cliente edição QA ${sufixo}`;
+  const clienteEditado = `${clienteInicial} atualizado`;
+  const apiCliente = `${apiURL}/v1/clientes`;
+  let clienteId: number | undefined;
+  let contatoId: number | undefined;
+  let enderecoId: number | undefined;
+
+  await page.route('https://viacep.com.br/ws/01310100/json/', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      cep: '01310-100', logradouro: 'Avenida Paulista', complemento: '', unidade: '',
+      bairro: 'Bela Vista', localidade: 'São Paulo', uf: 'SP', estado: 'São Paulo',
+      regiao: 'Sudeste', ibge: '3550308', gia: '1004', ddd: '11', siafi: '7107',
+    }),
+  }));
+
+  try {
+    const criado = await page.request.post(apiCliente, {
+      headers,
+      data: { tipoCliente: 'PESSOA_FISICA', nomeCompleto: clienteInicial, status: 'ATIVO' },
+    });
+    expect(criado.status()).toBe(201);
+    clienteId = idDaResposta(await criado.json());
+
+    await page.goto(`/cliente/editar/${clienteId}`, { waitUntil: 'commit' });
+    const nome = page.getByPlaceholder('Informe um nome completo', { exact: true });
+    await expect(nome).toHaveValue(clienteInicial, { timeout: 20_000 });
+    await nome.fill(clienteEditado);
+    await page.getByLabel('País do cliente').selectOption('Portugal');
+    const nascimento = page.getByRole('combobox', { name: 'Data de nascimento', exact: true });
+    await nascimento.pressSequentially('14/05/1985');
+    await nascimento.press('Tab');
+    await page.getByPlaceholder('Informe um RG', { exact: true }).fill('123456789');
+    await page.getByRole('combobox', { name: 'Estado civil' }).selectOption({ label: 'Casado(a)' });
+    await page.getByRole('combobox', { name: 'Gênero' }).selectOption({ label: 'Feminino' });
+    await page.getByPlaceholder('Informe uma Observação', { exact: true }).fill('Preferência de atendimento pela manhã.');
+    await page.getByPlaceholder('Informe uma profissão', { exact: true }).fill('Engenheira');
+    await page.getByPlaceholder('Informe um número apólice', { exact: true }).fill(`AP-${sufixo}`);
+    await page.getByPlaceholder('Informe um limite de crédito', { exact: true }).fill('350.75');
+    await page.getByRole('combobox', { name: 'Como nos conheceu?' }).selectOption('SITE');
+    await page.getByPlaceholder('https://meusite.com', { exact: true }).fill('https://qa.example.test/clientes');
+    await page.getByLabel('Locadora de veículo?', { exact: true }).check();
+
+    const legal = page.locator('section.cliente-edicao-legal');
+    const escolher = async (rotulo: string, opcoes: string[]) => {
+      const linha = legal.locator('.cliente-edicao-linha-legal').filter({ hasText: rotulo });
+      for (const opcao of opcoes) await linha.getByRole('button', { name: opcao, exact: true }).click();
+    };
+    await escolher('É um órgão público?', ['Sim', 'Não']);
+    await escolher('Haverá retenção de ISS para o cliente?', ['Sim', 'Não']);
+    await escolher('Haverá retenção de IRRF/CSLL para o cliente?', ['Não', 'Sim']);
+    await escolher('Mostrar alerta de LGPD ao editar/salvar a ordem de serviço?', ['Sim', 'Não']);
+    await escolher('Autoriza uso de dados (LGPD)', ['Sem decisão', 'Sim', 'Não']);
+
+    const atualizacao = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
+    await page.getByRole('button', { name: 'Salvar cliente', exact: true }).click();
+    expect((await atualizacao).status()).toBe(200);
+
+    const consultaCliente = await page.request.get(`${apiCliente}/${clienteId}`, { headers });
+    expect(consultaCliente.status()).toBe(200);
+    const payloadCliente = await consultaCliente.json();
+    expect(payloadCliente?.data ?? payloadCliente).toMatchObject({
+      nomeCompleto: clienteEditado,
+      pais: 'Portugal',
+      dataNascimento: '1985-05-14',
+      rg: '123456789',
+      estadoCivil: 'CASADO',
+      sexo: 'F',
+      observacoesGerais: 'Preferência de atendimento pela manhã.',
+      profissao: 'Engenheira',
+      numeroApolice: `AP-${sufixo}`,
+      limiteCredito: 350.75,
+      comoNosConheceu: 'SITE',
+      site: 'https://qa.example.test/clientes',
+      locadoraVeiculos: true,
+      orgaoPublico: false,
+      retencaoIss: false,
+      retencaoIrrfCsll: true,
+      alertaLgpd: false,
+      autorizacaoLgpd: false,
+    });
+
+    await page.getByRole('tab', { name: 'Contatos', exact: true }).click();
+    const tabelaContatos = page.locator('.nt-client-record-contacts-table');
+    await expect(tabelaContatos).toBeVisible({ timeout: 20_000 });
+    const clienteContatos = `${apiCliente}/${clienteId}/contatos`;
+    const listarContatosDoCliente = async () => {
+      const resposta = await page.request.get(clienteContatos, { headers, params: { page: 0, size: 100 } });
+      expect(resposta.status()).toBe(200);
+      const corpo = await resposta.json();
+      return corpo?.data?.content ?? corpo?.content ?? corpo?.data ?? [];
+    };
+    expect(await listarContatosDoCliente()).toHaveLength(0);
+    await page.getByRole('button', { name: '+ Adicionar Contato', exact: true }).click();
+    const contatoCancelado = page.getByRole('dialog', { name: 'Criação do contato', exact: true });
+    await contatoCancelado.getByRole('textbox', { name: /^Nome/ }).fill(`Rascunho de contato ${sufixo}`);
+    await contatoCancelado.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(contatoCancelado).toBeHidden();
+    expect(await listarContatosDoCliente()).toHaveLength(0);
+
+    await page.getByRole('button', { name: '+ Adicionar Contato', exact: true }).click();
+    const contatoDialog = page.getByRole('dialog', { name: 'Criação do contato', exact: true });
+    await expect(contatoDialog).toBeVisible();
+    await contatoDialog.getByRole('button', { name: /Adicionar contato/ }).click();
+    await contatoDialog.getByRole('button', { name: 'Remover meio de contato', exact: true }).click();
+    await expect(contatoDialog.getByRole('button', { name: /Adicionar contato/ })).toBeVisible();
+    await contatoDialog.getByRole('button', { name: /Adicionar contato/ }).click();
+    await contatoDialog.getByRole('textbox', { name: /^Nome/ }).fill(`Contato QA ${sufixo}`);
+    await contatoDialog.getByRole('combobox', { name: 'Sexo' }).selectOption('F');
+    await contatoDialog.getByLabel('Data de nascimento do contato').fill('1990-11-23');
+    await contatoDialog.getByLabel('Grupo de contato principal?').check();
+    await contatoDialog.getByRole('combobox', { name: 'Tipo de contato' }).selectOption({ label: 'WhatsApp' });
+    await contatoDialog.getByPlaceholder('Informe o contato', { exact: true }).fill('11987654321');
+    const criacaoContato = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}/contatos`));
+    await contatoDialog.getByRole('button', { name: /Cadastrar contato/ }).click();
+    const respostaContato = await criacaoContato;
+    expect(respostaContato.status()).toBe(201);
+    const payloadContato = await respostaContato.json();
+    contatoId = Number(payloadContato?.data?.id ?? payloadContato?.id);
+    expect(Number.isSafeInteger(contatoId) && contatoId > 0).toBe(true);
+    const contatosCriados = await page.request.get(clienteContatos, { headers, params: { page: 0, size: 100 } });
+    expect(contatosCriados.status()).toBe(200);
+    const listaContatos = await contatosCriados.json();
+    const contatoPersistido = (listaContatos?.data?.content ?? listaContatos?.content ?? []).find((item: any) => item.id === contatoId);
+    expect(contatoPersistido).toMatchObject({
+      tipoContato: 'WHATSAPP', contato: '11987654321', nome: `Contato QA ${sufixo}`,
+      sexo: 'F', dataNascimento: '1990-11-23', grupoPrincipal: true,
+    });
+
+    const nomeContatoAtualizado = `Contato QA editado ${sufixo}`;
+    const linhaContato = tabelaContatos.locator('tbody tr').filter({ hasText: '98765-4321' });
+    await linhaContato.locator('button[title="Editar Contato"]').click();
+    const editarContato = page.getByRole('dialog', { name: 'Editar contato', exact: true });
+    await editarContato.getByRole('textbox', { name: /^Nome/ }).fill(nomeContatoAtualizado);
+    await editarContato.getByPlaceholder('Informe o contato', { exact: true }).fill('11987654322');
+    const atualizacaoContato = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}/contatos/${contatoId}`));
+    await editarContato.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+    expect((await atualizacaoContato).status()).toBe(200);
+
+    const contatosAtualizados = await page.request.get(clienteContatos, { headers, params: { page: 0, size: 100 } });
+    expect(contatosAtualizados.status()).toBe(200);
+    const listaAtualizada = await contatosAtualizados.json();
+    expect((listaAtualizada?.data?.content ?? listaAtualizada?.content ?? []).find((item: any) => item.id === contatoId))
+      .toMatchObject({ nome: nomeContatoAtualizado, contato: '11987654322' });
+    const linhaContatoAtualizada = tabelaContatos.locator('tbody tr').filter({ hasText: '98765-4322' });
+    await linhaContatoAtualizada.locator('button[title="Excluir Contato"]').click();
+    const confirmacao = page.locator('.nt-confirmacao-global');
+    await expect(confirmacao).toBeVisible();
+    const exclusaoContato = page.waitForResponse(resposta => resposta.request().method() === 'DELETE'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}/contatos/${contatoId}`));
+    await confirmacao.getByRole('button', { name: 'Excluir contato', exact: true }).click();
+    expect((await exclusaoContato).status()).toBe(204);
+    contatoId = undefined;
+    await expect(linhaContatoAtualizada).toBeHidden();
+
+    await page.getByRole('tab', { name: 'Endereço', exact: true }).click();
+    await page.getByRole('button', { name: /Novo endereço/ }).click();
+    let enderecoDialog = page.getByRole('dialog', { name: 'Cadastro de endereço', exact: true });
+    await enderecoDialog.getByPlaceholder('Nome da rua, avenida ou estrada', { exact: true }).fill('Rascunho não salvo');
+    await enderecoDialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(enderecoDialog).toBeHidden();
+
+    await page.getByRole('button', { name: /Novo endereço/ }).click();
+    enderecoDialog = page.getByRole('dialog', { name: 'Cadastro de endereço', exact: true });
+    await expect(enderecoDialog.getByPlaceholder('Nome da rua, avenida ou estrada', { exact: true })).toHaveValue('');
+    await enderecoDialog.getByLabel('CEP obrigatório').fill('123');
+    await enderecoDialog.getByPlaceholder('Número do imóvel', { exact: true }).fill('1000');
+    await enderecoDialog.getByRole('button', { name: /Cadastrar$/ }).click();
+    await expect(page.locator('.nt-toast-config').getByText('CEP inválido', { exact: true })).toBeVisible();
+
+    await enderecoDialog.getByLabel('CEP obrigatório').fill('01310-100');
+    await expect(enderecoDialog.getByLabel('CEP obrigatório')).toHaveValue('01310-100');
+    await expect(enderecoDialog.getByPlaceholder('Nome da rua, avenida ou estrada', { exact: true }))
+      .toHaveValue('Avenida Paulista');
+    await expect(enderecoDialog.getByPlaceholder('Nome do bairro', { exact: true })).toHaveValue('Bela Vista');
+    await expect(enderecoDialog.getByPlaceholder('Informe a cidade', { exact: true })).toHaveValue('São Paulo');
+    await enderecoDialog.getByPlaceholder('Número do imóvel', { exact: true }).fill('1000');
+    await enderecoDialog.getByPlaceholder('Apartamento, bloco, sala, etc.', { exact: true }).fill('Conjunto 42');
+    await enderecoDialog.getByPlaceholder('Informações adicionais para facilitar a localização', { exact: true })
+      .fill('Acesso pela portaria da Avenida Paulista.');
+    await enderecoDialog.locator('.nt-client-address-settings > div').filter({ hasText: 'Utilizar como endereço de entrega' })
+      .getByRole('button', { name: 'Não', exact: true }).click();
+    await enderecoDialog.locator('.nt-client-address-settings > div').filter({ hasText: 'Utilizar como endereço de entrega' })
+      .getByRole('button', { name: 'Sim', exact: true }).click();
+    await enderecoDialog.locator('.nt-client-address-settings > div').filter({ hasText: 'Definir como endereço principal' })
+      .getByRole('button', { name: 'Não', exact: true }).click();
+    await enderecoDialog.locator('.nt-client-address-settings > div').filter({ hasText: 'Definir como endereço principal' })
+      .getByRole('button', { name: 'Sim', exact: true }).click();
+    const criacaoEndereco = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}/enderecos`));
+    await enderecoDialog.getByRole('button', { name: /Cadastrar$/ }).click();
+    const respostaEndereco = await criacaoEndereco;
+    expect(respostaEndereco.status()).toBe(201);
+    const payloadEndereco = await respostaEndereco.json();
+    enderecoId = Number(payloadEndereco?.data?.id ?? payloadEndereco?.id);
+    expect(Number.isSafeInteger(enderecoId) && enderecoId > 0).toBe(true);
+
+    const clienteEnderecos = `${apiCliente}/${clienteId}/enderecos`;
+    const enderecosCriados = await page.request.get(clienteEnderecos, { headers, params: { page: 0, size: 100 } });
+    expect(enderecosCriados.status()).toBe(200);
+    const listaEnderecos = await enderecosCriados.json();
+    expect((listaEnderecos?.data?.content ?? listaEnderecos?.content ?? []).find((item: any) => item.id === enderecoId))
+      .toMatchObject({
+        cep: '01310100', logradouro: 'Avenida Paulista', numero: '1000', complemento: 'Conjunto 42',
+        bairro: 'Bela Vista', cidade: 'São Paulo', estado: 'SP', descricao: 'Acesso pela portaria da Avenida Paulista.',
+        enderecoEntrega: true, principal: true,
+      });
+
+    await page.getByRole('button', { name: /Editar endereço: Avenida Paulista/ }).click();
+    enderecoDialog = page.getByRole('dialog', { name: 'Edição de endereço', exact: true });
+    await enderecoDialog.getByPlaceholder('Apartamento, bloco, sala, etc.', { exact: true }).fill('Sala 84');
+    await enderecoDialog.locator('.nt-client-address-settings > div').filter({ hasText: 'Utilizar como endereço de entrega' })
+      .getByRole('button', { name: 'Não', exact: true }).click();
+    await enderecoDialog.locator('.nt-client-address-settings > div').filter({ hasText: 'Definir como endereço principal' })
+      .getByRole('button', { name: 'Não', exact: true }).click();
+    const atualizacaoEndereco = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}/enderecos/${enderecoId}`));
+    await enderecoDialog.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+    expect((await atualizacaoEndereco).status()).toBe(200);
+
+    const enderecosAtualizados = await page.request.get(clienteEnderecos, { headers, params: { page: 0, size: 100 } });
+    expect(enderecosAtualizados.status()).toBe(200);
+    const listaAtualizadaEndereco = await enderecosAtualizados.json();
+    expect((listaAtualizadaEndereco?.data?.content ?? listaAtualizadaEndereco?.content ?? [])
+      .find((item: any) => item.id === enderecoId)).toMatchObject({ complemento: 'Sala 84', enderecoEntrega: false, principal: false });
+
+    const linhaEndereco = page.getByRole('button', { name: /Editar endereço: Avenida Paulista/ }).locator('xpath=ancestor::tr');
+    await linhaEndereco.getByRole('button', { name: 'Excluir endereço', exact: true }).click();
+    const confirmacaoEndereco = page.locator('.nt-confirmacao-global');
+    await expect(confirmacaoEndereco).toBeVisible();
+    const exclusaoEndereco = page.waitForResponse(resposta => resposta.request().method() === 'DELETE'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}/enderecos/${enderecoId}`));
+    await confirmacaoEndereco.getByRole('button', { name: 'Excluir endereço', exact: true }).click();
+    expect((await exclusaoEndereco).status()).toBe(204);
+    enderecoId = undefined;
+    await expect(page.getByRole('button', { name: /Editar endereço: Avenida Paulista/ })).toBeHidden();
+    await page.screenshot({ path: info.outputPath('cliente-enderecos-e-contatos-crud.png'), animations: 'disabled' });
+  } finally {
+    if (clienteId) {
+      for (const recurso of ['contatos', 'enderecos']) {
+        const caminho = `${apiCliente}/${clienteId}/${recurso}`;
+        const listagem = await page.request.get(caminho, { headers, params: { page: 0, size: 100 } });
+        if (!listagem.ok()) continue;
+        const corpo = await listagem.json();
+        const itens = corpo?.data?.content ?? corpo?.content ?? corpo?.data ?? [];
+        if (!Array.isArray(itens)) continue;
+        for (const item of itens) {
+          const limpeza = await page.request.delete(`${caminho}/${item.id}`, { headers });
+          expect([204, 404]).toContain(limpeza.status());
+        }
+      }
+      const limpezaCliente = await page.request.delete(`${apiCliente}/${clienteId}`, { headers });
+      expect([204, 404]).toContain(limpezaCliente.status());
+    }
+  }
+});
+
 test('aplica o tema escuro e mantém o toast acima do cadastro', { tag: ["@regression","@write","@clientes","@visual"] }, async ({ page }, info) => {
   test.setTimeout(110_000);
   await abrirClientes(page);

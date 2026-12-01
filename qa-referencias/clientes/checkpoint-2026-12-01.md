@@ -2,7 +2,7 @@
 
 **Data:** 01/12/2026
 **Branch:** `neritech/master`
-**Commit-base:** `5578614b`
+**Commit-base:** `609f2191`
 **Estado:** **PARCIALMENTE HOMOLOGADO**
 
 ## Ambiente confirmado
@@ -15,26 +15,28 @@
 
 ## Evidências da rodada
 
-- Playwright: 11/11 testes passaram (1 setup de login real + 10 cenários da tela), zero falhos/ignorados. Abrange CRUD PF/PJ, CPF inválido, busca/filtro/status, confirmação/cancelamento, categorias, colunas/paginação, CSV modelo, API sem autenticação, isolamento entre empresas, OS/histórico, PDF/documento e CRUD de veículo.
+- Playwright na retomada: 12/12 testes passaram (1 setup de login real + 11 cenários de produto), zero falhos/ignorados/instáveis. A regressão completa `tests/04-clientes` cobriu CRUD PF/PJ, CPF inválido, busca/filtro/status, confirmação/cancelamento, categorias, colunas/paginação, CSV modelo, API sem autenticação, isolamento entre empresas, OS/histórico, PDF/documento, CRUD de veículo e a nova edição de dados/contatos/endereços pela tela.
 - Angular unitário: 21/21 testes em `routes/cliente/**/*.spec.ts`.
 - Java/PostgreSQL Testcontainers: 44/44 testes selecionados, sem falhas/erros/ignorados; PostgreSQL 16 efêmero separado do banco QA.
 - Build Angular DEV final passou em 94 s, com avisos de depreciação Sass preexistentes; Maven compilou o backend durante a execução Java integrada.
-- Inventário: 34 de 218 controles exercitados (15,6%); 1 parcial; 183 sem evidência suficiente. Ver a matriz datada de 01/12.
+- Inventário atualizado: 92 de 218 controles exercitados (42,2%); 0 parciais; 126 sem evidência suficiente. A evidência anterior de CEP somente por API foi substituída por validação da tela com persistência. Ver a matriz datada de 01/12.
 - Cleanup de entidades sintéticas está em `finally` nos testes de escrita aprovados; na preparação, a busca autenticada por prefixos de vazamentos anteriores retornou zero.
-- Verificação após a suíte final no PostgreSQL DEV: zero clientes sintéticos, zero veículos de QA e zero OS `QA-%` (`0|0|0`).
+- Verificação após a regressão no PostgreSQL DEV: zero clientes com nome QA, zero contatos sintéticos, zero endereços remanescentes, zero veículos `QA%` e zero OS `QA-%`.
 
 ## Alterações desta entrega
 
-- As specs passaram a criar clientes fictícios próprios e limpar cliente/veículo/categoria/OS em `finally`, sem depender de um cliente fixo preexistente.
+- Foi adicionado um cenário autenticado de edição de dados pessoais/complementares e estados legais, com leitura após PUT, CRUD visual de contato e endereço, validação de CEP, máscara, autopreenchimento, persistência e cleanup em `finally`.
+- A screenshot do cenário foi preservada em `qa-referencias/clientes/evidencias/cliente-enderecos-e-contatos-crud.png`.
+- As specs criam dados fictícios próprios e limpam cliente/veículo/categoria/OS em `finally`, sem depender de um cliente fixo preexistente.
 - Ajustado seletor do status para o rótulo acessível visível, autocomplete de veículo para o nome com sufixo e confirmação de limpar filtros para respeitar que a ação remove busca e filtros avançados.
 - Cobertura ampliada para oito larguras de viewport e para rejeição de consulta/cadastro sem sessão.
 - Nenhuma alteração de componente/endpoint/migration de produção foi necessária após os cenários executados.
 
 ## Pendências antes de homologação integral
 
-1. Completar os 183 controles restantes e os limites/combinações ainda não testados dos 34 exercitados.
+1. Completar os 126 controles restantes e os limites/combinações ainda não testados dos 92 exercitados.
 2. Provisionar perfis de QA sem admin para permissões somente leitura, parciais e usuário inativo.
-3. Validar visualmente e por teclado os drawers/modais de endereço, contato e documento; executar WCAG 2.2 AA e zoom/reflow.
+3. Validar por teclado e acessibilidade os drawers de endereço/contato já exercitados; testar interface de documentos, WCAG 2.2 AA e zoom/reflow.
 4. Testar importação CSV, impressão/etiquetas, ordenação/reordenação de colunas e fluxos de CRM, atendimento, orçamento, vendas, financeiro e fiscal que consomem cliente.
 5. Exercitar falhas de rede/sessão, upload malicioso, concorrência, carga e performance com métricas.
 
