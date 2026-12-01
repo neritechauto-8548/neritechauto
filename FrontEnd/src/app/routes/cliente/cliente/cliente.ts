@@ -231,8 +231,23 @@ export class Cliente implements OnInit {
       this.labelsShowCompanyName ? company.razaoSocial : '',
       this.labelsShowCompanyCnpj ? 'CNPJ: '+company.cnpj : '',
       this.labelsShowCompanyAddress ? this.labelsCompanyAddress : '',
-      this.labelsShowCompanyContacts ? [company.telefone,company.email].filter(Boolean).join(' • ') : ''
+      ...(this.labelsShowCompanyContacts ? this.labelCompanyContactLines(company) : [])
     ].filter(Boolean);
+  }
+  private labelCompanyContactLines(company: Empresa): string[] {
+    const contacts = Array.isArray(company.contatos)
+      ? company.contatos
+      : [
+          ...(company.email ? [{ tipoContato: 'EMAIL' as const, contato: company.email }] : []),
+          ...(company.telefone ? [{ tipoContato: 'TELEFONE' as const, contato: company.telefone }] : [])
+        ];
+    return contacts.flatMap(contact => {
+      const value = typeof contact?.contato === 'string' ? contact.contato.trim() : '';
+      if (!value) return [];
+      const type = contact.tipoContato?.toLocaleUpperCase('pt-BR');
+      const label = type === 'EMAIL' ? 'E-mail' : type === 'TELEFONE' ? 'Telefone' : '';
+      return label ? [`${label}: ${value}`] : [];
+    });
   }
   labelsHeaderDivider = true;
   labelsLayoutType: 'dividido'|'centralizado' = 'dividido';

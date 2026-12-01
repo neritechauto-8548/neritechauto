@@ -1009,6 +1009,12 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
   const enderecosCriados: Array<{ clienteId: number; enderecoId: number }> = [];
   const chaveLayout = 'neritech-client-label-layout-v1';
   const layoutAnterior = await page.evaluate(chave => localStorage.getItem(chave), chaveLayout);
+  const contatosEmpresaTeste = [
+    { tipoContato: 'EMAIL', contato: 'etiquetas.qa@example.test' },
+    { tipoContato: 'TELEFONE', contato: '(11) 4000-1234' },
+    { tipoContato: 'EMAIL', contato: 'qa <img src=x onerror=alert(1)>@example.test' },
+  ];
+  const caminhoEmpresa = (url: URL) => url.pathname === `/api/v1/empresas/${empresaId}`;
 
   try {
     for (const dadosCliente of dados) {
@@ -1028,6 +1034,32 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       enderecosCriados.push({ clienteId: endereco.clienteId, enderecoId: Number(corpo?.data?.id ?? corpo?.id) });
     }
 
+    const consultaEmpresaReal = await page.request.get(`${apiURL}/v1/empresas/${empresaId}`, { headers });
+    expect(consultaEmpresaReal.status()).toBe(200);
+    const corpoEmpresaReal = await consultaEmpresaReal.json();
+    const dadosEmpresaReal = corpoEmpresaReal?.data ?? corpoEmpresaReal;
+    expect(Array.isArray(dadosEmpresaReal?.contatos)).toBe(true);
+    await page.route(caminhoEmpresa, async rota => {
+      const resposta = await rota.fetch();
+      const corpo = await resposta.json();
+      const envelope = corpo && typeof corpo === 'object' && 'data' in corpo;
+      const empresa = envelope ? corpo.data : corpo;
+      const empresaSintetica = {
+        ...empresa,
+        razaoSocial: 'Oficina QA etiquetas',
+        nomeFantasia: 'Oficina QA etiquetas',
+        cnpj: '00.000.000/0000-00',
+        logoPath: null,
+        contatos: contatosEmpresaTeste,
+      };
+      await rota.fulfill({
+        response: resposta,
+        json: envelope
+          ? { ...corpo, data: empresaSintetica }
+          : empresaSintetica,
+      });
+    });
+
     await pesquisar(page, prefixo);
     await expect(page.getByRole('button', { name: nomeComMarkup, exact: true })).toBeVisible();
     const caminhoEnderecoComFalha = new RegExp(`/v1/clientes/${ids[0]}/enderecos(?:\\?.*)?$`);
@@ -1040,7 +1072,10 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       }
       await rota.continue();
     });
+    const consultaEmpresaTela = page.waitForResponse(resposta => resposta.request().method() === 'GET'
+      && caminhoEmpresa(new URL(resposta.url())));
     await page.getByRole('button', { name: /Etiquetas/ }).click();
+    expect((await consultaEmpresaTela).status()).toBe(200);
     const etiquetas = page.getByRole('dialog', { name: 'Etiquetas de clientes', exact: true });
     await expect(etiquetas).toBeVisible();
     const contador = etiquetas.locator('.nt-ref-label-counter');
@@ -1166,6 +1201,21 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await logoEmpresa.check();
     const cnpjEmpresa = personalizar.getByRole('checkbox', { name: 'CNPJ da empresa', exact: true });
     await cnpjEmpresa.uncheck();
+    const contatosDaEmpresa = personalizar.getByRole('checkbox', { name: 'Telefone e e-mail da empresa', exact: true });
+    await expect(contatosDaEmpresa).toBeEnabled();
+    const linhasContatoEmpresa = personalizar.locator('.nt-ref-layout-company-line').filter({ hasText: /^(E-mail|Telefone):/ });
+    await expect(linhasContatoEmpresa).toHaveCount(0);
+    await contatosDaEmpresa.check();
+    await expect(linhasContatoEmpresa).toHaveText([
+      'E-mail: etiquetas.qa@example.test',
+      'Telefone: (11) 4000-1234',
+      'E-mail: qa <img src=x onerror=alert(1)>@example.test',
+    ]);
+    await expect(personalizar.locator('.nt-ref-layout-company-line img')).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath('etiquetas-clientes-contatos-empresa.png'), animations: 'disabled' });
+    await contatosDaEmpresa.uncheck();
+    await expect(linhasContatoEmpresa).toHaveCount(0);
+    await contatosDaEmpresa.check();
     const respostaEnderecosEmpresa = page.waitForResponse(resposta => resposta.request().method() === 'GET'
       && new URL(resposta.url()).pathname === `/api/v1/enderecos-empresa/empresa/${empresaId}`);
     await personalizar.getByRole('checkbox', { name: 'Endereço da empresa', exact: true }).check();
@@ -1182,7 +1232,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       columns: 4, sheet: 'CARTA', orientation: 'landscape', gap: 6, margin: 12.5,
       font: 11, align: 'center', nameChars: 255, addressColumns: 3, automaticHeight: false, height: 40,
       document: false, layoutType: 'centralizado', headerSize: 'G', highlight: '#123456', showDate: false,
-      showName: true, showCnpj: false, headerDivider: false,
+      showName: true, showCnpj: false, headerDivider: false, showContacts: true,
     });
 
     await etiquetas.getByRole('button', { name: 'Fechar', exact: true }).first().click();
@@ -1195,6 +1245,16 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await etiquetas.getByRole('button', { name: /Conteúdo da etiqueta/ }).click();
     await expect(etiquetas.getByRole('checkbox', { name: 'Altura automática', exact: true })).not.toBeChecked();
     await expect(etiquetas.getByRole('spinbutton', { name: 'Colunas do endereço', exact: true })).toHaveValue('3');
+    await etiquetas.getByRole('button', { name: /Personalizar layout/ }).click();
+    const personalizarPersistido = page.getByRole('dialog', { name: 'Personalizar layout', exact: true });
+    await expect(personalizarPersistido.getByRole('checkbox', { name: 'Telefone e e-mail da empresa', exact: true })).toBeChecked();
+    await expect(personalizarPersistido.locator('.nt-ref-layout-company-line').filter({ hasText: /^(E-mail|Telefone):/ })).toHaveText([
+      'E-mail: etiquetas.qa@example.test',
+      'Telefone: (11) 4000-1234',
+      'E-mail: qa <img src=x onerror=alert(1)>@example.test',
+    ]);
+    await personalizarPersistido.getByRole('button', { name: 'Fechar personalização', exact: true }).click();
+    await expect(personalizarPersistido).toBeHidden();
 
     await page.evaluate(() => {
       const root = window as any;
@@ -1234,6 +1294,10 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     expect(impressao.html).toContain('Rua Principal QA');
     expect(impressao.html).not.toContain('Rua Secundária QA');
     expect(impressao.html).toContain('Rua de Cliente QA');
+    expect(impressao.html).toContain('E-mail: etiquetas.qa@example.test');
+    expect(impressao.html).toContain('Telefone: (11) 4000-1234');
+    expect(impressao.html).toContain('qa &lt;img src=x onerror=alert(1)&gt;@example.test');
+    expect(impressao.html).not.toContain('qa <img src=x onerror=alert(1)>@example.test');
     expect(impressao.html).toContain('Sala &lt;img src=x onerror=alert(1)&gt;');
     expect(impressao.html).not.toContain('Sala <img src=x onerror=alert(1)>');
     expect(impressao.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
@@ -1242,10 +1306,16 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     expect(impressao.nomes).toContain(nomeComMarkup);
     expect(impressao.nomeHtml).toContain('&lt;img');
     expect(impressaoToolbar.html).toBe(impressao.html);
+    await etiquetas.getByRole('button', { name: /Layout da página/ }).click();
+    await etiquetas.getByRole('spinbutton', { name: 'Colunas', exact: true }).fill('2');
+    await etiquetas.getByRole('button', { name: /Conteúdo da etiqueta/ }).click();
+    await etiquetas.getByRole('spinbutton', { name: 'Colunas do endereço', exact: true }).fill('1');
+    for (let i = 0; i < 3; i++) await etiquetas.locator('.nt-ref-label-viewer-toolbar').getByRole('button', { name: 'Ampliar zoom', exact: true }).click();
     await page.screenshot({ path: info.outputPath('etiquetas-clientes-configuradas.png'), animations: 'disabled' });
     await etiquetas.locator('footer').getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(etiquetas).toBeHidden();
   } finally {
+    await page.unroute(caminhoEmpresa).catch(() => undefined);
     await page.evaluate(() => {
       (window as any).__neritechPrintObserver?.disconnect();
       document.querySelectorAll('iframe[title="Impressão de etiquetas"]').forEach(frame => frame.remove());
