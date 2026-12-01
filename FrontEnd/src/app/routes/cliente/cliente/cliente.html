@@ -405,24 +405,24 @@
       </footer>
     </section>
     @if(labelsConfigOpen){
-      <div class="nt-ref-label-config-mask" (click)="labelsConfigOpen=false">
+      <div class="nt-ref-label-config-mask" (click)="$event.stopPropagation();labelsConfigOpen=false">
         <section class="nt-ref-label-config" role="dialog" aria-modal="true" aria-label="Personalizar layout" (click)="$event.stopPropagation()">
-          <header><div><h2>Personalizar layout</h2><p>O topo do relatório gerado pelo sistema</p></div><button type="button" (click)="labelsConfigOpen=false" aria-label="Fechar personalização">×</button></header>
+          <header><div><h2>Personalizar layout</h2><p>O topo do relatório gerado pelo sistema</p></div><button type="button" (click)="$event.stopPropagation();labelsConfigOpen=false" aria-label="Fechar personalização">×</button></header>
           <div class="nt-ref-label-config-body">
             <section class="nt-ref-label-config-list">
               <h3>▤ &nbsp; Cabeçalho</h3>
               <div class="nt-ref-config-heading"><span>▤</span><div><h4>Dados da empresa</h4><p>O que identifica a oficina no documento</p></div></div>
-              <div class="nt-ref-config-row"><div><label>Logo da empresa</label><p>Usa a imagem do cadastro da empresa. Sem logo cadastrado, mostra as iniciais dela.</p></div><input type="checkbox" [(ngModel)]="labelsShowLogo" [disabled]="!hasLabelsCompany" title="Disponível quando a empresa estiver identificada" /></div>
-              <div class="nt-ref-config-row"><div><label>Razão social</label><p>Nome da empresa em destaque no topo do documento.</p></div><input type="checkbox" [(ngModel)]="labelsShowCompanyName" [disabled]="!hasLabelsCompany" /></div>
-              <div class="nt-ref-config-row"><div><label>CNPJ</label><p>Documento da empresa abaixo do nome.</p></div><input type="checkbox" [(ngModel)]="labelsShowCompanyCnpj" [disabled]="!hasLabelsCompany" /></div>
-              <div class="nt-ref-config-row"><div><label>Endereço</label><p>Logradouro, bairro, cidade e CEP da empresa.</p></div><input type="checkbox" [(ngModel)]="labelsShowCompanyAddress" (ngModelChange)="$event&&loadLabelAddress()" [disabled]="!hasLabelsCompany" /></div>
-              <div class="nt-ref-config-row"><div><label>Telefone e e-mail</label><p>Contatos ativos da empresa.</p></div><input type="checkbox" [(ngModel)]="labelsShowCompanyContacts" [disabled]="!hasLabelsCompany" /></div>
+              <div class="nt-ref-config-row"><div><label>Logo da empresa</label><p>Usa a imagem do cadastro da empresa. Sem logo cadastrado, mostra as iniciais dela.</p></div><input type="checkbox" aria-label="Logo da empresa" [(ngModel)]="labelsShowLogo" [disabled]="!hasLabelsCompany" title="Disponível quando a empresa estiver identificada" /></div>
+              <div class="nt-ref-config-row"><div><label>Razão social</label><p>Nome da empresa em destaque no topo do documento.</p></div><input type="checkbox" aria-label="Razão social" [(ngModel)]="labelsShowCompanyName" [disabled]="!hasLabelsCompany" /></div>
+              <div class="nt-ref-config-row"><div><label>CNPJ</label><p>Documento da empresa abaixo do nome.</p></div><input type="checkbox" aria-label="CNPJ da empresa" [(ngModel)]="labelsShowCompanyCnpj" [disabled]="!hasLabelsCompany" /></div>
+              <div class="nt-ref-config-row"><div><label>Endereço</label><p>Logradouro, bairro, cidade e CEP da empresa.</p></div><input type="checkbox" aria-label="Endereço da empresa" [(ngModel)]="labelsShowCompanyAddress" (ngModelChange)="$event&&loadLabelAddress()" [disabled]="!hasLabelsCompany" /></div>
+              <div class="nt-ref-config-row"><div><label>Telefone e e-mail</label><p>Contatos ativos da empresa.</p></div><input type="checkbox" aria-label="Telefone e e-mail da empresa" [(ngModel)]="labelsShowCompanyContacts" [disabled]="!hasLabelsCompany" /></div>
               @if(labelsCompanyLoading){<p class="nt-ref-note" role="status">Consultando dados da empresa…</p>}
               @if(labelsCompanyError){<p class="nt-ref-note" role="status">{{labelsCompanyError}}</p>}
               <div class="nt-ref-config-heading"><span>▣</span><div><h4>Emissão</h4><p>Rastreabilidade de quando e por quem foi gerado</p></div></div>
-              <div class="nt-ref-config-row"><div><label>Data e hora de emissão</label><p>Momento em que o relatório foi gerado.</p></div><input type="checkbox" [(ngModel)]="labelsShowDate" /></div>
-              <div class="nt-ref-config-row"><div><label>Usuário que emitiu</label><p>Nome de quem gerou o relatório.</p></div><input type="checkbox" [(ngModel)]="labelsShowIssuedBy" disabled title="Requer usuário autenticado para gerar o nome" /></div>
-              <div class="nt-ref-config-row"><div><label>Linha divisória</label><p>Separa o cabeçalho do conteúdo usando a cor escolhida.</p></div><input type="checkbox" [(ngModel)]="labelsHeaderDivider" /></div>
+              <div class="nt-ref-config-row"><div><label>Data e hora de emissão</label><p>Momento em que o relatório foi gerado.</p></div><input type="checkbox" aria-label="Data e hora de emissão" [(ngModel)]="labelsShowDate" /></div>
+              <div class="nt-ref-config-row"><div><label>Usuário que emitiu</label><p>Nome de quem gerou o relatório.</p></div><input type="checkbox" aria-label="Usuário que emitiu" [(ngModel)]="labelsShowIssuedBy" disabled title="Requer usuário autenticado para gerar o nome" /></div>
+              <div class="nt-ref-config-row"><div><label>Linha divisória</label><p>Separa o cabeçalho do conteúdo usando a cor escolhida.</p></div><input type="checkbox" aria-label="Linha divisória" [(ngModel)]="labelsHeaderDivider" /></div>
               <div class="nt-ref-config-heading"><span>◉</span><div><h4>Aparência</h4><p>Layout, tamanho do logo e cor de destaque</p></div></div>
               <div class="nt-ref-label-segment"><button type="button" [class.selected]="labelsLayoutType==='dividido'" (click)="labelsLayoutType='dividido'">Dividido</button><button type="button" [class.selected]="labelsLayoutType==='centralizado'" (click)="labelsLayoutType='centralizado'">Centralizado</button></div>
               <div class="nt-ref-label-segment">@for(size of ['P','M','G'];track size){<button type="button" [class.selected]="labelsHeaderSize===size" (click)="labelsHeaderSize=$any(size)">{{size}}</button>}</div>
@@ -431,7 +431,7 @@
             </section>
             <section class="nt-ref-label-config-preview"><h3>Pré-visualização</h3><div class="nt-ref-layout-paper"><span [style.background]="labelsHighlight"></span><div><strong>{{labelsCompany?.razaoSocial || 'NERITECH AUTO — etiquetas'}}</strong><small>{{labelsCompany?.cnpj || 'Layout de impressão '+labelsSheet}}</small></div>@if(labelsShowLogo&&labelsLogoUrl){<img class="nt-ref-layout-preview-logo" [src]="labelsLogoUrl" alt="Logotipo cadastrado da empresa" />}@for(line of labelCompanyPreview;track line){<p class="nt-ref-layout-company-line">{{line}}</p>}@if(labelsShowDate){<p class="nt-ref-layout-company-line">Data e hora de emissão</p>}</div><p>A prévia usa os dados autorizados da empresa da sessão.</p><div class="nt-ref-layout-applies"><strong>Onde esta configuração se aplica</strong><small>Etiquetas de clientes e impressão desta página</small></div></section>
           </div>
-          <footer><button type="button" class="nt-ref-layout-trigger" (click)="restoreLabels()">Restaurar padrão</button><span></span><button type="button" (click)="labelsConfigOpen=false">Cancelar</button><button type="button" class="nt-clients-primary" (click)="saveLabelSettings()">Salvar</button></footer>
+          <footer><button type="button" class="nt-ref-layout-trigger" (click)="restoreLabels()">Restaurar padrão</button><span></span><button type="button" (click)="$event.stopPropagation();labelsConfigOpen=false">Cancelar</button><button type="button" class="nt-clients-primary" (click)="$event.stopPropagation();saveLabelSettings()">Salvar</button></footer>
         </section>
       </div>
     }

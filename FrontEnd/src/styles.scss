@@ -887,6 +887,15 @@ mat-sidenav-content:has(.nt-vehicle-filter-mask) {
   z-index: 2002 !important;
 }
 
+/* O diálogo de etiquetas pertence ao conteúdo da rota e precisa ficar acima
+   do sidenav Angular para que filtros e configuração continuem interativos. */
+mat-sidenav-container:has(.nt-ref-label-modal) {
+  z-index: 2001 !important;
+}
+mat-sidenav-content:has(.nt-ref-label-modal) {
+  z-index: 2002 !important;
+}
+
 /* Drawer de seleção de peças substitutas: painel de ponta a ponta, com cabeçalho fixo e tabela rolável. */
 .p-dialog-mask:has(.p-dialog.dialogo-selecao-substitutas) {
   position: fixed !important;

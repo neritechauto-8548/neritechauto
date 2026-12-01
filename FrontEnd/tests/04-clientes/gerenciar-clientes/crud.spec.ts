@@ -938,6 +938,233 @@ test('importa CSV de clientes, registra erros por linha e persiste os registros 
   }
 });
 
+test('filtra, configura, persiste e imprime etiquetas de clientes com escape seguro', {
+  tag: ['@regression', '@write', '@clientes', '@business'],
+}, async ({ page, apiURL }, info) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(12_000);
+  await abrirClientes(page);
+  const { headers, empresaId } = await autenticarApi(page);
+  const apiClientes = `${apiURL}/v1/clientes`;
+  const prefixo = `Etiqueta QA ${Date.now()}`;
+  const nomeComMarkup = `${prefixo} <img src=x onerror=alert(1)> & cliente`;
+  const nomes = [nomeComMarkup, `${prefixo} pessoa masculina`, `${prefixo} empresa`];
+  const razao = `${prefixo} Ltda`;
+  const dados = [
+    { tipoCliente: 'PESSOA_FISICA', nomeCompleto: nomeComMarkup, sexo: 'F', status: 'ATIVO' },
+    { tipoCliente: 'PESSOA_FISICA', nomeCompleto: nomes[1], sexo: 'M', status: 'ATIVO' },
+    { tipoCliente: 'PESSOA_JURIDICA', nomeCompleto: razao, razaoSocial: razao, nomeFantasia: nomes[2], status: 'INATIVO' },
+  ];
+  const ids: number[] = [];
+  const chaveLayout = 'neritech-client-label-layout-v1';
+  const layoutAnterior = await page.evaluate(chave => localStorage.getItem(chave), chaveLayout);
+
+  try {
+    for (const dadosCliente of dados) {
+      const resposta = await page.request.post(apiClientes, { headers, data: dadosCliente });
+      expect(resposta.status()).toBe(201);
+      ids.push(idDaResposta(await resposta.json()));
+    }
+
+    await pesquisar(page, prefixo);
+    await expect(page.getByRole('button', { name: nomeComMarkup, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Etiquetas/ }).click();
+    const etiquetas = page.getByRole('dialog', { name: 'Etiquetas de clientes', exact: true });
+    await expect(etiquetas).toBeVisible();
+    const contador = etiquetas.locator('.nt-ref-label-counter');
+    await expect(contador).toContainText('2 clientes nas etiquetas');
+    await etiquetas.getByRole('button', { name: /Padrões/ }).click();
+    await expect(contador).toContainText('2 clientes nas etiquetas');
+    await expect(etiquetas.locator('.nt-ref-label-viewer-toolbar')).toContainText('100%');
+
+    // O clique dentro do diálogo não propaga para a máscara e não o fecha.
+    await etiquetas.getByText('Filtre os clientes, ajuste o layout e imprima as etiquetas.', { exact: true }).click();
+    await expect(etiquetas).toBeVisible();
+    const caixaEtiquetas = await etiquetas.boundingBox();
+    expect(caixaEtiquetas).not.toBeNull();
+    await page.locator('.nt-ref-label-modal').click({ position: { x: caixaEtiquetas!.x - 8, y: caixaEtiquetas!.y + 120 } });
+    await expect(etiquetas).toBeHidden();
+    await page.getByRole('button', { name: /Etiquetas/ }).click();
+    await expect(etiquetas).toBeVisible();
+    const secaoFiltros = etiquetas.getByRole('button', { name: /Filtros dos clientes/ });
+    await secaoFiltros.click();
+    await expect(etiquetas.getByRole('combobox', { name: 'Tipo de pessoa', exact: true })).toBeHidden();
+    await secaoFiltros.click();
+    await expect(etiquetas.getByRole('combobox', { name: 'Tipo de pessoa', exact: true })).toBeVisible();
+
+    const filtroTipo = etiquetas.getByRole('combobox', { name: 'Tipo de pessoa', exact: true });
+    const filtroStatus = etiquetas.getByRole('combobox', { name: 'Situação', exact: true });
+    const filtroGenero = etiquetas.getByRole('combobox', { name: 'Gênero', exact: true });
+    const datasCadastro = etiquetas.locator('.nt-ref-label-fields input[type="date"]');
+    await filtroTipo.selectOption({ label: 'Pessoa jurídica' });
+    await expect(contador).toContainText('0 clientes nas etiquetas');
+    await filtroStatus.selectOption({ label: 'Todas' });
+    await expect(contador).toContainText('1 clientes nas etiquetas');
+    await filtroTipo.selectOption({ label: 'Selecione um tipo' });
+    await filtroGenero.selectOption('F');
+    await expect(contador).toContainText('1 clientes nas etiquetas');
+    await filtroGenero.selectOption({ label: 'Selecione um gênero' });
+    await datasCadastro.nth(0).fill('2099-01-01');
+    await expect(contador).toContainText('0 clientes nas etiquetas');
+    await datasCadastro.nth(0).clear();
+    await datasCadastro.nth(1).fill('2000-01-01');
+    await expect(contador).toContainText('0 clientes nas etiquetas');
+    await datasCadastro.nth(1).clear();
+    await etiquetas.getByRole('button', { name: /Limpar filtros/ }).click();
+    await expect(contador).toContainText('2 clientes nas etiquetas');
+
+    await etiquetas.getByRole('button', { name: /Layout da página/ }).click();
+    await etiquetas.getByRole('combobox', { name: 'Modo de impressão', exact: true }).selectOption('CARTA');
+    await etiquetas.getByRole('combobox', { name: 'Orientação', exact: true }).selectOption('landscape');
+    await etiquetas.getByRole('spinbutton', { name: 'Colunas', exact: true }).fill('4');
+    await etiquetas.getByRole('spinbutton', { name: 'Espaço entre colunas (mm)', exact: true }).fill('6');
+
+    await etiquetas.getByRole('button', { name: /Margens da folha/ }).click();
+    const margem = etiquetas.getByRole('textbox', { name: 'Todos os lados (mm)', exact: true });
+    await margem.fill('12,50');
+    await margem.press('Tab');
+    await expect(margem).toHaveValue('12,50');
+    await expect(etiquetas.getByRole('textbox', { name: 'Superior (mm)', exact: true })).toHaveValue('12,50');
+
+    await etiquetas.getByRole('button', { name: /Conteúdo da etiqueta/ }).click();
+    await etiquetas.getByRole('combobox', { name: 'Alinhamento', exact: true }).selectOption('center');
+    await etiquetas.getByRole('spinbutton', { name: 'Texto (pt)', exact: true }).fill('11');
+    await etiquetas.getByRole('spinbutton', { name: 'Caracteres do nome', exact: true }).fill('255');
+    const alturaAutomatica = etiquetas.getByRole('checkbox', { name: 'Altura automática', exact: true });
+    await alturaAutomatica.uncheck();
+    await etiquetas.getByRole('spinbutton', { name: 'Altura da etiqueta (mm)', exact: true }).fill('40');
+    const bordaEtiqueta = etiquetas.getByRole('checkbox', { name: 'Borda na etiqueta', exact: true });
+    await bordaEtiqueta.uncheck();
+    await expect(etiquetas.locator('.nt-ref-label-cell').first()).toHaveClass(/no-border/);
+    await bordaEtiqueta.check();
+    await expect(etiquetas.locator('.nt-ref-label-cell').first()).not.toHaveClass(/no-border/);
+    await etiquetas.getByRole('checkbox', { name: 'Exibir CPF/CNPJ', exact: true }).uncheck();
+    await expect(etiquetas.locator('.nt-ref-label-cell')).toHaveCount(2);
+    await expect(etiquetas.locator('.nt-ref-label-cell strong').first()).toHaveText(nomeComMarkup);
+
+    const zoom = etiquetas.locator('.nt-ref-label-viewer-toolbar');
+    for (let i = 0; i < 8; i++) await zoom.getByRole('button', { name: 'Ampliar zoom', exact: true }).click();
+    await expect(zoom).toContainText('150%');
+    for (let i = 0; i < 8; i++) await zoom.getByRole('button', { name: 'Reduzir zoom', exact: true }).click();
+    await expect(zoom).toContainText('70%');
+
+    await etiquetas.getByRole('button', { name: /Personalizar layout/ }).click();
+    const personalizar = page.getByRole('dialog', { name: 'Personalizar layout', exact: true });
+    await expect(personalizar).toBeVisible();
+    await personalizar.getByRole('button', { name: 'Fechar personalização', exact: true }).click();
+    await expect(personalizar).toBeHidden();
+    await expect(etiquetas).toBeVisible();
+    await etiquetas.getByRole('button', { name: /Personalizar layout/ }).click();
+    await expect(personalizar).toBeVisible();
+    await personalizar.getByText('Aparência', { exact: true }).click();
+    await personalizar.getByRole('button', { name: 'Dividido', exact: true }).click();
+    await personalizar.getByRole('button', { name: 'Centralizado', exact: true }).click();
+    await personalizar.getByRole('button', { name: 'M', exact: true }).click();
+    await personalizar.getByRole('button', { name: 'G', exact: true }).click();
+    await personalizar.getByRole('button', { name: 'Cor #4265ed', exact: true }).click();
+    await personalizar.locator('input[type="color"]').evaluate((element: HTMLInputElement) => {
+      element.value = '#123456';
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const nomeEmpresa = personalizar.getByRole('checkbox', { name: 'Razão social', exact: true });
+    await expect(nomeEmpresa).toBeEnabled();
+    await nomeEmpresa.uncheck();
+    await nomeEmpresa.check();
+    const logoEmpresa = personalizar.getByRole('checkbox', { name: 'Logo da empresa', exact: true });
+    await expect(logoEmpresa).toBeEnabled();
+    await logoEmpresa.uncheck();
+    await logoEmpresa.check();
+    const cnpjEmpresa = personalizar.getByRole('checkbox', { name: 'CNPJ da empresa', exact: true });
+    await cnpjEmpresa.uncheck();
+    const respostaEnderecosEmpresa = page.waitForResponse(resposta => resposta.request().method() === 'GET'
+      && new URL(resposta.url()).pathname === `/api/v1/enderecos-empresa/empresa/${empresaId}`);
+    await personalizar.getByRole('checkbox', { name: 'Endereço da empresa', exact: true }).check();
+    expect((await respostaEnderecosEmpresa).status()).toBe(200);
+    const dataEmissao = personalizar.getByRole('checkbox', { name: 'Data e hora de emissão', exact: true });
+    await dataEmissao.uncheck();
+    const linhaDivisoria = personalizar.getByRole('checkbox', { name: 'Linha divisória', exact: true });
+    await linhaDivisoria.uncheck();
+    await personalizar.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(personalizar).toBeHidden();
+
+    const layoutSalvo = await page.evaluate(chave => JSON.parse(localStorage.getItem(chave) || '{}'), chaveLayout);
+    expect(layoutSalvo).toMatchObject({
+      columns: 4, sheet: 'CARTA', orientation: 'landscape', gap: 6, margin: 12.5,
+      font: 11, align: 'center', nameChars: 255, automaticHeight: false, height: 40,
+      document: false, layoutType: 'centralizado', headerSize: 'G', highlight: '#123456', showDate: false,
+      showName: true, showCnpj: false, headerDivider: false,
+    });
+
+    await etiquetas.getByRole('button', { name: 'Fechar', exact: true }).first().click();
+    await expect(etiquetas).toBeHidden();
+    await page.getByRole('button', { name: /Etiquetas/ }).click();
+    await expect(etiquetas).toBeVisible();
+    await etiquetas.getByRole('button', { name: /Layout da página/ }).click();
+    await expect(etiquetas.getByRole('combobox', { name: 'Modo de impressão', exact: true })).toHaveValue('CARTA');
+    await expect(etiquetas.getByRole('spinbutton', { name: 'Colunas', exact: true })).toHaveValue('4');
+    await etiquetas.getByRole('button', { name: /Conteúdo da etiqueta/ }).click();
+    await expect(etiquetas.getByRole('checkbox', { name: 'Altura automática', exact: true })).not.toBeChecked();
+
+    await page.evaluate(() => {
+      const root = window as any;
+      root.__neritechPrintEvidence = [];
+      const instrumentar = () => {
+        document.querySelectorAll<HTMLIFrameElement>('iframe[title="Impressão de etiquetas"]').forEach(frame => {
+          const janela = frame.contentWindow as any;
+          if (!janela || janela.__neritechPrintHooked) return;
+          janela.__neritechPrintHooked = true;
+          janela.print = () => {
+            const documento = janela.document;
+            root.__neritechPrintEvidence.push({
+              html: documento.documentElement.outerHTML,
+              nomes: Array.from(documento.querySelectorAll('main article strong')).map((item: any) => item.textContent),
+              nomeHtml: documento.querySelector('main article strong')?.innerHTML || '',
+            });
+          };
+        });
+      };
+      const observer = new MutationObserver(instrumentar);
+      observer.observe(document.body, { childList: true, subtree: true });
+      root.__neritechPrintObserver = observer;
+    });
+    const printEvidence = async (expectedCount: number) => {
+      await expect.poll(async () => page.evaluate(() => (window as any).__neritechPrintEvidence?.length || 0), { timeout: 10_000 }).toBe(expectedCount);
+      return page.evaluate(count => (window as any).__neritechPrintEvidence[count - 1], expectedCount);
+    };
+    await etiquetas.locator('.nt-ref-label-viewer-toolbar').getByRole('button', { name: 'Imprimir etiquetas', exact: true }).click();
+    const impressaoToolbar = await printEvidence(1);
+    await etiquetas.locator('footer').getByRole('button', { name: /Imprimir$/ }).click();
+    await printEvidence(2);
+    await etiquetas.locator('footer').getByRole('button', { name: /Salvar PDF/ }).click();
+    const impressao = await printEvidence(3);
+    expect(impressao.html).toContain('@page{size:CARTA landscape');
+    expect(impressao.html).toContain('grid-template-columns:repeat(4');
+    expect(impressao.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(impressao.html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(impressao.nomes).toHaveLength(2);
+    expect(impressao.nomes).toContain(nomeComMarkup);
+    expect(impressao.nomeHtml).toContain('&lt;img');
+    expect(impressaoToolbar.html).toBe(impressao.html);
+    await page.screenshot({ path: info.outputPath('etiquetas-clientes-configuradas.png'), animations: 'disabled' });
+    await etiquetas.locator('footer').getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(etiquetas).toBeHidden();
+  } finally {
+    await page.evaluate(() => {
+      (window as any).__neritechPrintObserver?.disconnect();
+      document.querySelectorAll('iframe[title="Impressão de etiquetas"]').forEach(frame => frame.remove());
+    }).catch(() => undefined);
+    await page.evaluate(({ chave, valor }) => {
+      if (valor === null) localStorage.removeItem(chave);
+      else localStorage.setItem(chave, valor);
+    }, { chave: chaveLayout, valor: layoutAnterior }).catch(() => undefined);
+    for (const id of ids) {
+      const limpeza = await page.request.delete(`${apiClientes}/${id}`, { headers });
+      expect([204, 404]).toContain(limpeza.status());
+    }
+  }
+});
+
 test('cria e atribui categoria da empresa e permite removê-la', {
   tag: ['@regression', '@write', '@clientes', '@business'],
 }, async ({ page, apiURL }) => {
