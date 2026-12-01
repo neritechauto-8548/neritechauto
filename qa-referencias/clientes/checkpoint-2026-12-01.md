@@ -2,7 +2,7 @@
 
 **Data:** 01/12/2026
 **Branch:** `neritech/master`
-**Commit-base desta etapa:** `ecdc566b`
+**Commit-base desta etapa:** `b1d36467`
 **Estado:** **PARCIALMENTE HOMOLOGADO**
 
 ## Ambiente confirmado
@@ -15,12 +15,13 @@
 
 ## Evidências da rodada
 
-- Playwright na regressão completa `tests/04-clientes`: 15/15 passaram (1 setup de login real + 14 cenários de produto), sem falhas, skips ou instabilidade. Inclui importação autenticada CSV e filtros, layout e acionadores de impressão de etiquetas.
+- Playwright focado no cenário existente de paginação/colunas: 2/2 passaram (setup de login real + teste), cobrindo fechamento pelo X/máscara, clique dentro do diálogo, buscas, reordenação para cima/baixo, restauração sem salvar e preferência após reload.
+- Playwright na regressão completa `tests/04-clientes`: 15/15 passaram (1 setup de login real + 14 cenários de produto), sem falhas, skips ou instabilidade. Inclui importação autenticada CSV, paginação/colunas e filtros, layout e acionadores de impressão de etiquetas.
 - Angular unitário: 21/21 testes em `routes/cliente/**/*.spec.ts`, reexecutados após as alterações da tela. O Karma precisou de `CHROME_BIN=/usr/bin/chromium`, usando o Chromium já instalado.
 - Java/PostgreSQL Testcontainers: 44/44 testes selecionados, sem falhas/erros/ignorados; PostgreSQL 16 efêmero separado do banco QA.
 - Build Angular DEV final passou em 94 s, com avisos de depreciação Sass preexistentes; Maven compilou o backend durante a execução Java integrada.
-- Inventário atualizado: 152 de 224 controles exercitados (67,9%); 0 parciais; 72 sem evidência suficiente. O ciclo de etiquetas cobre filtros, conteúdo, configurações persistidas e impressão isolada. Os limites de 5 MB/500 linhas do CSV estão implementados, mas não foram exercitados nos extremos.
-- Cleanup de entidades sintéticas está em `finally` nos testes de escrita aprovados; na preparação, a busca autenticada por prefixos de vazamentos anteriores retornou zero.
+- Inventário atualizado: 160 de 224 controles exercitados (71,4%); 0 parciais; 64 sem evidência suficiente. O teste de colunas estendido cobre buscas, reordenação e restauração; o ciclo de etiquetas cobre filtros, conteúdo, configurações persistidas e impressão isolada. Os limites de 5 MB/500 linhas do CSV estão implementados, mas não foram exercitados nos extremos.
+- Cleanup de entidades sintéticas está em `finally` nos testes de escrita aprovados; após a regressão, a consulta no PostgreSQL confirmou zero clientes com prefixos `Clientes pagina QA` ou `Importação CSV QA`.
 - Verificação após a regressão no PostgreSQL DEV: zero clientes com nome QA, zero contatos sintéticos, zero endereços, zero documentos `contrato-cliente-qa.pdf`, zero veículos `QA%` e zero OS `QA-%`.
 
 ## Alterações desta entrega
@@ -33,16 +34,17 @@
 - A jornada de etiquetas identificou e corrigiu o painel encoberto pelo `mat-sidenav`, adicionou nomes acessíveis aos toggles de empresa/emissão e impediu que salvar/fechar a personalização fechasse também o diálogo pai. O Playwright validou os filtros disponíveis, persistência do layout, configurações e três acionadores de impressão; o HTML gerado escapou o nome sintético com marcação. Screenshot em `evidencias/etiquetas-clientes-configuradas.png`. O teste intercepta `window.print`; um arquivo PDF efetivamente salvo não foi validado.
 - Uma execução focada de edição de contato observou uma resposta incoerente isolada (nome concatenado e telefone antigo). Foram adicionadas asserções do valor dos campos e do corpo do PUT; duas execuções focadas subsequentes e a regressão completa final 15/15 passaram. A causa não foi reproduzida, então o caso permanece sob observação.
 - As specs criam dados fictícios próprios e limpam cliente/veículo/categoria/OS em `finally`, sem depender de um cliente fixo preexistente.
+- O cenário existente de paginação/colunas foi ampliado sem duplicar teste: busca nas listas disponíveis e selecionadas, fechamento pelo X e máscara, proteção contra clique dentro, reordenação subir/descer, restauração cancelada e persistência da ordem após reload. A falha inicial foi uma expectativa invertida no teste após mover a coluna para baixo; a ordem observada confirmou o comportamento da aplicação, e a asserção foi corrigida para comparar com a ordem original.
 - Ajustado seletor do status para o rótulo acessível visível, autocomplete de veículo para o nome com sufixo e confirmação de limpar filtros para respeitar que a ação remove busca e filtros avançados.
 - Cobertura ampliada para oito larguras de viewport e para rejeição de consulta/cadastro sem sessão.
 - Os componentes Angular da listagem e o CSS global foram alterados para entregar a importação CSV, corrigir o painel de etiquetas e nomear acessivelmente seus toggles; não houve mudança em backend, endpoint ou migration.
 
 ## Pendências antes de homologação integral
 
-1. Completar os 72 controles restantes e os limites/combinações ainda não testados dos 152 exercitados.
+1. Prosseguir pelo próximo controle pendente, `CLI-UI-075`, que verifica as colunas de endereço do cliente nas etiquetas; então avançar pelos 64 controles ainda sem evidência e pelos limites/combinações dos 160 já exercitados.
 2. Provisionar perfis de QA sem admin para permissões somente leitura, parciais e usuário inativo.
 3. Validar por teclado e acessibilidade os drawers de endereço/contato/documentos já exercitados; testar falhas e permissões da área de transferência; executar WCAG 2.2 AA e zoom/reflow.
-4. Para CSV, cobrir limites de 5 MB/500 linhas, aspas sem fechamento, falhas de rede, linhas extras e volume. Para etiquetas, validar arquivo PDF salvo, conteúdo/endereço/contatos, usuário emissor e outros perfis. Também testar ordenação/reordenação de colunas e fluxos dependentes de CRM, atendimento, orçamento, vendas, financeiro e fiscal.
+4. Para CSV, cobrir limites de 5 MB/500 linhas, aspas sem fechamento, falhas de rede, linhas extras e volume. Para etiquetas, validar arquivo PDF salvo, conteúdo/endereço/contatos, usuário emissor e outros perfis. Também testar ordenação crescente/decrescente da tabela e fluxos dependentes de CRM, atendimento, orçamento, vendas, financeiro e fiscal.
 5. Exercitar falhas de rede/sessão, upload malicioso, concorrência, carga e performance com métricas.
 
 **Critério de retomada:** iniciar pela revisão do arquivo `matriz-homologacao-2026-12-01.md` e atualizar o CSV somente com evidência reproduzível. Não promover para “HOMOLOGADO” enquanto os critérios pendentes forem aplicáveis.

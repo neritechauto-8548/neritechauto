@@ -832,8 +832,41 @@ test('pagina resultados, aplica filtro de situação e persiste colunas pessoais
 
     await page.getByRole('button', { name: /Colunas/ }).click();
     const colunas = page.getByRole('dialog', { name: 'Colunas de clientes', exact: true });
-    await colunas.getByLabel('Contato', { exact: true }).check();
+    await expect(colunas).toBeVisible();
+    await colunas.getByText('Selecione e ordene as colunas que deseja exibir nesta tabela.', { exact: true }).click();
+    await expect(colunas).toBeVisible();
+    await colunas.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(colunas).toBeHidden();
+    await page.getByRole('button', { name: /Colunas/ }).click();
+
+    const buscaOpcoesColunas = colunas.getByRole('searchbox', { name: 'Buscar coluna', exact: true });
+    const buscaSelecionadas = colunas.getByRole('searchbox', { name: 'Buscar colunas selecionadas', exact: true });
+    await buscaOpcoesColunas.fill('Veículos');
+    await expect(colunas.getByLabel('Veículos', { exact: true })).toBeVisible();
+    await expect(colunas.locator('.nt-ref-columns-content > section').first().locator('label')).toHaveCount(1);
     await colunas.getByLabel('Veículos', { exact: true }).check();
+    await buscaOpcoesColunas.clear();
+    await buscaOpcoesColunas.fill('Contato');
+    await colunas.getByLabel('Contato', { exact: true }).check();
+    await buscaOpcoesColunas.clear();
+
+    await buscaSelecionadas.fill('Contato');
+    await expect(colunas.locator('.nt-ref-column-choice')).toHaveCount(1);
+    await expect(colunas.locator('.nt-ref-column-choice')).toContainText('Contato');
+    await buscaSelecionadas.clear();
+
+    const itensOrdemColunas = colunas.locator('.nt-ref-column-choice > span:nth-child(2)');
+    const ordemColunas = async () => (await itensOrdemColunas.allTextContents()).map(texto => texto.trim());
+    const ordemInicialColunas = await ordemColunas();
+    const indiceInicialVeiculos = ordemInicialColunas.indexOf('Veículos');
+    expect(indiceInicialVeiculos).toBeGreaterThan(0);
+    await colunas.getByRole('button', { name: 'Mover Veículos para cima', exact: true }).click();
+    const ordemAposMoverParaCima = [...ordemInicialColunas];
+    [ordemAposMoverParaCima[indiceInicialVeiculos - 1], ordemAposMoverParaCima[indiceInicialVeiculos]] =
+      [ordemAposMoverParaCima[indiceInicialVeiculos], ordemAposMoverParaCima[indiceInicialVeiculos - 1]];
+    await expect(itensOrdemColunas).toHaveText(ordemAposMoverParaCima);
+    await colunas.getByRole('button', { name: 'Mover Veículos para baixo', exact: true }).click();
+    await expect(itensOrdemColunas).toHaveText(ordemInicialColunas);
     await colunas.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByRole('columnheader', { name: 'Contato', exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Veículos', exact: true })).toBeVisible();
@@ -841,6 +874,23 @@ test('pagina resultados, aplica filtro de situação e persiste colunas pessoais
     await aguardarClientes(page);
     await expect(page.getByRole('columnheader', { name: 'Contato', exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Veículos', exact: true })).toBeVisible();
+    const titulosColunas = await page.getByRole('columnheader').allTextContents();
+    expect(titulosColunas.indexOf('Veículos')).toBeLessThan(titulosColunas.indexOf('Contato'));
+
+    await page.getByRole('button', { name: /Colunas/ }).click();
+    await colunas.getByRole('button', { name: 'Restaurar padrão', exact: true }).click();
+    expect(await ordemColunas()).toEqual(['Cliente', 'CPF/CNPJ', 'Categoria', 'Tipo de pessoa', 'Criação']);
+    await colunas.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(colunas).toBeHidden();
+    await expect(page.getByRole('columnheader', { name: 'Contato', exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /Colunas/ }).click();
+    const caixaColunas = await colunas.boundingBox();
+    expect(caixaColunas).not.toBeNull();
+    await page.locator('.nt-ref-modal-mask').filter({ has: colunas }).click({
+      position: { x: caixaColunas!.x - 8, y: caixaColunas!.y + 100 },
+    });
+    await expect(colunas).toBeHidden();
     await page.evaluate(() => localStorage.removeItem('neritech-clients-column-order'));
 
     const downloadReady = page.waitForEvent('download');
