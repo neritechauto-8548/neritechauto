@@ -9,16 +9,16 @@
 
 ## Resultado
 
-Os fluxos exercitados funcionaram com autenticação, backend Spring Boot e PostgreSQL reais. A regressão de Clientes confirmou CRUD PF/PJ, filtros e paginação, preferências de colunas, criação e remoção de categoria, bloqueio de acesso sem sessão, isolamento entre empresas, histórico de OS, PDF/documento, CRUD de veículo e, nesta retomada, edição cadastral com CRUD visual de contatos e endereços. Não houve defeito de produto reproduzido nesses cenários.
+Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL reais. A regressão final confirmou CRUD PF/PJ, filtros e paginação, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e a regressão completa passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
 
-O resultado permanece parcial porque o inventário inclui 220 controles: 98 têm ao menos um cenário executado (44,5%) e 122 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 220 controles: 100 têm ao menos um cenário executado (45,5%) e 120 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
 - **Implementadas/corrigidas no produto nesta rodada:** 0. A base já contém a regra `V385` de preservação do histórico de OS e a listagem evita consultas complementares quando as colunas Contato/Veículos não estão visíveis; ambas foram mantidas.
 - **Melhorias de QA:** isolamento e limpeza de dados sintéticos em testes de escrita; cliente próprio para o teste de veículo; seletor de status e autocomplete alinhados aos rótulos visíveis; jornadas de edição, contatos, endereços e anexos pela tela; screenshots preservadas em `evidencias/`.
 - **Migrations/APIs/componentes de produção alterados:** nenhum.
-- **Controles exercitados:** 98/220. **Parcial:** 0. **Sem evidência suficiente:** 122.
+- **Controles exercitados:** 100/220. **Parcial:** 0. **Sem evidência suficiente:** 120.
 
 ## Testes e banco
 
@@ -46,7 +46,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 122 controles e validações adicionais de campos/perfis, mapa e cópia de endereço, limites/falhas da interface de anexos, importação CSV, etiquetas/impressão, ordenação/reordenação, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal.
+Faltam 120 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos, importação CSV, etiquetas/impressão, ordenação/reordenação, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal.
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.

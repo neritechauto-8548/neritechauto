@@ -360,12 +360,20 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     const linhaContato = tabelaContatos.locator('tbody tr').filter({ hasText: '98765-4321' });
     await linhaContato.locator('button[title="Editar Contato"]').click();
     const editarContato = page.getByRole('dialog', { name: 'Editar contato', exact: true });
-    await editarContato.getByRole('textbox', { name: /^Nome/ }).fill(nomeContatoAtualizado);
-    await editarContato.getByPlaceholder('Informe o contato', { exact: true }).fill('11987654322');
+    const nomeContato = editarContato.getByRole('textbox', { name: /^Nome/ });
+    const valorContato = editarContato.getByPlaceholder('Informe o contato', { exact: true });
+    await nomeContato.fill(nomeContatoAtualizado);
+    await expect(nomeContato).toHaveValue(nomeContatoAtualizado);
+    await valorContato.fill('11987654322');
+    await expect(valorContato).toHaveValue('11987654322');
     const atualizacaoContato = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
       && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}/contatos/${contatoId}`));
     await editarContato.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-    expect((await atualizacaoContato).status()).toBe(200);
+    const respostaAtualizacaoContato = await atualizacaoContato;
+    expect(respostaAtualizacaoContato.status()).toBe(200);
+    expect(respostaAtualizacaoContato.request().postDataJSON()).toMatchObject({
+      nome: nomeContatoAtualizado, contato: '11987654322', tipoContato: 'WHATSAPP',
+    });
 
     const contatosAtualizados = await page.request.get(clienteContatos, { headers, params: { page: 0, size: 100 } });
     expect(contatosAtualizados.status()).toBe(200);
@@ -451,10 +459,38 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     const enderecosAtualizados = await page.request.get(clienteEnderecos, { headers, params: { page: 0, size: 100 } });
     expect(enderecosAtualizados.status()).toBe(200);
     const listaAtualizadaEndereco = await enderecosAtualizados.json();
-    expect((listaAtualizadaEndereco?.data?.content ?? listaAtualizadaEndereco?.content ?? [])
-      .find((item: any) => item.id === enderecoId)).toMatchObject({ complemento: 'Sala 84', enderecoEntrega: false, principal: false });
+    const enderecoAtualizado = (listaAtualizadaEndereco?.data?.content ?? listaAtualizadaEndereco?.content ?? [])
+      .find((item: any) => item.id === enderecoId);
+    expect(enderecoAtualizado).toMatchObject({ complemento: 'Sala 84', enderecoEntrega: false, principal: false });
 
     const linhaEndereco = page.getByRole('button', { name: /Editar endereço: Avenida Paulista/ }).locator('xpath=ancestor::tr');
+    const origem = new URL(page.url()).origin;
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: origem });
+    await linhaEndereco.getByRole('button', { name: 'Copiar endereço', exact: true }).click();
+    await expect(page.locator('.nt-toast-config').getByText('Endereço copiado', { exact: true })).toBeVisible();
+    const enderecoCopiado = await page.evaluate(() => navigator.clipboard.readText());
+    expect(enderecoCopiado).toBe([
+      enderecoAtualizado.logradouro, enderecoAtualizado.numero, enderecoAtualizado.complemento,
+      enderecoAtualizado.bairro, enderecoAtualizado.cidade, enderecoAtualizado.estado,
+      enderecoAtualizado.cep, enderecoAtualizado.pais,
+    ].filter(Boolean).join(', '));
+
+    await page.evaluate(() => {
+      (window as any).__qaMapUrl = '';
+      window.open = ((url: string | URL) => {
+        (window as any).__qaMapUrl = String(url);
+        return null;
+      }) as typeof window.open;
+    });
+    await linhaEndereco.getByRole('button', { name: 'Ver localização', exact: true }).click();
+    const mapa = new URL(await page.evaluate(() => (window as any).__qaMapUrl as string));
+    expect(mapa.origin).toBe('https://www.google.com');
+    expect(mapa.pathname).toBe('/maps/search/');
+    expect(mapa.searchParams.get('query')).toBe([
+      enderecoAtualizado.logradouro, enderecoAtualizado.numero, enderecoAtualizado.bairro,
+      enderecoAtualizado.cidade, enderecoAtualizado.estado, enderecoAtualizado.cep,
+    ].filter(Boolean).join(', '));
+
     await linhaEndereco.getByRole('button', { name: 'Excluir endereço', exact: true }).click();
     const confirmacaoEndereco = page.locator('.nt-confirmacao-global');
     await expect(confirmacaoEndereco).toBeVisible();
