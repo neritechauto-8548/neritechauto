@@ -11,42 +11,42 @@
 
 Os fluxos exercitados funcionaram com autenticação, backend Spring Boot e PostgreSQL reais. A regressão de Clientes confirmou CRUD PF/PJ, filtros e paginação, preferências de colunas, criação e remoção de categoria, bloqueio de acesso sem sessão, isolamento entre empresas, histórico de OS, PDF/documento, CRUD de veículo e, nesta retomada, edição cadastral com CRUD visual de contatos e endereços. Não houve defeito de produto reproduzido nesses cenários.
 
-O resultado permanece parcial porque o inventário inclui 218 controles: 92 têm ao menos um cenário executado (42,2%) e 126 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 220 controles: 98 têm ao menos um cenário executado (44,5%) e 122 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
 - **Implementadas/corrigidas no produto nesta rodada:** 0. A base já contém a regra `V385` de preservação do histórico de OS e a listagem evita consultas complementares quando as colunas Contato/Veículos não estão visíveis; ambas foram mantidas.
-- **Melhorias de QA:** isolamento e limpeza de dados sintéticos em testes de escrita; cliente próprio para o teste de veículo; seletor de status e autocomplete alinhados aos rótulos visíveis; nova jornada da tela de edição validando persistência cadastral, contatos, endereços, CEP e flags; screenshot preservada em `evidencias/cliente-enderecos-e-contatos-crud.png`.
+- **Melhorias de QA:** isolamento e limpeza de dados sintéticos em testes de escrita; cliente próprio para o teste de veículo; seletor de status e autocomplete alinhados aos rótulos visíveis; jornadas de edição, contatos, endereços e anexos pela tela; screenshots preservadas em `evidencias/`.
 - **Migrations/APIs/componentes de produção alterados:** nenhum.
-- **Controles exercitados:** 92/218. **Parcial:** 0. **Sem evidência suficiente:** 126.
+- **Controles exercitados:** 98/220. **Parcial:** 0. **Sem evidência suficiente:** 122.
 
 ## Testes e banco
 
 | Camada | Resultado |
 |---|---|
-| Playwright integrado nesta retomada | 12/12 passaram, incluindo setup com login real e 11 cenários de produto; 0 falhos, 0 ignorados ou instáveis |
+| Playwright integrado nesta retomada | 13/13 passaram, incluindo setup com login real e 12 cenários de produto; 0 falhos, 0 ignorados ou instáveis |
 | Angular unitário do domínio de clientes | 21/21 passaram no checkpoint anterior; sem alteração de produção Angular nesta retomada |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
 | Build Angular DEV | Passou em 94 s; avisos preexistentes de `@import` Sass |
 | Flyway | 30 migrations validadas, versão 385, sem pendências |
 
-Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e `FrontEnd/test-results/` no workspace e são ignorados pelo Git; a screenshot representativa foi preservada em `qa-referencias/clientes/evidencias/`. Sessões, credenciais e tokens não foram versionados.
+Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e `FrontEnd/test-results/` no workspace e são ignorados pelo Git; screenshots das jornadas foram preservadas em `qa-referencias/clientes/evidencias/`. Sessões, credenciais e tokens não foram versionados.
 
 ## Segurança, privacidade e qualidade
 
 - A API negou consulta e criação sem autenticação (401/403).
 - A empresa QA B não leu o cliente da empresa A; a consulta por ID resultou em 404, a busca ficou vazia e o tenant adulterado não concedeu acesso.
 - A exclusão de cliente referenciado por OS foi bloqueada com 409; a OS e endereço permaneceram após inativação.
-- Upload/download do PDF validou o conteúdo byte a byte e `X-Content-Type-Options: nosniff`.
-- Consulta final no PostgreSQL confirmou zero clientes, veículos e ordens de serviço com os prefixos sintéticos da rodada (`0|0|0`).
+- Upload/download do PDF via interface validou o nome e os bytes; MIME desconhecido e PDF com assinatura falsa foram rejeitados. A API anterior também validou `X-Content-Type-Options: nosniff`.
+- Consulta final no PostgreSQL confirmou zero clientes/contatos/endereço/documentos/veículos/OS sintéticos da rodada.
 - A viewport do formulário foi exercitada em 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px. A checagem cobriu contenção do botão, não toda a interface em todas as dimensões.
-- Acessibilidade completa, interface de anexos, permissões de perfis não administradores, auditoria/LGPD e performance ainda não foram homologadas.
+- Acessibilidade completa, limites e falhas adicionais de anexos, permissões de perfis não administradores, auditoria/LGPD e performance ainda não foram homologadas.
 - Serviços externos, envio de mensagens, pagamento e emissão fiscal não foram invocados.
 
 ## Pendências e decisão
 
-Faltam 126 controles e validações adicionais de campos/perfis, mapa e cópia de endereço, interface de anexos, importação CSV, etiquetas/impressão, ordenação/reordenação, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal.
+Faltam 122 controles e validações adicionais de campos/perfis, mapa e cópia de endereço, limites/falhas da interface de anexos, importação CSV, etiquetas/impressão, ordenação/reordenação, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal.
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
@@ -59,3 +59,4 @@ Faltam 126 controles e validações adicionais de campos/perfis, mapa e cópia d
 - `qa-referencias/clientes/checkpoint-2026-12-01.md`
 - `qa-referencias/clientes/relatorio-final-2026-12-01.md`
 - `qa-referencias/clientes/evidencias/cliente-enderecos-e-contatos-crud.png`
+- `qa-referencias/clientes/evidencias/cliente-anexos-ui.png`

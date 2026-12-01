@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from './../../../playwright/fixtures/index';
+import { readFile } from 'node:fs/promises';
 
 async function abrirClientes(page: Page): Promise<void> {
   await page.goto('/cliente/listar', { waitUntil: 'commit' });
@@ -479,6 +480,109 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
         }
       }
       const limpezaCliente = await page.request.delete(`${apiCliente}/${clienteId}`, { headers });
+      expect([204, 404]).toContain(limpezaCliente.status());
+    }
+  }
+});
+
+test('anexa, baixa e exclui documentos pela tela do cliente', {
+  tag: ['@regression', '@write', '@clientes', '@security'],
+}, async ({ page, apiURL }, info) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(15_000);
+  await abrirClientes(page);
+  const { headers } = await autenticarApi(page);
+  const nomeCliente = `Cliente anexos QA ${Date.now().toString(36)}`;
+  const apiClientes = `${apiURL}/v1/clientes`;
+  let clienteId: number | undefined;
+  try {
+    const criado = await page.request.post(apiClientes, {
+      headers,
+      data: { tipoCliente: 'PESSOA_FISICA', nomeCompleto: nomeCliente, status: 'ATIVO' },
+    });
+    expect(criado.status()).toBe(201);
+    clienteId = idDaResposta(await criado.json());
+    const documentosUrl = `${apiClientes}/${clienteId}/documentos`;
+
+    await page.goto(`/cliente/editar/${clienteId}`, { waitUntil: 'commit' });
+    await expect(page.getByPlaceholder('Informe um nome completo', { exact: true }))
+      .toHaveValue(nomeCliente, { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Anexos', exact: true }).click();
+    const anexos = page.getByRole('dialog', { name: 'Anexos do cliente', exact: true });
+    await expect(anexos.getByText('Não há dados', { exact: true })).toBeVisible();
+    const seletorArquivo = anexos.locator('input[type="file"]');
+
+    await seletorArquivo.setInputFiles({
+      name: 'anexo-invalido.txt', mimeType: 'text/plain', buffer: Buffer.from('conteúdo não permitido'),
+    });
+    await expect(page.locator('.nt-toast-config').getByText('Envie PDF, JPG ou PNG com até 5 MB.', { exact: true }))
+      .toBeVisible();
+    const documentosAposArquivoInvalido = await page.request.get(documentosUrl, { headers });
+    expect(documentosAposArquivoInvalido.status()).toBe(200);
+    const documentosVazios = await documentosAposArquivoInvalido.json();
+    expect(documentosVazios?.data?.totalElements ?? documentosVazios?.totalElements).toBe(0);
+
+    const conteudoFalsoPdf = Buffer.from('isto não é um PDF');
+    const uploadFalso = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`);
+    await seletorArquivo.setInputFiles({
+      name: 'arquivo-falso.pdf', mimeType: 'application/pdf', buffer: conteudoFalsoPdf,
+    });
+    expect((await uploadFalso).status()).toBe(400);
+    await expect(page.locator('.nt-toast-config').getByText('Envio incompleto', { exact: true })).toBeVisible();
+    await expect(anexos.getByText('Não há dados', { exact: true })).toBeVisible();
+
+    const pdf = Buffer.from('%PDF-1.4\n1 0 obj <<>> endobj\n%%EOF\n');
+    const uploadValido = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`);
+    await seletorArquivo.setInputFiles({
+      name: 'contrato-cliente-qa.pdf', mimeType: 'application/pdf', buffer: pdf,
+    });
+    expect((await uploadValido).status()).toBe(201);
+
+    const linhaDocumento = anexos.getByRole('row').filter({ hasText: 'contrato-cliente-qa.pdf' });
+    await expect(linhaDocumento).toBeVisible();
+    const documentosPersistidos = await page.request.get(documentosUrl, { headers, params: { page: 0, size: 10 } });
+    expect(documentosPersistidos.status()).toBe(200);
+    const respostaDocumentos = await documentosPersistidos.json();
+    const documento = (respostaDocumentos?.data?.content ?? respostaDocumentos?.content ?? []).find(
+      (item: any) => item.arquivoNome === 'contrato-cliente-qa.pdf',
+    );
+    expect(documento).toMatchObject({ arquivoTipo: 'application/pdf', arquivoTamanho: pdf.length });
+
+    const downloadPromise = page.waitForEvent('download');
+    await linhaDocumento.getByRole('button', { name: 'Baixar', exact: true }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('contrato-cliente-qa.pdf');
+    const caminhoDownload = await download.path();
+    expect(caminhoDownload).not.toBeNull();
+    expect(await readFile(caminhoDownload!)).toEqual(pdf);
+
+    await linhaDocumento.getByRole('button', { name: 'Excluir', exact: true }).click();
+    const confirmacao = page.locator('.nt-confirmacao-global');
+    await expect(confirmacao).toBeVisible();
+    const exclusao = page.waitForResponse(resposta => resposta.request().method() === 'DELETE'
+      && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/${documento.id}`);
+    await confirmacao.getByRole('button', { name: 'Excluir documento', exact: true }).click();
+    expect((await exclusao).status()).toBe(204);
+    await expect(linhaDocumento).toBeHidden();
+
+    const screenshot = info.outputPath('cliente-anexos-ui.png');
+    await anexos.screenshot({ path: screenshot, animations: 'disabled' });
+  } finally {
+    if (clienteId) {
+      const listagem = await page.request.get(`${apiClientes}/${clienteId}/documentos`, {
+        headers, params: { page: 0, size: 100 },
+      });
+      if (listagem.ok()) {
+        const resposta = await listagem.json();
+        const documentos = resposta?.data?.content ?? resposta?.content ?? [];
+        for (const documento of documentos) {
+          const limpeza = await page.request.delete(`${apiClientes}/${clienteId}/documentos/${documento.id}`, { headers });
+          expect([204, 404]).toContain(limpeza.status());
+        }
+      }
+      const limpezaCliente = await page.request.delete(`${apiClientes}/${clienteId}`, { headers });
       expect([204, 404]).toContain(limpezaCliente.status());
     }
   }
