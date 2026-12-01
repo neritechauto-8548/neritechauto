@@ -54,8 +54,8 @@ service_responds_as_expected() {
 }
 
 start_service() {
-  local name="$1" port="$2" marker="$3" url="$4" log="$5"
-  shift 5
+  local name="$1" port="$2" marker="$3" url="$4" log="$5" workdir="$6"
+  shift 6
   local pid_file="$DEV_RUNTIME_DIR/$name.pid"
   if [[ -s "$pid_file" ]] && process_matches "$(<"$pid_file")" "$marker"; then
     dev_log "Reutilizando serviço DEV gerenciado: $name."
@@ -71,7 +71,7 @@ start_service() {
     dev_error "A porta $port já está ocupada por processo que não foi iniciado por scripts/dev; nenhum processo foi encerrado."
     return 1
   fi
-  (cd "$DEV_ROOT"; nohup env "$@" > "$log" 2>&1 < /dev/null & echo $! > "$pid_file")
+  (cd "$workdir"; nohup env "$@" > "$log" 2>&1 < /dev/null & echo $! > "$pid_file")
   if ! dev_wait_for_url "$url" 180; then
     dev_error "Serviço $name não ficou pronto; consulte o log privado em $log."
     return 1
@@ -105,19 +105,19 @@ if (( codex_cloud )); then
     --neritech.seed.enabled=true
   )
 fi
-start_service backend 8080 "$jar" http://127.0.0.1:8080/api/actuator/health/readiness "$DEV_RUNTIME_DIR/backend.log" \
+start_service backend 8080 "$jar" http://127.0.0.1:8080/api/actuator/health/readiness "$DEV_RUNTIME_DIR/backend.log" "$DEV_ROOT" \
   "${backend_runtime_args[@]}"
-start_service frontend-angular 4200 "@angular/cli/bin/ng.js" http://127.0.0.1:4200/auth/login "$DEV_RUNTIME_DIR/angular.log" \
+start_service frontend-angular 4200 "@angular/cli/bin/ng.js" http://127.0.0.1:4200/auth/login "$DEV_RUNTIME_DIR/angular.log" "$DEV_ROOT/FrontEnd" \
   NERITECH_LOCAL_API_URL=http://127.0.0.1:8080 node "$DEV_ROOT/FrontEnd/node_modules/@angular/cli/bin/ng.js" \
   serve --configuration=development --host 0.0.0.0 --port 4200
 if (( ! saas_only )); then
-  start_service frontend-landing 3000 "landpage/node_modules/next/dist/bin/next" http://127.0.0.1:3000 "$DEV_RUNTIME_DIR/landing.log" \
+  start_service frontend-landing 3000 "landpage/node_modules/next/dist/bin/next" http://127.0.0.1:3000 "$DEV_RUNTIME_DIR/landing.log" "$DEV_ROOT/landpage" \
     BACKEND_API_URL=http://127.0.0.1:8080/api NEXT_PUBLIC_BACKEND_API_URL=http://127.0.0.1:8080/api \
     node "$DEV_ROOT/landpage/node_modules/next/dist/bin/next" dev --hostname 0.0.0.0 --port 3000
-  start_service frontend-portal 3001 "PortalCliente/node_modules/next/dist/bin/next" http://127.0.0.1:3001 "$DEV_RUNTIME_DIR/portal.log" \
+  start_service frontend-portal 3001 "PortalCliente/node_modules/next/dist/bin/next" http://127.0.0.1:3001 "$DEV_RUNTIME_DIR/portal.log" "$DEV_ROOT/PortalCliente" \
     PORTAL_BACKEND_URL=http://127.0.0.1:8080/api \
     node "$DEV_ROOT/PortalCliente/node_modules/next/dist/bin/next" dev --hostname 0.0.0.0 --port 3001
-  start_service frontend-backoffice 3002 "Backoffice/node_modules/next/dist/bin/next" http://127.0.0.1:3002 "$DEV_RUNTIME_DIR/backoffice.log" \
+  start_service frontend-backoffice 3002 "Backoffice/node_modules/next/dist/bin/next" http://127.0.0.1:3002 "$DEV_RUNTIME_DIR/backoffice.log" "$DEV_ROOT/Backoffice" \
     NEXT_PUBLIC_BACKOFFICE_API_URL=http://127.0.0.1:8080/api \
     node "$DEV_ROOT/Backoffice/node_modules/next/dist/bin/next" dev --hostname 0.0.0.0 --port 3002
 fi
