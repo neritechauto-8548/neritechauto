@@ -29,6 +29,15 @@
     @if (hasFilters) { <button type="button" class="nt-clients-outline" (click)="limparFiltros()">Limpar filtros</button> }
   </section>
 
+  @if (csvImportFeedback) {
+    <section class="nt-clients-csv-feedback" role="status" aria-live="polite">
+      <strong>{{csvImportFeedback}}</strong>
+      @if (csvImportErrors.length) {
+        <ul>@for (erro of csvImportErrors; track $index) { <li>{{erro}}</li> }</ul>
+      }
+    </section>
+  }
+
   @if (loadError) {
     <section class="nt-clients-error" role="alert">
       <div><strong>{{ loadErrorMessage.includes('permissão') ? 'Acesso não autorizado.' : 'Não foi possível carregar os clientes.' }}</strong>
@@ -44,7 +53,14 @@
       <div><h2>Listagem de clientes</h2><p>@if (isLoading) { Carregando… } @else { {{ totalRecords }} clientes encontrados }</p></div>
       <div class="nt-ref-table-actions">
         <button type="button" class="nt-clients-outline" (click)="openLabels()" [disabled]="!clients.length || isLoading">◇ &nbsp; Etiquetas</button>
-        <button type="button" class="nt-clients-outline" (click)="downloadCsvTemplate()" title="Baixar modelo CSV para importação de clientes">↓ &nbsp; Importar CSV</button>
+        <button type="button" class="nt-clients-outline" (click)="downloadCsvTemplate()" title="Baixar modelo CSV para importação de clientes">↓ &nbsp; Baixar modelo CSV</button>
+        @if (canCreateClient) {
+          <label class="nt-clients-outline nt-clients-csv-import" [class.importando]="csvImporting" [attr.aria-disabled]="csvImporting">
+            ↑ &nbsp; {{csvImporting ? 'Importando CSV…' : 'Importar CSV'}}
+            <input type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV"
+              [disabled]="csvImporting" (change)="importarClientesCsv($event)" />
+          </label>
+        }
         <a class="nt-clients-outline" routerLink="/relatorios/relatorio-clientes">▤ &nbsp; Relatórios</a>
         <button type="button" class="nt-clients-outline" (click)="openColumns()">▥ &nbsp; Colunas</button>
       </div>

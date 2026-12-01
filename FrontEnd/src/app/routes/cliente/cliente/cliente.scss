@@ -478,3 +478,9 @@
   .nt-ref-table-actions{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .nt-ref-table-actions .nt-clients-outline{width:100%;min-width:0;justify-content:center;white-space:normal}
 }
+.nt-clients-csv-import{position:relative;overflow:hidden;cursor:pointer}
+.nt-clients-csv-import input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.nt-clients-csv-import.importando{opacity:.6;cursor:wait}
+.nt-clients-csv-import:focus-within{outline:2px solid #4367e8;outline-offset:2px}
+.nt-clients-csv-feedback{padding:12px 16px;border:1px solid #d7dee5;border-radius:7px;background:#f7f9fc;color:#263747;font-size:13px}
+.nt-clients-csv-feedback ul{margin:8px 0 0;padding-left:20px}

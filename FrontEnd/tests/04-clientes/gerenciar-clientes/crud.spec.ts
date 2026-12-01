@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from './../../../playwright/fixtures/index';
+import { expect, test, type Locator, type Page, type Response } from './../../../playwright/fixtures/index';
 import { readFile } from 'node:fs/promises';
 
 async function abrirClientes(page: Page): Promise<void> {
@@ -844,7 +844,7 @@ test('pagina resultados, aplica filtro de situação e persiste colunas pessoais
     await page.evaluate(() => localStorage.removeItem('neritech-clients-column-order'));
 
     const downloadReady = page.waitForEvent('download');
-    await page.getByRole('button', { name: /Importar CSV/ }).click();
+    await page.getByRole('button', { name: /Baixar modelo CSV/ }).click();
     expect((await downloadReady).suggestedFilename()).toBe('neritech-modelo-clientes.csv');
   } finally {
     for (const id of ids) {
@@ -852,6 +852,89 @@ test('pagina resultados, aplica filtro de situação e persiste colunas pessoais
       expect([204, 404]).toContain(limpeza.status());
     }
     await page.evaluate(() => localStorage.removeItem('neritech-clients-column-order')).catch(() => undefined);
+  }
+});
+
+test('importa CSV de clientes, registra erros por linha e persiste os registros válidos', {
+  tag: ['@regression', '@write', '@clientes', '@business'],
+}, async ({ page, apiURL }, info) => {
+  test.setTimeout(180_000);
+  await abrirClientes(page);
+  const { headers } = await autenticarApi(page);
+  const sufixo = Date.now().toString(36);
+  const prefixo = `Importação CSV QA ${sufixo}`;
+  const apiClientes = `${apiURL}/v1/clientes`;
+  const respostasCriacao = new Map<string, number>();
+  const receberResposta = (resposta: Response) => {
+    const requisicao = resposta.request();
+    if (requisicao.method() !== 'POST' || !new URL(requisicao.url()).pathname.endsWith('/v1/clientes')) return;
+    try {
+      const payload = requisicao.postDataJSON();
+      if (String(payload?.nomeCompleto ?? '').includes(prefixo)) respostasCriacao.set(payload.nomeCompleto, resposta.status());
+    } catch { /* Uma requisição sem corpo JSON não pertence à importação CSV. */ }
+  };
+  page.on('response', receberResposta);
+
+  const csvInput = page.getByLabel('Selecionar arquivo CSV', { exact: true });
+  try {
+    await csvInput.setInputFiles({ name: 'clientes.txt', mimeType: 'text/plain', buffer: Buffer.from('arquivo inválido') });
+    await expect(page.locator('.nt-clients-csv-feedback')).toContainText('selecione um arquivo CSV');
+    expect(respostasCriacao.size).toBe(0);
+
+    await csvInput.setInputFiles({
+      name: 'cabecalho-invalido.csv', mimeType: 'text/csv',
+      buffer: Buffer.from('cliente;nome\nPF;Incompleto\n'),
+    });
+    await expect(page.locator('.nt-clients-csv-feedback')).toContainText('O cabeçalho deve conter exatamente');
+    expect(respostasCriacao.size).toBe(0);
+
+    const campos = ['tipoCliente', 'nomeCompleto', 'razaoSocial', 'nomeFantasia', 'cpf', 'cnpj', 'email', 'status'];
+    const serializarLinha = (valores: string[]) => valores.map(valor => /[;"\r\n]/.test(valor)
+      ? `"${valor.replace(/"/g, '""')}"` : valor).join(';');
+    const conteudoCsv = [
+      campos.join(';'),
+      serializarLinha(['PESSOA_FISICA', `${prefixo}; Pessoa`, '', '', '', '', `pf.${sufixo}@qa.example.test`, 'ATIVO']),
+      serializarLinha(['PESSOA_JURIDICA', '', `${prefixo} Ltda`, `${prefixo} Fantasia`, '', '', `pj.${sufixo}@qa.example.test`, 'INATIVO']),
+      serializarLinha(['PESSOA_FISICA', '', '', '', '', '', '', 'ATIVO']),
+      serializarLinha(['PESSOA_FISICA', `${prefixo}; CPF inválido`, '', '', '00000000000', '', `cpf.${sufixo}@qa.example.test`, 'ATIVO']),
+    ].join('\r\n') + '\r\n';
+    await csvInput.setInputFiles({
+      name: 'clientes-qa.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${conteudoCsv}`, 'utf8'),
+    });
+
+    const feedback = page.locator('.nt-clients-csv-feedback');
+    await expect(feedback).toContainText('Importação concluída: 2 cliente(s) criado(s); 2 linha(s) com erro.', { timeout: 30_000 });
+    await expect(feedback).toContainText('Linha 4: nomeCompleto é obrigatório para pessoa física.');
+    await expect(feedback).toContainText('Linha 5: dados rejeitados pela validação do servidor.');
+    expect(respostasCriacao.get(`${prefixo}; Pessoa`)).toBe(201);
+    expect(respostasCriacao.get(`${prefixo} Ltda`)).toBe(201);
+    expect(respostasCriacao.get(`${prefixo}; CPF inválido`)).toBe(400);
+
+    const buscaApi = await page.request.get(apiClientes, { headers, params: { busca: prefixo, page: 0, size: 100 } });
+    expect(buscaApi.status()).toBe(200);
+    const respostaBusca = await buscaApi.json();
+    const importados = respostaBusca?.data?.content ?? respostaBusca?.content ?? [];
+    expect(importados).toHaveLength(2);
+    expect(importados).toEqual(expect.arrayContaining([
+      expect.objectContaining({ nomeCompleto: `${prefixo}; Pessoa`, status: 'ATIVO' }),
+      expect.objectContaining({ nomeCompleto: `${prefixo} Ltda`, razaoSocial: `${prefixo} Ltda`, nomeFantasia: `${prefixo} Fantasia`, status: 'INATIVO' }),
+    ]));
+
+    await pesquisar(page, prefixo);
+    await expect(page.getByRole('button', { name: `${prefixo}; Pessoa`, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: `${prefixo} Ltda`, exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('importacao-csv-clientes.png'), animations: 'disabled' });
+  } finally {
+    page.off('response', receberResposta);
+    const listagem = await page.request.get(apiClientes, { headers, params: { busca: prefixo, page: 0, size: 100 } });
+    if (listagem.ok()) {
+      const resposta = await listagem.json();
+      const importados = resposta?.data?.content ?? resposta?.content ?? [];
+      for (const cliente of importados) {
+        const limpeza = await page.request.delete(`${apiClientes}/${cliente.id}`, { headers });
+        expect([204, 404]).toContain(limpeza.status());
+      }
+    }
   }
 });
 

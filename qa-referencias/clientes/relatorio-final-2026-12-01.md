@@ -4,28 +4,28 @@
 **Rota principal:** `/cliente/listar`
 **Módulo:** Clientes
 **Branch:** `neritech/master`
-**Base desta rodada:** `609f2191`
+**Base desta etapa:** `c68d8d17`
 **Parecer:** **PARCIALMENTE HOMOLOGADO — NO-GO para considerar a homologação integral concluída.**
 
 ## Resultado
 
-Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL reais. A regressão final confirmou CRUD PF/PJ, filtros e paginação, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e a regressão completa passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
+Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. A regressão final incluiu importação CSV parcial e confirmou CRUD PF/PJ, filtros e paginação, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e a regressão completa passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
 
 O resultado permanece parcial porque o inventário inclui 220 controles: 100 têm ao menos um cenário executado (45,5%) e 120 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
-- **Implementadas/corrigidas no produto nesta rodada:** 0. A base já contém a regra `V385` de preservação do histórico de OS e a listagem evita consultas complementares quando as colunas Contato/Veículos não estão visíveis; ambas foram mantidas.
+- **Implementada no produto nesta etapa:** importação CSV real na listagem de clientes; o botão de modelo foi separado do seletor de arquivo. O fluxo valida cabeçalho/campos, tamanho/quantidade máximos, loteia a gravação pela API autenticada e mostra erros por linha. Não houve alteração de backend, API ou migration. A regra `V385` e o carregamento condicional de colunas foram mantidos.
 - **Melhorias de QA:** isolamento e limpeza de dados sintéticos em testes de escrita; cliente próprio para o teste de veículo; seletor de status e autocomplete alinhados aos rótulos visíveis; jornadas de edição, contatos, endereços e anexos pela tela; screenshots preservadas em `evidencias/`.
 - **Migrations/APIs/componentes de produção alterados:** nenhum.
-- **Controles exercitados:** 100/220. **Parcial:** 0. **Sem evidência suficiente:** 120.
+- **Controles exercitados:** 102/222 (45,9%). **Parcial:** 0. **Sem evidência suficiente:** 120.
 
 ## Testes e banco
 
 | Camada | Resultado |
 |---|---|
-| Playwright integrado nesta retomada | 13/13 passaram, incluindo setup com login real e 12 cenários de produto; 0 falhos, 0 ignorados ou instáveis |
-| Angular unitário do domínio de clientes | 21/21 passaram no checkpoint anterior; sem alteração de produção Angular nesta retomada |
+| Playwright integrado em `tests/04-clientes` | 14/14 passaram, incluindo setup com login real e 13 cenários de produto; 0 falhos, 0 ignorados ou instáveis |
+| Angular unitário do domínio de clientes | 21/21 passaram após a implementação do importador; ChromeHeadless via Chromium já disponível no ambiente |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
 | Build Angular DEV | Passou em 94 s; avisos preexistentes de `@import` Sass |
@@ -46,7 +46,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 120 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos, importação CSV, etiquetas/impressão, ordenação/reordenação, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal.
+Faltam 120 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos, limites/aspas inválidas/rede/volume/permissão do CSV, etiquetas/impressão, ordenação/reordenação, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal.
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
@@ -60,3 +60,4 @@ Faltam 120 controles e validações adicionais de campos/perfis, falhas do servi
 - `qa-referencias/clientes/relatorio-final-2026-12-01.md`
 - `qa-referencias/clientes/evidencias/cliente-enderecos-e-contatos-crud.png`
 - `qa-referencias/clientes/evidencias/cliente-anexos-ui.png`
+- `qa-referencias/clientes/evidencias/importacao-csv-clientes.png`

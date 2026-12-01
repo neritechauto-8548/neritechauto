@@ -21,7 +21,7 @@ import { ClientesService, ClienteResponseDTO, Page } from './cliente.service';
 import { CadastroCliente } from '../cadastro-cliente/cadastro-cliente';
 import { ClientesNav } from '../clientes-nav';
 import { ContatoClienteResponse, TipoContato } from '../models/cliente.models';
-import { forkJoin, of, Subject } from 'rxjs';
+import { firstValueFrom, forkJoin, of, Subject } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { VeiculoService } from '../../veiculo/veiculo/veiculo.service';
@@ -31,6 +31,7 @@ import { ItensConfiguracaoService, ItemConfiguracao } from '../../configuracoes/
 import { LocalStorageService } from '@shared/services/storage.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import {
+  ClienteRequest,
   TipoCliente,
   StatusCliente,
   getTipoClienteOptions,
@@ -80,6 +81,12 @@ export class Cliente implements OnInit {
   private compactViewport = false;
   private lastComplementErrorToastRequest = -1;
   private complementRequestVersion = 0;
+  csvImporting = false;
+  csvImportFeedback = '';
+  csvImportErrors: string[] = [];
+  private readonly csvHeaders = ['tipoCliente', 'nomeCompleto', 'razaoSocial', 'nomeFantasia', 'cpf', 'cnpj', 'email', 'status'];
+  private readonly csvMaxBytes = 5 * 1024 * 1024;
+  private readonly csvMaxRows = 500;
 
   // Expose enums to template
   readonly TipoCliente = TipoCliente;
@@ -472,12 +479,203 @@ export class Cliente implements OnInit {
     this.labelsMarginTop=n;this.labelsMarginBottom=n;this.labelsMarginLeft=n;this.labelsMarginRight=n;
   }
   downloadCsvTemplate(): void {
-    const header = 'tipoCliente;nomeCompleto;razaoSocial;nomeFantasia;cpf;cnpj;email;status\r\n';
+    const header = `${this.csvHeaders.join(';')}\r\n`;
     const blob = new Blob(['\uFEFF' + header], { type: 'text/csv;charset=utf-8' });
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = objectUrl; link.download = 'neritech-modelo-clientes.csv'; link.click();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  }
+
+  private parseCsvRows(conteudo: string): string[][] {
+    const linhas: string[][] = [];
+    let linha: string[] = [];
+    let campo = '';
+    let entreAspas = false;
+    const texto = conteudo.replace(/^\uFEFF/, '');
+
+    for (let i = 0; i < texto.length; i++) {
+      const caractere = texto[i];
+      if (entreAspas) {
+        if (caractere === '"' && texto[i + 1] === '"') {
+          campo += '"';
+          i++;
+        } else if (caractere === '"') {
+          entreAspas = false;
+        } else {
+          campo += caractere;
+        }
+      } else if (caractere === '"' && campo.length === 0) {
+        entreAspas = true;
+      } else if (caractere === ';') {
+        linha.push(campo);
+        campo = '';
+      } else if (caractere === '\n' || caractere === '\r') {
+        if (caractere === '\r' && texto[i + 1] === '\n') i++;
+        linha.push(campo);
+        linhas.push(linha);
+        linha = [];
+        campo = '';
+      } else {
+        campo += caractere;
+      }
+    }
+
+    if (entreAspas) throw new Error('O CSV contém aspas sem fechamento.');
+    if (campo.length > 0 || linha.length > 0) {
+      linha.push(campo);
+      linhas.push(linha);
+    }
+    return linhas;
+  }
+
+  private clienteRequestCsv(celulas: string[], indices: Map<string, number>): ClienteRequest {
+    const valor = (coluna: string) => (celulas[indices.get(coluna.toLocaleLowerCase('pt-BR'))!] ?? '').trim();
+    const tipoNormalizado = valor('tipoCliente').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const tipoCliente = ['PF', 'FISICA', 'PESSOA_FISICA'].includes(tipoNormalizado)
+      ? TipoCliente.PESSOA_FISICA
+      : ['PJ', 'JURIDICA', 'PESSOA_JURIDICA'].includes(tipoNormalizado)
+        ? TipoCliente.PESSOA_JURIDICA
+        : null;
+    if (!tipoCliente) throw new Error('tipoCliente deve ser PF/PESSOA_FISICA ou PJ/PESSOA_JURIDICA.');
+
+    const nomeCompleto = valor('nomeCompleto');
+    const razaoSocial = valor('razaoSocial');
+    const cpf = valor('cpf');
+    const cnpj = valor('cnpj');
+    if (tipoCliente === TipoCliente.PESSOA_FISICA && !nomeCompleto) {
+      throw new Error('nomeCompleto é obrigatório para pessoa física.');
+    }
+    if (tipoCliente === TipoCliente.PESSOA_JURIDICA && !razaoSocial) {
+      throw new Error('razaoSocial é obrigatória para pessoa jurídica.');
+    }
+    if (tipoCliente === TipoCliente.PESSOA_FISICA && cnpj) throw new Error('Preencha CPF, não CNPJ, para pessoa física.');
+    if (tipoCliente === TipoCliente.PESSOA_JURIDICA && cpf) throw new Error('Preencha CNPJ, não CPF, para pessoa jurídica.');
+
+    const statusInformado = valor('status').trim().toUpperCase();
+    const status = statusInformado
+      ? (Object.values(StatusCliente) as string[]).includes(statusInformado) ? statusInformado as StatusCliente : null
+      : StatusCliente.ATIVO;
+    if (!status) throw new Error('status deve ser ATIVO, INATIVO ou BLOQUEADO.');
+
+    return {
+      tipoCliente,
+      nomeCompleto: tipoCliente === TipoCliente.PESSOA_JURIDICA ? (nomeCompleto || razaoSocial) : nomeCompleto,
+      razaoSocial: tipoCliente === TipoCliente.PESSOA_JURIDICA ? razaoSocial : undefined,
+      nomeFantasia: valor('nomeFantasia') || undefined,
+      cpf: cpf || undefined,
+      cnpj: cnpj || undefined,
+      email: valor('email') || undefined,
+      status,
+    };
+  }
+
+  private mensagemErroImportacaoCsv(erro: unknown): string {
+    const status = Number((erro as any)?.status || 0);
+    if (status === 409) return 'cliente já cadastrado';
+    if (status === 400 || status === 422) return 'dados rejeitados pela validação do servidor';
+    if (status === 403) return 'perfil sem permissão para criar clientes';
+    return status ? `falha HTTP ${status}` : 'falha de conexão';
+  }
+
+  async importarClientesCsv(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const arquivo = entrada.files?.[0];
+    entrada.value = '';
+    if (!arquivo) return;
+    if (!this.canCreateClient) {
+      this.messageService.add({ severity: 'warn', summary: 'Sem permissão', detail: 'Seu perfil não pode importar clientes.' });
+      return;
+    }
+    if (this.csvImporting) return;
+
+    this.csvImportFeedback = '';
+    this.csvImportErrors = [];
+    if (!arquivo.name.toLocaleLowerCase('pt-BR').endsWith('.csv')) {
+      this.csvImportFeedback = 'Arquivo não importado: selecione um arquivo CSV.';
+      this.messageService.add({ severity: 'error', summary: 'Arquivo inválido', detail: 'Selecione um arquivo com extensão .csv.' });
+      return;
+    }
+    if (arquivo.size > this.csvMaxBytes) {
+      this.csvImportFeedback = 'Arquivo não importado: o tamanho máximo é 5 MB.';
+      this.messageService.add({ severity: 'error', summary: 'Arquivo muito grande', detail: 'O CSV deve ter até 5 MB.' });
+      return;
+    }
+
+    this.csvImporting = true;
+    try {
+      const linhas = this.parseCsvRows(await arquivo.text());
+      const indiceCabecalho = linhas.findIndex(linha => linha.some(celula => celula.trim() !== ''));
+      if (indiceCabecalho < 0) throw new Error('O CSV está vazio.');
+
+      const cabecalho = linhas[indiceCabecalho].map(celula => celula.trim().toLocaleLowerCase('pt-BR'));
+      const esperado = this.csvHeaders.map(coluna => coluna.toLocaleLowerCase('pt-BR'));
+      const indices = new Map(cabecalho.map((coluna, indice) => [coluna, indice]));
+      if (cabecalho.length !== esperado.length || new Set(cabecalho).size !== cabecalho.length
+        || esperado.some(coluna => !indices.has(coluna))) {
+        throw new Error(`O cabeçalho deve conter exatamente: ${this.csvHeaders.join(';')}.`);
+      }
+
+      const registros: Array<{ linha: number; dto: ClienteRequest }> = [];
+      const erros: string[] = [];
+      for (let i = indiceCabecalho + 1; i < linhas.length; i++) {
+        const original = linhas[i];
+        if (!original.some(celula => celula.trim() !== '')) continue;
+        const numeroLinha = i + 1;
+        if (numeroLinha - indiceCabecalho - 1 > this.csvMaxRows) {
+          throw new Error(`O CSV excede o limite de ${this.csvMaxRows} clientes por arquivo.`);
+        }
+        if (original.length > cabecalho.length && original.slice(cabecalho.length).some(celula => celula.trim() !== '')) {
+          erros.push(`Linha ${numeroLinha}: há mais valores que colunas no cabeçalho.`);
+          continue;
+        }
+        const celulas = original.slice(0, cabecalho.length);
+        while (celulas.length < cabecalho.length) celulas.push('');
+        try {
+          registros.push({ linha: numeroLinha, dto: this.clienteRequestCsv(celulas, indices) });
+        } catch (erro) {
+          erros.push(`Linha ${numeroLinha}: ${erro instanceof Error ? erro.message : 'dados inválidos.'}`);
+        }
+      }
+      if (!registros.length && !erros.length) throw new Error('O CSV não contém linhas de clientes.');
+
+      let criados = 0;
+      for (let inicio = 0; inicio < registros.length; inicio += 5) {
+        const lote = registros.slice(inicio, inicio + 5);
+        const resultados = await Promise.all(lote.map(async registro => {
+          try {
+            await firstValueFrom(this.clientesService.create(registro.dto));
+            return { linha: registro.linha, erro: '' };
+          } catch (erro) {
+            return { linha: registro.linha, erro: this.mensagemErroImportacaoCsv(erro) };
+          }
+        }));
+        for (const resultado of resultados) {
+          if (resultado.erro) erros.push(`Linha ${resultado.linha}: ${resultado.erro}.`);
+          else criados++;
+        }
+      }
+
+      this.csvImportErrors = erros.slice(0, 10);
+      this.csvImportFeedback = `Importação concluída: ${criados} cliente(s) criado(s); ${erros.length} linha(s) com erro.`;
+      const detalhe = erros.slice(0, 3).join(' ');
+      this.messageService.add({
+        severity: erros.length ? (criados ? 'warn' : 'error') : 'success',
+        summary: erros.length ? 'Importação concluída com pendências' : 'Importação concluída',
+        detail: detalhe || `${criados} cliente(s) importado(s) com sucesso.`,
+      });
+      if (criados) {
+        this.first = 0;
+        this.fetchPage();
+      }
+    } catch (erro) {
+      const mensagem = erro instanceof Error ? erro.message : 'Confira o formato do arquivo e tente novamente.';
+      this.csvImportFeedback = `CSV não importado: ${mensagem}`;
+      this.messageService.add({ severity: 'error', summary: 'CSV inválido', detail: mensagem });
+    } finally {
+      this.csvImporting = false;
+    }
   }
   applyAdvancedFilters(): void {
     if (this.advancedFrom && this.advancedTo && this.advancedFrom > this.advancedTo) {
