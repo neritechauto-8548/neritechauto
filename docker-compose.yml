@@ -26,7 +26,7 @@ services:
     depends_on:
       - db
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: prd
       APP_ENV: prd
       DB_NAME_PROD: ${DB_NAME}
       DATABASE_ALLOWED_HOSTS_PROD: neritech-db

@@ -35,7 +35,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    // Desligado por padrão, inclusive com profile "prod" rodando no computador.
+    // Desligado por padrão, inclusive com profile "prd" rodando no computador.
     // NUNCA habilitar em servidor público: diagnóstico exige origem loopback.
     @Value("${neritech.diagnostics.expose-exceptions:false}")
     private boolean exposeExceptions;

@@ -1,70 +1,61 @@
-# Scripts do DEV compartilhado
+# Scripts do ambiente DEV
 
-Esses scripts gerenciam os serviços locais conectados ao único ambiente DEV compartilhado. Eles não iniciam nem criam PostgreSQL local.
+O profile da aplicação é `dev` tanto no computador quanto no Codex Cloud. O computador pode usar Supabase por meio do `.env` local; o Codex Cloud usa PostgreSQL 16 em Docker, restrito a `127.0.0.1:5434/nerisys`. Os scripts Cloud ignoram qualquer `.env` do checkout e não tentam conectar ao Supabase.
 
-Antes de executar serviços, copie `.env.example` para `.env.dev`, preencha segredos autorizados, instale os pré-requisitos e confirme com `bash scripts/dev/health.sh` que o host/porta/banco apontam ao Supabase DEV. Os scripts protegem o arquivo `.env.dev` com modo `0600` em sistemas POSIX.
+## Preparar e iniciar
 
 ```bash
 bash scripts/dev/setup.sh
+bash scripts/dev/start.sh --codex-cloud --saas-only
+bash scripts/dev/health.sh --codex-cloud --saas-only
+```
+
+`setup.sh` prepara Java 21, Maven, Node 22, Yarn, Chromium, dependências e builds das quatro aplicações sem conectar ao banco. O startup Cloud inicializa ou reutiliza o container PostgreSQL 16 fixado por digest, usa uma senha aleatória privada em `.dev/`, limita a porta ao loopback, valida autenticação/UTF-8/`SELECT 1`, cria backup e aplica as migrations existentes via Flyway, inicia o backend e prepara dois tenants QA com autenticação real antes de servir o Angular. O banco e as credenciais ficam em `.dev/`, diretório ignorado pelo Git e com permissões privadas.
+
+`--saas-only` inicia e verifica somente backend e Angular; Landing Page, Portal do Cliente e Backoffice não bloqueiam o SaaS. O comando padrão local continua usando as variáveis do `.env`:
+
+```bash
 bash scripts/dev/start.sh
 bash scripts/dev/health.sh
 bash scripts/dev/stop.sh
 ```
 
-`setup.sh` instala uma versão Node.js 22 fixada e validada por checksum, dependências pelos lockfiles e compila as quatro aplicações, sem conectar ao banco. `start.sh` sobe backend e frontends em 8080/4200/3000/3001/3002 e recusa portas ocupadas por outros processos. `stop.sh` encerra somente os PIDs controlados por este diretório `.dev/`.
+O startup local não cria nem altera PostgreSQL e continua aceitando o Supabase DEV com TLS verificado. `stop.sh` encerra apenas os processos de aplicação registrados pelos scripts; mantém PostgreSQL e os dados do Cloud intactos.
 
-O Portal do Cliente é iniciado e servido, mas a autenticação/histórico ainda não estão integrados no backend desta branch. Suas variáveis de endpoint permanecem vazias por segurança e o BFF responde 503; a checagem HTTP da porta 3001 confirma que a interface abriu, não que o login de cliente funcione.
+## Migrations, backup e seed
 
-Os testes backend usam outro caminho, isolado do DEV compartilhado: `test-backend.sh` fixa `SPRING_PROFILES_ACTIVE=test`, exige Docker/Testcontainers e remove do processo qualquer URL de banco de teste configurável para iniciar o PostgreSQL efêmero da suíte. Não lê `.env.dev` e não acessa o Supabase DEV:
+No Cloud, a inicialização chama Flyway com backup prévio. Para aplicar migrations manualmente no PostgreSQL Cloud:
+
+```bash
+bash scripts/dev/migrate.sh --confirm-dev --codex-cloud
+```
+
+O backup usa `pg_dump`, é validado por `pg_restore --list` e fica fora do repositório em `/tmp/neritech-dev-backups`. O script bloqueia tabelas sem histórico Flyway; não usa `clean`, `baseline` ou `repair`. No computador, continue usando `bash scripts/dev/migrate.sh --confirm-dev` com `DEV_BACKUP_DIR` privado fora do checkout.
+
+O seed Cloud idempotente cria duas empresas fictícias, administradores com grupo de permissões completas, funcionários, cargos, assinatura de teste e configuração inicial pelas regras/services existentes. Credenciais podem ser consultadas localmente em `.dev/qa-credentials`; não são exibidas em logs nem incluídas no Git. Para reaplicar:
+
+```bash
+bash scripts/dev/seed.sh --confirm-dev-qa --codex-cloud
+```
+
+## Testes
+
+Os testes backend usam PostgreSQL real efêmero por Testcontainers, profile interno `test`, e removem as conexões configuradas para DEV:
 
 ```bash
 bash scripts/dev/test-backend.sh
 ```
 
-## Operações no banco compartilhado
+Os testes de integração Playwright devem ser executados com Chromium headless, o backend e o Angular iniciados pelo caminho Cloud acima e contas QA do `.dev/qa-credentials`. Use somente specs integradas existentes; fixtures que alteram dados devem usar as empresas QA. Sessões, screenshots e relatórios ficam em diretórios ignorados pelo Git. Os testes de UI mockados do Backoffice não comprovam autenticação nem persistência.
 
-O startup comum exige que não haja migrations pendentes. Para aplicá-las, `migrate.sh` exige confirmação explícita, grava um backup custom format fora do repositório, valida o arquivo e depois chama Flyway:
-
-```bash
-export DEV_BACKUP_DIR=/caminho/privado/fora/do/repositorio
-bash scripts/dev/migrate.sh --confirm-dev
-```
-
-`backup.sh` requer `pg_dump` e `pg_restore`; `health.sh` e `start.sh` requerem `psql`. Os comandos verificam host Supabase autorizado, porta 5432, banco e `sslmode=verify-full`. Os arquivos de backup contêm dados do DEV e não devem ser versionados nem compartilhados sem autorização.
-
-O seed QA é uma ação separada e opt-in; não apaga nem redefine dados existentes:
+Exemplo de smoke real sem chamadas Stripe e sem iniciar os outros frontends:
 
 ```bash
-bash scripts/dev/seed.sh --confirm-dev-qa
+bash scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health \
+  tests/00-global/seguranca/session.spec.ts \
+  tests/04-clientes/gerenciar-clientes/crud.spec.ts
 ```
 
-## Playwright
+O wrapper legado `FrontEnd/scripts/validar-movimento-diario.cjs` permanece removido porque gravava dados diretamente em tenant fixo; a spec Playwright do relatório continua no projeto e deve ser executada com autenticação e isolamento QA.
 
-Configure `PLAYWRIGHT_DEV_ADMIN_USER/PASSWORD` e `PLAYWRIGHT_DEV_STRIPE_QA_COMPANY_ID` para a empresa QA reservada a faturamento, além de `PLAYWRIGHT_DEV_BACKOFFICE_USER/PASSWORD/TOTP_SECRET` com um administrador já provisionado. O smoke do Backoffice calcula TOTP localmente a partir do segredo e valida login, dashboard, sessão e auditoria na API real. A suíte consulta `/v1/account` na Stripe e cria/recupera uma sessão de Checkout Sandbox na empresa QA, sem concluir pagamento; isso não valida o webhook nem liquidação de cobrança. Execute:
-
-```bash
-bash scripts/dev/test.sh --list
-bash scripts/dev/test.sh
-```
-
-Playwright autentica pelos formulários reais de SaaS e Backoffice e guarda as sessões locais em `FrontEnd/playwright/.auth/`, ignorada pelo Git. `FrontEnd/playwright.backoffice.config.ts` contém somente testes de componentes com API simulada; execute-os separadamente com `cd Backoffice && npm run test:e2e:ui:mocks`. Eles não contam como evidência DEV. Não injete token e não use empresas de desenvolvimento geral nos testes de escrita.
-
-Para executar somente o smoke real do Backoffice, sem a suíte SaaS:
-
-```bash
-bash scripts/dev/test.sh --backoffice-only
-```
-
-## Windows
-
-`dev.ps1` encaminha ações para WSL2. Instale a toolchain e mantenha `.env.dev` na distribuição Linux; execute no diretório do repositório dentro do WSL para preservar as permissões de segredos e o controle de processos. Exemplos no PowerShell:
-
-```powershell
-scripts/dev/dev.ps1 setup
-scripts/dev/dev.ps1 test-backend
-scripts/dev/dev.ps1 start
-scripts/dev/dev.ps1 migrate --confirm-dev
-scripts/dev/dev.ps1 stop
-```
-
-Consulte [`docs/engineering/dev-environment.md`](../../docs/engineering/dev-environment.md) para o contrato de configuração, limites, migrations e estado do provisionamento.
+Consulte [`docs/engineering/dev-environment.md`](../../docs/engineering/dev-environment.md) para os limites e o contrato dos ambientes.

@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
+    url: ${DATABASE_URL_DEV}
+    username: ${DATABASE_USERNAME_DEV}
+    password: ${DATABASE_PASSWORD_DEV}
     hikari:
       maximum-pool-size: ${SPRING_DATASOURCE_MAXIMUM_POOL_SIZE:4}
       minimum-idle: ${SPRING_DATASOURCE_MINIMUM_IDLE:1}
@@ -10,9 +10,9 @@ spring:
       validation-timeout: ${SPRING_DATASOURCE_VALIDATION_TIMEOUT_MS:5000}
       keepalive-time: ${SPRING_DATASOURCE_KEEPALIVE_TIME_MS:30000}
   flyway:
-    url: ${SPRING_FLYWAY_URL:${SPRING_DATASOURCE_URL}}
-    user: ${SPRING_FLYWAY_USER:${SPRING_DATASOURCE_USERNAME}}
-    password: ${SPRING_FLYWAY_PASSWORD:${SPRING_DATASOURCE_PASSWORD}}
+    url: ${DATABASE_URL_DEV}
+    user: ${DATABASE_USERNAME_DEV}
+    password: ${DATABASE_PASSWORD_DEV}
     baseline-on-migrate: false
     ignore-missing-migrations: false
     out-of-order: false
@@ -24,18 +24,18 @@ spring:
         show_sql: false
   security:
     jwt:
-      secret: ${JWT_SECRET}
+      secret: ${JWT_SECRET_DEV}
   mail:
-    host: ${SPRING_MAIL_HOST:localhost}
-    port: ${SPRING_MAIL_PORT:1025}
-    username: ${SPRING_MAIL_USERNAME:}
-    password: ${SPRING_MAIL_PASSWORD:}
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
     properties:
       mail:
         smtp:
-          auth: ${SPRING_MAIL_SMTP_AUTH:false}
+          auth: ${SMTP_AUTH:false}
           starttls:
-            enable: ${SPRING_MAIL_STARTTLS_ENABLE:false}
+            enable: ${SMTP_STARTTLS:false}
           connectiontimeout: ${SPRING_MAIL_CONNECTION_TIMEOUT_MS:5000}
           timeout: ${SPRING_MAIL_TIMEOUT_MS:5000}
           writetimeout: ${SPRING_MAIL_WRITE_TIMEOUT_MS:5000}
@@ -52,8 +52,8 @@ server:
 
 stripe:
   api:
-    key: ${STRIPE_SECRET_KEY:}
-  publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
+    key: ${STRIPE_SECRET_KEY_DEV:}
+  publishable-key: ${STRIPE_PUBLIC_KEY:}
   webhook.secret: ${STRIPE_WEBHOOK_SECRET:}
   require-test-key: true
   price:
@@ -63,26 +63,29 @@ stripe:
     success-url: ${STRIPE_SUCCESS_URL:http://localhost:4200/configuracoes/assinatura?checkout=success}
     cancel-url: ${STRIPE_CANCEL_URL:http://localhost:4200/configuracoes/assinatura?checkout=cancel}
   portal.return-url: ${STRIPE_PORTAL_RETURN_URL:http://localhost:4200/configuracoes/assinatura}
+  portal.configuration-id: ${STRIPE_PORTAL_CONFIGURATION_ID:}
   default.plan-id: ${STRIPE_DEFAULT_PLAN_ID:}
   trial:
     days: ${STRIPE_TRIAL_DAYS:14}
-    product-id: ${STRIPE_PRODUCT_PLUS_ID:}
+    product-id: ${STRIPE_PRODUCT_NERITECH_ULTRA:}
     price.id: ${STRIPE_PRICE_PLUS_ID:}
   segundo-plano:
     price-id: ${STRIPE_PRICE_SEGUNDO_PLANO_ID:}
-    product-id: ${STRIPE_PRODUCT_SEGUNDO_PLANO_ID:}
+    product-id: ${STRIPE_PRODUCT_NERITECH_PRO:}
 
 neritech:
+  criptografia:
+    chave: ${NERITECH_CHAVE_CRIPTOGRAFIA}
   ambiente:
-    id: dev
-    database-name: ${SUPABASE_DB_NAME}
-    database-hosts: ${SUPABASE_DB_HOST}
+    id: ${APP_ENV}
+    database-name: ${DB_NAME_DEV}
+    database-hosts: ${DATABASE_ALLOWED_HOSTS_DEV}
   cors:
     allowed-origins: ${NERITECH_DEV_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:4200,http://127.0.0.1:4200,http://localhost:4201,http://127.0.0.1:4201,http://localhost:5173,http://localhost:5174}
   backoffice:
-    jwt-secret: ${BACKOFFICE_JWT_SECRET:}
-    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY:}
-    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY:}
+    jwt-secret: ${BACKOFFICE_JWT_SECRET_DEV:}
+    mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY_DEV:}
+    audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY_DEV:}
     allowed-origin: ${BACKOFFICE_ORIGIN:http://localhost:3002,http://127.0.0.1:3002}
     cookie-secure: ${BACKOFFICE_COOKIE_SECURE:false}
     bootstrap:
@@ -91,8 +94,8 @@ neritech:
       senha: ${BACKOFFICE_BOOTSTRAP_PASSWORD:}
       totp-segredo: ${BACKOFFICE_BOOTSTRAP_TOTP_SECRET:}
   identidade:
-    hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY:}
-    chave-aes: ${NERITECH_IDENTITY_AES_KEY:}
+    hmac-chave: ${NERITECH_IDENTITY_HMAC_KEY_DEV:}
+    chave-aes: ${NERITECH_IDENTITY_AES_KEY_DEV:}
   diagnostics:
     expose-exceptions: ${NERITECH_DEBUG_ERRORS:false}
   platform-admin:

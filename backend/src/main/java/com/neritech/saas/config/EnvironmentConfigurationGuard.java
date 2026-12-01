@@ -15,30 +15,45 @@ import java.util.stream.Collectors;
 
 /** Validates isolation before datasource creation and Flyway can connect to any database. */
 public final class EnvironmentConfigurationGuard implements EnvironmentPostProcessor {
-    private static final Set<String> OPERATIONAL_PROFILES = Set.of("dev", "hml", "prod");
+    private static final Set<String> OPERATIONAL_PROFILES = Set.of("dev", "hml", "prd");
+    private static final Set<String> FORBIDDEN_PROFILES = Set.of(
+            "codex", "cloud", "supabase", "dev-local", "dev-cloud", "prod");
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         String[] configuredProfiles = environment.getActiveProfiles();
-        if (Arrays.stream(configuredProfiles).anyMatch(profile -> profile.equalsIgnoreCase("codex"))) {
+        if (Arrays.stream(configuredProfiles)
+                .map(profile -> profile.toLowerCase(Locale.ROOT))
+                .anyMatch(FORBIDDEN_PROFILES::contains)) {
             throw invalidConfiguration();
         }
+        boolean testProfileActive = Arrays.stream(configuredProfiles)
+                .anyMatch(profile -> profile.equalsIgnoreCase("test"));
         Set<String> activeProfiles = Arrays.stream(configuredProfiles)
                 .map(profile -> profile.toLowerCase(Locale.ROOT))
                 .filter(OPERATIONAL_PROFILES::contains)
                 .collect(Collectors.toSet());
         // Unit tests and developer tooling without an operational profile do not connect to application databases.
         if (activeProfiles.isEmpty()) return;
+        if (testProfileActive) throw invalidConfiguration();
 
         String configuredEnvironment = required(environment, "neritech.ambiente.id");
-        String expectedProfile = configuredEnvironment.equals("prd") ? "prod" : configuredEnvironment;
+        String expectedProfile = configuredEnvironment;
         if (activeProfiles.size() != 1 || !activeProfiles.contains(expectedProfile)) {
+            throw invalidConfiguration();
+        }
+        String appEnvironment = environment.getProperty("APP_ENV");
+        if ((expectedProfile.equals("dev") && !"dev".equals(appEnvironment))
+                || (appEnvironment != null && !appEnvironment.equals(expectedProfile))) {
             throw invalidConfiguration();
         }
 
         requireBase64Bytes(environment, "spring.security.jwt.secret", 32, true);
         requireBase64Bytes(environment, "neritech.backoffice.jwt-secret", 32, true);
         requireBase64Bytes(environment, "neritech.backoffice.mfa-chave-aes", 32, false);
+        if (expectedProfile.equals("dev")) {
+            requireBase64Bytes(environment, "neritech.criptografia.chave", 32, false);
+        }
         if (required(environment, "neritech.backoffice.audit-hmac-chave").getBytes(StandardCharsets.UTF_8).length < 32
                 || required(environment, "neritech.identidade.hmac-chave").getBytes(StandardCharsets.UTF_8).length < 32) {
             throw invalidConfiguration();
@@ -64,10 +79,37 @@ public final class EnvironmentConfigurationGuard implements EnvironmentPostProce
             }
             if (expectedProfile.equals("dev")) {
                 String host = jdbc.getHost().toLowerCase(Locale.ROOT);
-                boolean supabaseHost = host.matches("db\\.[a-z0-9]+\\.supabase\\.co")
-                        || host.matches("[a-z0-9.-]+\\.pooler\\.supabase\\.com");
-                if (!supabaseHost || jdbc.getPort() != 5432 || !verifiedTls(databaseUrl)) {
-                    throw invalidConfiguration();
+                Set<String> normalizedAllowedHosts = Arrays.stream(allowedDatabaseHosts.split(","))
+                        .map(String::trim).filter(value -> !value.isEmpty())
+                        .map(value -> value.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+                String username = required(environment, "spring.datasource.username");
+                String password = required(environment, "spring.datasource.password");
+                if (host.equals("127.0.0.1")) {
+                    if (jdbc.getPort() != 5434 || !"nerisys".equals(databaseName)
+                            || !"nerisys".equals(actualDatabase) || !"postgres".equals(username)
+                            || password.isBlank()
+                            || !normalizedAllowedHosts.contains(host)
+                            || !Set.of("localhost", "127.0.0.1", "::1").containsAll(normalizedAllowedHosts)) {
+                        throw invalidConfiguration();
+                    }
+                } else {
+                    Set<String> projectHosts = normalizedAllowedHosts.stream()
+                            .filter(value -> value.matches("db\\.[a-z0-9]{20}\\.supabase\\.co"))
+                            .collect(Collectors.toSet());
+                    String poolerPattern = "[a-z0-9-]+\\.pooler\\.supabase\\.com";
+                    if (projectHosts.size() != 1 || normalizedAllowedHosts.size() != 2) {
+                        throw invalidConfiguration();
+                    }
+                    String projectHost = projectHosts.iterator().next();
+                    String projectRef = projectHost.substring(3, projectHost.length() - ".supabase.co".length());
+                    if (!host.matches(poolerPattern) || !normalizedAllowedHosts.equals(Set.of(host, projectHost))
+                            || jdbc.getPort() != 5432 || !"postgres".equals(databaseName)
+                            || !"postgres".equals(actualDatabase) || password.isBlank()
+                            || !username.endsWith("." + projectRef)
+                            || username.indexOf('.') <= 0 || username.indexOf('.') != username.lastIndexOf('.')
+                            || !verifiedTls(databaseUrl)) {
+                        throw invalidConfiguration();
+                    }
                 }
             }
         } catch (IllegalArgumentException ex) {
@@ -76,16 +118,29 @@ public final class EnvironmentConfigurationGuard implements EnvironmentPostProce
 
         String flywayUrl = environment.getProperty("spring.flyway.url", "");
         if (!flywayUrl.isBlank() && (!sameDatabase(databaseUrl, flywayUrl)
-                || (expectedProfile.equals("dev") && !verifiedTls(flywayUrl)))) {
+                || (expectedProfile.equals("dev")
+                    && !isLocalDevDatabase(databaseUrl) && !verifiedTls(flywayUrl)))) {
             throw invalidConfiguration();
         }
 
         String stripeSecretKey = required(environment, "stripe.api.key");
         boolean isTestKey = stripeSecretKey.startsWith("sk_test_");
         boolean isLiveKey = stripeSecretKey.startsWith("sk_live_");
-        if ((expectedProfile.equals("prod") && !isLiveKey)
-                || (!expectedProfile.equals("prod") && !isTestKey)) {
+        if ((expectedProfile.equals("prd") && !isLiveKey)
+                || (!expectedProfile.equals("prd") && !isTestKey)) {
             throw invalidConfiguration();
+        }
+    }
+
+    private static boolean isLocalDevDatabase(String databaseUrl) {
+        try {
+            URI jdbc = URI.create(databaseUrl.replaceFirst("^jdbc:", ""));
+            return "postgresql".equalsIgnoreCase(jdbc.getScheme())
+                    && "127.0.0.1".equalsIgnoreCase(jdbc.getHost())
+                    && jdbc.getPort() == 5434
+                    && "/nerisys".equals(jdbc.getPath());
+        } catch (IllegalArgumentException ex) {
+            return false;
         }
     }
 

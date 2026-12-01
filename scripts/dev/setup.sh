@@ -183,13 +183,29 @@ for app in landpage PortalCliente Backoffice; do
   (cd "$DEV_ROOT/$app" && NPM_CONFIG_CACHE="$DEV_RUNTIME_DIR/tools/npm-cache" npm ci --no-audit --no-fund)
 done
 
-dev_log "Instalando Chromium para os testes Playwright."
+dev_log "Instalando Chromium e preparando FFmpeg para os testes Playwright."
 if [[ -z "${PLAYWRIGHT_CHROMIUM_EXECUTABLE:-}" ]]; then
   if command -v chromium >/dev/null 2>&1; then
     export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v chromium)"
   else
     (cd "$DEV_ROOT/FrontEnd" && "${yarn_command[@]}" playwright install chromium)
   fi
+fi
+if command -v ffmpeg >/dev/null 2>&1; then
+  ffmpeg_revision="$(python3 - "$DEV_ROOT/FrontEnd/node_modules/playwright-core/browsers.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+browser_data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+print(next(item["revision"] for item in browser_data["browsers"] if item["name"] == "ffmpeg"))
+PY
+  )"
+  ffmpeg_directory="$PLAYWRIGHT_BROWSERS_PATH/ffmpeg-$ffmpeg_revision"
+  mkdir -p "$ffmpeg_directory"
+  ln -sf "$(command -v ffmpeg)" "$ffmpeg_directory/ffmpeg-linux"
+  chmod 700 "$ffmpeg_directory"
+else
+  (cd "$DEV_ROOT/FrontEnd" && "${yarn_command[@]}" playwright install ffmpeg)
 fi
 dev_log "Validando que Chromium pode iniciar sem interface gráfica."
 (cd "$DEV_ROOT/FrontEnd" && node - <<'JS'
@@ -242,4 +258,4 @@ fi
 (cd "$DEV_ROOT/PortalCliente" && npm run typecheck && npm run build)
 (cd "$DEV_ROOT/Backoffice" && npm run typecheck && npm run build)
 
-dev_log "Setup concluído. Configure .env.dev antes de iniciar serviços ou acessar o DEV compartilhado."
+dev_log "Setup concluído. Configure .env local antes de iniciar serviços ou acessar o DEV compartilhado."

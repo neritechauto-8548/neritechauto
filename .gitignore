@@ -1,6 +1,6 @@
 # ==============================================
 #  NeriTech — Monorepo .gitignore
-#  Cobre: Angular | Vue/Vite | Spring Boot/Maven
+#  Cobre: Angular | React/Next.js | Spring Boot/Maven
 # ==============================================
 
 
@@ -11,9 +11,6 @@
 !.env.*.example
 .env.local
 .env.*.local
-.env.dev
-.env.hml
-.env.prod
 .env.portainer
 .env.portainer_producao
 **/.env
