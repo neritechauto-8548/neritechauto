@@ -326,6 +326,8 @@
 .nt-ref-label-cell{display:flex;flex-direction:column;gap:3px;min-height:37px!important;padding:7px!important;box-sizing:border-box;border:1px solid #d4d9e1;border-radius:0;break-inside:avoid}
 .nt-ref-label-cell strong{font-size:1em;font-weight:700;line-height:1.2}
 .nt-ref-label-cell span{font-size:.85em;color:#2e4258}
+.nt-ref-label-cell .nt-ref-label-address{display:grid;gap:2px 5px;margin-top:2px;text-align:left;min-width:0}
+.nt-ref-label-cell .nt-ref-label-address span{font-size:.78em;color:#40546b;line-height:1.2;margin:0;overflow-wrap:break-word;word-break:normal}
 .nt-ref-label-dialog>footer{height:55px;min-height:55px;padding:10px 13px;box-sizing:border-box}
 .nt-ref-label-dialog>footer .nt-ref-layout-trigger{margin-right:auto;border:0;background:#fff;color:#263346;font-size:11px}
 .nt-ref-label-dialog>footer .nt-clients-primary{height:33px}

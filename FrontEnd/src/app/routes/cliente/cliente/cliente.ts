@@ -20,9 +20,9 @@ import { DialogModule } from 'primeng/dialog';
 import { ClientesService, ClienteResponseDTO, Page } from './cliente.service';
 import { CadastroCliente } from '../cadastro-cliente/cadastro-cliente';
 import { ClientesNav } from '../clientes-nav';
-import { ContatoClienteResponse, TipoContato } from '../models/cliente.models';
-import { firstValueFrom, forkJoin, of, Subject } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
+import { ContatoClienteResponse, EnderecoClienteResponse, TipoContato } from '../models/cliente.models';
+import { firstValueFrom, forkJoin, from, of, Subject } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, mergeMap, toArray } from 'rxjs/operators';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { VeiculoService } from '../../veiculo/veiculo/veiculo.service';
 import { EmpresaService } from '../../configuracoes/empresa/services/empresa.service';
@@ -166,6 +166,10 @@ export class Cliente implements OnInit {
   labelsAlign: 'left'|'center'|'right' = 'left';
   labelsNameChars = 40;
   labelsAddressColumns = 2;
+  labelsAddressesLoading = false;
+  labelsAddressesError = '';
+  private labelsAddressByClient = new Map<number, EnderecoClienteResponse>();
+  private labelsAddressesRequestVersion = 0;
   labelsAutomaticHeight = true;
   labelsHeight = 30;
   labelsShowDate = true;
@@ -410,13 +414,73 @@ export class Cliente implements OnInit {
   }
   columnLabel(key: string): string { return this.columnOptions.find(c => c.key === key)?.label || key; }
   get labelRows() { return this.labelRowsFiltered; }
-  openLabels(): void { this.loadLabelSettings(); this.labelsOpen = true; this.loadLabelCompany(); }
+  get labelAddressColumnCount(): number {
+    const value = Number(this.labelsAddressColumns);
+    return Number.isFinite(value) ? Math.min(3, Math.max(1, Math.floor(value))) : 2;
+  }
+  openLabels(): void {
+    this.loadLabelSettings();
+    this.labelsOpen = true;
+    this.loadLabelCompany();
+    this.loadLabelCustomerAddresses();
+  }
+  retryLabelCustomerAddresses(): void { this.loadLabelCustomerAddresses(); }
+  labelAddressLines(row: { uuid: number | string }): string[] {
+    const address = this.labelsAddressByClient.get(Number(row.uuid));
+    if (!address) return [];
+    const cityState = [address.cidade, address.estado].filter(Boolean).join('/');
+    return [
+      [address.logradouro, address.numero].filter(Boolean).join(', '),
+      [address.complemento, address.bairro].filter(Boolean).join(' • '),
+      cityState,
+      address.cep ? `CEP ${address.cep}` : '',
+      address.pais && address.pais.toLocaleLowerCase('pt-BR') !== 'brasil' ? address.pais : '',
+    ].filter(Boolean);
+  }
+  private loadLabelCustomerAddresses(): void {
+    const ids = [...new Set(this.pagedData.map(row => Number(row.uuid)))].filter(id => Number.isSafeInteger(id) && id > 0);
+    const requestVersion = ++this.labelsAddressesRequestVersion;
+    this.labelsAddressByClient = new Map();
+    this.labelsAddressesError = '';
+    if (!ids.length) {
+      this.labelsAddressesLoading = false;
+      return;
+    }
+    this.labelsAddressesLoading = true;
+    let failedRequests = 0;
+    from(ids).pipe(
+      mergeMap(clienteId => this.clientesService.listarEnderecos(clienteId).pipe(
+        map(page => {
+          const addresses = [...(page?.content ?? [])].sort((left, right) =>
+            Number(Boolean(right.principal)) - Number(Boolean(left.principal)) || left.id - right.id);
+          return { clienteId, endereco: addresses[0] ?? null };
+        }),
+        catchError(() => {
+          failedRequests++;
+          return of({ clienteId, endereco: null });
+        })
+      ), 5),
+      toArray(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(resultados => {
+      if (requestVersion !== this.labelsAddressesRequestVersion) return;
+      this.labelsAddressByClient = new Map(resultados
+        .filter((resultado): resultado is { clienteId: number; endereco: EnderecoClienteResponse } => resultado.endereco !== null)
+        .map(resultado => [resultado.clienteId, resultado.endereco]));
+      this.labelsAddressesLoading = false;
+      this.labelsAddressesError = failedRequests
+        ? 'Não foi possível consultar todos os endereços dos clientes. Tente novamente antes de imprimir.'
+        : '';
+      this.cdr.markForCheck();
+    });
+  }
   printLabels(): void {
-    if (!this.labelRows.length) return;
+    if (!this.labelRows.length || this.labelsAddressesLoading || this.labelsAddressesError) return;
     // Isolated print document; escape all customer-supplied text to avoid HTML injection.
     const escape = (value: string) => String(value).replace(/[&<>"']/g, char =>
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[char]);
     const columns = Math.min(4, Math.max(1, Number(this.labelsColumns) || 3));
+    const addressColumns = this.labelAddressColumnCount;
     const font = Math.min(18, Math.max(7, Number(this.labelsFontSize) || 9));
     const top = Math.min(30, Math.max(0, Number(this.labelsMarginTop) || 0));
     const right = Math.min(30, Math.max(0, Number(this.labelsMarginRight) || 0));
@@ -430,17 +494,23 @@ export class Cliente implements OnInit {
         '<span style="display:inline-grid;place-items:center;background:'+this.labelsHighlight+';color:white;font-size:14pt;padding:4mm;border-radius:2mm;margin-right:4mm">'+escape(this.labelsCompany.razaoSocial.slice(0,1).toUpperCase())+'</span>') : '';
     const companyHeader=headerLines.length?'<div style="display:flex;flex-direction:'+(this.labelsLayoutType==='centralizado'?'column':'row')+';align-items:'+(this.labelsLayoutType==='centralizado'?'center':'start')+';gap:2mm;font-size:'+({P:8,M:9,G:11}[this.labelsHeaderSize])+'pt;text-align:'+this.labelsAlign+';margin:0 0 3mm">'+logo+
       '<div>'+headerLines.map(line=>'<div>'+escape(line)+'</div>').join('')+'</div></div>':'';
-    const cells = this.labelRows.map(item =>
-      '<article><strong>'+escape(item.nome.slice(0,this.labelsNameChars))+'</strong>' +
-      (this.labelsShowDocument && item.cpfCnpj ? '<span>'+escape(this.formatCpfCnpj(item.cpfCnpj))+'</span>' : '') +
-      '</article>').join('');
+    const cells = this.labelRows.map(item => {
+      const addressLines = this.labelAddressLines(item);
+      const addressMarkup = addressLines.length
+        ? '<div class="customer-address" style="display:grid;grid-template-columns:repeat('+addressColumns+',minmax(0,1fr));gap:1mm;margin-top:2mm">'+
+          addressLines.map(line => '<span>'+escape(line)+'</span>').join('')+'</div>'
+        : '';
+      return '<article><strong>'+escape(item.nome.slice(0,this.labelsNameChars))+'</strong>' +
+        (this.labelsShowDocument && item.cpfCnpj ? '<span>'+escape(this.formatCpfCnpj(item.cpfCnpj))+'</span>' : '') +
+        addressMarkup + '</article>';
+    }).join('');
     const markup = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas NERITECH AUTO</title>' +
       '<style>@page{size:'+this.labelsSheet+' '+this.labelsOrientation+';margin:'+top+'mm '+right+'mm '+bottom+'mm '+left+'mm}body{margin:0;font-family:Arial,sans-serif}' +
       'main{display:grid;grid-template-columns:repeat('+columns+',minmax(0,1fr));gap:'+gap+'mm}' +
       'article{box-sizing:border-box;min-height:'+(this.labelsAutomaticHeight ? 'auto' : Math.min(200,Math.max(10,Number(this.labelsHeight)))+'mm')+';padding:3mm;text-align:'+this.labelsAlign+';border:'+
         (this.labelsWithBorder ? '1px solid #b9c0c9' : '1px solid transparent')+
         ';font-size:'+font+'pt;break-inside:avoid;overflow-wrap:anywhere}' +
-      'strong,span{display:block}span{margin-top:2mm;font-size:.9em}</style></head><body>' +
+      'strong,span{display:block}span{margin-top:2mm;font-size:.9em}.customer-address span{margin-top:0;font-size:.8em;overflow-wrap:break-word;word-break:normal}</style></head><body>' +
       (this.labelsShowDate ? '<header style="font-size:9pt;text-align:'+this.labelsAlign+';color:'+this.labelsHighlight+
         ';border-bottom:'+(this.labelsHeaderDivider?'1px solid '+this.labelsHighlight:'none')+
         ';padding:0 0 2mm;margin:0 0 3mm">Emitido em '+escape(new Date().toLocaleString('pt-BR'))+'</header>' : '') +

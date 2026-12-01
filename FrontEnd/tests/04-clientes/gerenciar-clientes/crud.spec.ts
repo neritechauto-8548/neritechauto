@@ -1006,6 +1006,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     { tipoCliente: 'PESSOA_JURIDICA', nomeCompleto: razao, razaoSocial: razao, nomeFantasia: nomes[2], status: 'INATIVO' },
   ];
   const ids: number[] = [];
+  const enderecosCriados: Array<{ clienteId: number; enderecoId: number }> = [];
   const chaveLayout = 'neritech-client-label-layout-v1';
   const layoutAnterior = await page.evaluate(chave => localStorage.getItem(chave), chaveLayout);
 
@@ -1015,14 +1016,42 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       expect(resposta.status()).toBe(201);
       ids.push(idDaResposta(await resposta.json()));
     }
+    const enderecosTeste = [
+      { clienteId: ids[0], dados: { cep: '01310-100', logradouro: 'Rua Secundária QA', numero: '10', complemento: 'Fundos', bairro: 'Bela Vista', cidade: 'São Paulo', estado: 'SP', pais: 'Brasil', principal: false } },
+      { clienteId: ids[0], dados: { cep: '01001-000', logradouro: 'Rua Principal QA', numero: '42', complemento: 'Sala <img src=x onerror=alert(1)>', bairro: 'Centro', cidade: 'São Paulo', estado: 'SP', pais: 'Brasil', principal: true } },
+      { clienteId: ids[1], dados: { cep: '13000-000', logradouro: 'Rua de Cliente QA', numero: '88', complemento: 'Casa 2', bairro: 'Cambuí', cidade: 'Campinas', estado: 'SP', pais: 'Brasil', principal: true } },
+    ];
+    for (const endereco of enderecosTeste) {
+      const resposta = await page.request.post(`${apiClientes}/${endereco.clienteId}/enderecos`, { headers, data: endereco.dados });
+      expect(resposta.status()).toBe(201);
+      const corpo = await resposta.json();
+      enderecosCriados.push({ clienteId: endereco.clienteId, enderecoId: Number(corpo?.data?.id ?? corpo?.id) });
+    }
 
     await pesquisar(page, prefixo);
     await expect(page.getByRole('button', { name: nomeComMarkup, exact: true })).toBeVisible();
+    const caminhoEnderecoComFalha = new RegExp(`/v1/clientes/${ids[0]}/enderecos(?:\\?.*)?$`);
+    let falharPrimeiraConsultaEndereco = true;
+    await page.route(caminhoEnderecoComFalha, async rota => {
+      if (falharPrimeiraConsultaEndereco) {
+        falharPrimeiraConsultaEndereco = false;
+        await rota.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+        return;
+      }
+      await rota.continue();
+    });
     await page.getByRole('button', { name: /Etiquetas/ }).click();
     const etiquetas = page.getByRole('dialog', { name: 'Etiquetas de clientes', exact: true });
     await expect(etiquetas).toBeVisible();
     const contador = etiquetas.locator('.nt-ref-label-counter');
     await expect(contador).toContainText('2 clientes nas etiquetas');
+    await expect(etiquetas.getByRole('alert')).toContainText('Não foi possível consultar todos os endereços');
+    const imprimir = etiquetas.locator('footer').getByRole('button', { name: /Imprimir$/ });
+    await expect(imprimir).toBeDisabled();
+    await etiquetas.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
+    await expect(etiquetas.getByRole('alert')).toHaveCount(0);
+    await expect(imprimir).toBeEnabled();
+    await page.unroute(caminhoEnderecoComFalha);
     await etiquetas.getByRole('button', { name: /Padrões/ }).click();
     await expect(contador).toContainText('2 clientes nas etiquetas');
     await expect(etiquetas.locator('.nt-ref-label-viewer-toolbar')).toContainText('100%');
@@ -1080,6 +1109,16 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await etiquetas.getByRole('combobox', { name: 'Alinhamento', exact: true }).selectOption('center');
     await etiquetas.getByRole('spinbutton', { name: 'Texto (pt)', exact: true }).fill('11');
     await etiquetas.getByRole('spinbutton', { name: 'Caracteres do nome', exact: true }).fill('255');
+    const colunasEndereco = etiquetas.getByRole('spinbutton', { name: 'Colunas do endereço', exact: true });
+    await expect(colunasEndereco).toBeEnabled();
+    await colunasEndereco.fill('1');
+    await expect(colunasEndereco).toHaveValue('1');
+    await colunasEndereco.fill('3');
+    const enderecoPrevisualizado = etiquetas.locator('.nt-ref-label-cell').filter({ hasText: nomeComMarkup }).locator('.nt-ref-label-address');
+    await expect(enderecoPrevisualizado).toContainText('Rua Principal QA');
+    await expect(enderecoPrevisualizado).not.toContainText('Rua Secundária QA');
+    await expect(enderecoPrevisualizado).toContainText('São Paulo/SP');
+    await expect(etiquetas.locator('.nt-ref-label-cell').filter({ hasText: nomes[1] }).locator('.nt-ref-label-address')).toContainText('Rua de Cliente QA');
     const alturaAutomatica = etiquetas.getByRole('checkbox', { name: 'Altura automática', exact: true });
     await alturaAutomatica.uncheck();
     await etiquetas.getByRole('spinbutton', { name: 'Altura da etiqueta (mm)', exact: true }).fill('40');
@@ -1141,7 +1180,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     const layoutSalvo = await page.evaluate(chave => JSON.parse(localStorage.getItem(chave) || '{}'), chaveLayout);
     expect(layoutSalvo).toMatchObject({
       columns: 4, sheet: 'CARTA', orientation: 'landscape', gap: 6, margin: 12.5,
-      font: 11, align: 'center', nameChars: 255, automaticHeight: false, height: 40,
+      font: 11, align: 'center', nameChars: 255, addressColumns: 3, automaticHeight: false, height: 40,
       document: false, layoutType: 'centralizado', headerSize: 'G', highlight: '#123456', showDate: false,
       showName: true, showCnpj: false, headerDivider: false,
     });
@@ -1155,6 +1194,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await expect(etiquetas.getByRole('spinbutton', { name: 'Colunas', exact: true })).toHaveValue('4');
     await etiquetas.getByRole('button', { name: /Conteúdo da etiqueta/ }).click();
     await expect(etiquetas.getByRole('checkbox', { name: 'Altura automática', exact: true })).not.toBeChecked();
+    await expect(etiquetas.getByRole('spinbutton', { name: 'Colunas do endereço', exact: true })).toHaveValue('3');
 
     await page.evaluate(() => {
       const root = window as any;
@@ -1190,6 +1230,12 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     const impressao = await printEvidence(3);
     expect(impressao.html).toContain('@page{size:CARTA landscape');
     expect(impressao.html).toContain('grid-template-columns:repeat(4');
+    expect(impressao.html).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
+    expect(impressao.html).toContain('Rua Principal QA');
+    expect(impressao.html).not.toContain('Rua Secundária QA');
+    expect(impressao.html).toContain('Rua de Cliente QA');
+    expect(impressao.html).toContain('Sala &lt;img src=x onerror=alert(1)&gt;');
+    expect(impressao.html).not.toContain('Sala <img src=x onerror=alert(1)>');
     expect(impressao.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(impressao.html).not.toContain('<img src=x onerror=alert(1)>');
     expect(impressao.nomes).toHaveLength(2);
@@ -1208,6 +1254,10 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       if (valor === null) localStorage.removeItem(chave);
       else localStorage.setItem(chave, valor);
     }, { chave: chaveLayout, valor: layoutAnterior }).catch(() => undefined);
+    for (const endereco of enderecosCriados.reverse()) {
+      const limpezaEndereco = await page.request.delete(`${apiClientes}/${endereco.clienteId}/enderecos/${endereco.enderecoId}`, { headers });
+      expect([204, 404]).toContain(limpezaEndereco.status());
+    }
     for (const id of ids) {
       const limpeza = await page.request.delete(`${apiClientes}/${id}`, { headers });
       expect([204, 404]).toContain(limpeza.status());
