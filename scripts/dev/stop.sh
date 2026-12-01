@@ -40,4 +40,4 @@ for service in \
   stop_service "$name" "$marker"
 done
 stop_service backend "$DEV_ROOT/backend/target/saas-0.0.1-SNAPSHOT.jar"
-dev_log "Serviços locais encerrados; o PostgreSQL Supabase não é afetado."
+dev_log "Serviços de aplicação encerrados; o PostgreSQL e os dados não foram alterados."

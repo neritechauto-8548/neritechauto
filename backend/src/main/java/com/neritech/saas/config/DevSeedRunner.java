@@ -42,7 +42,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 public class DevSeedRunner implements ApplicationRunner {
     private static final String COMPANY_CNPJ = gerarCnpj("999999990001");
     private static final String COMPANY_NAME = "NERITECH QA 01";
-    private static final String ADMIN_LOGIN = "qa.admin";
+    private static final String SECOND_COMPANY_CNPJ = gerarCnpj("999999990002");
+    private static final String SECOND_COMPANY_NAME = "NERITECH QA 02";
     private static final String ADMIN_GROUP = GrupoUsuario.ADMINISTRADOR_GERAL;
     private static final String ADMIN_ROLE = "Administrador QA";
 
@@ -71,38 +72,46 @@ public class DevSeedRunner implements ApplicationRunner {
             throw new IllegalStateException("E2E_ADMIN_PASSWORD must contain 16-72 UTF-8 bytes for the configured BCrypt encoder.");
         }
 
-        Empresa empresa = ensureEmpresa();
+        provisionarTenant(ensureEmpresa(COMPANY_CNPJ, COMPANY_NAME,
+                "Oficina NERITECH QA 01", "oficina.qa01@neritech.test"),
+                "qa.admin@neritech.test", "qa.admin", "Administrador QA 01", "QA-ADMIN-01", rawPassword);
+        provisionarTenant(ensureEmpresa(SECOND_COMPANY_CNPJ, SECOND_COMPANY_NAME,
+                "Oficina NERITECH QA 02", "oficina.qa02@neritech.test"),
+                "qa.admin02@neritech.test", "qa.admin02", "Administrador QA 02", "QA-ADMIN-02", rawPassword);
+        log.info("DEV QA seed ready: two isolated synthetic companies and administrators are available.");
+    }
+
+    private void provisionarTenant(Empresa empresa, String email, String login, String nomeAdmin,
+                                    String matricula, String rawPassword) {
         Long empresaId = empresa.getId();
         TenantContext.setCurrentTenant(empresaId);
         try {
             GrupoUsuario grupo = ensureAdminGroup(empresaId);
             Cargo cargo = ensureCargo(empresaId);
-            Usuario usuario = ensureAdminUser(empresaId, grupo, email, rawPassword);
-            ensureFuncionario(empresaId, usuario, cargo);
+            Usuario usuario = ensureAdminUser(empresaId, grupo, email, rawPassword, login, nomeAdmin);
+            ensureFuncionario(empresaId, usuario, cargo, matricula, nomeAdmin);
             ensurePerfil(usuario, empresaId);
             ensureConfiguracoes(empresa);
-            log.info("DEV QA seed ready: companyId={}, userId={}, groupId={}",
-                    empresaId, usuario.getId(), grupo.getId());
         } finally {
             TenantContext.clear();
         }
     }
 
-    private Empresa ensureEmpresa() {
-        var existente = empresas.buscarPorDocumento(COMPANY_CNPJ);
+    private Empresa ensureEmpresa(String documento, String nome, String razaoSocial, String email) {
+        var existente = empresas.buscarPorDocumento(documento);
         if (existente.isPresent()) {
             Empresa empresa = existente.get();
-            if (!COMPANY_NAME.equals(empresa.getNomeFantasia())) {
+            if (!nome.equals(empresa.getNomeFantasia())) {
                 throw new IllegalStateException("O documento reservado ao seed DEV já pertence a outra empresa.");
             }
             return empresa;
         }
 
         Empresa empresa = new Empresa();
-        empresa.setNomeFantasia(COMPANY_NAME);
-        empresa.setRazaoSocial("Oficina NERITECH QA 01");
-        empresa.setCnpj(COMPANY_CNPJ);
-        empresa.setEmail("oficina.qa01@neritech.test");
+        empresa.setNomeFantasia(nome);
+        empresa.setRazaoSocial(razaoSocial);
+        empresa.setCnpj(documento);
+        empresa.setEmail(email);
         empresa.setTipoPessoa("PJ");
         empresa.setTipoEmpresa("MECANICA");
         empresa.setSegmento("OFICINA");
@@ -148,7 +157,8 @@ public class DevSeedRunner implements ApplicationRunner {
         });
     }
 
-    private Usuario ensureAdminUser(Long empresaId, GrupoUsuario grupo, String email, String rawPassword) {
+    private Usuario ensureAdminUser(Long empresaId, GrupoUsuario grupo, String email, String rawPassword,
+                                    String login, String nomeCompleto) {
         var pertencenteAoTenant = usuarios.findByEmailIgnoreCaseAndEmpresaId(email, empresaId);
         var global = usuarios.findByEmailIgnoreCase(email);
         if (pertencenteAoTenant.isEmpty() && global.isPresent()) {
@@ -157,7 +167,7 @@ public class DevSeedRunner implements ApplicationRunner {
 
         if (pertencenteAoTenant.isPresent()) {
             Usuario existente = pertencenteAoTenant.get();
-            if (!ADMIN_LOGIN.equals(existente.getLogin())
+            if (!login.equals(existente.getLogin())
                     || !Boolean.TRUE.equals(existente.getAtivo())
                     || Boolean.TRUE.equals(existente.getBloqueado())
                     || existente.getGrupo() == null
@@ -171,9 +181,9 @@ public class DevSeedRunner implements ApplicationRunner {
 
         Usuario usuario = Usuario.builder()
                 .empresaId(empresaId)
-                .nomeCompleto("Administrador QA 01")
+                .nomeCompleto(nomeCompleto)
                 .email(email)
-                .login(ADMIN_LOGIN)
+                .login(login)
                 .senha(passwordEncoder.encode(rawPassword))
                 .grupo(grupo)
                 .ativo(true)
@@ -183,13 +193,14 @@ public class DevSeedRunner implements ApplicationRunner {
         return usuarios.saveAndFlush(usuario);
     }
 
-    private void ensureFuncionario(Long empresaId, Usuario usuario, Cargo cargo) {
+    private void ensureFuncionario(Long empresaId, Usuario usuario, Cargo cargo,
+                                   String matricula, String nomeCompleto) {
         if (funcionarios.findByEmpresaIdAndUsuarioId(empresaId, usuario.getId()).isPresent()) return;
         Funcionario funcionario = new Funcionario();
         funcionario.setEmpresaId(empresaId);
         funcionario.setUsuarioId(usuario.getId());
-        funcionario.setMatricula("QA-ADMIN-01");
-        funcionario.setNomeCompleto("Administrador QA 01");
+        funcionario.setMatricula(matricula);
+        funcionario.setNomeCompleto(nomeCompleto);
         funcionario.setCargoId(cargo.getId());
         funcionario.setDataAdmissao(LocalDate.now());
         funcionario.setStatus(StatusFuncionario.ATIVO);

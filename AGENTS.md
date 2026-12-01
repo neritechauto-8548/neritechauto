@@ -3,7 +3,7 @@ Atualizado em 30/11/2026. Este arquivo substitui as instruções anteriores para
 
 ## Escopo, repositório e branch
 - Repositório: `neritechauto-8548/neritechauto`.
-- Branch oficial de trabalho do sistema: `neritech/master`. Confirme a branch fornecida pela tarefa antes de editar; não troque de branch automaticamente.
+- Branch padrão de trabalho: `neritech/master`. Se a tarefa não indicar outra branch e o checkout estiver em outra, trabalhe em `neritech/master` preservando alterações existentes. Se a tarefa indicar outra branch, use a branch indicada.
 - O sistema, a landing page e o portal do cliente são produtos distintos; não misturar suas alterações.
 - Trabalhar uma entrega coerente por vez e verificar o código existente antes de criar arquivos ou componentes novos.
 
@@ -48,14 +48,15 @@ Começar pelo cartão 01 — BASE. Auditar login, sessão, autenticação, menu 
 
 ## Instruções permanentes do ambiente Codex Cloud
 
-O ambiente local e o Codex Cloud compartilham o mesmo DEV. Existem somente os profiles de produto `dev`, `hml` e `prod` (PRD). Não consulte Notion ou Trello durante tarefas de infraestrutura quando a tarefa pedir para usar apenas o repositório.
+O computador local e o Codex Cloud usam o mesmo profile `dev`, mas destinos PostgreSQL separados. Existem somente os profiles operacionais `dev`, `hml` e `prd`; `test` é interno e isolado. Não consulte Notion ou Trello durante tarefas de infraestrutura quando a tarefa pedir para usar apenas o repositório.
 
 - Repositório: `neritechauto-8548/neritechauto`; branch de trabalho autorizada nesta configuração: `neritech/master`. Confira a branch antes de editar.
-- `backend/` é o único acesso ao PostgreSQL. Angular, Landing Page, Portal do Cliente e Backoffice chamam o backend; nenhum frontend acessa Supabase diretamente.
-- DEV usa PostgreSQL Supabase compartilhado e Stripe Sandbox compartilhado. Configure segredos em `.env.dev` local (nunca versionar) e no cofre de variáveis do runtime; nunca use credenciais de HML/PRD.
-- O profile `codex` foi descontinuado. Não recriar banco local como fallback, não executar `DROP`, `TRUNCATE`, `flyway clean`, `baseline` ou `repair` no DEV compartilhado.
-- Scripts comuns estão em `scripts/dev/`; veja `docs/engineering/dev-environment.md`. `setup.sh` compila as quatro aplicações sem conectar no banco. `start.sh` inicia backend e os quatro frontends locais. `health.sh` valida DB/API/frontends. `stop.sh` encerra somente processos próprios.
-- Migrations são explícitas: `scripts/dev/migrate.sh --confirm-dev` exige perfil/host/banco Supabase DEV e gera backup externo validado antes de Flyway. O startup normal valida o histórico e falha se houver migration pendente.
-- Seed é opt-in: `scripts/dev/seed.sh --confirm-dev-qa` cria dados QA fictícios sem reset e não altera senha/permissões de contas existentes. Use empresa QA em testes que gravem dados.
-- Playwright usa login real no SaaS e no Backoffice, profile `dev` e Chromium. Configure as credenciais QA e MFA em variáveis seguras; não injete tokens nem versione sessões. Os testes mockados do Backoffice são apenas de UI e não substituem o smoke funcional DEV. HML e PRD exigem confirmação explícita, e PRD é somente leitura.
-- Não declare conexão Supabase, Stripe, login, migração, teste integrado ou homologação sem execução e evidência no projeto correspondente.
+- `backend/` é o único acesso ao PostgreSQL. Angular, Landing Page, Portal do Cliente e Backoffice chamam o backend; nenhum frontend acessa PostgreSQL/Supabase diretamente.
+- No computador, `.env` local pode apontar ao Supabase DEV. No Codex Cloud, use PostgreSQL 16 executado no próprio ambiente, em `127.0.0.1:5434/nerisys`, com senha privada gerada no ambiente. Não tente conectar ao Supabase pelo Cloud. Ambos usam somente as variáveis existentes e `APP_ENV=dev`, `SPRING_PROFILES_ACTIVE=dev`.
+- Preserve os nomes cadastrados para URL, usuário, senha, allowlist e banco (`DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_URL_DEV`, `DATABASE_USERNAME_DEV`, `DATABASE_PASSWORD_DEV`, `DATABASE_ALLOWED_HOSTS_DEV`, `DB_NAME_DEV`). No Cloud, os scripts mantêm os valores genéricos e DEV alinhados ao PostgreSQL local em cada processo. Preserve também as demais variáveis de JWT, SMTP, Stripe, AES, HMAC, identidade, Backoffice, auditoria e requisitos legais.
+- Profiles `codex`, `cloud`, `supabase`, `dev-local`, `dev-cloud` e `prod` são inválidos. Não usar HML/PRD, não apagar volumes PostgreSQL, e não executar `DROP`, `TRUNCATE`, `flyway clean`, `baseline` ou `repair` para ocultar divergências.
+- Scripts em `scripts/dev/` são a entrada padrão; veja `docs/engineering/dev-environment.md`. No Cloud, `bash scripts/dev/start.sh --codex-cloud --saas-only` inicializa/reutiliza PostgreSQL, cria backup, aplica migrations com Flyway, prepara seed QA idempotente e inicia backend + SaaS Angular. `health.sh --codex-cloud --saas-only` valida DB/API/Angular. A inicialização local sem opções Cloud preserva o Supabase do `.env`.
+- Flyway gerencia o schema; Hibernate permanece em `ddl-auto=validate`. Migrations manuais no Cloud usam `bash scripts/dev/migrate.sh --confirm-dev --codex-cloud`; o backup validado fica fora do repositório.
+- O seed Cloud cria duas empresas fictícias por serviços reais do domínio, cada uma com administrador QA, cargo, funcionário e permissões do grupo. Credenciais sintéticas ficam em `.dev/qa-credentials`, ignoradas pelo Git e com modo privado. Nunca altere credenciais ou permissões preexistentes.
+- Playwright integrado usa Chromium headless, formulário de login real, JWT e persistência PostgreSQL real. Use somente empresas QA em fluxos de escrita. Não injete tokens nem versione sessões, dumps, screenshots ou artefatos confidenciais. Mocks não contam como evidência integrada.
+- Não execute integrações externas desnecessárias; Stripe permanece em modo de teste. Não enviar e-mails reais nem emitir documentos fiscais. Não declare PostgreSQL, Flyway, backend, Angular, login, persistência, JasperReports ou Playwright aprovado sem execução e evidência no projeto.

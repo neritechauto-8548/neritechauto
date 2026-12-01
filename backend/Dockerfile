@@ -9,7 +9,7 @@ WORKDIR /app
 
 # Environment variables
 ENV JAVA_OPTS="" \
-    SPRING_PROFILES_ACTIVE=prod
+    SPRING_PROFILES_ACTIVE=prd
 
 COPY --from=build /app/target/saas-0.0.1-SNAPSHOT.jar /app/app.jar
 

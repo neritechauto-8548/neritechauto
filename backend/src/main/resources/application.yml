@@ -18,7 +18,7 @@ spring:
           use_jdbc_metadata_defaults: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
-        show_sql: true
+        show_sql: false
         jdbc:
           time_zone: UTC
 
@@ -57,7 +57,7 @@ management:
       refresh-token:
         expiration: ${JWT_REFRESH_EXPIRATION:604800000}
 
-# Para diagnosticar EXCEÇÕES no computador local (inclusive com profile prod):
+# Para diagnosticar EXCEÇÕES no computador local (inclusive com profile prd):
 # PowerShell: $env:NERITECH_DEBUG_ERRORS='true'
 # Resposta detalhada somente para conexões locais (127.0.0.1 / ::1).
 neritech:
