@@ -17,6 +17,7 @@
 **Commit publicado do controle CLI-UI-159:** `8cedb9b8`, confirmado em `origin/neritech/master`.
 **Commit publicado do controle CLI-UI-161:** `9d0a6fb1` (`test(clientes): validate fantasia length persistence`), confirmado em `origin/neritech/master`.
 **Commit publicado dos controles CLI-UI-180–186 e 218:** `8a5e603c` (`test(clientes): homologate linked vehicle actions`), confirmado em `origin/neritech/master`.
+**Commit publicado do controle CLI-UI-225:** `c71abe7c` (`feat(clientes): expose list sorting controls`), confirmado em `origin/neritech/master`.
 **Estado:** **PARCIALMENTE HOMOLOGADO**
 
 ## Ambiente confirmado
