@@ -17,17 +17,21 @@
 
 ## Evidências da rodada
 
+- CLI-UI-009 validado em 01/12/2026 BRT: cenário focado 2/2 (autenticação real + navegação), GET real `/api/v1/relatorios/clientes-dados` respondeu 200 com Bearer; estatísticas de total, status e PF/PJ foram comparadas com a resposta real acrescida de três fixtures somente em memória. A suíte completa passou 16/16.
+
 - Playwright focado no cenário existente de paginação/colunas: 2/2 passaram (setup de login real + teste), cobrindo fechamento pelo X/máscara, clique dentro do diálogo, buscas, reordenação para cima/baixo, restauração sem salvar e preferência após reload.
 - Playwright focado no cenário de etiquetas: 2/2 passaram (setup de login real + teste), cobrindo endereço principal, colunas, contatos canônicos da empresa, persistência, prévia/impressão e escape; falha 503 simulada bloqueou impressão até retry real aprovado.
-- Playwright na regressão completa `tests/04-clientes`: 16/16 passaram (1 setup de login real + 15 cenários de produto), sem falhas, skips ou instabilidade. Uma tentativa anterior perdeu os processos DEV reutilizados durante a suíte; a retomada com startup e testes no mesmo processo concluiu sem essa falha. Inclui importação autenticada CSV, paginação/colunas e filtros, endereço de cliente e acionadores de impressão de etiquetas.
+- Playwright na regressão completa `tests/04-clientes`: 16/16 passaram (1 setup de login real + 15 cenários de produto), sem falhas, skips ou instabilidade. Nesta retomada, uma primeira execução reutilizou processos DEV expirados e 13 cenários receberam `ERR_CONNECTION_REFUSED`; a execução seguinte iniciou serviços novos e passou 16/16. Inclui agora navegação para o relatório de clientes autenticada.
 - Angular unitário: 21/21 testes em `routes/cliente/**/*.spec.ts`, aprovados após a alteração da tela. O Karma precisou de `CHROME_BIN=/usr/bin/chromium`, usando o Chromium já instalado.
 - Java/PostgreSQL Testcontainers: 44/44 testes selecionados, sem falhas/erros/ignorados; PostgreSQL 16 efêmero separado do banco QA.
 - A compilação Angular DEV do ciclo atual concluiu em 51 s pelo servidor de desenvolvimento, com avisos Sass preexistentes. O build Angular de produção (94 s) e Maven/Java 44/44 pertencem ao checkpoint anterior; não houve alteração backend nesta etapa.
-- Inventário atualizado: 164 de 224 controles exercitados (73,2%); 0 parciais; 60 sem evidência suficiente. O teste de colunas cobre buscas, reordenação e restauração; o cenário de etiquetas valida endereço principal, contatos da empresa, colunas, persistência e erro/retry. Os limites de 5 MB/500 linhas do CSV estão implementados, mas não foram exercitados nos extremos.
+- Inventário atualizado após CLI-UI-009: 165 de 224 controles exercitados (73,7%); 0 parciais; 59 sem evidência suficiente. O teste de colunas cobre buscas, reordenação e restauração; o cenário de etiquetas valida endereço principal, contatos da empresa, colunas, persistência e erro/retry. Os limites de 5 MB/500 linhas do CSV estão implementados, mas não foram exercitados nos extremos.
 - Cleanup de entidades sintéticas está em `finally` nos testes de escrita aprovados; após a regressão, a consulta no PostgreSQL confirmou zero clientes `Etiqueta QA` e zero endereços ligados a eles.
 - Verificação após a regressão no PostgreSQL DEV: zero clientes `Etiqueta QA`, zero endereços associados, zero documentos `contrato-cliente-qa.pdf` e zero veículos `QA%` após a regressão DEV de 02/12.
 
 ## Alterações desta entrega
+
+- CLI-UI-009 navegou de `/cliente/listar` para `/relatorios/relatorio-clientes` com autenticação real. O teste encontrou e corrigiu a contagem por substring, que incluía `INATIVO` na métrica de `ATIVO`; a normalização agora compara o status exato e o Playwright valida os três estados. Commit de código e teste `e33fd11a` publicado em `neritech/master`.
 
 - Foi adicionado um cenário autenticado de edição de dados pessoais/complementares e estados legais, com leitura após PUT, CRUD visual de contato e endereço, validação de CEP, máscara, autopreenchimento, persistência e cleanup em `finally`.
 - A screenshot do cenário foi preservada em `qa-referencias/clientes/evidencias/cliente-enderecos-e-contatos-crud.png`.
@@ -49,7 +53,7 @@
 
 ## Pendências antes de homologação integral
 
-1. `CLI-UI-006` foi validado; retomar em `CLI-UI-009` e avançar pelos 60 controles ainda sem evidência e pelos limites/combinações dos 164 já exercitados.
+1. `CLI-UI-009` foi validado; próximo controle sem evidência suficiente: `CLI-UI-013` (`buscaCategoria`). Avançar pelos 59 controles pendentes e pelos limites/combinações dos 165 já exercitados.
 2. Provisionar perfis de QA sem admin para permissões somente leitura, parciais e usuário inativo.
 3. Validar por teclado e acessibilidade os drawers de endereço/contato/documentos já exercitados; testar falhas e permissões da área de transferência; executar WCAG 2.2 AA e zoom/reflow.
 4. Para CSV, cobrir limites de 5 MB/500 linhas, aspas sem fechamento, falhas de rede, linhas extras e volume. Para etiquetas, validar arquivo PDF salvo, contatos do cliente e outros perfis. Também testar ordenação crescente/decrescente da tabela e fluxos dependentes de CRM, atendimento, orçamento, vendas, financeiro e fiscal.
