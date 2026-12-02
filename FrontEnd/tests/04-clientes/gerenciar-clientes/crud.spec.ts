@@ -35,6 +35,21 @@ function idDaResposta(payload: any): number {
   return id;
 }
 
+function gerarCnpjValido(seed: number): string {
+  const base = String(seed).replace(/\D/g, '').padStart(12, '0').slice(-12);
+  const digito = (valor: string, pesos: number[]) => {
+    const soma = [...valor].reduce((total, numero, index) => total + Number(numero) * pesos[index], 0);
+    const resto = soma % 11;
+    return resto < 2 ? '0' : String(11 - resto);
+  };
+  const primeiro = digito(base, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return base + primeiro + digito(base + primeiro, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+}
+
+function formatarCnpj(cnpj: string): string {
+  return `${cnpj.slice(0, 2)}.${cnpj.slice(2, 5)}.${cnpj.slice(5, 8)}/${cnpj.slice(8, 12)}-${cnpj.slice(12)}`;
+}
+
 async function fundoEscuro(elemento: Locator): Promise<boolean> {
   return elemento.evaluate(el => {
     const canvas = document.createElement('canvas');
@@ -220,6 +235,13 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
   const nomeFantasia = 'Oficina PJ QA ' + Date.now();
   const razao = nomeFantasia + ' Ltda';
   const emailContato = `contato-pj-${Date.now()}@example.test`;
+  const cnpj = gerarCnpjValido(Date.now());
+  const cnpjFormatado = formatarCnpj(cnpj);
+  let consultasBrasilApi = 0;
+  await page.route('https://brasilapi.com.br/api/cnpj/v1/**', async rota => {
+    consultasBrasilApi++;
+    await rota.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
   await abrirClientes(page);
   const { headers } = await autenticarApi(page);
   let clienteId: number | undefined;
@@ -230,6 +252,23 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await cadastro.getByRole('button', { name: 'Pessoa jurídica', exact: true }).click();
     await cadastro.getByPlaceholder('Informe a razão social', { exact: true }).fill(razao);
     await cadastro.getByPlaceholder('Informe o nome fantasia', { exact: true }).fill(nomeFantasia);
+    const documentoCnpj = cadastro.getByPlaceholder('Informe um CNPJ', { exact: true });
+    const validacaoCnpj = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return url.pathname.endsWith('/v1/util/documentos/validar')
+        && url.searchParams.get('valor') === cnpjFormatado
+        && url.searchParams.get('tipo') === 'Jurídica';
+    });
+    const buscaBrasilApi = page.waitForRequest(requisicao =>
+      requisicao.url().startsWith('https://brasilapi.com.br/api/cnpj/v1/'));
+    await documentoCnpj.fill(cnpjFormatado);
+    await documentoCnpj.blur();
+    const respostaValidacaoCnpj = await validacaoCnpj;
+    expect(respostaValidacaoCnpj.status()).toBe(200);
+    const corpoValidacaoCnpj = await respostaValidacaoCnpj.json();
+    expect(corpoValidacaoCnpj?.data ?? corpoValidacaoCnpj).toBe(true);
+    await buscaBrasilApi;
+    expect(consultasBrasilApi).toBe(1);
     await cadastro.getByRole('button', { name: /Adicionar contato$/ }).click();
     const contato = page.getByRole('dialog', { name: 'Criação do contato', exact: true });
     await contato.getByRole('textbox', { name: /^Nome/ }).fill('Contato fictício');
@@ -244,6 +283,10 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     const respostaCriacao = await criacao;
     expect(respostaCriacao.status()).toBe(201);
     clienteId = idDaResposta(await respostaCriacao.json());
+    const leituraCnpj = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
+    expect(leituraCnpj.status()).toBe(200);
+    const clienteCnpj = await leituraCnpj.json();
+    expect(String((clienteCnpj?.data ?? clienteCnpj)?.cnpj ?? '').replace(/\D/g, '')).toBe(cnpj);
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     await page.reload({ waitUntil: 'commit' });
     await aguardarClientes(page);
@@ -269,6 +312,42 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await page.locator('.nt-ref-drawer-mask').click({ position: { x: 4, y: 4 } });
     await expect(filtro).toBeHidden();
     await abrirFiltro.click();
+    await filtro.getByPlaceholder('Informe um cpf ou cnpj', { exact: true }).fill(cnpjFormatado);
+    const buscaPorCnpj = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('cpf') === cnpjFormatado;
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaBuscaCnpj = await buscaPorCnpj;
+    expect(respostaBuscaCnpj.status()).toBe(200);
+    expect(respostaBuscaCnpj.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    const payloadBuscaCnpj = await respostaBuscaCnpj.json();
+    const paginaBuscaCnpj = payloadBuscaCnpj?.data ?? payloadBuscaCnpj;
+    const clientesBuscaCnpj = paginaBuscaCnpj?.content ?? paginaBuscaCnpj?.data?.content ?? [];
+    expect(paginaBuscaCnpj.totalElements).toBe(1);
+    expect(clientesBuscaCnpj.map((cliente: any) => Number(cliente.id))).toEqual([clienteId]);
+    expect(String(clientesBuscaCnpj[0]?.cnpj ?? '').replace(/\D/g, '')).toBe(cnpj);
+    await expect(page.getByRole('button', { name: razao, exact: true })).toBeVisible();
+
+    await abrirFiltro.click();
+    await filtro.getByPlaceholder('Informe um cpf ou cnpj', { exact: true }).fill(cnpj.slice(0, 8));
+    const buscaDocumentoParcial = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('cpf') === cnpj.slice(0, 8);
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaBuscaParcial = await buscaDocumentoParcial;
+    expect(respostaBuscaParcial.status()).toBe(200);
+    const payloadBuscaParcial = await respostaBuscaParcial.json();
+    const paginaBuscaParcial = payloadBuscaParcial?.data ?? payloadBuscaParcial;
+    const clientesBuscaParcial = paginaBuscaParcial?.content ?? paginaBuscaParcial?.data?.content ?? [];
+    expect(paginaBuscaParcial.totalElements).toBe(0);
+    expect(clientesBuscaParcial).toHaveLength(0);
+
+    await abrirFiltro.click();
+    await filtro.getByPlaceholder('Informe um cpf ou cnpj', { exact: true }).clear();
     await filtro.getByPlaceholder('Informe um nome fantasia').fill(nomeFantasia);
     await expect(filtro).toBeVisible();
     const filtragem = page.waitForResponse(resposta => {

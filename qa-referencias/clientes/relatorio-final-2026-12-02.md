@@ -16,7 +16,7 @@ Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e
 
 CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 171 têm ao menos um cenário executado (76,3%) e 53 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 172 têm ao menos um cenário executado (76,8%) e 52 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -29,8 +29,9 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 171 tê
 - **Melhorias de QA:** isolamento e limpeza de dados sintéticos em testes de escrita; cliente próprio para o teste de veículo; seletor de status e autocomplete alinhados aos rótulos visíveis; jornadas de edição, contatos, endereços e anexos pela tela; screenshots preservadas em `evidencias/`, incluindo `filtro-avancado-clientes-global.png`.
 - **Retomada de colunas:** extensão do cenário de paginação existente para buscar opções e selecionadas, fechar o diálogo pelo X/máscara, manter aberto ao clicar no conteúdo, reordenar em ambas as direções, restaurar os padrões sem salvar e conferir persistência após reload. A primeira execução apontou uma expectativa invertida no teste; o snapshot mostrou a aplicação restaurando a ordem como solicitado e o teste foi corrigido.
 - **CLI-UI-025–027 — fechamento do filtro avançado:** o clique na tela revelou que o cabeçalho fixo interceptava os controles superiores porque o drawer vivia dentro do contexto de empilhamento do conteúdo. O template foi movido para o overlay global CDK; agora preserva abertura e estado `aria-expanded`, mantém o drawer aberto em clique interno, fecha por Escape, X, Cancelar ou máscara e prende o foco. O cenário PJ existente cobre esses caminhos e segue verificando o filtro autenticado. Playwright focado 2/2 e regressão 17/17; evidência visual em `evidencias/filtro-avancado-clientes-global.png`. O residual sintético deixado pela primeira execução expirada foi removido por DELETE autenticado 204; consulta PostgreSQL retornou zero cliente e contato daquele marcador.
+- **CLI-UI-028 — filtro por CPF/CNPJ:** o cenário PJ existente gera um CNPJ válido sintético, valida o documento pela API DEV, confirma sua persistência por GET autenticado, filtra pelo CNPJ pontuado e verifica um único resultado; busca por prefixo parcial retorna zero. O enriquecimento opcional da BrasilAPI foi interceptado para manter os testes no DEV. Cleanup verificado no PostgreSQL. Focado 2/2 e regressão completa 17/17. CPF, combinações adicionais e outros perfis seguem pendentes.
 - **Produção alterada:** CSS global e template/componente Angular; sem alteração em backend, API ou migration.
-- **Controles exercitados:** 171/224 (76,3%). **Parcial:** 0. **Sem evidência suficiente:** 53.
+- **Controles exercitados:** 172/224 (76,8%). **Parcial:** 0. **Sem evidência suficiente:** 52.
 
 ## Testes e banco
 
@@ -40,9 +41,10 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 171 tê
 | Playwright integrado focado em CLI-UI-013/014 | 2/2 passaram: login real + cenário; GET filtrado Bearer, erro 503 na resposta do navegador e recuperação 200; cleanup DEV confirmado |
 | Playwright integrado focado em CLI-UI-018 | 2/2 passaram: login real + cenário; navegação filtrada sem veículo e com veículo, GETs Bearer 200, cleanup DEV confirmado |
 | Playwright integrado focado em CLI-UI-025–027 | 2/2 passaram: login real + cenário; clique interno, Escape, X, Cancelar, máscara externa e aplicação do filtro; cliente/contato sintético removido e ausência confirmada no PostgreSQL DEV |
+| Playwright integrado focado em CLI-UI-028 | 2/2 passaram: login real + cenário; CNPJ validado e persistido, filtro formatado Bearer com um resultado, prefixo parcial com zero e cleanup confirmado |
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
-| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–027); 0 falhos, 0 ignorados ou instáveis |
+| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–028); 0 falhos, 0 ignorados ou instáveis |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
@@ -64,7 +66,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 53 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–027` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-028` (campo CPF/CNPJ do filtro avançado).
+Faltam 52 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–028` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-030` (campo Contato do filtro avançado).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
