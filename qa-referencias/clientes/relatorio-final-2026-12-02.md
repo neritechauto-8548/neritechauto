@@ -10,13 +10,13 @@
 
 ## Resultado
 
-Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. Nesta retomada, os cenários focados de paginação/colunas, etiquetas, edição/remoção de contato local e cancelamento do rascunho passaram 2/2 cada (setup de login real + cenário), e a regressão completa `tests/04-clientes` passou 17/17 (login real + 16 cenários de produto), sem falhas, skips ou instabilidade. A execução completa confirmou CRUD PF/PJ, filtros e paginação (incluindo tipo de pessoa combinado com CNPJ), buscas/reordenação/restauração de colunas, endereço principal, contatos canônicos da empresa e usuário emissor nas etiquetas, além da recuperação de erro, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada anterior observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e as regressões completas passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
+Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. Nesta retomada, os cenários focados de paginação/colunas, etiquetas, edição/remoção de contato local, cancelamento do rascunho e categorias rápidas passaram 2/2 cada (setup de login real + cenário), e a regressão completa `tests/04-clientes` passou 17/17 (login real + 16 cenários de produto), sem falhas, skips ou instabilidade. A execução completa confirmou CRUD PF/PJ, filtros e paginação (incluindo tipo de pessoa combinado com CNPJ), buscas/reordenação/restauração de colunas, endereço principal, contatos canônicos da empresa e usuário emissor nas etiquetas, além da recuperação de erro, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada anterior observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e as regressões completas passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
 
 Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e a regressão completa `tests/04-clientes` passou 17/17 (setup de autenticação e 16 cenários de produto, sem falhas, ignorados ou instabilidade). A navegação consultou o endpoint DEV real autenticado e validou as métricas com estados controlados. O relatório revelou que `INATIVO` era contado também como `ATIVO`; o componente passou a comparar status normalizados por igualdade exata.
 
 CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 200 têm ao menos um cenário executado (89,3%) e 24 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 206 têm ao menos um cenário executado (92,0%) e 18 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -45,8 +45,9 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 200 tê
 - **CLI-UI-127–137 — indicadores legais e autorização LGPD:** as opções Sim/Não dos quatro indicadores foram alternadas visualmente; o cadastro persistiu Sim e a edição persistiu Não via POST/PUT e GET autenticados. Autorização percorreu Sem decisão/Sim/Não; persistência `null`/`true`/`false` foi conferida em leituras após gravações. Focado 3/3 e regressão DEV gerenciada 17/17; cleanup confirmado. Nenhum envio de comunicação ou operação tributária real foi executado. Evidência em `evidencias/cliente-opcoes-legais-pj.png`.
 - **CLI-UI-138–139 — editar/remover contato antes de salvar o cliente:** o cenário PJ existente alterou o nome de um contato no estado local, adicionou e removeu um segundo contato e confirmou ausência de POST/PUT/DELETE antes do cadastro. Depois do POST do cliente, exatamente um POST de contato retornou 201; GET autenticado confirmou apenas o contato editado, com o e-mail preservado. Focado 2/2, regressão DEV 17/17, cleanup PostgreSQL com zero cliente/contato/veículo QA residual. Evidência em `evidencias/cliente-contato-editado-removido.png`. Contatos já persistidos, limites, falhas e perfis não-admin permanecem pendentes.
 - **CLI-UI-141 — cancelar o rascunho do cliente:** a primeira execução focada detectou que Cancelar fechava o `p-dialog`, mas a próxima abertura exibia o nome anterior. A causa era `CadastroCliente` permanecer montado dentro do diálogo oculto. A montagem agora depende de `isQuickFormOpen`, descartando o estado local ao fechar. O teste preencheu nome e contato, cancelou sem POST do cliente ou contato e confirmou o formulário vazio ao reabrir. Focado corrigido 2/2 e regressão DEV 17/17; cleanup PostgreSQL com zero cliente/contato/veículo QA residual. Uma primeira tentativa de regressão reutilizou Angular não gerenciado, perdeu a conexão e não foi contabilizada; com as portas livres, o runner iniciou serviços gerenciados e a regressão passou integralmente. Evidência: `crud.spec.ts:361-381`. Outros perfis e cancelamento no painel OS continuam nos controles correspondentes.
-- **Produção alterada:** CSS global e template/componente Angular; sem alteração em backend, API ou migration.
-- **Controles exercitados:** 200/224 (89,3%). **Parcial:** 0. **Sem evidência suficiente:** 24.
+- **CLI-UI-143–148 — seletor e criação rápida de categoria:** a primeira execução identificou que a ação interna trocava o botão pelo formulário antes do listener global consultar `event.target`, fechando indevidamente o popover. A tela agora verifica o caminho original do evento. O cenário testou abrir/fechar/reabrir, maxlength 100, bloqueio com um caractere, cancelar sem POST, estado limpo ao reabrir, cor padrão/selecionada, POST autenticado 201 e persistência da seleção no PUT/GET do cliente. Foco 2/2, regressão DEV gerenciada 17/17 e PostgreSQL sem resíduos de categoria/cliente/contato/veículo QA. Screenshot: `evidencias/cliente-categoria-rapida.png`. Perfis não-admin, falhas do serviço e entradas-limite ainda pendentes.
+- **Alteração nesta rodada:** `CadastroCliente.fecharCategoriasAoClicarFora()` consulta o caminho original do evento para preservar cliques internos durante a troca do botão pelo formulário rápido; não houve mudança em backend, API ou migration.
+- **Controles exercitados:** 206/224 (92,0%). **Parcial:** 0. **Sem evidência suficiente:** 18.
 
 ## Testes e banco
 
@@ -75,7 +76,8 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 200 tê
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
 | Playwright integrado em `tests/04-clientes` | Reexecução válida: 17/17 passaram, com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018, CLI-UI-025–034, CLI-UI-036, CLI-UI-049, CLI-UI-104/105/108/113/120/121); 0 falhos, 0 ignorados ou instáveis. A primeira tentativa após o foco CLI-UI-121 reutilizou Angular não gerenciado, perdeu a conexão e teve 16 falhas de conexão; após liberar as portas, backend e Angular DEV foram iniciados pelo runner e a regressão passou integralmente. |
-| Playwright integrado após CLI-UI-141 | 17/17 passaram: setup de autenticação real + 16 cenários; incluiu cancelamento e descarte de estado no cadastro rápido; 0 falhos, skips ou instáveis; PostgreSQL sem resíduos de cliente/contato/veículo QA |
+| Playwright integrado focado em CLI-UI-143–148 | 2/2 passaram: login real + cenário; alternância do seletor, criação rápida com cor, cancelamento sem POST, seleção e persistência do cliente; PostgreSQL sem resíduos QA |
+| Playwright integrado após CLI-UI-143–148 | 17/17 passaram: setup de autenticação real + 16 cenários; inclui descarte de rascunho e criação/seleção de categoria rápida; 0 falhos, skips ou instáveis; PostgreSQL sem resíduos de categoria/cliente/contato/veículo QA |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
@@ -97,7 +99,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 24 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente nas etiquetas, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108`, `CLI-UI-113`, `CLI-UI-120`, `CLI-UI-121`, `CLI-UI-122` e `CLI-UI-127–142` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-143` (`alternarCategoriasCliente()`).
+Faltam 18 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente nas etiquetas, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108`, `CLI-UI-113`, `CLI-UI-120`, `CLI-UI-121`, `CLI-UI-122` e `CLI-UI-127–148` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-149` (`selecionarCategoriaCliente(null)`).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
@@ -108,6 +110,7 @@ Faltam 24 controles e validações adicionais de campos/perfis, falhas do servi�
 - `FrontEnd/src/app/routes/cliente/cliente/cliente.ts`
 - `FrontEnd/src/app/routes/cliente/cliente/cliente.html`
 - `FrontEnd/src/app/routes/cliente/cliente/cliente.scss`
+- `FrontEnd/src/app/routes/cliente/cadastro-cliente/cadastro-cliente.ts`
 - `FrontEnd/tests/04-clientes/gerenciar-clientes/crud.spec.ts`
 - `FrontEnd/tests/04-clientes/veiculos-historico/veiculos.spec.ts`
 - `qa-referencias/clientes/inventario-controles-retomada.csv`
@@ -115,5 +118,6 @@ Faltam 24 controles e validações adicionais de campos/perfis, falhas do servi�
 - `qa-referencias/clientes/checkpoint-2026-12-02.md`
 - `qa-referencias/clientes/relatorio-final-2026-12-02.md`
 - `qa-referencias/clientes/evidencias/etiquetas-clientes-configuradas.png`
+- `qa-referencias/clientes/evidencias/cliente-categoria-rapida.png`
 - Perfil `/usuarios/me` validado no teste de emissão; nome real omitido das capturas para preservar a identidade.
 - `qa-referencias/clientes/evidencias/etiquetas-clientes-contatos-empresa.png`

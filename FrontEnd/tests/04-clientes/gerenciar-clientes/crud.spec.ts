@@ -768,6 +768,13 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
   let clienteId: number | undefined;
   let contatoId: number | undefined;
   let enderecoId: number | undefined;
+  let categoriaRapidaId: number | undefined;
+  let postsCategoriaRapida = 0;
+  const descricaoCategoriaRapida = `Categoria rápida QA ${sufixo}`;
+  page.on('request', requisicao => {
+    if (requisicao.method() === 'POST'
+      && new URL(requisicao.url()).pathname.endsWith('/v1/itens-configuracao')) postsCategoriaRapida++;
+  });
 
   await page.route('https://viacep.com.br/ws/01310100/json/', route => route.fulfill({
     status: 200,
@@ -790,6 +797,72 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     await page.goto(`/cliente/editar/${clienteId}`, { waitUntil: 'commit' });
     const nome = page.getByPlaceholder('Informe um nome completo', { exact: true });
     await expect(nome).toHaveValue(clienteInicial, { timeout: 20_000 });
+
+    const gatilhoCategoria = page.locator('.nt-client-category-trigger');
+    const carregamentoCategorias = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/itens-configuracao')
+        && url.searchParams.get('grupo') === 'CLIENTE_CATEGORIA';
+    });
+    await gatilhoCategoria.click();
+    const respostaCategorias = await carregamentoCategorias;
+    expect(respostaCategorias.status()).toBe(200);
+    expect(respostaCategorias.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    await expect(gatilhoCategoria).toHaveAttribute('aria-expanded', 'true');
+    const popoverCategoria = page.getByRole('group', { name: 'Categorias do cliente', exact: true });
+    await expect(popoverCategoria).toBeVisible();
+    await gatilhoCategoria.click();
+    await expect(gatilhoCategoria).toHaveAttribute('aria-expanded', 'false');
+    await gatilhoCategoria.click();
+    await expect(popoverCategoria).toBeVisible();
+    await popoverCategoria.locator('.nt-client-category-create-trigger').click();
+
+    const formularioCategoriaRapida = popoverCategoria.locator('.nt-client-category-create-form');
+    const campoCategoriaRapida = formularioCategoriaRapida.getByPlaceholder('Nome da categoria', { exact: true });
+    const botaoCriarCategoriaRapida = formularioCategoriaRapida.getByRole('button', { name: 'Criar e selecionar', exact: true });
+    await expect(gatilhoCategoria).toHaveAttribute('aria-expanded', 'true');
+    await expect(formularioCategoriaRapida).toBeVisible();
+    await expect(campoCategoriaRapida).toHaveAttribute('maxlength', '100');
+    await campoCategoriaRapida.fill('A');
+    await expect(botaoCriarCategoriaRapida).toBeDisabled();
+    await campoCategoriaRapida.fill(`Rascunho categoria QA ${sufixo}`);
+    await formularioCategoriaRapida.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(formularioCategoriaRapida).toBeHidden();
+    expect(postsCategoriaRapida).toBe(0);
+
+    await popoverCategoria.locator('.nt-client-category-create-trigger').click();
+    await expect(formularioCategoriaRapida).toBeVisible();
+    await expect(campoCategoriaRapida).toHaveValue('');
+    const grupoCores = formularioCategoriaRapida.getByRole('group', { name: 'Cor da categoria', exact: true });
+    const corPadrao = grupoCores.getByRole('button', { name: 'Selecionar cor #4367E8', exact: true });
+    const corSelecionada = grupoCores.getByRole('button', { name: 'Selecionar cor #12B886', exact: true });
+    await expect(corPadrao).toHaveAttribute('aria-pressed', 'true');
+    await campoCategoriaRapida.fill(descricaoCategoriaRapida);
+    await corSelecionada.click();
+    await expect(corSelecionada).toHaveAttribute('aria-pressed', 'true');
+    await expect(corPadrao).toHaveAttribute('aria-pressed', 'false');
+    const criacaoCategoriaRapida = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname.endsWith('/v1/itens-configuracao'));
+    await botaoCriarCategoriaRapida.click();
+    const respostaCategoriaRapida = await criacaoCategoriaRapida;
+    expect(respostaCategoriaRapida.status()).toBe(201);
+    expect(respostaCategoriaRapida.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    expect(respostaCategoriaRapida.request().postDataJSON()).toEqual({
+      grupo: 'CLIENTE_CATEGORIA', descricao: descricaoCategoriaRapida, cor: '#12B886',
+    });
+    expect(postsCategoriaRapida).toBe(1);
+    categoriaRapidaId = idDaResposta(await respostaCategoriaRapida.json());
+    await expect(popoverCategoria).toBeHidden();
+    await expect(gatilhoCategoria).toContainText(descricaoCategoriaRapida);
+    await expect(gatilhoCategoria.locator('.nt-client-category-color')).toHaveCSS('background-color', 'rgb(18, 184, 134)');
+    await gatilhoCategoria.click();
+    const opcaoCategoriaRapida = popoverCategoria.getByRole('option', { name: descricaoCategoriaRapida, exact: true });
+    await expect(opcaoCategoriaRapida).toHaveAttribute('aria-selected', 'true');
+    await page.screenshot({ path: info.outputPath('cliente-categoria-rapida.png') });
+    await opcaoCategoriaRapida.click();
+    await expect(gatilhoCategoria).toHaveAttribute('aria-expanded', 'false');
+
     await nome.fill(clienteEditado);
     await page.getByLabel('País do cliente').selectOption('Portugal');
     const nascimento = page.getByRole('combobox', { name: 'Data de nascimento', exact: true });
@@ -830,6 +903,7 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     const payloadCliente = await consultaCliente.json();
     expect(payloadCliente?.data ?? payloadCliente).toMatchObject({
       nomeCompleto: clienteEditado,
+      categoria: descricaoCategoriaRapida,
       pais: 'Portugal',
       dataNascimento: '1985-05-14',
       rg: '123456789',
@@ -1081,6 +1155,13 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
       }
       const limpezaCliente = await page.request.delete(`${apiCliente}/${clienteId}`, { headers });
       expect([204, 404]).toContain(limpezaCliente.status());
+    }
+    if (categoriaRapidaId) {
+      const limpezaCategoria = await page.request.delete(`${apiURL}/v1/itens-configuracao/${categoriaRapidaId}`, {
+        headers,
+        params: { grupo: 'CLIENTE_CATEGORIA' },
+      });
+      expect([204, 404]).toContain(limpezaCategoria.status());
     }
   }
 });

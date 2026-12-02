@@ -295,8 +295,10 @@ export class CadastroCliente implements OnInit {
   @HostListener('document:click', ['$event'])
   fecharCategoriasAoClicarFora(event: MouseEvent): void {
     if (!this.categoriaAberta) return;
-    const alvo = event.target;
-    if (alvo instanceof Element && alvo.closest('.nt-client-record-category')) return;
+    const clicouNaCategoria = event.composedPath().some(
+      alvo => alvo instanceof Element && alvo.matches('.nt-client-record-category')
+    );
+    if (clicouNaCategoria) return;
     this.categoriaAberta = false;
   }
 
