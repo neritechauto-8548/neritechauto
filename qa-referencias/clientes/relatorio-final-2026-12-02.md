@@ -10,11 +10,13 @@
 
 ## Resultado
 
-Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. Nesta retomada, os cenários focados de paginação/colunas e etiquetas passaram 2/2 cada (setup de login real + cenário), e a regressão `tests/04-clientes` passou 16/16, sem falhas, skips ou instabilidade. A execução completa confirmou CRUD PF/PJ, filtros e paginação, buscas/reordenação/restauração de colunas, endereço principal, contatos canônicos da empresa e usuário emissor nas etiquetas, além da recuperação de erro, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada anterior observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e as regressões completas passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
+Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. Nesta retomada, os cenários focados de paginação/colunas e etiquetas passaram 2/2 cada (setup de login real + cenário), e a regressão completa `tests/04-clientes` passou 17/17 (login real + 16 cenários de produto), sem falhas, skips ou instabilidade. A execução completa confirmou CRUD PF/PJ, filtros e paginação, buscas/reordenação/restauração de colunas, endereço principal, contatos canônicos da empresa e usuário emissor nas etiquetas, além da recuperação de erro, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada anterior observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e as regressões completas passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
 
-Nesta retomada, CLI-UI-009 passou no Playwright focado (2/2, incluindo login real) e na regressão completa `tests/04-clientes` (16/16: setup de autenticação e 15 cenários de produto, sem falhas, ignorados ou instabilidade). A navegação consultou o endpoint DEV real autenticado e validou as métricas com estados controlados. O relatório revelou que `INATIVO` era contado também como `ATIVO`; o componente passou a comparar status normalizados por igualdade exata.
+Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e a regressão completa `tests/04-clientes` passou 17/17 (setup de autenticação e 16 cenários de produto, sem falhas, ignorados ou instabilidade). A navegação consultou o endpoint DEV real autenticado e validou as métricas com estados controlados. O relatório revelou que `INATIVO` era contado também como `ATIVO`; o componente passou a comparar status normalizados por igualdade exata.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 167 têm ao menos um cenário executado (74,6%) e 57 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
+
+O resultado permanece parcial porque o inventário inclui 224 controles: 168 têm ao menos um cenário executado (75,0%) e 56 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -35,9 +37,10 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 167 tê
 |---|---|
 | Playwright integrado focado | 2/2 passaram por cenário de etiquetas com setup real: endereço principal, contatos da empresa e usuário emissor |
 | Playwright integrado focado em CLI-UI-013/014 | 2/2 passaram: login real + cenário; GET filtrado Bearer, erro 503 na resposta do navegador e recuperação 200; cleanup DEV confirmado |
+| Playwright integrado focado em CLI-UI-018 | 2/2 passaram: login real + cenário; navegação filtrada sem veículo e com veículo, GETs Bearer 200, cleanup DEV confirmado |
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
-| Playwright integrado em `tests/04-clientes` | 16/16 passaram, incluindo setup com login real e 15 cenários de produto (inclui CLI-UI-009 e CLI-UI-013/014); 0 falhos, 0 ignorados ou instáveis |
+| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014 e CLI-UI-018); 0 falhos, 0 ignorados ou instáveis |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
@@ -59,7 +62,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 57 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. O próximo controle sem evidência suficiente é `CLI-UI-018` (`abrirVeiculos(row)`).
+Faltam 56 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. O próximo controle sem evidência suficiente é `CLI-UI-025` (fechar o filtro avançado).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
@@ -71,6 +74,7 @@ Faltam 57 controles e validações adicionais de campos/perfis, falhas do servi�
 - `FrontEnd/src/app/routes/cliente/cliente/cliente.html`
 - `FrontEnd/src/app/routes/cliente/cliente/cliente.scss`
 - `FrontEnd/tests/04-clientes/gerenciar-clientes/crud.spec.ts`
+- `FrontEnd/tests/04-clientes/veiculos-historico/veiculos.spec.ts`
 - `qa-referencias/clientes/inventario-controles-retomada.csv`
 - `qa-referencias/clientes/matriz-homologacao-2026-12-02.md`
 - `qa-referencias/clientes/checkpoint-2026-12-02.md`
