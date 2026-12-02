@@ -382,6 +382,45 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
 
     await abrirFiltro.click();
     await filtro.getByPlaceholder('Contato', { exact: true }).clear();
+    await filtro.getByPlaceholder('Informe um cpf ou cnpj', { exact: true }).fill(cnpjFormatado);
+    const tipoPessoa = filtro.getByRole('combobox', { name: 'Tipo de pessoa', exact: true });
+    await tipoPessoa.selectOption({ label: 'Pessoa Jurídica' });
+    const buscaPorTipoJuridico = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('cpf') === cnpjFormatado
+        && url.searchParams.get('tipoCliente') === 'PESSOA_JURIDICA';
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaTipoJuridico = await buscaPorTipoJuridico;
+    expect(respostaTipoJuridico.status()).toBe(200);
+    expect(respostaTipoJuridico.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    const payloadTipoJuridico = await respostaTipoJuridico.json();
+    const paginaTipoJuridico = payloadTipoJuridico?.data ?? payloadTipoJuridico;
+    const clientesTipoJuridico = paginaTipoJuridico?.content ?? paginaTipoJuridico?.data?.content ?? [];
+    expect(paginaTipoJuridico.totalElements).toBe(1);
+    expect(clientesTipoJuridico.map((cliente: any) => Number(cliente.id))).toEqual([clienteId]);
+    expect(clientesTipoJuridico[0]?.tipoCliente).toBe('PESSOA_JURIDICA');
+
+    await abrirFiltro.click();
+    await tipoPessoa.selectOption({ label: 'Pessoa Física' });
+    const buscaTipoFisicoDivergente = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('cpf') === cnpjFormatado
+        && url.searchParams.get('tipoCliente') === 'PESSOA_FISICA';
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaTipoFisicoDivergente = await buscaTipoFisicoDivergente;
+    expect(respostaTipoFisicoDivergente.status()).toBe(200);
+    const payloadTipoFisicoDivergente = await respostaTipoFisicoDivergente.json();
+    const paginaTipoFisicoDivergente = payloadTipoFisicoDivergente?.data ?? payloadTipoFisicoDivergente;
+    expect(paginaTipoFisicoDivergente.totalElements).toBe(0);
+
+    await abrirFiltro.click();
+    await filtro.getByPlaceholder('Informe um cpf ou cnpj', { exact: true }).clear();
+    await tipoPessoa.selectOption({ label: 'Selecione um tipo de pessoa' });
+    await filtro.getByPlaceholder('Contato', { exact: true }).clear();
     await filtro.getByPlaceholder('Informe um nome fantasia').fill(nomeFantasia);
     await expect(filtro).toBeVisible();
     const filtragem = page.waitForResponse(resposta => {

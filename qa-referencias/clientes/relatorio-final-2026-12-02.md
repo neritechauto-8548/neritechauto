@@ -10,13 +10,13 @@
 
 ## Resultado
 
-Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. Nesta retomada, os cenários focados de paginação/colunas e etiquetas passaram 2/2 cada (setup de login real + cenário), e a regressão completa `tests/04-clientes` passou 17/17 (login real + 16 cenários de produto), sem falhas, skips ou instabilidade. A execução completa confirmou CRUD PF/PJ, filtros e paginação, buscas/reordenação/restauração de colunas, endereço principal, contatos canônicos da empresa e usuário emissor nas etiquetas, além da recuperação de erro, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada anterior observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e as regressões completas passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
+Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. Nesta retomada, os cenários focados de paginação/colunas e etiquetas passaram 2/2 cada (setup de login real + cenário), e a regressão completa `tests/04-clientes` passou 17/17 (login real + 16 cenários de produto), sem falhas, skips ou instabilidade. A execução completa confirmou CRUD PF/PJ, filtros e paginação (incluindo tipo de pessoa combinado com CNPJ), buscas/reordenação/restauração de colunas, endereço principal, contatos canônicos da empresa e usuário emissor nas etiquetas, além da recuperação de erro, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada anterior observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e as regressões completas passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
 
 Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e a regressão completa `tests/04-clientes` passou 17/17 (setup de autenticação e 16 cenários de produto, sem falhas, ignorados ou instabilidade). A navegação consultou o endpoint DEV real autenticado e validou as métricas com estados controlados. O relatório revelou que `INATIVO` era contado também como `ATIVO`; o componente passou a comparar status normalizados por igualdade exata.
 
 CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 173 têm ao menos um cenário executado (77,2%) e 51 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 174 têm ao menos um cenário executado (77,7%) e 50 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -31,8 +31,9 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 173 tê
 - **CLI-UI-025–027 — fechamento do filtro avançado:** o clique na tela revelou que o cabeçalho fixo interceptava os controles superiores porque o drawer vivia dentro do contexto de empilhamento do conteúdo. O template foi movido para o overlay global CDK; agora preserva abertura e estado `aria-expanded`, mantém o drawer aberto em clique interno, fecha por Escape, X, Cancelar ou máscara e prende o foco. O cenário PJ existente cobre esses caminhos e segue verificando o filtro autenticado. Playwright focado 2/2 e regressão 17/17; evidência visual em `evidencias/filtro-avancado-clientes-global.png`. O residual sintético deixado pela primeira execução expirada foi removido por DELETE autenticado 204; consulta PostgreSQL retornou zero cliente e contato daquele marcador.
 - **CLI-UI-028 — filtro por CPF/CNPJ:** o cenário PJ existente gera um CNPJ válido sintético, valida o documento pela API DEV, confirma sua persistência por GET autenticado, filtra pelo CNPJ pontuado e verifica um único resultado; busca por prefixo parcial retorna zero. O enriquecimento opcional da BrasilAPI foi interceptado para manter os testes no DEV. Cleanup verificado no PostgreSQL. Focado 2/2 e regressão completa 17/17. CPF, combinações adicionais e outros perfis seguem pendentes.
 - **CLI-UI-030 — filtro por contato:** o cenário PJ existente pesquisa pelo trecho único do contato vinculado em caixa alta, verifica que o filtro autenticado retorna o cliente correto e que termo inexistente retorna zero. O backend compara o contato por subconsulta associada à empresa autenticada. Cleanup confirmado no PostgreSQL. Playwright focado 2/2 e regressão completa 17/17.
+- **CLI-UI-031 — tipo de pessoa:** o filtro PJ combinado ao CNPJ persistido retornou somente o cliente correto; PF combinado ao mesmo documento retornou zero. A API real recebeu enum `tipoCliente` com Bearer e respondeu 200. Cleanup confirmou zero clientes, contatos e veículos sintéticos; teste focado 2/2 e regressão 17/17.
 - **Produção alterada:** CSS global e template/componente Angular; sem alteração em backend, API ou migration.
-- **Controles exercitados:** 173/224 (77,2%). **Parcial:** 0. **Sem evidência suficiente:** 51.
+- **Controles exercitados:** 174/224 (77,7%). **Parcial:** 0. **Sem evidência suficiente:** 50.
 
 ## Testes e banco
 
@@ -44,9 +45,10 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 173 tê
 | Playwright integrado focado em CLI-UI-025–027 | 2/2 passaram: login real + cenário; clique interno, Escape, X, Cancelar, máscara externa e aplicação do filtro; cliente/contato sintético removido e ausência confirmada no PostgreSQL DEV |
 | Playwright integrado focado em CLI-UI-028 | 2/2 passaram: login real + cenário; CNPJ validado e persistido, filtro formatado Bearer com um resultado, prefixo parcial com zero e cleanup confirmado |
 | Playwright integrado focado em CLI-UI-030 | 2/2 passaram: login real + cenário; filtro de contato em maiúsculas com resultado vinculado, termo inexistente com zero e cleanup confirmado |
+| Playwright integrado focado em CLI-UI-031 | 2/2 passaram: login real + cenário; tipo PJ e CNPJ retornaram o cliente persistido; tipo PF com o mesmo documento retornou zero; cleanup confirmado |
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
-| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–030); 0 falhos, 0 ignorados ou instáveis |
+| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–031); 0 falhos, 0 ignorados ou instáveis |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
@@ -68,7 +70,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 51 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–030` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-031` (tipo de pessoa no filtro avançado).
+Faltam 50 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–031` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-032` (gênero no filtro avançado).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
