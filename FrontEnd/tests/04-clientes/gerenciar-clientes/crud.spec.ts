@@ -1182,6 +1182,20 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     enderecoId = undefined;
     await expect(page.getByRole('button', { name: /Editar endereço: Avenida Paulista/ })).toBeHidden();
     await page.screenshot({ path: info.outputPath('cliente-enderecos-e-contatos-crud.png'), animations: 'disabled' });
+
+    await page.locator('.nt-client-record-remove').click();
+    const confirmacaoExclusaoCliente = page.locator('.nt-confirmacao-global');
+    await expect(confirmacaoExclusaoCliente).toBeVisible();
+    await expect(confirmacaoExclusaoCliente.getByText('Deseja excluir o cliente', { exact: false })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('cliente-exclusao-confirmacao.png') });
+    const exclusaoClientePelaTela = page.waitForResponse(resposta => resposta.request().method() === 'DELETE'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
+    await confirmacaoExclusaoCliente.getByRole('button', { name: 'Excluir cliente', exact: true }).click();
+    expect((await exclusaoClientePelaTela).status()).toBe(204);
+    await expect(page).toHaveURL(/\/cliente\/listar(?:\?.*)?$/);
+    const consultaClienteExcluido = await page.request.get(`${apiCliente}/${clienteId}`, { headers });
+    expect(consultaClienteExcluido.status()).toBe(404);
+    clienteId = undefined;
   } finally {
     if (clienteId) {
       for (const recurso of ['contatos', 'enderecos']) {
