@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './../../../playwright/fixtures/index';
 import { execFileSync } from 'node:child_process';
+import { violacoesAxeWcagAaNosTemas } from '../gerenciar-clientes/axe-helper';
 
 async function abrirVeiculos(page: Page): Promise<void> {
   await page.goto('/veiculo', { waitUntil: 'commit' });
@@ -216,7 +217,9 @@ test('consulta histórico e relatório de OS autorizada preservada no DEV', { ta
   const numeroOS = 'QA-HV-mx6jgieu';
   const veiculoId = 165;
   await page.goto(`/cliente/historico-veiculos/${veiculoId}`, { waitUntil: 'commit' });
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('.hv-detail')).toBeVisible();
+  await expect(page.locator('.hv-detail').getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await violacoesAxeWcagAaNosTemas(page, ['.hv-detail']), 'acessibilidade do detalhe em claro e escuro').toEqual({ claro: [], escuro: [] });
   const sessao = await page.evaluate(() => {
     const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
     const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
@@ -274,6 +277,9 @@ test('consulta histórico e relatório de OS autorizada preservada no DEV', { ta
   expect(textoJasper).toContain(numeroOS);
   expect(textoJasper.replace(/\s+/g, ' ')).toContain('Sem itens cadastrados');
   expect(textoJasper).not.toContain('null');
+  await page.goto('/cliente/historico-veiculos', { waitUntil: 'commit' });
+  await expect(page.getByRole('heading', { level: 1, name: /Histórico de veículos/ })).toBeVisible();
+  expect(await violacoesAxeWcagAaNosTemas(page, ['.hv-page']), 'acessibilidade da listagem em claro e escuro').toEqual({ claro: [], escuro: [] });
 });
 
 test('histórico não expõe veículo de outra empresa QA', { tag: ['@clientes', '@historico', '@multiempresa'] }, async ({ browser, apiURL }, info) => {

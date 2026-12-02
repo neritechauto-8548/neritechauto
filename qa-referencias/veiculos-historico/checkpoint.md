@@ -43,3 +43,19 @@ Próximos controles: OS fechada, filtros e conteúdo do PDF; inventário de camp
 Skill v1.3.1 publicada em `296aff3f`, reforçando avanço automático após checkpoints e limite de três tentativas distintas. Angular direcionado 19/19; backend selecionado 17/17 (PostgreSQL efêmero), 64 s. Novo teste PostgreSQL isolado passou 1/1: consulta diferenciou fechada, autorizada com status nulo e aberta, busca por relato, contagem paginada e empresa diferente. Dados desse teste têm rollback transacional.
 
 Existem dois relatórios diferentes: a tela de histórico usa OpenPDF em `/v1/historicos-veiculos/relatorio`; `/v1/relatorios/historico-veiculos/pdf` usa JasperReports. O foco Jasper revelou HTTP 500 por ordem inválida de `pageFooter`/`summary` no JRXML; corrigido. Reteste revelou número da OS truncado e `null` em itens vazios; template ajustado. Último foco DEV passou 2/2 em 18,2 s (103 s com startup): PDF Jasper retornou 200, assinatura válida, número inteiro, “Sem itens cadastrados” e nenhum texto `null`. As tentativas anteriores falhas não contam como aprovação. Os dados e filtros adicionais, OS fechada na UI e fluxo de serviços permanecem pendentes.
+
+## Retomada — acessibilidade e inventário de ações
+
+Axe WCAG A/AA, com `target-size` habilitado, identificou contraste insuficiente no detalhe e na listagem de histórico. As cores de texto identificadas foram corrigidas; o foco Playwright passou **2/2** em 25,9 s (112 s com startup), com quatro scans sem violações: listagem e detalhe, temas claro e escuro. Duas execuções anteriores não contam como aprovadas: uma esperou o título do shell antes da página; outra identificou os contrastes. Isso não constitui auditoria WCAG completa: teclado de todos os diálogos, reflow real e leitor de tela seguem pendentes.
+
+A engenharia reversa identificou os seguintes grupos adicionais, que ainda exigem critérios individuais e evidências conforme aplicabilidade:
+
+| Grupo | Ações/campos identificados | Situação |
+|---|---|---|
+| Listagem de veículos | Pesquisa, ordenação, filtros, reset, paginação, relatório e retry | CRUD e pesquisa básica já exercitados; demais combinações pendentes |
+| Cadastro/edição | Cliente, busca por placa/chassi, modo manual/FIPE, marca/modelo/ano, foto, acessórios, salvar/cancelar e exclusão | Cadastro/edição básicos exercitados; limites, cancelamento, foto, acessórios, FIPE e falhas pendentes |
+| Histórico da listagem | Pesquisa, ordenação, filtro, carregar mais, colunas, relatório e recuperação | Busca e detalhe básicos exercitados; paginação, colunas, ordenação e erros pendentes |
+| Detalhe de histórico | Busca, status fechado/autorizado, ordenação, carregar mais, imprimir e abrir OS | Autorizada e busca exercitadas; fechamento real, paginação, impressão e abertura de OS pendentes |
+| Segurança | Leitura por perfil, negação e separação entre empresas | Perfis e consulta entre duas empresas parcialmente exercitados; restante pendente |
+
+A seleção dos controles não inclui disponibilidade externa FIPE em produção; falhas e recuperação da integração que afetam o formulário DEV permanecem aplicáveis. O quadro inicial VH-01–VH-07 ainda agrega critérios e não é uma contagem final de homologação. A próxima etapa deve desdobrar esses grupos por objetivo e comprovar os controles independentes sem duplicar evidência.
