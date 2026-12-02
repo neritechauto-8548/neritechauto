@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './../../../playwright/fixtures/index';
+import { execFileSync } from 'node:child_process';
 
 async function abrirVeiculos(page: Page): Promise<void> {
   await page.goto('/veiculo', { waitUntil: 'commit' });
@@ -234,12 +235,32 @@ test('consulta histórico e relatório de OS autorizada preservada no DEV', { ta
   expect(await consultar(true)).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: 65, numero: numeroOS, autorizada: true, problema: 'Histórico QA' }),
   ]));
+  const inexistente = await page.request.get(url, { headers, params: { incluirAutorizados: true, busca: 'QA-SEM-RESULTADO-999' } });
+  expect(inexistente.status()).toBe(200);
+  const inexistentePayload = await inexistente.json();
+  expect((inexistentePayload?.data ?? inexistentePayload).content).toEqual([]);
   await page.getByRole('button', { name: 'Fechados / Autorizados' }).click();
+  await expect(page.getByText(`OS ${numeroOS}`, { exact: true })).toBeVisible();
+  const pesquisa = page.getByRole('searchbox', { name: 'Pesquisar descrições e OS' });
+  await pesquisa.fill('QA-SEM-RESULTADO-999');
+  await expect(page.getByText('Não há dados de passagem do veículo')).toBeVisible();
+  await pesquisa.fill(numeroOS);
   await expect(page.getByText(`OS ${numeroOS}`, { exact: true })).toBeVisible();
   const pdf = await page.request.get(`${apiURL}/v1/historicos-veiculos/relatorio`, {
     headers, params: { veiculoId, soAutorizadas: true, mostrarValores: true },
   });
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()['content-type']).toContain('application/pdf');
-  expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
+  const pdfBytes = await pdf.body();
+  expect(pdfBytes.subarray(0, 4).toString()).toBe('%PDF');
+  const conteudoPdf = execFileSync('pdftotext', ['-', '-'], { input: pdfBytes, encoding: 'utf8' });
+  expect(conteudoPdf).toContain(numeroOS);
+  expect(conteudoPdf).toContain('Total OS:');
+  const pdfSemValores = await page.request.get(`${apiURL}/v1/historicos-veiculos/relatorio`, {
+    headers, params: { veiculoId, soAutorizadas: true, mostrarValores: false },
+  });
+  expect(pdfSemValores.status()).toBe(200);
+  const textoSemValores = execFileSync('pdftotext', ['-', '-'], { input: await pdfSemValores.body(), encoding: 'utf8' });
+  expect(textoSemValores).toContain(numeroOS);
+  expect(textoSemValores).not.toContain('Total OS:');
 });
