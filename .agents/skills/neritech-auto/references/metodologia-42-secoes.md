@@ -1301,18 +1301,19 @@ Mantenha os testes independentes, repetíveis e com isolamento adequado das mass
 
 ## 39. Ciclo obrigatório de correção e regressão
 
-Para cada erro identificado:
+Para cada erro identificado, reutilize o cenário existente quando ele já reproduzir a falha; acrescente um teste somente se não houver reprodução adequada:
 
 1. Registre o problema.
 2. Identifique a causa raiz.
 3. Avalie os impactos.
 4. Implemente a correção.
-5. Crie um teste que reproduza o problema.
-6. Execute novamente o teste.
-7. Valide a correção.
-8. Execute testes relacionados.
-9. Execute testes de regressão.
-10. Registre a evidência.
+5. Execute o teste direcionado e confirme o resultado.
+6. Execute os testes relacionados ao código e aos controles afetados.
+7. Registre a evidência e atualize o controle correspondente.
+
+Execute a regressão completa em marcos de lote e na homologação final; não a repita depois de cada correção direcionada. Repita um teste apenas se o código relacionado, configuração, dados/fixtures, ambiente ou escopo tiver mudado, ou se a execução tiver sido instável. Ao reutilizar uma evidência anterior, registre o SHA/estado do código e as condições que justificam sua validade.
+
+Limite a três tentativas consecutivas para resolver a mesma causa raiz. Se a terceira tentativa falhar, registre o resultado, classifique o controle como bloqueado, preserve o checkpoint e avance controles independentes. Não reduza critérios de aceitação para obter aprovação.
 
 Não apenas corrija sintomas.
 
@@ -1408,9 +1409,9 @@ Caso existam bloqueios incontornáveis, classifique a tela como parcialmente hom
 
 Reutilize a matriz e o checkpoint existentes da tela (por exemplo, em `qa-referencias/`); não crie uma trilha paralela se já existir uma estrutura oficial no código. Registre SHA base, alvo, ambiente, IDs de controles, status, resultados e evidências, alterações, bloqueios, próximos controles e comandos de retomada. Use status distintos: não iniciado, em execução, aprovado, reprovado, bloqueado, parcialmente validado e não aplicável (com justificativa). Calcule cobertura dos controles aplicáveis integralmente aprovados em relação ao total de controles aplicáveis, incluindo bloqueados e pendentes no denominador. Informe separadamente execução, aprovação e exclusões justificadas; não confunda teste aprovado com controle integralmente validado.
 
-Trabalhe em lotes rastreáveis. Ao concluir cada lote estável, execute as verificações pertinentes, atualize a matriz e o checkpoint e faça commit incremental dos arquivos próprios e validados, sem incluir mudanças alheias, credenciais ou artefatos sensíveis. Publique na branch `neritech/master` apenas quando autorizado e tecnicamente possível; se o Cloud exigir Pull Request, utilize o fluxo disponível e não alegue publicação na branch base antes do merge. Registre SHA e estado remoto verificado. Não acumule todo o progresso para o commit final.
+Trabalhe em lotes rastreáveis. Ao concluir cada lote estável e validado, atualize matriz e checkpoint e faça commit incremental dos arquivos próprios, sem mudanças alheias, credenciais ou artefatos sensíveis. Publique em `neritech/master` apenas quando autorizado e tecnicamente possível; registre SHA e estado remoto verificado.
 
-Avance imediatamente para o próximo controle viável. Um teste verde, relatório intermediário, rodada de correção ou limite de um lote não é condição de conclusão. Se um controle estiver bloqueado, avance nos demais independentes; quando não houver trabalho viável, ou a execução estiver prestes a terminar, preserve um checkpoint verificável e classifique o resultado sem inventar evidências. Ao retomar, priorize regressões das áreas alteradas e os próximos controles pendentes, sem repetir desnecessariamente toda a análise.
+Ao retomar, compare o checkout com o último checkpoint, priorize controles pendentes afetados pelo código e use testes direcionados. Avance nos controles independentes de qualquer bloqueio. Regressões completas ficam reservadas aos marcos de lote pertinentes e ao marco final. Se não houver controle executável, preserve um checkpoint verificável e classifique o resultado com precisão; pendência ou bloqueio nunca equivale a aprovação.
 
 ## 42. Relatório final, parecer técnico e commit
 
@@ -1523,18 +1524,4 @@ Não declare o commit ou push concluído se ele não tiver sido efetivamente rea
 
 ## Ordem final de execução
 
-Não quero somente uma análise, levantamento, diagnóstico ou relatório.
-
-Quero que você execute efetivamente todo o trabalho.
-
-Analise a tela, descubra suas funcionalidades, identifique regras de negócio faltantes, implemente, corrija, teste, reteste e valide todos os fluxos relacionados, mesmo quando esses fluxos acionarem outros módulos.
-
-Utilize a infraestrutura DEV real do ambiente em uso, PostgreSQL, Spring Boot, Angular ou React e Playwright.
-
-Continue a execução enquanto houver atividades viáveis dentro do escopo.
-
-Não encerre a atividade após validar somente o fluxo principal ou o CRUD básico.
-
-O objetivo é entregar uma funcionalidade completa, segura, consistente, integrada, testada, documentada e tecnicamente apta para avançar para homologação.
-
-Inicie imediatamente.
+O comando `$neritech-auto <alvo>` inicia ou retoma o trabalho técnico descrito nas 42 seções. Use o checkpoint existente, o escopo e os marcos de regressão definidos acima. Não declare conclusão integral quando restarem controles aplicáveis, bloqueados ou sem evidência suficiente; registre a situação real e o próximo passo retomável conforme a seção 42.

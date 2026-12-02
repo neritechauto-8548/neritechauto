@@ -2,7 +2,7 @@
 name: neritech-auto
 description: "Executa engenharia, implementação, correção, regras de negócio, UX/UI, testes e homologação integral de telas, módulos e fluxos da NERITECH AUTO. Use ao criar, corrigir, validar, homologar ou retomar funcionalidades da oficina, inclusive dependências entre módulos, com evidências, checkpoints e commits incrementais."
 metadata:
-  version: "1.1"
+  version: "1.2"
 ---
 
 # NERITECH AUTO — Engenharia e homologação integral
@@ -32,16 +32,23 @@ Antes de iniciar, procure o checkpoint do alvo. Se houver execução incompleta,
 ## Protocolo de execução
 
 1. **Recuperar estado e verificar ambiente (seções 01–04 e 41):** conferir branch, SHA, alterações locais, matriz e checkpoint; iniciar ou reutilizar serviços DEV pelos scripts existentes. Confirmar PostgreSQL, Flyway, frontend, backend, autenticação e Playwright. Se o executor estiver offline, seguir o protocolo seguro da seção 04; não alegar execução ou recuperação sem evidência.
-2. **Analisar e inventariar (05–08):** engenharia reversa ponta a ponta, inventário completo, regras de negócio de oficinas, dependências e matriz de rastreabilidade com IDs estáveis. Reutilizar inventário existente em retomadas.
+2. **Analisar e inventariar (05–08):** engenharia reversa ponta a ponta, inventário completo, regras de negócio de oficinas, dependências e matriz com IDs estáveis. Em retomadas, conferir mudanças desde o checkpoint e reabrir apenas controles afetados; limitar a análise a dependências necessárias do alvo.
 3. **Implementar e corrigir (09–26):** validar todos os campos, máscaras, CRUD, botões, tabelas, estados, jornadas entre módulos, transações, backend, APIs, banco/Flyway, arquitetura, segurança, permissões, multiempresa, LGPD e auditoria. Implementar o que faltar, corrigir pela causa raiz e preservar históricos.
 4. **Validar interface e integrações (27–35):** UX/UI, tipografia e negrito, formulários, drawers, feedback, responsividade, WCAG 2.2 AA, performance, integrações externas e documentos/relatórios JasperReports.
-5. **Testar e retestar (36–39):** Playwright com login real, testes unitários, integração e API, cenários positivos, negativos, limites, concorrência, falhas, regressão e fluxos E2E. Validar persistência real; não substituir backend ou banco real por mocks na homologação integrada.
-6. **Evidenciar e continuar (40–41):** atualizar a matriz e checkpoint a cada lote, vincular evidências sanitizadas, commit incremental de mudanças próprias estáveis e publicar quando autorizado. Prosseguir para o próximo controle viável, inclusive quando um controle independente estiver bloqueado.
-7. **Homologar e publicar (41–42):** executar regressão, builds, validação de migrations, revisar mudanças e emitir parecer técnico verificável. Commit final se necessário; push autorizado ou PR para `neritech/master`, conforme capacidade do ambiente. Não declarar publicação sem verificar.
+5. **Testar e retestar (36–39):** após cada correção, executar primeiro o teste direcionado existente ou criar um só se faltar reprodução. Depois executar os testes relacionados. Rodar a regressão completa em marcos de lote e na validação final, não após cada correção. Validar persistência real; não substituir backend ou banco real por mocks na homologação integrada.
+6. **Evidenciar e continuar (40–41):** atualizar matriz e checkpoint ao concluir lotes coerentes, vincular evidências sanitizadas e fazer commit incremental de mudanças próprias estáveis. Reutilizar resultados anteriores somente quando código, configuração, dados/fixtures, ambiente e escopo do teste não mudaram. Avançar nos controles independentes quando outro estiver bloqueado.
+7. **Homologar e publicar (41–42):** no marco final, executar uma regressão completa, builds e validação de migrations; revisar as mudanças e emitir parecer verificável. Publicar na `neritech/master` ou abrir PR somente pelo fluxo autorizado e disponível; confirmar o estado remoto antes de declarar publicação.
+
+### Eficiência, tentativas e continuidade
+
+- O objetivo segue sendo cobrir integralmente os controles aplicáveis; a execução é incremental e limitada por marcos, sem ciclo aberto de tentativas. Para a mesma causa raiz, faça no máximo três tentativas consecutivas de diagnóstico/correção/verificação. Depois da terceira sem resolução, registre evidência e bloqueio, preserve o estado e avance controles independentes.
+- Não repita análise, teste ou regressão cujo código relacionado e condições não mudaram. Reutilize evidências anteriores conforme os critérios acima e anote sua origem no checkpoint.
+- Não investigue módulos ou integrações sem dependência comprovada do fluxo-alvo. Se uma pendência não puder avançar sem ambiente ou decisão indisponível, documente-a e encerre o lote de forma retomável; isso não aprova a tela.
+- Faça checkpoint ao terminar cada lote estável, antes de uma transição de ambiente e ao pausar. O checkpoint deve indicar o próximo controle e o comando direcionado para retomada.
 
 ## Condição de encerramento
 
-O ciclo é ANALISAR → IMPLEMENTAR → CORRIGIR → TESTAR → RETESTAR → VALIDAR → HOMOLOGAR. Repita enquanto houver trabalho viável dentro do escopo. Não encerre após smoke tests, CRUD básico, uma suíte verde ou relatório intermediário.
+O ciclo é ANALISAR → IMPLEMENTAR → CORRIGIR → TESTAR → RETESTAR → VALIDAR → HOMOLOGAR. Avance para o próximo controle pendente quando o atual passar; a aprovação de uma suíte não encerra toda a homologação. Siga os limites e marcos da seção **Eficiência, tentativas e continuidade**: não repita verificações sem mudança nem mantenha tentativas ilimitadas. Se não houver outro controle executável ou a causa alcançar três tentativas sem solução, registre o bloqueio, preserve um checkpoint e encerre o lote como parcial, sem declarar homologação integral.
 
 100% significa todos os controles obrigatórios aplicáveis integralmente aprovados, com evidência vinculada; não é uma promessa de ausência absoluta de defeitos. Controles bloqueados, parciais e pendentes permanecem no denominador. Justifique individualmente os não aplicáveis.
 
