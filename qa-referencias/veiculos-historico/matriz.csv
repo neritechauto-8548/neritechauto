@@ -1,0 +1,25 @@
+ID,Objetivo,Critério de aceitação,Resultado esperado,Resultado observado,Status,Evidência/justificativa
+VH-01,CRUD e vínculo,"Criar, pesquisar, editar e excluir veículo de cliente QA",Interface e persistência refletem as operações,Passou jornada real 2/2,APROVADO,veiculos.spec.ts; checkpoint inicial
+VH-02,Histórico vazio,Abrir histórico de veículo sem OS,Exibir estado sem passagens,Passou jornada real 2/2,APROVADO,veiculos.spec.ts; checkpoint inicial
+VH-03A,OS autorizada,Filtrar e exibir OS autorizada com status nulo,Exibir apenas ao incluir autorizadas,API e UI passaram,APROVADO,veiculos.spec.ts; 67d19133
+VH-03B,OS fechada,Validar OS fechada na interface e persistência,Exibir passagem e dados reais,Consulta isolada passou; UI ainda sem evidência,PENDENTE,VeiculoPostgresIntegrationTest; checkpoint
+VH-03C,Busca e paginação de OS,"Buscar por número/relato, paginar e filtrar status",Resultados e contagens correspondem ao filtro,Busca número na UI e relato/contagem em PostgreSQL isolado; falta paginação na UI,PENDENTE,veiculos.spec.ts; VeiculoPostgresIntegrationTest
+VH-04A,Permissão de leitura,Negar histórico sem permissão de veículo e permitir com visualização,UI e endpoints aplicam perfil autenticado,403 e acesso permitido verificados,APROVADO,permissoes.spec.ts; 0e0ed15d
+VH-04B,Isolamento por empresa,"Consultar detalhe, ordens e PDF de outra empresa",404 e interface sem dados,Duas contas QA reais verificadas,APROVADO,veiculos.spec.ts; 0e0ed15d
+VH-04C,Outros perfis,Verificar operações relevantes sob demais combinações de permissão,Cada ação é autorizada segundo perfil,Cobertura de perfis incompleta,PENDENTE,checkpoint
+VH-05A,PDF OpenPDF,Emitir PDF de OS autorizada com e sem valores,PDF válido contém OS e respeita opção,Texto extraído por pdftotext,APROVADO,veiculos.spec.ts; 36da75d1
+VH-05B,PDF Jasper,Emitir PDF geral com OS autorizada sem itens,PDF válido contém OS integral e ausência de itens sem null,Passou após correção JRXML,APROVADO,veiculos.spec.ts; 263c566f
+VH-05C,Relatório com serviços e filtros,"Verificar itens, comissionado, valores e OS fechada nos relatórios",Conteúdo e filtros correspondem aos registros,Sem cenário integrado suficiente,PENDENTE,checkpoint
+VH-06A,Contraste estados base,Analisar listagem e detalhe em dois temas,Sem violações Axe selecionadas,Quatro scans passaram,APROVADO,veiculos.spec.ts; e9fb3a1c
+VH-06B,Diálogos e Escape,"Abrir filtro, colunas e relatório e fechar com Escape",Diálogo modal abre e fecha por teclado,Foco passou 2/2,APROVADO,veiculos.spec.ts; 46323ce4
+VH-06C,Acessibilidade integral,"Verificar foco, contraste, alvos, zoom real e leitor de tela nos estados aplicáveis",Critérios WCAG aplicáveis comprovados,Scans e Escape são parciais; revisão assistiva pendente,PENDENTE,checkpoint
+VH-07A,Ordenação e limites,Solicitar três ordenações e paginação inválida,Fixture encontrada e limites inválidos retornam 400,API/UI passaram com uma linha,APROVADO,veiculos.spec.ts; ca88eb54
+VH-07B,Ordenação e paginação múltipla,Comparar ordem de vários veículos e carregar próxima página,UI e API retornam ordenação e paginação corretas,Não exercitado com múltiplos registros,PENDENTE,checkpoint
+VH-07C,Filtro e colunas,Resetar filtro; salvar/restaurar colunas e recarregar,"Busca limpa, coluna obrigatória e preferência persistem",Foco passou 2/2 e restaurou preferência,APROVADO,veiculos.spec.ts; 522bab62
+VH-07D,Recuperação de listagem,Falhar primeira consulta e tentar novamente,Erro visível; segunda consulta real 200,503 simulado e recuperação passaram,APROVADO,veiculos.spec.ts; 46323ce4
+VH-08,Campos de cadastro,"Validar campos, máscaras, obrigatoriedade e limites aplicáveis",Valores válidos persistem e inválidos são rejeitados,Cadastro básico e unitários existem; limites não completos,PENDENTE,checkpoint; cadastro-veiculo-reference.spec.ts
+VH-09,Foto e acessórios,"Validar upload, remoção e conferência de acessórios",Ações e persistência seguem regras do produto,Sem evidência integral,PENDENTE,cadastro-veiculo.html
+VH-10,Busca interna e FIPE,Validar busca por placa/chassi e falhas de catálogo no DEV,Sem duplicidade; falha é recuperável,Mocks unitários existentes; fluxo real/falhas pendentes,PENDENTE,cadastro-veiculo-reference.spec.ts
+VH-11,Movimentos e transferência,Verificar transferência e quilometragem com histórico,Mudanças e proteção persistem por tenant,Teste Java isolado passou; UI pendente,PENDENTE,VeiculoPostgresIntegrationTest
+VH-12,Integrações externas em produção,Verificar disponibilidade FIPE em produção,Fora da homologação DEV da tela,Disponibilidade de produção fora do escopo,NÃO APLICÁVEL,checkpoint — integração externa em produção
+VH-13,Carga,Executar benchmark de carga,Métricas comparadas ao SLO,Sem SLO nem alteração de desempenho no escopo,NÃO APLICÁVEL,checkpoint — ausência de SLO

@@ -71,3 +71,7 @@ Cenário DEV existente passou **2/2** em 25,7 s (116 s com startup). O filtro av
 ## Retomada — recuperação e teclado
 
 Com uma resposta 503 simulada apenas na primeira leitura, a listagem exibiu erro e `Tentar novamente` recuperou a resposta real HTTP 200. Os diálogos Filtro, Colunas e Relatórios abriram com `aria-modal=true` e fecharam por Escape. Playwright focado **2/2**, 15,2 s (106 s com startup). A primeira tentativa havia acionado o botão homônimo do menu global; o seletor foi limitado à página e retestado. O foco não comprova retorno de foco nem leitor de tela.
+
+## Matriz por objetivo
+
+A matriz inicial foi desdobrada em `matriz.csv`, com critérios, resultados, evidências e estados independentes. Ela é um inventário inicial dos comportamentos já identificados; não deve ser usada como percentual de cobertura da tela antes de concluir a engenharia reversa dos campos e estados. Mantidos os grupos VH-01–VH-07 deste checkpoint como histórico e referências aos controles correspondentes na matriz.
