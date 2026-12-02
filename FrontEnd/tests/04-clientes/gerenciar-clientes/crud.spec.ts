@@ -349,15 +349,36 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
   const { headers } = await autenticarApi(page);
   let clienteId: number | undefined;
   let placa: string | undefined;
+  let criacoesCliente = 0;
   let gravacoesContatoPorId = 0;
   page.on('request', requisicao => {
     const caminho = new URL(requisicao.url()).pathname;
+    if (requisicao.method() === 'POST' && caminho.endsWith('/v1/clientes')) criacoesCliente++;
     if (/\/v1\/clientes\/\d+\/contatos(?:\/\d+)?$/.test(caminho)
       && ['POST', 'PUT', 'DELETE'].includes(requisicao.method())) gravacoesContatoPorId++;
   });
   try {
     await page.getByRole('button', { name: 'Novo cliente', exact: true }).click();
-    const cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
+    let cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
+    const nomeCancelado = `Rascunho cancelado QA ${Date.now()}`;
+    await cadastro.getByPlaceholder('Informe o nome completo', { exact: true }).fill(nomeCancelado);
+    await cadastro.getByRole('button', { name: /Adicionar contato$/ }).click();
+    const contatoCancelado = page.getByRole('dialog', { name: 'Criação do contato', exact: true });
+    await contatoCancelado.getByRole('textbox', { name: /^Nome/ }).fill('Contato descartado');
+    await contatoCancelado.getByRole('button', { name: /Adicionar contato$/ }).click();
+    await contatoCancelado.getByRole('combobox', { name: /Tipo de contato/ }).selectOption({ label: 'Outros' });
+    await contatoCancelado.getByPlaceholder('Informe o contato').fill(`cancelado-${Date.now()}@example.test`);
+    await contatoCancelado.getByRole('button', { name: /Cadastrar contato$/ }).click();
+    await expect(contatoCancelado).toBeHidden();
+    await cadastro.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(cadastro).toBeHidden();
+    expect(criacoesCliente).toBe(0);
+    expect(gravacoesContatoPorId).toBe(0);
+
+    await page.getByRole('button', { name: 'Novo cliente', exact: true }).click();
+    cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
+    await expect(cadastro.getByPlaceholder('Informe o nome completo', { exact: true })).toHaveValue('');
+    await expect(cadastro.locator('.nt-ref-contact-row')).toHaveCount(0);
     await cadastro.getByRole('button', { name: 'Pessoa jurídica', exact: true }).click();
     const tipoContribuinte = cadastro.getByRole('combobox', { name: 'Tipo de contribuinte', exact: true });
     await expect(tipoContribuinte).toHaveValue('CONTRIBUINTE_ICMS');
@@ -500,6 +521,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     const respostaContatoCriado = await criacaoContatoApi;
     expect(respostaContatoCriado.status()).toBe(201);
+    expect(criacoesCliente).toBe(1);
     expect(gravacoesContatoPorId).toBe(1);
     const consultaContatosCliente = await page.request.get(`${apiURL}/v1/clientes/${clienteId}/contatos`, { headers });
     expect(consultaContatosCliente.status()).toBe(200);

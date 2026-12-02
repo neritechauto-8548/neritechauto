@@ -223,7 +223,9 @@
       <small>Preencha as informações para registrar um novo cliente</small>
     </div>
   </ng-template>
-  <cadastro-cliente [modalMode]="true" (saved)="onQuickClientSaved()" (canceled)="onQuickClientCanceled()" />
+  @if (isQuickFormOpen) {
+    <cadastro-cliente [modalMode]="true" (saved)="onQuickClientSaved()" (canceled)="onQuickClientCanceled()" />
+  }
 </p-dialog>
 
 
