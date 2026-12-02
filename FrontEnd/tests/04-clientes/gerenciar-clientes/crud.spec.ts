@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Response } from './../../../playwright/fixtures/index';
-import type { Route } from '@playwright/test';
+import type { Request, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function abrirClientes(page: Page): Promise<void> {
@@ -1536,6 +1536,33 @@ test('anexa, baixa e exclui documentos pela tela do cliente', {
     const documentosVazios = await documentosAposArquivoInvalido.json();
     expect(documentosVazios?.data?.totalElements ?? documentosVazios?.totalElements).toBe(0);
 
+    const tamanhoMaximoAnexo = 5 * 1024 * 1024;
+    const arquivoAcimaDoLimite = Buffer.alloc(tamanhoMaximoAnexo + 1, 0x20);
+    Buffer.from('%PDF-1.4\n').copy(arquivoAcimaDoLimite);
+    let uploadsPelaInterface = 0;
+    const contarUploadPelaInterface = (requisicao: Request) => {
+      if (requisicao.method() === 'POST' && new URL(requisicao.url()).pathname === `${new URL(documentosUrl).pathname}/upload`) {
+        uploadsPelaInterface++;
+      }
+    };
+    page.on('request', contarUploadPelaInterface);
+    await seletorArquivo.setInputFiles({
+      name: 'anexo-acima-de-5mb.pdf', mimeType: 'application/pdf', buffer: arquivoAcimaDoLimite,
+    });
+    await expect(page.locator('.nt-toast-config').getByText('Envie PDF, JPG ou PNG com até 5 MB.', { exact: true }).last())
+      .toBeVisible();
+    expect(uploadsPelaInterface).toBe(0);
+
+    const uploadAcimaDoLimiteNoServidor = await page.request.post(`${documentosUrl}/upload`, {
+      headers,
+      multipart: {
+        tipoDocumento: 'OUTROS',
+        file: { name: 'anexo-acima-de-5mb.pdf', mimeType: 'application/pdf', buffer: arquivoAcimaDoLimite },
+      },
+    });
+    expect(uploadAcimaDoLimiteNoServidor.status()).toBe(400);
+    expect((await page.request.get(documentosUrl, { headers })).status()).toBe(200);
+
     const conteudoFalsoPdf = Buffer.from('isto não é um PDF');
     const uploadFalso = page.waitForResponse(resposta => resposta.request().method() === 'POST'
       && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`);
@@ -1546,7 +1573,9 @@ test('anexa, baixa e exclui documentos pela tela do cliente', {
     await expect(page.locator('.nt-toast-config').getByText('Envio incompleto', { exact: true })).toBeVisible();
     await expect(anexos.getByText('Não há dados', { exact: true })).toBeVisible();
 
-    const pdf = Buffer.from('%PDF-1.4\n1 0 obj <<>> endobj\n%%EOF\n');
+    const pdf = Buffer.alloc(tamanhoMaximoAnexo, 0x20);
+    Buffer.from('%PDF-1.4\n1 0 obj <<>> endobj\n').copy(pdf);
+    Buffer.from('\n%%EOF\n').copy(pdf, pdf.length - Buffer.byteLength('\n%%EOF\n'));
     const uploadValido = page.waitForResponse(resposta => resposta.request().method() === 'POST'
       && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`);
     await seletorArquivo.setInputFiles({
@@ -1581,8 +1610,55 @@ test('anexa, baixa e exclui documentos pela tela do cliente', {
     expect((await exclusao).status()).toBe(204);
     await expect(linhaDocumento).toBeHidden();
 
+    const arquivoParcialPersistido = {
+      name: 'parcial-persistido.pdf', mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\nparcial\n%%EOF\n'),
+    };
+    const arquivoParcialPendente = {
+      name: 'parcial-pendente.png', mimeType: 'image/png',
+      buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
+    };
+    const primeiraRespostaUpload = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`);
+    let uploadsParciaisInterceptados = 0;
+    const rotaUploadParcial = async (rota: Route) => {
+      uploadsParciaisInterceptados++;
+      if (uploadsParciaisInterceptados === 1) {
+        await rota.continue();
+        return;
+      }
+      await primeiraRespostaUpload;
+      await rota.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Falha simulada' }) });
+    };
+    const rotaDocumentos = '**/documentos/upload*';
+    await page.route(rotaDocumentos, rotaUploadParcial);
+    await seletorArquivo.setInputFiles([arquivoParcialPersistido, arquivoParcialPendente]);
+    await expect(page.locator('.nt-toast-config').getByText('Envio incompleto', { exact: true })).toBeVisible();
+    expect(uploadsParciaisInterceptados).toBe(2);
+
+    const aposFalhaParcial = await page.request.get(documentosUrl, { headers, params: { page: 0, size: 10 } });
+    expect(aposFalhaParcial.status()).toBe(200);
+    const documentosParciais = (await aposFalhaParcial.json())?.data?.content ?? [];
+    expect(documentosParciais.map((documento: any) => documento.arquivoNome)).toContain('parcial-persistido.pdf');
+    expect(documentosParciais.map((documento: any) => documento.arquivoNome)).not.toContain('parcial-pendente.png');
+
+    await page.unroute(rotaDocumentos, rotaUploadParcial);
+    const recuperacaoParcial = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`);
+    await seletorArquivo.setInputFiles(arquivoParcialPendente);
+    expect((await recuperacaoParcial).status()).toBe(201);
+    const aposRecuperacaoParcial = await page.request.get(documentosUrl, { headers, params: { page: 0, size: 10 } });
+    expect(aposRecuperacaoParcial.status()).toBe(200);
+    const documentosRecuperados = (await aposRecuperacaoParcial.json())?.data?.content ?? [];
+    expect(documentosRecuperados.map((documento: any) => documento.arquivoNome)).toEqual(expect.arrayContaining([
+      'parcial-persistido.pdf', 'parcial-pendente.png',
+    ]));
+    await expect(anexos.getByRole('row').filter({ hasText: 'parcial-persistido.pdf' })).toBeVisible();
+    await expect(anexos.getByRole('row').filter({ hasText: 'parcial-pendente.png' })).toBeVisible();
+
     const screenshot = info.outputPath('cliente-anexos-ui.png');
-    await anexos.screenshot({ path: screenshot, animations: 'disabled' });
+    await page.screenshot({ path: screenshot, animations: 'disabled' });
+    page.off('request', contarUploadPelaInterface);
   } finally {
     if (clienteId) {
       const listagem = await page.request.get(`${apiClientes}/${clienteId}/documentos`, {
