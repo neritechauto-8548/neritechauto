@@ -14,10 +14,11 @@ Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DE
 
 Nesta retomada, CLI-UI-009 passou no Playwright focado (2/2, incluindo login real) e na regressão completa `tests/04-clientes` (16/16: setup de autenticação e 15 cenários de produto, sem falhas, ignorados ou instabilidade). A navegação consultou o endpoint DEV real autenticado e validou as métricas com estados controlados. O relatório revelou que `INATIVO` era contado também como `ATIVO`; o componente passou a comparar status normalizados por igualdade exata.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 165 têm ao menos um cenário executado (73,7%) e 59 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 167 têm ao menos um cenário executado (74,6%) e 57 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
+- **CLI-UI-013/014 — pesquisa e carregamento de categorias:** o cenário CRUD existente valida GET inicial, filtro autenticado, conteúdo vindo do PostgreSQL DEV, alerta após falha 503 simulada e recuperação por nova consulta 200. O teste real de escrita limpa categoria e cliente em `finally`; a consulta posterior encontrou zero resíduos. Focado 2/2 e regressão 16/16. Combinações de acento/case e permissões sem ADMIN permanecem pendentes.
 - **CLI-UI-009 — navegação para relatório de clientes:** a rota foi aberta pela tela Gerenciar clientes com sessão real; `GET /api/v1/relatorios/clientes-dados` retornou 200 com Bearer. O Playwright conferiu contagem total, estados e PF/PJ a partir do payload real acrescido de fixtures em memória, sem escrita. A comparação por igualdade exata corrige `Inativo` sendo somado como `Ativo`. Focado 2/2 e regressão 16/16.
 - **CLI-UI-006 — retry da listagem:** validada a mensagem de erro transitório, o acionador `Tentar novamente` e o retorno bem-sucedido à listagem com uma nova requisição autenticada à API DEV. A resposta 503 foi injetada apenas na primeira leitura pelo teste; a segunda consulta real retornou 200.
 
@@ -26,16 +27,17 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 165 tê
 - **Melhorias de QA:** isolamento e limpeza de dados sintéticos em testes de escrita; cliente próprio para o teste de veículo; seletor de status e autocomplete alinhados aos rótulos visíveis; jornadas de edição, contatos, endereços e anexos pela tela; screenshots preservadas em `evidencias/`.
 - **Retomada de colunas:** extensão do cenário de paginação existente para buscar opções e selecionadas, fechar o diálogo pelo X/máscara, manter aberto ao clicar no conteúdo, reordenar em ambas as direções, restaurar os padrões sem salvar e conferir persistência após reload. A primeira execução apontou uma expectativa invertida no teste; o snapshot mostrou a aplicação restaurando a ordem como solicitado e o teste foi corrigido.
 - **Produção alterada:** CSS global e template/componente Angular; sem alteração em backend, API ou migration.
-- **Controles exercitados:** 165/224 (73,7%). **Parcial:** 0. **Sem evidência suficiente:** 59.
+- **Controles exercitados:** 167/224 (74,6%). **Parcial:** 0. **Sem evidência suficiente:** 57.
 
 ## Testes e banco
 
 | Camada | Resultado |
 |---|---|
 | Playwright integrado focado | 2/2 passaram por cenário de etiquetas com setup real: endereço principal, contatos da empresa e usuário emissor |
+| Playwright integrado focado em CLI-UI-013/014 | 2/2 passaram: login real + cenário; GET filtrado Bearer, erro 503 na resposta do navegador e recuperação 200; cleanup DEV confirmado |
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
-| Playwright integrado em `tests/04-clientes` | 16/16 passaram, incluindo setup com login real e 15 cenários de produto (inclui CLI-UI-009); 0 falhos, 0 ignorados ou instáveis |
+| Playwright integrado em `tests/04-clientes` | 16/16 passaram, incluindo setup com login real e 15 cenários de produto (inclui CLI-UI-009 e CLI-UI-013/014); 0 falhos, 0 ignorados ou instáveis |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
@@ -57,7 +59,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 59 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. O próximo controle sem evidência suficiente é `CLI-UI-013` (`buscaCategoria`).
+Faltam 57 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. O próximo controle sem evidência suficiente é `CLI-UI-018` (`abrirVeiculos(row)`).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
