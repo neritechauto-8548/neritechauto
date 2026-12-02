@@ -16,7 +16,7 @@ Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e
 
 CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 174 têm ao menos um cenário executado (77,7%) e 50 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 176 têm ao menos um cenário executado (78,6%) e 48 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -32,8 +32,9 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 174 tê
 - **CLI-UI-028 — filtro por CPF/CNPJ:** o cenário PJ existente gera um CNPJ válido sintético, valida o documento pela API DEV, confirma sua persistência por GET autenticado, filtra pelo CNPJ pontuado e verifica um único resultado; busca por prefixo parcial retorna zero. O enriquecimento opcional da BrasilAPI foi interceptado para manter os testes no DEV. Cleanup verificado no PostgreSQL. Focado 2/2 e regressão completa 17/17. CPF, combinações adicionais e outros perfis seguem pendentes.
 - **CLI-UI-030 — filtro por contato:** o cenário PJ existente pesquisa pelo trecho único do contato vinculado em caixa alta, verifica que o filtro autenticado retorna o cliente correto e que termo inexistente retorna zero. O backend compara o contato por subconsulta associada à empresa autenticada. Cleanup confirmado no PostgreSQL. Playwright focado 2/2 e regressão completa 17/17.
 - **CLI-UI-031 — tipo de pessoa:** o filtro PJ combinado ao CNPJ persistido retornou somente o cliente correto; PF combinado ao mesmo documento retornou zero. A API real recebeu enum `tipoCliente` com Bearer e respondeu 200. Cleanup confirmou zero clientes, contatos e veículos sintéticos; teste focado 2/2 e regressão 17/17.
+- **CLI-UI-032 — gênero e CLI-UI-036 — Resetar:** o cadastro PF feito pela tela persistiu gênero F; filtro feminino com busca única retornou o cliente e masculino retornou zero. Resetar removeu o parâmetro avançado `sexo` e manteve a busca simples. Playwright focado 2/2, GETs reais autenticados 200 e cleanup DEV confirmado. A regressão integral de 17/17 é anterior a esta alteração e será repetida após CLI-UI-033/034.
 - **Produção alterada:** CSS global e template/componente Angular; sem alteração em backend, API ou migration.
-- **Controles exercitados:** 174/224 (77,7%). **Parcial:** 0. **Sem evidência suficiente:** 50.
+- **Controles exercitados:** 176/224 (78,6%). **Parcial:** 0. **Sem evidência suficiente:** 48.
 
 ## Testes e banco
 
@@ -46,6 +47,7 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 174 tê
 | Playwright integrado focado em CLI-UI-028 | 2/2 passaram: login real + cenário; CNPJ validado e persistido, filtro formatado Bearer com um resultado, prefixo parcial com zero e cleanup confirmado |
 | Playwright integrado focado em CLI-UI-030 | 2/2 passaram: login real + cenário; filtro de contato em maiúsculas com resultado vinculado, termo inexistente com zero e cleanup confirmado |
 | Playwright integrado focado em CLI-UI-031 | 2/2 passaram: login real + cenário; tipo PJ e CNPJ retornaram o cliente persistido; tipo PF com o mesmo documento retornou zero; cleanup confirmado |
+| Playwright integrado focado em CLI-UI-032/036 | 2/2 passaram: login real + cenário; gênero F encontrou PF persistida, M retornou zero; Resetar retirou `sexo` e preservou `busca`; cleanup confirmado |
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
 | Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–031); 0 falhos, 0 ignorados ou instáveis |
@@ -70,7 +72,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 50 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–031` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-032` (gênero no filtro avançado).
+Faltam 48 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–032` e `CLI-UI-036` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-033` (placa no filtro avançado).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.

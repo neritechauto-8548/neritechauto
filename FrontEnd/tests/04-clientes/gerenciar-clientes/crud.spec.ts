@@ -177,6 +177,7 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
     await expect(cadastro).toBeVisible();
     await documento.clear();
     await expect(page.locator('.nt-toast-config .p-toast-message')).toHaveCount(0, { timeout: 10_000 });
+    await cadastro.getByRole('combobox', { name: 'Gênero', exact: true }).selectOption({ label: 'Feminino' });
 
     for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -193,9 +194,76 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
     await cadastrar.click();
     const respostaCriacao = await criacao;
     expect(respostaCriacao.status()).toBe(201);
+    expect(respostaCriacao.request().postDataJSON()?.sexo).toBe('F');
     clienteId = idDaResposta(await respostaCriacao.json());
+    const leituraClienteCriado = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
+    expect(leituraClienteCriado.status()).toBe(200);
+    const clienteCriado = await leituraClienteCriado.json();
+    expect((clienteCriado?.data ?? clienteCriado).sexo).toBe('F');
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
-    await pesquisar(page, nome);
+
+    const abrirFiltro = page.locator('main button.nt-clients-outline[aria-expanded]');
+    const filtro = page.getByRole('dialog', { name: 'Filtro avançado de clientes', exact: true });
+    await abrirFiltro.click();
+    const genero = filtro.getByRole('combobox', { name: 'Gênero', exact: true });
+    await genero.selectOption('F');
+    const buscaGeneroFeminino = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('sexo') === 'F' && !url.searchParams.has('busca');
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaGeneroFeminino = await buscaGeneroFeminino;
+    expect(respostaGeneroFeminino.status()).toBe(200);
+    expect(respostaGeneroFeminino.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    const payloadGeneroFeminino = await respostaGeneroFeminino.json();
+    const paginaGeneroFeminino = payloadGeneroFeminino?.data ?? payloadGeneroFeminino;
+    expect(paginaGeneroFeminino.totalElements).toBeGreaterThan(0);
+    expect((paginaGeneroFeminino.content ?? []).every((cliente: any) => cliente.sexo === 'F')).toBe(true);
+
+    const buscaNomeFeminino = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === nome && url.searchParams.get('sexo') === 'F';
+    });
+    await page.getByRole('searchbox', { name: 'Pesquisar clientes', exact: true }).fill(nome);
+    const respostaNomeFeminino = await buscaNomeFeminino;
+    expect(respostaNomeFeminino.status()).toBe(200);
+    const payloadNomeFeminino = await respostaNomeFeminino.json();
+    const paginaNomeFeminino = payloadNomeFeminino?.data ?? payloadNomeFeminino;
+    expect(paginaNomeFeminino.totalElements).toBe(1);
+    expect((paginaNomeFeminino.content ?? []).map((cliente: any) => Number(cliente.id))).toEqual([clienteId]);
+    expect(paginaNomeFeminino.content[0]?.sexo).toBe('F');
+
+    await abrirFiltro.click();
+    await genero.selectOption('M');
+    const buscaNomeMasculino = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === nome && url.searchParams.get('sexo') === 'M';
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaNomeMasculino = await buscaNomeMasculino;
+    expect(respostaNomeMasculino.status()).toBe(200);
+    const payloadNomeMasculino = await respostaNomeMasculino.json();
+    const paginaNomeMasculino = payloadNomeMasculino?.data ?? payloadNomeMasculino;
+    expect(paginaNomeMasculino.totalElements).toBe(0);
+
+    await abrirFiltro.click();
+    const resetGenero = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === nome && !url.searchParams.has('sexo');
+    });
+    await filtro.getByRole('button', { name: 'Resetar', exact: true }).click();
+    const respostaResetGenero = await resetGenero;
+    expect(respostaResetGenero.status()).toBe(200);
+    const payloadResetGenero = await respostaResetGenero.json();
+    const paginaResetGenero = payloadResetGenero?.data ?? payloadResetGenero;
+    expect(paginaResetGenero.totalElements).toBe(1);
+    expect((paginaResetGenero.content ?? []).map((cliente: any) => Number(cliente.id))).toEqual([clienteId]);
+    await filtro.getByRole('button', { name: 'Cancelar', exact: true }).click();
+
     await page.getByRole('button', { name: nome, exact: true }).click();
     await expect(page).toHaveURL(/\/cliente\/editar\/\d+/);
     const nomeEdicao = page.getByPlaceholder('Informe um nome completo', { exact: true });
