@@ -21,7 +21,7 @@
 **Commit publicado do limite superior de etiquetas:** `a4f0d53b` (`origin/neritech/master`).
 **Resultado vigente v1.3:** **PARCIALMENTE HOMOLOGADO — 228/229 (99,6%); `A11Y-CLI-01` pendente.**
 **Parecer vigente:** **NO-GO para homologação integral/HML.**
-**Commit publicado da entrega v1.3:** `d2c449b1` (`origin/neritech/master`), SHA remoto confirmado.
+**Commit publicado da entrega v1.3:** `d2c449b1`; checkpoint de publicação `ec08edde`. Ambos confirmados em `origin/neritech/master`.
 
 ## Resultado vigente v1.3
 

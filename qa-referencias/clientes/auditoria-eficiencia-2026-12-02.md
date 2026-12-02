@@ -3,7 +3,7 @@
 **Data:** 02/12/2026 UTC
 **Branch:** `neritech/master`
 **HEAD de referência da rodada:** `90a546e4`
-**Commit v1.3 publicado:** `d2c449b1`, confirmado na branch remota.
+**Commit v1.3 publicado:** `d2c449b1`; registro de publicação `ec08edde`, ambos confirmados na branch remota.
 **Estado:** homologação DEV parcial; sem aprovação integral presumida.
 
 ## Causas identificadas
