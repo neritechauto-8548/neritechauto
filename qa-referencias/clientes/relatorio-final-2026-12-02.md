@@ -16,7 +16,7 @@ Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e
 
 CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 183 têm ao menos um cenário executado (81,7%) e 41 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 184 têm ao menos um cenário executado (82,1%) e 40 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -39,8 +39,9 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 183 tê
 - **CLI-UI-105 — alternar para Pessoa Física:** no formulário real, o cenário alternou PF→PJ→PF, validou o CNPJ incompleto pelo endpoint local autenticado (200, `data=false`), confirmou CPF selecionado, limpeza do CNPJ e nome preservado; o cadastro PF subsequente foi persistido e lido. Focado 2/2 e regressão completa 17/17. A primeira execução encontrou diferença do envelope padrão `data` na asserção; corrigida, e a regressão foi repetida com Angular/API gerenciados após a interrupção por um Angular não gerenciado. Evidência em `evidencias/cliente-pessoa-fisica-alternado.png`; PostgreSQL confirmou zero cliente/endereço/OS QA residual.
 - **CLI-UI-108 — documento de identificação estrangeiro:** a tela aceitou um identificador sintético de 80 caracteres; `maxlength=80` foi conferido e o mesmo valor apareceu no POST autenticado e no GET posterior do PostgreSQL DEV. Focado 2/2, regressão 17/17 e cleanup confirmado. Formatos alternativos e comportamento acima do limite ainda não foram exercitados. Evidência em `evidencias/cliente-documento-estrangeiro-80.png`.
 - **CLI-UI-113 — indicador fiscal PJ:** selecionar PJ definiu `CONTRIBUINTE_ICMS` por padrão; o cenário percorreu as três opções e persistiu `CONTRIBUINTE_ISENTO`, confirmado por POST e GET Bearer. Focado 2/2, regressão completa 17/17 e cleanup PostgreSQL confirmado. Evidência em `evidencias/cliente-pj-indicador-isencao.png`.
+- **CLI-UI-120 — inscrição municipal PJ:** o campo aceitou exatamente 20 caracteres (`maxlength=20`); o POST autenticado e o GET do registro confirmaram o mesmo valor. Playwright focado 2/2 e regressão DEV `tests/04-clientes` 17/17; o PostgreSQL confirmou a remoção dos dados sintéticos. Formatos alternativos, campo vazio e tentativa acima do limite seguem pendentes. Evidência em `evidencias/cliente-inscricao-municipal-20.png`.
 - **Produção alterada:** CSS global e template/componente Angular; sem alteração em backend, API ou migration.
-- **Controles exercitados:** 183/224 (81,7%). **Parcial:** 0. **Sem evidência suficiente:** 41.
+- **Controles exercitados:** 184/224 (82,1%). **Parcial:** 0. **Sem evidência suficiente:** 40.
 
 ## Testes e banco
 
@@ -60,9 +61,10 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 183 tê
 | Playwright integrado focado em CLI-UI-105 | 2/2 passaram após alinhar a asserção ao envelope `data`: login real + cenário; alternância PJ→PF limpou CNPJ, preservou nome, validação autenticada 200/false; cleanup confirmado |
 | Playwright integrado focado em CLI-UI-108 | 2/2 passaram: login real + cenário; documento estrangeiro com 80 caracteres enviado no POST e recuperado no GET autenticado; cleanup confirmado |
 | Playwright integrado focado em CLI-UI-113 | 2/2 passaram: login real + cenário; default `CONTRIBUINTE_ICMS`, as três opções selecionadas e `CONTRIBUINTE_ISENTO` persistido no POST/GET; cleanup confirmado |
+| Playwright integrado focado em CLI-UI-120 | 2/2 passaram: login real + cenário; inscrição municipal com 20 caracteres (`maxlength=20`) confirmada no POST/GET; cleanup PostgreSQL confirmado |
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
-| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–034, CLI-UI-036, CLI-UI-049, CLI-UI-104, CLI-UI-105, CLI-UI-108 e CLI-UI-113); 0 falhos, 0 ignorados ou instáveis |
+| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–034, CLI-UI-036, CLI-UI-049, CLI-UI-104, CLI-UI-105, CLI-UI-108, CLI-UI-113 e CLI-UI-120); 0 falhos, 0 ignorados ou instáveis |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
@@ -84,7 +86,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 41 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108` e `CLI-UI-113` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-120` (inscrição municipal).
+Faltam 40 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108`, `CLI-UI-113` e `CLI-UI-120` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-121` (inscrição estadual).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
