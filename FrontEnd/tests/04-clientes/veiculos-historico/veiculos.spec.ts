@@ -126,6 +126,15 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
 
     await salvar.click();
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
+    await page.goto('/cliente/historico-veiculos', { waitUntil: 'commit' });
+    await expect(page.getByRole('heading', { level: 1, name: /Histórico de veículos/ })).toBeVisible();
+    const buscaHistorico = page.getByRole('searchbox', { name: /Pesquisar/ }).first();
+    await buscaHistorico.fill(placa);
+    const linhaHistorico = page.getByRole('row').filter({ hasText: placa });
+    await expect(linhaHistorico).toBeVisible();
+    await linhaHistorico.getByRole('link').first().click();
+    await expect(page.getByRole('heading', { level: 1, name: new RegExp(placa) })).toBeVisible();
+    await expect(page.getByText('Não há dados de passagem do veículo')).toBeVisible();
     await page.evaluate(() => localStorage.setItem('neritech-clients-column-order', JSON.stringify([
       'cliente', 'cpf', 'categoria', 'tipo', 'criacao', 'veiculos',
     ])));
