@@ -548,6 +548,7 @@ export class Cliente implements OnInit, OnDestroy {
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[char]);
     const columns = Math.min(4, Math.max(1, Number(this.labelsColumns) || 3));
     const addressColumns = this.labelAddressColumnCount;
+    const printSheet = this.labelsSheet === 'CARTA' ? 'letter' : 'A4';
     const font = Math.min(18, Math.max(7, Number(this.labelsFontSize) || 9));
     const top = Math.min(30, Math.max(0, Number(this.labelsMarginTop) || 0));
     const right = Math.min(30, Math.max(0, Number(this.labelsMarginRight) || 0));
@@ -576,7 +577,7 @@ export class Cliente implements OnInit, OnDestroy {
         addressMarkup + '</article>';
     }).join('');
     const markup = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas NERITECH AUTO</title>' +
-      '<style>@page{size:'+this.labelsSheet+' '+this.labelsOrientation+';margin:'+top+'mm '+right+'mm '+bottom+'mm '+left+'mm}body{margin:0;font-family:Arial,sans-serif}' +
+      '<style>@page{size:'+printSheet+' '+this.labelsOrientation+';margin:'+top+'mm '+right+'mm '+bottom+'mm '+left+'mm}body{margin:0;font-family:Arial,sans-serif}' +
       'main{display:grid;grid-template-columns:repeat('+columns+',minmax(0,1fr));gap:'+gap+'mm}' +
       'article{box-sizing:border-box;min-height:'+(this.labelsAutomaticHeight ? 'auto' : Math.min(200,Math.max(10,Number(this.labelsHeight)))+'mm')+';padding:3mm;text-align:'+this.labelsAlign+';border:'+
         (this.labelsWithBorder ? '1px solid #b9c0c9' : '1px solid transparent')+

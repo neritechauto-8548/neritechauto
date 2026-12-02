@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Response } from './../../../playwright/fixtures/index';
 import type { Request, Route } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 async function abrirClientes(page: Page): Promise<void> {
   await page.goto('/cliente/listar', { waitUntil: 'commit' });
@@ -2554,7 +2554,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await printEvidence(2);
     await etiquetas.locator('footer').getByRole('button', { name: /Salvar PDF/ }).click();
     const impressao = await printEvidence(3);
-    expect(impressao.html).toContain('@page{size:CARTA landscape');
+    expect(impressao.html).toContain('@page{size:letter landscape');
     expect(impressao.html).toContain('grid-template-columns:repeat(4');
     expect(impressao.html).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
     expect(impressao.html).toContain('Rua Principal QA');
@@ -2574,6 +2574,21 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     expect(impressao.nomes).toContain(nomeComMarkup);
     expect(impressao.nomeHtml).toContain('&lt;img');
     expect(impressaoToolbar.html).toBe(impressao.html);
+
+    const paginaPdfEtiquetas = await page.context().newPage();
+    try {
+      await paginaPdfEtiquetas.setContent(impressao.html, { waitUntil: 'load' });
+      const pdfEtiquetas = await paginaPdfEtiquetas.pdf({ preferCSSPageSize: true, printBackground: true });
+      expect(pdfEtiquetas.subarray(0, 5).toString()).toBe('%PDF-');
+      const caixaPdf = pdfEtiquetas.toString('latin1').match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+      expect(caixaPdf).not.toBeNull();
+      expect(Number(caixaPdf?.[1])).toBeCloseTo(792, 0);
+      expect(Number(caixaPdf?.[2])).toBeCloseTo(612, 0);
+      await writeFile(info.outputPath('etiquetas-clientes.pdf'), pdfEtiquetas);
+    } finally {
+      await paginaPdfEtiquetas.close();
+    }
+
     await etiquetas.getByRole('button', { name: /Layout da página/ }).click();
     await etiquetas.getByRole('spinbutton', { name: 'Colunas', exact: true }).fill('2');
     await etiquetas.getByRole('button', { name: /Conteúdo da etiqueta/ }).click();
