@@ -169,7 +169,30 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
     const nomeInput = cadastro.getByPlaceholder('Informe o nome completo', { exact: true });
 
     await nomeInput.fill(nome);
+    const pessoaJuridica = cadastro.getByRole('button', { name: 'Pessoa jurídica', exact: true });
+    await pessoaJuridica.click();
+    await expect(pessoaJuridica).toHaveAttribute('aria-pressed', 'true');
+    await expect(cadastro.getByPlaceholder('Informe a razão social', { exact: true })).toHaveValue(nome);
+    const documentoCnpj = cadastro.getByPlaceholder('Informe um CNPJ', { exact: true });
+    await documentoCnpj.fill('00.000.000/0000-00');
+    const validacaoCnpjInvalido = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/util/documentos/validar')
+        && url.searchParams.get('valor') === '00.000.000/0000-00'
+        && url.searchParams.get('tipo') === 'Jurídica';
+    });
+    const pessoaFisica = cadastro.getByRole('button', { name: 'Pessoa física', exact: true });
+    await pessoaFisica.click();
+    const respostaValidacaoCnpj = await validacaoCnpjInvalido;
+    expect(respostaValidacaoCnpj.status()).toBe(200);
+    const payloadValidacaoCnpj = await respostaValidacaoCnpj.json();
+    expect(payloadValidacaoCnpj?.data ?? payloadValidacaoCnpj).toBe(false);
+    await expect(pessoaFisica).toHaveAttribute('aria-pressed', 'true');
     const documento = cadastro.getByPlaceholder('Informe um CPF', { exact: true });
+    await expect(documento).toHaveValue('');
+    await expect(nomeInput).toHaveValue(nome);
+    await page.screenshot({ path: info.outputPath('cliente-pessoa-fisica-alternado.png') });
     await documento.fill('111.111.111-11');
     await cadastrar.click();
     await expect(page.locator('.nt-toast-config').getByText('CPF Inválido', { exact: true }))
