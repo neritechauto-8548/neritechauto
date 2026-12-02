@@ -496,6 +496,44 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await autorizacaoLgpd.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('cliente-opcoes-legais-pj.png') });
     const documentoCnpj = cadastro.getByPlaceholder('Informe um CNPJ', { exact: true });
+    const cnpjInvalido = '00.000.000/0000-00';
+    await documentoCnpj.fill(cnpjInvalido);
+    await expect(documentoCnpj).toHaveValue(cnpjInvalido);
+    const validacaoCnpjInvalido = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return url.pathname.endsWith('/v1/util/documentos/validar')
+        && url.searchParams.get('valor') === cnpjInvalido
+        && url.searchParams.get('tipo') === 'Jurídica';
+    });
+    await documentoCnpj.blur();
+    const respostaValidacaoCnpjInvalido = await validacaoCnpjInvalido;
+    expect(respostaValidacaoCnpjInvalido.status()).toBe(200);
+    const corpoValidacaoCnpjInvalido = await respostaValidacaoCnpjInvalido.json();
+    expect(corpoValidacaoCnpjInvalido?.data ?? corpoValidacaoCnpjInvalido).toBe(false);
+    await expect(page.locator('.nt-toast-config').getByText('O CNPJ informado não parece ser válido.', { exact: true }))
+      .toBeVisible();
+    expect(consultasBrasilApi).toBe(0);
+
+    const nomeCnpjInvalidoApi = `Cliente PJ CNPJ inválido QA ${Date.now()}`;
+    const rejeicaoCnpjInvalido = await page.request.post(`${apiURL}/v1/clientes`, {
+      headers,
+      data: {
+        tipoCliente: 'PESSOA_JURIDICA',
+        nomeCompleto: nomeCnpjInvalidoApi,
+        razaoSocial: nomeCnpjInvalidoApi,
+        cnpj: '00000000000000',
+      },
+    });
+    expect(rejeicaoCnpjInvalido.status()).toBe(400);
+    const consultaCnpjInvalido = await page.request.get(`${apiURL}/v1/clientes`, {
+      headers,
+      params: { busca: nomeCnpjInvalidoApi },
+    });
+    expect(consultaCnpjInvalido.status()).toBe(200);
+    const payloadConsultaCnpjInvalido = await consultaCnpjInvalido.json();
+    const paginaCnpjInvalido = payloadConsultaCnpjInvalido?.data ?? payloadConsultaCnpjInvalido;
+    expect(paginaCnpjInvalido.totalElements).toBe(0);
+
     const validacaoCnpj = page.waitForResponse(resposta => {
       const url = new URL(resposta.url());
       return url.pathname.endsWith('/v1/util/documentos/validar')
@@ -512,6 +550,10 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     expect(corpoValidacaoCnpj?.data ?? corpoValidacaoCnpj).toBe(true);
     await buscaBrasilApi;
     expect(consultasBrasilApi).toBe(1);
+    await expect(documentoCnpj).toHaveValue(cnpjFormatado);
+    await documentoCnpj.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await expect(page.locator('.nt-toast-config .p-toast-message')).toHaveCount(0, { timeout: 10_000 });
+    await page.screenshot({ path: info.outputPath('cliente-cnpj-validado.png'), mask: [documentoCnpj], maskColor: '#dce6f1' });
     await cadastro.getByRole('button', { name: /Adicionar contato$/ }).click();
     const contato = page.getByRole('dialog', { name: 'Criação do contato', exact: true });
     await contato.getByRole('textbox', { name: /^Nome/ }).fill('Contato fictício');
@@ -555,6 +597,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await cadastro.getByRole('button', { name: /Cadastrar cliente$/ }).click();
     const respostaCriacao = await criacao;
     expect(respostaCriacao.status()).toBe(201);
+    expect(respostaCriacao.request().postDataJSON()?.cnpj).toBe(cnpj);
     expect(respostaCriacao.request().postDataJSON()?.indicadorIsencao).toBe('CONTRIBUINTE_ISENTO');
     expect(respostaCriacao.request().postDataJSON()?.inscricaoMunicipal).toBe(inscricaoMunicipal);
     expect(respostaCriacao.request().postDataJSON()?.inscricaoEstadual).toBe(inscricaoEstadual);

@@ -19,7 +19,7 @@ Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e
 
 CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 214 têm ao menos um cenário executado (95,5%) e 10 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 215 têm ao menos um cenário executado (96,0%) e 9 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -54,9 +54,10 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 214 tê
 - **CLI-UI-155 — voltar do cadastro com rascunho:** a primeira execução comprovou perda silenciosa do nome preenchido. `CadastroCliente` agora compara o estado do formulário com a fotografia inicial e pede confirmação global ao sair de um cadastro novo alterado. Continuar editando manteve o nome; descartar retornou a `/cliente/listar`, preservou os filtros e não enviou POST. O botão Cancelar do cadastro novo usa a mesma proteção. Focado 2/2, regressão DEV `tests/04-clientes` 18/18, 0 falhos/skips/instáveis e PostgreSQL sem cliente QA residual. Evidência: `evidencias/cliente-voltar-rascunho-confirmacao.png`.
 - **CLI-UI-154 — excluir cliente pela tela de edição:** a confirmação global identificou o cliente e explicou o impacto; a ação autenticada respondeu 204, voltou à listagem e GET posterior retornou 404. O bloqueio de exclusão com histórico/veículo (409) já está coberto em INT-CLI-01. Focado 2/2, regressão DEV `tests/04-clientes` 17/17 e PostgreSQL sem cliente QA residual. Evidência: `evidencias/cliente-exclusao-confirmacao.png`. Outros perfis e falhas de serviço permanecem pendentes.
 - **Alteração funcional do lote CLI-UI-143–150:** `CadastroCliente.fecharCategoriasAoClicarFora()` consulta o caminho original do evento para preservar cliques internos durante a troca do botão pelo formulário rápido; o lote CLI-UI-154 adicionou cobertura e evidência, sem mudança em backend, API ou migration.
-- **Controles exercitados:** 214/224 (95,5%). **Parcial:** 0. **Sem evidência suficiente:** 10.
+- **Controles exercitados:** 215/224 (96,0%). **Parcial:** 0. **Sem evidência suficiente:** 9.
 
 - **CLI-UI-158 — CPF de pessoa física:** o formulário bloqueou CPF inválido e manteve o cadastro aberto; a API autenticada rejeitou o documento com HTTP 400 e a consulta confirmou zero resultado. Um CPF sintético válido recebeu HTTP 200/true no endpoint de validação, foi enviado sem máscara no POST 201 e permaneceu normalizado no GET após criação e edição. Foco repetido 2/2 e regressão DEV gerenciada 18/18; PostgreSQL confirmou zero cliente QA residual. Evidência visual com o campo mascarado: `evidencias/cliente-cpf-validado.png`.
+- **CLI-UI-159 — CNPJ de pessoa jurídica:** CNPJ inválido recebeu HTTP 200/false na validação da tela, não acionou BrasilAPI e foi rejeitado pela API autenticada com HTTP 400; busca confirmou zero resultado. CNPJ sintético válido recebeu HTTP 200/true, acionou somente a BrasilAPI interceptada, foi enviado normalizado no POST 201 e recuperado no GET. Foco 2/2 em três execuções, regressão DEV gerenciada 18/18; PostgreSQL sem cliente QA residual. Evidência visual com o campo mascarado: evidencias/cliente-cnpj-validado.png.
 
 ## Testes e banco
 
@@ -92,6 +93,9 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 214 tê
 | Tentativa Playwright descartada após CLI-UI-155 | 16 cenários falharam com `ERR_CONNECTION_REFUSED` quando o Angular não gerenciado encerrou; não contabilizada como defeito. Após a porta 4200 ficar livre, o runner gerenciado repetiu a suíte |
 | Playwright integrado em `tests/04-clientes` após CLI-UI-155 | 18/18 passaram: setup de autenticação real + 17 cenários de produto; 0 falhos, ignorados ou instáveis; teste de retorno com rascunho incluído |
 | Playwright integrado focado em CLI-UI-158 | Reexecução final 2/2: login real + cenário PF; CPF inválido bloqueado na tela e rejeitado pela API (400, sem resultado), CPF válido validado e persistido no POST/GET/PUT; PostgreSQL DEV sem cliente QA residual |
+| Playwright integrado focado em CLI-UI-159 | Reexecução final 2/2: login real + cenário PJ; CNPJ inválido (validação 200/false, POST 400, busca zero), CNPJ válido (validação 200/true, POST 201, GET persistido), BrasilAPI interceptada; PostgreSQL DEV sem cliente QA residual |
+| Tentativa Playwright descartada após CLI-UI-159 | 1/18 setup passou; o primeiro cenário de produto expirou esperando o relatório e os 16 seguintes receberam `ERR_CONNECTION_REFUSED` com Angular fora do PID gerenciado; não contabilizada como defeito. Após a porta 4200 liberar, backend e Angular gerenciados repetiram a suíte |
+| Playwright integrado em tests/04-clientes após CLI-UI-159 | 18/18 passaram: setup de autenticação real + 17 cenários de produto; 0 falhos, ignorados ou instáveis; cenários PF e PJ de documento incluídos |
 | Playwright integrado em `tests/04-clientes` após CLI-UI-158 | 18/18 passaram: setup de autenticação real + 17 cenários de produto; 0 falhos, ignorados ou instáveis; cenário de CPF incluído |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
@@ -114,7 +118,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 10 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente nas etiquetas, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108`, `CLI-UI-113`, `CLI-UI-120`, `CLI-UI-121`, `CLI-UI-122`, `CLI-UI-127–155` e `CLI-UI-158` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-159` (CNPJ).
+Faltam 9 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente nas etiquetas, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108`, `CLI-UI-113`, `CLI-UI-120`, `CLI-UI-121`, `CLI-UI-122`, `CLI-UI-127–155` e `CLI-UI-158–159` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-161` (nome fantasia; CLI-UI-160 já foi exercitado).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.
@@ -140,5 +144,6 @@ Faltam 10 controles e validações adicionais de campos/perfis, falhas do servi�
 - `qa-referencias/clientes/evidencias/cliente-exclusao-confirmacao.png`
 - `qa-referencias/clientes/evidencias/cliente-voltar-rascunho-confirmacao.png`
 - `qa-referencias/clientes/evidencias/cliente-cpf-validado.png` (campo CPF mascarado)
+- qa-referencias/clientes/evidencias/cliente-cnpj-validado.png (CNPJ mascarado)
 - Perfil `/usuarios/me` validado no teste de emissão; nome real omitido das capturas para preservar a identidade.
 - `qa-referencias/clientes/evidencias/etiquetas-clientes-contatos-empresa.png`
