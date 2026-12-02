@@ -498,6 +498,7 @@
 <!-- Contato secundário: drawer sobre o cadastro, seguindo a hierarquia da referência -->
 <p-dialog [(visible)]="showContatoDialog" [modal]="true" [draggable]="false" [resizable]="false" [baseZIndex]="20000" appendTo="body"
   [style]="{width:'min(585px,100vw)',height:'100dvh',maxHeight:'100dvh'}" position="right"
+  [closeAriaLabel]="contatoEditIndex !== null ? 'Fechar edição de contato' : 'Fechar criação de contato'"
   styleClass="nt-reference-client-drawer nt-ref-contact-dialog" [header]="contatoEditIndex !== null ? 'Editar contato' : 'Criação do contato'">
   <div class="nt-ref-contact-layout">
     <div class="nt-ref-contact-scroll">
@@ -535,7 +536,7 @@
 </p-dialog>
 
 <p-dialog [(visible)]="showAnexosDialog" [modal]="true" [draggable]="false" [resizable]="false" [baseZIndex]="20000" appendTo="body"
-  [style]="{width:'min(760px,calc(100vw - 32px))',maxHeight:'min(720px,calc(100dvh - 32px))'}" header="Anexos do cliente" styleClass="nt-client-attachments-dialog">
+  [style]="{width:'min(760px,calc(100vw - 32px))',maxHeight:'min(720px,calc(100dvh - 32px))'}" closeAriaLabel="Fechar anexos do cliente" header="Anexos do cliente" styleClass="nt-client-attachments-dialog">
   <section class="nt-client-attachments-content">
     <header><span>Anexos</span><label class="nt-client-attachments-add">＋ &nbsp; Adicionar anexo<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple (change)="selecionarArquivosAnexos($event)" [disabled]="!canManageDocuments || isSavingDocuments" /></label></header>
     @if (documentosLoading) { <p class="nt-client-attachments-empty">Carregando anexos…</p> }
@@ -553,7 +554,8 @@
 
 @if (enderecoNovoAberto) {
   <p-dialog [(visible)]="enderecoNovoAberto" [modal]="true" [draggable]="false" [resizable]="false" [baseZIndex]="20000" appendTo="body" [dismissableMask]="true"
-    [style]="{width:'min(900px,100vw)',height:'100dvh',maxHeight:'100dvh'}" position="right" [header]="enderecoEmEdicao ? 'Edição de endereço' : 'Cadastro de endereço'"
+    [style]="{width:'min(900px,100vw)',height:'100dvh',maxHeight:'100dvh'}" position="right"
+    [closeAriaLabel]="enderecoEmEdicao ? 'Fechar edição de endereço' : 'Fechar cadastro de endereço'" [header]="enderecoEmEdicao ? 'Edição de endereço' : 'Cadastro de endereço'"
     styleClass="nt-reference-client-drawer nt-client-address-dialog">
     <div class="nt-client-address-drawer">
       <div class="nt-client-address-drawer-body">

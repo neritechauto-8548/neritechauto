@@ -1314,3 +1314,77 @@ html.theme-dark body .nt-client-quick-dialog .nt-ref-client-modal .nt-ref-form-g
   opacity: 1;
 }
 html.theme-dark .nt-reference-client-drawer .nt-reference-drawer-intro { color: #cbd5e1 !important; }
+
+/* Os drawers de contato, endereço e anexos são movidos para o body pelo PrimeNG. */
+html.theme-dark body .nt-ref-contact-dialog.p-dialog,
+html.theme-dark body .nt-ref-contact-dialog .p-dialog-header,
+html.theme-dark body .nt-ref-contact-dialog .p-dialog-content,
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-layout,
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-scroll,
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-data,
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-channel-row,
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-footer,
+html.theme-dark body .nt-client-address-dialog.p-dialog,
+html.theme-dark body .nt-client-address-dialog .p-dialog-header,
+html.theme-dark body .nt-client-address-dialog .p-dialog-content,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-drawer,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-drawer-body,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-drawer-footer,
+html.theme-dark body .nt-client-attachments-dialog.p-dialog,
+html.theme-dark body .nt-client-attachments-dialog .p-dialog-header,
+html.theme-dark body .nt-client-attachments-dialog .p-dialog-content,
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content {
+  background: #262626 !important;
+  color: #e5e7eb !important;
+  border-color: #454545 !important;
+}
+
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-channels > h2,
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-data .nt-ref-form-grid label,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-section-title,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-fields label,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-description,
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content > header,
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content th,
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content td {
+  color: #e5e7eb !important;
+}
+
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-data .nt-ref-form-grid :is(input:not([type="checkbox"]), select, textarea),
+html.theme-dark body .nt-client-address-dialog .nt-client-address-fields :is(input, select),
+html.theme-dark body .nt-client-address-dialog .nt-client-address-description textarea {
+  color-scheme: dark;
+  background: #2b2b2b !important;
+  border-color: #555 !important;
+  color: #f3f4f6 !important;
+}
+
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-data .nt-ref-form-grid :is(input, textarea)::placeholder,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-fields input::placeholder,
+html.theme-dark body .nt-client-address-dialog .nt-client-address-description textarea::placeholder {
+  color: #cbd5e1 !important;
+  opacity: 1;
+}
+
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-footer button:not(.nt-ref-save),
+html.theme-dark body .nt-client-address-dialog .nt-client-address-button-secondary,
+html.theme-dark body .nt-client-address-dialog .nt-address-setting-choice,
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content td button {
+  background: #2b2b2b !important;
+  border-color: #626b79 !important;
+  color: #f3f4f6 !important;
+}
+
+html.theme-dark body .nt-ref-contact-dialog .nt-ref-contact-footer .nt-ref-save:disabled {
+  background: #3b3b3b !important;
+  border-color: #626b79 !important;
+  color: #cbd5e1 !important;
+}
+
+html.theme-dark body .nt-client-address-dialog .nt-address-setting-choice button { color: #e5e7eb; }
+html.theme-dark body .nt-client-address-dialog .nt-address-setting-choice button.selecionado { background: #454545; color: #fff; }
+html.theme-dark body .nt-client-address-dialog .nt-client-address-settings { border-color: #454545; }
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content > header,
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content th,
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-content td { border-color: #454545; }
+html.theme-dark body .nt-client-attachments-dialog .nt-client-attachments-empty { background: #303030; border-color: #454545; color: #cbd5e1; }

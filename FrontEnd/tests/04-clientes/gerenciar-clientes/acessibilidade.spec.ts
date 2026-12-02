@@ -1,15 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
-
-const regrasWcagAa = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-function resumirViolacoes(violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations']) {
-  return violations.map(({ id, impact, nodes }) => ({
-    id,
-    impact,
-    alvos: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
-  }));
-}
+import { violacoesAxeWcagAa } from './axe-helper';
 
 async function controlesSemNome(scope: Locator): Promise<string[]> {
   return scope.locator(
@@ -164,11 +154,7 @@ test('listagem e drawer de clientes mantêm nomes acessíveis, teclado e reflow 
       'o tema solicitado deve estar aplicado durante a medição').toBe(temaEscuro);
     expect(await contrastesInsuficientes(page.locator('body')),
       `contraste AA da listagem em tema ${temaEscuro ? 'escuro' : 'claro'}`).toEqual([]);
-    const axeListagem = await new AxeBuilder({ page })
-      .include('.nt-clients-page')
-      .withTags(regrasWcagAa)
-      .analyze();
-    expect(resumirViolacoes(axeListagem.violations),
+    expect(await violacoesAxeWcagAa(page, ['.nt-clients-page']),
       `axe-core WCAG 2.2 AA da listagem em tema ${temaEscuro ? 'escuro' : 'claro'}`).toEqual([]);
   }
   await page.evaluate(value => document.documentElement.classList.toggle('theme-dark', value), temaEscuroOriginal);
@@ -242,12 +228,7 @@ test('listagem e drawer de clientes mantêm nomes acessíveis, teclado e reflow 
       'o tema solicitado deve estar aplicado durante a medição').toBe(temaEscuro);
     expect(await contrastesInsuficientes(page.locator('body')),
       `contraste AA do drawer em tema ${temaEscuro ? 'escuro' : 'claro'}`).toEqual([]);
-    const axeDrawer = await new AxeBuilder({ page })
-      .include('.nt-clients-page')
-      .include('.nt-client-quick-dialog')
-      .withTags(regrasWcagAa)
-      .analyze();
-    expect(resumirViolacoes(axeDrawer.violations),
+    expect(await violacoesAxeWcagAa(page, ['.nt-clients-page', '.nt-client-quick-dialog']),
       `axe-core WCAG 2.2 AA do drawer em tema ${temaEscuro ? 'escuro' : 'claro'}`).toEqual([]);
   }
   await page.evaluate(value => document.documentElement.classList.toggle('theme-dark', value), temaEscuroOriginal);

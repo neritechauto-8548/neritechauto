@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Response } from './../../../playwright/fixtures/index';
 import type { Request, Route } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
+import { violacoesAxeWcagAaNosTemas } from './axe-helper';
 
 async function abrirClientes(page: Page): Promise<void> {
   await page.goto('/cliente/listar', { waitUntil: 'commit' });
@@ -1250,6 +1251,8 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     await page.getByRole('button', { name: '+ Adicionar Contato', exact: true }).click();
     const contatoDialog = page.getByRole('dialog', { name: 'Criação do contato', exact: true });
     await expect(contatoDialog).toBeVisible();
+    expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-ref-contact-dialog']),
+      'axe-core WCAG 2.2 AA do drawer de criação de contato').toEqual({ claro: [], escuro: [] });
     await contatoDialog.getByRole('button', { name: /Adicionar contato/ }).click();
     await contatoDialog.getByRole('button', { name: 'Remover meio de contato', exact: true }).click();
     await expect(contatoDialog.getByRole('button', { name: /Adicionar contato/ })).toBeVisible();
@@ -1281,6 +1284,8 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     const linhaContato = tabelaContatos.locator('tbody tr').filter({ hasText: '98765-4321' });
     await linhaContato.locator('button[title="Editar Contato"]').click();
     const editarContato = page.getByRole('dialog', { name: 'Editar contato', exact: true });
+    expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-ref-contact-dialog']),
+      'axe-core WCAG 2.2 AA do drawer de edição de contato').toEqual({ claro: [], escuro: [] });
     const nomeContato = editarContato.getByRole('textbox', { name: /^Nome/ });
     const valorContato = editarContato.getByPlaceholder('Informe o contato', { exact: true });
     await nomeContato.fill(nomeContatoAtualizado);
@@ -1315,6 +1320,8 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     await page.getByRole('tab', { name: 'Endereço', exact: true }).click();
     await page.getByRole('button', { name: /Novo endereço/ }).click();
     let enderecoDialog = page.getByRole('dialog', { name: 'Cadastro de endereço', exact: true });
+    expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-client-address-dialog']),
+      'axe-core WCAG 2.2 AA do drawer de cadastro de endereço').toEqual({ claro: [], escuro: [] });
     await enderecoDialog.getByPlaceholder('Nome da rua, avenida ou estrada', { exact: true }).fill('Rascunho não salvo');
     await enderecoDialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await expect(enderecoDialog).toBeHidden();
@@ -1367,6 +1374,8 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
 
     await page.getByRole('button', { name: /Editar endereço: Avenida Paulista/ }).click();
     enderecoDialog = page.getByRole('dialog', { name: 'Edição de endereço', exact: true });
+    expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-client-address-dialog']),
+      'axe-core WCAG 2.2 AA do drawer de edição de endereço').toEqual({ claro: [], escuro: [] });
     await enderecoDialog.getByPlaceholder('Apartamento, bloco, sala, etc.', { exact: true }).fill('Sala 84');
     await enderecoDialog.locator('.nt-client-address-settings > div').filter({ hasText: 'Utilizar como endereço de entrega' })
       .getByRole('button', { name: 'Não', exact: true }).click();
@@ -1524,6 +1533,8 @@ test('anexa, baixa e exclui documentos pela tela do cliente', {
     await page.getByRole('button', { name: 'Anexos', exact: true }).click();
     const anexos = page.getByRole('dialog', { name: 'Anexos do cliente', exact: true });
     await expect(anexos.getByText('Não há dados', { exact: true })).toBeVisible();
+    expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-client-attachments-dialog']),
+      'axe-core WCAG 2.2 AA do drawer de anexos').toEqual({ claro: [], escuro: [] });
     const seletorArquivo = anexos.locator('input[type="file"]');
 
     await seletorArquivo.setInputFiles({
@@ -1585,6 +1596,8 @@ test('anexa, baixa e exclui documentos pela tela do cliente', {
 
     const linhaDocumento = anexos.getByRole('row').filter({ hasText: 'contrato-cliente-qa.pdf' });
     await expect(linhaDocumento).toBeVisible();
+    expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-client-attachments-dialog']),
+      'axe-core WCAG 2.2 AA do drawer de anexos preenchido').toEqual({ claro: [], escuro: [] });
     const documentosPersistidos = await page.request.get(documentosUrl, { headers, params: { page: 0, size: 10 } });
     expect(documentosPersistidos.status()).toBe(200);
     const respostaDocumentos = await documentosPersistidos.json();
