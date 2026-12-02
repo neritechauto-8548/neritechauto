@@ -47,6 +47,55 @@ async function fundoEscuro(elemento: Locator): Promise<boolean> {
   });
 }
 
+test('abre Relatórios de Clientes e resume corretamente os status retornados pela API autenticada', {
+  tag: ['@regression', '@navigation', '@clientes'],
+}, async ({ page }) => {
+  let statusApiReal = 0;
+  let autenticacaoApiReal = false;
+  let linhasApiReal: any[] = [];
+
+  await page.route('**/v1/relatorios/clientes-dados**', async rota => {
+    const request = rota.request();
+    autenticacaoApiReal = /^Bearer\s+\S+/.test(request.headers().authorization ?? '');
+    const resposta = await rota.fetch();
+    statusApiReal = resposta.status();
+    expect(statusApiReal).toBe(200);
+    const envelopeApiReal = await resposta.json();
+    linhasApiReal = envelopeApiReal?.data;
+    expect(Array.isArray(linhasApiReal)).toBe(true);
+    const linhasDeTeste = [
+      { nome: 'Fixture relatório ativo', documento: 'QA-PF-12345678901', status: 'Ativo' },
+      { nome: 'Fixture relatório inativo', documento: 'QA-PJ-123456789012', status: 'Inativo' },
+      { nome: 'Fixture relatório bloqueado', documento: 'QA-PF-98765432109', status: 'Bloqueado' },
+    ];
+    await rota.fulfill({ response: resposta, json: { ...envelopeApiReal, data: [...linhasApiReal, ...linhasDeTeste] } });
+  });
+
+  await abrirClientes(page);
+  const respostaRelatorio = page.waitForResponse(resposta => resposta.request().method() === 'GET'
+    && new URL(resposta.url()).pathname.endsWith('/v1/relatorios/clientes-dados'));
+  await page.getByRole('link', { name: /Relatórios/ }).click();
+  expect((await respostaRelatorio).status()).toBe(200);
+  expect(statusApiReal).toBe(200);
+  expect(autenticacaoApiReal).toBe(true);
+  expect(Array.isArray(linhasApiReal)).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'Relatório de Clientes' })).toBeVisible();
+
+  const contarStatus = (status: string) => linhasApiReal.filter(linha =>
+    String(linha.status ?? '').trim().toUpperCase() === status).length;
+  const statusCard = (rotulo: string) => page.locator('.stat-card')
+    .filter({ has: page.getByText(rotulo, { exact: true }) })
+    .locator('.stat-val');
+  await expect(statusCard('Total Clientes')).toHaveText(String(linhasApiReal.length + 3));
+  await expect(statusCard('Ativos')).toHaveText(String(contarStatus('ATIVO') + 1));
+  await expect(statusCard('Inativos')).toHaveText(String(contarStatus('INATIVO') + 1));
+  await expect(statusCard('Bloqueados')).toHaveText(String(contarStatus('BLOQUEADO') + 1));
+  await expect(statusCard('Pessoa Física')).toHaveText(String(linhasApiReal.filter(linha =>
+    String(linha.documento ?? '').replace(/\D/g, '').length <= 11).length + 2));
+  await expect(statusCard('Pessoa Jurídica')).toHaveText(String(linhasApiReal.filter(linha =>
+    String(linha.documento ?? '').replace(/\D/g, '').length > 11).length + 1));
+});
+
 test('recupera a listagem de clientes após falha temporária pelo botão de retry', {
   tag: ['@regression', '@resilience', '@clientes'],
 }, async ({ page }) => {

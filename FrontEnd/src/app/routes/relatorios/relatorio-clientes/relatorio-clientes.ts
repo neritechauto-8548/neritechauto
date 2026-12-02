@@ -173,12 +173,13 @@ export class RelatorioClientes implements OnInit {
 
   private calcularStats() {
     const c = this.clientes;
+    const statusNormalizado = (status?: string | null) => status?.trim().toUpperCase();
     this.totalValorVisitas = c.reduce((sum, item) => sum + (item.valorGastoOS || 0), 0);
     this.stats = {
       total: this.totalElements,
-      ativos:         c.filter(x => x.status?.toUpperCase().includes('ATIVO')).length,
-      inativos:       c.filter(x => x.status?.toUpperCase().includes('INATIVO')).length,
-      bloqueados:     c.filter(x => x.status?.toUpperCase().includes('BLOQUEADO')).length,
+      ativos:         c.filter(x => statusNormalizado(x.status) === 'ATIVO').length,
+      inativos:       c.filter(x => statusNormalizado(x.status) === 'INATIVO').length,
+      bloqueados:     c.filter(x => statusNormalizado(x.status) === 'BLOQUEADO').length,
       pessoaFisica:   c.filter(x => (x.documento || '').replace(/\D/g, '').length <= 11).length,
       pessoaJuridica: c.filter(x => (x.documento || '').replace(/\D/g, '').length > 11).length,
     };
@@ -238,10 +239,10 @@ export class RelatorioClientes implements OnInit {
 
   getStatusClass(status: string) {
     if (!status) return 'badge-secondary';
-    const s = status.toUpperCase();
-    if (s.includes('ATIVO')) return 'badge-success';
-    if (s.includes('INATIVO')) return 'badge-secondary';
-    if (s.includes('BLOQUEADO')) return 'badge-danger';
+    const s = status.trim().toUpperCase();
+    if (s === 'ATIVO') return 'badge-success';
+    if (s === 'INATIVO') return 'badge-secondary';
+    if (s === 'BLOQUEADO') return 'badge-danger';
     return 'badge-secondary';
   }
 
