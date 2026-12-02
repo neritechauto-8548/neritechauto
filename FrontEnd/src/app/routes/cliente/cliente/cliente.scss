@@ -211,6 +211,11 @@
 .nt-clients-results-top p{display:none}
 .nt-ref-table-actions{gap:12px}
 .nt-ref-table-actions .nt-clients-outline{min-width:87px}
+.nt-clients-sort-control{display:inline-flex;align-items:center;gap:7px;flex:none;color:#52616f;font-size:12px;font-weight:600;white-space:nowrap}
+.nt-clients-sort-control select{height:39px;min-width:155px;padding:0 30px 0 10px;border:1px solid #cfd8e3;border-radius:6px;background:#fff;color:#263747;font:inherit}
+.nt-clients-sort-control select:focus-visible{outline:2px solid #3156bd;outline-offset:2px}
+:host-context(html.theme-dark) .nt-clients-sort-control{color:#cbd5e1}
+:host-context(html.theme-dark) .nt-clients-sort-control select{color-scheme:dark;background:#2b2b2b;border-color:#555;color:#f3f4f6}
 .nt-clients-table{table-layout:fixed;width:100%;border-collapse:collapse}
 .nt-clients-table th{font-size:11px!important;font-weight:500!important;color:#8796a8!important;padding:11px!important;text-align:left;height:43px;border-bottom:1px solid #d9e1e8}
 .nt-clients-table td{height:51px!important;padding:12px 11px!important;border-bottom:1px solid #e2e7ec;font-size:11px;vertical-align:middle}
@@ -486,3 +491,4 @@
 .nt-clients-csv-import:focus-within{outline:2px solid #4367e8;outline-offset:2px}
 .nt-clients-csv-feedback{padding:12px 16px;border:1px solid #d7dee5;border-radius:7px;background:#f7f9fc;color:#263747;font-size:13px}
 .nt-clients-csv-feedback ul{margin:8px 0 0;padding-left:20px}
+@media(max-width:560px){.nt-clients-sort-control{flex:1 1 100%;justify-content:space-between;white-space:normal}.nt-clients-sort-control select{flex:1;min-width:0;max-width:70%}}

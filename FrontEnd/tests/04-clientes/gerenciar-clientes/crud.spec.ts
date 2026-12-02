@@ -943,6 +943,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     });
     await page.locator('.nt-clients-toolbar').getByRole('button', { name: 'Limpar filtros', exact: true }).click();
     expect((await recargaClientesSemFiltros).status()).toBe(200);
+    await pesquisar(page, razao);
     await expect(cadastroPj).toBeVisible();
     await cadastroPj.click();
     await expect(page.getByPlaceholder('Informe a razão social', { exact: true })).toHaveValue(razao, { timeout: 20_000 });
@@ -1730,9 +1731,15 @@ test('sessões de empresas diferentes não consultam clientes umas das outras', 
 
 test('pagina resultados, aplica filtro de situação e persiste colunas pessoais', {
   tag: ['@regression', '@write', '@clientes', '@pagination', '@preferences'],
-}, async ({ page, apiURL }) => {
+}, async ({ page, apiURL }, info) => {
   test.setTimeout(180_000);
   await abrirClientes(page);
+  const temaEscuro = page.locator('html');
+  if (!(await temaEscuro.evaluate(element => element.classList.contains('theme-dark')))) {
+    await page.getByRole('button', { name: /Abrir menu do usuário/ }).click();
+    await page.getByRole('button', { name: 'Tema escuro', exact: true }).click();
+  }
+  await expect(temaEscuro).toHaveClass(/theme-dark/);
   const { headers } = await autenticarApi(page);
   const prefixo = `Clientes pagina QA ${Date.now()}`;
   const nomes = Array.from({ length: 11 }, (_, indice) => `${prefixo} ${String(indice + 1).padStart(2, '0')}`);
@@ -1753,6 +1760,90 @@ test('pagina resultados, aplica filtro de situação e persiste colunas pessoais
 
     await abrirClientes(page);
     await pesquisar(page, prefixo);
+    const seletorOrdenacao = page.getByRole('combobox', { name: 'Ordenar por', exact: true });
+    const linhasOrdenadas = page.locator('.nt-clients-table-wrap .nt-clients-person-name');
+    await expect(seletorOrdenacao.locator('option')).toHaveCount(4);
+    await expect(seletorOrdenacao).toHaveValue('nomeCompleto,asc');
+    await expect(page.locator('.nt-clients-sort-control')).toHaveCSS('color', 'rgb(203, 213, 225)');
+    await expect(seletorOrdenacao).toHaveCSS('background-color', 'rgb(43, 43, 43)');
+    await expect(linhasOrdenadas).toHaveText(nomes.slice(0, 10));
+    const respostaOrdenacaoDescPromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === prefixo && url.searchParams.get('sort') === 'nomeCompleto,desc';
+    });
+    await seletorOrdenacao.selectOption('nomeCompleto,desc');
+    const respostaOrdenacaoDesc = await respostaOrdenacaoDescPromise;
+    expect(respostaOrdenacaoDesc.status()).toBe(200);
+    const payloadOrdenacaoDesc = await respostaOrdenacaoDesc.json();
+    const paginaOrdenacaoDesc = payloadOrdenacaoDesc?.data?.content ?? payloadOrdenacaoDesc?.content ?? [];
+    expect(paginaOrdenacaoDesc.map((cliente: any) => cliente.nomeCompleto)).toEqual(nomes.slice(1).reverse());
+    await expect(seletorOrdenacao).toHaveValue('nomeCompleto,desc');
+    await expect(linhasOrdenadas).toHaveText(nomes.slice(1).reverse().slice(0, 10));
+    await page.screenshot({ path: info.outputPath('cliente-listagem-ordenada-desc.png') });
+    const respostaOrdenacaoAscPromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === prefixo && url.searchParams.get('sort') === 'nomeCompleto,asc';
+    });
+    await seletorOrdenacao.selectOption('nomeCompleto,asc');
+    expect((await respostaOrdenacaoAscPromise).status()).toBe(200);
+    await expect(linhasOrdenadas).toHaveText(nomes.slice(0, 10));
+    const respostaCadastroRecentePromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === prefixo && url.searchParams.get('sort') === 'dataCadastro,desc';
+    });
+    await seletorOrdenacao.selectOption('dataCadastro,desc');
+    const respostaCadastroRecente = await respostaCadastroRecentePromise;
+    expect(respostaCadastroRecente.status()).toBe(200);
+    const payloadCadastroRecente = await respostaCadastroRecente.json();
+    const paginaCadastroRecente = payloadCadastroRecente?.data?.content ?? payloadCadastroRecente?.content ?? [];
+    const datasCadastro = paginaCadastroRecente.map((cliente: any) => cliente.dataCadastro);
+    expect(datasCadastro.every((data: unknown) => typeof data === 'string' && !Number.isNaN(Date.parse(data)))).toBe(true);
+    expect(datasCadastro).toEqual([...datasCadastro].sort((a: string, b: string) => Date.parse(b) - Date.parse(a)));
+    await expect(linhasOrdenadas).toHaveText(paginaCadastroRecente.map((cliente: any) => cliente.nomeCompleto).slice(0, 10));
+    const respostaStatusPromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === prefixo && url.searchParams.get('sort') === 'status,asc';
+    });
+    await seletorOrdenacao.selectOption('status,asc');
+    const respostaStatus = await respostaStatusPromise;
+    expect(respostaStatus.status()).toBe(200);
+    const payloadStatus = await respostaStatus.json();
+    const paginaStatus = payloadStatus?.data?.content ?? payloadStatus?.content ?? [];
+    const statusOrdenados = paginaStatus.map((cliente: any) => cliente.status);
+    expect(statusOrdenados).toEqual(Array(10).fill('ATIVO'));
+    await expect(linhasOrdenadas).toHaveText(paginaStatus.map((cliente: any) => cliente.nomeCompleto).slice(0, 10));
+    const respostaStatusSegundaPaginaPromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === prefixo && url.searchParams.get('sort') === 'status,asc'
+        && url.searchParams.get('page') === '1';
+    });
+    await page.getByRole('button', { name: 'Próxima', exact: true }).click();
+    const respostaStatusSegundaPagina = await respostaStatusSegundaPaginaPromise;
+    expect(respostaStatusSegundaPagina.status()).toBe(200);
+    const payloadStatusSegundaPagina = await respostaStatusSegundaPagina.json();
+    const clientesStatusSegundaPagina = payloadStatusSegundaPagina?.data?.content ?? payloadStatusSegundaPagina?.content ?? [];
+    expect(clientesStatusSegundaPagina.map((cliente: any) => cliente.status)).toEqual(['INATIVO']);
+    await expect(linhasOrdenadas).toHaveText([nomes[10]]);
+    const respostaStatusPrimeiraPaginaPromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === prefixo && url.searchParams.get('sort') === 'status,asc'
+        && url.searchParams.get('page') === '0';
+    });
+    await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+    expect((await respostaStatusPrimeiraPaginaPromise).status()).toBe(200);
+    const respostaOrdenacaoAscFinalPromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === prefixo && url.searchParams.get('sort') === 'nomeCompleto,asc';
+    });
+    await seletorOrdenacao.selectOption('nomeCompleto,asc');
+    expect((await respostaOrdenacaoAscFinalPromise).status()).toBe(200);
     await expect(page.getByText('Mostrando 1–10 de 11', { exact: true })).toBeVisible();
     await expect(page.getByText('Página 1 de 2', { exact: true })).toBeVisible();
     const proxima = page.getByRole('button', { name: 'Próxima', exact: true });

@@ -26,6 +26,14 @@
         aria-label="Pesquisar clientes" />
     </div>
     <button type="button" class="nt-clients-outline" (click)="abrirFiltroAvancado()" [attr.aria-expanded]="advancedOpen">⚲ &nbsp; Filtrar</button>
+    <label class="nt-clients-sort-control">
+      <span>Ordenar por</span>
+      <select aria-label="Ordenar por" [ngModel]="sort" (ngModelChange)="sort = $event; onSortChange()">
+        @for (option of sortOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
     @if (hasFilters) { <button type="button" class="nt-clients-outline" (click)="limparFiltros()">Limpar filtros</button> }
   </section>
 
