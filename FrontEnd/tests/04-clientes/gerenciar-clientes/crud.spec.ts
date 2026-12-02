@@ -338,6 +338,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
   const cnpj = gerarCnpjValido(Date.now());
   const cnpjFormatado = formatarCnpj(cnpj);
   const inscricaoMunicipal = `IM-QA-${Date.now().toString(36)}`.padEnd(20, '7').slice(0, 20);
+  const inscricaoEstadual = `IE-QA-${Date.now().toString(36)}`.padEnd(20, '8').slice(0, 20);
   let consultasBrasilApi = 0;
   await page.route('https://brasilapi.com.br/api/cnpj/v1/**', async rota => {
     consultasBrasilApi++;
@@ -365,6 +366,12 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await campoInscricaoMunicipal.fill(inscricaoMunicipal);
     await expect(campoInscricaoMunicipal).toHaveValue(inscricaoMunicipal);
     await page.screenshot({ path: info.outputPath('cliente-inscricao-municipal-20.png') });
+    const campoInscricaoEstadual = cadastro.getByPlaceholder('Informe a inscrição estadual', { exact: true });
+    await expect(campoInscricaoEstadual).toHaveAttribute('maxlength', '20');
+    await campoInscricaoEstadual.fill(inscricaoEstadual);
+    await expect(campoInscricaoEstadual).toHaveValue(inscricaoEstadual);
+    await campoInscricaoEstadual.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('cliente-inscricao-estadual-20.png') });
     const documentoCnpj = cadastro.getByPlaceholder('Informe um CNPJ', { exact: true });
     const validacaoCnpj = page.waitForResponse(resposta => {
       const url = new URL(resposta.url());
@@ -397,6 +404,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     expect(respostaCriacao.status()).toBe(201);
     expect(respostaCriacao.request().postDataJSON()?.indicadorIsencao).toBe('CONTRIBUINTE_ISENTO');
     expect(respostaCriacao.request().postDataJSON()?.inscricaoMunicipal).toBe(inscricaoMunicipal);
+    expect(respostaCriacao.request().postDataJSON()?.inscricaoEstadual).toBe(inscricaoEstadual);
     clienteId = idDaResposta(await respostaCriacao.json());
     const leituraCnpj = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
     expect(leituraCnpj.status()).toBe(200);
@@ -404,6 +412,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     expect(String((clienteCnpj?.data ?? clienteCnpj)?.cnpj ?? '').replace(/\D/g, '')).toBe(cnpj);
     expect((clienteCnpj?.data ?? clienteCnpj).indicadorIsencao).toBe('CONTRIBUINTE_ISENTO');
     expect((clienteCnpj?.data ?? clienteCnpj).inscricaoMunicipal).toBe(inscricaoMunicipal);
+    expect((clienteCnpj?.data ?? clienteCnpj).inscricaoEstadual).toBe(inscricaoEstadual);
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     await page.reload({ waitUntil: 'commit' });
     await aguardarClientes(page);

@@ -6,6 +6,7 @@
 **Commit publicado antes da retomada CLI-UI-031:** `1d95fe74` (`test(clientes): cover contact filtering`).
 **Commit publicado antes dos filtros de gênero e placa:** `ad882ecd` (`test(clientes): cover gender filtering and reset`).
 **Último commit publicado antes do controle CLI-UI-006:** `d688794d`
+**Último commit publicado antes do CLI-UI-121:** `0eb54f7f` (CLI-UI-120).
 **Estado:** **PARCIALMENTE HOMOLOGADO**
 
 ## Ambiente confirmado
@@ -34,6 +35,7 @@
 - CLI-UI-108 validado em 01/12/2026 BRT no formulário PF: o campo de identificação estrangeira aceitou valor de exatamente 80 caracteres (`maxlength=80`), o POST autenticado enviou o mesmo valor e o GET do cliente confirmou persistência idêntica. Playwright focado 2/2 e regressão completa 17/17; PostgreSQL confirmou zero cliente/endereço/OS QA residual. Evidência: `evidencias/cliente-documento-estrangeiro-80.png`. Inventário: 182/224 (81,3%), 42 pendentes.
 - CLI-UI-113 validado em 01/12/2026 BRT no cadastro PJ: ao selecionar pessoa jurídica o valor padrão foi `CONTRIBUINTE_ICMS`; as três opções foram selecionadas e `CONTRIBUINTE_ISENTO` foi enviado no POST e retornado no GET Bearer. Playwright focado 2/2 e regressão completa 17/17; PostgreSQL confirmou zero cliente/contato/categoria/veículo/OS QA residual. Evidência: `evidencias/cliente-pj-indicador-isencao.png`. Inventário: 183/224 (81,7%), 41 pendentes.
 - CLI-UI-120 validado em 01/12/2026 BRT no cadastro PJ: `maxlength=20`; inscrição municipal sintética com exatamente 20 caracteres foi aceita, enviada no POST autenticado e retornada idêntica no GET. Playwright focado 2/2 e regressão DEV `tests/04-clientes` 17/17; PostgreSQL confirmou zero cliente/contato/categoria/veículo/OS QA residual. Evidência: `evidencias/cliente-inscricao-municipal-20.png`. Inventário: 184/224 (82,1%), 40 pendentes.
+- CLI-UI-121 validado em 01/12/2026 BRT no mesmo cadastro PJ: inscrição estadual com exatamente 20 caracteres (`maxlength=20`) foi aceita, enviada no POST autenticado e retornada idêntica no GET; DTO valida `@Size(max=20)`, mapper encaminha o valor e PostgreSQL usa `cliente.inscricao_estadual varchar(20)`. Playwright focado 2/2 e regressão DEV 17/17; a primeira regressão após o foco reutilizou listener Angular não gerenciado, perdeu conexão e não foi considerada válida; após as portas liberarem, o runner iniciou backend/Angular DEV gerenciados e a regressão passou 17/17. PostgreSQL confirmou zero cliente/contato/veículo/OS QA residual. Evidência: `evidencias/cliente-inscricao-estadual-20.png`. Inventário: 185/224 (82,6%), 39 pendentes.
 
 - Playwright focado no cenário existente de paginação/colunas: 2/2 passaram (setup de login real + teste), cobrindo fechamento pelo X/máscara, clique dentro do diálogo, buscas, reordenação para cima/baixo, restauração sem salvar e preferência após reload.
 - Playwright focado no cenário de etiquetas: 2/2 passaram (setup de login real + teste), cobrindo endereço principal, colunas, contatos canônicos da empresa, persistência, prévia/impressão e escape; falha 503 simulada bloqueou impressão até retry real aprovado.
@@ -69,7 +71,7 @@
 
 ## Pendências antes de homologação integral
 
-1. `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108`, `CLI-UI-113` e `CLI-UI-120` foram validados; próximo controle sem evidência suficiente: `CLI-UI-121` (inscrição estadual). Avançar pelos 40 controles pendentes e pelos limites/combinações dos 184 já exercitados.
+1. `CLI-UI-025–034`, `CLI-UI-036`, `CLI-UI-049`, `CLI-UI-104`, `CLI-UI-105`, `CLI-UI-108`, `CLI-UI-113`, `CLI-UI-120` e `CLI-UI-121` foram validados; próximo controle sem evidência suficiente: `CLI-UI-122` (número da apólice). Avançar pelos 39 controles pendentes e pelos limites/combinações dos 185 já exercitados.
 2. Provisionar perfis de QA sem admin para permissões somente leitura, parciais e usuário inativo.
 3. Validar por teclado e acessibilidade os drawers de endereço/contato/documentos já exercitados; testar falhas e permissões da área de transferência; executar WCAG 2.2 AA e zoom/reflow.
 4. Para CSV, cobrir limites de 5 MB/500 linhas, aspas sem fechamento, falhas de rede, linhas extras e volume. Para etiquetas, validar arquivo PDF salvo, contatos do cliente e outros perfis. Também testar ordenação crescente/decrescente da tabela e fluxos dependentes de CRM, atendimento, orçamento, vendas, financeiro e fiscal.
