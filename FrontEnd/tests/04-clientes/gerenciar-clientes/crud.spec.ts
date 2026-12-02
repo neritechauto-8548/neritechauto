@@ -349,6 +349,12 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
   const { headers } = await autenticarApi(page);
   let clienteId: number | undefined;
   let placa: string | undefined;
+  let gravacoesContatoPorId = 0;
+  page.on('request', requisicao => {
+    const caminho = new URL(requisicao.url()).pathname;
+    if (/\/v1\/clientes\/\d+\/contatos(?:\/\d+)?$/.test(caminho)
+      && ['POST', 'PUT', 'DELETE'].includes(requisicao.method())) gravacoesContatoPorId++;
+  });
   try {
     await page.getByRole('button', { name: 'Novo cliente', exact: true }).click();
     const cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
@@ -437,6 +443,36 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await contato.getByPlaceholder('Informe o contato').fill(emailContato);
     await contato.getByRole('button', { name: /Cadastrar contato$/ }).click();
     await expect(contato).toBeHidden();
+    const contatoOriginal = cadastro.locator('.nt-ref-contact-row').filter({ hasText: emailContato });
+    await expect(contatoOriginal).toBeVisible();
+    await contatoOriginal.getByRole('button', { name: 'Editar', exact: true }).click();
+    const editarContatoPendente = page.getByRole('dialog', { name: 'Editar contato', exact: true });
+    await expect(editarContatoPendente.getByPlaceholder('Informe o contato', { exact: true })).toHaveValue(emailContato);
+    await editarContatoPendente.getByRole('textbox', { name: /^Nome/ }).fill('Contato fictício editado');
+    await editarContatoPendente.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+    await expect(editarContatoPendente).toBeHidden();
+    await expect(contatoOriginal).toContainText('Contato fictício editado');
+
+    const emailContatoRemovido = `remover-pj-${Date.now()}@example.test`;
+    await cadastro.getByRole('button', { name: /Adicionar contato$/ }).click();
+    const contatoRemovido = page.getByRole('dialog', { name: 'Criação do contato', exact: true });
+    await contatoRemovido.getByRole('textbox', { name: /^Nome/ }).fill('Contato temporário');
+    await contatoRemovido.getByRole('button', { name: /Adicionar contato$/ }).click();
+    await contatoRemovido.getByRole('combobox', { name: /Tipo de contato/ }).selectOption({ label: 'Outros' });
+    await contatoRemovido.getByPlaceholder('Informe o contato').fill(emailContatoRemovido);
+    await contatoRemovido.getByRole('button', { name: /Cadastrar contato$/ }).click();
+    await expect(contatoRemovido).toBeHidden();
+    const linhaContatoRemovido = cadastro.locator('.nt-ref-contact-row').filter({ hasText: emailContatoRemovido });
+    await expect(linhaContatoRemovido).toBeVisible();
+    await linhaContatoRemovido.getByRole('button', { name: 'Remover contato', exact: true }).click();
+    await expect(linhaContatoRemovido).toHaveCount(0);
+    await expect(cadastro.locator('.nt-ref-contact-row')).toHaveCount(1);
+    expect(gravacoesContatoPorId).toBe(0);
+    await cadastro.locator('section.nt-ref-client-section').filter({ hasText: 'Contato fictício editado' })
+      .screenshot({ path: info.outputPath('cliente-contato-editado-removido.png') });
+
+    const criacaoContatoApi = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && /\/v1\/clientes\/\d+\/contatos$/.test(new URL(resposta.url()).pathname));
     const criacao = page.waitForResponse(resposta => resposta.request().method() === 'POST'
       && new URL(resposta.url()).pathname.endsWith('/v1/clientes'));
     await cadastro.getByRole('button', { name: /Cadastrar cliente$/ }).click();
@@ -462,6 +498,16 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
       orgaoPublico: true, retencaoIss: true, retencaoIrrfCsll: true, alertaLgpd: true, autorizacaoLgpd: null,
     });
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
+    const respostaContatoCriado = await criacaoContatoApi;
+    expect(respostaContatoCriado.status()).toBe(201);
+    expect(gravacoesContatoPorId).toBe(1);
+    const consultaContatosCliente = await page.request.get(`${apiURL}/v1/clientes/${clienteId}/contatos`, { headers });
+    expect(consultaContatosCliente.status()).toBe(200);
+    const payloadContatosCliente = await consultaContatosCliente.json();
+    const listaContatosCliente = payloadContatosCliente?.data?.content ?? payloadContatosCliente?.content ?? payloadContatosCliente?.data ?? [];
+    expect(listaContatosCliente).toHaveLength(1);
+    expect(listaContatosCliente[0]?.nome).toBe('Contato fictício editado');
+    expect(listaContatosCliente[0]?.contato ?? listaContatosCliente[0]?.valor).toBe(emailContato);
     await page.reload({ waitUntil: 'commit' });
     await aguardarClientes(page);
 
