@@ -114,6 +114,14 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     await cadastro.getByRole('textbox', { name: 'Modelo', exact: true }).fill(modelo);
     await cadastro.getByRole('textbox', { name: 'Versão', exact: true }).fill('Versão QA');
     await expect(cadastro.getByText('Foto indisponível')).toBeVisible();
+    const foto = cadastro.getByLabel('Selecionar imagem do veículo');
+    await foto.setInputFiles({ name: 'invalido.txt', mimeType: 'text/plain', buffer: Buffer.from('não é imagem') });
+    await expect(page.locator('.nt-toast-config').getByText('Selecione PNG ou JPG de até 5 MB.')).toBeVisible();
+    await expect(cadastro.getByText('Foto indisponível')).toBeVisible();
+    await foto.setInputFiles({ name: 'veiculo-qa.png', mimeType: 'image/png', buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Z1kAAAAASUVORK5CYII=', 'base64',
+    ) });
+    await expect(cadastro.getByRole('img', { name: 'Foto do veículo da oficina' })).toBeVisible();
     const salvar = cadastro.getByRole('button', { name: /Salvar$/ });
     await expect(salvar).toBeEnabled();
 
@@ -126,7 +134,15 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
       await page.screenshot({ path: info.outputPath(`cadastro-${width}.png`) });
     }
 
+    const uploadFoto = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && /\/v1\/veiculos\/\d+\/foto$/.test(new URL(resposta.url()).pathname));
     await salvar.click();
+    const respostaFoto = await uploadFoto;
+    expect(respostaFoto.status()).toBe(204);
+    const idComFoto = Number(new URL(respostaFoto.url()).pathname.split('/').at(-2));
+    const fotoSalva = await page.request.get(`${apiURL}/v1/veiculos/${idComFoto}/foto`, { headers });
+    expect(fotoSalva.status()).toBe(200);
+    expect((await fotoSalva.body()).subarray(0, 8)).toEqual(Buffer.from('89504e470d0a1a0a', 'hex'));
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     await page.goto('/cliente/historico-veiculos', { waitUntil: 'commit' });
     await expect(page.getByRole('heading', { level: 1, name: /Histórico de veículos/ })).toBeVisible();

@@ -79,3 +79,7 @@ A matriz inicial foi desdobrada em `matriz.csv`, com critérios, resultados, evi
 ## Retomada — foco dos diálogos
 
 O mesmo cenário foi ampliado para abrir os diálogos Filtro, Colunas e Relatórios por Enter e verificar o retorno do foco ao acionador após Escape. Playwright DEV focado **2/2**, 15,2 s (103 s com startup). Não houve mudança funcional; a navegação assistiva e outros estados continuam pendentes.
+
+## Retomada — foto de veículo
+
+A jornada CRUD existente recusou TXT pela interface, aceitou PNG sintético, enviou ao backend com HTTP 204 e leu a assinatura PNG pela API autenticada. Foco **2/2**, 35,4 s (119 s com startup); o veículo e cliente do cenário foram removidos e PostgreSQL retornou zero clientes de teste do prefixo fora da fixture autorizada preservada. A primeira tentativa esperava erroneamente HTTP 200 e falhou, embora o contrato do upload seja 204; asserção corrigida antes da rodada aprovada. Acessórios, outros limites e erros de upload permanecem pendentes.
