@@ -111,12 +111,19 @@
 - Cobertura ampliada para oito larguras de viewport e para rejeição de consulta/cadastro sem sessão.
 - Os componentes Angular da listagem e o CSS global foram alterados para entregar a importação CSV, corrigir o painel de etiquetas e nomear acessivelmente seus toggles; não houve mudança em backend, endpoint ou migration.
 
+## Permissões de clientes validadas nesta retomada
+
+- Novo cenário autenticado em `FrontEnd/tests/04-clientes/gerenciar-clientes/permissoes.spec.ts`, executado no PostgreSQL DEV. Foco Playwright: 2/2 (setup de login admin real + jornada), sem falhas, skips ou instabilidade.
+- Perfis exercitados com nova sessão real após cada alteração de grupo: somente leitura; leitura+criação; leitura+edição; leitura+exclusão; somente permissão de relatórios; e conta inativa. A carteira e os detalhes consultaram dados persistidos do mesmo tenant. O backend negou POST/PUT/DELETE ao perfil somente leitura; autorizou apenas as ações atribuídas nos perfis parciais; leitura de lista/detalhe foi negada ao perfil de relatórios; o login recusou a conta inativa.
+- Evidências sanitizadas: `evidencias/cliente-perfil-somente-leitura.png` e `evidencias/cliente-perfil-sem-permissao.png`. Cleanup: grupo temporário removido; não há usuários ativos, grupos, clientes, contatos ou anexos QA ativos/residuais. O backend conserva três linhas de usuários QA logicamente excluídas para auditoria; não foram apagadas fisicamente.
+- A etapa valida autorização de ações centrais de clientes e login inativo, mas não concede aprovação geral de segurança. A regressão completa da pasta `tests/04-clientes` ainda precisa ser executada com o cenário novo.
+
 ## Pendências antes de homologação integral
 
-1. Todos os 225 controles têm evidência inicial; isso não conclui todas as regras aplicáveis. Limites e falhas principais de CSV e anexos foram exercitados. Contato principal, teclado dos diálogos e impressão com 50 registros/quatro páginas passaram no foco e na regressão completa 18/18. Próxima frente: permissões de perfis QA e WCAG 2.2 AA.
-2. Provisionar perfis de QA sem admin para permissões somente leitura, parciais e usuário inativo.
-3. Validar por teclado e acessibilidade os drawers de endereço/contato/documentos já exercitados; testar falhas e permissões da área de transferência; executar WCAG 2.2 AA e zoom/reflow.
-4. Para CSV, falta exercitar usuário sem permissão, acessibilidade e volume/performance persistidos; o teste dos 500 interceptou os POSTs e não mediu carga. Para anexos, faltam lotes grandes, concorrência com carga e perfis sem permissão. Para etiquetas, teclado/Escape dos dois diálogos, 50 registros e quatro páginas passaram na regressão completa; o diálogo nativo/impressora física não foi automatizado. Também seguem pendentes perfis e fluxos dependentes de CRM, atendimento, orçamento, vendas, financeiro e fiscal.
+1. O inventário tem 225 controles originais e um controle transversal novo (226 linhas); isso mede cenários exercitados, não conclusão de todas as regras. Limites e falhas principais de CSV e anexos foram exercitados. Contato principal, teclado dos diálogos e impressão com 50 registros/quatro páginas passaram no foco e na regressão completa 18/18.
+2. Permissões centrais de leitura, criação, edição e exclusão de cliente, perfil apenas de relatórios e conta inativa já foram exercitadas. Falta ampliar perfis para categorias, veículos, CSV, anexos e módulos integrados, e rodar a regressão completa após adicionar a spec de permissões.
+3. Validar por teclado e acessibilidade os drawers de endereço/contato/documentos; testar falhas e permissões da área de transferência; executar WCAG 2.2 AA, zoom/reflow e leitores de tela.
+4. Para CSV, falta exercitar usuário sem permissão específica, acessibilidade e volume/performance persistidos; o teste dos 500 interceptou os POSTs e não mediu carga. Para anexos, faltam perfis sem permissão, lotes grandes e concorrência com carga. Para etiquetas, teclado/Escape dos dois diálogos, 50 registros e quatro páginas passaram anteriormente; o diálogo nativo/impressora física não foi automatizado. Também seguem pendentes perfis e fluxos dependentes de CRM, atendimento, orçamento, vendas, financeiro e fiscal.
 5. Exercitar falhas de rede/sessão, upload malicioso, concorrência, carga e performance com métricas.
 
-**Critério de retomada:** iniciar pela revisão do arquivo `matriz-homologacao-2026-12-02.md`; provisionar/validar perfil QA sem permissão e avançar pelos controles WCAG 2.2 AA, mantendo o parecer parcial até as pendências aplicáveis serem encerradas. Atualizar o CSV somente com evidência reproduzível. Não promover para “HOMOLOGADO” enquanto os critérios pendentes forem aplicáveis.
+**Próximo controle:** regressão completa de `tests/04-clientes`; depois WCAG 2.2 AA/reflow e perfis de CSV/anexos. Manter parecer parcial até validar os requisitos aplicáveis com evidências. Não promover para “HOMOLOGADO” enquanto houver pendências aplicáveis.

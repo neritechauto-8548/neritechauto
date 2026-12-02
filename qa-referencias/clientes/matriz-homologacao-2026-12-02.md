@@ -3,14 +3,14 @@
 **Data:** 02/12/2026
 **Branch:** `neritech/master`
 **Commit-base do ciclo documentado:** `0e6a0ab8`
-**Último commit publicado desta retomada:** `081677b5` (`feat(clientes): add primary customer contact to labels`), em `origin/neritech/master`.
+**Último commit publicado desta retomada:** `77541035` (`test(clientes): validate real permission profiles`), em `origin/neritech/master`.
 **Último commit publicado antes do CLI-UI-006:** `d688794d`
 **Resultado:** **PARCIALMENTE HOMOLOGADO**
 **Parecer:** **NO-GO para declarar homologação integral ou avançar como requisito concluído.**
 
 ## Escopo e cobertura mensurável
 
-O inventário versionado contém **225 controles de interface, ação e qualidade** em [inventario-controles-retomada.csv](inventario-controles-retomada.csv). **225/225 (100,0%)** têm ao menos um cenário automatizado executado; não há controle do CSV sem evidência inicial. O percentual mede controles exercitados, não cobertura de código nem conclusão integral das regras.
+O inventário versionado contém **225 controles de interface, ação e qualidade**, mais um controle transversal de permissões, em [inventario-controles-retomada.csv](inventario-controles-retomada.csv). **226/226** têm ao menos um cenário automatizado executado; isto mede exercício inicial e não conclusão integral de regras, segurança, acessibilidade ou carga.
 
 **CLI-UI-158 — CPF de pessoa física.** No fluxo PF existente, o CPF inválido foi bloqueado pela tela e uma tentativa autenticada direta à API foi rejeitada com HTTP 400; a busca confirmou que nenhum cliente foi criado. Um CPF sintético válido recebeu HTTP 200/`true` no endpoint de validação, foi enviado em dígitos no POST 201 e permaneceu normalizado nas leituras GET após o cadastro e após a edição PUT. A evidência de tela mascara o CPF. Playwright focado 2/2 e regressão DEV completa 18/18; PostgreSQL confirmou zero cliente QA residual após o cleanup.
 
@@ -98,6 +98,14 @@ Na regressão completa `tests/04-clientes` foram executados **17 cenários Playw
 | INT-CLI-02 | Criar, editar, localizar e excluir veículo ligado a cliente sintético | `/veiculo` | `/api/v1/veiculos`; `VeiculoService` | `veiculos` | Cliente e veículo no mesmo tenant | CRUD manual, pesquisa por placa, edição e exclusão passaram; limpeza do cliente passou | `veiculos.spec.ts`; Playwright e testes Java. Outros caminhos do histórico pendentes. |
 | QUAL-CLI-01 | Responsividade do drawer PF e apresentação de tema/toast | `/cliente/listar`, drawer de cadastro | Sem chamada externa | Não aplicável | Navegador Chromium | Botão permaneceu dentro da viewport em 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px; tema escuro e sobreposição do toast observados por assertions e screenshot | `crud.spec.ts`; exercitado. WCAG, zoom 200%, leitor de tela e revisão visual humana pendentes. |
 
+## PERM-CLI-01 — perfis reais e autorização de ações de cliente
+
+O teste `FrontEnd/tests/04-clientes/gerenciar-clientes/permissoes.spec.ts` provisiona usuário e grupo QA por API autenticada e faz login pela tela real em cada perfil. O cenário executado no DEV cobriu: somente leitura; ler+criar; ler+editar; ler+excluir; permissão apenas de relatórios; conta inativa. Leitura e detalhe foram validados com dados persistidos no mesmo tenant. No perfil somente leitura, a UI omite Novo e mostra aviso no detalhe; POST, PUT e DELETE recebem 403. Os perfis parciais conseguem somente a ação concedida, validada por status HTTP e leitura posterior; exclusão recebe 204 e a leitura seguinte 404. A permissão de relatórios não autoriza GET da carteira nem do detalhe (403), e o login real recusa a conta inativa.
+
+Playwright focado DEV: 2/2 (setup de login admin real + jornada), sem falhas, skips ou instabilidade. Capturas sanitizadas: `evidencias/cliente-perfil-somente-leitura.png` e `evidencias/cliente-perfil-sem-permissao.png`. O cleanup removeu o grupo, desativou/logicamente excluiu o usuário e removeu os clientes criados; o PostgreSQL confirmou zero registros ativos com os marcadores QA. Três usuários de tentativas incompletas/aprovadas permanecem como exclusões lógicas para auditoria; não foram eliminados fisicamente. A regressão completa após inclusão desta spec ainda está pendente.
+
+Esta evidência limita-se à autorização geral dos endpoints e controles centrais de cliente. Permissões específicas de categoria, veículo, importação CSV, anexos e módulos dependentes permanecem por validar. Não é auditoria de segurança nem homologação completa de acessibilidade.
+
 ## Componentes, serviços e persistência identificados
 
 - Frontend: `FrontEnd/src/app/app.routes.ts`, `routes/cliente/cliente/cliente.ts`, `.html`, `.scss`, `cliente.service.ts`, cadastro de cliente, navegação de clientes e tela de veículos/histórico.
@@ -108,10 +116,10 @@ Na regressão completa `tests/04-clientes` foram executados **17 cenários Playw
 
 ## Itens sem evidência suficiente
 
-- Todos os 225 controles do inventário têm evidência de execução; ainda faltam limites, formatos, combinações e recuperação após reload em controles já exercitados.
+- Os 225 controles originais e o novo controle transversal PERM-CLI-01 têm evidência de execução; ainda faltam limites, formatos, combinações, autorização por áreas e recuperação após reload em controles já exercitados.
 - Retestar a edição de contato sob variação de latência: uma leitura pós-PUT foi divergente numa execução focada e não se reproduziu em duas execuções focadas nem na regressão completa.
-- Acesso por usuário somente leitura, operador, usuário inativo e permissões parciais para cada ação. O seed disponível oferece administradores de duas empresas QA.
-- A tela de endereço e contato tem CRUD, cópia e consulta de mapa cobertos; upload/download/exclusão, limites e recuperação após falha parcial de anexos; CSV com limites e falhas de formato/rede; etiquetas incluem contato principal opcional e PDF de quatro páginas Carta; a fronteira de 50 registros/quatro páginas passou no foco 2/2 e na regressão completa 18/18. Seguem pendentes navegação externa do mapa, perfil sem permissão e carga/performance persistida de CSV, lotes grandes/concorrência real de anexos e WCAG e leitores de tela nas etiquetas, além de filtros avançados de placa/período.
+- PERM-CLI-01 cobriu leitura, leitura+criação, leitura+edição, leitura+exclusão, permissão somente de relatórios e login inativo para o fluxo central de clientes. A regressão completa com a nova spec segue pendente; permissões próprias de categorias, veículos, CSV, anexos e módulos dependentes ainda precisam de cenários.
+- A tela de endereço e contato tem CRUD, cópia e consulta de mapa cobertos; upload/download/exclusão, limites e recuperação após falha parcial de anexos; CSV com limites e falhas de formato/rede; etiquetas incluem contato principal opcional e PDF de quatro páginas Carta; a fronteira de 50 registros/quatro páginas passou no foco 2/2 e na regressão completa 18/18. Seguem pendentes navegação externa do mapa, permissão específica de importação CSV e anexos, carga/performance persistida do CSV, lotes grandes/concorrência real de anexos e WCAG/leitores de tela nas etiquetas, além de filtros avançados de placa/período.
 - Todos os módulos dependentes (CRM, atendimento, orçamento, venda, financeiro e fiscal). A integração exercitada foi cliente → endereço → OS → PDF/documento.
 - WCAG 2.2 AA, leitores de tela, contraste completo, falha de rede/sessão, rate limit, ataques adicionais de upload, concorrência, volume alto e medições reais de performance.
 - Serviços externos, e-mail, WhatsApp, FIPE, pagamentos e emissão fiscal não foram chamados; permanecem fora da evidência local.
