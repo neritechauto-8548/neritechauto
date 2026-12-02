@@ -75,3 +75,7 @@ Com uma resposta 503 simulada apenas na primeira leitura, a listagem exibiu erro
 ## Matriz por objetivo
 
 A matriz inicial foi desdobrada em `matriz.csv`, com critérios, resultados, evidências e estados independentes. Ela é um inventário inicial dos comportamentos já identificados; não deve ser usada como percentual de cobertura da tela antes de concluir a engenharia reversa dos campos e estados. Mantidos os grupos VH-01–VH-07 deste checkpoint como histórico e referências aos controles correspondentes na matriz.
+
+## Retomada — foco dos diálogos
+
+O mesmo cenário foi ampliado para abrir os diálogos Filtro, Colunas e Relatórios por Enter e verificar o retorno do foco ao acionador após Escape. Playwright DEV focado **2/2**, 15,2 s (103 s com startup). Não houve mudança funcional; a navegação assistiva e outros estados continuam pendentes.

@@ -11,7 +11,7 @@ VH-05A,PDF OpenPDF,Emitir PDF de OS autorizada com e sem valores,PDF válido con
 VH-05B,PDF Jasper,Emitir PDF geral com OS autorizada sem itens,PDF válido contém OS integral e ausência de itens sem null,Passou após correção JRXML,APROVADO,veiculos.spec.ts; 263c566f
 VH-05C,Relatório com serviços e filtros,"Verificar itens, comissionado, valores e OS fechada nos relatórios",Conteúdo e filtros correspondem aos registros,Sem cenário integrado suficiente,PENDENTE,checkpoint
 VH-06A,Contraste estados base,Analisar listagem e detalhe em dois temas,Sem violações Axe selecionadas,Quatro scans passaram,APROVADO,veiculos.spec.ts; e9fb3a1c
-VH-06B,Diálogos e Escape,"Abrir filtro, colunas e relatório e fechar com Escape",Diálogo modal abre e fecha por teclado,Foco passou 2/2,APROVADO,veiculos.spec.ts; 46323ce4
+VH-06B,"Diálogos, teclado e foco","Abrir filtro, colunas e relatório por Enter e fechar com Escape","Diálogo modal abre, fecha e devolve foco ao acionador",Foco passou 2/2 incluindo retorno ao acionador,APROVADO,veiculos.spec.ts; 46323ce4
 VH-06C,Acessibilidade integral,"Verificar foco, contraste, alvos, zoom real e leitor de tela nos estados aplicáveis",Critérios WCAG aplicáveis comprovados,Scans e Escape são parciais; revisão assistiva pendente,PENDENTE,checkpoint
 VH-07A,Ordenação e limites,Solicitar três ordenações e paginação inválida,Fixture encontrada e limites inválidos retornam 400,API/UI passaram com uma linha,APROVADO,veiculos.spec.ts; ca88eb54
 VH-07B,Ordenação e paginação múltipla,Comparar ordem de vários veículos e carregar próxima página,UI e API retornam ordenação e paginação corretas,Não exercitado com múltiplos registros,PENDENTE,checkpoint

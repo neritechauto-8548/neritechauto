@@ -388,11 +388,14 @@ test('recupera histórico após falha de rede e fecha diálogos pelo teclado', {
     ['Colunas', 'Colunas de histórico de veículos'],
     ['Relatórios', 'Relatórios'],
   ]) {
-    await page.locator('.hv-page').getByRole('button', { name: new RegExp(acionador) }).first().click();
+    const botao = page.locator('.hv-page').getByRole('button', { name: new RegExp(acionador) }).first();
+    await botao.focus();
+    await botao.press('Enter');
     const dialogo = page.getByRole('dialog', { name: new RegExp(nome) });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute('aria-modal', 'true');
     await page.keyboard.press('Escape');
     await expect(dialogo).toBeHidden();
+    await expect(botao, `o foco retorna ao botão ${acionador}`).toBeFocused();
   }
 });
