@@ -1223,6 +1223,42 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
   }
 });
 
+test('protege o rascunho ao voltar do cadastro e preserva os filtros da listagem', {
+  tag: ['@regression', '@navigation', '@clientes'],
+}, async ({ page }, info) => {
+  let requisicoesDeCriacao = 0;
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (request.method() === 'POST' && url.pathname.endsWith('/v1/clientes')) requisicoesDeCriacao++;
+  });
+
+  await page.goto('/cliente/cadastro?busca=QA-RASCUNHO-155&status=INATIVO', { waitUntil: 'commit' });
+  await expect(page.getByRole('heading', { name: 'Novo Cliente', exact: true })).toBeVisible({ timeout: 20_000 });
+  const nome = page.getByPlaceholder('Informe um nome completo', { exact: true });
+  await nome.fill('Rascunho QA de navegação sem salvar');
+  const voltar = page.getByRole('button', { name: 'Voltar para lista de clientes', exact: true });
+
+  await voltar.click();
+  const confirmacao = page.locator('.nt-confirmacao-global');
+  await expect(confirmacao).toBeVisible({ timeout: 3_000 });
+  await expect(confirmacao.getByText('serão perdidos', { exact: false })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('cliente-voltar-rascunho-confirmacao.png') });
+
+  await confirmacao.getByRole('button', { name: 'Continuar editando', exact: true }).click();
+  await expect(voltar).toBeVisible();
+  await expect(nome).toHaveValue('Rascunho QA de navegação sem salvar');
+  expect(requisicoesDeCriacao).toBe(0);
+
+  await voltar.click();
+  await expect(confirmacao).toBeVisible();
+  await confirmacao.getByRole('button', { name: 'Descartar cadastro', exact: true }).click();
+  await expect(page).toHaveURL(/\/cliente\/listar(?:\?.*)?$/);
+  const destino = new URL(page.url());
+  expect(destino.searchParams.get('busca')).toBe('QA-RASCUNHO-155');
+  expect(destino.searchParams.get('status')).toBe('INATIVO');
+  expect(requisicoesDeCriacao).toBe(0);
+});
+
 test('anexa, baixa e exclui documentos pela tela do cliente', {
   tag: ['@regression', '@write', '@clientes', '@security'],
 }, async ({ page, apiURL }, info) => {

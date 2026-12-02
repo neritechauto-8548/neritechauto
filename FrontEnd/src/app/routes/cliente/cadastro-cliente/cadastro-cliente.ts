@@ -410,6 +410,7 @@ export class CadastroCliente implements OnInit {
   }
 
   isEditMode = false;
+  private estadoInicialRascunho = '';
   submitted = false; // Flag para controle de validação visual
   isSaving = false; // Bloqueia submissões simultâneas e sinaliza o estado da operação
   isLoadingClient = false;
@@ -436,7 +437,36 @@ export class CadastroCliente implements OnInit {
       this.isEditMode = true;
       this.savedClienteId = uuid; // Pode ser string ou numérico
       this.loadClienteData(uuid);
+    } else if (!this.modalMode && !this.emPainelOS) {
+      this.estadoInicialRascunho = this.serializarEstadoRascunho();
     }
+  }
+
+  private serializarEstadoRascunho(): string {
+    const documentosExtras = this.model.documentosExtras.map(documento => ({
+      tipoDocumento: documento.tipoDocumento,
+      descricao: documento.descricao,
+      arquivo: documento.arquivoFile ? {
+        nome: documento.arquivoFile.name,
+        tamanho: documento.arquivoFile.size,
+        tipo: documento.arquivoFile.type,
+        ultimaModificacao: documento.arquivoFile.lastModified,
+      } : null,
+    }));
+    return JSON.stringify({
+      model: { ...this.model, documentosExtras },
+      contatosList: this.contatosList,
+      contatoForm: this.contatoForm,
+      contatoChannelOpen: this.contatoChannelOpen,
+      enderecoFormulario: this.enderecoFormulario,
+      enderecoEmEdicao: this.enderecoEmEdicao,
+      enderecoNovoAberto: this.enderecoNovoAberto,
+    });
+  }
+
+  private possuiRascunhoNaoSalvo(): boolean {
+    return !!this.estadoInicialRascunho
+      && this.serializarEstadoRascunho() !== this.estadoInicialRascunho;
   }
 
   loadClienteData(id: string | number) {
@@ -1393,12 +1423,27 @@ export class CadastroCliente implements OnInit {
   }
 
   voltar() {
+    if (this.possuiRascunhoNaoSalvo()) {
+      this.confirmationService.confirm({
+        title: 'Descartar cadastro de cliente?',
+        message: 'Os dados preenchidos neste cadastro ainda não foram salvos e serão perdidos ao voltar para a listagem.',
+        confirmText: 'Descartar cadastro',
+        cancelText: 'Continuar editando',
+        type: 'warning',
+        icon: 'warning',
+      }).subscribe(confirmed => {
+        if (confirmed) this.voltarParaLista();
+      });
+      return;
+    }
     this.voltarParaLista();
   }
 
   cancelar() {
     if (this.modalMode || this.emPainelOS) {
       this.canceled.emit();
+    } else if (!this.isEditMode) {
+      this.voltar();
     } else {
       this.voltarParaLista();
     }
