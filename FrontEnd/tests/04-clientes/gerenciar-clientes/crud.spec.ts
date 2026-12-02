@@ -995,6 +995,14 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
   page.setDefaultTimeout(12_000);
   await abrirClientes(page);
   const { headers, empresaId } = await autenticarApi(page);
+  const respostaPerfilUsuario = await page.request.get(`${apiURL}/usuarios/me`, { headers });
+  expect(respostaPerfilUsuario.status()).toBe(200);
+  const corpoPerfilUsuario = await respostaPerfilUsuario.json();
+  const perfilUsuario = corpoPerfilUsuario?.data ?? corpoPerfilUsuario;
+  const nomeUsuarioAutenticado = String(perfilUsuario?.nomeCompleto ?? perfilUsuario?.name ?? '').trim();
+  expect(nomeUsuarioAutenticado.length).toBeGreaterThan(0);
+  const nomeUsuarioEscapado = nomeUsuarioAutenticado.replace(/[&<>"']/g, char =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[char]);
   const apiClientes = `${apiURL}/v1/clientes`;
   const prefixo = `Etiqueta QA ${Date.now()}`;
   const nomeComMarkup = `${prefixo} <img src=x onerror=alert(1)> & cliente`;
@@ -1222,6 +1230,15 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     expect((await respostaEnderecosEmpresa).status()).toBe(200);
     const dataEmissao = personalizar.getByRole('checkbox', { name: 'Data e hora de emissão', exact: true });
     await dataEmissao.uncheck();
+    const usuarioEmissor = personalizar.getByRole('checkbox', { name: 'Usuário que emitiu', exact: true });
+    await expect(usuarioEmissor).toBeEnabled();
+    const linhaUsuarioEmissor = personalizar.locator('.nt-ref-layout-company-line').filter({ hasText: /^Emitido por:/ });
+    await expect(linhaUsuarioEmissor).toHaveCount(0);
+    await usuarioEmissor.check();
+    await expect(linhaUsuarioEmissor).toHaveText(`Emitido por: ${nomeUsuarioAutenticado}`);
+    await usuarioEmissor.uncheck();
+    await expect(linhaUsuarioEmissor).toHaveCount(0);
+    await usuarioEmissor.check();
     const linhaDivisoria = personalizar.getByRole('checkbox', { name: 'Linha divisória', exact: true });
     await linhaDivisoria.uncheck();
     await personalizar.getByRole('button', { name: 'Salvar', exact: true }).click();
@@ -1232,7 +1249,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       columns: 4, sheet: 'CARTA', orientation: 'landscape', gap: 6, margin: 12.5,
       font: 11, align: 'center', nameChars: 255, addressColumns: 3, automaticHeight: false, height: 40,
       document: false, layoutType: 'centralizado', headerSize: 'G', highlight: '#123456', showDate: false,
-      showName: true, showCnpj: false, headerDivider: false, showContacts: true,
+      showName: true, showCnpj: false, headerDivider: false, showContacts: true, showBy: true,
     });
 
     await etiquetas.getByRole('button', { name: 'Fechar', exact: true }).first().click();
@@ -1248,6 +1265,8 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await etiquetas.getByRole('button', { name: /Personalizar layout/ }).click();
     const personalizarPersistido = page.getByRole('dialog', { name: 'Personalizar layout', exact: true });
     await expect(personalizarPersistido.getByRole('checkbox', { name: 'Telefone e e-mail da empresa', exact: true })).toBeChecked();
+    await expect(personalizarPersistido.getByRole('checkbox', { name: 'Usuário que emitiu', exact: true })).toBeChecked();
+    await expect(personalizarPersistido.locator('.nt-ref-layout-company-line').filter({ hasText: /^Emitido por:/ })).toHaveText(`Emitido por: ${nomeUsuarioAutenticado}`);
     await expect(personalizarPersistido.locator('.nt-ref-layout-company-line').filter({ hasText: /^(E-mail|Telefone):/ })).toHaveText([
       'E-mail: etiquetas.qa@example.test',
       'Telefone: (11) 4000-1234',
@@ -1296,6 +1315,8 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     expect(impressao.html).toContain('Rua de Cliente QA');
     expect(impressao.html).toContain('E-mail: etiquetas.qa@example.test');
     expect(impressao.html).toContain('Telefone: (11) 4000-1234');
+    expect(impressao.html).toContain(`Emitido por: ${nomeUsuarioEscapado}`);
+    expect(impressao.html).not.toContain('Emitido em ');
     expect(impressao.html).toContain('qa &lt;img src=x onerror=alert(1)&gt;@example.test');
     expect(impressao.html).not.toContain('qa <img src=x onerror=alert(1)>@example.test');
     expect(impressao.html).toContain('Sala &lt;img src=x onerror=alert(1)&gt;');

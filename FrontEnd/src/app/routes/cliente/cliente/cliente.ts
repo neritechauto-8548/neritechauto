@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '@core/authentication';
 
 import { MenuItem, MessageService } from 'primeng/api';
 import { ViewChild } from '@angular/core';
@@ -67,6 +68,7 @@ export class Cliente implements OnInit {
   readonly isUxPreview = environment.uxPreview;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly authService = inject(AuthService);
   private readonly clientesService = inject(ClientesService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly messageService = inject(MessageService);
@@ -183,6 +185,7 @@ export class Cliente implements OnInit {
   labelsShowCompanyAddress = false;
   labelsShowCompanyContacts = false;
   labelsShowIssuedBy = false;
+  labelsIssuerName = '';
   labelsLogoUrl = '';
   get hasLabelsCompany():boolean { return !!this.labelsCompany; }
   loadLabelCompany():void {
@@ -233,6 +236,11 @@ export class Cliente implements OnInit {
       this.labelsShowCompanyAddress ? this.labelsCompanyAddress : '',
       ...(this.labelsShowCompanyContacts ? this.labelCompanyContactLines(company) : [])
     ].filter(Boolean);
+  }
+  get labelIssuerPreview(): string {
+    return this.labelsShowIssuedBy && this.labelsIssuerName
+      ? `Emitido por: ${this.labelsIssuerName}`
+      : '';
   }
   private labelCompanyContactLines(company: Empresa): string[] {
     const contacts = Array.isArray(company.contatos)
@@ -503,6 +511,10 @@ export class Cliente implements OnInit {
     const left = Math.min(30, Math.max(0, Number(this.labelsMarginLeft) || 0));
     const gap = Math.min(30, Math.max(0, Number(this.labelsGap) || 0));
     const headerLines=this.labelCompanyPreview.filter(line=>this.hasLabelsCompany&&line);
+    const emissionLines = [
+      this.labelsShowDate ? `Emitido em ${new Date().toLocaleString('pt-BR')}` : '',
+      this.labelsShowIssuedBy && this.labelsIssuerName ? `Emitido por: ${this.labelsIssuerName}` : '',
+    ].filter(Boolean);
     const logo = this.labelsShowLogo && this.labelsCompany ?
       (this.labelsLogoUrl.startsWith('data:image/') ?
         '<img src="'+this.labelsLogoUrl+'" alt="Logo da empresa" style="max-height:20mm;max-width:40mm;object-fit:contain;margin-right:4mm">' :
@@ -526,9 +538,9 @@ export class Cliente implements OnInit {
         (this.labelsWithBorder ? '1px solid #b9c0c9' : '1px solid transparent')+
         ';font-size:'+font+'pt;break-inside:avoid;overflow-wrap:anywhere}' +
       'strong,span{display:block}span{margin-top:2mm;font-size:.9em}.customer-address span{margin-top:0;font-size:.8em;overflow-wrap:break-word;word-break:normal}</style></head><body>' +
-      (this.labelsShowDate ? '<header style="font-size:9pt;text-align:'+this.labelsAlign+';color:'+this.labelsHighlight+
+      (emissionLines.length ? '<header style="font-size:9pt;text-align:'+this.labelsAlign+';color:'+this.labelsHighlight+
         ';border-bottom:'+(this.labelsHeaderDivider?'1px solid '+this.labelsHighlight:'none')+
-        ';padding:0 0 2mm;margin:0 0 3mm">Emitido em '+escape(new Date().toLocaleString('pt-BR'))+'</header>' : '') +
+        ';padding:0 0 2mm;margin:0 0 3mm">'+emissionLines.map(line=>'<div>'+escape(line)+'</div>').join('')+'</header>' : '') +
       companyHeader + '<main>'+cells+'</main></body></html>';
     const iframe = document.createElement('iframe');
     iframe.setAttribute('title', 'Impressão de etiquetas');
@@ -1061,6 +1073,11 @@ export class Cliente implements OnInit {
 
 
   ngOnInit() {
+    this.authService.user().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(user => {
+      const name = user?.name || user?.nomeCompleto;
+      this.labelsIssuerName = typeof name === 'string' ? name.trim() : '';
+      this.cdr.markForCheck();
+    });
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       const media = window.matchMedia('(max-width: 900px)');
       this.compactViewport = media.matches;
