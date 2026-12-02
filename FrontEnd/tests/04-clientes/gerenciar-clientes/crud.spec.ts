@@ -201,6 +201,12 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
     await documento.clear();
     await expect(page.locator('.nt-toast-config .p-toast-message')).toHaveCount(0, { timeout: 10_000 });
     await cadastro.getByRole('combobox', { name: 'Gênero', exact: true }).selectOption({ label: 'Feminino' });
+    const documentoEstrangeiro = `QA-EXT-${Date.now().toString(36)}`.padEnd(80, 'X').slice(0, 80);
+    const campoDocumentoEstrangeiro = cadastro.getByPlaceholder('Informe um Doc. identificação estrangeiro', { exact: true });
+    await expect(campoDocumentoEstrangeiro).toHaveAttribute('maxlength', '80');
+    await campoDocumentoEstrangeiro.fill(documentoEstrangeiro);
+    await expect(campoDocumentoEstrangeiro).toHaveValue(documentoEstrangeiro);
+    await page.screenshot({ path: info.outputPath('cliente-documento-estrangeiro-80.png') });
 
     for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -218,11 +224,13 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
     const respostaCriacao = await criacao;
     expect(respostaCriacao.status()).toBe(201);
     expect(respostaCriacao.request().postDataJSON()?.sexo).toBe('F');
+    expect(respostaCriacao.request().postDataJSON()?.documentoEstrangeiro).toBe(documentoEstrangeiro);
     clienteId = idDaResposta(await respostaCriacao.json());
     const leituraClienteCriado = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
     expect(leituraClienteCriado.status()).toBe(200);
     const clienteCriado = await leituraClienteCriado.json();
     expect((clienteCriado?.data ?? clienteCriado).sexo).toBe('F');
+    expect((clienteCriado?.data ?? clienteCriado).documentoEstrangeiro).toBe(documentoEstrangeiro);
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
 
     const abrirFiltro = page.locator('main button.nt-clients-outline[aria-expanded]');
