@@ -1,0 +1,376 @@
+import { randomBytes } from 'node:crypto';
+import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from '../../../playwright/fixtures';
+import { request as playwrightRequest } from '@playwright/test';
+
+const PERMISSOES = {
+  visualizarClientes: 10053,
+  adicionarClientes: 10054,
+  editarClientes: 10042,
+  excluirClientes: 10046,
+  relatoriosClientes: 10041,
+} as const;
+
+type GrupoQa = {
+  id: number;
+  nome: string;
+  descricao: string;
+  versao: number;
+};
+
+type UsuarioQa = {
+  id: number;
+  nomeCompleto: string;
+  login: string;
+  email: string;
+  ativo: boolean;
+  bloqueado: boolean;
+  grupoId: number;
+  versao: number;
+};
+
+type SessaoQa = {
+  context: BrowserContext;
+  page: Page;
+  api: APIRequestContext;
+};
+
+function cpfValido(seed: string): string {
+  const numericSeed = Number.parseInt(seed, 16) % 1_000_000_000;
+  const base = String(numericSeed === 0 ? 783_456_129 : numericSeed).padStart(9, '0');
+  const digito = (prefixo: string, pesoInicial: number) => {
+    const soma = [...prefixo].reduce((total, numero, indice) => total + Number(numero) * (pesoInicial - indice), 0);
+    const resto = soma % 11;
+    return resto < 2 ? '0' : String(11 - resto);
+  };
+  return `${base}${digito(base, 10)}${digito(`${base}${digito(base, 10)}`, 11)}`;
+}
+
+function clienteQa(nomeCompleto: string, cpf: string) {
+  return {
+    tipoCliente: 'PESSOA_FISICA',
+    nomeCompleto,
+    cpf,
+    status: 'ATIVO',
+    origemCliente: 'INDICACAO',
+  };
+}
+
+async function tokenDaPagina(page: Page): Promise<string> {
+  await page.waitForFunction(() => {
+    const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
+    return typeof token?.access_token === 'string' && token.access_token.length > 20;
+  }, undefined, { timeout: 30_000 });
+  return page.evaluate(() => JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null').access_token as string);
+}
+
+async function apiComToken(apiUrl: string, token: string): Promise<APIRequestContext> {
+  return playwrightRequest.newContext({
+    baseURL: `${apiUrl.replace(/\/$/, '')}/`,
+    extraHTTPHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+}
+
+function payload<T>(body: any): T {
+  return (body?.data ?? body) as T;
+}
+
+async function autenticarUsuario(
+  browser: Browser,
+  baseUrl: string,
+  apiUrl: string,
+  email: string,
+  senha: string,
+): Promise<{ session: SessaoQa; loginStatus: number }> {
+  const context = await browser.newContext({ baseURL: baseUrl, locale: 'pt-BR' });
+  const page = await context.newPage();
+  await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });
+  await page.locator('#email').fill(email);
+  await page.locator('#password').fill(senha);
+  const loginResponsePromise = page.waitForResponse(response =>
+    response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/api/auth/login'));
+  await page.getByRole('button', { name: /acessar/i }).click();
+  const loginResponse = await loginResponsePromise;
+  if (loginResponse.status() === 200) {
+    await page.waitForURL(url => !url.pathname.includes('/auth/login'), { timeout: 30_000 });
+    const token = await tokenDaPagina(page);
+    return { session: { context, page, api: await apiComToken(apiUrl, token) }, loginStatus: 200 };
+  }
+  return { session: { context, page, api: await apiComToken(apiUrl, '') }, loginStatus: loginResponse.status() };
+}
+
+test('perfis de clientes aplicam permissões na interface e na API com usuário real', {
+  tag: ['@permissions', '@write', '@clientes', '@security', '@multiempresa'],
+}, async ({ page, browser, apiURL, ambiente }, testInfo) => {
+  test.skip(ambiente !== 'dev', 'Provisionamento de perfis sintéticos permitido somente no DEV isolado.');
+
+  const baseUrl = String(testInfo.project.use.baseURL ?? process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4200');
+  const runId = randomBytes(4).toString('hex');
+  const suffix = runId.toUpperCase();
+  const groupName = `QA Clientes ${suffix}`;
+  const userEmail = `qa.clientes.${runId}@neritech.test`;
+  const userLogin = `qa-cli-${runId}`;
+  const userPassword = `${randomBytes(18).toString('hex')}Qa1!`;
+  const clienteBaseName = `QA Perfil Clientes ${suffix}`;
+  const cpfBase = cpfValido(runId);
+  const clienteBase = clienteQa(clienteBaseName, cpfBase);
+  const clienteCriadoPerfil = clienteQa(`${clienteBaseName} Parcial`, cpfValido(`${runId}1`));
+
+  const sessoes: SessaoQa[] = [];
+  const clientesCriados: number[] = [];
+  const cleanupErrors: string[] = [];
+  let adminApi: APIRequestContext | undefined;
+  let grupo: GrupoQa | undefined;
+  let usuario: UsuarioQa | undefined;
+  let grupoAdminId: number | undefined;
+
+  try {
+    const consultaAdmin = page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/clientes'));
+    await page.goto('/cliente/listar', { waitUntil: 'commit' });
+    expect((await consultaAdmin).status(), 'a sessão QA inicial deve ser real e autorizada').toBe(200);
+    adminApi = await apiComToken(apiURL, await tokenDaPagina(page));
+
+    const gruposResponse = await adminApi.get('v1/grupos-usuarios?page=0&size=100');
+    expect(gruposResponse.status()).toBe(200);
+    const gruposPayload = payload<any>(await gruposResponse.json());
+    const grupoAdmin = (gruposPayload.content ?? []).find((item: any) =>
+      String(item.nome ?? '').toUpperCase() === 'ADMINISTRADOR_GERAL' && item.sistema === true);
+    expect(grupoAdmin, 'o tenant DEV de QA deve manter o grupo administrativo original').toBeTruthy();
+    grupoAdminId = Number(grupoAdmin.id);
+
+    const grupoResponse = await adminApi.post('v1/grupos-usuarios', {
+      data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
+        permissaoIds: [PERMISSOES.visualizarClientes] },
+    });
+    expect(grupoResponse.status(), 'o administrador QA pode criar o grupo sintético pelo endpoint real').toBe(201);
+    grupo = payload<GrupoQa>(await grupoResponse.json());
+    expect(Number.isSafeInteger(grupo.id) && grupo.id > 0).toBe(true);
+
+    const usuarioResponse = await adminApi.post('usuarios', {
+      data: {
+        nomeCompleto: `QA Permissões Clientes ${suffix}`,
+        login: userLogin,
+        email: userEmail,
+        senha: userPassword,
+        ativo: true,
+        bloqueado: false,
+        grupoId: grupo.id,
+      },
+    });
+    expect(usuarioResponse.status(), 'o administrador QA pode provisionar o perfil pelo endpoint real').toBe(200);
+    usuario = payload<UsuarioQa>(await usuarioResponse.json());
+    expect(Number.isSafeInteger(usuario.id) && usuario.id > 0).toBe(true);
+
+    const clienteAdminResponse = await adminApi.post('v1/clientes', { data: clienteBase });
+    expect(clienteAdminResponse.status()).toBe(201);
+    const clienteAdmin = payload<any>(await clienteAdminResponse.json());
+    const clienteAdminId = Number(clienteAdmin.id);
+    expect(Number.isSafeInteger(clienteAdminId) && clienteAdminId > 0).toBe(true);
+    clientesCriados.push(clienteAdminId);
+
+    const readonlyLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
+    sessoes.push(readonlyLogin.session);
+    expect(readonlyLogin.loginStatus, 'o usuário somente leitura autentica no formulário real').toBe(200);
+    const readonlyListResponsePromise = readonlyLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/clientes'));
+    await readonlyLogin.session.page.goto('/cliente/listar', { waitUntil: 'commit' });
+    const readonlyListResponse = await readonlyListResponsePromise;
+    expect(readonlyListResponse.status()).toBe(200);
+    const readonlyList = payload<any>(await readonlyListResponse.json());
+    const readonlyRows = readonlyList?.content ?? readonlyList?.data?.content ?? [];
+    expect(readonlyRows.some((row: any) => Number(row.id ?? row.uuid) === clienteAdminId || row.nomeCompleto === clienteBaseName),
+      'a carteira deve mostrar o cliente persistido no mesmo tenant').toBe(true);
+    await expect(readonlyLogin.session.page.getByRole('heading', { level: 1, name: /Gerenciar clientes/i })).toBeVisible();
+    await expect(readonlyLogin.session.page.getByRole('button', { name: /novo cliente/i })).toHaveCount(0);
+    const readonlyClient = await readonlyLogin.session.api.get(`v1/clientes/${clienteAdminId}`);
+    expect(readonlyClient.status()).toBe(200);
+    expect(payload<any>(await readonlyClient.json()).nomeCompleto).toBe(clienteBaseName);
+
+    await readonlyLogin.session.page.goto(`/cliente/editar/${clienteAdminId}`, { waitUntil: 'commit' });
+    await expect(readonlyLogin.session.page.getByText(/pode consultar este cliente, mas não possui permissão/i)).toBeVisible();
+    await expect(readonlyLogin.session.page.locator('button.nt-client-form-save').first()).toBeDisabled();
+    await expect(readonlyLogin.session.page.locator('button.nt-client-record-remove')).toHaveCount(0);
+    await readonlyLogin.session.page.screenshot({ path: testInfo.outputPath('perfil-clientes-somente-leitura.png'), fullPage: true });
+
+    const deniedCreate = await readonlyLogin.session.api.post('v1/clientes', { data: clienteCriadoPerfil });
+    expect(deniedCreate.status(), 'a permissão de leitura não libera criação no backend').toBe(403);
+    const deniedUpdate = await readonlyLogin.session.api.put(`v1/clientes/${clienteAdminId}`, {
+      data: { ...clienteBase, nomeCompleto: `${clienteBaseName} Não alterado` },
+    });
+    expect(deniedUpdate.status(), 'a permissão de leitura não libera edição no backend').toBe(403);
+    const deniedDelete = await readonlyLogin.session.api.delete(`v1/clientes/${clienteAdminId}`);
+    expect(deniedDelete.status(), 'a permissão de leitura não libera exclusão no backend').toBe(403);
+
+    await readonlyLogin.session.context.close();
+    await readonlyLogin.session.api.dispose();
+    await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
+      data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
+        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.adicionarClientes], versao: grupo.versao },
+    }).then(async response => {
+      expect(response.status()).toBe(200);
+      grupo = payload<GrupoQa>(await response.json());
+    });
+
+    const createLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
+    sessoes.push(createLogin.session);
+    expect(createLogin.loginStatus).toBe(200);
+    const createListPromise = createLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/clientes'));
+    await createLogin.session.page.goto('/cliente/listar', { waitUntil: 'commit' });
+    expect((await createListPromise).status()).toBe(200);
+    await expect(createLogin.session.page.getByRole('button', { name: /novo cliente/i })).toBeVisible();
+    const createdByPartial = await createLogin.session.api.post('v1/clientes', { data: clienteCriadoPerfil });
+    expect(createdByPartial.status(), 'visualizar + adicionar autoriza a criação no backend').toBe(201);
+    const createdByPartialPayload = payload<any>(await createdByPartial.json());
+    const createdByPartialId = Number(createdByPartialPayload.id);
+    expect(Number.isSafeInteger(createdByPartialId) && createdByPartialId > 0).toBe(true);
+    clientesCriados.push(createdByPartialId);
+    const deniedPartialUpdate = await createLogin.session.api.put(`v1/clientes/${createdByPartialId}`, {
+      data: { ...clienteCriadoPerfil, nomeCompleto: `${clienteCriadoPerfil.nomeCompleto} Não alterado` },
+    });
+    expect(deniedPartialUpdate.status(), 'visualizar + adicionar não libera edição').toBe(403);
+    const deniedPartialDelete = await createLogin.session.api.delete(`v1/clientes/${createdByPartialId}`);
+    expect(deniedPartialDelete.status(), 'visualizar + adicionar não libera exclusão').toBe(403);
+
+    await createLogin.session.context.close();
+    await createLogin.session.api.dispose();
+    const updateGroup = await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
+      data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
+        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.editarClientes], versao: grupo.versao },
+    });
+    expect(updateGroup.status()).toBe(200);
+    grupo = payload<GrupoQa>(await updateGroup.json());
+
+    const editLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
+    sessoes.push(editLogin.session);
+    expect(editLogin.loginStatus).toBe(200);
+    const editListPromise = editLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/clientes'));
+    await editLogin.session.page.goto('/cliente/listar', { waitUntil: 'commit' });
+    expect((await editListPromise).status()).toBe(200);
+    await expect(editLogin.session.page.getByRole('button', { name: /novo cliente/i })).toHaveCount(0);
+    await editLogin.session.page.goto(`/cliente/editar/${clienteAdminId}`, { waitUntil: 'commit' });
+    await expect(editLogin.session.page.locator('button.nt-client-form-save').first()).toBeEnabled();
+    await expect(editLogin.session.page.locator('button.nt-client-record-remove')).toHaveCount(0);
+    const allowedEdit = await editLogin.session.api.put(`v1/clientes/${clienteAdminId}`, {
+      data: { ...clienteBase, nomeCompleto: `${clienteBaseName} Editado` },
+    });
+    expect(allowedEdit.status(), 'visualizar + editar autoriza a atualização no backend').toBe(200);
+    expect(payload<any>(await (await editLogin.session.api.get(`v1/clientes/${clienteAdminId}`)).json()).nomeCompleto)
+      .toBe(`${clienteBaseName} Editado`);
+    const deniedEditDelete = await editLogin.session.api.delete(`v1/clientes/${clienteAdminId}`);
+    expect(deniedEditDelete.status(), 'visualizar + editar não libera exclusão').toBe(403);
+
+    await editLogin.session.context.close();
+    await editLogin.session.api.dispose();
+    const deletePermissionUpdate = await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
+      data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
+        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.excluirClientes], versao: grupo.versao },
+    });
+    expect(deletePermissionUpdate.status()).toBe(200);
+    grupo = payload<GrupoQa>(await deletePermissionUpdate.json());
+
+    const deleteLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
+    sessoes.push(deleteLogin.session);
+    expect(deleteLogin.loginStatus).toBe(200);
+    await deleteLogin.session.page.goto(`/cliente/editar/${clienteAdminId}`, { waitUntil: 'commit' });
+    await expect(deleteLogin.session.page.locator('button.nt-client-form-save').first()).toBeDisabled();
+    await expect(deleteLogin.session.page.locator('button.nt-client-record-remove')).toBeVisible();
+    const deniedDeleteCreate = await deleteLogin.session.api.post('v1/clientes', { data: clienteCriadoPerfil });
+    expect(deniedDeleteCreate.status(), 'visualizar + excluir não libera criação').toBe(403);
+    const deletedByPartial = await deleteLogin.session.api.delete(`v1/clientes/${clienteAdminId}`);
+    expect(deletedByPartial.status(), 'visualizar + excluir autoriza a exclusão no backend').toBe(204);
+    const absentAfterDelete = await adminApi.get(`v1/clientes/${clienteAdminId}`);
+    expect(absentAfterDelete.status()).toBe(404);
+
+    await deleteLogin.session.context.close();
+    await deleteLogin.session.api.dispose();
+    const noPermissionUpdate = await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
+      data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
+        permissaoIds: [PERMISSOES.relatoriosClientes], versao: grupo.versao },
+    });
+    expect(noPermissionUpdate.status()).toBe(200);
+    grupo = payload<GrupoQa>(await noPermissionUpdate.json());
+
+    const noPermissionLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
+    sessoes.push(noPermissionLogin.session);
+    expect(noPermissionLogin.loginStatus).toBe(200);
+    const deniedListPromise = noPermissionLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/clientes'));
+    await noPermissionLogin.session.page.goto('/cliente/listar', { waitUntil: 'commit' });
+    expect((await deniedListPromise).status(), 'permissão de relatórios não libera leitura da carteira').toBe(403);
+    await expect(noPermissionLogin.session.page.locator('section.nt-clients-error[role="alert"]')).toBeVisible();
+    await expect(noPermissionLogin.session.page.getByRole('button', { name: /novo cliente/i })).toHaveCount(0);
+    await noPermissionLogin.session.page.screenshot({ path: testInfo.outputPath('perfil-clientes-sem-permissao.png'), fullPage: true });
+    const deniedDetail = await noPermissionLogin.session.api.get(`v1/clientes/${createdByPartialId}`);
+    expect(deniedDetail.status()).toBe(403);
+
+    await noPermissionLogin.session.context.close();
+    await noPermissionLogin.session.api.dispose();
+    const disableUser = await adminApi.patch(`usuarios/${usuario.id}/situacao`, { data: { ativo: false } });
+    expect(disableUser.status()).toBe(200);
+    const inactiveLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
+    sessoes.push(inactiveLogin.session);
+    expect(inactiveLogin.loginStatus, 'conta inativa deve ser recusada pelo login real').not.toBe(200);
+    await expect(inactiveLogin.session.page).toHaveURL(/\/auth\/login/);
+  } finally {
+    for (const session of sessoes) {
+      await session.context.close().catch(() => undefined);
+      await session.api.dispose().catch(() => undefined);
+    }
+
+    if (adminApi && usuario && grupoAdminId !== undefined) {
+      const currentUserResponse = await adminApi.get(`usuarios/${usuario.id}`).catch(() => undefined);
+      if (currentUserResponse?.ok()) {
+        const currentUser = payload<UsuarioQa>(await currentUserResponse.json());
+        if (currentUser.ativo) {
+          const disableResponse = await adminApi.patch(`usuarios/${usuario.id}/situacao`, { data: { ativo: false } }).catch(() => undefined);
+          if (!disableResponse?.ok()) cleanupErrors.push('não foi possível desativar a conta QA temporária');
+        }
+        const refreshUser = await adminApi.get(`usuarios/${usuario.id}`).catch(() => undefined);
+        const inactiveUser = refreshUser?.ok() ? payload<UsuarioQa>(await refreshUser.json()) : currentUser;
+        if (inactiveUser.grupoId !== grupoAdminId && inactiveUser.ativo === false) {
+          const transfer = await adminApi.put(`usuarios/${usuario.id}`, {
+            data: {
+              nomeCompleto: inactiveUser.nomeCompleto,
+              login: inactiveUser.login,
+              email: inactiveUser.email,
+              ativo: false,
+              bloqueado: false,
+              grupoId: grupoAdminId,
+              versao: inactiveUser.versao,
+            },
+          }).catch(() => undefined);
+          if (!transfer?.ok()) cleanupErrors.push('não foi possível transferir a conta desativada ao grupo predefinido');
+        }
+        const deletedUser = await adminApi.delete(`usuarios/${usuario.id}`).catch(() => undefined);
+        if (deletedUser && deletedUser.status() !== 204 && deletedUser.status() !== 404) {
+          cleanupErrors.push('não foi possível excluir logicamente a conta QA temporária');
+        }
+      }
+    }
+
+    if (adminApi && grupo) {
+      const deleteGroup = await adminApi.delete(`v1/grupos-usuarios/${grupo.id}`).catch(() => undefined);
+      if (deleteGroup && deleteGroup.status() !== 204 && deleteGroup.status() !== 404) {
+        cleanupErrors.push('não foi possível remover o grupo QA temporário');
+      }
+    }
+
+    if (adminApi) {
+      for (const clienteId of clientesCriados) {
+        const deleteClient = await adminApi.delete(`v1/clientes/${clienteId}`).catch(() => undefined);
+        if (deleteClient && deleteClient.status() !== 204 && deleteClient.status() !== 404) {
+          cleanupErrors.push(`não foi possível remover o cliente QA ${clienteId}`);
+        }
+      }
+      await adminApi.dispose().catch(() => undefined);
+    }
+
+    if (cleanupErrors.length) {
+      testInfo.annotations.push({ type: 'cleanup', description: cleanupErrors.join('; ') });
+      console.error(`Limpeza QA incompleta: ${cleanupErrors.join('; ')}`);
+    }
+  }
+  expect(cleanupErrors, 'as entidades funcionais sintéticas devem ser removidas pela API').toEqual([]);
+});
