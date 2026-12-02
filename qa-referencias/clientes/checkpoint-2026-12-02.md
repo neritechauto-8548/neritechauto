@@ -12,6 +12,7 @@
 **Último commit publicado antes da etapa CLI-UI-143–148:** `08c5eff9` (CLI-UI-141).
 **Último commit publicado antes da etapa CLI-UI-149–150:** `14578a1a` (CLI-UI-143–148).
 **Commit publicado do controle CLI-UI-154:** `a7cd25ef`, confirmado em `origin/neritech/master`.
+**Commit publicado do controle CLI-UI-155:** `6290b6ec`, confirmado em `origin/neritech/master`.
 **Estado:** **PARCIALMENTE HOMOLOGADO**
 
 ## Ambiente confirmado
