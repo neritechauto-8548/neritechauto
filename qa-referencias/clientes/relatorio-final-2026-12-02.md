@@ -15,6 +15,7 @@
 **Commit publicado do controle CLI-UI-225:** `c71abe7c` (`origin/neritech/master`).
 **Commit publicado dos controles CLI-UI-221–222:** `a84496e7` (`origin/neritech/master`).
 **Commit publicado dos controles CLI-UI-219–220:** `ca865e56` (`origin/neritech/master`).
+**Commit publicado do PDF de etiquetas CLI-UI-082/085:** `b400b23e` (`origin/neritech/master`).
 **Parecer:** **PARCIALMENTE HOMOLOGADO — NO-GO para considerar a homologação integral concluída.**
 
 ## Resultado
