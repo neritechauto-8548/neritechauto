@@ -2,7 +2,7 @@
 name: neritech-auto
 description: "Implementa, corrige, testa e homologa funcionalidades da NERITECH AUTO com escopo definido, critérios verificáveis, evidências e continuidade eficiente. Use em SaaS, Portal do Cliente, Landing Page, Backoffice, Backend e Banco de Dados."
 metadata:
-  version: "1.3"
+  version: "1.3.1"
 ---
 
 # NERITECH AUTO — Engenharia e homologação
@@ -47,13 +47,17 @@ Não deixe pendente um comportamento integralmente comprovado. Ressalvas de outr
 - Separe preparação/inicialização de ambiente da execução dos testes. Use scripts DEV existentes, que devem ser idempotentes e não recriar banco sem necessidade. Nunca use ambiente de produção.
 - Registre duração por atividade relevante (preparação, migrations, inicialização/health, suítes). Se um comando não mostrar progresso verificável dentro do tempo esperado, interrompa com segurança, registre o estado e escolha uma verificação menor.
 - Evite reinstalação, build e restart sem mudança ou necessidade. Se compilação ou inicialização for o gargalo, registre o tempo observado e resolva apenas dentro do escopo.
-- Limite a três tentativas consecutivas pela mesma causa raiz. Depois disso, registre resultado e bloqueio, salve checkpoint e avance controles independentes.
+- Limite a três tentativas consecutivas tecnicamente distintas por causa raiz; registre a causa, as tentativas e as evidências. Classifique a pendência ou bloqueio conforme o caso, salve checkpoint e continue imediatamente pelos controles independentes.
 
 ## Estratégia de teste e conclusão
 
 Use autenticação e PostgreSQL reais nos testes integrados quando aplicáveis. Prefira testes direcionados e parametrizados para variações equivalentes de campos, limites, perfis e regras. Não repita um teste aprovado sem mudança que possa afetá-lo ou instabilidade comprovada. Faça regressão completa quando uma alteração transversal a justificar e uma vez no marco final apropriado. Registre resultados efetivamente produzidos; não invente evidências nem conte tentativas interrompidas como aprovadas.
 
 Homologação integral significa que **100% dos critérios aplicáveis** estão `APROVADO`, não que 100% das 42 seções geraram atividade nem que defeitos futuros são impossíveis. Enquanto houver controle aplicável pendente, reprovado ou bloqueado, registre o resultado como parcial ou não homologado, com progresso, SHA, pendências e próximo passo retomável. Não encerre apenas porque uma suíte passou; avance pelos controles aplicáveis e executáveis sem repetir etapas concluídas.
+
+Em solicitação de implementação, validação ou homologação integral, a autorização abrange todas as atividades técnicas aplicáveis dentro do escopo e das permissões disponíveis. Após cada etapa, teste, checkpoint, relatório ou commit, identifique a próxima pendência executável e prossiga sem aguardar outra mensagem. Um bloqueio isolado não interrompe os controles independentes.
+
+Antes da resposta final, confira se ainda há controles executáveis, regras implementáveis, defeitos corrigíveis ou testes necessários independentes de bloqueios. Continue enquanto houver trabalho tecnicamente viável. Considere o trabalho concluído quando funcionalidades e regras aplicáveis estiverem implementadas e verificadas, defeitos classificados ou resolvidos, controles executáveis avaliados, testes e regressão final apropriada concluídos, evidências registradas e alterações versionadas. Se uma limitação incontornável impedir a conclusão, esgote os controles independentes, registre as tentativas e emita parecer parcial ou NO-GO; se a plataforma interromper a execução, deixe checkpoint retomável.
 
 ## Evidências, checkpoint e entrega
 
