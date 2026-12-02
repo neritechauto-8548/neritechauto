@@ -3,14 +3,14 @@
 **Data:** 02/12/2026
 **Branch:** `neritech/master`
 **Commit-base do ciclo documentado:** `0e6a0ab8`
-**Último commit publicado desta retomada:** `77541035` (`test(clientes): validate real permission profiles`), em `origin/neritech/master`.
+**Último commit publicado desta retomada:** `928d498c` (`fix(clientes): improve accessible mobile drawer`), em `origin/neritech/master`.
 **Último commit publicado antes do CLI-UI-006:** `d688794d`
 **Resultado:** **PARCIALMENTE HOMOLOGADO**
 **Parecer:** **NO-GO para declarar homologação integral ou avançar como requisito concluído.**
 
 ## Escopo e cobertura mensurável
 
-O inventário versionado contém **225 controles de interface, ação e qualidade**, mais um controle transversal de permissões, em [inventario-controles-retomada.csv](inventario-controles-retomada.csv). **226/226** têm ao menos um cenário automatizado executado; isto mede exercício inicial e não conclusão integral de regras, segurança, acessibilidade ou carga.
+O inventário versionado contém **225 controles de interface, ação e qualidade**, mais os controles transversais de permissões e acessibilidade, em [inventario-controles-retomada.csv](inventario-controles-retomada.csv). **227/227** têm ao menos um cenário automatizado executado; isto mede exercício inicial e não conclusão integral de regras, segurança, acessibilidade ou carga.
 
 **CLI-UI-158 — CPF de pessoa física.** No fluxo PF existente, o CPF inválido foi bloqueado pela tela e uma tentativa autenticada direta à API foi rejeitada com HTTP 400; a busca confirmou que nenhum cliente foi criado. Um CPF sintético válido recebeu HTTP 200/`true` no endpoint de validação, foi enviado em dígitos no POST 201 e permaneceu normalizado nas leituras GET após o cadastro e após a edição PUT. A evidência de tela mascara o CPF. Playwright focado 2/2 e regressão DEV completa 18/18; PostgreSQL confirmou zero cliente QA residual após o cleanup.
 
@@ -102,9 +102,17 @@ Na regressão completa `tests/04-clientes` foram executados **17 cenários Playw
 
 O teste `FrontEnd/tests/04-clientes/gerenciar-clientes/permissoes.spec.ts` provisiona usuário e grupo QA por API autenticada e faz login pela tela real em cada perfil. O cenário executado no DEV cobriu: somente leitura; ler+criar; ler+editar; ler+excluir; permissão apenas de relatórios; conta inativa. Leitura e detalhe foram validados com dados persistidos no mesmo tenant. No perfil somente leitura, a UI omite Novo e mostra aviso no detalhe; POST, PUT e DELETE recebem 403. Os perfis parciais conseguem somente a ação concedida, validada por status HTTP e leitura posterior; exclusão recebe 204 e a leitura seguinte 404. A permissão de relatórios não autoriza GET da carteira nem do detalhe (403), e o login real recusa a conta inativa.
 
-Playwright focado DEV: 2/2 (setup de login admin real + jornada), sem falhas, skips ou instabilidade. Capturas sanitizadas: `evidencias/cliente-perfil-somente-leitura.png` e `evidencias/cliente-perfil-sem-permissao.png`. O cleanup removeu o grupo, desativou/logicamente excluiu o usuário e removeu os clientes criados; o PostgreSQL confirmou zero registros ativos com os marcadores QA. Três usuários de tentativas incompletas/aprovadas permanecem como exclusões lógicas para auditoria; não foram eliminados fisicamente. A regressão completa após inclusão desta spec ainda está pendente.
+Playwright focado DEV: 2/2 (setup de login admin real + jornada), sem falhas, skips ou instabilidade. Capturas sanitizadas: `evidencias/cliente-perfil-somente-leitura.png` e `evidencias/cliente-perfil-sem-permissao.png`. O cleanup removeu o grupo, desativou/logicamente excluiu o usuário e removeu os clientes criados; o PostgreSQL confirmou zero registros ativos com os marcadores QA. Cinco usuários sintéticos de tentativas e rodada aprovada permanecem como exclusões lógicas para auditoria; não foram eliminados fisicamente. A regressão completa `tests/04-clientes` após inclusão passou 20/20 (1 setup + 19 cenários de produto), sem falhas, skips ou instabilidade.
 
 Esta evidência limita-se à autorização geral dos endpoints e controles centrais de cliente. Permissões específicas de categoria, veículo, importação CSV, anexos e módulos dependentes permanecem por validar. Não é auditoria de segurança nem homologação completa de acessibilidade.
+
+## A11Y-CLI-01 — semântica, nomes, foco e reflow da listagem/drawer
+
+O cenário `FrontEnd/tests/04-clientes/gerenciar-clientes/acessibilidade.spec.ts` verificou um único landmark `main` (o da moldura principal), nomes dos controles visíveis da listagem e do drawer, nome acessível e `aria-modal` no diálogo, foco visível, fechamento por Escape e retorno do foco ao botão de origem. Mediu largura do documento/corpo em 320, 375, 768 e 1280 px; no drawer de 320 px também verificou a direção vertical e a largura interna da área rolável, além da ausência de overflow. A evidência móvel é `evidencias/cliente-drawer-320-a11y.png`.
+
+O teste revelou e o código corrigiu landmark principal duplicado, overflow de 5 px do cabeçalho global em 320 px, abas de Clientes cortadas, falta de nome acessível no diálogo com cabeçalho customizado, falta de retorno do foco e overflow do seletor PF/PJ. O cabeçalho nativo PrimeNG expõe o nome do diálogo; o tratamento de `onHide` restaura o foco; regras globais ajustam o layout do overlay anexado ao `body`. Playwright focado 2/2 e regressão DEV completa 20/20, sem falhas, skips ou instabilidade. Unitários Angular de Clientes: 21/21. Captura: `evidencias/cliente-drawer-320-a11y.png`.
+
+O resultado é deliberadamente limitado: não é auditoria nem certificação WCAG 2.2 AA. Contraste de todos os estados, leitores de tela, critérios de alvo/tamanho em todos os controles, zoom real de 400%, conteúdo de outros drawers e integrações permanecem abertos. A instalação local de `axe-core`/`@axe-core/playwright` tentou usar Yarn, mas DNS retornou `EAI_AGAIN registry.npmjs.org`; nenhuma dependência foi adicionada.
 
 ## Componentes, serviços e persistência identificados
 
@@ -116,12 +124,12 @@ Esta evidência limita-se à autorização geral dos endpoints e controles centr
 
 ## Itens sem evidência suficiente
 
-- Os 225 controles originais e o novo controle transversal PERM-CLI-01 têm evidência de execução; ainda faltam limites, formatos, combinações, autorização por áreas e recuperação após reload em controles já exercitados.
+- Os 225 controles originais e os controles transversais PERM-CLI-01 e A11Y-CLI-01 têm evidência de execução; ainda faltam limites, formatos, combinações, autorização por áreas e recuperação após reload em controles já exercitados.
 - Retestar a edição de contato sob variação de latência: uma leitura pós-PUT foi divergente numa execução focada e não se reproduziu em duas execuções focadas nem na regressão completa.
-- PERM-CLI-01 cobriu leitura, leitura+criação, leitura+edição, leitura+exclusão, permissão somente de relatórios e login inativo para o fluxo central de clientes. A regressão completa com a nova spec segue pendente; permissões próprias de categorias, veículos, CSV, anexos e módulos dependentes ainda precisam de cenários.
+- PERM-CLI-01 cobriu leitura, leitura+criação, leitura+edição, leitura+exclusão, permissão somente de relatórios e login inativo no fluxo central de clientes; a regressão completa pós-inclusão passou 20/20. Permissões próprias de categorias, veículos, CSV, anexos e módulos dependentes ainda precisam de cenários.
 - A tela de endereço e contato tem CRUD, cópia e consulta de mapa cobertos; upload/download/exclusão, limites e recuperação após falha parcial de anexos; CSV com limites e falhas de formato/rede; etiquetas incluem contato principal opcional e PDF de quatro páginas Carta; a fronteira de 50 registros/quatro páginas passou no foco 2/2 e na regressão completa 18/18. Seguem pendentes navegação externa do mapa, permissão específica de importação CSV e anexos, carga/performance persistida do CSV, lotes grandes/concorrência real de anexos e WCAG/leitores de tela nas etiquetas, além de filtros avançados de placa/período.
 - Todos os módulos dependentes (CRM, atendimento, orçamento, venda, financeiro e fiscal). A integração exercitada foi cliente → endereço → OS → PDF/documento.
-- WCAG 2.2 AA, leitores de tela, contraste completo, falha de rede/sessão, rate limit, ataques adicionais de upload, concorrência, volume alto e medições reais de performance.
+- A11Y-CLI-01 é um subconjunto de semântica, nomes, foco e reflow; ainda faltam WCAG 2.2 AA completo, leitores de tela, contraste e critérios de alvo/tamanho em toda a tela, zoom real de 400% e todos os drawers/diálogos. Também faltam falha de sessão, rate limit, ataques adicionais de upload, concorrência, volume alto e medições reais de performance.
 - Serviços externos, e-mail, WhatsApp, FIPE, pagamentos e emissão fiscal não foram chamados; permanecem fora da evidência local.
 
 ## Comandos e artefatos
