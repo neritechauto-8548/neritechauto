@@ -315,9 +315,9 @@
 }
 
 @if (labelsOpen) {
-  <div class="nt-ref-modal-mask nt-ref-label-modal" (click)="labelsOpen = false">
-    <section class="nt-ref-label-dialog" role="dialog" aria-modal="true" aria-label="Etiquetas de clientes" (click)="$event.stopPropagation()">
-      <header><div><h2>Etiquetas de clientes</h2><p>Filtre os clientes, ajuste o layout e imprima as etiquetas.</p></div><button type="button" (click)="labelsOpen = false" aria-label="Fechar">×</button></header>
+  <div class="nt-ref-modal-mask nt-ref-label-modal" (click)="closeLabels()">
+    <section class="nt-ref-label-dialog" role="dialog" aria-modal="true" aria-label="Etiquetas de clientes" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
+      <header><div><h2>Etiquetas de clientes</h2><p>Filtre os clientes, ajuste o layout e imprima as etiquetas.</p></div><button type="button" (click)="closeLabels()" aria-label="Fechar">×</button></header>
       <div class="nt-ref-label-body">
         <aside class="nt-ref-label-controls">
           <strong class="nt-ref-label-counter">{{labelRowsCount}} clientes nas etiquetas</strong>
@@ -418,14 +418,14 @@
       </div>
       <footer>
         <button type="button" class="nt-ref-layout-trigger" (click)="labelsConfigOpen=true">⚙ &nbsp; Personalizar layout</button>
-        <span></span><button type="button" (click)="labelsOpen=false">Fechar</button>
+        <span></span><button type="button" (click)="closeLabels()">Fechar</button>
         <button type="button" (click)="printLabels()" [disabled]="!labelRows.length || labelsPrintBlocked">▤ &nbsp; Imprimir</button>
         <button type="button" class="nt-clients-primary" (click)="printLabels()" [disabled]="!labelRows.length || labelsPrintBlocked" title="Na caixa de impressão, escolha Salvar como PDF">↓ &nbsp; Salvar PDF</button>
       </footer>
     </section>
     @if(labelsConfigOpen){
       <div class="nt-ref-label-config-mask" (click)="$event.stopPropagation();labelsConfigOpen=false">
-        <section class="nt-ref-label-config" role="dialog" aria-modal="true" aria-label="Personalizar layout" (click)="$event.stopPropagation()">
+        <section class="nt-ref-label-config" role="dialog" aria-modal="true" aria-label="Personalizar layout" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
           <header><div><h2>Personalizar layout</h2><p>O topo do relatório gerado pelo sistema</p></div><button type="button" (click)="$event.stopPropagation();labelsConfigOpen=false" aria-label="Fechar personalização">×</button></header>
           <div class="nt-ref-label-config-body">
             <section class="nt-ref-label-config-list">

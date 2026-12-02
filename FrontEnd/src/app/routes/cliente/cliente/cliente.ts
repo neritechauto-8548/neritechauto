@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, DestroyRef, TemplateRef, ViewContainerRef } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, DestroyRef, HostListener, TemplateRef, ViewContainerRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
@@ -509,6 +509,22 @@ export class Cliente implements OnInit, OnDestroy {
     this.loadLabelCompany();
     this.loadLabelCustomerAddresses();
     if (this.labelsShowCustomerContact) this.loadLabelCustomerContacts();
+  }
+  @HostListener('document:keydown.escape', ['$event'])
+  closeLabelDialogOnEscape(event: KeyboardEvent): void {
+    if (this.labelsConfigOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.labelsConfigOpen = false;
+      return;
+    }
+    if (!this.labelsOpen) return;
+    event.preventDefault();
+    this.closeLabels();
+  }
+  closeLabels(): void {
+    this.labelsOpen = false;
+    this.labelsConfigOpen = false;
   }
   retryLabelCustomerAddresses(): void { this.loadLabelCustomerAddresses(); }
   onLabelCustomerContactToggle(enabled: boolean): void {

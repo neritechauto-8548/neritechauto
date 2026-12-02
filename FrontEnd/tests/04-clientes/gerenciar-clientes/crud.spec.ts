@@ -2374,9 +2374,29 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     });
     const consultaEmpresaTela = page.waitForResponse(resposta => resposta.request().method() === 'GET'
       && caminhoEmpresa(new URL(resposta.url())));
-    await page.getByRole('button', { name: /Etiquetas/ }).click();
+    const acionadorEtiquetas = page.getByRole('button', { name: /Etiquetas/ });
+    await acionadorEtiquetas.focus();
+    await page.keyboard.press('Enter');
     expect((await consultaEmpresaTela).status()).toBe(200);
     const etiquetas = page.getByRole('dialog', { name: 'Etiquetas de clientes', exact: true });
+    await expect(etiquetas).toBeVisible();
+    const botaoFecharEtiquetas = etiquetas.locator('header').getByRole('button', { name: 'Fechar', exact: true });
+    const botaoFecharNoRodape = etiquetas.locator('footer').getByRole('button', { name: 'Fechar', exact: true });
+    await expect(botaoFecharEtiquetas).toBeFocused();
+    await page.screenshot({ path: info.outputPath('etiquetas-clientes-teclado.png'), animations: 'disabled' });
+    await page.keyboard.press('Shift+Tab');
+    await expect(botaoFecharNoRodape).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(botaoFecharEtiquetas).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(etiquetas).toBeHidden();
+    await expect(acionadorEtiquetas).toBeFocused();
+    // O diálogo de teclado já consultou os endereços; repita a falha no fluxo de retry.
+    falharPrimeiraConsultaEndereco = true;
+    const consultaEmpresaReabertura = page.waitForResponse(resposta => resposta.request().method() === 'GET'
+      && caminhoEmpresa(new URL(resposta.url())));
+    await acionadorEtiquetas.click();
+    expect((await consultaEmpresaReabertura).status()).toBe(200);
     await expect(etiquetas).toBeVisible();
     const contador = etiquetas.locator('.nt-ref-label-counter');
     await expect(contador).toContainText('34 clientes nas etiquetas');
@@ -2492,9 +2512,11 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await etiquetas.getByRole('button', { name: /Personalizar layout/ }).click();
     const personalizar = page.getByRole('dialog', { name: 'Personalizar layout', exact: true });
     await expect(personalizar).toBeVisible();
-    await personalizar.getByRole('button', { name: 'Fechar personalização', exact: true }).click();
+    await expect(personalizar.getByRole('button', { name: 'Fechar personalização', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(personalizar).toBeHidden();
     await expect(etiquetas).toBeVisible();
+    await expect(etiquetas.getByRole('button', { name: /Personalizar layout/ })).toBeFocused();
     await etiquetas.getByRole('button', { name: /Personalizar layout/ }).click();
     await expect(personalizar).toBeVisible();
     await personalizar.getByText('Aparência', { exact: true }).click();
