@@ -16,7 +16,7 @@ Na validação de CLI-UI-009, o teste focado passou 2/2 (incluindo login real) e
 
 CLI-UI-013/014 e CLI-UI-018 também foram exercitados nesta sequência: a busca de categorias recuperou de uma falha 503 e a navegação para veículos foi validada com cliente sem veículo e com veículo vinculado, mantendo o filtro por cliente. O cleanup foi confirmado no PostgreSQL DEV.
 
-O resultado permanece parcial porque o inventário inclui 224 controles: 178 têm ao menos um cenário executado (79,5%) e 46 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
+O resultado permanece parcial porque o inventário inclui 224 controles: 179 têm ao menos um cenário executado (79,9%) e 45 ainda não têm evidência suficiente. A suíte cobre caminhos representativos, não valida individualmente todos os campos e fluxos solicitados.
 
 ## Funcionalidades e correções
 
@@ -34,8 +34,9 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 178 tê
 - **CLI-UI-031 — tipo de pessoa:** o filtro PJ combinado ao CNPJ persistido retornou somente o cliente correto; PF combinado ao mesmo documento retornou zero. A API real recebeu enum `tipoCliente` com Bearer e respondeu 200. Cleanup confirmou zero clientes, contatos e veículos sintéticos; teste focado 2/2 e regressão 17/17.
 - **CLI-UI-032 — gênero e CLI-UI-036 — Resetar:** o cadastro PF feito pela tela persistiu gênero F; filtro feminino com busca única retornou o cliente e masculino retornou zero. Resetar removeu o parâmetro avançado `sexo` e manteve a busca simples. Playwright focado 2/2, GETs reais autenticados 200 e cleanup DEV confirmado.
 - **CLI-UI-033/034 — filtro de placa:** veículo sintético ligado ao cliente foi criado pela tela; entrada em minúsculas virou maiúsculas e retornou o cliente correto pela API autenticada. Placa única inexistente retornou zero. Playwright focado 2/2, regressão completa posterior 17/17 e PostgreSQL confirmou cleanup.
+- **CLI-UI-049 — fechar diálogo de categoria:** rascunho foi preenchido e fechado pelo X sem POST; o popover permaneceu disponível, e a reabertura permitiu salvar a categoria real. Focado 2/2, regressão completa 17/17; PostgreSQL confirmou zero categorias/clientes QA remanescentes.
 - **Produção alterada:** CSS global e template/componente Angular; sem alteração em backend, API ou migration.
-- **Controles exercitados:** 178/224 (79,5%). **Parcial:** 0. **Sem evidência suficiente:** 46.
+- **Controles exercitados:** 179/224 (79,9%). **Parcial:** 0. **Sem evidência suficiente:** 45.
 
 ## Testes e banco
 
@@ -50,9 +51,10 @@ O resultado permanece parcial porque o inventário inclui 224 controles: 178 tê
 | Playwright integrado focado em CLI-UI-031 | 2/2 passaram: login real + cenário; tipo PJ e CNPJ retornaram o cliente persistido; tipo PF com o mesmo documento retornou zero; cleanup confirmado |
 | Playwright integrado focado em CLI-UI-032/036 | 2/2 passaram: login real + cenário; gênero F encontrou PF persistida, M retornou zero; Resetar retirou `sexo` e preservou `busca`; cleanup confirmado |
 | Playwright integrado focado em CLI-UI-033/034 | 2/2 passaram: login real + cenário; placa em minúsculas normalizada, cliente com veículo vinculado retornou; placa inexistente deu zero; cleanup confirmado |
+| Playwright integrado focado em CLI-UI-049 | 2/2 passaram: login real + cenário; X fechou sem POST, diálogo reabriu, salvamento real 201 e cleanup confirmado |
 | Playwright integrado focado em CLI-UI-009 | 2/2 passaram: login real + navegação; API DEV 200 com Bearer e métricas conferidas com fixtures sem escrita |
 | Playwright integrado focado no retry CLI-UI-006 | 2/2 passaram: setup com login real + cenário; GET inicial 503 controlado e retry Bearer real 200 |
-| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–034 e CLI-UI-036); 0 falhos, 0 ignorados ou instáveis |
+| Playwright integrado em `tests/04-clientes` | 17/17 passaram, incluindo setup com login real e 16 cenários de produto (inclui CLI-UI-009, CLI-UI-013/014, CLI-UI-018 e CLI-UI-025–034, CLI-UI-036 e CLI-UI-049); 0 falhos, 0 ignorados ou instáveis |
 | Angular unitário do domínio de clientes | 21/21 passaram após a implementação do componente/template; o ajuste posterior de CSS foi exercitado pela regressão completa |
 | Java unitário/integração PostgreSQL isolado | 44/44 passaram no checkpoint anterior; sem alteração backend nesta retomada |
 | PostgreSQL Codex Cloud DEV | PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado |
@@ -74,7 +76,7 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 
 ## Pendências e decisão
 
-Faltam 46 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034` e `CLI-UI-036` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-049` (fechar diálogo de categoria).
+Faltam 45 controles e validações adicionais de campos/perfis, falhas do serviço de mapa e clipboard, limites/falhas de anexos e CSV, PDF salvo/conteúdo completo de etiquetas, contatos do cliente, ordenação crescente/decrescente da tabela, WCAG 2.2 AA, tolerância a falhas, concorrência/performance e integrações completas com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Os controles `CLI-UI-025–034`, `CLI-UI-036` e `CLI-UI-049` foram exercitados; o próximo controle sem evidência suficiente é `CLI-UI-104` (cancelar edição do cliente).
 
 **Classificação:** PARCIALMENTE HOMOLOGADO.
 **Parecer:** **NO-GO** para afirmar que todos os critérios de homologação integral foram atendidos. O avanço para HML deve ocorrer após fechar a matriz e validar os perfis/fluxos pendentes; HML e integrações externas não foram acessados nesta rodada.

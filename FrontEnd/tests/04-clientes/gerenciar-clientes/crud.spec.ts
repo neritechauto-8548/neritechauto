@@ -1743,6 +1743,19 @@ test('cria e atribui categoria da empresa e permite removê-la', {
     await linha.locator('.nt-ref-category-picker').click();
     await page.locator('.nt-ref-category-popover').getByRole('button', { name: /Nova categoria/ }).click();
     const modal = page.getByRole('dialog', { name: 'Criação da categoria', exact: true });
+    const postsDeCategoria: string[] = [];
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/v1/itens-configuracao')) {
+        postsDeCategoria.push(request.url());
+      }
+    });
+    await modal.getByLabel('Descrição da categoria').fill(`Rascunho descartado ${Date.now()}`);
+    await modal.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(modal).toBeHidden();
+    expect(postsDeCategoria).toHaveLength(0);
+    await expect(page.locator('.nt-ref-category-popover')).toBeVisible();
+    await page.locator('.nt-ref-category-popover').getByRole('button', { name: /Nova categoria/ }).click();
+    await expect(modal).toBeVisible();
     await modal.getByLabel('Descrição da categoria').fill(descricao);
     await modal.getByRole('button', { name: /Selecionar cor/ }).nth(2).click();
     const respostaCategoria = page.waitForResponse(resposta =>
@@ -1750,6 +1763,7 @@ test('cria e atribui categoria da empresa e permite removê-la', {
     await modal.getByRole('button', { name: 'Salvar', exact: true }).click();
     const resposta = await respostaCategoria;
     expect(resposta.status()).toBe(201);
+    expect(postsDeCategoria).toHaveLength(1);
     categoriaId = idDaResposta(await resposta.json());
 
     const opcaoCategoria = page.locator('.nt-ref-category-options').getByRole('button', { name: descricao, exact: true });
