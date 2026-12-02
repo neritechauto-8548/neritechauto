@@ -63,3 +63,7 @@ A seleção dos controles não inclui disponibilidade externa FIPE em produção
 ## Retomada — ordenação e limites de paginação
 
 O foco existente passou **2/2** em 25,8 s (112 s incluindo startup). Para a fixture DEV, as opções `AZ`, `ZA` e `PLACA` retornaram a linha esperada por API e pela seleção na UI; página negativa, tamanho zero e tamanho 101 foram rejeitados com HTTP 400. O teste utiliza uma busca que retorna uma única linha: não demonstra a ordem relativa de múltiplos registros nem o botão Carregar mais, que continuam pendentes. Nenhuma escrita de dados ou código de produto nesta etapa.
+
+## Retomada — filtro e colunas do histórico
+
+Cenário DEV existente passou **2/2** em 25,7 s (116 s com startup). O filtro avançado resetou busca e ordenação para `AZ`; no diálogo de colunas, Cliente permaneceu obrigatória, Placa pôde ser removida, a seleção sobreviveu ao reload e Restaurar padrão devolveu as duas colunas. O teste restaurou a preferência prévia no `finally`. Não houve alteração de produto nem nova gravação no banco.

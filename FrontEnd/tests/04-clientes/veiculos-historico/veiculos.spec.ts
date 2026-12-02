@@ -304,6 +304,37 @@ test('consulta histórico e relatório de OS autorizada preservada no DEV', { ta
     expect((await resposta).status()).toBe(200);
     await expect(page.getByRole('row').filter({ hasText: 'QAV2489' })).toBeVisible();
   }
+  const filtro = page.getByRole('dialog', { name: 'Filtro avançado de veículos' });
+  await page.getByRole('button', { name: /Filtrar/ }).first().click();
+  await expect(filtro).toBeVisible();
+  await filtro.getByRole('button', { name: 'Resetar' }).click();
+  await expect(filtro).toBeHidden();
+  await expect(campoBusca).toHaveValue('');
+  await expect(seletorOrdem).toHaveValue('AZ');
+  const chaveColunas = `neritech-historico-colunas:${sessao.tenantId}`;
+  const preferenciaAnterior = await page.evaluate(chave => localStorage.getItem(chave), chaveColunas);
+  try {
+    const colunas = page.getByRole('dialog', { name: /Colunas de histórico de veículos/ });
+    await page.getByRole('button', { name: /Colunas/ }).click();
+    await expect(colunas).toBeVisible();
+    const cliente = colunas.getByRole('checkbox', { name: 'Cliente' });
+    const placa = colunas.getByRole('checkbox', { name: 'Placa' });
+    await expect(cliente).toBeDisabled();
+    await colunas.getByRole('button', { name: 'Restaurar padrão' }).click();
+    await placa.uncheck();
+    await colunas.getByRole('button', { name: 'Salvar', exact: false }).click();
+    await expect(page.locator('.hv-table th')).toHaveCount(1);
+    await page.reload({ waitUntil: 'commit' });
+    await expect(page.locator('.hv-table th')).toHaveCount(1);
+    await page.getByRole('button', { name: /Colunas/ }).click();
+    await colunas.getByRole('button', { name: 'Restaurar padrão' }).click();
+    await colunas.getByRole('button', { name: 'Salvar', exact: false }).click();
+    await expect(page.locator('.hv-table th')).toHaveCount(2);
+  } finally {
+    await page.evaluate(({ chave, valor }) => {
+      if (valor === null) localStorage.removeItem(chave); else localStorage.setItem(chave, valor);
+    }, { chave: chaveColunas, valor: preferenciaAnterior });
+  }
 });
 
 test('histórico não expõe veículo de outra empresa QA', { tag: ['@clientes', '@historico', '@multiempresa'] }, async ({ browser, apiURL }, info) => {
