@@ -23,6 +23,7 @@
 **Commit publicado do PDF de etiquetas CLI-UI-082/085:** `b400b23e` (`fix(clientes): export carta labels in landscape`), confirmado em `origin/neritech/master`.
 **Commit publicado do contato principal opcional nas etiquetas:** `081677b5` (`feat(clientes): add primary customer contact to labels`), confirmado em `origin/neritech/master`.
 **Commit publicado da paginação do PDF de etiquetas:** `da1ddfe4` (`test(clientes): verify three-page label PDF`), confirmado em `origin/neritech/master`.
+**Commit publicado do teclado dos diálogos de etiquetas:** `9043e5e7` (`fix(clientes): trap keyboard focus in label dialogs`), confirmado em `origin/neritech/master`.
 **Estado:** **PARCIALMENTE HOMOLOGADO**
 
 ## Ambiente confirmado
