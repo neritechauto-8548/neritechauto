@@ -1,4 +1,4 @@
-<main class="nt-clients-page" id="conteudo">
+<div class="nt-clients-page" id="conteudo">
   <nt-clientes-nav />
   <header class="nt-clients-heading">
     <div class="nt-clients-heading-copy">
@@ -11,7 +11,7 @@
     </div>
     <div class="nt-clients-heading-actions">
       @if (canCreateClient) {
-        <button type="button" class="nt-clients-primary" (click)="abrirCadastroRapido()">
+        <button #quickCreateTrigger type="button" class="nt-clients-primary" (click)="abrirCadastroRapido()">
           <svg class="nt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Novo cliente
         </button>
       }
@@ -219,19 +219,15 @@
       </footer>
     }
   </section>
-</main>
+</div>
 
 <p-menu #menu [popup]="true" [model]="activeMenuItems" appendTo="body"></p-menu>
-<p-dialog [(visible)]="isQuickFormOpen" closeAriaLabel="Fechar cadastro de cliente" [modal]="true" [draggable]="false" [resizable]="false"
+<p-dialog [(visible)]="isQuickFormOpen" header="Cadastro de cliente" closeAriaLabel="Fechar cadastro de cliente" [modal]="true" [draggable]="false" [resizable]="false"
   [style]="{ width: 'min(780px, 100vw)', height: '100dvh', maxHeight: '100dvh' }" position="right"
-  appendTo="body" [baseZIndex]="20000" styleClass="nt-client-quick-dialog nt-reference-client-drawer">
-  <ng-template pTemplate="header">
-    <div class="nt-reference-drawer-heading">
-      <strong>Cadastro de cliente</strong>
-      <small>Preencha as informações para registrar um novo cliente</small>
-    </div>
-  </ng-template>
+  appendTo="body" [baseZIndex]="20000" styleClass="nt-client-quick-dialog nt-reference-client-drawer"
+  (onHide)="restaurarFocoCadastro()">
   @if (isQuickFormOpen) {
+    <p class="nt-reference-drawer-intro">Preencha as informações para registrar um novo cliente</p>
     <cadastro-cliente [modalMode]="true" (saved)="onQuickClientSaved()" (canceled)="onQuickClientCanceled()" />
   }
 </p-dialog>

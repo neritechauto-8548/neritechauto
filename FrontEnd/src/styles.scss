@@ -726,10 +726,19 @@ mat-dialog-container,
 }
 .nt-reference-client-drawer .p-dialog-content {
   display: flex !important;
+  flex-direction: column !important;
   flex: 1 1 auto !important;
   min-height: 0 !important;
   overflow: hidden !important;
   padding: 0 !important;
+}
+.nt-reference-client-drawer .nt-reference-drawer-intro {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 10px 16px 0;
+  color: var(--nt-muted, #64748b);
+  font-size: 12px;
+  line-height: 18px;
 }
 .nt-reference-client-drawer .p-dialog-content > .nt-ref-contact-layout,
 .nt-reference-client-drawer .p-dialog-content > .nt-client-address-drawer {

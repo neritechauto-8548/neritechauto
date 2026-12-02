@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, DestroyRef, HostListener, TemplateRef, ViewContainerRef } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, DestroyRef, ElementRef, HostListener, TemplateRef, ViewContainerRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
@@ -71,6 +71,7 @@ import {
 })
 export class Cliente implements OnInit, OnDestroy {
   @ViewChild('filtroAvancadoPortal') private filtroAvancadoPortal?: TemplateRef<unknown>;
+  @ViewChild('quickCreateTrigger') private quickCreateTrigger?: ElementRef<HTMLButtonElement>;
   readonly isUxPreview = environment.uxPreview;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -1173,6 +1174,10 @@ export class Cliente implements OnInit, OnDestroy {
       return;
     }
     this.isQuickFormOpen = true;
+  }
+
+  restaurarFocoCadastro() {
+    requestAnimationFrame(() => this.quickCreateTrigger?.nativeElement.focus());
   }
 
   onQuickClientSaved() {

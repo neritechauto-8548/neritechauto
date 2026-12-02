@@ -101,7 +101,7 @@
 :host ::ng-deep .nt-ref-form-grid .p-datepicker{height:42px!important;min-height:42px!important}
 :host ::ng-deep .nt-ref-form-grid .p-datepicker .p-datepicker-input{height:42px!important;min-height:42px!important;padding:9px 10px 9px 34px!important;font:400 14px Inter,Arial,sans-serif!important;line-height:21px!important}
 :host ::ng-deep .nt-ref-form-grid .p-datepicker .p-datepicker-dropdown{height:40px!important;width:32px!important}
-@media(max-width:600px){.nt-ref-client-scroll{padding:14px 16px 16px!important}.nt-ref-client-section{padding:14px!important}.nt-ref-client-footer{padding:8px 16px!important}.nt-ref-segment button{min-width:0;flex:1}}
+@media(max-width:600px){.nt-ref-client-scroll{padding:14px 16px 16px!important}.nt-ref-client-section{padding:14px!important}.nt-ref-client-footer{padding:8px 16px!important}.nt-ref-segment{display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.nt-ref-segment button{min-width:0;flex:1 1 0}}
 
 /* Campos da edição de cliente conforme as referências PF/PJ em tela cheia. */
 .nt-client-form-page{box-sizing:border-box;width:100%;max-width:1616px;margin:0 auto;padding:20px 28px 40px}
