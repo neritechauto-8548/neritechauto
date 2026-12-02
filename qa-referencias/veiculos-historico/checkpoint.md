@@ -59,3 +59,7 @@ A engenharia reversa identificou os seguintes grupos adicionais, que ainda exige
 | Segurança | Leitura por perfil, negação e separação entre empresas | Perfis e consulta entre duas empresas parcialmente exercitados; restante pendente |
 
 A seleção dos controles não inclui disponibilidade externa FIPE em produção; falhas e recuperação da integração que afetam o formulário DEV permanecem aplicáveis. O quadro inicial VH-01–VH-07 ainda agrega critérios e não é uma contagem final de homologação. A próxima etapa deve desdobrar esses grupos por objetivo e comprovar os controles independentes sem duplicar evidência.
+
+## Retomada — ordenação e limites de paginação
+
+O foco existente passou **2/2** em 25,8 s (112 s incluindo startup). Para a fixture DEV, as opções `AZ`, `ZA` e `PLACA` retornaram a linha esperada por API e pela seleção na UI; página negativa, tamanho zero e tamanho 101 foram rejeitados com HTTP 400. O teste utiliza uma busca que retorna uma única linha: não demonstra a ordem relativa de múltiplos registros nem o botão Carregar mais, que continuam pendentes. Nenhuma escrita de dados ou código de produto nesta etapa.

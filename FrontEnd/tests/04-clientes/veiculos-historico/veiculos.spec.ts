@@ -280,6 +280,30 @@ test('consulta histórico e relatório de OS autorizada preservada no DEV', { ta
   await page.goto('/cliente/historico-veiculos', { waitUntil: 'commit' });
   await expect(page.getByRole('heading', { level: 1, name: /Histórico de veículos/ })).toBeVisible();
   expect(await violacoesAxeWcagAaNosTemas(page, ['.hv-page']), 'acessibilidade da listagem em claro e escuro').toEqual({ claro: [], escuro: [] });
+  const listagemUrl = `${apiURL}/v1/historicos-veiculos`;
+  for (const ordem of ['AZ', 'ZA', 'PLACA']) {
+    const resposta = await page.request.get(listagemUrl, { headers, params: { busca: 'QAV2489', ordem, page: 0, size: 10 } });
+    expect(resposta.status()).toBe(200);
+    const dados = await resposta.json();
+    expect((dados?.data ?? dados).content).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: veiculoId, placa: 'QAV2489' }),
+    ]));
+  }
+  for (const params of [{ page: -1, size: 10 }, { page: 0, size: 0 }, { page: 0, size: 101 }]) {
+    expect((await page.request.get(listagemUrl, { headers, params })).status()).toBe(400);
+  }
+  const campoBusca = page.getByRole('searchbox', { name: 'Pesquisar cliente, modelo ou placa' });
+  await campoBusca.fill('QAV2489');
+  await expect(page.getByRole('row').filter({ hasText: 'QAV2489' })).toBeVisible();
+  const seletorOrdem = page.getByRole('combobox', { name: 'Ordenar histórico' });
+  for (const ordem of ['ZA', 'PLACA', 'AZ']) {
+    const resposta = page.waitForResponse(r => r.request().method() === 'GET'
+      && new URL(r.url()).pathname.endsWith('/v1/historicos-veiculos')
+      && new URL(r.url()).searchParams.get('ordem') === ordem);
+    await seletorOrdem.selectOption(ordem);
+    expect((await resposta).status()).toBe(200);
+    await expect(page.getByRole('row').filter({ hasText: 'QAV2489' })).toBeVisible();
+  }
 });
 
 test('histórico não expõe veículo de outra empresa QA', { tag: ['@clientes', '@historico', '@multiempresa'] }, async ({ browser, apiURL }, info) => {
