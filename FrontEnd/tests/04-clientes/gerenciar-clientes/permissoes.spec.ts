@@ -245,6 +245,12 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     expect(deniedVehicleRead.status(), 'a permissão de leitura de clientes não libera leitura de veículos').toBe(403);
     expect((await readonlyLogin.session.api.get(`v1/veiculos/${vehicleFixtureId}`)).status())
       .toBe(403);
+    for (const rota of ['v1/historicos-veiculos', `v1/historicos-veiculos/${vehicleFixtureId}`,
+      `v1/historicos-veiculos/${vehicleFixtureId}/ordens`, `v1/historicos-veiculos/relatorio?veiculoId=${vehicleFixtureId}`]) {
+      expect((await readonlyLogin.session.api.get(rota)).status(), `sem permissão de veículo: ${rota}`).toBe(403);
+    }
+    await readonlyLogin.session.page.goto('/cliente/historico-veiculos', { waitUntil: 'domcontentloaded' });
+    await expect(readonlyLogin.session.page).toHaveURL(/\/403$/);
     expect((await readonlyLogin.session.api.put(`v1/veiculos/${vehicleFixtureId}`, {
       data: {
         clienteId: clienteAdminId, placa: placaVeiculoPerfil, status: 'ATIVO',
@@ -336,6 +342,12 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     await abrirVeiculos.click();
     expect((await paginaVeiculos).status(), 'a rota e a API permitem consultar veículos sem GERAL_USUARIO').toBe(200);
     await expect(createLogin.session.page).toHaveURL(/\/veiculo\?/);
+    const historicoPermitido = await createLogin.session.api.get(`v1/historicos-veiculos/${vehicleFixtureId}`);
+    expect(historicoPermitido.status()).toBe(200);
+    expect(payload<any>(await historicoPermitido.json())).toMatchObject({ id: vehicleFixtureId, clienteId: clienteAdminId });
+    expect((await createLogin.session.api.get(`v1/historicos-veiculos/${vehicleFixtureId}/ordens`)).status()).toBe(200);
+    await createLogin.session.page.goto('/cliente/historico-veiculos', { waitUntil: 'domcontentloaded' });
+    await expect(createLogin.session.page.getByRole('heading', { level: 1, name: /Histórico de veículos/i })).toBeVisible();
     await createLogin.session.page.goto('/cliente/listar', { waitUntil: 'domcontentloaded' });
     const createdByPartial = await createLogin.session.api.post('v1/clientes', { data: clienteCriadoPerfil });
     expect(createdByPartial.status(), 'visualizar + adicionar autoriza a criação no backend').toBe(201);

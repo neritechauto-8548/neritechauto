@@ -264,3 +264,35 @@ test('consulta histórico e relatório de OS autorizada preservada no DEV', { ta
   expect(textoSemValores).toContain(numeroOS);
   expect(textoSemValores).not.toContain('Total OS:');
 });
+
+test('histórico não expõe veículo de outra empresa QA', { tag: ['@clientes', '@historico', '@multiempresa'] }, async ({ browser, apiURL }, info) => {
+  const usuario = process.env.PLAYWRIGHT_DEV_EMPRESA_B_USER;
+  const senha = process.env.PLAYWRIGHT_DEV_EMPRESA_B_PASSWORD;
+  expect(usuario && senha, 'credenciais da segunda empresa QA DEV são necessárias').toBeTruthy();
+  const context = await browser.newContext({ baseURL: String(info.project.use.baseURL), locale: 'pt-BR' });
+  try {
+    const page = await context.newPage();
+    await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });
+    await page.locator('#email').fill(usuario!);
+    await page.locator('#password').fill(senha!);
+    const respostaLogin = page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname.endsWith('/api/auth/login'));
+    await page.getByRole('button', { name: /acessar/i }).click();
+    expect((await respostaLogin).status()).toBe(200);
+    await page.waitForURL(url => !url.pathname.includes('/auth/login'));
+    const sessao = await page.evaluate(() => {
+      const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
+      const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
+      return { token: token?.access_token, tenantId: typeof tenant === 'object' ? tenant?.id ?? tenant?.empresaId ?? tenant?.tenantId : tenant };
+    });
+    expect(Boolean(sessao.token) && Number(sessao.tenantId) > 0).toBe(true);
+    const headers = { Authorization: `Bearer ${sessao.token}`, 'X-Tenant-Id': String(sessao.tenantId) };
+    for (const rota of ['/165', '/165/ordens', '/relatorio?veiculoId=165']) {
+      expect((await page.request.get(`${apiURL}/v1/historicos-veiculos${rota}`, { headers })).status()).toBe(404);
+    }
+    await page.goto('/cliente/historico-veiculos/165', { waitUntil: 'commit' });
+    await expect(page.locator('.hv-status[role="alert"]')).toContainText('Veículo não encontrado nesta empresa');
+  } finally {
+    await context.close();
+  }
+});
