@@ -50,6 +50,22 @@ function formatarCnpj(cnpj: string): string {
   return `${cnpj.slice(0, 2)}.${cnpj.slice(2, 5)}.${cnpj.slice(5, 8)}/${cnpj.slice(8, 12)}-${cnpj.slice(12)}`;
 }
 
+function gerarCpfValido(seed: number): string {
+  const base = String(seed).replace(/\D/g, '').padStart(9, '0').slice(-9);
+  const digito = (valor: string) => {
+    const soma = [...valor].reduce((total, numero, index) =>
+      total + Number(numero) * (valor.length + 1 - index), 0);
+    const resto = soma % 11;
+    return resto < 2 ? '0' : String(11 - resto);
+  };
+  const primeiro = digito(base);
+  return base + primeiro + digito(base + primeiro);
+}
+
+function formatarCpf(cpf: string): string {
+  return `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`;
+}
+
 async function fundoEscuro(elemento: Locator): Promise<boolean> {
   return elemento.evaluate(el => {
     const canvas = document.createElement('canvas');
@@ -200,6 +216,40 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
     await expect(cadastro).toBeVisible();
     await documento.clear();
     await expect(page.locator('.nt-toast-config .p-toast-message')).toHaveCount(0, { timeout: 10_000 });
+
+    const cpf = gerarCpfValido(Date.now());
+    const cpfFormatado = formatarCpf(cpf);
+    await documento.fill(cpfFormatado);
+    await expect(documento).toHaveValue(cpfFormatado);
+    const validacaoCpf = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/util/documentos/validar')
+        && url.searchParams.get('valor') === cpfFormatado
+        && url.searchParams.get('tipo') === 'Física';
+    });
+    await nomeInput.focus();
+    const respostaValidacaoCpf = await validacaoCpf;
+    expect(respostaValidacaoCpf.status()).toBe(200);
+    const payloadValidacaoCpf = await respostaValidacaoCpf.json();
+    expect(payloadValidacaoCpf?.data ?? payloadValidacaoCpf).toBe(true);
+    await page.screenshot({ path: info.outputPath('cliente-cpf-validado.png'), mask: [documento], maskColor: '#dce6f1' });
+
+    const nomeCpfInvalidoApi = `${nome} CPF inválido API`;
+    const rejeicaoCpfInvalido = await page.request.post(`${apiURL}/v1/clientes`, {
+      headers,
+      data: { tipoCliente: 'PESSOA_FISICA', nomeCompleto: nomeCpfInvalidoApi, cpf: '11111111111' },
+    });
+    expect(rejeicaoCpfInvalido.status()).toBe(400);
+    const consultaCpfInvalido = await page.request.get(`${apiURL}/v1/clientes`, {
+      headers,
+      params: { busca: nomeCpfInvalidoApi },
+    });
+    expect(consultaCpfInvalido.status()).toBe(200);
+    const payloadConsultaCpfInvalido = await consultaCpfInvalido.json();
+    const paginaCpfInvalido = payloadConsultaCpfInvalido?.data ?? payloadConsultaCpfInvalido;
+    expect(paginaCpfInvalido.totalElements).toBe(0);
+
     await cadastro.getByRole('combobox', { name: 'Gênero', exact: true }).selectOption({ label: 'Feminino' });
     const documentoEstrangeiro = `QA-EXT-${Date.now().toString(36)}`.padEnd(80, 'X').slice(0, 80);
     const campoDocumentoEstrangeiro = cadastro.getByPlaceholder('Informe um Doc. identificação estrangeiro', { exact: true });
@@ -223,12 +273,14 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
     await cadastrar.click();
     const respostaCriacao = await criacao;
     expect(respostaCriacao.status()).toBe(201);
+    expect(respostaCriacao.request().postDataJSON()?.cpf).toBe(cpf);
     expect(respostaCriacao.request().postDataJSON()?.sexo).toBe('F');
     expect(respostaCriacao.request().postDataJSON()?.documentoEstrangeiro).toBe(documentoEstrangeiro);
     clienteId = idDaResposta(await respostaCriacao.json());
     const leituraClienteCriado = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
     expect(leituraClienteCriado.status()).toBe(200);
     const clienteCriado = await leituraClienteCriado.json();
+    expect((clienteCriado?.data ?? clienteCriado).cpf).toBe(cpf);
     expect((clienteCriado?.data ?? clienteCriado).sexo).toBe('F');
     expect((clienteCriado?.data ?? clienteCriado).documentoEstrangeiro).toBe(documentoEstrangeiro);
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
@@ -304,6 +356,10 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
       && /\/v1\/clientes\/\d+$/.test(new URL(resposta.url()).pathname));
     await page.getByRole('button', { name: 'Salvar cliente', exact: true }).click();
     expect((await edicao).ok()).toBe(true);
+    const leituraClienteEditado = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
+    expect(leituraClienteEditado.status()).toBe(200);
+    const clienteEditado = await leituraClienteEditado.json();
+    expect((clienteEditado?.data ?? clienteEditado).cpf).toBe(cpf);
     await abrirClientes(page);
     await pesquisar(page, nomeEditado);
     await expect(page.getByRole('button', { name: nomeEditado, exact: true })).toBeVisible();
