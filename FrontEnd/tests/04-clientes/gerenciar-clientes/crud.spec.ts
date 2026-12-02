@@ -798,6 +798,33 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     const nome = page.getByPlaceholder('Informe um nome completo', { exact: true });
     await expect(nome).toHaveValue(clienteInicial, { timeout: 20_000 });
 
+    const grupoSituacaoCliente = page.getByRole('group', { name: 'Situação do cliente', exact: true });
+    const botaoAtivarCliente = grupoSituacaoCliente.getByRole('button', { name: 'Ativado', exact: true });
+    const botaoDesativarCliente = grupoSituacaoCliente.getByRole('button', { name: 'Desativado', exact: true });
+    await botaoDesativarCliente.click();
+    await expect(botaoDesativarCliente).toHaveAttribute('aria-pressed', 'true');
+    await expect(botaoAtivarCliente).toHaveAttribute('aria-pressed', 'false');
+    await page.screenshot({ path: info.outputPath('cliente-situacao-desativada.png') });
+    const atualizacaoSituacaoInativa = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
+    await page.getByRole('button', { name: 'Salvar cliente', exact: true }).click();
+    expect((await atualizacaoSituacaoInativa).status()).toBe(200);
+    const consultaSituacaoInativa = await page.request.get(`${apiCliente}/${clienteId}`, { headers });
+    expect(consultaSituacaoInativa.status()).toBe(200);
+    expect((await consultaSituacaoInativa.json())?.data?.status).toBe('INATIVO');
+
+    await botaoAtivarCliente.click();
+    await expect(botaoAtivarCliente).toHaveAttribute('aria-pressed', 'true');
+    await expect(botaoDesativarCliente).toHaveAttribute('aria-pressed', 'false');
+    const atualizacaoSituacaoAtiva = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
+    await page.getByRole('button', { name: 'Salvar cliente', exact: true }).click();
+    expect((await atualizacaoSituacaoAtiva).status()).toBe(200);
+    const consultaSituacaoAtiva = await page.request.get(`${apiCliente}/${clienteId}`, { headers });
+    expect(consultaSituacaoAtiva.status()).toBe(200);
+    expect((await consultaSituacaoAtiva.json())?.data?.status).toBe('ATIVO');
+    await page.screenshot({ path: info.outputPath('cliente-situacao-ativada.png') });
+
     const gatilhoCategoria = page.locator('.nt-client-category-trigger');
     const carregamentoCategorias = page.waitForResponse(resposta => {
       const url = new URL(resposta.url());
@@ -922,6 +949,22 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
       alertaLgpd: false,
       autorizacaoLgpd: true,
     });
+
+    await gatilhoCategoria.click();
+    const removerCategoria = popoverCategoria.getByRole('option', { name: 'Remover categoria', exact: true });
+    await expect(removerCategoria).toBeVisible();
+    await removerCategoria.click();
+    await expect(gatilhoCategoria).toHaveAttribute('aria-expanded', 'false');
+    await expect(gatilhoCategoria).toContainText('Selecionar');
+    await page.screenshot({ path: info.outputPath('cliente-categoria-removida.png') });
+    const salvamentoSemCategoria = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
+    await page.getByRole('button', { name: 'Salvar cliente', exact: true }).click();
+    expect((await salvamentoSemCategoria).status()).toBe(200);
+    const consultaSemCategoria = await page.request.get(`${apiCliente}/${clienteId}`, { headers });
+    expect(consultaSemCategoria.status()).toBe(200);
+    const clienteSemCategoria = await consultaSemCategoria.json();
+    expect((clienteSemCategoria?.data ?? clienteSemCategoria).categoria).toBeFalsy();
 
     const linhaAutorizacao = legal.locator('.cliente-edicao-linha-legal').filter({ hasText: 'Autoriza uso de dados (LGPD)' });
     await linhaAutorizacao.getByRole('button', { name: 'Não', exact: true }).click();
