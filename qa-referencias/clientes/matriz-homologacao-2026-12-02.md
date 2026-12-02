@@ -3,7 +3,7 @@
 **Data:** 02/12/2026
 **Branch:** `neritech/master`
 **Commit-base do ciclo documentado:** `0e6a0ab8`
-**Último commit publicado desta retomada:** `928d498c` (`fix(clientes): improve accessible mobile drawer`), em `origin/neritech/master`.
+**Último commit publicado desta retomada:** `5542fc46` (`fix(clientes): verify contrast and stabilize partial uploads`), verificado em `origin/neritech/master`.
 **Último commit publicado antes do CLI-UI-006:** `d688794d`
 **Resultado:** **PARCIALMENTE HOMOLOGADO**
 **Parecer:** **NO-GO para declarar homologação integral ou avançar como requisito concluído.**
