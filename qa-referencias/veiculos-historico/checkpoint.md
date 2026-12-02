@@ -147,3 +147,14 @@ O executor DEV foi reutilizado: PostgreSQL autenticado respondeu em `127.0.0.1:5
 ## Publicação incremental
 
 As alterações validadas da rodada foram commitadas e publicadas em `neritech/master`: `02a269c1` (`fix(veiculos): enforce field limits and record homologation`). O commit inclui correções numéricas do DTO, testes direcionados, cobertura da tela e a matriz/checkpoint; arquivos de geração locais não foram incluídos. Publicação confirmada em `origin/neritech/master`.
+
+
+## Revalidação dos bloqueios — 02/12/2026
+
+A reabertura encontrou a branch `neritech/master` no commit publicado `b459fa32`; o apontador local de tracking estava desatualizado, mas `git ls-remote` confirmou que `origin/neritech/master` também aponta para `b459fa32`. O workspace preserva apenas alterações locais geradas por Next.js (`Backoffice/next-env.d.ts`, `PortalCliente/next-env.d.ts`, `landpage/next-env.d.ts` e `Backoffice/tsconfig.tsbuildinfo`), que não foram tocadas.
+
+O health check confirmou PostgreSQL DEV autenticado (`nerisys`, PostgreSQL 16.16) e Flyway em V385, sem migrations pendentes; o backend Spring Boot estava parado e o health check encerrou com backend indisponível. Como não resta controle pendente executável no DEV e a regressão final da tela já passou 8/8, não reiniciei serviços nem repeti testes aprovados nesta retomada.
+
+A revisão do código confirmou o bloqueio de dados: `OrdemServicoRepository#historicoPorVeiculo` só inclui OS encerradas ou autorizadas nos filtros relevantes; `OrdemServicoService#delete` rejeita OS terminais e autorizadas para preservar o histórico. Uma OS aberta não autorizada pode ser removida, mas não aparece na linha do tempo. Assim, criar fixture temporária pela API não permite testar a paginação da tela e a remoção por SQL violaria a retenção. Evidências/refências foram adicionadas a VH-03B, VH-03C e VH-05C.
+
+A checagem do executor novamente não encontrou Orca, espeak-ng, espeak ou speech-dispatcher. VH-06C permanece bloqueado para teste com leitor de tela; instalar ou reconfigurar ferramenta não foi necessário para concluir os controles restantes, todos já com evidência. A matriz permanece em **25 controles: 19 APROVADOS, 4 BLOQUEADOS e 2 NÃO APLICÁVEIS**. Nenhum teste foi repetido e nenhum dado de DEV foi escrito nesta revalidação.
