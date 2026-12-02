@@ -523,6 +523,41 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await expect(veiculo).toBeHidden({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: new RegExp(placa) })).toBeVisible();
     await page.screenshot({ path: info.outputPath('veiculo-vinculado.png') });
+
+    await abrirClientes(page);
+    await abrirFiltro.click();
+    const filtroPlaca = page.getByRole('dialog', { name: 'Filtro avançado de clientes', exact: true });
+    const campoPlaca = filtroPlaca.getByPlaceholder('Informe uma placa', { exact: true });
+    await campoPlaca.fill(placa.toLowerCase());
+    await expect(campoPlaca).toHaveValue(placa.toUpperCase());
+    const buscaPlaca = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('placa') === placa.toUpperCase();
+    });
+    await filtroPlaca.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaBuscaPlaca = await buscaPlaca;
+    expect(respostaBuscaPlaca.status()).toBe(200);
+    expect(respostaBuscaPlaca.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    const payloadBuscaPlaca = await respostaBuscaPlaca.json();
+    const paginaBuscaPlaca = payloadBuscaPlaca?.data ?? payloadBuscaPlaca;
+    expect(paginaBuscaPlaca.totalElements).toBe(1);
+    expect((paginaBuscaPlaca.content ?? []).map((cliente: any) => Number(cliente.id))).toEqual([clienteId]);
+
+    await abrirFiltro.click();
+    const placaInexistente = `NEN${Date.now().toString(36).slice(-5)}`;
+    await campoPlaca.fill(placaInexistente.toLowerCase());
+    const buscaPlacaInexistente = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('placa') === placaInexistente.toUpperCase();
+    });
+    await filtroPlaca.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaPlacaInexistente = await buscaPlacaInexistente;
+    expect(respostaPlacaInexistente.status()).toBe(200);
+    const payloadPlacaInexistente = await respostaPlacaInexistente.json();
+    const paginaPlacaInexistente = payloadPlacaInexistente?.data ?? payloadPlacaInexistente;
+    expect(paginaPlacaInexistente.totalElements).toBe(0);
   } finally {
     if (clienteId) {
       const listaVeiculos = await page.request.get(`${apiURL}/v1/veiculos`, {
