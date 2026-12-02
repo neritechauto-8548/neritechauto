@@ -8,6 +8,7 @@
 **Último commit publicado antes do CLI-UI-006:** `d688794d`
 **Commit publicado do controle CLI-UI-154:** `a7cd25ef` (`origin/neritech/master`).
 **Commit publicado do controle CLI-UI-155:** `6290b6ec` (`origin/neritech/master`).
+**Commit publicado do controle CLI-UI-158:** `4f93f2ab` (`origin/neritech/master`).
 **Parecer:** **PARCIALMENTE HOMOLOGADO — NO-GO para considerar a homologação integral concluída.**
 
 ## Resultado
