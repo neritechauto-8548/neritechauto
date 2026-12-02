@@ -2260,7 +2260,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     { tipoCliente: 'PESSOA_FISICA', nomeCompleto: nomes[1], sexo: 'M', status: 'ATIVO' },
     { tipoCliente: 'PESSOA_JURIDICA', nomeCompleto: razao, razaoSocial: razao, nomeFantasia: nomes[2], status: 'INATIVO' },
   ];
-  const clientesMultipagina = Array.from({ length: 32 }, (_, index) => ({
+  const clientesMultipagina = Array.from({ length: 47 }, (_, index) => ({
     tipoCliente: 'PESSOA_FISICA',
     nomeCompleto: `${prefixo} etiqueta multipágina ${String(index + 1).padStart(2, '0')}`,
     sexo: 'M',
@@ -2348,6 +2348,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     });
     await page.locator('#nt-client-page-size').selectOption('50');
     expect((await carregarPaginaCompleta).status()).toBe(200);
+    await expect(page.locator('.nt-clients-table tbody tr')).toHaveCount(50);
     await expect(page.getByRole('button', { name: nomeComMarkup, exact: true })).toBeVisible();
     const caminhoEnderecoComFalha = new RegExp(`/v1/clientes/${ids[0]}/enderecos(?:\\?.*)?$`);
     let falharPrimeiraConsultaContato = true;
@@ -2399,7 +2400,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     expect((await consultaEmpresaReabertura).status()).toBe(200);
     await expect(etiquetas).toBeVisible();
     const contador = etiquetas.locator('.nt-ref-label-counter');
-    await expect(contador).toContainText('34 clientes nas etiquetas');
+    await expect(contador).toContainText('49 clientes nas etiquetas');
     await expect(etiquetas.getByRole('alert')).toContainText('Não foi possível consultar todos os endereços');
     const imprimir = etiquetas.locator('footer').getByRole('button', { name: /Imprimir$/ });
     await expect(imprimir).toBeDisabled();
@@ -2408,7 +2409,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await expect(imprimir).toBeEnabled();
     await page.unroute(caminhoEnderecoComFalha);
     await etiquetas.getByRole('button', { name: /Padrões/ }).click();
-    await expect(contador).toContainText('34 clientes nas etiquetas');
+    await expect(contador).toContainText('49 clientes nas etiquetas');
     await expect(etiquetas.locator('.nt-ref-label-viewer-toolbar')).toContainText('100%');
 
     // O clique dentro do diálogo não propaga para a máscara e não o fecha.
@@ -2445,7 +2446,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await expect(contador).toContainText('0 clientes nas etiquetas');
     await datasCadastro.nth(1).clear();
     await etiquetas.getByRole('button', { name: /Limpar filtros/ }).click();
-    await expect(contador).toContainText('34 clientes nas etiquetas');
+    await expect(contador).toContainText('49 clientes nas etiquetas');
 
     await etiquetas.getByRole('button', { name: /Layout da página/ }).click();
     await etiquetas.getByRole('combobox', { name: 'Modo de impressão', exact: true }).selectOption('CARTA');
@@ -2500,7 +2501,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await bordaEtiqueta.check();
     await expect(etiquetas.locator('.nt-ref-label-cell').first()).not.toHaveClass(/no-border/);
     await etiquetas.getByRole('checkbox', { name: 'Exibir CPF/CNPJ', exact: true }).uncheck();
-    await expect(etiquetas.locator('.nt-ref-label-cell')).toHaveCount(34);
+    await expect(etiquetas.locator('.nt-ref-label-cell')).toHaveCount(49);
     await expect(etiquetas.locator('.nt-ref-label-cell strong').first()).toHaveText(nomeComMarkup);
 
     const zoom = etiquetas.locator('.nt-ref-label-viewer-toolbar');
@@ -2657,7 +2658,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     expect(impressao.html).not.toContain('Sala <img src=x onerror=alert(1)>');
     expect(impressao.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(impressao.html).not.toContain('<img src=x onerror=alert(1)>');
-    expect(impressao.nomes).toHaveLength(34);
+    expect(impressao.nomes).toHaveLength(49);
     expect(impressao.nomes).toContain(nomeComMarkup);
     expect(impressao.nomeHtml).toContain('&lt;img');
     expect(impressaoToolbar.html).toBe(impressao.html);
@@ -2670,7 +2671,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       const conteudoPdf = pdfEtiquetas.toString('latin1');
       const paginasPdf = conteudoPdf.match(/\/Type\s*\/Page\b/g) ?? [];
       const caixasPdf = [...conteudoPdf.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)];
-      expect(paginasPdf.length).toBeGreaterThan(2);
+      expect(paginasPdf.length).toBeGreaterThan(3);
       expect(caixasPdf).toHaveLength(paginasPdf.length);
       for (const caixa of caixasPdf) {
         expect(Number(caixa[1])).toBeCloseTo(792, 0);
