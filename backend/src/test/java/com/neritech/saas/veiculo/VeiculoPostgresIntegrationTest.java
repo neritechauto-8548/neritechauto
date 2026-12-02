@@ -6,6 +6,8 @@ import com.neritech.saas.common.tenancy.TenantContext;
 import com.neritech.saas.veiculo.dto.FiltroVeiculos;
 import com.neritech.saas.veiculo.dto.VeiculoRequest;
 import com.neritech.saas.veiculo.service.VeiculoService;
+import com.neritech.saas.ordemservico.repository.OrdemServicoRepository;
+import org.springframework.data.domain.PageRequest;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ class VeiculoPostgresIntegrationTest extends AbstractIntegrationTest {
     @Autowired VeiculoService veiculos;
     @Autowired PasswordEncoder senhas;
     @Autowired ObjectMapper json;
+    @Autowired OrdemServicoRepository ordens;
 
     @AfterEach void limparContexto() {
         TenantContext.clear();
@@ -104,6 +107,33 @@ class VeiculoPostgresIntegrationTest extends AbstractIntegrationTest {
                 select count(*) from logs_alteracoes where empresa_id = ?
                   and tabela_afetada = 'veiculos' and registro_id = ? and operacao = 'DELETE'
                 """, Long.class, empresa, registrado.id())).isEqualTo(1L);
+    }
+
+    @Test void historicoDistingueFechadasAutorizadasEBuscaComIsolamento() {
+        long empresa = oficina();
+        long cliente = cliente(empresa, "Cliente Histórico QA");
+        long veiculo = veiculos.create(requisicao(cliente, "QAT4A56", "Histórico", null, null)).id();
+        long fechado = jdbc.queryForObject("""
+                insert into status_os (empresa_id,nome,codigo,finaliza_os,ativo)
+                values (?, 'Finalizada QA', 'QA_FINAL', true, true) returning id
+                """, Long.class, empresa);
+        jdbc.update("""
+                insert into ordens_servico (empresa_id,numero_os,cliente_id,veiculo_id,status_id,tipo_os,valor_total,aprovado_cliente,problema_relatado)
+                values (?, 'QA-FECHADA', ?, ?, ?, 'MANUTENCAO', 0, false, 'Revisão fechada'),
+                       (?, 'QA-AUTORIZADA', ?, ?, null, 'MANUTENCAO', 0, true, 'Troca autorizada'),
+                       (?, 'QA-ABERTA', ?, ?, null, 'MANUTENCAO', 0, false, 'Rascunho aberto')
+                """, empresa, cliente, veiculo, fechado, empresa, cliente, veiculo, empresa, cliente, veiculo);
+        var page = PageRequest.of(0, 10);
+        assertThat(ordens.historicoPorVeiculo(empresa, veiculo, false, false, "", page))
+                .extracting(o -> o.getNumeroOS()).containsExactly("QA-FECHADA");
+        assertThat(ordens.historicoPorVeiculo(empresa, veiculo, true, false, "", page))
+                .extracting(o -> o.getNumeroOS()).containsExactlyInAnyOrder("QA-FECHADA", "QA-AUTORIZADA");
+        assertThat(ordens.historicoPorVeiculo(empresa, veiculo, true, true, "troca", page))
+                .extracting(o -> o.getNumeroOS()).containsExactly("QA-AUTORIZADA");
+        assertThat(ordens.historicoPorVeiculo(empresa, veiculo, true, false, "", PageRequest.of(0, 1)).getTotalElements())
+                .isEqualTo(2);
+        long outraEmpresa = oficina();
+        assertThat(ordens.historicoPorVeiculo(outraEmpresa, veiculo, true, false, "", page)).isEmpty();
     }
 
     private VeiculoRequest requisicao(long cliente, String placa, String modelo, Integer km, String justificativa) {

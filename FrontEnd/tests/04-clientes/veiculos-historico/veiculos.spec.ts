@@ -263,6 +263,17 @@ test('consulta histórico e relatório de OS autorizada preservada no DEV', { ta
   const textoSemValores = execFileSync('pdftotext', ['-', '-'], { input: await pdfSemValores.body(), encoding: 'utf8' });
   expect(textoSemValores).toContain(numeroOS);
   expect(textoSemValores).not.toContain('Total OS:');
+  const jasper = await page.request.get(`${apiURL}/v1/relatorios/historico-veiculos/pdf`, {
+    headers, params: { soAutorizadas: true, mostrarValores: true, mostrarComissionado: false },
+  });
+  expect(jasper.status()).toBe(200);
+  expect(jasper.headers()['content-type']).toContain('application/pdf');
+  const jasperBytes = await jasper.body();
+  expect(jasperBytes.subarray(0, 4).toString()).toBe('%PDF');
+  const textoJasper = execFileSync('pdftotext', ['-', '-'], { input: jasperBytes, encoding: 'utf8' });
+  expect(textoJasper).toContain(numeroOS);
+  expect(textoJasper.replace(/\s+/g, ' ')).toContain('Sem itens cadastrados');
+  expect(textoJasper).not.toContain('null');
 });
 
 test('histórico não expõe veículo de outra empresa QA', { tag: ['@clientes', '@historico', '@multiempresa'] }, async ({ browser, apiURL }, info) => {
