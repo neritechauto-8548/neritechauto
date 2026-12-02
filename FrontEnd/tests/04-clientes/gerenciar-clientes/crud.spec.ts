@@ -47,6 +47,46 @@ async function fundoEscuro(elemento: Locator): Promise<boolean> {
   });
 }
 
+test('recupera a listagem de clientes após falha temporária pelo botão de retry', {
+  tag: ['@regression', '@resilience', '@clientes'],
+}, async ({ page }) => {
+  const rotaLista = /\/v1\/clientes(?:\?.*)?$/;
+  let permitirRetryReal = false;
+  let falhasIniciaisSimuladas = 0;
+  let retryComAutenticacao = false;
+
+  await page.route(rotaLista, async rota => {
+    if (rota.request().method() !== 'GET') {
+      await rota.continue();
+      return;
+    }
+    if (!permitirRetryReal) {
+      falhasIniciaisSimuladas += 1;
+      await rota.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+      return;
+    }
+    retryComAutenticacao = /^Bearer\s+\S+/.test(rota.request().headers().authorization ?? '');
+    await rota.continue();
+  });
+
+  await abrirClientes(page);
+  const erro = page.locator('.nt-clients-error');
+  await expect(erro).toContainText('Verifique sua conexão e tente novamente.');
+  const retry = erro.getByRole('button', { name: 'Tentar novamente', exact: true });
+  await expect(retry).toBeVisible();
+  expect(falhasIniciaisSimuladas).toBeGreaterThan(0);
+
+  const respostaRetry = page.waitForResponse(resposta => resposta.request().method() === 'GET'
+    && new URL(resposta.url()).pathname.endsWith('/v1/clientes'));
+  permitirRetryReal = true;
+  await retry.click();
+  expect((await respostaRetry).status()).toBe(200);
+  expect(retryComAutenticacao).toBe(true);
+
+  await expect(page.locator('.nt-clients-error')).toHaveCount(0);
+  await expect(page.locator('.nt-clients-results-top p')).toContainText('clientes encontrados');
+});
+
 test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag: ["@regression","@write","@clientes","@business"] }, async ({ page, apiURL }, info) => {
   test.setTimeout(180_000);
   const nome = 'Pessoa Física QA ' + Date.now();
