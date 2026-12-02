@@ -126,6 +126,35 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
 
     await salvar.click();
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
+    await page.evaluate(() => localStorage.setItem('neritech-clients-column-order', JSON.stringify([
+      'cliente', 'cpf', 'categoria', 'tipo', 'criacao', 'veiculos',
+    ])));
+    await abrirClientes(page);
+    const pesquisarClienteComVeiculo = page.getByRole('searchbox', { name: 'Pesquisar clientes', exact: true });
+    const respostaClienteComVeiculo = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === clienteNome;
+    });
+    await pesquisarClienteComVeiculo.fill(clienteNome);
+    expect((await respostaClienteComVeiculo).status()).toBe(200);
+    const linhaClienteComVeiculo = page.getByRole('row').filter({
+      has: page.getByRole('button', { name: clienteNome, exact: true }),
+    });
+    await expect(linhaClienteComVeiculo.locator('.nt-clients-vehicles')).toContainText('1 veículos');
+    const respostaVeiculoDoCliente = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/veiculos/pagina')
+        && url.searchParams.get('clienteId') === String(clienteId);
+    });
+    await linhaClienteComVeiculo.locator('.nt-clients-vehicles').click();
+    const respostaListaDoCliente = await respostaVeiculoDoCliente;
+    expect(respostaListaDoCliente.status()).toBe(200);
+    expect(/^Bearer\s+\S+/.test(respostaListaDoCliente.request().headers().authorization ?? '')).toBe(true);
+    await expect(page.getByRole('row').filter({ hasText: placa! })).toBeVisible();
+
     await abrirVeiculos(page);
     const consulta = page.waitForResponse(resposta => {
       const url = new URL(resposta.url());
