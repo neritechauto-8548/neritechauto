@@ -387,8 +387,9 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
 test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo', { tag: ["@regression","@write","@clientes"] }, async ({ page, apiURL }, info) => {
   test.setTimeout(180_000);
   page.setDefaultTimeout(20_000);
-  const nomeFantasia = 'Oficina PJ QA ' + Date.now();
-  const razao = nomeFantasia + ' Ltda';
+  const nomeFantasiaBase = 'Oficina PJ QA ' + Date.now();
+  const nomeFantasia = `${nomeFantasiaBase} ${'F'.repeat(255 - nomeFantasiaBase.length - 1)}`;
+  const razao = nomeFantasiaBase + ' Ltda';
   const emailContato = `contato-pj-${Date.now()}@example.test`;
   const termoContato = emailContato.slice(0, emailContato.indexOf('@')).toUpperCase();
   const cnpj = gerarCnpjValido(Date.now());
@@ -403,6 +404,12 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
   });
   await abrirClientes(page);
   const { headers } = await autenticarApi(page);
+  const temaInicialEscuro = await page.locator('html').evaluate(element => element.classList.contains('theme-dark'));
+  if (temaInicialEscuro) {
+    await page.getByRole('button', { name: /Abrir menu do usuário/ }).click();
+    await page.getByRole('button', { name: 'Tema claro', exact: true }).click();
+  }
+  await expect(page.locator('html')).not.toHaveClass(/theme-dark/);
   let clienteId: number | undefined;
   let placa: string | undefined;
   let criacoesCliente = 0;
@@ -414,6 +421,26 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
       && ['POST', 'PUT', 'DELETE'].includes(requisicao.method())) gravacoesContatoPorId++;
   });
   try {
+    const nomeFantasiaAcimaDoLimite = `Cliente fantasia limite QA ${Date.now()}`;
+    const rejeicaoNomeFantasiaAcimaDoLimite = await page.request.post(`${apiURL}/v1/clientes`, {
+      headers,
+      data: {
+        tipoCliente: 'PESSOA_JURIDICA',
+        nomeCompleto: nomeFantasiaAcimaDoLimite,
+        razaoSocial: nomeFantasiaAcimaDoLimite,
+        nomeFantasia: 'F'.repeat(256),
+      },
+    });
+    expect(rejeicaoNomeFantasiaAcimaDoLimite.status()).toBe(422);
+    const buscaNomeFantasiaAcimaDoLimite = await page.request.get(`${apiURL}/v1/clientes`, {
+      headers,
+      params: { busca: nomeFantasiaAcimaDoLimite },
+    });
+    expect(buscaNomeFantasiaAcimaDoLimite.status()).toBe(200);
+    const payloadNomeFantasiaAcimaDoLimite = await buscaNomeFantasiaAcimaDoLimite.json();
+    const paginaNomeFantasiaAcimaDoLimite = payloadNomeFantasiaAcimaDoLimite?.data ?? payloadNomeFantasiaAcimaDoLimite;
+    expect(paginaNomeFantasiaAcimaDoLimite.totalElements).toBe(0);
+
     await page.getByRole('button', { name: 'Novo cliente', exact: true }).click();
     let cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
     const nomeCancelado = `Rascunho cancelado QA ${Date.now()}`;
@@ -444,7 +471,16 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     }
     await page.screenshot({ path: info.outputPath('cliente-pj-indicador-isencao.png') });
     await cadastro.getByPlaceholder('Informe a razão social', { exact: true }).fill(razao);
-    await cadastro.getByPlaceholder('Informe o nome fantasia', { exact: true }).fill(nomeFantasia);
+    const campoNomeFantasia = cadastro.getByPlaceholder('Informe o nome fantasia', { exact: true });
+    await expect(campoNomeFantasia).toHaveAttribute('maxlength', '255');
+    expect(nomeFantasia).toHaveLength(255);
+    await campoNomeFantasia.fill(nomeFantasia);
+    await expect(campoNomeFantasia).toHaveValue(nomeFantasia);
+    await campoNomeFantasia.press('Home');
+    await expect(page.locator('.nt-toast-config .p-toast-message')).toHaveCount(0, { timeout: 10_000 });
+    await page.screenshot({ path: info.outputPath('cliente-nome-fantasia-255.png') });
+    await campoNomeFantasia.pressSequentially('X');
+    await expect(campoNomeFantasia).toHaveValue(nomeFantasia);
     const campoInscricaoMunicipal = cadastro.getByPlaceholder('Informe a inscrição municipal', { exact: true });
     await expect(campoInscricaoMunicipal).toHaveAttribute('maxlength', '20');
     await campoInscricaoMunicipal.fill(inscricaoMunicipal);
@@ -598,6 +634,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     const respostaCriacao = await criacao;
     expect(respostaCriacao.status()).toBe(201);
     expect(respostaCriacao.request().postDataJSON()?.cnpj).toBe(cnpj);
+    expect(respostaCriacao.request().postDataJSON()?.nomeFantasia).toBe(nomeFantasia);
     expect(respostaCriacao.request().postDataJSON()?.indicadorIsencao).toBe('CONTRIBUINTE_ISENTO');
     expect(respostaCriacao.request().postDataJSON()?.inscricaoMunicipal).toBe(inscricaoMunicipal);
     expect(respostaCriacao.request().postDataJSON()?.inscricaoEstadual).toBe(inscricaoEstadual);
@@ -610,6 +647,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     expect(leituraCnpj.status()).toBe(200);
     const clienteCnpj = await leituraCnpj.json();
     expect(String((clienteCnpj?.data ?? clienteCnpj)?.cnpj ?? '').replace(/\D/g, '')).toBe(cnpj);
+    expect((clienteCnpj?.data ?? clienteCnpj).nomeFantasia).toBe(nomeFantasia);
     expect((clienteCnpj?.data ?? clienteCnpj).indicadorIsencao).toBe('CONTRIBUINTE_ISENTO');
     expect((clienteCnpj?.data ?? clienteCnpj).inscricaoMunicipal).toBe(inscricaoMunicipal);
     expect((clienteCnpj?.data ?? clienteCnpj).inscricaoEstadual).toBe(inscricaoEstadual);
