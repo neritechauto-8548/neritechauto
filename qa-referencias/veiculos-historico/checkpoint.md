@@ -67,3 +67,7 @@ O foco existente passou **2/2** em 25,8 s (112 s incluindo startup). Para a fixt
 ## Retomada — filtro e colunas do histórico
 
 Cenário DEV existente passou **2/2** em 25,7 s (116 s com startup). O filtro avançado resetou busca e ordenação para `AZ`; no diálogo de colunas, Cliente permaneceu obrigatória, Placa pôde ser removida, a seleção sobreviveu ao reload e Restaurar padrão devolveu as duas colunas. O teste restaurou a preferência prévia no `finally`. Não houve alteração de produto nem nova gravação no banco.
+
+## Retomada — recuperação e teclado
+
+Com uma resposta 503 simulada apenas na primeira leitura, a listagem exibiu erro e `Tentar novamente` recuperou a resposta real HTTP 200. Os diálogos Filtro, Colunas e Relatórios abriram com `aria-modal=true` e fecharam por Escape. Playwright focado **2/2**, 15,2 s (106 s com startup). A primeira tentativa havia acionado o botão homônimo do menu global; o seletor foi limitado à página e retestado. O foco não comprova retorno de foco nem leitor de tela.

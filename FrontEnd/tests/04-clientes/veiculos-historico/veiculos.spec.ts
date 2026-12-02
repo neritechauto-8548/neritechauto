@@ -368,3 +368,31 @@ test('histórico não expõe veículo de outra empresa QA', { tag: ['@clientes',
     await context.close();
   }
 });
+
+test('recupera histórico após falha de rede e fecha diálogos pelo teclado', { tag: ['@clientes', '@historico', '@resilience', '@a11y'] }, async ({ page }) => {
+  let falhas = 0;
+  await page.route(/\/v1\/historicos-veiculos(?:\?.*)?$/, async route => {
+    if (falhas++ === 0) await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+    else await route.continue();
+  });
+  await page.goto('/cliente/historico-veiculos', { waitUntil: 'commit' });
+  const erro = page.locator('.hv-status[role="alert"]');
+  await expect(erro).toContainText('Não foi possível consultar os veículos');
+  const retry = page.waitForResponse(response => response.request().method() === 'GET'
+    && new URL(response.url()).pathname.endsWith('/v1/historicos-veiculos') && response.status() === 200);
+  await erro.getByRole('button', { name: 'Tentar novamente' }).click();
+  expect((await retry).status()).toBe(200);
+  await expect(erro).toHaveCount(0);
+  for (const [acionador, nome] of [
+    ['Filtrar', 'Filtro avançado de veículos'],
+    ['Colunas', 'Colunas de histórico de veículos'],
+    ['Relatórios', 'Relatórios'],
+  ]) {
+    await page.locator('.hv-page').getByRole('button', { name: new RegExp(acionador) }).first().click();
+    const dialogo = page.getByRole('dialog', { name: new RegExp(nome) });
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo).toHaveAttribute('aria-modal', 'true');
+    await page.keyboard.press('Escape');
+    await expect(dialogo).toBeHidden();
+  }
+});
