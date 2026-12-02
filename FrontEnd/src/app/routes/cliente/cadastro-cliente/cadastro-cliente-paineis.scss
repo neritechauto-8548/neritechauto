@@ -2,7 +2,7 @@
 .nt-ref-client-modal{height:100%;max-height:calc(100dvh - 88px);display:flex;flex-direction:column;font:400 12px/1.45 Inter,system-ui,sans-serif;color:#152132;min-height:0}
 .nt-ref-client-scroll{flex:1;min-height:0;overflow:auto;padding:14px 16px 12px;display:flex;flex-direction:column;gap:12px;background:#fff}
 .nt-ref-client-section{padding:16px;border:1px solid #dce3e9;border-radius:9px;background:#fff}
-.nt-ref-client-section h2,.nt-ref-contact-editor h3{font-size:12px;font-weight:650;color:#8996a5;margin:0 0 14px}
+.nt-ref-client-section h2,.nt-ref-contact-editor h3{font-size:12px;font-weight:650;color:#4f5870;margin:0 0 14px}
 .nt-ref-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
 .nt-ref-form-grid label{display:flex;flex-direction:column;min-width:0;gap:6px;color:#1b2838;font-size:12px;font-weight:650}
 .nt-ref-form-grid input:not([type=checkbox]),.nt-ref-form-grid select,.nt-ref-form-grid textarea{box-sizing:border-box;width:100%;min-width:0;border:1px solid #cdd7e3;border-radius:6px;min-height:33px;background:#fff;padding:7px 10px;color:#1d2b3b;font:400 12px Inter,system-ui,sans-serif}
@@ -45,7 +45,7 @@
 .nt-ref-client-modal{height:100%!important;max-height:none!important;min-height:0!important;flex:1!important;overflow:hidden!important;font:400 11px/1.4 Inter,Arial,sans-serif!important;color:#101a29}
 .nt-ref-client-scroll{padding:14px 24px 16px!important;gap:12px;scrollbar-gutter:stable;overscroll-behavior:contain;background:#fff}
 .nt-ref-client-section{padding:16px 15px 15px!important;border:1px solid #dbe2e9!important;border-radius:7px!important;box-shadow:none!important;background:#fff}
-.nt-ref-client-section h2{font-size:11px!important;margin:0 0 15px!important;font-weight:650!important;color:#8a96a6!important;line-height:16px}
+.nt-ref-client-section h2{font-size:11px!important;margin:0 0 15px!important;font-weight:650!important;color:#4f5870!important;line-height:16px}
 .nt-ref-segment{height:27px;margin:0 0 11px!important;padding:3px 4px;box-sizing:border-box;gap:2px;border-radius:5px}
 .nt-ref-segment button{height:21px;min-height:21px;min-width:115px;line-height:21px;padding:0 9px!important;border-radius:4px;font-size:10px!important;letter-spacing:0}
 .nt-ref-form-grid{gap:11px 12px!important;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -102,6 +102,27 @@
 :host ::ng-deep .nt-ref-form-grid .p-datepicker .p-datepicker-input{height:42px!important;min-height:42px!important;padding:9px 10px 9px 34px!important;font:400 14px Inter,Arial,sans-serif!important;line-height:21px!important}
 :host ::ng-deep .nt-ref-form-grid .p-datepicker .p-datepicker-dropdown{height:40px!important;width:32px!important}
 @media(max-width:600px){.nt-ref-client-scroll{padding:14px 16px 16px!important}.nt-ref-client-section{padding:14px!important}.nt-ref-client-footer{padding:8px 16px!important}.nt-ref-segment{display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.nt-ref-segment button{min-width:0;flex:1 1 0}}
+
+/* Contraste do formulário nos temas claro e escuro, incluindo placeholders e opções legais. */
+.nt-ref-client-modal .nt-ref-form-grid :is(input:not([type=checkbox]),select,textarea){color-scheme:light;background:#fff!important;color:#1d2b3b!important}
+.nt-ref-client-modal .nt-ref-form-grid :is(input,textarea)::placeholder{color:#30343b!important;opacity:1}
+.nt-ref-client-modal .nt-ref-choices button{color:#4f5870}
+:host-context(html.theme-dark) .nt-ref-client-modal{color:#e5e7eb}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-client-scroll,
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-client-section,
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-client-footer{background:#262626!important;border-color:#454545!important}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-client-section h2,
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-form-grid label{color:#e5e7eb!important}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-form-grid :is(input:not([type=checkbox]),select,textarea){color-scheme:dark;background:#2b2b2b!important;border-color:#555!important;color:#f3f4f6!important}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-form-grid :is(input,textarea)::placeholder{color:#e5e7eb!important;opacity:1}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-segment,
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-choices{background:#303030}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-segment button,
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-choices button{color:#e5e7eb}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-segment button.active,
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-choices button.active{background:#262626;color:#fff}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-client-note{color:#aeb7c4}
+:host-context(html.theme-dark) .nt-ref-client-modal .nt-ref-client-footer button:not(.nt-ref-save){background:#2b2b2b;color:#f3f4f6;border-color:#555}
 
 /* Campos da edição de cliente conforme as referências PF/PJ em tela cheia. */
 .nt-client-form-page{box-sizing:border-box;width:100%;max-width:1616px;margin:0 auto;padding:20px 28px 40px}

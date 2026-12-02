@@ -1618,16 +1618,19 @@ test('anexa, baixa e exclui documentos pela tela do cliente', {
       name: 'parcial-pendente.png', mimeType: 'image/png',
       buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
     };
-    const primeiraRespostaUpload = page.waitForResponse(resposta => resposta.request().method() === 'POST'
-      && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`);
+    const respostaPdfPersistido = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname === `${new URL(documentosUrl).pathname}/upload`
+      && resposta.request().postData()?.includes('filename="parcial-persistido.pdf"'));
     let uploadsParciaisInterceptados = 0;
     const rotaUploadParcial = async (rota: Route) => {
       uploadsParciaisInterceptados++;
-      if (uploadsParciaisInterceptados === 1) {
+      const nomeArquivo = /filename="([^"]+)"/.exec(rota.request().postData() ?? '')?.[1];
+      if (nomeArquivo === 'parcial-persistido.pdf') {
         await rota.continue();
         return;
       }
-      await primeiraRespostaUpload;
+      expect(nomeArquivo, 'a resposta simulada deve corresponder ao arquivo pendente').toBe('parcial-pendente.png');
+      await respostaPdfPersistido;
       await rota.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Falha simulada' }) });
     };
     const rotaDocumentos = '**/documentos/upload*';

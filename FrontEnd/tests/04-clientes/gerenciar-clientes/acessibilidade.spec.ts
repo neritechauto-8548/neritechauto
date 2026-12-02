@@ -22,6 +22,90 @@ async function controlesSemNome(scope: Locator): Promise<string[]> {
     .map((element) => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}.${(element as HTMLElement).className}`));
 }
 
+async function contrastesInsuficientes(scope: Locator): Promise<Array<{ alvo: string; ratio: number; minimo: number }>> {
+  return scope.evaluate((root) => {
+    type Cor = { r: number; g: number; b: number; a: number };
+    const cor = (value: string): Cor | null => {
+      const values = value.match(/[\d.]+/g)?.map(Number);
+      if (!values || values.length < 3 || !value.startsWith('rgb')) return null;
+      return { r: values[0], g: values[1], b: values[2], a: values.length > 3 ? values[3] : 1 };
+    };
+    const compor = (frente: Cor, fundo: Cor): Cor => {
+      const a = frente.a + fundo.a * (1 - frente.a);
+      if (!a) return { r: 255, g: 255, b: 255, a: 1 };
+      return {
+        r: (frente.r * frente.a + fundo.r * fundo.a * (1 - frente.a)) / a,
+        g: (frente.g * frente.a + fundo.g * fundo.a * (1 - frente.a)) / a,
+        b: (frente.b * frente.a + fundo.b * fundo.a * (1 - frente.a)) / a,
+        a,
+      };
+    };
+    const luminancia = ({ r, g, b }: Cor): number => {
+      const linear = (channel: number) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    };
+    const contraste = (a: Cor, b: Cor) => {
+      const [high, low] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
+      return (high + 0.05) / (low + 0.05);
+    };
+    const fundoDe = (element: HTMLElement): Cor => {
+      const ancestry: HTMLElement[] = [];
+      for (let current: HTMLElement | null = element; current; current = current.parentElement) ancestry.push(current);
+      let background: Cor = { r: 255, g: 255, b: 255, a: 1 };
+      for (const current of ancestry.reverse()) {
+        const candidate = cor(getComputedStyle(current).backgroundColor);
+        if (candidate && candidate.a > 0) background = compor(candidate, background);
+      }
+      return background;
+    };
+    const selectors = [
+      '.nt-clients-page h1', '.nt-clients-page h2', '.nt-clients-page h3', '.nt-clients-page p',
+      '.nt-clients-page label', '.nt-clients-page button', '.nt-clients-page a', '.nt-clients-page span',
+      '.nt-clients-page small', '.nt-clientes-tabs a', '.nt-client-quick-dialog .p-dialog-header',
+      '.nt-client-quick-dialog .p-dialog-content h2', '.nt-client-quick-dialog .p-dialog-content label',
+      '.nt-client-quick-dialog .p-dialog-content button',
+      '.nt-client-quick-dialog .p-dialog-content input:not([type="checkbox"]), .nt-client-quick-dialog .p-dialog-content select, .nt-client-quick-dialog .p-dialog-content textarea',
+      '.nt-client-quick-dialog .nt-reference-drawer-intro',
+    ];
+    const failures: Array<{ alvo: string; contexto: string; tema: string; cor: string; corDeFundoDireta: string; fundo: string; ratio: number; minimo: number }> = [];
+    for (const element of root.querySelectorAll<HTMLElement>(selectors.join(','))) {
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden' || element.closest('[aria-hidden="true"]')
+        || !element.getClientRects().length || element.matches(':disabled')
+        || element.closest('button:disabled,[aria-disabled="true"]')) continue;
+      const hasText = Boolean(element.textContent?.trim());
+      const placeholder = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+        ? element.getAttribute('placeholder') : null;
+      const samples = hasText ? [{ color: style.color, size: style.fontSize, weight: style.fontWeight, suffix: '' }] : [];
+      if (placeholder) samples.push({ color: getComputedStyle(element, '::placeholder').color,
+        size: style.fontSize, weight: style.fontWeight, suffix: '::placeholder' });
+      for (const sample of samples) {
+        const foreground = cor(sample.color);
+        if (!foreground) continue;
+        const background = fundoDe(element);
+        const ratio = contraste(compor(foreground, background), background);
+        const large = Number.parseFloat(sample.size) >= 24
+          || (Number.parseFloat(sample.size) >= 18.66 && Number.parseInt(sample.weight, 10) >= 700);
+        const minimum = large ? 3 : 4.5;
+        if (ratio + 0.01 < minimum) {
+          const context = [element, element.parentElement, element.parentElement?.parentElement]
+            .filter((node): node is HTMLElement => Boolean(node))
+            .map(node => `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ''}${typeof node.className === 'string' && node.className.trim()
+              ? `.${node.className.trim().split(/\s+/).join('.')}` : ''}[${getComputedStyle(node).backgroundColor}]`).join(' > ');
+          failures.push({ alvo: `${element.tagName.toLowerCase()}${sample.suffix}`, contexto: context,
+            tema: root.ownerDocument.documentElement.className, cor: sample.color, corDeFundoDireta: style.backgroundColor,
+            fundo: `rgb(${Math.round(background.r)}, ${Math.round(background.g)}, ${Math.round(background.b)})`,
+            ratio: Number(ratio.toFixed(2)), minimo: minimum });
+        }
+      }
+    }
+    return failures;
+  });
+}
+
 test('listagem e drawer de clientes mantêm nomes acessíveis, teclado e reflow estreito', {
   tag: ['@a11y', '@clientes', '@regression'],
 }, async ({ page }, testInfo) => {
@@ -58,6 +142,19 @@ test('listagem e drawer de clientes mantêm nomes acessíveis, teclado e reflow 
       expect(dimensoesAbas.scroll, 'as áreas de Clientes devem refluír sem rolagem horizontal').toBeLessThanOrEqual(dimensoesAbas.client);
     }
   }
+
+  await page.addStyleTag({ content: '*,:before,:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}' });
+  const temaEscuroOriginal = await page.evaluate(() => document.documentElement.classList.contains('theme-dark'));
+  for (const temaEscuro of [false, true]) {
+    await page.evaluate(value => document.documentElement.classList.toggle('theme-dark', value), temaEscuro);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.documentElement.classList.contains('theme-dark')),
+      'o tema solicitado deve estar aplicado durante a medição').toBe(temaEscuro);
+    expect(await contrastesInsuficientes(page.locator('body')),
+      `contraste AA da listagem em tema ${temaEscuro ? 'escuro' : 'claro'}`).toEqual([]);
+  }
+  await page.evaluate(value => document.documentElement.classList.toggle('theme-dark', value), temaEscuroOriginal);
 
   await page.setViewportSize({ width: 320, height: 900 });
   const acionarCadastro = page.getByRole('button', { name: /Novo cliente/i });
@@ -119,6 +216,17 @@ test('listagem e drawer de clientes mantêm nomes acessíveis, teclado e reflow 
   });
   expect(focoVisivel, 'o foco por teclado deve ter indicador visual').toBe(true);
   await page.screenshot({ path: testInfo.outputPath('cliente-drawer-320-a11y.png'), fullPage: true });
+
+  for (const temaEscuro of [false, true]) {
+    await page.evaluate(value => document.documentElement.classList.toggle('theme-dark', value), temaEscuro);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.documentElement.classList.contains('theme-dark')),
+      'o tema solicitado deve estar aplicado durante a medição').toBe(temaEscuro);
+    expect(await contrastesInsuficientes(page.locator('body')),
+      `contraste AA do drawer em tema ${temaEscuro ? 'escuro' : 'claro'}`).toEqual([]);
+  }
+  await page.evaluate(value => document.documentElement.classList.toggle('theme-dark', value), temaEscuroOriginal);
 
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();

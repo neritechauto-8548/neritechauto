@@ -1292,3 +1292,25 @@ html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item .menu-acao-icone { col
 html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item:hover:not([disabled]) { background: #343a46; }
 html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item.acao-excluir { border-color: #454545; color: #fecaca; }
 html.theme-dark .nt-menu-acoes-usuario .mat-mdc-menu-item.acao-excluir .menu-acao-icone { color: #f87171; }
+
+/* A tela de clientes usa um drawer PrimeNG anexado ao body; fixa a paleta dos campos nos dois temas. */
+html:not(.theme-dark) body .nt-client-quick-dialog .nt-ref-client-modal .nt-ref-form-grid :is(input:not([type="checkbox"]), select, textarea) {
+  color-scheme: light;
+  background-color: #fff !important;
+  color: #1d2b3b !important;
+}
+html:not(.theme-dark) body .nt-client-quick-dialog .nt-ref-client-modal .nt-ref-form-grid :is(input, textarea)::placeholder {
+  color: #30343b !important;
+  opacity: 1;
+}
+html.theme-dark body .nt-client-quick-dialog .nt-ref-client-modal .nt-ref-form-grid :is(input:not([type="checkbox"]), select, textarea) {
+  color-scheme: dark;
+  background-color: #2b2b2b !important;
+  border-color: #555 !important;
+  color: #f3f4f6 !important;
+}
+html.theme-dark body .nt-client-quick-dialog .nt-ref-client-modal .nt-ref-form-grid :is(input, textarea)::placeholder {
+  color: #e5e7eb !important;
+  opacity: 1;
+}
+html.theme-dark .nt-reference-client-drawer .nt-reference-drawer-intro { color: #cbd5e1 !important; }
