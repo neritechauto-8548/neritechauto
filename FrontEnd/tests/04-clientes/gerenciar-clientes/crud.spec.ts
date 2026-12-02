@@ -809,6 +809,11 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     expect((await filtragem).ok()).toBe(true);
     const cadastroPj = page.getByRole('button', { name: razao, exact: true });
     await expect(cadastroPj).toBeVisible();
+    const listaVeiculosVaziaPromise = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/veiculos')
+        && url.searchParams.get('clienteId') === String(clienteId);
+    });
     const categoria = page.getByRole('row').filter({ has: cadastroPj }).locator('.nt-ref-category-picker');
     const categoriaCabeNaColuna = await categoria.evaluate(botao => {
       const coluna = botao.closest('td')!.getBoundingClientRect();
@@ -819,20 +824,82 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await page.screenshot({ path: info.outputPath('listagem-pj-filtrada.png') });
     await cadastroPj.click();
     await expect(page.getByPlaceholder('Informe a razão social', { exact: true })).toHaveValue(razao, { timeout: 20_000 });
+    const respostaVeiculosVazios = await listaVeiculosVaziaPromise;
+    expect(respostaVeiculosVazios.status()).toBe(200);
+    expect(respostaVeiculosVazios.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    const payloadVeiculosVazios = await respostaVeiculosVazios.json();
+    expect(payloadVeiculosVazios?.data ?? payloadVeiculosVazios).toEqual([]);
     await page.getByRole('tab', { name: 'Contatos', exact: true }).click();
     await expect(page.getByRole('cell', { name: emailContato, exact: true })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('tab', { name: 'Veículos', exact: true }).click();
+    const painelVeiculos = page.locator('.nt-client-vehicles');
+    await expect(painelVeiculos.getByText('Nenhum veículo vinculado a este cliente.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Novo veículo', exact: true }).click();
     const veiculo = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Criação do veículo' }) });
     placa = 'QAC' + String(Date.now() % 10000).padStart(4, '0');
+    await expect(veiculo.getByRole('heading', { name: 'Criação do veículo', exact: true })).toBeVisible();
+    await expect(veiculo.locator('.nt-ref-customer-trigger')).toContainText(nomeFantasiaBase);
     await veiculo.getByRole('combobox', { name: 'Identificação do veículo' }).selectOption({ label: 'Preencher manualmente' });
     await veiculo.getByPlaceholder('ABC1D23', { exact: true }).fill(placa);
     await veiculo.getByRole('textbox', { name: 'Marca', exact: true }).fill('Marca QA');
     await veiculo.getByRole('textbox', { name: 'Modelo', exact: true }).fill('Modelo QA cadastrado no cliente');
+    const criacaoVeiculo = page.waitForResponse(resposta => resposta.request().method() === 'POST'
+      && new URL(resposta.url()).pathname.endsWith('/v1/veiculos'));
+    const recargaVeiculos = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/veiculos')
+        && url.searchParams.get('clienteId') === String(clienteId);
+    });
     await veiculo.getByRole('button', { name: /Salvar$/ }).click();
+    const respostaCriacaoVeiculo = await criacaoVeiculo;
+    expect(respostaCriacaoVeiculo.status()).toBe(201);
+    expect(respostaCriacaoVeiculo.request().postDataJSON()).toMatchObject({ placa, clienteId });
+    const respostaRecargaVeiculos = await recargaVeiculos;
+    expect(respostaRecargaVeiculos.status()).toBe(200);
+    expect(respostaRecargaVeiculos.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    const payloadVeiculosPersistidos = await respostaRecargaVeiculos.json();
+    const veiculosPersistidos = payloadVeiculosPersistidos?.data ?? payloadVeiculosPersistidos;
+    expect(veiculosPersistidos).toHaveLength(1);
+    expect(veiculosPersistidos[0]).toMatchObject({ placa, clienteId });
+    const veiculoId = Number(veiculosPersistidos[0].id);
+    expect(Number.isSafeInteger(veiculoId) && veiculoId > 0).toBe(true);
     await expect(veiculo).toBeHidden({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: new RegExp(placa) })).toBeVisible();
+    const toastVeiculoSalvo = page.locator('.nt-toast-config .p-toast-message');
+    await expect(toastVeiculoSalvo).toContainText('Veículo salvo com sucesso!');
+    await toastVeiculoSalvo.locator('button').click();
+    await expect(toastVeiculoSalvo).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('veiculo-vinculado.png') });
+
+    const buscaVeiculo = painelVeiculos.getByRole('searchbox', { name: 'Buscar por placa', exact: true });
+    await buscaVeiculo.fill(placa.toLowerCase());
+    await expect(painelVeiculos.getByRole('button', { name: new RegExp(placa) })).toBeVisible();
+    await painelVeiculos.getByRole('button', { name: 'Filtrar', exact: true }).click();
+    await expect(painelVeiculos.getByRole('button', { name: new RegExp(placa) })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('cliente-veiculo-busca-relatorio.png') });
+    const csvVeiculosPromise = page.waitForEvent('download');
+    await painelVeiculos.getByRole('button', { name: /Gerar relatório/ }).click();
+    const csvVeiculos = await csvVeiculosPromise;
+    expect(csvVeiculos.suggestedFilename()).toBe('relatorio-veiculos-cliente.csv');
+    const caminhoCsvVeiculos = await csvVeiculos.path();
+    expect(caminhoCsvVeiculos).not.toBeNull();
+    const conteudoCsvVeiculos = await readFile(caminhoCsvVeiculos!, 'utf8');
+    expect(conteudoCsvVeiculos.startsWith('\uFEFF')).toBe(true);
+    expect(conteudoCsvVeiculos).toContain('"Modelo do veículo";"Placa";"Marca";"Ano de fabricação";"Ano do modelo"');
+    expect(conteudoCsvVeiculos).toContain(`"Modelo QA cadastrado no cliente";"${placa}";"Marca QA"`);
+
+    await painelVeiculos.getByRole('searchbox', { name: 'Buscar por placa', exact: true }).fill(`nao-${placa.toLowerCase()}`);
+    await painelVeiculos.getByRole('searchbox', { name: 'Buscar por placa', exact: true }).press('Enter');
+    await expect(painelVeiculos.getByText('Nenhum veículo encontrado.', { exact: true })).toBeVisible();
+    await painelVeiculos.getByRole('searchbox', { name: 'Buscar por placa', exact: true }).clear();
+    await painelVeiculos.getByRole('button', { name: 'Filtrar', exact: true }).click();
+    const botaoVeiculo = painelVeiculos.getByRole('button', { name: new RegExp(placa) });
+    await expect(botaoVeiculo).toBeVisible();
+    await botaoVeiculo.click();
+    await expect(page.getByRole('heading', { name: 'Edição do veículo', exact: true })).toBeVisible();
+    await expect(page.getByPlaceholder('ABC1D23', { exact: true })).toHaveValue(placa);
+    await page.getByRole('button', { name: 'Fechar cadastro', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Edição do veículo', exact: true })).toBeHidden();
 
     await abrirClientes(page);
     await abrirFiltro.click();
@@ -868,6 +935,40 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     const payloadPlacaInexistente = await respostaPlacaInexistente.json();
     const paginaPlacaInexistente = payloadPlacaInexistente?.data ?? payloadPlacaInexistente;
     expect(paginaPlacaInexistente.totalElements).toBe(0);
+
+    const recargaClientesSemFiltros = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && !url.searchParams.has('placa') && !url.searchParams.has('nomeFantasia');
+    });
+    await page.locator('.nt-clients-toolbar').getByRole('button', { name: 'Limpar filtros', exact: true }).click();
+    expect((await recargaClientesSemFiltros).status()).toBe(200);
+    await expect(cadastroPj).toBeVisible();
+    await cadastroPj.click();
+    await expect(page.getByPlaceholder('Informe a razão social', { exact: true })).toHaveValue(razao, { timeout: 20_000 });
+    await page.getByRole('tab', { name: 'Veículos', exact: true }).click();
+    const linhaVeiculo = page.locator('.nt-client-vehicles').getByRole('row').filter({ hasText: placa! });
+    await expect(linhaVeiculo).toBeVisible();
+    await linhaVeiculo.getByRole('button', { name: 'Excluir veículo', exact: true }).click();
+    const confirmacaoExclusaoVeiculo = page.getByRole('dialog', { name: 'Excluir veículo', exact: true });
+    await expect(confirmacaoExclusaoVeiculo).toContainText(`Deseja excluir o veículo “Modelo QA cadastrado no cliente”?`);
+    await confirmacaoExclusaoVeiculo.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(linhaVeiculo).toBeVisible();
+    await linhaVeiculo.getByRole('button', { name: 'Excluir veículo', exact: true }).click();
+    const exclusaoVeiculo = page.waitForResponse(resposta => resposta.request().method() === 'DELETE'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/veiculos/${veiculoId}`));
+    const recargaAposExclusaoVeiculo = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/veiculos')
+        && url.searchParams.get('clienteId') === String(clienteId);
+    });
+    await page.getByRole('dialog', { name: 'Excluir veículo', exact: true })
+      .getByRole('button', { name: 'Excluir veículo', exact: true }).click();
+    expect((await exclusaoVeiculo).status()).toBe(204);
+    expect((await recargaAposExclusaoVeiculo).status()).toBe(200);
+    await expect(page.locator('.nt-client-vehicles').getByText('Nenhum veículo vinculado a este cliente.', { exact: true })).toBeVisible();
+    const leituraVeiculoExcluido = await page.request.get(`${apiURL}/v1/veiculos/${veiculoId}`, { headers });
+    expect(leituraVeiculoExcluido.status()).toBe(404);
   } finally {
     if (clienteId) {
       const listaVeiculos = await page.request.get(`${apiURL}/v1/veiculos`, {
