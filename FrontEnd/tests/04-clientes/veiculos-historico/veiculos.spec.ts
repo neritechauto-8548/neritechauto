@@ -41,6 +41,7 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
   expect(credenciais.tenantId).toBeGreaterThan(0);
   const headers = { Authorization: `Bearer ${credenciais.token}`, 'X-Tenant-Id': String(credenciais.tenantId) };
   const clienteNome = 'Cliente Veículos QA ' + Date.now();
+  const acessorioNome = 'Acessório QA ' + Date.now();
   const respostaCliente = await page.request.post(`${apiURL}/v1/clientes`, {
     headers,
     data: { tipoCliente: 'PESSOA_FISICA', nomeCompleto: clienteNome, status: 'ATIVO' },
@@ -50,6 +51,7 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
   const clienteId = Number(clientePayload?.data?.id ?? clientePayload?.id);
   expect(Number.isSafeInteger(clienteId) && clienteId > 0).toBe(true);
   let placa: string | undefined;
+  let acessorioId: number | undefined;
   let colunasAnteriores: string | null = null;
   let preferenciasCapturadas = false;
   try {
@@ -58,6 +60,27 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     await page.evaluate(() => localStorage.setItem('neritech-clients-column-order', JSON.stringify([
       'cliente', 'cpf', 'categoria', 'tipo', 'criacao', 'veiculos',
     ])));
+    // Remove only abandoned synthetic accessories created by this scenario in prior interrupted runs.
+    const consultaAcessoriosQA = await page.request.get(`${apiURL}/v1/recursos/acessorios`, {
+      headers, params: { busca: 'Acessório QA ' },
+    });
+    expect(consultaAcessoriosQA.status()).toBe(200);
+    const catalogoQA = await consultaAcessoriosQA.json();
+    const acessoriosAnteriores = catalogoQA?.data ?? catalogoQA;
+    for (const anterior of (Array.isArray(acessoriosAnteriores) ? acessoriosAnteriores : acessoriosAnteriores?.registros ?? [])) {
+      if (typeof anterior.descricao === 'string' && /^Acessório QA \d+$/.test(anterior.descricao)) {
+        const removido = await page.request.delete(`${apiURL}/v1/recursos/acessorios/${anterior.id}`, { headers });
+        expect([200, 404]).toContain(removido.status());
+      }
+    }
+    const respostaAcessorio = await page.request.post(`${apiURL}/v1/recursos/acessorios`, {
+      headers,
+      data: { descricao: acessorioNome, checklist: true, padrao: false, ativo: true },
+    });
+    expect(respostaAcessorio.status()).toBe(200);
+    const acessorioCriado = await respostaAcessorio.json();
+    acessorioId = Number((acessorioCriado?.data ?? acessorioCriado).id);
+    expect(Number.isSafeInteger(acessorioId) && acessorioId > 0).toBe(true);
     await abrirClientes(page);
     const buscaCliente = page.getByRole('searchbox', { name: 'Pesquisar clientes', exact: true });
     const respostaBuscaCliente = page.waitForResponse(resposta => {
@@ -113,6 +136,17 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     await marca.fill('Marca QA');
     await cadastro.getByRole('textbox', { name: 'Modelo', exact: true }).fill(modelo);
     await cadastro.getByRole('textbox', { name: 'Versão', exact: true }).fill('Versão QA');
+    const respostaChecklist = page.waitForResponse(resposta =>
+      resposta.request().method() === 'GET'
+        && new URL(resposta.url()).pathname.endsWith('/v1/recursos/acessorios/checklist'));
+    await cadastro.getByRole('button', { name: 'Conferir acessórios', exact: true }).click();
+    expect((await respostaChecklist).status()).toBe(200);
+    const linhaAcessorio = cadastro.locator('fieldset.acessorios-conferencia label').filter({ hasText: acessorioNome });
+    await expect(linhaAcessorio).toBeVisible();
+    await linhaAcessorio.getByRole('checkbox').check();
+    await cadastro.getByRole('textbox', { name: `Comentário de ${acessorioNome}`, exact: true }).fill('Conferido no recebimento');
+    await cadastro.getByRole('button', { name: 'Aplicar conferência', exact: true }).click();
+    await expect(cadastro.getByPlaceholder('Informe os acessórios do veículo')).toHaveValue(`${acessorioNome} — Conferido no recebimento`);
     await expect(cadastro.getByText('Foto indisponível')).toBeVisible();
     const foto = cadastro.getByLabel('Selecionar imagem do veículo');
     await foto.setInputFiles({ name: 'invalido.txt', mimeType: 'text/plain', buffer: Buffer.from('não é imagem') });
@@ -143,6 +177,10 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     const fotoSalva = await page.request.get(`${apiURL}/v1/veiculos/${idComFoto}/foto`, { headers });
     expect(fotoSalva.status()).toBe(200);
     expect((await fotoSalva.body()).subarray(0, 8)).toEqual(Buffer.from('89504e470d0a1a0a', 'hex'));
+    const veiculoCriado = await page.request.get(`${apiURL}/v1/veiculos/${idComFoto}`, { headers });
+    expect(veiculoCriado.status()).toBe(200);
+    const dadosVeiculoCriado = await veiculoCriado.json();
+    expect((dadosVeiculoCriado?.data ?? dadosVeiculoCriado).acessorios).toContain(acessorioNome);
     for (const arquivo of [
       { name: 'imagem-falsa.png', mimeType: 'image/png', buffer: Buffer.from('conteúdo inválido') },
       { name: 'imagem-grande.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) },
@@ -204,7 +242,11 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     const versao = cadastro.getByRole('textbox', { name: 'Versão', exact: true });
     await expect(versao).toHaveValue('Versão QA', { timeout: 20_000 });
     await versao.fill('Versão QA revisada');
+    const respostaEdicao = page.waitForResponse(resposta =>
+      resposta.request().method() === 'PUT'
+        && new URL(resposta.url()).pathname.endsWith(`/v1/veiculos/${idComFoto}`));
     await salvar.click();
+    expect((await respostaEdicao).status()).toBe(200);
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     await expect(page.getByRole('row').filter({ has: editar })).toContainText('Versão QA revisada');
     await page.getByRole('button', { name: 'Excluir veículo ' + placa, exact: true }).click();
@@ -234,8 +276,279 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
         }
       }
     }
+    if (acessorioId) {
+      const limpezaAcessorio = await page.request.delete(`${apiURL}/v1/recursos/acessorios/${acessorioId}`, { headers });
+      expect([200, 404]).toContain(limpezaAcessorio.status());
+    }
     const limpezaCliente = await page.request.delete(`${apiURL}/v1/clientes/${clienteId}`, { headers });
     expect([204, 404]).toContain(limpezaCliente.status());
+  }
+});
+
+test('impede duplicidade na busca interna por placa e chassi', { tag: ['@clientes', '@veiculos', '@validation'] }, async ({ page, apiURL }) => {
+  await abrirVeiculos(page);
+  const sessao = await page.evaluate(() => {
+    const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
+    const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
+    return {
+      token: token?.access_token,
+      tenantId: typeof tenant === 'object' ? tenant?.id ?? tenant?.empresaId ?? tenant?.tenantId : tenant,
+    };
+  });
+  expect(Boolean(sessao.token) && Number(sessao.tenantId) > 0).toBe(true);
+  const headers = { Authorization: `Bearer ${sessao.token}`, 'X-Tenant-Id': String(sessao.tenantId) };
+  const sufixo = String(Date.now());
+  const nomeCliente = `Cliente Busca Interna QA ${sufixo}`;
+  const placa = `QAX${String(Date.now() % 10_000).padStart(4, '0')}`;
+  const chassi = `9BWZZZ377VT${String(Date.now() % 1_000_000).padStart(6, '0')}`;
+  const clienteCriado = await page.request.post(`${apiURL}/v1/clientes`, {
+    headers,
+    data: { tipoCliente: 'PESSOA_FISICA', nomeCompleto: nomeCliente, status: 'ATIVO' },
+  });
+  expect(clienteCriado.status()).toBe(201);
+  const bodyCliente = await clienteCriado.json();
+  const clienteId = Number((bodyCliente?.data ?? bodyCliente).id);
+  expect(clienteId).toBeGreaterThan(0);
+  let veiculoId: number | undefined;
+  try {
+    const veiculoCriado = await page.request.post(`${apiURL}/v1/veiculos`, {
+      headers,
+      data: {
+        clienteId,
+        placa,
+        chassi,
+        dadosManuais: { marca: 'Marca QA', modelo: 'Modelo busca interna QA', anoFabricacao: 2024, anoModelo: 2025 },
+      },
+    });
+    expect(veiculoCriado.status()).toBe(201);
+    const bodyVeiculo = await veiculoCriado.json();
+    veiculoId = Number((bodyVeiculo?.data ?? bodyVeiculo).id);
+    expect(veiculoId).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: /Novo veículo/ }).click();
+    const cadastro = page.getByRole('dialog', { name: 'Cadastro de veículo', exact: true });
+    await cadastro.getByRole('button', { name: 'Selecionar cliente', exact: true }).click();
+    await cadastro.getByRole('searchbox', { name: 'Pesquisar cliente por nome, CPF ou CNPJ' }).fill(nomeCliente);
+    await cadastro.getByRole('option', { name: new RegExp(nomeCliente) }).click();
+    await cadastro.getByRole('button').filter({ hasText: 'Busque por placa ou chassi no cadastro da oficina.' }).click();
+
+    const respostaChassi = page.waitForResponse(resposta =>
+      resposta.request().method() === 'GET'
+        && new URL(resposta.url()).pathname.endsWith(`/v1/veiculos/interno/chassi/${chassi}`));
+    await cadastro.getByRole('group', { name: 'Tipo de busca' }).getByRole('button', { name: 'Chassi', exact: true }).click();
+    await cadastro.locator('#nt-busca-assistida').getByRole('textbox', { name: 'Chassi', exact: true }).fill(chassi);
+    await cadastro.getByRole('button', { name: /Consultar/ }).click();
+    expect((await respostaChassi).status()).toBe(200);
+    await expect(cadastro.getByText('Veículo encontrado no cadastro da oficina.')).toBeVisible();
+    await expect(cadastro.getByRole('button', { name: /Salvar/ })).toBeDisabled();
+
+    const respostaPlaca = page.waitForResponse(resposta =>
+      resposta.request().method() === 'GET'
+        && new URL(resposta.url()).pathname.endsWith(`/v1/veiculos/interno/placa/${placa}`));
+    await cadastro.getByRole('group', { name: 'Tipo de busca' }).getByRole('button', { name: 'Placa', exact: true }).click();
+    await cadastro.locator('#nt-busca-assistida').getByRole('textbox', { name: 'Placa', exact: true }).fill(placa);
+    await cadastro.getByRole('button', { name: /Consultar/ }).click();
+    expect((await respostaPlaca).status()).toBe(200);
+    await expect(cadastro.getByText('Veículo encontrado no cadastro da oficina.')).toBeVisible();
+    await expect(cadastro.getByRole('button', { name: /Salvar/ })).toBeDisabled();
+    await cadastro.getByRole('button', { name: 'Fechar cadastro', exact: true }).click();
+  } finally {
+    if (veiculoId) {
+      const limpezaVeiculo = await page.request.delete(`${apiURL}/v1/veiculos/${veiculoId}`, { headers });
+      expect([204, 404]).toContain(limpezaVeiculo.status());
+    }
+    const limpezaCliente = await page.request.delete(`${apiURL}/v1/clientes/${clienteId}`, { headers });
+    expect([204, 404]).toContain(limpezaCliente.status());
+  }
+});
+
+test('ordena veículos de forma estável entre páginas com múltiplos registros', { tag: ['@clientes', '@veiculos', '@pagination', '@write'] }, async ({ page, apiURL }) => {
+  test.setTimeout(180_000);
+  await abrirVeiculos(page);
+  const sessao = await page.evaluate(() => {
+    const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
+    const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
+    return {
+      token: token?.access_token,
+      tenantId: typeof tenant === 'object' ? tenant?.id ?? tenant?.empresaId ?? tenant?.tenantId : tenant,
+    };
+  });
+  expect(Boolean(sessao.token) && Number(sessao.tenantId) > 0).toBe(true);
+  const headers = { Authorization: `Bearer ${sessao.token}`, 'X-Tenant-Id': String(sessao.tenantId) };
+  const serial = Date.now().toString(36).toUpperCase();
+  const nomeCliente = `Cliente Paginação QA ${serial}`;
+  const clienteCriado = await page.request.post(`${apiURL}/v1/clientes`, {
+    headers,
+    data: { tipoCliente: 'PESSOA_FISICA', nomeCompleto: nomeCliente, status: 'ATIVO' },
+  });
+  expect(clienteCriado.status()).toBe(201);
+  const bodyCliente = await clienteCriado.json();
+  const clienteId = Number((bodyCliente?.data ?? bodyCliente).id);
+  expect(clienteId).toBeGreaterThan(0);
+  const placas: string[] = [];
+  try {
+    for (let indice = 0; indice < 11; indice++) {
+      const placa = `QAP${Math.floor(indice / 10)}${serial[0]}${String(indice).padStart(2, '0')}`;
+      const veiculoCriado = await page.request.post(`${apiURL}/v1/veiculos`, {
+        headers,
+        data: {
+          clienteId,
+          placa,
+          dadosManuais: {
+            marca: 'Marca QA Paginação', modelo: `Modelo Paginação QA ${serial} ${indice}`,
+            anoFabricacao: 2024, anoModelo: 2025,
+          },
+        },
+      });
+      expect(veiculoCriado.status()).toBe(201);
+      placas.push(placa);
+    }
+
+    const listagemUrl = `${apiURL}/v1/veiculos/pagina`;
+    const primeiraPagina = await page.request.get(listagemUrl, {
+      headers, params: { busca: serial, ordem: 'placa', page: 0, size: 10 },
+    });
+    expect(primeiraPagina.status()).toBe(200);
+    const corpoPrimeiraPagina = await primeiraPagina.json();
+    const dadosPrimeiraPagina = corpoPrimeiraPagina?.data ?? corpoPrimeiraPagina;
+    expect(dadosPrimeiraPagina.totalElements).toBe(11);
+    expect(dadosPrimeiraPagina.content.map((veiculo: { placa: string }) => veiculo.placa))
+      .toEqual([...placas].sort((a, b) => a.localeCompare(b)).slice(0, 10));
+    const segundaPagina = await page.request.get(listagemUrl, {
+      headers, params: { busca: serial, ordem: 'placa', page: 1, size: 10 },
+    });
+    expect(segundaPagina.status()).toBe(200);
+    const corpoSegundaPagina = await segundaPagina.json();
+    const dadosSegundaPagina = corpoSegundaPagina?.data ?? corpoSegundaPagina;
+    expect(dadosSegundaPagina.content.map((veiculo: { placa: string }) => veiculo.placa))
+      .toEqual([...placas].sort((a, b) => a.localeCompare(b)).slice(10));
+
+    const pesquisa = page.getByRole('searchbox', { name: 'Pesquisar veículos' });
+    const respostaBusca = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/veiculos/pagina')
+        && url.searchParams.get('busca') === serial;
+    });
+    await pesquisa.fill(serial);
+    expect((await respostaBusca).status()).toBe(200);
+    await expect(page.getByText('Exibindo 1–10 de 11 veículos')).toBeVisible();
+    await expect(page.locator('.nt-vehicle-table tbody tr')).toHaveCount(10);
+    await page.getByLabel('Ordenar por').selectOption('placa');
+    const respostaProxima = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/veiculos/pagina')
+        && url.searchParams.get('busca') === serial
+        && url.searchParams.get('ordem') === 'placa'
+        && url.searchParams.get('page') === '1';
+    });
+    await page.getByRole('button', { name: 'Próxima', exact: true }).click();
+    expect((await respostaProxima).status()).toBe(200);
+    await expect(page.getByText('Exibindo 11–11 de 11 veículos')).toBeVisible();
+    await expect(page.locator('.nt-vehicle-table tbody tr')).toHaveCount(1);
+    await expect(page.locator('.nt-vehicle-table tbody tr')).toContainText(placas.sort((a, b) => a.localeCompare(b))[10]);
+    await expect(page.getByRole('button', { name: 'Próxima', exact: true })).toBeDisabled();
+    const respostaAnterior = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/veiculos/pagina')
+        && url.searchParams.get('busca') === serial
+        && url.searchParams.get('page') === '0';
+    });
+    await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+    expect((await respostaAnterior).status()).toBe(200);
+    await expect(page.getByText('Exibindo 1–10 de 11 veículos')).toBeVisible();
+  } finally {
+    for (const placa of placas) {
+      const encontrado = await page.request.get(`${apiURL}/v1/veiculos/interno/placa/${placa}`, { headers });
+      if (encontrado.status() === 200) {
+        const bodyVeiculo = await encontrado.json();
+        const veiculoId = Number((bodyVeiculo?.data ?? bodyVeiculo).id);
+        const removido = await page.request.delete(`${apiURL}/v1/veiculos/${veiculoId}`, { headers });
+        expect([204, 404]).toContain(removido.status());
+      } else {
+        expect(encontrado.status()).toBe(404);
+      }
+    }
+    const limpezaCliente = await page.request.delete(`${apiURL}/v1/clientes/${clienteId}`, { headers });
+    expect([204, 404]).toContain(limpezaCliente.status());
+  }
+});
+
+test('exibe na interface o histórico persistido de quilometragem do veículo QA preservado', { tag: ['@clientes', '@veiculos', '@history', '@readonly'] }, async ({ page, apiURL }, info) => {
+  test.skip(info.project.metadata.ambiente !== 'dev', 'A fixture persistente QAV5499 existe somente no DEV.');
+  await abrirVeiculos(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    'a listagem deve refluir sem rolagem horizontal da página em 320 px').toBe(true);
+  expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-vehicle-page']),
+    'a listagem responsiva não deve introduzir violações Axe').toEqual({ claro: [], escuro: [] });
+  const sessao = await page.evaluate(() => {
+    const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
+    const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
+    return {
+      token: token?.access_token,
+      tenantId: typeof tenant === 'object' ? tenant?.id ?? tenant?.empresaId ?? tenant?.tenantId : tenant,
+    };
+  });
+  expect(Boolean(sessao.token) && Number(sessao.tenantId) > 0).toBe(true);
+  const headers = { Authorization: `Bearer ${sessao.token}`, 'X-Tenant-Id': String(sessao.tenantId) };
+  const veiculoId = 171;
+  const respostaVeiculo = await page.request.get(`${apiURL}/v1/veiculos/${veiculoId}`, { headers });
+  expect(respostaVeiculo.status()).toBe(200);
+  const corpoVeiculo = await respostaVeiculo.json();
+  const veiculo = corpoVeiculo?.data ?? corpoVeiculo;
+  expect(veiculo.placa).toBe('QAV5499');
+
+  const respostaHistorico = await page.request.get(`${apiURL}/v1/veiculos/${veiculoId}/movimentos`, { headers });
+  expect(respostaHistorico.status()).toBe(200);
+  const corpoHistorico = await respostaHistorico.json();
+  const movimentos = Array.isArray(corpoHistorico) ? corpoHistorico : corpoHistorico?.data ?? [];
+  expect(movimentos.length).toBeGreaterThan(0);
+
+  const pesquisa = page.getByRole('searchbox', { name: 'Pesquisar veículos' });
+  const respostaBusca = page.waitForResponse(resposta => {
+    const url = new URL(resposta.url());
+    return resposta.request().method() === 'GET'
+      && url.pathname.endsWith('/v1/veiculos/pagina')
+      && url.searchParams.get('busca') === veiculo.placa;
+  });
+  await pesquisa.fill(veiculo.placa);
+  expect((await respostaBusca).status()).toBe(200);
+  const linhaVeiculo = page.locator('.nt-vehicle-table tbody tr').filter({ hasText: veiculo.placa });
+  await expect(linhaVeiculo).toBeVisible();
+  if (veiculo.quilometragemAtual != null) {
+    const quilometragemAtual = new Intl.NumberFormat('pt-BR').format(veiculo.quilometragemAtual);
+    await expect(linhaVeiculo.locator('td').nth(2)).toContainText(`${quilometragemAtual} km`);
+  }
+  const respostaDetalhe = page.waitForResponse(resposta => resposta.request().method() === 'GET'
+    && new URL(resposta.url()).pathname.endsWith(`/v1/veiculos/${veiculoId}`));
+  await linhaVeiculo.locator('.nt-vehicle-model button').click();
+  expect((await respostaDetalhe).status()).toBe(200);
+  const cadastro = page.getByRole('dialog', { name: 'Cadastro de veículo', exact: true });
+  await expect(cadastro).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    'o formulário deve refluir sem rolagem horizontal da página em 320 px').toBe(true);
+  expect(await violacoesAxeWcagAaNosTemas(page, ['.nt-vehicle-create-panel']),
+    'o formulário responsivo não deve introduzir violações Axe').toEqual({ claro: [], escuro: [] });
+  const respostaMovimentosUI = page.waitForResponse(resposta => resposta.request().method() === 'GET'
+    && new URL(resposta.url()).pathname.endsWith(`/v1/veiculos/${veiculoId}/movimentos`));
+  await cadastro.getByRole('button', { name: 'Histórico de propriedade e quilometragem' }).click();
+  expect((await respostaMovimentosUI).status()).toBe(200);
+  const linhasMovimento = cadastro.locator('.nt-veiculo-movimentos > li');
+  await expect(linhasMovimento).toHaveCount(movimentos.length);
+  for (let indice = 0; indice < movimentos.length; indice++) {
+    const movimento = movimentos[indice];
+    const linha = linhasMovimento.nth(indice);
+    await expect(linha.locator('time')).toHaveAttribute('datetime', movimento.data);
+    if (movimento.tipo === 'TRANSFERENCIA') {
+      await expect(linha.locator('strong')).toHaveText('Transferência de propriedade');
+    } else {
+      const quilometragemFormatada = new Intl.NumberFormat('pt-BR').format(movimento.quilometragem);
+      await expect(linha.locator('strong')).toHaveText(`${quilometragemFormatada} km`);
+    }
+    if (movimento.justificativa) await expect(linha).toContainText(movimento.justificativa);
   }
 });
 

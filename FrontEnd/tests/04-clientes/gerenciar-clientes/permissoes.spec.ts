@@ -268,6 +268,38 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
 
     await readonlyLogin.session.context.close();
     await readonlyLogin.session.api.dispose();
+
+    const vehicleViewOnlyGroup = await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
+      data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
+        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.visualizarVeiculo], versao: grupo.versao },
+    });
+    expect(vehicleViewOnlyGroup.status(), 'o grupo de leitura de veículos deve ser atualizado').toBe(200);
+    grupo = payload<GrupoQa>(await vehicleViewOnlyGroup.json());
+    const vehicleViewLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
+    sessoes.push(vehicleViewLogin.session);
+    expect(vehicleViewLogin.loginStatus, 'o perfil com visualização específica de veículo autentica').toBe(200);
+    const vehiclePageResponse = vehicleViewLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/veiculos/pagina'));
+    await vehicleViewLogin.session.page.goto('/veiculo', { waitUntil: 'domcontentloaded' });
+    expect((await vehiclePageResponse).status(), 'visualização específica permite abrir a listagem').toBe(200);
+    await expect(vehicleViewLogin.session.page.getByRole('heading', { level: 1, name: /Gerenciar veículos/i })).toBeVisible();
+    await expect(vehicleViewLogin.session.page.getByRole('button', { name: /Novo veículo/ })).toHaveCount(0);
+    expect((await vehicleViewLogin.session.api.get(`v1/veiculos/${vehicleFixtureId}`)).status()).toBe(200);
+    expect((await vehicleViewLogin.session.api.get(`v1/historicos-veiculos/${vehicleFixtureId}`)).status()).toBe(200);
+    expect((await vehicleViewLogin.session.api.get(`v1/historicos-veiculos/${vehicleFixtureId}/ordens`)).status()).toBe(200);
+    expect((await vehicleViewLogin.session.api.post('v1/veiculos', {
+      data: { clienteId: clienteAdminId, placa: `QAR2${suffix.slice(0, 1)}24`, status: 'ATIVO' },
+    })).status(), 'visualizar veículo não libera criação').toBe(403);
+    expect((await vehicleViewLogin.session.api.put(`v1/veiculos/${vehicleFixtureId}`, {
+      data: { clienteId: clienteAdminId, placa: placaVeiculoPerfil, status: 'ATIVO', observacoes: 'sem autorização' },
+    })).status(), 'visualizar veículo não libera edição').toBe(403);
+    expect((await vehicleViewLogin.session.api.delete(`v1/veiculos/${vehicleFixtureId}`)).status(),
+      'visualizar veículo não libera exclusão').toBe(403);
+    await vehicleViewLogin.session.page.goto('/cliente/historico-veiculos', { waitUntil: 'domcontentloaded' });
+    await expect(vehicleViewLogin.session.page.getByRole('heading', { level: 1, name: /Histórico de veículos/i })).toBeVisible();
+    await vehicleViewLogin.session.context.close();
+    await vehicleViewLogin.session.api.dispose();
+
     await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
       data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
         permissaoIds: [

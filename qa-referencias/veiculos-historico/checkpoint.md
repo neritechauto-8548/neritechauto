@@ -87,3 +87,59 @@ A jornada CRUD existente recusou TXT pela interface, aceitou PNG sintético, env
 ## Retomada — limites e exclusão da foto
 
 A API autenticada rejeitou PNG falso e arquivo de 5 MiB + 1 byte com 400, preservando a imagem válida anteriormente enviada; após excluir o veículo, a consulta da foto retornou 404. A jornada CRUD focada passou **2/2**, 33,7 s (115 s com startup). O controle de foto foi separado de acessórios na matriz por terem objetivos independentes; acessórios continuam pendentes.
+
+## Retomada — acessórios, busca interna e quilometragem
+
+Na mesma branch `neritech/master`, foram concluídos os focos já preparados: acessórios criados no catálogo DEV foram conferidos na UI com comentário e persistiram no detalhe do veículo; Playwright **2/2**, suíte 34 s e total 113 s. Busca interna por placa e chassi consultou os endpoints reais, detectou o mesmo veículo e bloqueou Salvar; **2/2**, suíte 16 s e total 96 s. Os dois cenários executaram a limpeza prevista.
+
+Os testes unitários direcionados do cadastro passaram **8/8** em 20,56 s: placa Mercosul, quilometragem não negativa e justificativa para redução, checklist/limite de acessórios e liberação do formulário com mensagem quando FIPE retorna 503. O teste PostgreSQL isolado `VeiculoPostgresIntegrationTest#registraTransferenciaEQuilometragemSemApagarHistorico` passou **1/1** em 39,3 s: transferência e redução justificada foram persistidas; redução com justificativa em branco foi rejeitada e manteve odômetro e contagem do histórico. Esses resultados aprovam o controle VH-09B; VH-08, VH-10 e VH-11 continuam pendentes pelas lacunas indicadas na matriz.
+
+## Retomada — ordenação e paginação de veículos
+
+O teste criou 11 veículos sintéticos ligados a um cliente QA, consultou as duas páginas da API em ordem de placa e verificou pela UI os intervalos 1–10 e 11–11, a navegação Próxima/Anterior e a ordem estável. A limpeza autenticada de cada veículo e do cliente foi exigida no `finally` e passou. Playwright **2/2** incluindo setup de login real; cenário 7,5 s, suíte 19,3 s, startup + health 86 s, total 107 s. PostgreSQL 16.16 respondeu; Flyway: 30 migrations, versão V385. VH-07B agora está APROVADO. Sem alteração de código de produto ou execução de regressão geral.
+
+## Estado consolidado e continuidade
+
+Até este ponto, a matriz contém **25 controles**: 15 APROVADOS, 8 PENDENTES e 2 NÃO APLICÁVEIS. O parecer continua **PARCIAL / NÃO HOMOLOGADO**; não se calcula percentual de homologação integral. Próximos focos independentes: (1) revisar acessibilidade assistiva/reflow; (2) completar o inventário de limites dos campos; (3) concluir outros perfis de permissão e filtros/paginação de histórico onde houver fixtures seguras. Reutilizar os resultados de VH-01–VH-10 conforme o código coberto permanecer sem alteração.
+
+Registro de dados preservados: permanece a fixture de OS autorizada `65` para veículo `165` e, de tentativa anterior documentada, o veículo sintético `171` / placa `QAV5499` com histórico. A exclusão de veículo com histórico é bloqueada pelo contrato; não remover esses dados por SQL. Nenhum teste desta rodada adicionou registros permanentes além da fixture de acessórios temporários, que foi removida.
+
+## Retomada — formato de quilometragem e isolamento dos movimentos
+
+O primeiro foco somente de leitura de QAV5499 falhou porque o pipe Angular mostrava `11,000 km` apesar de a interface e preferência estarem em português. A causa foi o locale padrão `en-US` do `DecimalPipe`. Os dois pontos da tela — listagem e histórico de quilometragem — agora declaram explicitamente `pt-BR`. O reteste real com login DEV conferiu os valores da API, apresentação de ambos os pontos e todos os eventos; Playwright **2/2**, cenário 4,2 s, suíte 15,1 s, startup + health 79 s, total 95 s. A tentativa inicial falha não foi contada como aprovação.
+
+O teste PostgreSQL selecionado foi ampliado e retestado **1/1** em 37,7 s: a transferência e a quilometragem justificada ficam persistidas, uma redução sem justificativa deixa estado e histórico inalterados, e outro tenant recebe `EntityNotFoundException` ao consultar os movimentos. A UI foi comparada com a mesma API e fixture DEV. VH-11 está APROVADO; não foi criada nem alterada fixture durante essa leitura.
+
+Uma consulta somente de leitura encontrou no tenant QA apenas a OS autorizada existente, com status nulo, e nenhuma OS com status de encerramento. O fechamento executa processamento operacional/financeiro, e a regra do sistema bloqueia a exclusão de uma OS terminal. Por isso não foi criada uma ordem encerrada permanente para satisfazer o teste: VH-03B (histórico de OS fechada) e VH-05C (relatório com itens/filtros e OS fechada) foram marcados BLOQUEADO, com o motivo e a dependência de fixture QA registrados na matriz. Isso é bloqueio de dados de DEV, não uma aprovação.
+
+## Estado atualizado
+
+Matriz atual: **25 controles** — 16 APROVADOS, 5 PENDENTES, 2 BLOQUEADOS e 2 NÃO APLICÁVEIS. Pendentes: VH-03C, VH-04C, VH-06C, VH-08 e VH-10. Bloqueados: VH-03B e VH-05C, dependentes de fixture encerrada/itens que não existe no tenant QA. Parecer **PARCIAL / NÃO HOMOLOGADO**. Nenhuma regressão completa foi executada; os focos direcionados permaneceram verdes após as correções.
+
+## Retomada — perfil de somente leitura e retentativa FIPE
+
+O teste de perfil de acesso passou **2/2** (cenário 59,2 s; execução total 154 s com startup). Além do usuário sem permissão, um perfil com `VEICULO_VISUALIZAR` leu listagem e histórico, abriu a rota, e recebeu 403 em criação, edição e exclusão. O grupo temporário e entidades do cenário foram limpos. VH-04C agora está APROVADO.
+
+A spec unitária de cadastro passou **9/9**: build direcionado 18,5 s, execução total 23,3 s. O teste de FIPE comprova erro 503 apresentado, flags de carregamento liberadas e uma segunda solicitação aceita pelo fluxo de acompanhamento; combinado ao E2E DEV **2/2** de busca interna real por placa/chassi, VH-10 está APROVADO. Não foi iniciada a importação externa para evitar alterações massivas no catálogo DEV.
+
+A busca, filtros de status e contagem de OS já têm evidências na UI/PostgreSQL, mas existe somente uma OS no tenant QA. Não é possível provar paginação visual com um único registro; criar ordens autorizadas/encerradas deixaria dados históricos protegidos. VH-03C foi marcado BLOQUEADO pela dependência de dados; a mesma causa sustenta VH-03B e VH-05C.
+
+## Checkpoint atual
+
+Matriz: **25 controles** — 18 APROVADOS, 2 PENDENTES, 3 BLOQUEADOS e 2 NÃO APLICÁVEIS. Pendentes: VH-06C (reflow/tecnologias assistivas) e VH-08 (inventário dos demais campos e limites). Bloqueados: VH-03B, VH-03C e VH-05C (fixture OS/itens protegida ausente no DEV). Parecer continua **PARCIAL / NÃO HOMOLOGADO**. Não repetir os focos aprovados enquanto os respectivos componentes permanecerem inalterados. Próximo trabalho: completar verificação de reflow acessível e o inventário objetivo das restrições de cadastro; manter os bloqueios registrados e não criar movimentos financeiros apenas para gerar evidência.
+
+
+## Retomada — limites de cadastro e persistência
+
+O controle VH-08 foi fechado após completar o inventário das validações aplicáveis ao contrato do veículo. A suíte Angular direcionada já validada passou **10/10**. O novo `VeiculoRequestValidationTest` passou **2/2**: para os 23 limites escalares de texto e os três campos manuais, o validador aceita o valor no limite e rejeita limite + 1; também verifica quilometragens não negativas, cilindrada de 0 a 99,99 com até duas casas, válvulas/cilindros de 0 a 99, portas de 2 a 6 e ano manual mínimo de 1886. Uma suíte anterior havia falhado por testar cascata com um mapa; foi ajustada para objeto de record e passou, sem alteração da regra do produto.
+
+O teste PostgreSQL isolado `VeiculoPostgresIntegrationTest#persisteCamposDeVeiculoNosLimitesPermitidos` passou **1/1** em 37,5 s, incluindo persistência de dados técnicos no limite, RENAVAM válido e quilometragem zero. A primeira execução usou um RENAVAM sintético inválido e falhou antes da persistência; a fixture foi corrigida com dígito verificador válido e o reteste passou. O teste atual usa Testcontainers e rollback transacional. O limite da cilindrada e de válvulas/cilindros foi aplicado também no DTO Spring, alinhando API e interface.
+
+**Estado consolidado:** 25 controles — 19 APROVADOS, 4 BLOQUEADOS e 2 NÃO APLICÁVEIS; nenhum PENDENTE ou REPROVADO. VH-03B, VH-03C e VH-05C seguem bloqueados pela ausência de OS/serviços representativos no tenant QA e pelos efeitos permanentes de criar/encerrar OS. VH-06C segue bloqueado exclusivamente pela falta de leitor de tela no executor; os controles Axe, foco/teclado e reflow descritos em `matriz.csv` passaram. Parecer **PARCIAL / NÃO HOMOLOGADO** devido aos bloqueios aplicáveis. Próximo passo: regressão final direcionada da tela e, se permanecer verde, commit/publicação sem incluir os arquivos locais gerados de Next.js.
+
+
+## Regressão direcionada final — veículos e histórico
+
+O executor DEV foi reutilizado: PostgreSQL autenticado respondeu em `127.0.0.1:5434/nerisys`, Spring Boot e Angular passaram nos health checks e Flyway confirmou 30 migrations até V385. O Playwright executou o arquivo completo `tests/04-clientes/veiculos-historico/veiculos.spec.ts` com autenticação real: **8/8 aprovados, 0 falhas, 0 skips, 0 instáveis**. A suíte levou 77 s; startup e health do ambiente levaram 80 s; total 157 s. Passaram CRUD/foto/acessórios, busca por placa/chassi, paginação, histórico de quilometragem e OS autorizada, isolamento entre empresas, recuperação de rede, foco e teclado. Evidências atualizadas nos controles correspondentes da matriz.
+
+**Checkpoint confirmado:** 25 controles — 19 APROVADOS, 4 BLOQUEADOS (VH-03B, VH-03C, VH-05C, VH-06C), 2 NÃO APLICÁVEIS e nenhum PENDENTE/REPROVADO. Parecer **PARCIAL / NÃO HOMOLOGADO** por ausência de fixture DEV segura para os cenários de OS/serviços e ausência de leitor de tela no executor. A regressão final da tela não substitui as evidências dos controles bloqueados. Próxima ação: revisar e commitar somente mudanças legítimas de veículo/homologação, preservando arquivos locais de geração Next.js e estado incremental do ambiente.

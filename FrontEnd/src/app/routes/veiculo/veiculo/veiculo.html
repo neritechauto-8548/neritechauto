@@ -53,7 +53,7 @@
                 <td><strong>{{ row.marcaNome || 'Marca não informada' }}</strong><small class="nt-vehicle-brand-type">{{ row.combustivelNome || '—' }}</small></td>
                 <td>
                   {{ row.anoFabricacao || '—' }}@if(row.anoModelo && row.anoModelo !== row.anoFabricacao){/{{ row.anoModelo }}}
-                  @if (row.quilometragemAtual != null) { <small class="nt-vehicle-brand-type">{{ row.quilometragemAtual | number:'1.0-0' }} km</small> }
+                  @if (row.quilometragemAtual != null) { <small class="nt-vehicle-brand-type">{{ row.quilometragemAtual | number:'1.0-0':'pt-BR' }} km</small> }
                 </td>
                 <td><a [routerLink]="['/cliente/editar',row.clienteId]">{{ row.clienteNome || 'Ver cliente vinculado' }}</a></td>
                 <td class="nt-vehicle-action-cell">

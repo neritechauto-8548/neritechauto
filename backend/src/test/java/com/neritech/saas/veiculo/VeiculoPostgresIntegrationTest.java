@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,11 +72,92 @@ class VeiculoPostgresIntegrationTest extends AbstractIntegrationTest {
         assertThatThrownBy(() -> veiculos.findById(primeiro.id())).isInstanceOf(EntityNotFoundException.class);
     }
 
+    @Test void persisteCamposDeVeiculoNosLimitesPermitidos() {
+        long empresa = oficina();
+        long cliente = cliente(empresa, "Cliente Limites QA");
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("clienteId", cliente);
+        corpo.put("placa", "QAT8D90");
+        corpo.put("dadosManuais", Map.of("marca", "M".repeat(100), "modelo", "D".repeat(120),
+                "versaoModelo", "V".repeat(120), "anoFabricacao", 2024, "anoModelo", 2025));
+        corpo.put("renavam", "00000000019");
+        corpo.put("chassi", "C".repeat(17));
+        corpo.put("numeroMotor", "N".repeat(50));
+        corpo.put("corExterna", "C".repeat(50));
+        corpo.put("direcao", "D".repeat(30));
+        corpo.put("cambio", "A".repeat(30));
+        corpo.put("portas", 6);
+        corpo.put("quilometragemAtual", 0);
+        corpo.put("quilometragemCadastro", 0);
+        corpo.put("proximaRevisaoKm", 0);
+        corpo.put("geracao", "G".repeat(40));
+        corpo.put("frota", "F".repeat(80));
+        corpo.put("tipoVeiculo", "T".repeat(80));
+        corpo.put("acessorios", "A".repeat(2_000));
+        corpo.put("cilindrada", new BigDecimal("99.99"));
+        corpo.put("quantidadeValvulas", 99);
+        corpo.put("quantidadeCilindros", 99);
+        corpo.put("nomeMotor", "M".repeat(100));
+        corpo.put("codigoMotor", "C".repeat(80));
+        corpo.put("potenciasCv", "P".repeat(180));
+        corpo.put("linha", "L".repeat(80));
+        corpo.put("entradaAr", "E".repeat(80));
+        corpo.put("sistemaFreios", "F".repeat(80));
+        corpo.put("sistemaTracao", "T".repeat(80));
+        corpo.put("sistemaInjecao", "I".repeat(80));
+        corpo.put("configuracaoMotor", "C".repeat(80));
+        corpo.put("freioDianteiro", "D".repeat(80));
+        corpo.put("freioTraseiro", "T".repeat(80));
+
+        var salvo = veiculos.create(json.convertValue(corpo, VeiculoRequest.class));
+
+        assertThat(salvo.placa()).isEqualTo("QAT8D90");
+        assertThat(salvo.renavam()).isEqualTo("00000000019");
+        assertThat(salvo.chassi()).hasSize(17);
+        assertThat(salvo.numeroMotor()).hasSize(50);
+        assertThat(salvo.corExterna()).hasSize(50);
+        assertThat(salvo.direcao()).hasSize(30);
+        assertThat(salvo.cambio()).hasSize(30);
+        assertThat(salvo.portas()).isEqualTo(6);
+        assertThat(salvo.quilometragemAtual()).isZero();
+        assertThat(salvo.quilometragemCadastro()).isZero();
+        assertThat(salvo.proximaRevisaoKm()).isZero();
+        assertThat(salvo.geracao()).hasSize(40);
+        assertThat(salvo.frota()).hasSize(80);
+        assertThat(salvo.tipoVeiculo()).hasSize(80);
+        assertThat(salvo.acessorios()).hasSize(2_000);
+        assertThat(salvo.cilindrada()).isEqualByComparingTo("99.99");
+        assertThat(salvo.quantidadeValvulas()).isEqualTo(99);
+        assertThat(salvo.quantidadeCilindros()).isEqualTo(99);
+        assertThat(salvo.nomeMotor()).hasSize(100);
+        assertThat(salvo.codigoMotor()).hasSize(80);
+        assertThat(salvo.potenciasCv()).hasSize(180);
+        assertThat(salvo.linha()).hasSize(80);
+        assertThat(salvo.entradaAr()).hasSize(80);
+        assertThat(salvo.sistemaFreios()).hasSize(80);
+        assertThat(salvo.sistemaTracao()).hasSize(80);
+        assertThat(salvo.sistemaInjecao()).hasSize(80);
+        assertThat(salvo.configuracaoMotor()).hasSize(80);
+        assertThat(salvo.freioDianteiro()).hasSize(80);
+        assertThat(salvo.freioTraseiro()).hasSize(80);
+        assertThat(salvo.marcaNome()).hasSize(100);
+        assertThat(salvo.modeloNome()).hasSize(120);
+        assertThat(salvo.versaoModelo()).hasSize(120);
+        assertThat(salvo.anoFabricacao()).isEqualTo(2024);
+    }
+
     @Test void registraTransferenciaEQuilometragemSemApagarHistorico() {
         long empresa = oficina();
         long atual = cliente(empresa, "Primeiro responsável QA");
         long novo = cliente(empresa, "Segundo responsável QA");
         var registrado = veiculos.create(requisicao(atual, "QAT2A34", "Zeta", 120_000, null));
+        assertThatThrownBy(() -> veiculos.update(registrado.id(),
+                requisicao(atual, registrado.placa(), "Zeta", 119_999, "   "), registrado.versao()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Justifique a redução");
+        assertThat(veiculos.findById(registrado.id()).quilometragemAtual()).isEqualTo(120_000);
+        assertThat(veiculos.movimentos(registrado.id())).hasSize(1);
+
         var alterado = veiculos.update(registrado.id(),
                 requisicao(novo, registrado.placa(), "Zeta", 1_500, "Troca de hodômetro"), registrado.versao());
 
@@ -96,6 +178,10 @@ class VeiculoPostgresIntegrationTest extends AbstractIntegrationTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Inative-o");
         assertThat(veiculos.findById(registrado.id()).quilometragemAtual()).isEqualTo(1_500);
+
+        oficina();
+        assertThatThrownBy(() -> veiculos.movimentos(registrado.id()))
+                .isInstanceOf(EntityNotFoundException.class);
     }
 
     @Test void removeVeiculoSemDependenciasERegistraAuditoria() {

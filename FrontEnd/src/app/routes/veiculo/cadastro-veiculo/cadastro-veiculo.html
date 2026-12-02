@@ -180,7 +180,7 @@
                   <li>
                     <time [attr.datetime]="movimento.data">{{ movimento.data | date:'dd/MM/yyyy HH:mm' }}</time>
                     @if (movimento.tipo === 'TRANSFERENCIA') { <strong>Transferência de propriedade</strong> }
-                    @else { <strong>{{ movimento.quilometragem | number:'1.0-0' }} km</strong> }
+                    @else { <strong>{{ movimento.quilometragem | number:'1.0-0':'pt-BR' }} km</strong> }
                     @if (movimento.justificativa) { <span>{{ movimento.justificativa }}</span> }
                   </li>
                 }
@@ -423,19 +423,19 @@
                     <!-- Nº Motor -->
                     <div class="col-span-12 md:col-span-4 space-y-1">
                         <label class="text-xs font-bold text-slate-700">Nº Motor</label>
-                        <input type="text" pInputText [(ngModel)]="form.numeroMotor" class="w-full modern-input uppercase font-mono" placeholder="Identificador do motor" />
+                        <input type="text" pInputText [(ngModel)]="form.numeroMotor" class="w-full modern-input uppercase font-mono" placeholder="Identificador do motor" maxlength="50" />
                     </div>
 
                     <!-- Km Cadastro -->
                     <div class="col-span-12 md:col-span-4 space-y-1">
                         <label class="text-xs font-bold text-slate-700">Km Cadastro</label>
-                        <input type="number" pInputText [(ngModel)]="form.quilometragemCadastro" class="w-full modern-input" placeholder="Km inicial" />
+                        <input type="number" min="0" step="1" pInputText [(ngModel)]="form.quilometragemCadastro" class="w-full modern-input" placeholder="Km inicial" />
                     </div>
 
                     <!-- Km Atual -->
                     <div class="col-span-12 md:col-span-4 space-y-1">
                         <label class="text-xs font-bold text-slate-700">Km Atual</label>
-                        <input type="number" pInputText [(ngModel)]="form.quilometragemAtual" class="w-full modern-input" placeholder="Km corrente" />
+                        <input type="number" min="0" step="1" pInputText [(ngModel)]="form.quilometragemAtual" class="w-full modern-input" placeholder="Km corrente" />
                     </div>
                 </div>
             </div>

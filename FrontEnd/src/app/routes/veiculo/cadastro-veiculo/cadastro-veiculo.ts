@@ -228,8 +228,15 @@ export class CadastroVeiculo implements OnInit {
     const identificacao = this.modoManual
       ? !!this.dadosManuais.marca.trim() && !!this.dadosManuais.modelo.trim()
       : !!this.form.marcaId && !!this.form.modeloId;
+    const dentroDoLimite = (valor: number | null | undefined, minimo: number, maximo = Number.POSITIVE_INFINITY) =>
+      valor == null || (Number.isFinite(valor) && valor >= minimo && valor <= maximo);
+    const numerosValidos = dentroDoLimite(this.form.quilometragemAtual, 0)
+      && dentroDoLimite(this.form.quilometragemCadastro, 0)
+      && dentroDoLimite(this.form.cilindrada, 0, 99.99)
+      && dentroDoLimite(this.form.quantidadeValvulas, 0, 99)
+      && dentroDoLimite(this.form.quantidadeCilindros, 0, 99);
     return /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(this.placaNormalizada())
-      && identificacao && (this.form.quilometragemAtual == null || this.form.quilometragemAtual >= 0)
+      && identificacao && numerosValidos
       && (!this.quilometragemReduzida || !!this.form.justificativaQuilometragem?.trim());
   }
 
