@@ -223,6 +223,11 @@ export class Cliente implements OnInit, OnDestroy {
   labelsCompanyAddress = '';
   labelsCompanyLoading = false;
   labelsCompanyError = '';
+  labelsShowCustomerContact = false;
+  labelsCustomerContactsLoading = false;
+  labelsCustomerContactsError = '';
+  private labelsCustomerContactByClient = new Map<number, ContatoClienteResponse>();
+  private labelsCustomerContactsRequestVersion = 0;
   labelsShowLogo = true;
   labelsShowCompanyName = true;
   labelsShowCompanyCnpj = true;
@@ -232,6 +237,16 @@ export class Cliente implements OnInit, OnDestroy {
   labelsIssuerName = '';
   labelsLogoUrl = '';
   get hasLabelsCompany():boolean { return !!this.labelsCompany; }
+  get labelsCustomerContactLoadingRequired(): boolean {
+    return this.labelsShowCustomerContact && this.labelsCustomerContactsLoading;
+  }
+  get labelsCustomerContactErrorRequired(): string {
+    return this.labelsShowCustomerContact ? this.labelsCustomerContactsError : '';
+  }
+  get labelsPrintBlocked(): boolean {
+    return this.labelsAddressesLoading || !!this.labelsAddressesError
+      || this.labelsCustomerContactLoadingRequired || !!this.labelsCustomerContactErrorRequired;
+  }
   loadLabelCompany():void {
     if(this.isUxPreview){this.labelsCompanyError='Dados reais da oficina indisponíveis na demonstração.';return;}
     const tenant = Number(this.storageService.get('tenantId') || this.storageService.get('empresaId'));
@@ -321,6 +336,7 @@ export class Cliente implements OnInit, OnDestroy {
   restoreLabels():void {
     this.labelsShowLogo=true;this.labelsShowCompanyName=true;this.labelsShowCompanyCnpj=true;
     this.labelsShowCompanyAddress=false;this.labelsShowCompanyContacts=false;
+    this.onLabelCustomerContactToggle(false);
     this.labelsShowIssuedBy=false;this.labelsShowDate=true;this.labelsHeaderDivider=true;
     this.labelsColumns=3;this.labelsMargin=10;this.labelsMarginTop=10;this.labelsMarginBottom=10;this.labelsMarginLeft=10;this.labelsMarginRight=10;this.labelsZoom=100;this.labelsFontSize=9;this.labelsWithBorder=true;this.labelsShowDocument=true;
     this.labelsSheet='A4';this.labelsOrientation='portrait';this.labelsGap=4;this.labelsAlign='left';
@@ -334,7 +350,8 @@ export class Cliente implements OnInit, OnDestroy {
       headerDivider:this.labelsHeaderDivider,layoutType:this.labelsLayoutType,headerSize:this.labelsHeaderSize,
       highlight:this.labelsHighlight,showLogo:this.labelsShowLogo,showName:this.labelsShowCompanyName,
       showCnpj:this.labelsShowCompanyCnpj,showAddress:this.labelsShowCompanyAddress,
-      showContacts:this.labelsShowCompanyContacts,showBy:this.labelsShowIssuedBy};
+      showContacts:this.labelsShowCompanyContacts,showBy:this.labelsShowIssuedBy,
+      showCustomerContact:this.labelsShowCustomerContact};
     try { localStorage.setItem('neritech-client-label-layout-v1',JSON.stringify(data)); }catch{}
     this.labelsConfigOpen=false;
   }
@@ -366,6 +383,7 @@ export class Cliente implements OnInit, OnDestroy {
       if(typeof raw.showAddress==='boolean')this.labelsShowCompanyAddress=raw.showAddress;
       if(typeof raw.showContacts==='boolean')this.labelsShowCompanyContacts=raw.showContacts;
       if(typeof raw.showBy==='boolean')this.labelsShowIssuedBy=raw.showBy;
+      if(typeof raw.showCustomerContact==='boolean')this.labelsShowCustomerContact=raw.showCustomerContact;
       if(typeof raw.headerDivider==='boolean')this.labelsHeaderDivider=raw.headerDivider;
       if(['dividido','centralizado'].includes(raw.layoutType))this.labelsLayoutType=raw.layoutType;
       if(['P','M','G'].includes(raw.headerSize))this.labelsHeaderSize=raw.headerSize;
@@ -490,8 +508,65 @@ export class Cliente implements OnInit, OnDestroy {
     this.labelsOpen = true;
     this.loadLabelCompany();
     this.loadLabelCustomerAddresses();
+    if (this.labelsShowCustomerContact) this.loadLabelCustomerContacts();
   }
   retryLabelCustomerAddresses(): void { this.loadLabelCustomerAddresses(); }
+  onLabelCustomerContactToggle(enabled: boolean): void {
+    this.labelsShowCustomerContact = enabled;
+    if (enabled) {
+      this.loadLabelCustomerContacts();
+      return;
+    }
+    this.labelsCustomerContactsRequestVersion++;
+    this.labelsCustomerContactByClient = new Map();
+    this.labelsCustomerContactsLoading = false;
+    this.labelsCustomerContactsError = '';
+  }
+  retryLabelCustomerContacts(): void { this.loadLabelCustomerContacts(); }
+  labelCustomerContactLine(row: { uuid: number | string }): string {
+    if (!this.labelsShowCustomerContact) return '';
+    const contact = this.labelsCustomerContactByClient.get(Number(row.uuid));
+    const value = String(contact?.contato ?? contact?.valor ?? '').trim();
+    if (!contact || !value || !contact.principal) return '';
+    const labels: Record<string, string> = {
+      TELEFONE_FIXO: 'Telefone fixo', CELULAR: 'Celular', WHATSAPP: 'WhatsApp',
+      TELEGRAM: 'Telegram', OUTROS: 'Outro contato',
+    };
+    return `${labels[contact.tipoContato] ?? 'Contato'}: ${value}`;
+  }
+  private loadLabelCustomerContacts(): void {
+    const ids = [...new Set(this.pagedData.map(row => Number(row.uuid)))].filter(id => Number.isSafeInteger(id) && id > 0);
+    const requestVersion = ++this.labelsCustomerContactsRequestVersion;
+    this.labelsCustomerContactByClient = new Map();
+    this.labelsCustomerContactsError = '';
+    if (!this.labelsShowCustomerContact || !ids.length) {
+      this.labelsCustomerContactsLoading = false;
+      return;
+    }
+    this.labelsCustomerContactsLoading = true;
+    let failedRequests = 0;
+    from(ids).pipe(
+      mergeMap(clienteId => this.clientesService.listarContatoPrincipal(clienteId).pipe(
+        map(page => ({ clienteId, contato: page?.content?.find(item => !!item.principal) ?? null })),
+        catchError(() => {
+          failedRequests++;
+          return of({ clienteId, contato: null });
+        })
+      ), 5),
+      toArray(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(resultados => {
+      if (requestVersion !== this.labelsCustomerContactsRequestVersion || !this.labelsShowCustomerContact) return;
+      this.labelsCustomerContactByClient = new Map(resultados
+        .filter((resultado): resultado is { clienteId: number; contato: ContatoClienteResponse } => resultado.contato !== null)
+        .map(resultado => [resultado.clienteId, resultado.contato]));
+      this.labelsCustomerContactsLoading = false;
+      this.labelsCustomerContactsError = failedRequests
+        ? 'Não foi possível consultar os contatos principais dos clientes. Tente novamente antes de imprimir.'
+        : '';
+      this.cdr.markForCheck();
+    });
+  }
   labelAddressLines(row: { uuid: number | string }): string[] {
     const address = this.labelsAddressByClient.get(Number(row.uuid));
     if (!address) return [];
@@ -542,7 +617,7 @@ export class Cliente implements OnInit, OnDestroy {
     });
   }
   printLabels(): void {
-    if (!this.labelRows.length || this.labelsAddressesLoading || this.labelsAddressesError) return;
+    if (!this.labelRows.length || this.labelsPrintBlocked) return;
     // Isolated print document; escape all customer-supplied text to avoid HTML injection.
     const escape = (value: string) => String(value).replace(/[&<>"']/g, char =>
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[char]);
@@ -572,9 +647,13 @@ export class Cliente implements OnInit, OnDestroy {
         ? '<div class="customer-address" style="display:grid;grid-template-columns:repeat('+addressColumns+',minmax(0,1fr));gap:1mm;margin-top:2mm">'+
           addressLines.map(line => '<span>'+escape(line)+'</span>').join('')+'</div>'
         : '';
+      const customerContact = this.labelCustomerContactLine(item);
+      const customerContactMarkup = customerContact
+        ? '<span class="customer-contact">'+escape(customerContact)+'</span>'
+        : '';
       return '<article><strong>'+escape(item.nome.slice(0,this.labelsNameChars))+'</strong>' +
         (this.labelsShowDocument && item.cpfCnpj ? '<span>'+escape(this.formatCpfCnpj(item.cpfCnpj))+'</span>' : '') +
-        addressMarkup + '</article>';
+        customerContactMarkup + addressMarkup + '</article>';
     }).join('');
     const markup = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas NERITECH AUTO</title>' +
       '<style>@page{size:'+printSheet+' '+this.labelsOrientation+';margin:'+top+'mm '+right+'mm '+bottom+'mm '+left+'mm}body{margin:0;font-family:Arial,sans-serif}' +

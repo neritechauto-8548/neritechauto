@@ -329,6 +329,8 @@
           <p class="nt-ref-note">Registros da página atual. Situação: {{labelsStatus==='ATIVO'?'Ativos':labelsStatus==='INATIVO'?'Inativos':'Todos'}}.</p>
           @if(labelsAddressesLoading){<p class="nt-ref-note nt-ref-label-address-state" role="status">Consultando endereços dos clientes…</p>}
           @if(labelsAddressesError){<div class="nt-ref-note nt-ref-label-address-state" role="alert"><span>{{labelsAddressesError}}</span><button type="button" (click)="retryLabelCustomerAddresses()" [disabled]="labelsAddressesLoading">Tentar novamente</button></div>}
+          @if(labelsCustomerContactLoadingRequired){<p class="nt-ref-note nt-ref-label-address-state" role="status">Consultando contatos principais dos clientes…</p>}
+          @if(labelsCustomerContactErrorRequired){<div class="nt-ref-note nt-ref-label-address-state" role="alert"><span>{{labelsCustomerContactErrorRequired}}</span><button type="button" (click)="retryLabelCustomerContacts()" [disabled]="labelsCustomerContactsLoading">Tentar novamente</button></div>}
           <div class="nt-ref-label-accordion">
             <button type="button" (click)="labelsOpenSection=labelsOpenSection==='filters'?'page':'filters'" [attr.aria-expanded]="labelsOpenSection==='filters'">⚲ &nbsp; Filtros dos clientes <span>⌄</span></button>
             @if(labelsOpenSection==='filters'){
@@ -386,6 +388,7 @@
                 <label class="check"><input type="checkbox" [(ngModel)]="labelsWithBorder" /> Borda na etiqueta</label>
                 <label class="wide">Altura da etiqueta (mm)<input type="number" min="10" max="200" [(ngModel)]="labelsHeight" [disabled]="labelsAutomaticHeight" /></label>
                 <label class="check wide"><input type="checkbox" [(ngModel)]="labelsShowDocument" /> Exibir CPF/CNPJ</label>
+                <label class="check wide"><input type="checkbox" aria-label="Contato principal do cliente" [ngModel]="labelsShowCustomerContact" (ngModelChange)="onLabelCustomerContactToggle($event)" /> Exibir contato principal do cliente</label>
               </div>
             }
           </div>
@@ -403,6 +406,7 @@
                 <article class="nt-ref-label-cell" [class.no-border]="!labelsWithBorder" [style.textAlign]="labelsAlign" [style.minHeight.mm]="labelsAutomaticHeight?null:labelsHeight">
                   <strong>{{item.nome | slice:0:labelsNameChars}}</strong>
                   @if(labelsShowDocument && item.cpfCnpj){<span>{{formatCpfCnpj(item.cpfCnpj)}}</span>}
+                  @if(labelCustomerContactLine(item)){<span class="nt-ref-label-contact">{{labelCustomerContactLine(item)}}</span>}
                   @if(labelAddressLines(item).length){<div class="nt-ref-label-address" [style.gridTemplateColumns]="'repeat('+labelAddressColumnCount+',minmax(0,1fr))'">
                     @for(line of labelAddressLines(item); track $index){<span>{{line}}</span>}
                   </div>}
@@ -415,8 +419,8 @@
       <footer>
         <button type="button" class="nt-ref-layout-trigger" (click)="labelsConfigOpen=true">⚙ &nbsp; Personalizar layout</button>
         <span></span><button type="button" (click)="labelsOpen=false">Fechar</button>
-        <button type="button" (click)="printLabels()" [disabled]="!labelRows.length || labelsAddressesLoading || !!labelsAddressesError">▤ &nbsp; Imprimir</button>
-        <button type="button" class="nt-clients-primary" (click)="printLabels()" [disabled]="!labelRows.length || labelsAddressesLoading || !!labelsAddressesError" title="Na caixa de impressão, escolha Salvar como PDF">↓ &nbsp; Salvar PDF</button>
+        <button type="button" (click)="printLabels()" [disabled]="!labelRows.length || labelsPrintBlocked">▤ &nbsp; Imprimir</button>
+        <button type="button" class="nt-clients-primary" (click)="printLabels()" [disabled]="!labelRows.length || labelsPrintBlocked" title="Na caixa de impressão, escolha Salvar como PDF">↓ &nbsp; Salvar PDF</button>
       </footer>
     </section>
     @if(labelsConfigOpen){

@@ -213,6 +213,16 @@ export class ClientesService {
     return this.http.get<any>(url).pipe(map((resp: any) => resp?.data ?? resp));
   }
 
+  listarContatoPrincipal(clienteId: number | string): Observable<Page<ContatoClienteResponse>> {
+    if (environment.uxPreview) {
+      const content = this.previewContatos.filter(c => c.clienteId === Number(clienteId) && c.principal);
+      return of({ content: content.slice(0, 1), totalElements: content.length, totalPages: content.length ? 1 : 0, number: 0, size: 1 });
+    }
+    const url = `${this.base}/v1/clientes/${clienteId}/contatos`;
+    const params = new HttpParams().set('page', '0').set('size', '1').set('sort', 'principal,desc');
+    return this.http.get<any>(url, { params }).pipe(map((resp: any) => resp?.data ?? resp));
+  }
+
   buscarContato(clienteId: number | string, id: number | string): Observable<ContatoClienteResponse> {
     if (environment.uxPreview) {
       const item = this.previewContatos.find(c => c.clienteId === Number(clienteId) && c.id === Number(id));

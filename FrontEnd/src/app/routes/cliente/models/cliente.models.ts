@@ -155,6 +155,9 @@ export interface ContatoClienteRequest {
 export interface ContatoClienteResponse extends ContatoClienteRequest {
   id: number;
   clienteId: number;
+  /** Campo retornado pelo DTO Java; `valor` permanece para compatibilidade da UI existente. */
+  contato?: string;
+  principal?: boolean;
 }
 
 // ========== INTERFACES - DOCUMENTO ==========

@@ -2270,6 +2270,8 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     { tipoContato: 'EMAIL', contato: 'qa <img src=x onerror=alert(1)>@example.test' },
   ];
   const caminhoEmpresa = (url: URL) => url.pathname === `/api/v1/empresas/${empresaId}`;
+  const caminhoContatoCliente = (url: URL) => url.pathname === `/api/v1/clientes/${ids[0]}/contatos`
+    && url.searchParams.get('sort') === 'principal,desc';
 
   try {
     for (const dadosCliente of dados) {
@@ -2288,6 +2290,21 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       const corpo = await resposta.json();
       enderecosCriados.push({ clienteId: endereco.clienteId, enderecoId: Number(corpo?.data?.id ?? corpo?.id) });
     }
+    const contatoSecundario = { tipoContato: 'CELULAR', contato: `${prefixo} secundário`, nome: 'Contato secundário QA', principal: false };
+    const contatoPrincipal = {
+      tipoContato: 'WHATSAPP', contato: `${prefixo} <img src=x onerror=alert(1)>`, nome: 'Contato principal QA', principal: true,
+    };
+    for (const contato of [contatoSecundario, contatoPrincipal]) {
+      const resposta = await page.request.post(`${apiClientes}/${ids[0]}/contatos`, { headers, data: contato });
+      expect(resposta.status()).toBe(201);
+    }
+    const leituraContatoPrincipal = await page.request.get(
+      `${apiClientes}/${ids[0]}/contatos?page=0&size=1&sort=principal,desc`, { headers });
+    expect(leituraContatoPrincipal.status()).toBe(200);
+    const corpoContatosOrdenados = await leituraContatoPrincipal.json();
+    const contatosOrdenados = corpoContatosOrdenados?.data ?? corpoContatosOrdenados;
+    expect(contatosOrdenados.content).toHaveLength(1);
+    expect(contatosOrdenados.content[0]).toMatchObject({ contato: contatoPrincipal.contato, principal: true });
 
     const consultaEmpresaReal = await page.request.get(`${apiURL}/v1/empresas/${empresaId}`, { headers });
     expect(consultaEmpresaReal.status()).toBe(200);
@@ -2318,6 +2335,19 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await pesquisar(page, prefixo);
     await expect(page.getByRole('button', { name: nomeComMarkup, exact: true })).toBeVisible();
     const caminhoEnderecoComFalha = new RegExp(`/v1/clientes/${ids[0]}/enderecos(?:\\?.*)?$`);
+    let falharPrimeiraConsultaContato = true;
+    let contatoPrincipalAutenticado = false;
+    await page.route(caminhoContatoCliente, async rota => {
+      if (!falharPrimeiraConsultaContato) {
+        await rota.continue();
+        return;
+      }
+      const respostaReal = await rota.fetch();
+      expect(respostaReal.status()).toBe(200);
+      contatoPrincipalAutenticado = /^Bearer\s+\S+/.test(rota.request().headers().authorization ?? '');
+      falharPrimeiraConsultaContato = false;
+      await rota.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+    });
     let falharPrimeiraConsultaEndereco = true;
     await page.route(caminhoEnderecoComFalha, async rota => {
       if (falharPrimeiraConsultaEndereco) {
@@ -2404,6 +2434,23 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await colunasEndereco.fill('1');
     await expect(colunasEndereco).toHaveValue('1');
     await colunasEndereco.fill('3');
+    const incluirContatoPrincipal = etiquetas.getByRole('checkbox', { name: 'Contato principal do cliente', exact: true });
+    await expect(incluirContatoPrincipal).not.toBeChecked();
+    await expect(etiquetas.locator('.nt-ref-label-contact')).toHaveCount(0);
+    await incluirContatoPrincipal.check();
+    await expect(etiquetas.getByRole('alert')).toContainText('Não foi possível consultar os contatos principais');
+    await expect(etiquetas.locator('footer').getByRole('button', { name: /Imprimir$/ })).toBeDisabled();
+    await etiquetas.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
+    await expect(etiquetas.getByRole('alert')).toHaveCount(0);
+    await expect(etiquetas.locator('footer').getByRole('button', { name: /Imprimir$/ })).toBeEnabled();
+    expect(contatoPrincipalAutenticado).toBe(true);
+    const linhaContatoPrincipal = etiquetas.locator('.nt-ref-label-cell').filter({ hasText: nomeComMarkup }).locator('.nt-ref-label-contact');
+    await expect(linhaContatoPrincipal).toHaveText(`WhatsApp: ${contatoPrincipal.contato}`);
+    await expect(etiquetas.locator('.nt-ref-label-contact')).not.toContainText(contatoSecundario.contato);
+    await incluirContatoPrincipal.uncheck();
+    await expect(etiquetas.locator('.nt-ref-label-contact')).toHaveCount(0);
+    await incluirContatoPrincipal.check();
+    await expect(linhaContatoPrincipal).toContainText(contatoPrincipal.contato);
     const enderecoPrevisualizado = etiquetas.locator('.nt-ref-label-cell').filter({ hasText: nomeComMarkup }).locator('.nt-ref-label-address');
     await expect(enderecoPrevisualizado).toContainText('Rua Principal QA');
     await expect(enderecoPrevisualizado).not.toContainText('Rua Secundária QA');
@@ -2497,12 +2544,15 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
       font: 11, align: 'center', nameChars: 255, addressColumns: 3, automaticHeight: false, height: 40,
       document: false, layoutType: 'centralizado', headerSize: 'G', highlight: '#123456', showDate: false,
       showName: true, showCnpj: false, headerDivider: false, showContacts: true, showBy: true,
+      showCustomerContact: true,
     });
 
     await etiquetas.getByRole('button', { name: 'Fechar', exact: true }).first().click();
     await expect(etiquetas).toBeHidden();
     await page.getByRole('button', { name: /Etiquetas/ }).click();
     await expect(etiquetas).toBeVisible();
+    await expect(etiquetas.getByRole('checkbox', { name: 'Contato principal do cliente', exact: true })).toBeChecked();
+    await expect(etiquetas.locator('.nt-ref-label-contact').filter({ hasText: contatoPrincipal.contato })).toHaveCount(1);
     await etiquetas.getByRole('button', { name: /Layout da página/ }).click();
     await expect(etiquetas.getByRole('combobox', { name: 'Modo de impressão', exact: true })).toHaveValue('CARTA');
     await expect(etiquetas.getByRole('spinbutton', { name: 'Colunas', exact: true })).toHaveValue('4');
@@ -2599,6 +2649,7 @@ test('filtra, configura, persiste e imprime etiquetas de clientes com escape seg
     await expect(etiquetas).toBeHidden();
   } finally {
     await page.unroute(caminhoEmpresa).catch(() => undefined);
+    await page.unroute(caminhoContatoCliente).catch(() => undefined);
     await page.evaluate(() => {
       (window as any).__neritechPrintObserver?.disconnect();
       document.querySelectorAll('iframe[title="Impressão de etiquetas"]').forEach(frame => frame.remove());
