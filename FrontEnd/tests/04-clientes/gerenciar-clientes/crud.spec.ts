@@ -1477,6 +1477,57 @@ test('cria e atribui categoria da empresa e permite removê-la', {
     categoriaId = idDaResposta(await resposta.json());
 
     const opcaoCategoria = page.locator('.nt-ref-category-options').getByRole('button', { name: descricao, exact: true });
+    const buscaCategoria = page.getByRole('searchbox', { name: 'Pesquisar categoria', exact: true });
+    let falhaBuscaInjetada = false;
+    let buscaRealAutenticada = false;
+    await page.route('**/v1/itens-configuracao**', async rota => {
+      const url = new URL(rota.request().url());
+      if (rota.request().method() === 'GET'
+          && url.searchParams.get('busca') === descricao
+          && !falhaBuscaInjetada) {
+        buscaRealAutenticada = /^Bearer\s+\S+/.test(rota.request().headers().authorization ?? '');
+        const respostaReal = await rota.fetch();
+        expect(respostaReal.status()).toBe(200);
+        falhaBuscaInjetada = true;
+        await rota.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+        return;
+      }
+      await rota.continue();
+    });
+    const respostaBuscaComFalha = page.waitForResponse(respostaApi => {
+      const url = new URL(respostaApi.url());
+      return respostaApi.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/itens-configuracao')
+        && url.searchParams.get('busca') === descricao;
+    });
+    await buscaCategoria.fill(descricao);
+    expect((await respostaBuscaComFalha).status()).toBe(503);
+    expect(buscaRealAutenticada).toBe(true);
+    await expect(page.locator('.nt-ref-category-popover').getByRole('alert'))
+      .toHaveText('Não foi possível carregar as categorias.');
+
+    const respostaListaCompleta = page.waitForResponse(respostaApi => {
+      const url = new URL(respostaApi.url());
+      return respostaApi.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/itens-configuracao')
+        && !url.searchParams.has('busca');
+    });
+    await buscaCategoria.clear();
+    expect((await respostaListaCompleta).status()).toBe(200);
+
+    const respostaBuscaCategorias = page.waitForResponse(respostaApi => {
+      const url = new URL(respostaApi.url());
+      return respostaApi.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/itens-configuracao')
+        && url.searchParams.get('busca') === descricao;
+    });
+    await buscaCategoria.fill(descricao);
+    const respostaBusca = await respostaBuscaCategorias;
+    expect(respostaBusca.status()).toBe(200);
+    expect(/^Bearer\s+\S+/.test(respostaBusca.request().headers().authorization ?? '')).toBe(true);
+    const envelopeBusca = await respostaBusca.json();
+    expect(Array.isArray(envelopeBusca.data)).toBe(true);
+    expect(envelopeBusca.data.map((item: { descricao: string }) => item.descricao)).toContain(descricao);
     await expect(opcaoCategoria).toBeVisible();
     const atribuicao = page.waitForResponse(respostaApi =>
       respostaApi.request().method() === 'PATCH' && new URL(respostaApi.url()).pathname.endsWith(`/v1/clientes/${clienteId}/categoria`));
