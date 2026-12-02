@@ -25,7 +25,7 @@
         (keyup.enter)="onSearch()" type="search" autocomplete="off" placeholder="Pesquisar clientes" class="nt-clients-input"
         aria-label="Pesquisar clientes" />
     </div>
-    <button type="button" class="nt-clients-outline" (click)="advancedOpen = true" [attr.aria-expanded]="advancedOpen">⚲ &nbsp; Filtrar</button>
+    <button type="button" class="nt-clients-outline" (click)="abrirFiltroAvancado()" [attr.aria-expanded]="advancedOpen">⚲ &nbsp; Filtrar</button>
     @if (hasFilters) { <button type="button" class="nt-clients-outline" (click)="limparFiltros()">Limpar filtros</button> }
   </section>
 
@@ -227,10 +227,10 @@
 </p-dialog>
 
 
-@if (advancedOpen) {
-  <div class="nt-ref-drawer-mask" (click)="advancedOpen = false">
-    <section class="nt-ref-filter-drawer" role="dialog" aria-modal="true" aria-label="Filtro avançado de clientes" (click)="$event.stopPropagation()">
-      <header><div><h2>Filtro avançado de clientes</h2><p>Filtro de listagem avançado</p></div><button type="button" (click)="advancedOpen = false" aria-label="Fechar filtro">×</button></header>
+<ng-template #filtroAvancadoPortal>
+  <div class="nt-ref-drawer-mask" (click)="fecharFiltroAvancado()">
+    <section class="nt-ref-filter-drawer" role="dialog" aria-modal="true" aria-label="Filtro avançado de clientes" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
+      <header><div><h2>Filtro avançado de clientes</h2><p>Filtro de listagem avançado</p></div><button type="button" (click)="fecharFiltroAvancado()" aria-label="Fechar filtro">×</button></header>
       <div class="nt-ref-filter-body">
         <div class="nt-ref-fields">
           <label>CPF/CNPJ <input [(ngModel)]="advancedDocument" placeholder="Informe um cpf ou cnpj" /></label>
@@ -247,10 +247,10 @@
         </div>
         @if (advancedError) { <p role="alert" class="nt-ref-error">{{ advancedError }}</p> }
       </div>
-      <footer><button type="button" class="nt-clients-outline" (click)="advancedOpen = false">Cancelar</button><button type="button" class="nt-ref-reset" (click)="resetAdvancedFilters()">Resetar</button><button type="button" class="nt-clients-primary" (click)="applyAdvancedFilters()">⚲ &nbsp; Filtrar</button></footer>
+      <footer><button type="button" class="nt-clients-outline" (click)="fecharFiltroAvancado()">Cancelar</button><button type="button" class="nt-ref-reset" (click)="resetAdvancedFilters()">Resetar</button><button type="button" class="nt-clients-primary" (click)="applyAdvancedFilters()">⚲ &nbsp; Filtrar</button></footer>
     </section>
   </div>
-}
+</ng-template>
 
 @if (columnsOpen) {
   <div class="nt-ref-modal-mask" (click)="columnsOpen = false">

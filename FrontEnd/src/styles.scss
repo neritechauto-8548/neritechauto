@@ -1005,6 +1005,8 @@ mat-sidenav-content:has(.nt-ref-label-modal) {
 .nt-inspecao-drawer .mat-mdc-dialog-surface { width: 100%; height: 100%; max-height: 100%; border-radius: 0 !important; }
 .nt-inspecao-backdrop { background: rgba(16, 24, 40, .48); }
 .cdk-overlay-container { z-index: 1200 !important; }
+.cdk-overlay-container:has(.nt-clients-filter-overlay) { z-index: 20000 !important; }
+.cdk-overlay-pane.nt-clients-filter-overlay { width: 100vw !important; height: 100dvh !important; max-width: 100vw !important; max-height: 100dvh !important; }
 .cdk-overlay-pane.nt-checkin-dialog-panel { width: min(496px, calc(100vw - 24px)) !important; max-width: calc(100vw - 24px) !important; }
 .cdk-overlay-container:has(.report-workspace-pane) { z-index: 1400 !important; }
 .cdk-overlay-pane.report-workspace-pane { width: calc(100vw - 12px) !important; height: calc(100dvh - 12px) !important; max-width: calc(100vw - 12px) !important; max-height: calc(100dvh - 12px) !important; }

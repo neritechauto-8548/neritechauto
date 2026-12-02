@@ -1,5 +1,8 @@
-import { Component, inject, OnInit, ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, DestroyRef, TemplateRef, ViewContainerRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -49,6 +52,8 @@ import {
   imports: [
     CommonModule,
     FormsModule,
+    A11yModule,
+    OverlayModule,
     // PrimeNG
     SelectModule,
     InputTextModule,
@@ -64,7 +69,8 @@ import {
     RouterModule,
   ],
 })
-export class Cliente implements OnInit {
+export class Cliente implements OnInit, OnDestroy {
+  @ViewChild('filtroAvancadoPortal') private filtroAvancadoPortal?: TemplateRef<unknown>;
   readonly isUxPreview = environment.uxPreview;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -79,6 +85,9 @@ export class Cliente implements OnInit {
   private readonly itensConfiguracao = inject(ItensConfiguracaoService);
   private readonly confirmacoes = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly overlay = inject(Overlay);
+  private readonly viewContainer = inject(ViewContainerRef);
+  private filtroAvancadoOverlay?: OverlayRef;
   private readonly searchChanges = new Subject<string>();
   private compactViewport = false;
   private lastComplementErrorToastRequest = -1;
@@ -131,6 +140,41 @@ export class Cliente implements OnInit {
   advancedFrom = '';
   advancedTo = '';
   advancedError = '';
+
+  abrirFiltroAvancado(): void {
+    if (this.advancedOpen) return;
+    this.advancedOpen = true;
+    if (!this.filtroAvancadoPortal) return;
+    if (!this.filtroAvancadoOverlay) {
+      this.filtroAvancadoOverlay = this.overlay.create({
+        panelClass: 'nt-clients-filter-overlay',
+        width: '100vw',
+        height: '100dvh',
+        maxWidth: '100vw',
+        maxHeight: '100dvh',
+        positionStrategy: this.overlay.position().global().top('0').left('0'),
+        scrollStrategy: this.overlay.scrollStrategies.block(),
+      });
+      this.filtroAvancadoOverlay.keydownEvents().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          this.fecharFiltroAvancado();
+        }
+      });
+    }
+    if (!this.filtroAvancadoOverlay.hasAttached()) {
+      this.filtroAvancadoOverlay.attach(new TemplatePortal(this.filtroAvancadoPortal, this.viewContainer));
+    }
+  }
+
+  fecharFiltroAvancado(): void {
+    this.advancedOpen = false;
+    this.filtroAvancadoOverlay?.detach();
+  }
+
+  ngOnDestroy(): void {
+    this.filtroAvancadoOverlay?.dispose();
+  }
 
   // Browser-only column preferences. Never alter server-side permissions.
   columnsOpen = false;
@@ -780,7 +824,7 @@ export class Cliente implements OnInit {
       return;
     }
     this.advancedError = '';
-    this.advancedOpen = false;
+    this.fecharFiltroAvancado();
     this.first = 0;
     this.fetchPage();
   }

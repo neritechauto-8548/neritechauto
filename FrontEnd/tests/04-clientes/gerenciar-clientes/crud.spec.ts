@@ -216,6 +216,7 @@ test('cadastro PF, pesquisa, edição persistida e exclusão confirmada', { tag:
 
 test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo', { tag: ["@regression","@write","@clientes"] }, async ({ page, apiURL }, info) => {
   test.setTimeout(180_000);
+  page.setDefaultTimeout(20_000);
   const nomeFantasia = 'Oficina PJ QA ' + Date.now();
   const razao = nomeFantasia + ' Ltda';
   const emailContato = `contato-pj-${Date.now()}@example.test`;
@@ -247,9 +248,29 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await page.reload({ waitUntil: 'commit' });
     await aguardarClientes(page);
 
-    await page.getByRole('button', { name: /Filtrar$/ }).click();
+    const abrirFiltro = page.locator('main button.nt-clients-outline[aria-expanded]');
+    await abrirFiltro.click();
     const filtro = page.getByRole('dialog', { name: 'Filtro avançado de clientes', exact: true });
+    await expect(abrirFiltro).toHaveAttribute('aria-expanded', 'true');
+    await page.screenshot({ path: info.outputPath('filtro-avancado-fechamento.png') });
+    await filtro.getByPlaceholder('Informe um nome fantasia').click();
+    await expect(filtro).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(filtro).toBeHidden();
+    await expect(abrirFiltro).toHaveAttribute('aria-expanded', 'false');
+    await abrirFiltro.click();
+    await filtro.getByRole('button', { name: 'Fechar filtro', exact: true }).click();
+    await expect(filtro).toBeHidden();
+    await expect(abrirFiltro).toHaveAttribute('aria-expanded', 'false');
+    await abrirFiltro.click();
+    await filtro.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(filtro).toBeHidden();
+    await abrirFiltro.click();
+    await page.locator('.nt-ref-drawer-mask').click({ position: { x: 4, y: 4 } });
+    await expect(filtro).toBeHidden();
+    await abrirFiltro.click();
     await filtro.getByPlaceholder('Informe um nome fantasia').fill(nomeFantasia);
+    await expect(filtro).toBeVisible();
     const filtragem = page.waitForResponse(resposta => {
       const url = new URL(resposta.url());
       return url.pathname.endsWith('/v1/clientes') && url.searchParams.get('nomeFantasia') === nomeFantasia;
