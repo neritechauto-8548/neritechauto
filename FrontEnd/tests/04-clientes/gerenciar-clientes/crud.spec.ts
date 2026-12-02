@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Response } from './../../../playwright/fixtures/index';
+import type { Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function abrirClientes(page: Page): Promise<void> {
@@ -2014,15 +2015,17 @@ test('importa CSV de clientes, registra erros por linha e persiste os registros 
       serializarLinha(['PESSOA_JURIDICA', '', `${prefixo} Ltda`, `${prefixo} Fantasia`, '', '', `pj.${sufixo}@qa.example.test`, 'INATIVO']),
       serializarLinha(['PESSOA_FISICA', '', '', '', '', '', '', 'ATIVO']),
       serializarLinha(['PESSOA_FISICA', `${prefixo}; CPF inválido`, '', '', '00000000000', '', `cpf.${sufixo}@qa.example.test`, 'ATIVO']),
+      `${serializarLinha(['PESSOA_FISICA', `${prefixo}; coluna extra`, '', '', '', '', '', 'ATIVO'])};VALOR EXTRA`,
     ].join('\r\n') + '\r\n';
     await csvInput.setInputFiles({
       name: 'clientes-qa.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${conteudoCsv}`, 'utf8'),
     });
 
     const feedback = page.locator('.nt-clients-csv-feedback');
-    await expect(feedback).toContainText('Importação concluída: 2 cliente(s) criado(s); 2 linha(s) com erro.', { timeout: 30_000 });
+    await expect(feedback).toContainText('Importação concluída: 2 cliente(s) criado(s); 3 linha(s) com erro.', { timeout: 30_000 });
     await expect(feedback).toContainText('Linha 4: nomeCompleto é obrigatório para pessoa física.');
     await expect(feedback).toContainText('Linha 5: dados rejeitados pela validação do servidor.');
+    await expect(feedback).toContainText('Linha 6: há mais valores que colunas no cabeçalho.');
     expect(respostasCriacao.get(`${prefixo}; Pessoa`)).toBe(201);
     expect(respostasCriacao.get(`${prefixo} Ltda`)).toBe(201);
     expect(respostasCriacao.get(`${prefixo}; CPF inválido`)).toBe(400);
@@ -2040,7 +2043,108 @@ test('importa CSV de clientes, registra erros por linha e persiste os registros 
     await pesquisar(page, prefixo);
     await expect(page.getByRole('button', { name: `${prefixo}; Pessoa`, exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: `${prefixo} Ltda`, exact: true })).toBeVisible();
+    const fecharAvisos = page.locator('.nt-toast-config .p-toast-icon-close');
+    while (await fecharAvisos.count()) await fecharAvisos.first().click();
+    await expect(fecharAvisos).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('importacao-csv-clientes.png'), animations: 'disabled' });
+
+    page.off('response', receberResposta);
+    let simularFalhaDeRede = true;
+    let chamadasCsvIntercepadas = 0;
+    const responderPostsCsv = async (rota: Route) => {
+      if (rota.request().method() !== 'POST') {
+        await rota.continue();
+        return;
+      }
+      chamadasCsvIntercepadas++;
+      if (simularFalhaDeRede) {
+        await rota.abort('failed');
+        return;
+      }
+      await rota.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { id: 900_000 + chamadasCsvIntercepadas } }),
+      });
+    };
+    await page.route('**/api/v1/clientes', responderPostsCsv);
+
+    const csvUmaPessoa = `${campos.join(';')}\r\n${serializarLinha([
+      'PESSOA_FISICA', `${prefixo} recuperação de rede`, '', '', '', '', '', 'ATIVO',
+    ])}\r\n`;
+    await csvInput.setInputFiles({
+      name: 'falha-rede.csv', mimeType: 'text/csv', buffer: Buffer.from(csvUmaPessoa, 'utf8'),
+    });
+    await expect(feedback).toContainText('Importação concluída: 0 cliente(s) criado(s); 1 linha(s) com erro.');
+    await expect(feedback).toContainText('Linha 2: falha de conexão.');
+    expect(chamadasCsvIntercepadas).toBe(1);
+
+    simularFalhaDeRede = false;
+    await csvInput.setInputFiles({
+      name: 'recuperacao-rede.csv', mimeType: 'text/csv', buffer: Buffer.from(csvUmaPessoa, 'utf8'),
+    });
+    await expect(feedback).toContainText('Importação concluída: 1 cliente(s) criado(s); 0 linha(s) com erro.');
+    expect(chamadasCsvIntercepadas).toBe(2);
+
+    const csvAspasAbertas = `${campos.join(';')}\r\nPESSOA_FISICA;"${prefixo} sem fechamento\r\n`;
+    const chamadasAntesCsvInvalido = chamadasCsvIntercepadas;
+    await csvInput.setInputFiles({
+      name: 'aspas-sem-fechamento.csv', mimeType: 'text/csv', buffer: Buffer.from(csvAspasAbertas, 'utf8'),
+    });
+    await expect(feedback).toContainText('CSV não importado: O CSV contém aspas sem fechamento.');
+    expect(chamadasCsvIntercepadas).toBe(chamadasAntesCsvInvalido);
+
+    const dozeLinhasInvalidas = [campos.join(';'), ...Array.from({ length: 12 }, () => 'PESSOA_FISICA;;;;;;;ATIVO')]
+      .join('\r\n') + '\r\n';
+    await csvInput.setInputFiles({
+      name: 'muitas-linhas-invalidas.csv', mimeType: 'text/csv', buffer: Buffer.from(dozeLinhasInvalidas, 'utf8'),
+    });
+    await expect(feedback).toContainText('Importação concluída: 0 cliente(s) criado(s); 12 linha(s) com erro.');
+    await expect(page.locator('.nt-clients-csv-feedback ul li')).toHaveCount(10);
+    await expect(feedback).toContainText('Linha 11: nomeCompleto é obrigatório para pessoa física.');
+    expect(chamadasCsvIntercepadas).toBe(chamadasAntesCsvInvalido);
+
+    const tamanhoMaximoCsv = 5 * 1024 * 1024;
+    const chamadasAntesArquivoGrande = chamadasCsvIntercepadas;
+    await csvInput.setInputFiles({
+      name: 'acima-de-5mb.csv', mimeType: 'text/csv', buffer: Buffer.alloc(tamanhoMaximoCsv + 1, 0x20),
+    });
+    await expect(feedback).toContainText('Arquivo não importado: o tamanho máximo é 5 MB.');
+    expect(chamadasCsvIntercepadas).toBe(chamadasAntesArquivoGrande);
+
+    const linhaLimiteBytes = serializarLinha([
+      'PESSOA_FISICA', `${prefixo} limite bytes`, '', '', '', '', '', 'ATIVO',
+    ]);
+    const csvBase5Mb = Buffer.from(`${campos.join(';')}\r\n${linhaLimiteBytes}\r\n`, 'utf8');
+    expect(csvBase5Mb.length).toBeLessThan(tamanhoMaximoCsv);
+    const csvExatamente5Mb = Buffer.alloc(tamanhoMaximoCsv, 0x20);
+    csvBase5Mb.copy(csvExatamente5Mb);
+    await csvInput.setInputFiles({ name: 'limite-5mb.csv', mimeType: 'text/csv', buffer: csvExatamente5Mb });
+    await expect(feedback).toContainText('Importação concluída: 1 cliente(s) criado(s); 0 linha(s) com erro.', { timeout: 30_000 });
+    expect(chamadasCsvIntercepadas).toBe(chamadasAntesArquivoGrande + 1);
+
+    const linhasCsv500: string[] = [campos.join(';')];
+    for (let indice = 1; indice <= 500; indice++) {
+      linhasCsv500.push(serializarLinha([
+        'PESSOA_FISICA', `${prefixo} limite linhas ${String(indice).padStart(3, '0')}`, '', '', '', '', '', 'ATIVO',
+      ]));
+      if (indice % 100 === 0) linhasCsv500.push('');
+    }
+    const csv500Clientes = Buffer.from(linhasCsv500.join('\r\n') + '\r\n', 'utf8');
+    const chamadasAntes500Clientes = chamadasCsvIntercepadas;
+    await csvInput.setInputFiles({ name: 'limite-500-clientes.csv', mimeType: 'text/csv', buffer: csv500Clientes });
+    await expect(feedback).toContainText('Importação concluída: 500 cliente(s) criado(s); 0 linha(s) com erro.', { timeout: 90_000 });
+    expect(chamadasCsvIntercepadas - chamadasAntes500Clientes).toBe(500);
+
+    const linhasCsv501 = [campos.join(';'), ...Array.from({ length: 501 }, (_, indice) => serializarLinha([
+      'PESSOA_FISICA', `${prefixo} acima limite linhas ${String(indice + 1).padStart(3, '0')}`, '', '', '', '', '', 'ATIVO',
+    ]))];
+    const csv501Clientes = Buffer.from(linhasCsv501.join('\r\n') + '\r\n', 'utf8');
+    const chamadasAntes501Clientes = chamadasCsvIntercepadas;
+    await csvInput.setInputFiles({ name: 'acima-de-500-clientes.csv', mimeType: 'text/csv', buffer: csv501Clientes });
+    await expect(feedback).toContainText('CSV não importado: O CSV excede o limite de 500 clientes por arquivo.');
+    expect(chamadasCsvIntercepadas).toBe(chamadasAntes501Clientes);
+    await page.unroute('**/api/v1/clientes', responderPostsCsv);
   } finally {
     page.off('response', receberResposta);
     const listagem = await page.request.get(apiClientes, { headers, params: { busca: prefixo, page: 0, size: 100 } });

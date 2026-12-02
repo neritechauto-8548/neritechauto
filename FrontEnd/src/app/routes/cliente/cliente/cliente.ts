@@ -760,11 +760,13 @@ export class Cliente implements OnInit, OnDestroy {
 
       const registros: Array<{ linha: number; dto: ClienteRequest }> = [];
       const erros: string[] = [];
+      let linhasClienteLidas = 0;
       for (let i = indiceCabecalho + 1; i < linhas.length; i++) {
         const original = linhas[i];
         if (!original.some(celula => celula.trim() !== '')) continue;
         const numeroLinha = i + 1;
-        if (numeroLinha - indiceCabecalho - 1 > this.csvMaxRows) {
+        linhasClienteLidas++;
+        if (linhasClienteLidas > this.csvMaxRows) {
           throw new Error(`O CSV excede o limite de ${this.csvMaxRows} clientes por arquivo.`);
         }
         if (original.length > cabecalho.length && original.slice(cabecalho.length).some(celula => celula.trim() !== '')) {
