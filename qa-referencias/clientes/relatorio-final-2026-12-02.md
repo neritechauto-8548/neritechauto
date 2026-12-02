@@ -21,6 +21,7 @@
 **Commit publicado do limite superior de etiquetas:** `a4f0d53b` (`origin/neritech/master`).
 **Resultado vigente v1.3:** **PARCIALMENTE HOMOLOGADO — 228/229 (99,6%); `A11Y-CLI-01` pendente.**
 **Parecer vigente:** **NO-GO para homologação integral/HML.**
+**Commit publicado da entrega v1.3:** `d2c449b1` (`origin/neritech/master`), SHA remoto confirmado.
 
 ## Resultado vigente v1.3
 
@@ -30,7 +31,7 @@
 - Um foco de anexos foi interrompido por `ECONNREFUSED` durante a limpeza quando o processo DEV encerrou; a fixture sintética identificada (cliente 2643 e um documento) foi removida no PostgreSQL DEV e conferida. A execução focada seguinte passou 2/2 com o runner integrado.
 - O health check do `start.sh` foi corrigido para reconhecer o envelope real `{data:{status:"UP"}}` e reutilizar backend saudável. PostgreSQL DEV respondeu `SELECT 1`, Flyway ficou em 30 migrations/V385 e não houve recriação do banco nem acesso a HML/PRD.
 
-**Entrega atual:** registrar e publicar este checkpoint parcial v1.3 na branch. **Próximo passo:** completar a revisão manual/assistiva de `A11Y-CLI-01`; só depois fazer a regressão completa final e atualizar a matriz/parecer. Esta publicação não autoriza HML.
+**Entrega atual:** checkpoint parcial v1.3 publicado em `d2c449b1`. **Próximo passo:** completar a revisão manual/assistiva de `A11Y-CLI-01`; só depois fazer a regressão completa final e atualizar a matriz/parecer. Esta publicação não autoriza HML.
 
 ## Histórico de execução anterior à revisão v1.3
 

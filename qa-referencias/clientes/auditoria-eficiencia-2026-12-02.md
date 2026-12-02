@@ -3,6 +3,7 @@
 **Data:** 02/12/2026 UTC
 **Branch:** `neritech/master`
 **HEAD de referência da rodada:** `90a546e4`
+**Commit v1.3 publicado:** `d2c449b1`, confirmado na branch remota.
 **Estado:** homologação DEV parcial; sem aprovação integral presumida.
 
 ## Causas identificadas
@@ -44,7 +45,7 @@ O tempo total aproximado de 20 horas não pode ser atribuído com exatidão por 
 
 `A11Y-CLI-01` é o único controle pendente. Falta revisão manual com leitor de tela e verificação de zoom real/assistido, além de confirmar os estados e contrastes que não são cobertos pelos fluxos Axe já executados. O ambiente atual não tem display nem Orca/espeak; isso limita a revisão manual neste executor. A viewport de 320 × 256 CSS px foi aprovada, mas não será descrita como zoom real. Até completar essa evidência, o parecer permanece **PARCIAL / NO-GO para homologação integral ou HML**.
 
-Esta atualização parcial será registrada e publicada agora, sem convertê-la em GO. A retomada fica restrita à auditoria manual/assistiva de `A11Y-CLI-01`; depois, execute a regressão final uma vez e publique um checkpoint novo com o parecer atualizado. Não repetir os controles concluídos sem alteração relacionada.
+Esta atualização parcial foi registrada e publicada em `d2c449b1`, sem convertê-la em GO. A retomada fica restrita à auditoria manual/assistiva de `A11Y-CLI-01`; depois, execute a regressão final uma vez e publique um checkpoint novo com o parecer atualizado. Não repetir os controles concluídos sem alteração relacionada.
 
 ## Integridade do workspace
 

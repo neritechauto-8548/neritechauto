@@ -27,12 +27,13 @@
 **Commit publicado da paginação do PDF de etiquetas:** `da1ddfe4` (`test(clientes): verify three-page label PDF`), confirmado em `origin/neritech/master`.
 **Commit publicado do teclado dos diálogos de etiquetas:** `9043e5e7` (`fix(clientes): trap keyboard focus in label dialogs`), confirmado em `origin/neritech/master`.
 **Commit publicado do limite superior de etiquetas:** `a4f0d53b` (`test(clientes): cover fifty label page limit`), confirmado em `origin/neritech/master`.
-**Último commit de código publicado desta retomada:** `3ecd6399` (`fix(clientes): verify CRUD drawers across themes`), confirmado em `origin/neritech/master`.
+**Último commit de código publicado antes da revisão v1.3:** `3ecd6399` (`fix(clientes): verify CRUD drawers across themes`).
+**Commit publicado do checkpoint/metodologia v1.3:** `d2c449b1` (`feat(qa): streamline client homologation v1.3`), SHA confirmado em `origin/neritech/master`.
 **Estado atual v1.3:** **PARCIALMENTE HOMOLOGADO — 228/229 controles aplicáveis aprovados (99,6%)**
 
 ## Retomada confirmada — 02/12/2026 UTC
 
-O checkout está em `neritech/master`, com `HEAD` `90a546e4` e alterações locais preservadas. A atualização abaixo substitui os totais/pendências dos checkpoints históricos mais adiante neste arquivo; os registros antigos permanecem como trilha de execução, não como status atual.
+O checkout está em `neritech/master`, com `HEAD` `d2c449b1`, igual ao SHA remoto confirmado. As únicas alterações locais restantes são arquivos gerados do Next.js (`next-env.d.ts` e `tsconfig.tsbuildinfo`), fora do escopo e não commitados. A atualização abaixo substitui os totais/pendências dos checkpoints históricos; os registros antigos permanecem como trilha de execução, não como status atual.
 
 - A metodologia oficial está na v1.3: cinco etapas, catálogo seletivo das 42 seções, critérios objetivos por controle, reutilização de evidências e até três tentativas por causa raiz.
 - Auditoria da matriz anterior: 225 bindings visíveis/ações e dois controles transversais (227 total). “Exercitado/Parcialmente validado” era um campo de histórico, enquanto a existência de qualquer texto em “Pendência” mantinha todas as linhas como pendentes. Isso produziu 0 aprovações, apesar de evidências positivas, sem distinguir o critério básico provado de variantes adicionais. As 12 famílias com binding repetido foram revisadas: contexto, rótulo e interação diferentes justificam os casos de máscara/dialog, CPF/CNPJ, botões de fechar e cancelamento; não foram criados clones para aumentar o percentual.
@@ -92,11 +93,11 @@ As 42 seções são referência seletiva. Os critérios marcados fora do escopo 
 | 39 Correção/regressão | Aplicável: correções pela causa raiz, foco e regressão final; tentativas limitadas. |
 | 40 Evidências | Aplicável: esta rodada versionada e evidências anteriores foram vinculadas à matriz. |
 | 41 Critérios/checkpoint | Aplicável: status normativos e checkpoint atualizados antes da publicação. |
-| 42 Relatório/commit | Aplicável: parecer real e revisão do diff concluídos; publicar o checkpoint parcial v1.3 na branch, mantendo `A11Y-CLI-01` pendente e sem GO para HML. |
+| 42 Relatório/commit | Aplicável: revisão concluída; checkpoint v1.3 publicado em `d2c449b1`. `A11Y-CLI-01` permanece pendente e sem GO para HML. |
 
 ### Próxima retomada
 
-Não reiniciar a análise nem repetir os focos aprovados. Publicar agora este checkpoint parcial. Depois, completar a revisão manual/assistiva de `A11Y-CLI-01` em ambiente com leitor de tela e zoom real; só então executar uma regressão completa final e atualizar status/evidências. A homologação permanece parcial e sem GO para HML enquanto o controle aplicável estiver pendente.
+Não reiniciar a análise nem repetir os focos aprovados. O checkpoint parcial já está publicado em `d2c449b1`. Depois, completar a revisão manual/assistiva de `A11Y-CLI-01` em ambiente com leitor de tela e zoom real; só então executar uma regressão completa final e atualizar status/evidências. A homologação permanece parcial e sem GO para HML enquanto o controle aplicável estiver pendente.
 
 ---
 
