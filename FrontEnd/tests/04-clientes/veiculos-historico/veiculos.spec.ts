@@ -143,6 +143,16 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     const fotoSalva = await page.request.get(`${apiURL}/v1/veiculos/${idComFoto}/foto`, { headers });
     expect(fotoSalva.status()).toBe(200);
     expect((await fotoSalva.body()).subarray(0, 8)).toEqual(Buffer.from('89504e470d0a1a0a', 'hex'));
+    for (const arquivo of [
+      { name: 'imagem-falsa.png', mimeType: 'image/png', buffer: Buffer.from('conteúdo inválido') },
+      { name: 'imagem-grande.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) },
+    ]) {
+      const rejeitada = await page.request.post(`${apiURL}/v1/veiculos/${idComFoto}/foto`, {
+        headers, multipart: { arquivo },
+      });
+      expect(rejeitada.status(), `a API deve rejeitar ${arquivo.name}`).toBe(400);
+    }
+    expect((await page.request.get(`${apiURL}/v1/veiculos/${idComFoto}/foto`, { headers })).status()).toBe(200);
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     await page.goto('/cliente/historico-veiculos', { waitUntil: 'commit' });
     await expect(page.getByRole('heading', { level: 1, name: /Histórico de veículos/ })).toBeVisible();
@@ -201,6 +211,7 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     await page.getByRole('dialog', { name: 'Excluir veículo', exact: true })
       .getByRole('button', { name: 'Excluir veículo', exact: true }).click();
     await expect(editar).toHaveCount(0);
+    expect((await page.request.get(`${apiURL}/v1/veiculos/${idComFoto}/foto`, { headers })).status()).toBe(404);
   } finally {
     if (preferenciasCapturadas) {
       await page.evaluate((valorAnterior) => {
