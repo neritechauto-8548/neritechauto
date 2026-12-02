@@ -1893,9 +1893,9 @@ test('API autenticada valida campos e filtra após inativação e reativação',
   }
 });
 
-test('cliente e endereço persistidos preservam a ordem de serviço e o histórico', {
+test('cliente e endereço persistidos preservam OS e histórico e cancelam edição vinculada', {
   tag: ['@regression', '@write', '@clientes', '@business'],
-}, async ({ page, apiURL }) => {
+}, async ({ page, apiURL }, info) => {
   await abrirClientes(page);
   const { headers, empresaId } = await autenticarApi(page);
   const api = page.request;
@@ -1924,6 +1924,30 @@ test('cliente e endereço persistidos preservam a ordem de serviço e o históri
     expect(criada.status()).toBe(201);
     const { data: { id: ordemId } } = await criada.json();
     ordem = `${apiURL}/v1/ordens-servico/${ordemId}`;
+
+    await page.goto(`/os/visualizar-os/${ordemId}`, { waitUntil: 'commit' });
+    await expect(page.getByRole('heading', { name: numeroOS, exact: true })).toBeVisible({ timeout: 30_000 });
+    const dadosVinculados = page.getByRole('region', { name: 'Dados do cliente e veículo', exact: true });
+    await dadosVinculados.getByRole('button', { name: 'Editar cliente', exact: true }).click();
+    const painelEdicaoCliente = page.getByRole('dialog', { name: 'Editar cliente', exact: true });
+    await expect(painelEdicaoCliente).toBeVisible();
+    const nomeCliente = painelEdicaoCliente.getByPlaceholder('Informe um nome completo', { exact: true });
+    await expect(nomeCliente).toHaveValue(cadastro.nomeCompleto, { timeout: 20_000 });
+    await nomeCliente.fill(`${cadastro.nomeCompleto} rascunho`);
+    await page.screenshot({ path: info.outputPath('cliente-edicao-os-rascunho.png') });
+    let atualizacoesCliente = 0;
+    page.on('request', request => {
+      if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith(`/v1/clientes/${clienteId}`)) {
+        atualizacoesCliente += 1;
+      }
+    });
+    await painelEdicaoCliente.getByRole('button', { name: 'Fechar edição do cliente', exact: true }).click();
+    await expect(painelEdicaoCliente).toBeHidden();
+    expect(atualizacoesCliente).toBe(0);
+    const clienteAposCancelar = await api.get(cliente, { headers });
+    expect(clienteAposCancelar.status()).toBe(200);
+    const dadosClienteAposCancelar = await clienteAposCancelar.json();
+    expect((dadosClienteAposCancelar?.data ?? dadosClienteAposCancelar).nomeCompleto).toBe(cadastro.nomeCompleto);
 
     expect((await api.delete(cliente, { headers })).status()).toBe(409);
     const enderecos = await api.get(`${cliente}/enderecos`, { headers });
