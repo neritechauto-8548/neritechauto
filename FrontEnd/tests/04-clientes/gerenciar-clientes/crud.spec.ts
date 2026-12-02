@@ -350,6 +350,13 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await page.getByRole('button', { name: 'Novo cliente', exact: true }).click();
     const cadastro = page.getByRole('dialog').filter({ hasText: 'Cadastro de cliente' });
     await cadastro.getByRole('button', { name: 'Pessoa jurídica', exact: true }).click();
+    const tipoContribuinte = cadastro.getByRole('combobox', { name: 'Tipo de contribuinte', exact: true });
+    await expect(tipoContribuinte).toHaveValue('CONTRIBUINTE_ICMS');
+    for (const valor of ['NAO_CONTRIBUINTE', 'CONTRIBUINTE_ICMS', 'CONTRIBUINTE_ISENTO']) {
+      await tipoContribuinte.selectOption(valor);
+      await expect(tipoContribuinte).toHaveValue(valor);
+    }
+    await page.screenshot({ path: info.outputPath('cliente-pj-indicador-isencao.png') });
     await cadastro.getByPlaceholder('Informe a razão social', { exact: true }).fill(razao);
     await cadastro.getByPlaceholder('Informe o nome fantasia', { exact: true }).fill(nomeFantasia);
     const documentoCnpj = cadastro.getByPlaceholder('Informe um CNPJ', { exact: true });
@@ -382,11 +389,13 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await cadastro.getByRole('button', { name: /Cadastrar cliente$/ }).click();
     const respostaCriacao = await criacao;
     expect(respostaCriacao.status()).toBe(201);
+    expect(respostaCriacao.request().postDataJSON()?.indicadorIsencao).toBe('CONTRIBUINTE_ISENTO');
     clienteId = idDaResposta(await respostaCriacao.json());
     const leituraCnpj = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
     expect(leituraCnpj.status()).toBe(200);
     const clienteCnpj = await leituraCnpj.json();
     expect(String((clienteCnpj?.data ?? clienteCnpj)?.cnpj ?? '').replace(/\D/g, '')).toBe(cnpj);
+    expect((clienteCnpj?.data ?? clienteCnpj).indicadorIsencao).toBe('CONTRIBUINTE_ISENTO');
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     await page.reload({ waitUntil: 'commit' });
     await aguardarClientes(page);
