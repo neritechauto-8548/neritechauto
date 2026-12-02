@@ -235,6 +235,7 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
   const nomeFantasia = 'Oficina PJ QA ' + Date.now();
   const razao = nomeFantasia + ' Ltda';
   const emailContato = `contato-pj-${Date.now()}@example.test`;
+  const termoContato = emailContato.slice(0, emailContato.indexOf('@')).toUpperCase();
   const cnpj = gerarCnpjValido(Date.now());
   const cnpjFormatado = formatarCnpj(cnpj);
   let consultasBrasilApi = 0;
@@ -348,6 +349,39 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
 
     await abrirFiltro.click();
     await filtro.getByPlaceholder('Informe um cpf ou cnpj', { exact: true }).clear();
+    await filtro.getByPlaceholder('Contato', { exact: true }).fill(termoContato);
+    const buscaPorContato = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('contato') === termoContato;
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaBuscaContato = await buscaPorContato;
+    expect(respostaBuscaContato.status()).toBe(200);
+    expect(respostaBuscaContato.request().headers().authorization).toMatch(/^Bearer\s+\S+/);
+    const payloadBuscaContato = await respostaBuscaContato.json();
+    const paginaBuscaContato = payloadBuscaContato?.data ?? payloadBuscaContato;
+    const clientesBuscaContato = paginaBuscaContato?.content ?? paginaBuscaContato?.data?.content ?? [];
+    expect(paginaBuscaContato.totalElements).toBe(1);
+    expect(clientesBuscaContato.map((cliente: any) => Number(cliente.id))).toEqual([clienteId]);
+
+    await abrirFiltro.click();
+    const contatoInexistente = `contato-inexistente-${Date.now()}`;
+    await filtro.getByPlaceholder('Contato', { exact: true }).fill(contatoInexistente);
+    const buscaContatoInexistente = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET' && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('contato') === contatoInexistente;
+    });
+    await filtro.getByRole('button', { name: /Filtrar$/ }).click();
+    const respostaContatoInexistente = await buscaContatoInexistente;
+    expect(respostaContatoInexistente.status()).toBe(200);
+    const payloadContatoInexistente = await respostaContatoInexistente.json();
+    const paginaContatoInexistente = payloadContatoInexistente?.data ?? payloadContatoInexistente;
+    expect(paginaContatoInexistente.totalElements).toBe(0);
+
+    await abrirFiltro.click();
+    await filtro.getByPlaceholder('Contato', { exact: true }).clear();
     await filtro.getByPlaceholder('Informe um nome fantasia').fill(nomeFantasia);
     await expect(filtro).toBeVisible();
     const filtragem = page.waitForResponse(resposta => {
