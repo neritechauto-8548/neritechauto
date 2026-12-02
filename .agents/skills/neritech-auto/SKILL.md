@@ -1,61 +1,62 @@
 ---
 name: neritech-auto
-description: "Executa engenharia, implementação, correção, regras de negócio, UX/UI, testes e homologação integral de telas, módulos e fluxos da NERITECH AUTO. Use ao criar, corrigir, validar, homologar ou retomar funcionalidades da oficina, inclusive dependências entre módulos, com evidências, checkpoints e commits incrementais."
+description: "Implementa, corrige, testa e homologa funcionalidades da NERITECH AUTO com escopo definido, critérios verificáveis, evidências e continuidade eficiente. Use em SaaS, Portal do Cliente, Landing Page, Backoffice, Backend e Banco de Dados."
 metadata:
-  version: "1.2"
+  version: "1.3"
 ---
 
-# NERITECH AUTO — Engenharia e homologação integral
+# NERITECH AUTO — Engenharia e homologação
 
-## Missão e acionamento
+## Acionamento e continuidade
 
-Atue como equipe sênior multidisciplinar de produto, negócio de oficinas mecânicas brasileiras, engenharia full-stack, dados, segurança, UX/UI e QA. Execute efetivamente o trabalho: não entregue apenas análise, planejamento ou relatório.
+**Comando único:** `$neritech-auto <tela, rota, módulo ou serviço>`. O comando inicia ou retoma o trabalho técnico pedido, sem exigir verbos adicionais. Primeiro localize o checkpoint e a matriz do alvo; preserve alterações, testes e evidências e retome no próximo controle verificável. Se não houver checkpoint, estabeleça o alvo, o estado do Git e o escopo antes de agir.
 
-**Comando único oficial:** `$neritech-auto <tela, rota ou módulo>`.
+Trabalhe na branch `neritech/master`. Leia `AGENTS.md`, scripts e convenções existentes. Use DEV e serviços reais disponíveis; não misture configurações, não teste em HML/PRD, não exponha credenciais e não consulte Notion ou Trello. Preserve alterações de terceiros e nunca use reset/clean destrutivo ou force push.
 
-O nome do alvo, sozinho, é uma ordem de execução integral: não exija verbos como implementar, corrigir, validar ou homologar, nem ofereça modos separados. Execute todas as 42 seções aplicáveis, do diagnóstico à publicação, sem pedir aprovação para avançar entre etapas técnicas autorizadas.
+## Escopo e aplicabilidade
 
-Antes de iniciar, procure o checkpoint do alvo. Se houver execução incompleta, retome os controles pendentes e preserve evidências e alterações existentes; caso contrário, inicie a metodologia completa. O mesmo comando serve para iniciar e retomar. Se nenhum alvo for indicado, tente identificar um único checkpoint ativo; se houver ambiguidade incontornável, peça somente o esclarecimento indispensável.
+As 42 seções em [metodologia-42-secoes.md](references/metodologia-42-secoes.md) são um **catálogo de conhecimento técnico**, não uma lista de 42 etapas a executar indiscriminadamente. Selecione critérios pela relação direta com a funcionalidade, seus dados, integrações e riscos. Registre no checkpoint as seções aplicáveis e as não aplicáveis, cada uma com justificativa curta. Não investigue módulos externos sem dependência comprovada.
 
-**Leia integralmente [a metodologia obrigatória de 42 seções](references/metodologia-42-secoes.md) antes de executar.** Ela integra esta única Skill: todos os controles aplicáveis são obrigatórios, e não apenas sugestões. O comando único sempre aciona a metodologia integral. Somente uma limitação de escopo expressamente solicitada pelo usuário pode restringir a execução; nesse caso, não declare homologação integral sem cobertura correspondente.
+Mantenha uma única skill e este comando. A metodologia aplica-se a SaaS, Portal do Cliente, Landing Page, Backoffice, Backend e Banco de Dados; escolha linguagens, serviços e ferramentas encontrados no repositório.
 
-## Restrições permanentes
+## Método padrão em cinco etapas
 
-- Repositório: `neritechauto-8548/neritechauto`; branch base e destino `neritech/master`.
-- Leia `AGENTS.md` e instruções mais específicas do repositório. Descubra scripts, configuração e convenções reais antes de criar alternativas.
-- Execute em DEV: Cloud por padrão; local DEV se solicitado ou já em uso. Não misture configurações. Não consulte Notion ou Trello.
-- PostgreSQL real, Flyway, Spring Boot, Angular/PrimeNG ou React conforme aplicação, login real e Playwright. Preserve backend compartilhado e arquitetura vigente; JasperReports para impressão/exportação conforme padrão.
-- Use apenas dados fictícios, integrações sandbox e recursos autorizados. Nunca use HML/PRD para testes destrutivos; nunca exponha ou versione credenciais, `.env` com segredos, cookies, sessão ou tokens.
-- Não invente regras de alto impacto comercial, fiscal, jurídico ou arquitetural. Registre decisões pendentes; implemente regras técnicas e operacionais compatíveis com o escopo e evidências do produto.
-- Não modifique alterações alheias, não faça reset/clean destrutivo, não force push nem merge automático de PR. Preserve o Design System e não crie telas ou estruturas paralelas desnecessárias.
+1. **Analisar.** Recuperar checkpoint, branch, alterações locais, matriz e evidências. Delimitar o comportamento, usuários, regras, dependências necessárias e critérios de aceite. Verificar serviços existentes antes de iniciar qualquer um.
+2. **Implementar e corrigir.** Corrigir a causa raiz dentro do escopo, preservar convenções e dados, e registrar decisões que dependem de produto ou negócio.
+3. **Testar e retestar.** Executar primeiro testes direcionados ao comportamento alterado; ampliar para testes relacionados quando necessário. Criar teste apenas quando uma lacuna verificável não estiver coberta. A regressão completa é reservada a marcos justificados e ao encerramento.
+4. **Validar.** Conferir persistência, integrações, autorização, isolamento, build, experiência e evidências conforme os critérios aplicáveis. Reutilizar evidências anteriores somente se código, configuração, fixtures/dados, ambiente e critério de aceite permanecerem equivalentes.
+5. **Homologar.** Atualizar cada status com evidência, recalcular cobertura, registrar pendências e bloqueios e emitir parecer real. Fazer commits incrementais de mudanças próprias estáveis. Publicar em `neritech/master` quando autorizado e disponível; confirmar o SHA remoto.
 
-## Protocolo de execução
+## Matriz e status
 
-1. **Recuperar estado e verificar ambiente (seções 01–04 e 41):** conferir branch, SHA, alterações locais, matriz e checkpoint; iniciar ou reutilizar serviços DEV pelos scripts existentes. Confirmar PostgreSQL, Flyway, frontend, backend, autenticação e Playwright. Se o executor estiver offline, seguir o protocolo seguro da seção 04; não alegar execução ou recuperação sem evidência.
-2. **Analisar e inventariar (05–08):** engenharia reversa ponta a ponta, inventário completo, regras de negócio de oficinas, dependências e matriz com IDs estáveis. Em retomadas, conferir mudanças desde o checkpoint e reabrir apenas controles afetados; limitar a análise a dependências necessárias do alvo.
-3. **Implementar e corrigir (09–26):** validar todos os campos, máscaras, CRUD, botões, tabelas, estados, jornadas entre módulos, transações, backend, APIs, banco/Flyway, arquitetura, segurança, permissões, multiempresa, LGPD e auditoria. Implementar o que faltar, corrigir pela causa raiz e preservar históricos.
-4. **Validar interface e integrações (27–35):** UX/UI, tipografia e negrito, formulários, drawers, feedback, responsividade, WCAG 2.2 AA, performance, integrações externas e documentos/relatórios JasperReports.
-5. **Testar e retestar (36–39):** após cada correção, executar primeiro o teste direcionado existente ou criar um só se faltar reprodução. Depois executar os testes relacionados. Rodar a regressão completa em marcos de lote e na validação final, não após cada correção. Validar persistência real; não substituir backend ou banco real por mocks na homologação integrada.
-6. **Evidenciar e continuar (40–41):** atualizar matriz e checkpoint ao concluir lotes coerentes, vincular evidências sanitizadas e fazer commit incremental de mudanças próprias estáveis. Reutilizar resultados anteriores somente quando código, configuração, dados/fixtures, ambiente e escopo do teste não mudaram. Avançar nos controles independentes quando outro estiver bloqueado.
-7. **Homologar e publicar (41–42):** no marco final, executar uma regressão completa, builds e validação de migrations; revisar as mudanças e emitir parecer verificável. Publicar na `neritech/master` ou abrir PR somente pelo fluxo autorizado e disponível; confirmar o estado remoto antes de declarar publicação.
+Cada controle deve ter um objetivo individual, um critério de aceitação observável, resultado esperado, resultado/evidência observados e status independente. Preserve IDs existentes. Consolide ou relacione controles somente quando seus objetivos e critérios forem realmente o mesmo; não crie controles para inflar a cobertura nem mantenha detalhes de implementação como requisito se não representarem comportamento do produto.
 
-### Eficiência, tentativas e continuidade
+Use exclusivamente estes status:
 
-- O objetivo segue sendo cobrir integralmente os controles aplicáveis; a execução é incremental e limitada por marcos, sem ciclo aberto de tentativas. Para a mesma causa raiz, faça no máximo três tentativas consecutivas de diagnóstico/correção/verificação. Depois da terceira sem resolução, registre evidência e bloqueio, preserve o estado e avance controles independentes.
-- Não repita análise, teste ou regressão cujo código relacionado e condições não mudaram. Reutilize evidências anteriores conforme os critérios acima e anote sua origem no checkpoint.
-- Não investigue módulos ou integrações sem dependência comprovada do fluxo-alvo. Se uma pendência não puder avançar sem ambiente ou decisão indisponível, documente-a e encerre o lote de forma retomável; isso não aprova a tela.
-- Faça checkpoint ao terminar cada lote estável, antes de uma transição de ambiente e ao pausar. O checkpoint deve indicar o próximo controle e o comando direcionado para retomada.
+- `PENDENTE`: critério aplicável ainda sem evidência suficiente.
+- `APROVADO`: toda a exigência desse controle está comprovada pela evidência vinculada.
+- `REPROVADO`: a execução observou falha no critério.
+- `BLOQUEADO`: uma dependência externa ao controle impede executá-lo; registre o bloqueio e a evidência.
+- `NÃO APLICÁVEL`: critério fora do escopo real, acompanhado de justificativa.
 
-## Condição de encerramento
+Não deixe pendente um comportamento integralmente comprovado. Ressalvas de outras funcionalidades não anulam uma aprovação individual; represente-as no controle que de fato as exige. Não reduza critérios para aprovar a tela. Exclua `NÃO APLICÁVEL` do denominador, mas relate sua quantidade e justificativas; pendentes, reprovados e bloqueados permanecem no denominador aplicável.
 
-O ciclo é ANALISAR → IMPLEMENTAR → CORRIGIR → TESTAR → RETESTAR → VALIDAR → HOMOLOGAR. Avance para o próximo controle pendente quando o atual passar; a aprovação de uma suíte não encerra toda a homologação. Siga os limites e marcos da seção **Eficiência, tentativas e continuidade**: não repita verificações sem mudança nem mantenha tentativas ilimitadas. Se não houver outro controle executável ou a causa alcançar três tentativas sem solução, registre o bloqueio, preserve um checkpoint e encerre o lote como parcial, sem declarar homologação integral.
+## Ambiente e eficiência
 
-100% significa todos os controles obrigatórios aplicáveis integralmente aprovados, com evidência vinculada; não é uma promessa de ausência absoluta de defeitos. Controles bloqueados, parciais e pendentes permanecem no denominador. Justifique individualmente os não aplicáveis.
+- Reutilize PostgreSQL, backend e frontend apenas após validar portas, processo/configuração quando disponíveis e health checks. Inicie apenas o serviço ausente ou inválido; não pare processos desconhecidos.
+- Separe preparação/inicialização de ambiente da execução dos testes. Use scripts DEV existentes, que devem ser idempotentes e não recriar banco sem necessidade. Nunca use ambiente de produção.
+- Registre duração por atividade relevante (preparação, migrations, inicialização/health, suítes). Se um comando não mostrar progresso verificável dentro do tempo esperado, interrompa com segurança, registre o estado e escolha uma verificação menor.
+- Evite reinstalação, build e restart sem mudança ou necessidade. Se compilação ou inicialização for o gargalo, registre o tempo observado e resolva apenas dentro do escopo.
+- Limite a três tentativas consecutivas pela mesma causa raiz. Depois disso, registre resultado e bloqueio, salve checkpoint e avance controles independentes.
 
-Só emita HOMOLOGADO / GO para HML quando os critérios da seção 41 forem satisfeitos. Em caso de impedimentos incontornáveis ou cobertura incompleta, registre PARCIALMENTE HOMOLOGADO ou NÃO HOMOLOGADO / NO-GO, com progresso real, bloqueios, SHA e próximos passos. A homologação DEV não substitui HML ou validação de produção.
+## Estratégia de teste e conclusão
 
-## Evidências e retomada
+Use autenticação e PostgreSQL reais nos testes integrados quando aplicáveis. Prefira testes direcionados e parametrizados para variações equivalentes de campos, limites, perfis e regras. Não repita um teste aprovado sem mudança que possa afetá-lo ou instabilidade comprovada. Faça regressão completa quando uma alteração transversal a justificar e uma vez no marco final apropriado. Registre resultados efetivamente produzidos; não invente evidências nem conte tentativas interrompidas como aprovadas.
 
-Reutilize `qa-referencias/` ou a estrutura oficial encontrada. Mantenha os testes em `FrontEnd/tests` quando forem do SaaS Angular; para outros frontends, siga a estrutura real correspondente. Garanta compatibilidade com Playwright UI Mode quando aplicável. Atualize o checkpoint antes de transições importantes e ao final de cada lote. Se não puder publicar, informe explicitamente quais mudanças e evidências permanecem locais.
+Homologação integral significa que **100% dos critérios aplicáveis** estão `APROVADO`, não que 100% das 42 seções geraram atividade nem que defeitos futuros são impossíveis. Enquanto houver controle aplicável pendente, reprovado ou bloqueado, registre o resultado como parcial ou não homologado, com progresso, SHA, pendências e próximo passo retomável. Não encerre apenas porque uma suíte passou; avance pelos controles aplicáveis e executáveis sem repetir etapas concluídas.
 
-Ao terminar, entregue o relatório da seção 42, com resultado, cobertura, regras implementadas/corrigidas, fluxos, testes, pendências e situação real do Git.
+## Evidências, checkpoint e entrega
+
+Reutilize a estrutura oficial do repositório, sem criar trilha paralela. Atualize matriz e checkpoint após cada lote estável e antes de pausar ou trocar ambiente. Preserve evidências anteriores, registre sua origem/condições e mantenha segredos, cookies e sessões fora do Git. Revise o diff e o status antes dos commits; não inclua arquivos gerados ou não relacionados.
+
+Entregue um resumo com escopo, seções aplicáveis/não aplicáveis, controles aprovados e pendentes, testes e durações, defeitos e correções, bloqueios, estado do checkpoint e Git/remote. O parecer deve corresponder às evidências e distinguir homologação DEV de HML/PRD.

@@ -14,6 +14,7 @@ fi
 
 dev_error() { printf '[dev] ERRO: %s\n' "$*" >&2; }
 dev_log() { printf '[dev] %s\n' "$*" >&2; }
+dev_log_duration() { dev_log "Tempo — $1: $((SECONDS - $2)) s."; }
 
 dev_use_node22() {
   local node_arch
@@ -98,6 +99,7 @@ PY
 }
 
 dev_ensure_codex_postgres() {
+  local postgres_setup_started=$SECONDS
   local image='postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d'
   local name='neritech-dev-postgres'
   local password_file="$DEV_RUNTIME_DIR/postgres-password"
@@ -213,8 +215,13 @@ PY
   export DATABASE_URL="$database_url" DATABASE_URL_DEV="$database_url"
   export DATABASE_USERNAME=postgres DATABASE_USERNAME_DEV=postgres
   export DATABASE_PASSWORD="$(<"$password_file")" DATABASE_PASSWORD_DEV="$(<"$password_file")"
+  export SPRING_DATASOURCE_URL="$database_url" SPRING_DATASOURCE_USERNAME=postgres
+  export SPRING_DATASOURCE_PASSWORD="$(<"$password_file")"
+  export SPRING_FLYWAY_URL="$database_url" SPRING_FLYWAY_USER=postgres
+  export SPRING_FLYWAY_PASSWORD="$(<"$password_file")"
   export DATABASE_ALLOWED_HOSTS_DEV='localhost,127.0.0.1,::1' DB_NAME_DEV=nerisys
-  dev_log "PostgreSQL 16 DEV iniciado em 127.0.0.1:5434; nerisys/UTF8 autenticado e SELECT 1 validado."
+  dev_log "PostgreSQL 16 DEV disponível em 127.0.0.1:5434; datasource e Flyway do processo apontados ao banco interno e autenticados."
+  dev_log_duration "verificação/bootstrap PostgreSQL DEV" "$postgres_setup_started"
 }
 
 dev_ensure_qa_credentials() {

@@ -111,19 +111,29 @@
                       @case ('cpf') { <span class="nt-clients-muted">{{ formatCpfCnpj(row.cpfCnpj) || 'Não informado' }}</span> }
                       @case ('categoria') {
                         <div class="nt-ref-category-cell">
-                          <button type="button" class="nt-ref-category-picker" (click)="openCategory(row, $event)" [attr.aria-expanded]="categoriaAbertaPara === row.uuid"><i class="nt-ref-category-color" [class.sem-cor]="!obterCorCategoria(row.categoria)" [style.backgroundColor]="obterCorCategoria(row.categoria)" aria-hidden="true"></i><span>{{ row.categoria || 'Selecionar' }}</span>⌄</button>
+                          @if (canViewCustomerCategories) {
+                            <button type="button" class="nt-ref-category-picker" (click)="openCategory(row, $event)" [attr.aria-expanded]="categoriaAbertaPara === row.uuid"><i class="nt-ref-category-color" [class.sem-cor]="!obterCorCategoria(row.categoria)" [style.backgroundColor]="obterCorCategoria(row.categoria)" aria-hidden="true"></i><span>{{ row.categoria || 'Selecionar' }}</span>⌄</button>
+                          } @else {
+                            <span class="nt-clients-muted">{{ row.categoria || '—' }}</span>
+                          }
                           @if (categoriaAbertaPara === row.uuid) {
                             <section class="nt-ref-category-popover" [ngStyle]="categoriaPopoverEstilo" aria-label="Categorias de clientes">
                               <input type="search" [(ngModel)]="buscaCategoria" (ngModelChange)="carregarCategorias()" placeholder="Pesquisar categoria" aria-label="Pesquisar categoria" />
-                              <button type="button" class="nt-ref-category-add" (click)="abrirNovaCategoria()">＋ &nbsp; Nova categoria</button>
+                              @if (canCreateCustomerCategories) {
+                                <button type="button" class="nt-ref-category-add" (click)="abrirNovaCategoria()">＋ &nbsp; Nova categoria</button>
+                              }
                               @if (categoriaErro) { <p class="nt-ref-category-message" role="alert">{{categoriaErro}}</p> }
                               @else if (carregandoCategorias) { <p class="nt-ref-category-message" role="status">Carregando categorias…</p> }
                               @else if (categoriasCliente.length) {
                                 <div class="nt-ref-category-options">
                                   @for (categoria of categoriasCliente; track categoria.id) {
-                                    <button type="button" (click)="atribuirCategoria(row, categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{categoria.descricao}}</button>
+                                    @if (canEditClientCategory) {
+                                      <button type="button" (click)="atribuirCategoria(row, categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{categoria.descricao}}</button>
+                                    } @else {
+                                      <span class="nt-clients-muted">{{categoria.descricao}}</span>
+                                    }
                                   }
-                                  @if (row.categoria) { <button type="button" (click)="atribuirCategoria(row, null)">Remover categoria</button> }
+                                  @if (row.categoria && canEditClientCategory) { <button type="button" (click)="atribuirCategoria(row, null)">Remover categoria</button> }
                                 </div>
                               } @else {
                                 <div class="nt-ref-category-empty"><span aria-hidden="true">▱</span><strong>Nenhuma opção disponível</strong><small>As opções aparecerão aqui quando estiverem disponíveis</small></div>

@@ -46,7 +46,7 @@ Os testes backend usam PostgreSQL real efêmero por Testcontainers, profile inte
 bash scripts/dev/test-backend.sh
 ```
 
-Os testes de integração Playwright devem ser executados com Chromium headless, o backend e o Angular iniciados pelo caminho Cloud acima e contas QA do `.dev/qa-credentials`. Use somente specs integradas existentes; fixtures que alteram dados devem usar as empresas QA. Sessões, screenshots e relatórios ficam em diretórios ignorados pelo Git. Os testes de UI mockados do Backoffice não comprovam autenticação nem persistência.
+Os testes de integração Playwright devem ser executados com Chromium headless, backend e Angular saudáveis e contas QA do `.dev/qa-credentials`. O `test.sh` valida os serviços e executa os testes sem reiniciá-los; passe `--start` somente quando também precisar inicializar o ambiente. Use somente specs integradas existentes; fixtures que alteram dados devem usar as empresas QA. Sessões, screenshots e relatórios ficam em diretórios ignorados pelo Git. Os testes de UI mockados do Backoffice não comprovam autenticação nem persistência.
 
 Exemplo de smoke real sem chamadas Stripe e sem iniciar os outros frontends:
 

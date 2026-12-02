@@ -421,6 +421,10 @@ export class Cliente implements OnInit, OnDestroy {
     return q ? this.draftColumns.filter(k => this.columnLabel(k).toLocaleLowerCase('pt-BR').includes(q)) : this.draftColumns;
   }
   openCategory(row: { uuid: number | string }, evento: MouseEvent): void {
+    if (!this.canViewCustomerCategories) {
+      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito', detail: 'Seu perfil não pode consultar categorias de clientes.' });
+      return;
+    }
     if (this.categoriaAbertaPara === row.uuid) {
       this.categoriaAbertaPara = null;
       return;
@@ -448,6 +452,11 @@ export class Cliente implements OnInit, OnDestroy {
     this.carregarCategorias();
   }
   carregarCategorias(): void {
+    if (!this.canViewCustomerCategories) {
+      this.categoriaErro = 'Seu perfil não pode consultar categorias.';
+      this.carregandoCategorias = false;
+      return;
+    }
     this.carregandoCategorias = true;
     this.categoriaErro = '';
     this.itensConfiguracao.listar('CLIENTE_CATEGORIA', this.buscaCategoria).subscribe({
@@ -464,13 +473,17 @@ export class Cliente implements OnInit, OnDestroy {
     return this.categoriasCliente.find(categoria => categoria.descricao.toLocaleLowerCase('pt-BR') === descricao.toLocaleLowerCase('pt-BR'))?.cor ?? null;
   }
   abrirNovaCategoria(): void {
+    if (!this.canCreateCustomerCategories) {
+      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito', detail: 'Seu perfil não pode criar categorias de clientes.' });
+      return;
+    }
     this.descricaoNovaCategoria = '';
     this.corNovaCategoria = this.coresCategoria[0];
     this.modalCategoriaAberto = true;
   }
   salvarNovaCategoria(): void {
     const descricao = this.descricaoNovaCategoria.trim();
-    if (descricao.length < 2 || descricao.length > 100 || this.salvandoCategoria) return;
+    if (!this.canCreateCustomerCategories || descricao.length < 2 || descricao.length > 100 || this.salvandoCategoria) return;
     this.salvandoCategoria = true;
     this.itensConfiguracao.criar({ grupo: 'CLIENTE_CATEGORIA', descricao, cor: this.corNovaCategoria }).subscribe({
       next: item => {
@@ -487,6 +500,10 @@ export class Cliente implements OnInit, OnDestroy {
     });
   }
   atribuirCategoria(linha: { uuid: number | string; id?: number; nome: string }, item: ItemConfiguracao | null): void {
+    if (!this.canEditClientCategory) {
+      this.messageService.add({ severity: 'warn', summary: 'Acesso restrito', detail: 'Seu perfil não pode alterar a categoria do cliente.' });
+      return;
+    }
     const id = linha.id ?? linha.uuid;
     this.clientesService.atualizarCategoria(id, item?.descricao ?? null).subscribe({
       next: () => {
@@ -1033,7 +1050,29 @@ export class Cliente implements OnInit, OnDestroy {
   }
 
   get canOpenVehicles(): boolean {
-    return this.isUxPreview || !!this.permissionsService.getPermission('GERAL_USUARIO');
+    return this.isUxPreview
+      || !!this.permissionsService.getPermission('VEICULO_VISUALIZAR')
+      || !!this.permissionsService.getPermission('GERAL_USUARIO');
+  }
+
+  get canViewCustomerCategories(): boolean {
+    return this.isUxPreview
+      || !!this.permissionsService.getPermission('CATEGORIA_CLIENTE_VISUALIZAR')
+      || !!this.permissionsService.getPermission('GERAL_CONFIG_SISTEMA')
+      || !!this.permissionsService.getPermission('ADM_EMPRESA')
+      || !!this.permissionsService.getPermission('ADMIN');
+  }
+
+  get canCreateCustomerCategories(): boolean {
+    return this.isUxPreview
+      || !!this.permissionsService.getPermission('CATEGORIA_CLIENTE_CRIAR')
+      || !!this.permissionsService.getPermission('GERAL_CONFIG_SISTEMA')
+      || !!this.permissionsService.getPermission('ADM_EMPRESA')
+      || !!this.permissionsService.getPermission('ADMIN');
+  }
+
+  get canEditClientCategory(): boolean {
+    return this.isUxPreview || !!this.permissionsService.getPermission('CLIENTE_EDITAR');
   }
 
   get podeExcluirCliente(): boolean {
@@ -1153,7 +1192,7 @@ export class Cliente implements OnInit, OnDestroy {
       items.push({ label: this.permissionsService.getPermission('CLIENTE_EDITAR') || this.isUxPreview ? 'Consultar / editar cliente' : 'Consultar cliente',
         routerLink: ['/cliente/editar', row.uuid], queryParams: this.listQueryParams() });
     }
-    if (this.isUxPreview || this.permissionsService.getPermission('GERAL_USUARIO')) {
+    if (this.canOpenVehicles) {
       items.push({ label: 'Visualizar / Editar Veículos', routerLink: ['/veiculo'], queryParams: { clienteId } });
     }
     if (this.isUxPreview || this.permissionsService.getPermission('VEICULO_CRIAR')) {

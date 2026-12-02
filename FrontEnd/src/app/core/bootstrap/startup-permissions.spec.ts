@@ -64,6 +64,46 @@ describe('Application Shell roles and navigation', () => {
     ]);
   });
 
+  it('mapeia permissões específicas de veículos sem conceder acesso geral', () => {
+    (startup as any).setPermissions({
+      funcoes: ['OPERADOR_CLIENTES'],
+      permissions: [
+        'perm_cliente_visualizar_veiculo',
+        'perm_cliente_criar_veiculo',
+        'perm_cliente_editar_veiculo',
+        'perm_cliente_excluir_veiculo',
+      ],
+    });
+    expect(permissions.loadPermissions).toHaveBeenCalledWith([
+      'perm_cliente_visualizar_veiculo', 'VEICULO_VISUALIZAR',
+      'perm_cliente_criar_veiculo', 'VEICULO_CRIAR',
+      'perm_cliente_editar_veiculo', 'VEICULO_EDITAR',
+      'perm_cliente_excluir_veiculo', 'VEICULO_EXCLUIR',
+    ]);
+    const loaded = permissions.loadPermissions.calls.mostRecent().args[0] as string[];
+    expect(loaded).not.toContain('GERAL_USUARIO');
+    expect(loaded).not.toContain('ADMIN');
+  });
+
+  it('mapeia permissões de categoria do cliente sem conceder configuração geral', () => {
+    (startup as any).setPermissions({
+      funcoes: ['OPERADOR_CLIENTES'],
+      permissions: [
+        'perm_categoria_cliente_visualizar_categoria_cliente',
+        'perm_categoria_cliente_adicionar_categoria_cliente',
+        'perm_categoria_cliente_editar_categoria_cliente',
+        'perm_categoria_cliente_excluir_categoria_cliente',
+      ],
+    });
+    const loaded = permissions.loadPermissions.calls.mostRecent().args[0] as string[];
+    expect(loaded).toContain('CATEGORIA_CLIENTE_VISUALIZAR');
+    expect(loaded).toContain('CATEGORIA_CLIENTE_CRIAR');
+    expect(loaded).toContain('CATEGORIA_CLIENTE_EDITAR');
+    expect(loaded).toContain('CATEGORIA_CLIENTE_EXCLUIR');
+    expect(loaded).not.toContain('GERAL_CONFIG_SISTEMA');
+    expect(loaded).not.toContain('ADMIN');
+  });
+
   it('applies administrator permissions only to an administrator', () => {
     (startup as any).setPermissions({ funcoes: ['ADMIN'], permissions: ['OS_VISUALIZAR'] });
     const loaded = permissions.loadPermissions.calls.mostRecent().args[0] as string[];

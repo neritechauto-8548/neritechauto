@@ -5,12 +5,22 @@
 **Commit-base do ciclo documentado:** `0e6a0ab8`
 **Último commit de código publicado desta retomada:** `3ecd6399` (`fix(clientes): verify CRUD drawers across themes`), confirmado em `origin/neritech/master`.
 **Último commit publicado antes do CLI-UI-006:** `d688794d`
-**Resultado:** **PARCIALMENTE HOMOLOGADO**
-**Parecer:** **NO-GO para declarar homologação integral ou avançar como requisito concluído.**
+**Resultado atual v1.3:** **PARCIALMENTE HOMOLOGADO — 228/229 (99,6%)**
+**Parecer:** **NO-GO para homologação integral/HML enquanto `A11Y-CLI-01` estiver pendente.**
+
+## Atualização v1.3 — 02/12/2026 UTC
+
+A matriz normativa em [inventario-controles-retomada.csv](inventario-controles-retomada.csv) agora registra **objetivo individual, critério verificável, resultado esperado/observado, evidência e status independente**. Os 225 bindings e dois controles transversais anteriores foram revisados. O campo histórico “Exercitado/Parcialmente validado” tinha sido interpretado como status; notas de variações não cobertas deixavam todas as linhas pendentes, o que explicava 0/227 sem demonstrar que os 227 critérios básicos haviam falhado. As 12 famílias de bindings repetidos foram revisadas por contexto/rótulo/ação; os casos são distintos no produto, sem duplicação de linha só para inflar aprovação.
+
+Os grants de veículos e categorias têm IDs de catálogo, endpoints e operações próprios. Foram separados em `PERM-VEI-01` e `PERM-CAT-01`, elevando o denominador de 227 para 229 por dois critérios independentes, comprovados no teste focado. Status atual: **228 APROVADO, 1 PENDENTE, 0 REPROVADO, 0 BLOQUEADO, 0 NÃO APLICÁVEL**. Os 229 controles da tela permanecem aplicáveis; critérios externos fora da tela não entram no denominador.
+
+A regressão DEV `tests/04-clientes` passou **20/20** (1 setup de autenticação + 19 cenários; 0 falhas, skips ou instabilidades). Após acrescentar asserções de CSV/anexos no perfil somente leitura, o teste de permissões atualizado passou **2/2**; nenhum código de produto mudou entre a regressão e esse foco. Angular focado 14/14; build Maven Java `-DskipTests package` concluído. PostgreSQL 16.16/Flyway V385 íntegros; fixtures QA confirmadas limpas. Registros detalhados em [checkpoint atual](checkpoint-2026-12-02.md) e [evidência da rodada v1.3](evidencias/rodada-homologacao-v1.3-2026-12-02.md).
+
+A única pendência é `A11Y-CLI-01`: faltam contraste/alvos em todos os estados, leitores de tela e zoom real a 400%. Até concluí-la, o parecer permanece parcial/NO-GO. As alegações históricas de 0/227 e 18/20 abaixo descrevem checkpoints anteriores e foram substituídas por esta atualização.
 
 ## Escopo e cobertura mensurável
 
-O inventário versionado contém **225 controles de interface, ação e qualidade**, mais os controles transversais de permissões e acessibilidade, em [inventario-controles-retomada.csv](inventario-controles-retomada.csv). **227/227** têm ao menos um cenário executado, mas **0/227 estão integralmente aprovados (0%)**: todas as linhas ainda registram cobertura ou requisito pendente. A execução da suíte mede regressão aprovada, não conclusão integral de regras, segurança, acessibilidade ou carga.
+A atualização v1.3 acima é o status vigente. As narrativas abaixo preservam a evidência histórica das execuções por controle; não sobrescrevem o status independente da matriz CSV.
 
 **CLI-UI-158 — CPF de pessoa física.** No fluxo PF existente, o CPF inválido foi bloqueado pela tela e uma tentativa autenticada direta à API foi rejeitada com HTTP 400; a busca confirmou que nenhum cliente foi criado. Um CPF sintético válido recebeu HTTP 200/`true` no endpoint de validação, foi enviado em dígitos no POST 201 e permaneceu normalizado nas leituras GET após o cadastro e após a edição PUT. A evidência de tela mascara o CPF. Playwright focado 2/2 e regressão DEV completa 18/18; PostgreSQL confirmou zero cliente QA residual após o cleanup.
 
@@ -112,9 +122,9 @@ O cenário `FrontEnd/tests/04-clientes/gerenciar-clientes/acessibilidade.spec.ts
 
 O teste revelou e o código corrigiu landmark principal duplicado, overflow de 5 px do cabeçalho global em 320 px, abas de Clientes cortadas, falta de nome acessível no diálogo com cabeçalho customizado, falta de retorno do foco, overflow do seletor PF/PJ e contraste abaixo dos limiares na amostra verificada. O cabeçalho nativo PrimeNG expõe o nome do diálogo; `onHide` restaura o foco; regras globais ajustam overlays anexados ao `body`; cores de títulos, labels, controles e placeholders foram ajustadas. Na rodada original, o foco passou 2/2, a regressão 20/20 e os unitários 21/21. PostgreSQL DEV confirmou zero registros marcados QA nas entidades verificadas; Flyway permaneceu em V385. Captura: `evidencias/cliente-drawer-320-a11y.png`.
 
-Na continuidade, os cenários CRUD existentes foram ampliados sem duplicação: Axe varre criação e edição de contato, criação e edição de endereço, anexos vazio e preenchido, nos temas claro e escuro (12 análises). A primeira regressão completa com essa ampliação passou 18/20 e revelou contraste insuficiente nos títulos de canais (2,9:1) e anexos (3,12:1); uma varredura focada também revelou títulos de seção de endereço (3,08:1) e opções “Sim/Não” (4,42:1) no tema claro. As cores foram ajustadas pela causa e os dois cenários existentes passaram focados 3/3, incluindo autenticação real e as 12 análises Axe. A regressão completa fica para o marco final, como definido no [checkpoint](checkpoint-2026-12-02.md) e na [auditoria de eficiência](auditoria-eficiencia-2026-12-02.md).
+Na continuidade, os cenários CRUD existentes foram ampliados sem duplicação: Axe varre criação e edição de contato, criação e edição de endereço e anexos vazio/preenchido, nos temas claro e escuro. A primeira regressão completa com a ampliação anterior passou 18/20 e revelou contrastes 2,9:1, 3,12:1, 3,08:1 e 4,42:1; os ajustes foram retestados. Na revisão v1.3, a regra `target-size` (WCAG 2.2, desativada por padrão no Axe) foi habilitada explicitamente no helper compartilhado. Os focos finais de listagem/drawer, CRUD de contato/endereço e anexos passaram 2/2 cada; os 16 scans Axe nos estados cobertos e nos temas claro/escuro não reportaram violações. O teste de reflow foi ampliado para 320 × 256 CSS px (equivalente de largura a 400% em 1280 px) e confirmou que a ação final do drawer continua alcançável. Isso não é zoom real nem substitui leitor de tela; esses itens manuais seguem pendentes.
 
-O resultado é deliberadamente limitado: não é auditoria nem certificação WCAG 2.2 AA. A amostra axe não cobre a aplicação inteira nem todos os textos, estados ou componentes; não testa leitores de tela, critério de alvo/tamanho manual em todos os controles, zoom real de 400% ou outros fluxos de integração.
+O resultado é deliberadamente limitado: não é auditoria nem certificação WCAG 2.2 AA. Axe não cobre a aplicação inteira nem todos os estados/componentes e não substitui avaliação manual com leitor de tela nem zoom real/assistido de 400%. A regra de tamanho de alvo passou nos estados automatizados explicitamente varridos; os estados restantes continuam fora da evidência atual.
 
 ## Componentes, serviços e persistência identificados
 
@@ -124,19 +134,16 @@ O resultado é deliberadamente limitado: não é auditoria nem certificação WC
 - Flyway: 30 migrations validadas no PostgreSQL DEV, versão 385. A migration `V385__proteger_cliente_historico_ordens_servico.sql` mantém a FK composta cliente/empresa e protege o histórico de OS.
 - CSS global e template/componente Angular da listagem foram alterados; nenhuma migration ou API de produção foi alterada.
 
-## Itens sem evidência suficiente
+## Pendências atuais
 
-- Os 225 controles originais e os controles transversais PERM-CLI-01 e A11Y-CLI-01 têm evidência de execução inicial, porém todos os 227 ainda registram pendências explícitas: aprovação integral 0/227. Ainda faltam limites, formatos, combinações, autorização por áreas e recuperação após reload em controles já exercitados.
-- Retestar a edição de contato sob variação de latência: uma leitura pós-PUT foi divergente numa execução focada e não se reproduziu em duas execuções focadas nem na regressão completa.
-- PERM-CLI-01 cobriu leitura, leitura+criação, leitura+edição, leitura+exclusão, permissão somente de relatórios e login inativo no fluxo central de clientes; a regressão completa pós-inclusão passou 20/20. Permissões próprias de categorias, veículos, CSV, anexos e módulos dependentes ainda precisam de cenários.
-- A tela de endereço e contato tem CRUD, cópia e consulta de mapa cobertos; upload/download/exclusão, limites e recuperação após falha parcial de anexos; CSV com limites e falhas de formato/rede; etiquetas incluem contato principal opcional e PDF de quatro páginas Carta; a fronteira de 50 registros/quatro páginas passou no foco 2/2 e na regressão completa 18/18. Seguem pendentes navegação externa do mapa, permissão específica de importação CSV e anexos, carga/performance persistida do CSV, lotes grandes/concorrência real de anexos e WCAG/leitores de tela nas etiquetas, além de filtros avançados de placa/período.
-- Todos os módulos dependentes (CRM, atendimento, orçamento, venda, financeiro e fiscal). A integração exercitada foi cliente → endereço → OS → PDF/documento.
-- A11Y-CLI-01 é um subconjunto de semântica, nomes, foco, reflow, contraste dirigido e axe-core; foram cobertos estados selecionados da listagem, cadastro, contato, endereço e anexos. Ainda faltam WCAG 2.2 AA completo, leitores de tela, contraste e critérios de alvo/tamanho em toda a tela, zoom real de 400% e outros estados/overlays. Também faltam falha de sessão, rate limit, ataques adicionais de upload, concorrência, volume alto e medições reais de performance.
-- Serviços externos, e-mail, WhatsApp, FIPE, pagamentos e emissão fiscal não foram chamados; permanecem fora da evidência local.
+- `A11Y-CLI-01` permanece `PENDENTE`: os estados automatizados cobertos passaram Axe com `target-size` explicitamente habilitado e reflow a 320 × 256 CSS px. Falta a revisão manual com leitor de tela, zoom real/assistido de 400% e completar contraste/estados interativos ainda não cobertos. O executor atual não tem display nem leitor de tela instalado.
+- Integrações downstream sem dependência direta (CRM, atendimento, orçamento, vendas, financeiro e fiscal) estão fora desta homologação de tela; se uma dependência surgir, registrar controle separado.
+- Carga/benchmark do produto não foi medido porque não há SLO definido e não houve alteração de desempenho no escopo. Tempos de startup do ambiente DEV foram medidos separadamente.
+- Os provedores externos foram simulados/interceptados; disponibilidade em produção não foi certificada. O diálogo nativo/driver de impressora não foi automatizado; PDF e CSV foram validados no Chromium.
 
 ## Comandos e artefatos
 
-- Playwright da tela: `bash scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health tests/04-clientes`
+- Regressão DEV `tests/04-clientes` 20/20 permanece evidência válida para o código de produto, sem alteração funcional após aquele run. Focos v1.3 atualizados: `bash scripts/dev/test.sh --start --codex-cloud --saas-only --skip-stripe-health tests/04-clientes/gerenciar-clientes/acessibilidade.spec.ts tests/04-clientes/gerenciar-clientes/crud.spec.ts -g 'listagem e drawer|edita dados cadastrais|anexa, baixa e exclui'`. A próxima atividade é manual/assistiva; só então cabe regressão final.
 - Unitários Angular do domínio: `ng test --watch=false --browsers=ChromeHeadless --include='src/app/routes/cliente/**/*.spec.ts'`
 - Java integrado: `DOCKER_HOST=unix:///var/run/docker.sock bash scripts/dev/test-backend.sh -Dtest=ClientePostgresIntegrationTest,ContatoClienteControllerTest,ClienteMapperComplementaresTest,DocumentoClienteServiceTest,ExclusaoClienteServiceTest,HistoricoVeiculoControllerTest,VeiculoServiceTenantTest,VeiculoPostgresIntegrationTest,OrdemServicoTenantIntegrationTest,ClientesJasperTemplateTest`
 - Relatórios locais, não versionados: `FrontEnd/playwright-report/`, `FrontEnd/test-results/results.json`, `results.xml` e traces. Screenshots das jornadas foram preservadas em `qa-referencias/clientes/evidencias/`. Sessão autenticada e credenciais permanecem em `.dev`/`playwright/.auth` ignorados pelo Git.

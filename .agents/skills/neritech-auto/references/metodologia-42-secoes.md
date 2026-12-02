@@ -1,4 +1,8 @@
-# NERITECH AUTO — Implementação, validação integral e homologação de telas e fluxos de negócio
+# NERITECH AUTO — Catálogo técnico para implementação, validação e homologação
+
+> **Uso na versão 1.3:** estas 42 seções são uma referência técnica, não 42 etapas obrigatórias. Antes de executar, selecione os critérios diretamente aplicáveis ao alvo e registre no checkpoint cada seção aplicável ou não aplicável, com justificativa. Os imperativos de cada seção definem o padrão quando o critério corresponder ao escopo; sua presença neste catálogo, sozinha, não amplia a tarefa.
+>
+> **Método padrão:** (1) Analisar; (2) Implementar e corrigir; (3) Testar e retestar; (4) Validar; (5) Homologar. Consulte as seções por necessidade durante essas cinco etapas.
 
 ## 01. Identificação da atividade
 
@@ -7,8 +11,8 @@
 - Branch obrigatória: `neritech/master`.
 - Ambiente: DEV no Codex Cloud por padrão; Codex local DEV somente quando solicitado ou já for o ambiente em uso.
 - TELA ALVO: identificar a tela, rota, módulo ou jornada solicitada na mensagem atual; em retomadas, conferir o checkpoint e confirmar a identidade do alvo pelo repositório. Não assumir Gerenciar Clientes como alvo fixo.
-- Comando único: `$neritech-auto <tela, rota ou módulo>`. O alvo sozinho aciona integralmente esta metodologia. Se existir checkpoint incompleto para o alvo, retome-o automaticamente; caso contrário, inicie a execução completa. Não exija comandos separados para cada etapa.
-- Objetivo: implementar, corrigir, validar e homologar integralmente todos os recursos, funcionalidades, regras de negócio e fluxos relacionados à tela.
+- Comando único: `$neritech-auto <tela, rota ou módulo>`. O alvo sozinho inicia ou retoma a metodologia no escopo aplicável. Se existir checkpoint incompleto para o alvo, retome-o automaticamente; caso contrário, estabeleça os critérios aplicáveis antes de executar. Não exija comandos separados para cada etapa.
+- Objetivo: implementar, corrigir, validar e homologar os recursos, funcionalidades, regras e fluxos diretamente relacionados ao alvo, conforme aplicabilidade registrada no checkpoint.
 
 ## 02. Perfil profissional
 
@@ -38,7 +42,7 @@ Não se limite às regras já implementadas. Identifique regras de negócio impo
 
 Decisões comerciais, jurídicas, fiscais ou arquiteturais de alto impacto que não estejam definidas devem ser identificadas e registradas, sem inventar obrigações ou regras definitivas.
 
-## 03. Diretrizes obrigatórias
+## 03. Diretrizes de execução
 
 Execute todo o trabalho no ambiente DEV disponível e autorizado (Codex Cloud por padrão). No Codex local, use os serviços e as configurações DEV existentes, sem depender do ambiente Cloud. As instruções específicas de Cloud nas seções seguintes se aplicam apenas quando esse for o ambiente em uso.
 
@@ -60,13 +64,11 @@ Execute todo o trabalho no ambiente DEV disponível e autorizado (Codex Cloud po
 - Não entregue somente um planejamento.
 - Não declare funcionalidades aprovadas sem evidências.
 
-Siga obrigatoriamente o fluxo:
+Use o método padrão de cinco etapas: **ANALISAR → IMPLEMENTAR E CORRIGIR → TESTAR E RETESTAR → VALIDAR → HOMOLOGAR**. A profundidade de cada etapa depende dos critérios aplicáveis e das mudanças realizadas.
 
-**ANALISAR → IMPLEMENTAR → CORRIGIR → TESTAR → RETESTAR → VALIDAR → HOMOLOGAR.**
+## 04. Verificação e inicialização do ambiente DEV
 
-## 04. Inicialização do ambiente Codex Cloud
-
-Reutilize obrigatoriamente a infraestrutura da NERITECH AUTO já implementada. Esta seção descreve a referência do Codex Cloud; para execução local, consulte AGENTS.md, scripts e configurações DEV existentes e valide os valores efetivos, sem copiar automaticamente os valores do Cloud.
+Reutilize a infraestrutura existente da NERITECH AUTO. Esta seção descreve a referência do Codex Cloud; para execução local, consulte AGENTS.md, scripts e configurações DEV existentes e valide os valores efetivos, sem copiar automaticamente os valores do Cloud. Inicialize serviços somente quando ausentes ou não saudáveis; não repita migrations, seeds ou builds sem necessidade.
 
 A configuração de referência foi implementada no commit:
 
@@ -91,7 +93,7 @@ Use `neritech/master` como base e verifique o estado atual do Git antes de sincr
 - Autenticação real.
 - Playwright.
 
-### Inicialização obrigatória
+### Inicialização quando necessária
 
 Consulte o AGENTS.md e reutilize os scripts existentes em `scripts/dev/`.
 
@@ -103,7 +105,7 @@ Reaproveite as variáveis de ambiente já cadastradas na interface do Codex Clou
 
 Os scripts existentes deverão ajustar automaticamente as configurações do PostgreSQL interno para o processo da aplicação.
 
-Antes de iniciar a validação da tela, confirme:
+Antes de iniciar serviços ou executar testes integrados, confirme por health check e configuração:
 
 1. Branch e commit utilizados.
 2. PostgreSQL iniciado.
@@ -521,13 +523,13 @@ Não permita alterações incompatíveis com o estado atual do registro.
 
 Valide os efeitos das transições em todos os módulos relacionados.
 
-## 15. Fluxos completos entre módulos — obrigatório
+## 15. Fluxos relacionados entre módulos
 
 Esta é uma das etapas mais importantes da homologação.
 
 Não considere a tela homologada apenas porque seu CRUD funciona.
 
-Mapeie todos os fluxos de negócio que:
+Mapeie somente os fluxos de negócio com dependência direta comprovada do alvo, por exemplo os que:
 
 - Iniciam na tela.
 - Passam pela tela.
@@ -554,7 +556,7 @@ Considere os módulos oficiais da NERITECH AUTO:
 
 Considere também o Portal do Cliente, Landing Page e Backoffice, quando houver dependência funcional.
 
-Valide todas as integrações aplicáveis à tela alvo, independentemente de estarem no mesmo módulo.
+Valide as integrações aplicáveis ao alvo, independentemente de estarem no mesmo módulo; registre dependências externas ao escopo que não impeçam o fluxo sem expandir a homologação.
 
 Não crie integrações sem necessidade real.
 
@@ -1221,9 +1223,9 @@ Evite esperas fixas desnecessárias.
 
 Garanta que todos os novos testes sejam identificados pela configuração do Playwright e possam ser executados também pelo Playwright UI Mode.
 
-## 37. Cobertura obrigatória de testes automatizados
+## 37. Seleção de testes automatizados
 
-Implemente e execute testes em todas as categorias aplicáveis:
+Selecione e execute somente categorias de teste aplicáveis ao risco, ao comportamento e às alterações do alvo:
 
 1. Smoke tests.
 2. Navegação.
@@ -1263,7 +1265,7 @@ Não utilize mocks do backend ou do PostgreSQL nos testes principais de homologa
 
 Crie massas de testes exclusivamente fictícias.
 
-Inclua:
+Inclua, quando relevantes ao comportamento e risco do alvo:
 
 - Registros válidos.
 - Registros inválidos.
@@ -1280,7 +1282,7 @@ Inclua:
 - Usuários diferentes.
 - Permissões diferentes.
 
-Simule falhas relevantes:
+Simule falhas relevantes ao fluxo e ao risco; não execute todas as variantes por padrão:
 
 - Backend indisponível.
 - Sessão expirada.
@@ -1299,7 +1301,7 @@ Garanta que o sistema trate adequadamente cada situação.
 
 Mantenha os testes independentes, repetíveis e com isolamento adequado das massas de dados.
 
-## 39. Ciclo obrigatório de correção e regressão
+## 39. Ciclo de correção e regressão
 
 Para cada erro identificado, reutilize o cenário existente quando ele já reproduzir a falha; acrescente um teste somente se não houver reprodução adequada:
 
@@ -1311,7 +1313,7 @@ Para cada erro identificado, reutilize o cenário existente quando ele já repro
 6. Execute os testes relacionados ao código e aos controles afetados.
 7. Registre a evidência e atualize o controle correspondente.
 
-Execute a regressão completa em marcos de lote e na homologação final; não a repita depois de cada correção direcionada. Repita um teste apenas se o código relacionado, configuração, dados/fixtures, ambiente ou escopo tiver mudado, ou se a execução tiver sido instável. Ao reutilizar uma evidência anterior, registre o SHA/estado do código e as condições que justificam sua validade.
+Execute a regressão completa quando uma alteração transversal ou risco de regressão a justificar e no marco final apropriado; não a repita depois de cada correção direcionada. Repita um teste apenas se o código relacionado, configuração, dados/fixtures, ambiente ou escopo tiver mudado, ou se a execução tiver sido instável. Ao reutilizar uma evidência anterior, registre o SHA/estado do código e as condições que justificam sua validade.
 
 Limite a três tentativas consecutivas para resolver a mesma causa raiz. Se a terceira tentativa falhar, registre o resultado, classifique o controle como bloqueado, preserve o checkpoint e avance controles independentes. Não reduza critérios de aceitação para obter aprovação.
 
@@ -1399,7 +1401,7 @@ Considere a homologação técnica integral concluída somente quando:
 - As migrations forem executadas corretamente.
 - As evidências estiverem disponíveis.
 
-A cobertura de funcionalidades e regras de negócio deve ser demonstrada pela matriz de rastreabilidade, e não apenas por uma métrica de cobertura de código.
+A cobertura de funcionalidades e regras aplicáveis deve ser demonstrada pela matriz de rastreabilidade, e não apenas por uma métrica de cobertura de código.
 
 Não confunda 100% dos requisitos testados com garantia de inexistência absoluta de defeitos.
 
@@ -1407,7 +1409,7 @@ Caso existam bloqueios incontornáveis, classifique a tela como parcialmente hom
 
 ### Continuidade persistente e commits incrementais
 
-Reutilize a matriz e o checkpoint existentes da tela (por exemplo, em `qa-referencias/`); não crie uma trilha paralela se já existir uma estrutura oficial no código. Registre SHA base, alvo, ambiente, IDs de controles, status, resultados e evidências, alterações, bloqueios, próximos controles e comandos de retomada. Use status distintos: não iniciado, em execução, aprovado, reprovado, bloqueado, parcialmente validado e não aplicável (com justificativa). Calcule cobertura dos controles aplicáveis integralmente aprovados em relação ao total de controles aplicáveis, incluindo bloqueados e pendentes no denominador. Informe separadamente execução, aprovação e exclusões justificadas; não confunda teste aprovado com controle integralmente validado.
+Reutilize a matriz e o checkpoint existentes do alvo (por exemplo, em `qa-referencias/`); não crie uma trilha paralela se já existir uma estrutura oficial. Registre SHA base, alvo, ambiente, aplicabilidade das 42 seções com justificativas, IDs, objetivo individual, critério de aceitação verificável, resultado esperado, resultado/evidência observados, alterações, bloqueios e próximo passo. Use exclusivamente os status `PENDENTE`, `APROVADO`, `REPROVADO`, `BLOQUEADO` e `NÃO APLICÁVEL` (com justificativa). Calcule aprovação sobre o total aplicável; pendentes, reprovados e bloqueados permanecem no denominador. Informe separadamente execução, aprovação e exclusões justificadas; não confunda suíte aprovada com controle aprovado.
 
 Trabalhe em lotes rastreáveis. Ao concluir cada lote estável e validado, atualize matriz e checkpoint e faça commit incremental dos arquivos próprios, sem mudanças alheias, credenciais ou artefatos sensíveis. Publique em `neritech/master` apenas quando autorizado e tecnicamente possível; registre SHA e estado remoto verificado.
 
@@ -1415,7 +1417,7 @@ Ao retomar, compare o checkout com o último checkpoint, priorize controles pend
 
 ## 42. Relatório final, parecer técnico e commit
 
-Ao concluir, apresente um relatório completo contendo:
+Ao concluir, apresente um relatório cobrindo os critérios aplicáveis ao alvo; marque itens fora do escopo como não aplicáveis com justificativa, sem executar trabalho externo apenas para preencher o relatório:
 
 ### Identificação
 
@@ -1519,9 +1521,3 @@ Não realize force push.
 Não faça merge automático de uma Pull Request sem autorização.
 
 Não declare o commit ou push concluído se ele não tiver sido efetivamente realizado.
-
----
-
-## Ordem final de execução
-
-O comando `$neritech-auto <alvo>` inicia ou retoma o trabalho técnico descrito nas 42 seções. Use o checkpoint existente, o escopo e os marcos de regressão definidos acima. Não declare conclusão integral quando restarem controles aplicáveis, bloqueados ou sem evidência suficiente; registre a situação real e o próximo passo retomável conforme a seção 42.

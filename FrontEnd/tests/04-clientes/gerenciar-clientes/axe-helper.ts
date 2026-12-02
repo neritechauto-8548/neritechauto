@@ -6,7 +6,12 @@ const tagsWcagAa = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 export async function violacoesAxeWcagAa(page: Page, escopos: string[]) {
   const builder = new AxeBuilder({ page });
   for (const seletor of escopos) builder.include(seletor);
-  const resultado = await builder.withTags(tagsWcagAa).analyze();
+  // Axe desativa `target-size` por padrão mesmo ao filtrar por wcag22aa.
+  // Habilitá-la explicitamente cobre o requisito 2.5.8 nos mesmos estados já varridos.
+  const resultado = await builder.options({
+    runOnly: { type: 'tag', values: tagsWcagAa },
+    rules: { 'target-size': { enabled: true } },
+  }).analyze();
   return resultado.violations.map(({ id, impact, nodes }) => ({
     id,
     impact,

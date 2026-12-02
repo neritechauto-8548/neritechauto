@@ -2,9 +2,11 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+test_script_started_at=$SECONDS
 codex_cloud=0
 saas_only=0
 skip_stripe_health=0
+start_environment=0
 show_list=0
 mode=all
 playwright_args=()
@@ -14,11 +16,12 @@ for argument in "$@"; do
     --saas-only) saas_only=1; mode=saas ;;
     --backoffice-only) mode=backoffice ;;
     --skip-stripe-health) skip_stripe_health=1 ;;
+    --start) start_environment=1 ;;
     --list) show_list=1 ;;
     *) playwright_args+=("$argument") ;;
   esac
 done
-if (( codex_cloud )); then export DEV_ENV_FILE=/dev/null; fi
+if (( codex_cloud )); then export DEV_ENV_FILE="$SCRIPT_DIR/../../.dev/codex-cloud-runtime.env"; fi
 source "$SCRIPT_DIR/common.sh"
 dev_use_node22
 
@@ -34,10 +37,20 @@ if (( show_list )); then
 fi
 
 dev_load_env
-if (( codex_cloud )); then
-  dev_ensure_codex_postgres
-  dev_ensure_qa_credentials
+service_args=()
+(( codex_cloud )) && service_args+=(--codex-cloud)
+(( saas_only )) && service_args+=(--saas-only)
+service_check_started_at=$SECONDS
+if (( start_environment )); then
+  "$SCRIPT_DIR/start.sh" "${service_args[@]}"
+  service_check_activity="startup e health DEV"
+else
+  "$SCRIPT_DIR/health.sh" "${service_args[@]}"
+  service_check_activity="verificação dos serviços DEV"
 fi
+dev_log_duration "$service_check_activity" "$service_check_started_at"
+
+if (( codex_cloud )); then dev_ensure_qa_credentials; fi
 if [[ "$mode" != backoffice ]]; then
   [[ -n "${PLAYWRIGHT_DEV_ADMIN_USER:-}" && -n "${PLAYWRIGHT_DEV_ADMIN_PASSWORD:-}" ]] || {
     dev_error "Configure PLAYWRIGHT_DEV_ADMIN_USER/PASSWORD com conta autorizada da empresa QA antes de testar o DEV."; exit 1;
@@ -56,19 +69,19 @@ if [[ "$mode" != saas ]]; then
   }
 fi
 
-start_args=()
-(( codex_cloud )) && start_args+=(--codex-cloud)
-(( saas_only )) && start_args+=(--saas-only)
-"$SCRIPT_DIR/start.sh" "${start_args[@]}"
 if (( ! skip_stripe_health )); then "$SCRIPT_DIR/stripe-health.sh"; fi
 
 cd "$DEV_ROOT/FrontEnd"
 status=0
 if [[ "$mode" != backoffice ]]; then
+  suite_started_at=$SECONDS
   dev_yarn playwright test --project=dev-admin-chromium "${playwright_args[@]}" || status=$?
+  dev_log_duration "suíte Playwright SaaS" "$suite_started_at"
 fi
 if [[ "$mode" != saas ]]; then
+  suite_started_at=$SECONDS
   dev_yarn playwright test --config playwright.backoffice.dev.config.ts "${playwright_args[@]}" || status=$?
+  dev_log_duration "suíte Playwright Backoffice" "$suite_started_at"
 fi
 if [[ -f "$DEV_ROOT/FrontEnd/test-results/results.json" ]]; then
   node - "$DEV_ROOT/FrontEnd/test-results/results.json" <<'JS'
@@ -81,4 +94,5 @@ else
   [[ "$status" -ne 0 ]] || status=1
 fi
 dev_log "Relatórios: FrontEnd/playwright-report/ e FrontEnd/test-results/."
+dev_log_duration "execução total do test.sh" "$test_script_started_at"
 exit "$status"

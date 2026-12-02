@@ -11,7 +11,7 @@ for argument in "$@"; do
     *) printf '[dev] ERRO: opção desconhecida: %s.\n' "$argument" >&2; exit 2 ;;
   esac
 done
-if (( codex_cloud )); then export DEV_ENV_FILE=/dev/null; fi
+if (( codex_cloud )); then export DEV_ENV_FILE="$SCRIPT_DIR/../../.dev/codex-cloud-runtime.env"; fi
 source "$SCRIPT_DIR/common.sh"
 dev_use_java21
 if (( ! confirmed )); then

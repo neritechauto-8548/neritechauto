@@ -3,22 +3,24 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 codex_cloud=0
+postgres_ready=0
 args=()
 for argument in "$@"; do
   case "$argument" in
     --codex-cloud) codex_cloud=1 ;;
+    --postgres-ready) postgres_ready=1 ;;
     *) args+=("$argument") ;;
   esac
 done
-if (( codex_cloud )); then export DEV_ENV_FILE=/dev/null; fi
+if (( codex_cloud )); then export DEV_ENV_FILE="$SCRIPT_DIR/../../.dev/codex-cloud-runtime.env"; fi
 source "$SCRIPT_DIR/common.sh"
 dev_use_java21
 if [[ "${args[0]:-}" != "--confirm-dev" || ${#args[@]} -ne 1 ]]; then
-  dev_error "Uso: bash scripts/dev/migrate.sh --confirm-dev [--codex-cloud] (faz backup e aplica migrations somente no DEV)."
+  dev_error "Uso: bash scripts/dev/migrate.sh --confirm-dev [--codex-cloud] [--postgres-ready] (faz backup e aplica migrations somente no DEV)."
   exit 2
 fi
 dev_load_env
-if (( codex_cloud )); then dev_ensure_codex_postgres; fi
+if (( codex_cloud && ! postgres_ready )); then dev_ensure_codex_postgres; fi
 dev_validate_database_target
 command -v psql >/dev/null || { dev_error "psql não encontrado; migrations canceladas."; exit 1; }
 command -v java >/dev/null || { dev_error "JDK 21 não encontrado."; exit 1; }

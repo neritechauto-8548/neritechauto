@@ -24,7 +24,7 @@ public class ItensConfiguracaoService {
         "FINANCEIRO_ETIQUETA", "etiquetas_financeiras", "VENDA_DIRETA_ETIQUETA", "etiquetas_venda_direta",
         "ORDEM_SERVICO_ETIQUETA", "etiquetas_ordem_servico",
         "ORDEM_SERVICO_TAG_ITEM", "tags_itens_ordem_servico_empresa");
-    private static final Set<String> CORES = Set.of("#2D2D2D", "#899198", "#FF4D55", "#E83E7A", "#BA42D2", "#7544E8", "#4367E8", "#2585DA", "#16A7B9", "#12B886", "#3BB956", "#7EC51D", "#F3A900", "#FF7A00", "#FFFFFF00");
+    private static final Set<String> CORES = Set.of("#2D2D2D", "#343A40", "#899198", "#FF4D55", "#E83E7A", "#BA42D2", "#7544E8", "#4367E8", "#2585DA", "#16A7B9", "#12B886", "#3BB956", "#7EC51D", "#F3A900", "#FF7A00", "#FFFFFF00");
     public record Item(Long id, String grupo, String descricao, String cor, java.time.LocalDateTime atualizadoEm) {}
     public record Alteracao(String grupo, String descricao, String cor) {}
     private final JdbcTemplate jdbc;

@@ -28,7 +28,79 @@
 **Commit publicado do teclado dos diálogos de etiquetas:** `9043e5e7` (`fix(clientes): trap keyboard focus in label dialogs`), confirmado em `origin/neritech/master`.
 **Commit publicado do limite superior de etiquetas:** `a4f0d53b` (`test(clientes): cover fifty label page limit`), confirmado em `origin/neritech/master`.
 **Último commit de código publicado desta retomada:** `3ecd6399` (`fix(clientes): verify CRUD drawers across themes`), confirmado em `origin/neritech/master`.
-**Estado:** **PARCIALMENTE HOMOLOGADO**
+**Estado atual v1.3:** **PARCIALMENTE HOMOLOGADO — 228/229 controles aplicáveis aprovados (99,6%)**
+
+## Retomada confirmada — 02/12/2026 UTC
+
+O checkout está em `neritech/master`, com `HEAD` `90a546e4` e alterações locais preservadas. A atualização abaixo substitui os totais/pendências dos checkpoints históricos mais adiante neste arquivo; os registros antigos permanecem como trilha de execução, não como status atual.
+
+- A metodologia oficial está na v1.3: cinco etapas, catálogo seletivo das 42 seções, critérios objetivos por controle, reutilização de evidências e até três tentativas por causa raiz.
+- Auditoria da matriz anterior: 225 bindings visíveis/ações e dois controles transversais (227 total). “Exercitado/Parcialmente validado” era um campo de histórico, enquanto a existência de qualquer texto em “Pendência” mantinha todas as linhas como pendentes. Isso produziu 0 aprovações, apesar de evidências positivas, sem distinguir o critério básico provado de variantes adicionais. As 12 famílias com binding repetido foram revisadas: contexto, rótulo e interação diferentes justificam os casos de máscara/dialog, CPF/CNPJ, botões de fechar e cancelamento; não foram criados clones para aumentar o percentual.
+- A matriz normativa agora tem 229 controles: os 227 existentes revisados e dois controles independentes para veículos e categorias, que usam autoridades, rotas/endpoints e operações próprios. São 228 `APROVADO`, 1 `PENDENTE`, 0 `REPROVADO`, 0 `BLOQUEADO` e 0 `NÃO APLICÁVEL`. Todos os 229 critérios da matriz são aplicáveis à tela; nenhum foi excluído do denominador. As justificativas de não aplicabilidade das seções do catálogo estão na tabela abaixo; não se tornam controles pendentes.
+- `PERM-CLI-01`, `PERM-VEI-01` e `PERM-CAT-01` foram validados com contas/grupos reais de QA, UI e API. O único pendente é `A11Y-CLI-01`: os estados automatizados passaram WCAG/Axe com `target-size` habilitado; seguem sem prova a revisão manual com leitor de tela real, zoom real/assistido de 400% e estados/contrastes não cobertos. O executor não tem display nem leitor de tela. A viewport 320 × 256 CSS px comprova reflow correspondente à largura de 400%, não zoom real.
+- Ambiente DEV: PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, `SELECT 1`, 30 migrations Flyway até V385; backend :8080 e Angular :4200 saudáveis durante testes. Nenhum banco foi recriado e não houve acesso a HML/PRD.
+- Resultados: Angular focado 14/14 em 26,85 s; build Java `-DskipTests package` em 14,4 s; regressão Playwright DEV `tests/04-clientes` 20/20 em 339,93 s (1 setup de autenticação real + 19 cenários, zero falhas/skips/instabilidade); foco de permissões atualizado 2/2 em 62,53 s. Detalhes e condições: [rodada v1.3](evidencias/rodada-homologacao-v1.3-2026-12-02.md). Continuidade v1.3: Playwright focado de acessibilidade 2/2; CRUD contato/endereço 2/2; anexos 2/2. A regra Axe `target-size` foi habilitada explicitamente; 16 análises nos estados listagem/drawer, contato/endereço e anexos em dois temas não reportaram violações. Reflow a 320 × 256 CSS px e ação final do formulário alcançável.
+- A regressão 20/20 foi executada antes de acrescentar as últimas asserções do próprio teste de permissões; não houve alteração de produto depois dela. Essas asserções novas foram executadas no foco atualizado 2/2, sem repetir a regressão inteira.
+- O Playwright limpou suas fixtures. Um cliente/veículo sintético antigo foi removido pela API autenticada após conferência de IDs e marcadores. PostgreSQL confirmou zero clientes `QA Perfil Clientes%`, zero categorias `Categoria Perfil%` e ausência dos IDs antigos consultados.
+- Defeito corrigido durante o foco: o seletor de categoria oferecia a cor inicial `#343A40`, ausente na whitelist do serviço, gerando HTTP 422. A paleta backend agora aceita a cor apresentada pela UI. Também foram corrigidos a geração de placa Mercosul inválida no fixture e a ordem de limpeza de veículo/cliente no teste.
+- Eficiência de inicialização: scripts DEV validam e reutilizam serviços saudáveis, rejeitam PID zumbi e limitam a 5 s o health check anterior. A v1.3 corrigiu o parser do `start.sh`: readiness do Spring está envelopado em `data.status`, não no campo raiz. O runner integrado inicializou backend (28 s) e Angular (55 s); Flyway não tinha pendências. Porta incompatível permanece preservada.
+
+## Aplicabilidade do catálogo das 42 seções
+
+As 42 seções são referência seletiva. Os critérios marcados fora do escopo não viram controles pendentes nem atividade obrigatória; cada exclusão abaixo tem justificativa. As demais seções são aplicáveis ao fluxo e evidenciadas pelos controles, testes e checkpoint histórico indicado.
+
+| Seção | Decisão e justificativa para Gerenciar Clientes |
+|---|---|
+| 01 Identificação | Aplicável: alvo `/cliente/listar`, branch e ambiente registrados. |
+| 02 Perfil profissional | Aplicável como referência para análise de negócio, segurança e QA. |
+| 03 Diretrizes | Aplicável: escopo DEV, preservação de dados e regras de publicação usados nesta rodada. |
+| 04 Ambiente DEV | Aplicável: PostgreSQL, Flyway, backend, Angular, autenticação e Playwright verificados. |
+| 05 Engenharia reversa | Aplicável: componentes, rotas, permissões e endpoints ligados às operações foram revisados. |
+| 06 Inventário | Aplicável: os 225 bindings e dois controles transversais existentes foram preservados/revistos; dois controles independentes de veículo e categoria completam 229. |
+| 07 Matriz | Aplicável: cada linha recebeu objetivo, aceite, esperado, observado, evidência e status. |
+| 08 Regras de oficina | Aplicável: documentos, cliente, veículo, categoria, status e vínculo foram mantidos no fluxo real. |
+| 09 Campos | Aplicável: evidências de valores/limites existentes foram reutilizadas; novos checks foram direcionados ao campo alterado. |
+| 10 Máscaras/documentos | Aplicável: CPF/CNPJ e placas têm critérios próprios e evidências anteriores. |
+| 11 CRUD | Aplicável: CRUD de cliente e dependências foi coberto na regressão. |
+| 12 Botões/ações | Aplicável: asserções de UI cobrem ações do fluxo e gates por permissão. |
+| 13 Pesquisa/tabelas | Aplicável: filtros, colunas, sort e navegação mantidos na regressão. |
+| 14 Status/ciclo de vida | Aplicável: criar, editar, excluir e inativar permanecem cobertos. |
+| 15 Fluxos relacionados | Aplicável somente para categoria, endereço, documento, veículo e histórico diretamente ligados ao cliente. |
+| 16 Jornadas | Aplicável: fluxo real de sessão, carteira, detalhe, anexos e veículo foi exercitado. |
+| 17 Impactos downstream | Parcial. Veículos/histórico e vínculos diretos são aplicáveis; CRM, atendimento, orçamento, vendas, financeiro e fiscal não têm dependência comprovada nesta tela e ficam fora do escopo. |
+| 18 Integridade transacional | Aplicável: exclusão com veículo vinculado é bloqueada; fixtures limpas na ordem válida. |
+| 19 Backend | Aplicável: controladores Java alterados foram compilados e exercitados por API real. |
+| 20 APIs | Aplicável: respostas 200/201/204/403 e regra de categoria foram verificadas. |
+| 21 PostgreSQL/Flyway | Aplicável: consulta real, histórico V385 e limpeza DEV; nenhuma migration nova. |
+| 22 Arquitetura | Aplicável: guardas, authorities e regras reutilizam componentes existentes. |
+| 23 Segurança | Aplicável: sessão real, negações, anexos, grupos e tenant foram testados. |
+| 24 Permissões | Aplicável: grants de cliente, veículo e categoria foram separados e verificados. |
+| 25 Multiempresa | Aplicável: cenário de duas empresas permaneceu na regressão 20/20. |
+| 26 LGPD/auditoria | Parcial. CPF/CNPJ usam fixtures sintéticas e capturas sanitizadas; campos de consentimento têm evidência anterior. A tela não apresenta consulta de trilha de auditoria, então visualização de auditoria não é critério desta UI. |
+| 27 UX/UI | Aplicável: gates da UI e estados existentes permaneceram na regressão; estilos de tela não foram redesenhados nesta correção. |
+| 28 Tipografia | Parcial/reutilizado: esta rodada não alterou tipografia; o critério não é reexecutado sem alteração visual relevante. |
+| 29 Formulários/dialogs | Aplicável: diálogo de categoria, drawer de cliente, anexos e estados de permissão verificados. |
+| 30 Feedback | Aplicável: erro 403/422 e estados de sucesso/negação passaram pelos cenários correspondentes. |
+| 31 Responsividade | Aplicável por evidência existente de reflow até 320 CSS px; não houve mudança de layout. |
+| 32 Acessibilidade | Parcial: 16 análises Axe, incluindo `target-size`, e reflow a 320 × 256 CSS px passaram nos estados automatizados; leitor de tela, zoom real/assistido e estados manuais ainda pendentes. |
+| 33 Performance | Não aplicável para carga/benchmark do produto: não há SLO ou alteração de desempenho da tela no escopo. Tempo de setup/compilação/startup foi medido à parte para corrigir desperdício de ambiente. |
+| 34 Integrações externas | Parcial: contratos são simulados/interceptados em DEV; disponibilidade de provedores externos em produção não é critério desta homologação. |
+| 35 Relatórios/exportação | Aplicável para CSV/PDF verificados. Diálogo nativo de impressão e impressora física são não aplicáveis ao fluxo automatizado Chromium. |
+| 36 Playwright/autenticação | Aplicável: login real e contexto DEV, sem sessão versionada. |
+| 37 Seleção de testes | Aplicável: testes focados após alterações e regressão completa apenas no marco final. |
+| 38 Dados/casos negativos | Aplicável: fixtures sintéticas, permissões negadas, códigos inválidos e limpeza. |
+| 39 Correção/regressão | Aplicável: correções pela causa raiz, foco e regressão final; tentativas limitadas. |
+| 40 Evidências | Aplicável: esta rodada versionada e evidências anteriores foram vinculadas à matriz. |
+| 41 Critérios/checkpoint | Aplicável: status normativos e checkpoint atualizados antes da publicação. |
+| 42 Relatório/commit | Aplicável: parecer real e revisão do diff concluídos; publicar o checkpoint parcial v1.3 na branch, mantendo `A11Y-CLI-01` pendente e sem GO para HML. |
+
+### Próxima retomada
+
+Não reiniciar a análise nem repetir os focos aprovados. Publicar agora este checkpoint parcial. Depois, completar a revisão manual/assistiva de `A11Y-CLI-01` em ambiente com leitor de tela e zoom real; só então executar uma regressão completa final e atualizar status/evidências. A homologação permanece parcial e sem GO para HML enquanto o controle aplicável estiver pendente.
+
+---
+
+## Histórico de execução anterior
 
 ## Ambiente confirmado
 
@@ -131,7 +203,7 @@
 - A tentativa intermediária mais recente antes do foco aprovado falhou no setup de autenticação com `ERR_CONNECTION_REFUSED` em `127.0.0.1:4200`; o script havia reutilizado um `ng serve` sem PID gerenciado. O serviço foi iniciado pelos scripts DEV e o foco aprovado foi concluído. O JSON local de resultado é sobrescrito por execução, portanto o histórico útil está registrado neste checkpoint e em `auditoria-eficiencia-2026-12-02.md`.
 - Isto é um conjunto direcionado, não certificação WCAG 2.2 AA: a listagem/drawer, nos dois temas, e seis estados de três drawers CRUD passaram as regras Axe selecionadas. A amostragem manual cobre textos selecionados. Leitores de tela, alvo/tamanho em toda a tela, zoom real de 400%, estados adicionais e outras telas/overlays permanecem abertos. `@axe-core/playwright` 4.14.1 e `axe-core` 4.14.1 estão nas dependências de desenvolvimento do Angular.
 
-## Pendências antes de homologação integral
+## Pendências do checkpoint histórico (substituídas pela v1.3)
 
 1. O inventário contém 227 controles aplicáveis: 225 originais e dois transversais. Todos têm execução registrada, mas cada linha mantém pendência; a aprovação integral é 0/227 (0%). A regressão completa anterior à última correção passou 18/20 e encontrou dois problemas de contraste; os ajustes passaram no foco 3/3. A regressão completa pós-correção permanece para o marco final. O resultado unitário 21/21 é do checkpoint anterior; a lógica TypeScript não mudou neste lote.
 2. Permissões centrais de clientes passaram; falta ampliar perfis para categorias, veículos, CSV, anexos e módulos integrados.

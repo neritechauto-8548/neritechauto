@@ -85,6 +85,14 @@ export class StartupService {
       ['perm_cliente_adicionar_clientes', 'CLIENTE_CRIAR'],
       ['perm_cliente_editar_clientes', 'CLIENTE_EDITAR'],
       ['perm_cliente_excluir_clientes', 'CLIENTE_EXCLUIR'],
+      ['perm_cliente_visualizar_veiculo', 'VEICULO_VISUALIZAR'],
+      ['perm_cliente_criar_veiculo', 'VEICULO_CRIAR'],
+      ['perm_cliente_editar_veiculo', 'VEICULO_EDITAR'],
+      ['perm_cliente_excluir_veiculo', 'VEICULO_EXCLUIR'],
+      ['perm_categoria_cliente_visualizar_categoria_cliente', 'CATEGORIA_CLIENTE_VISUALIZAR'],
+      ['perm_categoria_cliente_adicionar_categoria_cliente', 'CATEGORIA_CLIENTE_CRIAR'],
+      ['perm_categoria_cliente_editar_categoria_cliente', 'CATEGORIA_CLIENTE_EDITAR'],
+      ['perm_categoria_cliente_excluir_categoria_cliente', 'CATEGORIA_CLIENTE_EXCLUIR'],
     ]);
     let permissions = [...new Set((user?.permissions ?? []).flatMap(permissao => {
       const equivalente = permissoesClientes.get(permissao);

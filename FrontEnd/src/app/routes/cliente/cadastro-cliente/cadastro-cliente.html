@@ -125,9 +125,13 @@
         <div class="nt-client-record-name"><strong>{{ nomeExibicaoCliente }}</strong>
           @if (emPainelOS) { <small class="documento-cliente-painel-os">{{ model.cpfCnpj || 'Sem documento' }}</small> }
           <div class="nt-client-record-category">
-            <button type="button" class="nt-client-category-trigger" (click)="alternarCategoriasCliente()" [attr.aria-expanded]="categoriaAberta">
-              <span class="nt-client-category-color" [class.sem-cor]="!obterCorCategoriaCliente()" [style.backgroundColor]="obterCorCategoriaCliente()" aria-hidden="true"></span>{{ model.categoria || 'Selecionar' }}⌄
-            </button>
+            @if (canOpenClientCategoryPicker) {
+              <button type="button" class="nt-client-category-trigger" (click)="alternarCategoriasCliente()" [attr.aria-expanded]="categoriaAberta">
+                <span class="nt-client-category-color" [class.sem-cor]="!obterCorCategoriaCliente()" [style.backgroundColor]="obterCorCategoriaCliente()" aria-hidden="true"></span>{{ model.categoria || 'Selecionar' }}⌄
+              </button>
+            } @else {
+              <span class="nt-client-category-trigger" aria-label="Categoria do cliente">{{ model.categoria || '—' }}</span>
+            }
             @if (categoriaAberta) {
               <div class="nt-client-category-popover" role="group" aria-label="Categorias do cliente">
                 @if (criacaoCategoriaRapidaAberta) {
@@ -146,15 +150,21 @@
                     </div>
                   </div>
                 } @else {
-                  @if (carregandoCategoriasCliente) { <p>Carregando categorias…</p> }
-                  @else if (erroCategoriasCliente) { <p role="alert">{{ erroCategoriasCliente }}</p> }
-                  @else if (categoriasCliente.length) {
-                    @for (categoria of categoriasCliente; track categoria.id) {
-                      <button type="button" role="option" [attr.aria-selected]="model.categoria === categoria.descricao" (click)="selecionarCategoriaCliente(categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{ categoria.descricao }}</button>
-                    }
-                    @if (model.categoria) { <button type="button" role="option" (click)="selecionarCategoriaCliente(null)">Remover categoria</button> }
-                  } @else { <p>Nenhuma opção disponível</p> }
-                  @if (!isUxPreview) { <button type="button" class="nt-client-category-create-trigger" (click)="abrirCriacaoCategoriaRapida()">＋ &nbsp; Criar categoria rápida</button> }
+                  @if (canViewClientCategories) {
+                    @if (carregandoCategoriasCliente) { <p>Carregando categorias…</p> }
+                    @else if (erroCategoriasCliente) { <p role="alert">{{ erroCategoriasCliente }}</p> }
+                    @else if (categoriasCliente.length) {
+                      @for (categoria of categoriasCliente; track categoria.id) {
+                        <button type="button" role="option" [disabled]="!canAssignClientCategory" [attr.aria-selected]="model.categoria === categoria.descricao" (click)="selecionarCategoriaCliente(categoria)"><span [style.backgroundColor]="categoria.cor"></span>{{ categoria.descricao }}</button>
+                      }
+                      @if (model.categoria && canAssignClientCategory) { <button type="button" role="option" (click)="selecionarCategoriaCliente(null)">Remover categoria</button> }
+                    } @else { <p>Nenhuma opção disponível</p> }
+                  } @else {
+                    <p role="status">Seu perfil pode criar categorias, mas não pode consultar as existentes.</p>
+                  }
+                  @if (canCreateClientCategories && canAssignClientCategory) {
+                    <button type="button" class="nt-client-category-create-trigger" (click)="abrirCriacaoCategoriaRapida()">＋ &nbsp; Criar categoria rápida</button>
+                  }
                 }
               </div>
             }

@@ -116,8 +116,14 @@ test('listagem e drawer de clientes mantêm nomes acessíveis, teclado e reflow 
 
   expect(await controlesSemNome(page), 'controles interativos visíveis devem ter nome acessível').toEqual([]);
 
-  for (const width of [320, 375, 768, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const { width, height } of [
+    { width: 320, height: 256 }, // 1280 × 1024 CSS px com ampliação equivalente a 400%.
+    { width: 320, height: 900 },
+    { width: 375, height: 900 },
+    { width: 768, height: 900 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const overflow = await page.evaluate(() => ({
       document: document.documentElement.scrollWidth,
@@ -166,6 +172,22 @@ test('listagem e drawer de clientes mantêm nomes acessíveis, teclado e reflow 
   await expect(drawer).toBeVisible();
   await expect(drawer).toHaveAttribute('aria-modal', 'true');
   expect(await controlesSemNome(drawer), 'controles visíveis do drawer devem ter nome acessível').toEqual([]);
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const overflowZoom400Drawer = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    viewport: document.documentElement.clientWidth,
+  }));
+  expect(overflowZoom400Drawer.document, 'reflow equivalente a 400% sem rolagem horizontal no drawer').toBeLessThanOrEqual(overflowZoom400Drawer.viewport);
+  expect(overflowZoom400Drawer.body, 'conteúdo do drawer sem rolagem horizontal a 320 × 256 CSS px').toBeLessThanOrEqual(overflowZoom400Drawer.viewport);
+  const salvarNoZoom400 = drawer.getByRole('button', { name: /Cadastrar cliente/i });
+  await salvarNoZoom400.scrollIntoViewIfNeeded();
+  const limitesSalvarNoZoom400 = await salvarNoZoom400.boundingBox();
+  expect(limitesSalvarNoZoom400, 'ação final do formulário continua alcançável no reflow equivalente a 400%').not.toBeNull();
+  expect(limitesSalvarNoZoom400!.y + limitesSalvarNoZoom400!.height).toBeLessThanOrEqual(256);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const dimensoesFormulario = await drawer.evaluate(dialog => {
     const content = dialog.querySelector<HTMLElement>('.p-dialog-content')!;
     const form = content.querySelector<HTMLElement>('cadastro-cliente')!;

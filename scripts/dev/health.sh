@@ -2,22 +2,26 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+health_script_started_at=$SECONDS
 codex_cloud=0
 saas_only=0
+postgres_ready=0
 for argument in "$@"; do
   case "$argument" in
     --codex-cloud) codex_cloud=1 ;;
     --saas-only) saas_only=1 ;;
+    --postgres-ready) postgres_ready=1 ;;
     *) printf '[dev] ERRO: opção desconhecida: %s.\n' "$argument" >&2; exit 2 ;;
   esac
 done
-if (( codex_cloud )); then export DEV_ENV_FILE=/dev/null; fi
+if (( codex_cloud )); then export DEV_ENV_FILE="$SCRIPT_DIR/../../.dev/codex-cloud-runtime.env"; fi
 source "$SCRIPT_DIR/common.sh"
 dev_load_env
-if (( codex_cloud )); then dev_ensure_codex_postgres; fi
+if (( codex_cloud && ! postgres_ready )); then dev_ensure_codex_postgres; fi
 dev_validate_database_target
 
 command -v psql >/dev/null || { dev_error "psql não encontrado; instale PostgreSQL client tools."; exit 1; }
+database_health_started_at=$SECONDS
 database_user="$DATABASE_USERNAME_DEV"
 database_password="$DATABASE_PASSWORD_DEV"
 sslmode="$(dev_pg_sslmode)"
@@ -49,7 +53,9 @@ IFS='|' read -r migration_count successful_count latest_migration <<< "$flyway_i
   dev_error "O histórico Flyway está vazio ou contém migrations malsucedidas; confira o log privado do backend."; exit 1;
 }
 dev_log "Histórico Flyway lido: $successful_count migrations aplicadas; versão mais recente=$latest_migration. O backend também validou o histórico e não encontrou pendências."
+dev_log_duration "conexão, integridade e Flyway" "$database_health_started_at"
 
+services_health_started_at=$SECONDS
 dev_wait_for_url "http://127.0.0.1:8080/api/actuator/health/readiness" 3 \
   || { dev_error "Backend não está pronto ou não alcança o PostgreSQL DEV."; exit 1; }
 endpoints=(http://127.0.0.1:4200/auth/login)
@@ -64,3 +70,5 @@ if (( saas_only )); then
 else
   dev_log "API, Angular SaaS, Landing Page, Portal do Cliente e Backoffice responderam."
 fi
+dev_log_duration "health checks das aplicações" "$services_health_started_at"
+dev_log_duration "execução total do health.sh" "$health_script_started_at"

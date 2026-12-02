@@ -8,6 +8,14 @@ const PERMISSOES = {
   editarClientes: 10042,
   excluirClientes: 10046,
   relatoriosClientes: 10041,
+  excluirVeiculo: 10043,
+  visualizarVeiculo: 10044,
+  criarVeiculo: 10045,
+  editarVeiculo: 10051,
+  adicionarCategoria: 10552,
+  editarCategoria: 10553,
+  excluirCategoria: 10554,
+  visualizarCategoria: 10555,
 } as const;
 
 type GrupoQa = {
@@ -117,6 +125,8 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
 
   const sessoes: SessaoQa[] = [];
   const clientesCriados: number[] = [];
+  const veiculosCriados: number[] = [];
+  const categoriasCriadas: number[] = [];
   const cleanupErrors: string[] = [];
   let adminApi: APIRequestContext | undefined;
   let grupo: GrupoQa | undefined;
@@ -167,6 +177,20 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     const clienteAdminId = Number(clienteAdmin.id);
     expect(Number.isSafeInteger(clienteAdminId) && clienteAdminId > 0).toBe(true);
     clientesCriados.push(clienteAdminId);
+    const placaVeiculoPerfil = `QAR1${suffix.slice(0, 1)}23`;
+    const vehicleFixture = await adminApi.post('v1/veiculos', {
+      data: {
+        clienteId: clienteAdminId,
+        placa: placaVeiculoPerfil,
+        status: 'ATIVO',
+        dadosManuais: { marca: 'QA', modelo: `Veículo de perfil ${suffix}` },
+      },
+    });
+    expect(vehicleFixture.status(), 'o admin QA cria a fixture vinculada ao cliente').toBe(201);
+    const vehicleFixturePayload = payload<any>(await vehicleFixture.json());
+    const vehicleFixtureId = Number(vehicleFixturePayload.id);
+    expect(Number.isSafeInteger(vehicleFixtureId) && vehicleFixtureId > 0).toBe(true);
+    veiculosCriados.push(vehicleFixtureId);
 
     const readonlyLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
     sessoes.push(readonlyLogin.session);
@@ -182,14 +206,29 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
       'a carteira deve mostrar o cliente persistido no mesmo tenant').toBe(true);
     await expect(readonlyLogin.session.page.getByRole('heading', { level: 1, name: /Gerenciar clientes/i })).toBeVisible();
     await expect(readonlyLogin.session.page.getByRole('button', { name: /novo cliente/i })).toHaveCount(0);
+    await expect(readonlyLogin.session.page.locator('.nt-clients-csv-import')).toHaveCount(0);
+    await expect(readonlyLogin.session.page.locator('.nt-ref-category-picker')).toHaveCount(0);
     const readonlyClient = await readonlyLogin.session.api.get(`v1/clientes/${clienteAdminId}`);
     expect(readonlyClient.status()).toBe(200);
     expect(payload<any>(await readonlyClient.json()).nomeCompleto).toBe(clienteBaseName);
+    expect((await readonlyLogin.session.api.get('v1/itens-configuracao?grupo=CLIENTE_CATEGORIA')).status(),
+      'ler clientes não concede leitura das categorias').toBe(403);
+    expect((await readonlyLogin.session.api.post('v1/itens-configuracao', {
+      data: { grupo: 'CLIENTE_CATEGORIA', descricao: `Categoria negada ${suffix}`, cor: '#12B886' },
+    })).status(), 'ler clientes não concede criação de categorias').toBe(403);
+    expect((await readonlyLogin.session.api.get(`v1/clientes/${clienteAdminId}/documentos`)).status(),
+      'a permissão de leitura de clientes autoriza consultar os anexos').toBe(200);
+    expect((await readonlyLogin.session.api.post(`v1/clientes/${clienteAdminId}/documentos/upload?tipoDocumento=OUTROS`, {
+      multipart: { file: { name: 'qa-sem-permissao.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nQA permission fixture') } },
+    })).status(), 'a permissão de leitura não autoriza enviar anexos').toBe(403);
+    expect((await readonlyLogin.session.api.delete(`v1/clientes/${clienteAdminId}/documentos/999999999`)).status(),
+      'a permissão de leitura não autoriza excluir anexos').toBe(403);
 
     await readonlyLogin.session.page.goto(`/cliente/editar/${clienteAdminId}`, { waitUntil: 'commit' });
     await expect(readonlyLogin.session.page.getByText(/pode consultar este cliente, mas não possui permissão/i)).toBeVisible();
     await expect(readonlyLogin.session.page.locator('button.nt-client-form-save').first()).toBeDisabled();
     await expect(readonlyLogin.session.page.locator('button.nt-client-record-remove')).toHaveCount(0);
+    await expect(readonlyLogin.session.page.locator('button.nt-client-record-attachments')).toBeDisabled();
     await readonlyLogin.session.page.screenshot({ path: testInfo.outputPath('perfil-clientes-somente-leitura.png'), fullPage: true });
 
     const deniedCreate = await readonlyLogin.session.api.post('v1/clientes', { data: clienteCriadoPerfil });
@@ -200,12 +239,37 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     expect(deniedUpdate.status(), 'a permissão de leitura não libera edição no backend').toBe(403);
     const deniedDelete = await readonlyLogin.session.api.delete(`v1/clientes/${clienteAdminId}`);
     expect(deniedDelete.status(), 'a permissão de leitura não libera exclusão no backend').toBe(403);
+    const deniedVehicleRead = await readonlyLogin.session.api.get(
+      `v1/veiculos/pagina?clienteId=${clienteAdminId}&page=0&size=10`,
+    );
+    expect(deniedVehicleRead.status(), 'a permissão de leitura de clientes não libera leitura de veículos').toBe(403);
+    expect((await readonlyLogin.session.api.get(`v1/veiculos/${vehicleFixtureId}`)).status())
+      .toBe(403);
+    expect((await readonlyLogin.session.api.put(`v1/veiculos/${vehicleFixtureId}`, {
+      data: {
+        clienteId: clienteAdminId, placa: placaVeiculoPerfil, status: 'ATIVO',
+        dadosManuais: { marca: 'QA', modelo: `Veículo de perfil ${suffix}` },
+      },
+    })).status(), 'a permissão de leitura de clientes não libera edição de veículos').toBe(403);
+    expect((await readonlyLogin.session.api.delete(`v1/veiculos/${vehicleFixtureId}`)).status(),
+      'a permissão de leitura de clientes não libera exclusão de veículos').toBe(403);
+    const deniedVehicleCreate = await readonlyLogin.session.api.post('v1/veiculos', {
+      data: { clienteId: clienteAdminId, placa: `QAR1${suffix.slice(0, 1)}23`, status: 'ATIVO' },
+    });
+    expect(deniedVehicleCreate.status(), 'a permissão de leitura não libera criação de veículos').toBe(403);
+    await readonlyLogin.session.page.goto('/veiculo', { waitUntil: 'domcontentloaded' });
+    await expect(readonlyLogin.session.page).toHaveURL(/\/403$/);
 
     await readonlyLogin.session.context.close();
     await readonlyLogin.session.api.dispose();
     await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
       data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
-        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.adicionarClientes], versao: grupo.versao },
+        permissaoIds: [
+          PERMISSOES.visualizarClientes, PERMISSOES.adicionarClientes,
+          PERMISSOES.visualizarVeiculo, PERMISSOES.criarVeiculo,
+          PERMISSOES.editarVeiculo, PERMISSOES.excluirVeiculo,
+          PERMISSOES.visualizarCategoria, PERMISSOES.adicionarCategoria,
+        ], versao: grupo.versao },
     }).then(async response => {
       expect(response.status()).toBe(200);
       grupo = payload<GrupoQa>(await response.json());
@@ -214,17 +278,107 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     const createLogin = await autenticarUsuario(browser, baseUrl, apiURL, userEmail, userPassword);
     sessoes.push(createLogin.session);
     expect(createLogin.loginStatus).toBe(200);
+    await createLogin.session.page.addInitScript(() => {
+      localStorage.setItem('neritech-clients-column-order', JSON.stringify(['cliente', 'cpf', 'categoria', 'tipo', 'criacao', 'veiculos']));
+    });
     const createListPromise = createLogin.session.page.waitForResponse(response =>
       response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/clientes'));
     await createLogin.session.page.goto('/cliente/listar', { waitUntil: 'commit' });
     expect((await createListPromise).status()).toBe(200);
     await expect(createLogin.session.page.getByRole('button', { name: /novo cliente/i })).toBeVisible();
+    await expect(createLogin.session.page.locator('.nt-clients-csv-import')).toBeVisible();
+    const buscarClienteCategoria = createLogin.session.page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' && url.pathname.endsWith('/api/v1/clientes')
+        && url.searchParams.get('busca') === clienteBaseName;
+    });
+    await createLogin.session.page.getByRole('searchbox', { name: 'Pesquisar clientes', exact: true }).fill(clienteBaseName);
+    expect((await buscarClienteCategoria).status()).toBe(200);
+    const linhaClienteCategoria = createLogin.session.page.getByRole('row').filter({
+      has: createLogin.session.page.getByRole('button', { name: clienteBaseName, exact: true }),
+    });
+    await expect(linhaClienteCategoria).toBeVisible();
+    await expect(linhaClienteCategoria.locator('.nt-ref-category-picker')).toBeVisible();
+    const carregarCategorias = createLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/itens-configuracao')
+        && new URL(response.url()).searchParams.get('grupo') === 'CLIENTE_CATEGORIA');
+    await linhaClienteCategoria.locator('.nt-ref-category-picker').click();
+    expect((await carregarCategorias).status(), 'visualizar categoria permite abrir o seletor').toBe(200);
+    await expect(createLogin.session.page.locator('.nt-ref-category-popover').getByRole('button', { name: /Nova categoria/i })).toBeVisible();
+    const categoriaNome = `Categoria Perfil ${suffix}`;
+    await createLogin.session.page.locator('.nt-ref-category-popover').getByRole('button', { name: /Nova categoria/i }).click();
+    const modalCategoria = createLogin.session.page.getByRole('dialog', { name: 'Criação da categoria', exact: true });
+    await modalCategoria.getByLabel('Descrição da categoria').fill(categoriaNome);
+    const respostaCriacaoCategoriaPromise = createLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/api/v1/itens-configuracao'));
+    await modalCategoria.getByRole('button', { name: 'Salvar', exact: true }).click();
+    const respostaCriacaoCategoria = await respostaCriacaoCategoriaPromise;
+    expect(respostaCriacaoCategoria.status(), 'permissão específica permite criar categoria pela interface').toBe(201);
+    const categoriaCriada = payload<any>(await respostaCriacaoCategoria.json());
+    const categoriaId = Number(categoriaCriada.id);
+    expect(Number.isSafeInteger(categoriaId) && categoriaId > 0).toBe(true);
+    categoriasCriadas.push(categoriaId);
+    const listaCategoriasCriacao = await createLogin.session.api.get('v1/itens-configuracao?grupo=CLIENTE_CATEGORIA');
+    expect(listaCategoriasCriacao.status()).toBe(200);
+    expect(payload<any[]>(await listaCategoriasCriacao.json()).some(item => Number(item.id) === categoriaId)).toBe(true);
+    expect((await createLogin.session.api.put(`v1/itens-configuracao/${categoriaId}`, {
+      data: { grupo: 'CLIENTE_CATEGORIA', descricao: `${categoriaNome} alterada`, cor: '#12B886' },
+    })).status(), 'criar categoria não concede edição').toBe(403);
+    expect((await createLogin.session.api.delete(`v1/itens-configuracao/${categoriaId}?grupo=CLIENTE_CATEGORIA`)).status(),
+      'criar categoria não concede exclusão').toBe(403);
+    expect((await createLogin.session.api.patch(`v1/clientes/${clienteAdminId}/categoria`, {
+      data: { categoria: categoriaNome },
+    })).status(), 'criar categoria sem editar cliente não permite atribuí-la').toBe(403);
+    const abrirVeiculos = createLogin.session.page.locator('.nt-clients-vehicles').first();
+    await expect(abrirVeiculos, 'o perfil com permissão de veículos deve receber a ação na carteira').toBeVisible();
+    const paginaVeiculos = createLogin.session.page.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/v1/veiculos/pagina'));
+    await abrirVeiculos.click();
+    expect((await paginaVeiculos).status(), 'a rota e a API permitem consultar veículos sem GERAL_USUARIO').toBe(200);
+    await expect(createLogin.session.page).toHaveURL(/\/veiculo\?/);
+    await createLogin.session.page.goto('/cliente/listar', { waitUntil: 'domcontentloaded' });
     const createdByPartial = await createLogin.session.api.post('v1/clientes', { data: clienteCriadoPerfil });
     expect(createdByPartial.status(), 'visualizar + adicionar autoriza a criação no backend').toBe(201);
     const createdByPartialPayload = payload<any>(await createdByPartial.json());
     const createdByPartialId = Number(createdByPartialPayload.id);
     expect(Number.isSafeInteger(createdByPartialId) && createdByPartialId > 0).toBe(true);
     clientesCriados.push(createdByPartialId);
+    const placaVeiculo = `Q${String.fromCharCode(65 + Number.parseInt(runId[0], 16))}${String.fromCharCode(65 + Number.parseInt(runId[1], 16))}${Number.parseInt(runId[2], 16) % 10}A${String(Number.parseInt(runId.slice(3, 7), 16) % 100).padStart(2, '0')}`;
+    const createdVehicle = await createLogin.session.api.post('v1/veiculos', {
+      data: {
+        clienteId: clienteAdminId,
+        placa: placaVeiculo,
+        status: 'ATIVO',
+        dadosManuais: { marca: 'QA', modelo: `Veículo de permissão ${suffix}` },
+      },
+    });
+    expect(createdVehicle.status(), 'a permissão específica autoriza a criação de veículo').toBe(201);
+    const createdVehiclePayload = payload<any>(await createdVehicle.json());
+    const createdVehicleId = Number(createdVehiclePayload.id);
+    expect(Number.isSafeInteger(createdVehicleId) && createdVehicleId > 0).toBe(true);
+    veiculosCriados.push(createdVehicleId);
+    const readVehicle = await createLogin.session.api.get(`v1/veiculos/${createdVehicleId}`);
+    expect(readVehicle.status(), 'visualizar veículo autoriza consulta individual sem acesso geral').toBe(200);
+    expect(payload<any>(await readVehicle.json())).toMatchObject({ id: createdVehicleId, placa: placaVeiculo });
+    const updateVehicle = await createLogin.session.api.put(`v1/veiculos/${createdVehicleId}`, {
+      data: {
+        clienteId: clienteAdminId,
+        placa: placaVeiculo,
+        status: 'ATIVO',
+        observacoes: 'Atualizado pelo perfil sintético de QA.',
+        dadosManuais: { marca: 'QA', modelo: `Veículo de permissão ${suffix}` },
+      },
+    });
+    expect(updateVehicle.status(), 'a permissão específica autoriza edição de veículo').toBe(200);
+    expect(payload<any>(await (await createLogin.session.api.get(`v1/veiculos/${createdVehicleId}`)).json()).observacoes)
+      .toBe('Atualizado pelo perfil sintético de QA.');
+    const deleteVehicle = await createLogin.session.api.delete(`v1/veiculos/${createdVehicleId}`);
+    expect(deleteVehicle.status(), 'a permissão específica autoriza exclusão de veículo').toBe(204);
+    veiculosCriados.splice(veiculosCriados.indexOf(createdVehicleId), 1);
+    expect((await createLogin.session.api.get(`v1/veiculos/${createdVehicleId}`)).status()).toBe(404);
+    const deleteVehicleFixture = await adminApi.delete(`v1/veiculos/${vehicleFixtureId}`);
+    expect(deleteVehicleFixture.status(), 'o fixture administrativo é removido após concluir a verificação de permissões de veículo').toBe(204);
+    veiculosCriados.splice(veiculosCriados.indexOf(vehicleFixtureId), 1);
     const deniedPartialUpdate = await createLogin.session.api.put(`v1/clientes/${createdByPartialId}`, {
       data: { ...clienteCriadoPerfil, nomeCompleto: `${clienteCriadoPerfil.nomeCompleto} Não alterado` },
     });
@@ -236,7 +390,8 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     await createLogin.session.api.dispose();
     const updateGroup = await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
       data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
-        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.editarClientes], versao: grupo.versao },
+        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.editarClientes,
+          PERMISSOES.visualizarCategoria, PERMISSOES.editarCategoria], versao: grupo.versao },
     });
     expect(updateGroup.status()).toBe(200);
     grupo = payload<GrupoQa>(await updateGroup.json());
@@ -260,12 +415,33 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
       .toBe(`${clienteBaseName} Editado`);
     const deniedEditDelete = await editLogin.session.api.delete(`v1/clientes/${clienteAdminId}`);
     expect(deniedEditDelete.status(), 'visualizar + editar não libera exclusão').toBe(403);
+    const categoriasVisiveisEditor = await editLogin.session.api.get('v1/itens-configuracao?grupo=CLIENTE_CATEGORIA');
+    expect(categoriasVisiveisEditor.status()).toBe(200);
+    const categoriaEditada = `${categoriaNome} editada`;
+    const editarCategoria = await editLogin.session.api.put(`v1/itens-configuracao/${categoriaId}`, {
+      data: { grupo: 'CLIENTE_CATEGORIA', descricao: categoriaEditada, cor: '#2585DA' },
+    });
+    expect(editarCategoria.status(), 'permissão específica permite editar categoria').toBe(200);
+    expect(payload<any>(await editarCategoria.json())).toMatchObject({ id: categoriaId, descricao: categoriaEditada, cor: '#2585DA' });
+    expect((await editLogin.session.api.delete(`v1/itens-configuracao/${categoriaId}?grupo=CLIENTE_CATEGORIA`)).status(),
+      'editar categoria não concede exclusão').toBe(403);
+    const atribuirCategoria = await editLogin.session.api.patch(`v1/clientes/${clienteAdminId}/categoria`, {
+      data: { categoria: categoriaEditada },
+    });
+    expect(atribuirCategoria.status(), 'edição do cliente permite atribuir categoria').toBe(200);
+    expect(payload<any>(await (await editLogin.session.api.get(`v1/clientes/${clienteAdminId}`)).json()).categoria)
+      .toBe(categoriaEditada);
+    const removerAtribuicao = await editLogin.session.api.patch(`v1/clientes/${clienteAdminId}/categoria`, {
+      data: { categoria: null },
+    });
+    expect(removerAtribuicao.status()).toBe(200);
 
     await editLogin.session.context.close();
     await editLogin.session.api.dispose();
     const deletePermissionUpdate = await adminApi.put(`v1/grupos-usuarios/${grupo.id}`, {
       data: { nome: groupName, descricao: 'Grupo sintético temporário de homologação de clientes', ativo: true,
-        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.excluirClientes], versao: grupo.versao },
+        permissaoIds: [PERMISSOES.visualizarClientes, PERMISSOES.excluirClientes,
+          PERMISSOES.excluirCategoria], versao: grupo.versao },
     });
     expect(deletePermissionUpdate.status()).toBe(200);
     grupo = payload<GrupoQa>(await deletePermissionUpdate.json());
@@ -282,6 +458,11 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     expect(deletedByPartial.status(), 'visualizar + excluir autoriza a exclusão no backend').toBe(204);
     const absentAfterDelete = await adminApi.get(`v1/clientes/${clienteAdminId}`);
     expect(absentAfterDelete.status()).toBe(404);
+    const categoriaExcluida = await deleteLogin.session.api.delete(`v1/itens-configuracao/${categoriaId}?grupo=CLIENTE_CATEGORIA`);
+    expect(categoriaExcluida.status(), 'permissão específica permite excluir categoria').toBe(204);
+    categoriasCriadas.splice(categoriasCriadas.indexOf(categoriaId), 1);
+    expect((await deleteLogin.session.api.get('v1/itens-configuracao?grupo=CLIENTE_CATEGORIA')).status(),
+      'excluir categoria não concede consulta da lista').toBe(403);
 
     await deleteLogin.session.context.close();
     await deleteLogin.session.api.dispose();
@@ -358,10 +539,22 @@ test('perfis de clientes aplicam permissões na interface e na API com usuário 
     }
 
     if (adminApi) {
+      for (const veiculoId of veiculosCriados) {
+        const deleteVehicle = await adminApi.delete(`v1/veiculos/${veiculoId}`).catch(() => undefined);
+        if (deleteVehicle && deleteVehicle.status() !== 204 && deleteVehicle.status() !== 404) {
+          cleanupErrors.push(`não foi possível remover o veículo QA ${veiculoId}`);
+        }
+      }
       for (const clienteId of clientesCriados) {
         const deleteClient = await adminApi.delete(`v1/clientes/${clienteId}`).catch(() => undefined);
         if (deleteClient && deleteClient.status() !== 204 && deleteClient.status() !== 404) {
           cleanupErrors.push(`não foi possível remover o cliente QA ${clienteId}`);
+        }
+      }
+      for (const categoriaId of categoriasCriadas) {
+        const deleteCategory = await adminApi.delete(`v1/itens-configuracao/${categoriaId}?grupo=CLIENTE_CATEGORIA`).catch(() => undefined);
+        if (deleteCategory && deleteCategory.status() !== 204 && deleteCategory.status() !== 404) {
+          cleanupErrors.push(`não foi possível remover a categoria QA ${categoriaId}`);
         }
       }
       await adminApi.dispose().catch(() => undefined);

@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+setup_script_started_at=$SECONDS
 source "$SCRIPT_DIR/common.sh"
 dev_init_runtime
 
@@ -176,11 +177,35 @@ fi
 [[ -f "$yarn_cli" ]] || { dev_error "Yarn $YARN_VERSION não foi instalado."; exit 1; }
 yarn_command=("$node_home/bin/node" "$yarn_cli")
 
-dev_log "Instalando dependências Angular e Playwright pelo yarn.lock."
-(cd "$DEV_ROOT/FrontEnd" && "${yarn_command[@]}" install --frozen-lockfile --non-interactive)
-dev_log "Instalando dependências das três aplicações React pelo package-lock."
+dependency_fingerprint() { sha256sum "$@" | sha256sum | awk '{print $1}'; }
+frontend_dependency_hash="$(dependency_fingerprint "$DEV_ROOT/FrontEnd/package.json" "$DEV_ROOT/FrontEnd/yarn.lock")"
+frontend_dependency_marker="$DEV_RUNTIME_DIR/dependencies-frontend.sha256"
+if [[ -f "$DEV_ROOT/FrontEnd/node_modules/@angular/cli/bin/ng.js" \
+    && -f "$DEV_ROOT/FrontEnd/node_modules/playwright-core/package.json" \
+    && -s "$frontend_dependency_marker" \
+    && "$(<"$frontend_dependency_marker")" == "$frontend_dependency_hash" ]]; then
+  dev_log "Dependências Angular/Playwright inalteradas pelo yarn.lock; instalação reutilizada."
+else
+  dependency_install_started_at=$SECONDS
+  dev_log "Instalando dependências Angular e Playwright pelo yarn.lock."
+  (cd "$DEV_ROOT/FrontEnd" && "${yarn_command[@]}" install --frozen-lockfile --non-interactive)
+  printf '%s\n' "$frontend_dependency_hash" > "$frontend_dependency_marker"
+  dev_log_duration "instalação de dependências Angular/Playwright" "$dependency_install_started_at"
+fi
+dev_log "Verificando dependências das três aplicações React pelo package-lock."
 for app in landpage PortalCliente Backoffice; do
-  (cd "$DEV_ROOT/$app" && NPM_CONFIG_CACHE="$DEV_RUNTIME_DIR/tools/npm-cache" npm ci --no-audit --no-fund)
+  app_dependency_hash="$(dependency_fingerprint "$DEV_ROOT/$app/package.json" "$DEV_ROOT/$app/package-lock.json")"
+  app_dependency_marker="$DEV_RUNTIME_DIR/dependencies-$app.sha256"
+  if [[ -f "$DEV_ROOT/$app/node_modules/next/dist/bin/next" \
+      && -s "$app_dependency_marker" \
+      && "$(<"$app_dependency_marker")" == "$app_dependency_hash" ]]; then
+    dev_log "Dependências de $app inalteradas pelo package-lock; instalação reutilizada."
+  else
+    dependency_install_started_at=$SECONDS
+    (cd "$DEV_ROOT/$app" && NPM_CONFIG_CACHE="$DEV_RUNTIME_DIR/tools/npm-cache" npm ci --no-audit --no-fund)
+    printf '%s\n' "$app_dependency_hash" > "$app_dependency_marker"
+    dev_log_duration "instalação de dependências $app" "$dependency_install_started_at"
+  fi
 done
 
 dev_log "Instalando Chromium e preparando FFmpeg para os testes Playwright."
@@ -251,11 +276,22 @@ PY
   maven_settings_args=(-s "$maven_settings_file")
   trap 'rm -f "$maven_settings_file"' EXIT
 fi
+build_started_at=$SECONDS
 "$maven_bin" -B -Dmaven.repo.local="$DEV_RUNTIME_DIR/tools/maven-repository" \
   "${maven_settings_args[@]}" -f "$DEV_ROOT/backend/pom.xml" -DskipTests package
+dev_log_duration "compilação do backend" "$build_started_at"
+build_started_at=$SECONDS
 (cd "$DEV_ROOT/FrontEnd" && "${yarn_command[@]}" ng build --configuration=development)
+dev_log_duration "build Angular DEV" "$build_started_at"
+build_started_at=$SECONDS
 (cd "$DEV_ROOT/landpage" && npm run build)
+dev_log_duration "build Landing Page" "$build_started_at"
+build_started_at=$SECONDS
 (cd "$DEV_ROOT/PortalCliente" && npm run typecheck && npm run build)
+dev_log_duration "typecheck/build Portal do Cliente" "$build_started_at"
+build_started_at=$SECONDS
 (cd "$DEV_ROOT/Backoffice" && npm run typecheck && npm run build)
+dev_log_duration "typecheck/build Backoffice" "$build_started_at"
 
 dev_log "Setup concluído. Configure .env local antes de iniciar serviços ou acessar o DEV compartilhado."
+dev_log_duration "execução total do setup.sh" "$setup_script_started_at"

@@ -236,6 +236,29 @@ export class CadastroCliente implements OnInit {
   salvandoCategoriaRapida = false;
   erroCategoriaRapida = '';
   readonly coresCategoriaRapida = ['#343A40', '#FF4D55', '#E83E7A', '#7544E8', '#4367E8', '#2585DA', '#12B886', '#3BB956', '#F3A900', '#FF7A00'];
+  get canViewClientCategories(): boolean {
+    return this.isUxPreview
+      || !!this.permissionsService.getPermission('CATEGORIA_CLIENTE_VISUALIZAR')
+      || !!this.permissionsService.getPermission('GERAL_CONFIG_SISTEMA')
+      || !!this.permissionsService.getPermission('ADM_EMPRESA')
+      || !!this.permissionsService.getPermission('ADMIN');
+  }
+  get canCreateClientCategories(): boolean {
+    return !this.isUxPreview && (
+      !!this.permissionsService.getPermission('CATEGORIA_CLIENTE_CRIAR')
+      || !!this.permissionsService.getPermission('GERAL_CONFIG_SISTEMA')
+      || !!this.permissionsService.getPermission('ADM_EMPRESA')
+      || !!this.permissionsService.getPermission('ADMIN')
+    );
+  }
+  get canAssignClientCategory(): boolean {
+    if (this.isUxPreview) return true;
+    const permission = this.savedClienteId ? 'CLIENTE_EDITAR' : 'CLIENTE_CRIAR';
+    return !!this.permissionsService.getPermission(permission);
+  }
+  get canOpenClientCategoryPicker(): boolean {
+    return this.canViewClientCategories || (this.canCreateClientCategories && this.canAssignClientCategory);
+  }
   get canManageDocuments(): boolean {
     return !this.isUxPreview && !!this.permissionsService.getPermission('CLIENTE_EDITAR');
   }
@@ -288,8 +311,9 @@ export class CadastroCliente implements OnInit {
   }
 
   alternarCategoriasCliente(): void {
+    if (!this.canOpenClientCategoryPicker) return;
     this.categoriaAberta = !this.categoriaAberta;
-    if (this.categoriaAberta && !this.categoriasCliente.length) this.carregarCategoriasCliente();
+    if (this.categoriaAberta && this.canViewClientCategories && !this.categoriasCliente.length) this.carregarCategoriasCliente();
   }
 
   @HostListener('document:click', ['$event'])
@@ -303,6 +327,11 @@ export class CadastroCliente implements OnInit {
   }
 
   carregarCategoriasCliente(): void {
+    if (!this.canViewClientCategories) {
+      this.erroCategoriasCliente = 'Seu perfil não pode consultar categorias.';
+      this.carregandoCategoriasCliente = false;
+      return;
+    }
     this.carregandoCategoriasCliente = true;
     this.erroCategoriasCliente = '';
     this.itensConfiguracao.listar('CLIENTE_CATEGORIA', '').subscribe({
@@ -319,13 +348,14 @@ export class CadastroCliente implements OnInit {
   }
 
   selecionarCategoriaCliente(categoria: ItemConfiguracao | null): void {
+    if (!this.canAssignClientCategory) return;
     this.model.categoria = categoria?.descricao ?? '';
     this.categoriaAberta = false;
     this.criacaoCategoriaRapidaAberta = false;
   }
 
   abrirCriacaoCategoriaRapida(): void {
-    if (this.isUxPreview) return;
+    if (!this.canCreateClientCategories || !this.canAssignClientCategory) return;
     this.descricaoCategoriaRapida = '';
     this.corCategoriaRapida = '#4367E8';
     this.erroCategoriaRapida = '';
@@ -340,7 +370,8 @@ export class CadastroCliente implements OnInit {
 
   salvarCategoriaRapida(): void {
     const descricao = this.descricaoCategoriaRapida.trim();
-    if (this.isUxPreview || descricao.length < 2 || descricao.length > 100 || this.salvandoCategoriaRapida) return;
+    if (!this.canCreateClientCategories || !this.canAssignClientCategory
+        || descricao.length < 2 || descricao.length > 100 || this.salvandoCategoriaRapida) return;
     this.salvandoCategoriaRapida = true;
     this.erroCategoriaRapida = '';
     this.itensConfiguracao.criar({ grupo: 'CLIENTE_CATEGORIA', descricao, cor: this.corCategoriaRapida }).subscribe({

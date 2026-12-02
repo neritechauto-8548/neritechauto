@@ -11,9 +11,11 @@ export const routes: Routes = [
   { path: 'solicitacoes', loadComponent: () => import('./solicitacoes/solicitacoes').then(m => m.SolicitacoesAgendamento),
     canActivate: [permissionGuard], data: { title: 'Solicitações de agendamento', requiredPermissions: 'GERAL_AGENDAMENTO_VISUALIZAR' } },
   { path: 'historico-veiculos', loadComponent: () => import('./historico-veiculos/historico-veiculos').then(m => m.HistoricoVeiculos),
-    data: { title: 'Histórico de veículos', requiredPermissions: ['GERAL_USUARIO','ADMIN'], permissionMode: 'any' } },
+    canActivate: [permissionGuard],
+    data: { title: 'Histórico de veículos', requiredPermissions: ['GERAL_USUARIO', 'VEICULO_VISUALIZAR', 'perm_cliente_visualizar_veiculo', 'ADMIN'], permissionMode: 'any' } },
   { path: 'historico-veiculos/:id', loadComponent: () => import('./historico-veiculos/historico-veiculo-detalhe').then(m => m.HistoricoVeiculoDetalhe),
-    data: { title: 'Histórico do veículo', requiredPermissions: ['GERAL_USUARIO','ADMIN'], permissionMode: 'any' } },
+    canActivate: [permissionGuard],
+    data: { title: 'Histórico do veículo', requiredPermissions: ['GERAL_USUARIO', 'VEICULO_VISUALIZAR', 'perm_cliente_visualizar_veiculo', 'ADMIN'], permissionMode: 'any' } },
   { path: 'indicadores', loadComponent: () => import('./indicadores/indicadores').then(m => m.ClientesIndicadores), data: { title: 'Indicadores', breadcrumb: ['Clientes', 'Indicadores'] } },
   {
     path: 'crm',

@@ -19,9 +19,22 @@
 **Commit publicado do contato principal opcional nas etiquetas:** `081677b5` (`origin/neritech/master`).
 **Commit publicado do teclado dos diálogos de etiquetas:** `9043e5e7` (`origin/neritech/master`).
 **Commit publicado do limite superior de etiquetas:** `a4f0d53b` (`origin/neritech/master`).
-**Parecer:** **PARCIALMENTE HOMOLOGADO — NO-GO para considerar a homologação integral concluída.**
+**Resultado vigente v1.3:** **PARCIALMENTE HOMOLOGADO — 228/229 (99,6%); `A11Y-CLI-01` pendente.**
+**Parecer vigente:** **NO-GO para homologação integral/HML.**
 
-## Resultado
+## Resultado vigente v1.3
+
+- Matriz atual: 229 controles com objetivo, aceite observável, resultado esperado/observado, evidência e status independente. **228 APROVADO, 1 PENDENTE, 0 REPROVADO, 0 BLOQUEADO e 0 NÃO APLICÁVEL**. Os dois novos controles de permissão (`PERM-CAT-01`, `PERM-VEI-01`) correspondem a catálogo, rotas e operações independentes. A explicação do antigo 0/227 e os motivos de aplicabilidade por seção estão na [auditoria](auditoria-eficiencia-2026-12-02.md) e no [checkpoint](checkpoint-2026-12-02.md).
+- A regressão DEV final disponível para o código de produto passou **20/20** (autenticação real + 19 cenários; 339,93 s de suíte). O código de produto não mudou depois dela. Após habilitar no Axe a regra `target-size`, os focos de listagem/drawer, CRUD de contato/endereço e anexos passaram **2/2 cada**, sem violações nas 16 análises cobertas em temas claro/escuro. O drawer também refluíu em 320 × 256 CSS px, com a ação final alcançável.
+- A única pendência é a revisão manual/assistiva WCAG 2.2 AA: leitor de tela real, zoom real/assistido e estados/contrastes ainda não cobertos. O executor atual não oferece display nem leitor de tela instalado; viewport equivalente a 400% não será declarada como zoom real. A matriz segue **PENDENTE** e a homologação permanece parcial.
+- Um foco de anexos foi interrompido por `ECONNREFUSED` durante a limpeza quando o processo DEV encerrou; a fixture sintética identificada (cliente 2643 e um documento) foi removida no PostgreSQL DEV e conferida. A execução focada seguinte passou 2/2 com o runner integrado.
+- O health check do `start.sh` foi corrigido para reconhecer o envelope real `{data:{status:"UP"}}` e reutilizar backend saudável. PostgreSQL DEV respondeu `SELECT 1`, Flyway ficou em 30 migrations/V385 e não houve recriação do banco nem acesso a HML/PRD.
+
+**Entrega atual:** registrar e publicar este checkpoint parcial v1.3 na branch. **Próximo passo:** completar a revisão manual/assistiva de `A11Y-CLI-01`; só depois fazer a regressão completa final e atualizar a matriz/parecer. Esta publicação não autoriza HML.
+
+## Histórico de execução anterior à revisão v1.3
+
+Os registros abaixo preservam o andamento de ciclos anteriores. Totais, pendências e pareceres locais nesses parágrafos são históricos; a matriz CSV e a seção vigente acima são normativas.
 
 Os fluxos exercitados usaram autenticação, backend Spring Boot e PostgreSQL DEV reais. Nesta retomada, os cenários focados de paginação/colunas, etiquetas, edição/remoção de contato local, cancelamento do rascunho e categorias rápidas passaram 2/2 cada (setup de login real + cenário); CLI-UI-221–222 também passou 2/2. A regressão completa `tests/04-clientes` passou 18/18 (login real + 17 cenários de produto), sem falhas, skips ou instabilidade, incluindo CSV. A execução completa confirmou CRUD PF/PJ, filtros e paginação (incluindo tipo de pessoa combinado com CNPJ), buscas/reordenação/restauração de colunas, endereço principal, contatos canônicos da empresa e usuário emissor nas etiquetas, além da recuperação de erro, categorias, isolamento entre empresas, histórico de OS, anexos, veículo, edição cadastral, contatos e endereços. Uma execução focada anterior observou uma resposta incoerente isolada ao editar contato; duas execuções focadas seguintes e as regressões completas passaram com verificações explícitas do formulário e do payload. A causa não foi reproduzida e permanece sob observação.
 
@@ -145,7 +158,9 @@ Os relatórios HTML/JSON/JUnit e traces ficam em `FrontEnd/playwright-report/` e
 - Acessibilidade completa, lotes grandes/concorrência de anexos, permissões de perfis não administradores, auditoria/LGPD e performance ainda não foram homologadas. O PDF de etiquetas foi salvo pelo Chromium a partir do HTML `srcdoc` e a geometria Carta paisagem foi validada; o diálogo nativo do sistema e uma impressora física não foram testados.
 - Serviços externos, envio de mensagens, pagamento e emissão fiscal não foram invocados.
 
-## Pendências e decisão
+## Pendências e decisão do registro histórico
+
+O parecer vigente está em **Resultado vigente v1.3**; os itens abaixo descrevem o checkpoint anterior e foram substituídos pela reavaliação da matriz.
 
 Não há controle do inventário sem evidência inicial. Ainda faltam validações adicionais de campos/perfis, falhas de mapa e clipboard, permissões e performance real de importação CSV, lotes grandes/concorrência real de anexos, WCAG 2.2 AA nas etiquetas e nas demais áreas, perfis sem permissão, tolerância a falhas, concorrência/performance geral e integrações com CRM, atendimento, orçamento, vendas, financeiro e fiscal. Próxima atividade técnica: avançar perfis e acessibilidade (WCAG 2.2 AA) nos controles pendentes. Manter o parecer parcial até validar as demais pendências.
 

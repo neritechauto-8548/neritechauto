@@ -43,7 +43,7 @@ import java.math.BigDecimal;
  */
 @RestController
 @RequestMapping("/v1/historicos-veiculos")
-@PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+@PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
 @Transactional(readOnly = true)
 public class HistoricoVeiculoController {
     private final VeiculoRepository veiculos;

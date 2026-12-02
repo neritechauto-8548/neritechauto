@@ -32,32 +32,32 @@ public class VeiculoController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_CRIAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('VEICULO_CRIAR','perm_cliente_criar_veiculo')")
     public ResponseEntity<VeiculoResponse> create(@RequestBody @Valid VeiculoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('VEICULO_EDITAR','perm_cliente_editar_veiculo')")
     public ResponseEntity<VeiculoResponse> update(@PathVariable Long id, @RequestBody @Valid VeiculoRequest request,
             @RequestHeader(name = "If-Match", required = false) Integer versao) {
         return ResponseEntity.ok(service.update(id, request, versao));
     }
 
     @GetMapping("/{id}/movimentos")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
     public List<HistoricoCadastroVeiculo.Movimento> listarMovimentos(@PathVariable Long id) {
         return service.movimentos(id);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
     public ResponseEntity<VeiculoResponse> findById(@PathVariable Long id) {
         return ResponseEntity.ok(service.findById(id));
     }
 
     @PostMapping(value = "/{id}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EDITAR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('VEICULO_EDITAR','perm_cliente_editar_veiculo')")
     public ResponseEntity<Void> salvarFoto(@PathVariable Long id, @RequestParam("arquivo") MultipartFile arquivo) {
         service.findById(id);
         fotos.salvar(TenantAccess.requireCurrent(), id, arquivo);
@@ -65,7 +65,7 @@ public class VeiculoController {
     }
 
     @GetMapping(value = "/{id}/foto")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
     public ResponseEntity<Resource> obterFoto(@PathVariable Long id) throws java.io.IOException {
         service.findById(id);
         Long empresaId = TenantAccess.requireCurrent();
@@ -81,7 +81,7 @@ public class VeiculoController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
     public ResponseEntity<List<VeiculoResponse>> findAll(@RequestParam(required = false) Long clienteId) {
         if (clienteId != null) {
             return ResponseEntity.ok(service.findByCliente(clienteId));
@@ -90,14 +90,14 @@ public class VeiculoController {
     }
 
     @GetMapping({"/interno/placa/{placa}", "/placa/{placa}"})
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
     public ResponseEntity<VeiculoResponse> consultarCadastroInterno(@PathVariable String placa) {
         return service.findInternoByPlaca(placa).map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/pagina")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
     public Page<VeiculoResponse> listarPagina(@ModelAttribute FiltroVeiculos filtro,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -106,7 +106,7 @@ public class VeiculoController {
     }
 
     @GetMapping("/interno/chassi/{chassi}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','VEICULO_VISUALIZAR','perm_cliente_visualizar_veiculo')")
     public ResponseEntity<VeiculoResponse> consultarCadastroInternoPorChassi(@PathVariable String chassi) {
         return service.findInternoByChassi(chassi)
                 .map(ResponseEntity::ok)
@@ -114,7 +114,7 @@ public class VeiculoController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('VEICULO_EXCLUIR')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('VEICULO_EXCLUIR','perm_cliente_excluir_veiculo')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         fotos.excluir(TenantAccess.requireCurrent(), id);
