@@ -3,7 +3,7 @@
 **Data:** 02/12/2026
 **Branch:** `neritech/master`
 **Commit-base do ciclo documentado:** `0e6a0ab8`
-**Último commit publicado desta retomada:** `b400b23e` (`fix(clientes): export carta labels in landscape`), em `origin/neritech/master`.
+**Último commit publicado desta retomada:** `081677b5` (`feat(clientes): add primary customer contact to labels`), em `origin/neritech/master`.
 **Último commit publicado antes do CLI-UI-006:** `d688794d`
 **Resultado:** **PARCIALMENTE HOMOLOGADO**
 **Parecer:** **NO-GO para declarar homologação integral ou avançar como requisito concluído.**
