@@ -27,7 +27,7 @@
 **Commit publicado da paginação do PDF de etiquetas:** `da1ddfe4` (`test(clientes): verify three-page label PDF`), confirmado em `origin/neritech/master`.
 **Commit publicado do teclado dos diálogos de etiquetas:** `9043e5e7` (`fix(clientes): trap keyboard focus in label dialogs`), confirmado em `origin/neritech/master`.
 **Commit publicado do limite superior de etiquetas:** `a4f0d53b` (`test(clientes): cover fifty label page limit`), confirmado em `origin/neritech/master`.
-**Último commit publicado desta retomada:** `5542fc46` (`fix(clientes): verify contrast and stabilize partial uploads`), confirmado em `origin/neritech/master`.
+**Último commit publicado desta retomada:** `0be1b5ad` (`test(clientes): scan customer views with axe-core`), confirmado em `origin/neritech/master`.
 **Estado:** **PARCIALMENTE HOMOLOGADO**
 
 ## Ambiente confirmado
