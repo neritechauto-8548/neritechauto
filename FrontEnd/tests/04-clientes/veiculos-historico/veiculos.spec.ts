@@ -209,3 +209,37 @@ test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um v
     expect([204, 404]).toContain(limpezaCliente.status());
   }
 });
+
+// Fixture DEV autorizada e preservada pela regra de retenção de OS.
+test('consulta histórico e relatório de OS autorizada preservada no DEV', { tag: ['@clientes', '@historico'] }, async ({ page, apiURL }) => {
+  const numeroOS = 'QA-HV-mx6jgieu';
+  const veiculoId = 165;
+  await page.goto(`/cliente/historico-veiculos/${veiculoId}`, { waitUntil: 'commit' });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const sessao = await page.evaluate(() => {
+    const token = JSON.parse(localStorage.getItem('ng-matero-token') ?? 'null');
+    const tenant = JSON.parse(localStorage.getItem('tenantId') ?? 'null');
+    return { token: token?.access_token, tenantId: typeof tenant === 'object' ? tenant?.id ?? tenant?.empresaId ?? tenant?.tenantId : tenant };
+  });
+  expect(Boolean(sessao.token) && Number(sessao.tenantId) > 0).toBe(true);
+  const headers = { Authorization: `Bearer ${sessao.token}`, 'X-Tenant-Id': String(sessao.tenantId) };
+  const url = `${apiURL}/v1/historicos-veiculos/${veiculoId}/ordens`;
+  const consultar = async (incluirAutorizados: boolean) => {
+    const resposta = await page.request.get(url, { headers, params: { incluirAutorizados, busca: numeroOS } });
+    expect(resposta.status()).toBe(200);
+    const payload = await resposta.json();
+    return (payload?.data ?? payload).content;
+  };
+  expect(await consultar(false)).toEqual([]);
+  expect(await consultar(true)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 65, numero: numeroOS, autorizada: true, problema: 'Histórico QA' }),
+  ]));
+  await page.getByRole('button', { name: 'Fechados / Autorizados' }).click();
+  await expect(page.getByText(`OS ${numeroOS}`, { exact: true })).toBeVisible();
+  const pdf = await page.request.get(`${apiURL}/v1/historicos-veiculos/relatorio`, {
+    headers, params: { veiculoId, soAutorizadas: true, mostrarValores: true },
+  });
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toContain('application/pdf');
+  expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
+});

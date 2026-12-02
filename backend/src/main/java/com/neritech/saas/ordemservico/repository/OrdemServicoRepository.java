@@ -64,20 +64,20 @@ public interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long
      *  Busca também descrições de serviços/produtos, sem consultar outras empresas.
      */
     @org.springframework.data.jpa.repository.Query(
-        value = "select o from OrdemServico o where o.empresaId = :empresaId and o.veiculoId = :veiculoId " +
+        value = "select o from OrdemServico o left join o.status statusOS where o.empresaId = :empresaId and o.veiculoId = :veiculoId " +
             "and (:soAutorizadas = false or o.aprovadoCliente = true) " +
-            "and ((:incluirAutorizados = true and (o.status.finalizaOS = true or o.aprovadoCliente = true)) " +
-            "or (:incluirAutorizados = false and o.status.finalizaOS = true)) " +
+            "and ((:incluirAutorizados = true and (statusOS.finalizaOS = true or o.aprovadoCliente = true)) " +
+            "or (:incluirAutorizados = false and statusOS.finalizaOS = true)) " +
             "and (:busca = '' or lower(o.numeroOS) like lower(concat('%', :busca, '%')) " +
             "or lower(coalesce(o.problemaRelatado, '')) like lower(concat('%', :busca, '%')) " +
             "or exists (select i.id from ItemOSServico i where i.ordemServico = o " +
             "and lower(coalesce(i.descricao, '')) like lower(concat('%', :busca, '%'))) " +
             "or exists (select p.id from ItemOSProduto p where p.ordemServico = o " +
             "and lower(coalesce(p.descricao, '')) like lower(concat('%', :busca, '%'))))",
-        countQuery = "select count(o) from OrdemServico o where o.empresaId = :empresaId and o.veiculoId = :veiculoId " +
+        countQuery = "select count(o) from OrdemServico o left join o.status statusOS where o.empresaId = :empresaId and o.veiculoId = :veiculoId " +
             "and (:soAutorizadas = false or o.aprovadoCliente = true) " +
-            "and ((:incluirAutorizados = true and (o.status.finalizaOS = true or o.aprovadoCliente = true)) " +
-            "or (:incluirAutorizados = false and o.status.finalizaOS = true)) " +
+            "and ((:incluirAutorizados = true and (statusOS.finalizaOS = true or o.aprovadoCliente = true)) " +
+            "or (:incluirAutorizados = false and statusOS.finalizaOS = true)) " +
             "and (:busca = '' or lower(o.numeroOS) like lower(concat('%', :busca, '%')) " +
             "or lower(coalesce(o.problemaRelatado, '')) like lower(concat('%', :busca, '%')) " +
             "or exists (select i.id from ItemOSServico i where i.ordemServico = o " +
