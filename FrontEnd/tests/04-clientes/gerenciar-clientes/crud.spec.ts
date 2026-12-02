@@ -380,6 +380,38 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     await expect(campoNumeroApolice).toHaveValue(numeroApolice);
     await campoNumeroApolice.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('cliente-numero-apolice-80.png') });
+    const selecionarOpcaoLegal = async (rotulo: string, opcoes: ('Sim' | 'Não')[]) => {
+      const linha = cadastro.locator('.nt-ref-legal-row').filter({ hasText: rotulo });
+      const botaoSim = linha.getByRole('button', { name: 'Sim', exact: true });
+      const botaoNao = linha.getByRole('button', { name: 'Não', exact: true });
+      for (const opcao of opcoes) {
+        const selecionado = opcao === 'Sim' ? botaoSim : botaoNao;
+        const outro = opcao === 'Sim' ? botaoNao : botaoSim;
+        await selecionado.click();
+        await expect(selecionado).toHaveClass(/active/);
+        await expect(outro).not.toHaveClass(/active/);
+      }
+    };
+    await selecionarOpcaoLegal('É um órgão público?', ['Sim', 'Não', 'Sim']);
+    await selecionarOpcaoLegal('Haverá retenção de ISS para o cliente?', ['Sim', 'Não', 'Sim']);
+    await selecionarOpcaoLegal('Haverá retenção de IRRF/CSLL para o cliente?', ['Sim', 'Não', 'Sim']);
+    await selecionarOpcaoLegal('Mostrar alerta de LGPD ao editar/salvar a ordem de serviço?', ['Sim', 'Não', 'Sim']);
+    const autorizacaoLgpd = cadastro.locator('.nt-ref-legal-row').filter({ hasText: 'Autoriza uso de dados (LGPD)' });
+    const semDecisaoLgpd = autorizacaoLgpd.getByRole('button', { name: 'Sem decisão', exact: true });
+    const simLgpd = autorizacaoLgpd.getByRole('button', { name: 'Sim', exact: true });
+    const naoLgpd = autorizacaoLgpd.getByRole('button', { name: 'Não', exact: true });
+    await expect(semDecisaoLgpd).toHaveClass(/active/);
+    await simLgpd.click();
+    await expect(simLgpd).toHaveClass(/active/);
+    await expect(semDecisaoLgpd).not.toHaveClass(/active/);
+    await naoLgpd.click();
+    await expect(naoLgpd).toHaveClass(/active/);
+    await expect(simLgpd).not.toHaveClass(/active/);
+    await semDecisaoLgpd.click();
+    await expect(semDecisaoLgpd).toHaveClass(/active/);
+    await expect(naoLgpd).not.toHaveClass(/active/);
+    await autorizacaoLgpd.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('cliente-opcoes-legais-pj.png') });
     const documentoCnpj = cadastro.getByPlaceholder('Informe um CNPJ', { exact: true });
     const validacaoCnpj = page.waitForResponse(resposta => {
       const url = new URL(resposta.url());
@@ -414,6 +446,9 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     expect(respostaCriacao.request().postDataJSON()?.inscricaoMunicipal).toBe(inscricaoMunicipal);
     expect(respostaCriacao.request().postDataJSON()?.inscricaoEstadual).toBe(inscricaoEstadual);
     expect(respostaCriacao.request().postDataJSON()?.numeroApolice).toBe(numeroApolice);
+    expect(respostaCriacao.request().postDataJSON()).toMatchObject({
+      orgaoPublico: true, retencaoIss: true, retencaoIrrfCsll: true, alertaLgpd: true, autorizacaoLgpd: null,
+    });
     clienteId = idDaResposta(await respostaCriacao.json());
     const leituraCnpj = await page.request.get(`${apiURL}/v1/clientes/${clienteId}`, { headers });
     expect(leituraCnpj.status()).toBe(200);
@@ -423,6 +458,9 @@ test('cadastro PJ, filtro por nome fantasia e vínculos com contato e veículo',
     expect((clienteCnpj?.data ?? clienteCnpj).inscricaoMunicipal).toBe(inscricaoMunicipal);
     expect((clienteCnpj?.data ?? clienteCnpj).inscricaoEstadual).toBe(inscricaoEstadual);
     expect((clienteCnpj?.data ?? clienteCnpj).numeroApolice).toBe(numeroApolice);
+    expect(clienteCnpj?.data ?? clienteCnpj).toMatchObject({
+      orgaoPublico: true, retencaoIss: true, retencaoIrrfCsll: true, alertaLgpd: true, autorizacaoLgpd: null,
+    });
     await expect(cadastro).toBeHidden({ timeout: 20_000 });
     await page.reload({ waitUntil: 'commit' });
     await aguardarClientes(page);
@@ -703,13 +741,16 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
     const legal = page.locator('section.cliente-edicao-legal');
     const escolher = async (rotulo: string, opcoes: string[]) => {
       const linha = legal.locator('.cliente-edicao-linha-legal').filter({ hasText: rotulo });
-      for (const opcao of opcoes) await linha.getByRole('button', { name: opcao, exact: true }).click();
+      for (const opcao of opcoes) {
+        await linha.getByRole('button', { name: opcao, exact: true }).click();
+        await expect(linha.locator('button.ativa')).toHaveCount(1);
+      }
     };
     await escolher('É um órgão público?', ['Sim', 'Não']);
     await escolher('Haverá retenção de ISS para o cliente?', ['Sim', 'Não']);
-    await escolher('Haverá retenção de IRRF/CSLL para o cliente?', ['Não', 'Sim']);
+    await escolher('Haverá retenção de IRRF/CSLL para o cliente?', ['Sim', 'Não']);
     await escolher('Mostrar alerta de LGPD ao editar/salvar a ordem de serviço?', ['Sim', 'Não']);
-    await escolher('Autoriza uso de dados (LGPD)', ['Sem decisão', 'Sim', 'Não']);
+    await escolher('Autoriza uso de dados (LGPD)', ['Sem decisão', 'Não', 'Sim']);
 
     const atualizacao = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
       && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
@@ -735,10 +776,33 @@ test('edita dados cadastrais e conclui CRUD de contatos e endereços pela tela d
       locadoraVeiculos: true,
       orgaoPublico: false,
       retencaoIss: false,
-      retencaoIrrfCsll: true,
+      retencaoIrrfCsll: false,
       alertaLgpd: false,
-      autorizacaoLgpd: false,
+      autorizacaoLgpd: true,
     });
+
+    const linhaAutorizacao = legal.locator('.cliente-edicao-linha-legal').filter({ hasText: 'Autoriza uso de dados (LGPD)' });
+    await linhaAutorizacao.getByRole('button', { name: 'Não', exact: true }).click();
+    await expect(linhaAutorizacao.locator('button.ativa')).toHaveCount(1);
+    const salvarNegacaoConsentimento = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
+    await page.getByRole('button', { name: 'Salvar cliente', exact: true }).click();
+    expect((await salvarNegacaoConsentimento).status()).toBe(200);
+    const consultaNegacaoConsentimento = await page.request.get(`${apiCliente}/${clienteId}`, { headers });
+    expect(consultaNegacaoConsentimento.status()).toBe(200);
+    const payloadNegacaoConsentimento = await consultaNegacaoConsentimento.json();
+    expect((payloadNegacaoConsentimento?.data ?? payloadNegacaoConsentimento).autorizacaoLgpd).toBe(false);
+
+    await linhaAutorizacao.getByRole('button', { name: 'Sem decisão', exact: true }).click();
+    await expect(linhaAutorizacao.locator('button.ativa')).toHaveCount(1);
+    const salvarSemDecisaoConsentimento = page.waitForResponse(resposta => resposta.request().method() === 'PUT'
+      && new URL(resposta.url()).pathname.endsWith(`/v1/clientes/${clienteId}`));
+    await page.getByRole('button', { name: 'Salvar cliente', exact: true }).click();
+    expect((await salvarSemDecisaoConsentimento).status()).toBe(200);
+    const consultaSemDecisaoConsentimento = await page.request.get(`${apiCliente}/${clienteId}`, { headers });
+    expect(consultaSemDecisaoConsentimento.status()).toBe(200);
+    const payloadSemDecisaoConsentimento = await consultaSemDecisaoConsentimento.json();
+    expect((payloadSemDecisaoConsentimento?.data ?? payloadSemDecisaoConsentimento).autorizacaoLgpd).toBeNull();
 
     await page.getByRole('tab', { name: 'Contatos', exact: true }).click();
     const tabelaContatos = page.locator('.nt-client-record-contacts-table');
