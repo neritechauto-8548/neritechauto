@@ -13,7 +13,20 @@ async function abrirVeiculos(page: Page): Promise<void> {
   }
 }
 
-test('cadastra manualmente, pesquisa, edita e exclui um veículo fictício', { tag: ["@regression","@write","@clientes","@crud"] }, async ({ page, apiURL }, info) => {
+async function abrirClientes(page: Page): Promise<void> {
+  await page.goto('/cliente/listar', { waitUntil: 'commit' });
+  const titulo = page.getByRole('heading', { level: 1, name: /Gerenciar clientes/ });
+  try {
+    await expect(titulo).toBeVisible({ timeout: 20_000 });
+  } catch (erro) {
+    const carregando = page.getByRole('heading', { name: 'Carregando...', exact: true });
+    if (!await carregando.isVisible()) throw erro;
+    await page.reload({ waitUntil: 'commit' });
+    await expect(titulo).toBeVisible({ timeout: 45_000 });
+  }
+}
+
+test('navega de clientes aos veículos e cadastra, pesquisa, edita e exclui um veículo fictício', { tag: ["@regression","@write","@clientes","@crud"] }, async ({ page, apiURL }, info) => {
   test.setTimeout(180_000);
   await abrirVeiculos(page);
   const credenciais = await page.evaluate(() => {
@@ -35,7 +48,49 @@ test('cadastra manualmente, pesquisa, edita e exclui um veículo fictício', { t
   const clienteId = Number(clientePayload?.data?.id ?? clientePayload?.id);
   expect(Number.isSafeInteger(clienteId) && clienteId > 0).toBe(true);
   let placa: string | undefined;
+  let colunasAnteriores: string | null = null;
+  let preferenciasCapturadas = false;
   try {
+    colunasAnteriores = await page.evaluate(() => localStorage.getItem('neritech-clients-column-order'));
+    preferenciasCapturadas = true;
+    await page.evaluate(() => localStorage.setItem('neritech-clients-column-order', JSON.stringify([
+      'cliente', 'cpf', 'categoria', 'tipo', 'criacao', 'veiculos',
+    ])));
+    await abrirClientes(page);
+    const buscaCliente = page.getByRole('searchbox', { name: 'Pesquisar clientes', exact: true });
+    const respostaBuscaCliente = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/clientes')
+        && url.searchParams.get('busca') === clienteNome;
+    });
+    await buscaCliente.fill(clienteNome);
+    expect((await respostaBuscaCliente).status()).toBe(200);
+    const linhaCliente = page.getByRole('row').filter({
+      has: page.getByRole('button', { name: clienteNome, exact: true }),
+    });
+    await expect(linhaCliente).toBeVisible();
+    await expect(linhaCliente.locator('.nt-clients-vehicles')).toContainText('0 veículos');
+    const respostaListaVeiculos = page.waitForResponse(resposta => {
+      const url = new URL(resposta.url());
+      return resposta.request().method() === 'GET'
+        && url.pathname.endsWith('/v1/veiculos/pagina')
+        && url.searchParams.get('clienteId') === String(clienteId);
+    });
+    await linhaCliente.locator('.nt-clients-vehicles').click();
+    const respostaVeiculos = await respostaListaVeiculos;
+    expect(respostaVeiculos.status()).toBe(200);
+    expect(/^Bearer\s+\S+/.test(respostaVeiculos.request().headers().authorization ?? '')).toBe(true);
+    await expect(page).toHaveURL(new RegExp(`/veiculo\\?clienteId=${clienteId}`));
+    await expect(page.getByRole('heading', { level: 1, name: /Gerenciar veículos/ })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('Nenhum veículo encontrado');
+    await page.evaluate((valorAnterior) => {
+      const chave = 'neritech-clients-column-order';
+      if (valorAnterior === null) localStorage.removeItem(chave);
+      else localStorage.setItem(chave, valorAnterior);
+    }, colunasAnteriores);
+
+    await abrirVeiculos(page);
     await page.getByRole('button', { name: /Abrir menu do usuário/ }).click();
     await page.getByRole('menuitem', { name: 'Texto em negrito', exact: true }).click();
     await expect(page.locator('html')).toHaveClass(/tema-texto-negrito/);
@@ -91,6 +146,13 @@ test('cadastra manualmente, pesquisa, edita e exclui um veículo fictício', { t
       .getByRole('button', { name: 'Excluir veículo', exact: true }).click();
     await expect(editar).toHaveCount(0);
   } finally {
+    if (preferenciasCapturadas) {
+      await page.evaluate((valorAnterior) => {
+        const chave = 'neritech-clients-column-order';
+        if (valorAnterior === null) localStorage.removeItem(chave);
+        else localStorage.setItem(chave, valorAnterior);
+      }, colunasAnteriores).catch(() => undefined);
+    }
     const respostaVeiculos = await page.request.get(`${apiURL}/v1/veiculos`, {
       headers,
       params: { clienteId },
