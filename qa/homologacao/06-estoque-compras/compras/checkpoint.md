@@ -55,8 +55,9 @@ Bloqueios que exigem provisionamento autorizado no DEV QA:
 
 `COMP-24` está aprovado: Devolução e Agrupamento ficam desabilitados e identificados como funcionalidades futuras. Não há controle pendente ou reprovado após os retestes; os bloqueios acima impedem 100% dos critérios aplicáveis.
 
-## Próximo passo e Git
+## Git e retomada
 
-1. Resultado do build final, regressões e limpeza DEV registrados na evidência JSON; `COMP-16` aprovado.
-2. Executar `git diff --check`, conferir matriz/status e `git status`; não versionar imagens em `FrontEnd/artifacts`, `next-env.d.ts`, `tsconfig.tsbuildinfo`, sessões, segredos ou relatórios gerados.
-3. Commitar somente arquivos do escopo em `neritech/master` e tentar publicação normal. Nenhum reset, limpeza destrutiva ou push forçado.
+- Implementação, testes e evidências: commit local `38c651f7` em `neritech/master`; este checkpoint registra o resultado final e os bloqueios sem reduzir os critérios.
+- Imagens regeneradas em `FrontEnd/artifacts`, arquivos `next-env.d.ts`, `Backoffice/tsconfig.tsbuildinfo`, sessões, segredos e relatórios gerados ficaram fora dos commits.
+- Próxima retomada: provisionar no DEV QA um plano de contas válido com rota segura de remoção e um usuário restrito autorizado; então retomar `COMP-09`, `COMP-11`, `COMP-21` e `COMP-26` sem repetir os 23 controles aprovados.
+- Nenhum reset, limpeza destrutiva ou push forçado foi executado.

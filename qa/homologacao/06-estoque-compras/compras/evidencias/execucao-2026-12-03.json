@@ -141,5 +141,16 @@
     "evidencias/teste-unitario-tenant.json",
     "evidencias/execucao-2026-12-03.json"
   ],
-  "resultado": "Homologação parcial em DEV; não declarada integral devido aos quatro bloqueios. Não houve testes HML/PRD nem exposição de credenciais."
+  "resultado": "Homologação parcial em DEV; não declarada integral devido aos quatro bloqueios. Não houve testes HML/PRD nem exposição de credenciais.",
+  "git": {
+    "branch": "neritech/master",
+    "implementation_commit_local": "38c651f7",
+    "arquivos_fora_do_escopo_preservados": [
+      "Backoffice/next-env.d.ts",
+      "PortalCliente/next-env.d.ts",
+      "landpage/next-env.d.ts",
+      "Backoffice/tsconfig.tsbuildinfo",
+      "FrontEnd/artifacts/compras-item-*.png"
+    ]
+  }
 }
