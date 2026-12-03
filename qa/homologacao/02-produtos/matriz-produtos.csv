@@ -19,4 +19,4 @@ PROD-017;Acessibilidade e estados da tela;Conteúdo de listagem e cadastro passa
 PROD-018;Desempenho;Meta aprovada de latência e volume para consulta de produtos está documentada;Consulta é comparada com meta objetiva;desempenho-aplicabilidade.json;NÃO APLICÁVEL
 PROD-019;Build Angular e regressão direcionada;Bundle Angular de desenvolvimento recompila e os cenários Playwright desta tela passam após as alterações;Bundle servido sem erro de compilação e 7 cenários aprovados;builds-dev.json playwright-regressao-final.json;APROVADO
 PROD-020;Integração backend PostgreSQL;Teste de integração executa CRUD integridade autorização auditoria e foto em PostgreSQL;4 testes passam sem falha nem erro;backend-postgresql.json;APROVADO
-PROD-021;Parecer final e publicação;Evidências revisadas e commits de escopo publicados na neritech/master;SHA remoto confirmado e matriz finalizada;checkpoint.md;PENDENTE
+PROD-021;Parecer final e publicação;Evidências revisadas e commits de escopo publicados na neritech/master;SHA remoto confirmado e matriz finalizada;checkpoint.md;APROVADO

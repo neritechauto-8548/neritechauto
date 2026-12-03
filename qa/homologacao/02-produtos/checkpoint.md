@@ -43,11 +43,11 @@ Uma auditoria exploratória do documento inteiro, além dos componentes Produtos
 
 ## Estado da matriz
 
-- Total: **21 controles**; **19 APROVADOS**, **1 PENDENTE**, **1 NÃO APLICÁVEL**, **0 REPROVADOS**, **0 BLOQUEADOS**.
-- Dos 20 controles aplicáveis, **19 estão aprovados**. Falta apenas PROD-021: commit e publicação dos artefatos desta homologação em `neritech/master`.
+- Total final: **21 controles**; **20 APROVADOS**, **0 PENDENTES**, **1 NÃO APLICÁVEL**, **0 REPROVADOS**, **0 BLOQUEADOS**.
+- Os **20 controles aplicáveis estão aprovados**. PROD-021 confirmou publicação em `origin/neritech/master` do commit `13f85391171558ec6160efc60f324267b63ab185`.
 - O controle PROD-018 é não aplicável por falta de SLO ou perfil de volume documentado; isso não é contado como aprovação.
 - Os arquivos preexistentes fora do escopo continuam sem stage: `Backoffice/next-env.d.ts`, `PortalCliente/next-env.d.ts`, `landpage/next-env.d.ts` e `Backoffice/tsconfig.tsbuildinfo`.
 
-## Próxima ação
+## Fechamento
 
-Stage somente código de Produtos, teste direcionado e `qa/homologacao/02-produtos/**`; conferir diff e segredo; criar commit; publicar em `origin/neritech/master` sem force; confirmar SHA remoto e atualizar PROD-021/checkpoint.
+O commit `13f85391171558ec6160efc60f324267b63ab185` foi confirmado no remoto `origin/neritech/master` por `git ls-remote`. A homologação dos controles aplicáveis foi concluída. Alterações preexistentes de Backoffice, PortalCliente e Landing Page permaneceram fora do commit.
