@@ -6,6 +6,7 @@
 - Branch: `neritech/master`; base de execução: `e8c996d261df6e0007b8c106c686499b28bd3b21`.
 - Ambiente exclusivo: Codex Cloud DEV; PostgreSQL 16.16 `127.0.0.1:5434/nerisys`, backend :8080, Angular :4200. Flyway V385/30 migrations e nenhuma pendência; PostgreSQL/API/Angular health passou em 2026-12-03.
 - Evidências: `matriz-cotacoes.csv`, `evidencias/aplicabilidade-42-secoes.csv`, `evidencias/desempenho-aplicabilidade.json` e `evidencias/execucao-2026-12-03.md`.
+- Commit publicado: `24842ad4 feat(cotacoes): secure and homologate DEV workflow` em `origin/neritech/master`.
 - Arquivos preexistentes fora do escopo preservados e não incluir no commit: `Backoffice/next-env.d.ts`, `PortalCliente/next-env.d.ts`, `landpage/next-env.d.ts`, `Backoffice/tsconfig.tsbuildinfo`.
 
 ## Escopo validado
@@ -22,9 +23,9 @@ Compras, oferta/preço externo, envio de mensagem/documento, cancelamento de env
 4. **Validar — concluída.** Persistência confirmada por API/JDBC; PostgreSQL DEV íntegro e Flyway sem pendências; fixtures sintéticos limpos.
 5. **Homologar — parcial por bloqueio de produto.** Matriz: 18 APROVADOS, 1 BLOQUEADO (CT-11), sem REPROVADOS ou PENDENTES. Não declarar 100% enquanto não houver contrato do fluxo “Pedido de cotação”.
 
-## Próximos passos
+## Estado final
 
-1. `git diff --check` passou; diff revisado e build/testes finais concluídos.
-2. Stage somente os arquivos da tela, testes e `qa/homologacao/06-estoque-compras/cotacoes/`, sem os quatro arquivos preexistentes fora do escopo.
-3. Criar commit na branch `neritech/master`; tentar push normal para `origin/neritech/master`, sem force. Em caso de negação, preservar commit local e registrar o erro real.
-4. Para resolver CT-11, produto precisa definir destinatários, conteúdo, envio, transições de status, cancelamento e pedido de compra.
+- `git diff --check`, build Angular e testes direcionados passaram.
+- Commit `24842ad4` criado e publicado com push normal em `origin/neritech/master`.
+- As quatro alterações preexistentes fora do escopo permaneceram sem stage.
+- O único próximo passo para homologação integral é a definição do contrato de envio/cancelamento/compra que desbloqueie CT-11.
