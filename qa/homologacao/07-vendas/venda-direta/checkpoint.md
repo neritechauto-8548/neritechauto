@@ -4,7 +4,7 @@
 
 - Branch: `neritech/master`.
 - Último checkpoint publicado antes desta rodada: `dd717aa1` (`docs(qa): registrar homologacao parcial de venda direta`). Implementação funcional anterior: `2668bd57`.
-- A implementação e as evidências publicadas até o início desta rodada estavam em `13a310ac`. Esta retomada preservou alterações locais alheias à tela. Correção de rotas e teste VD13 foram registrados em `33064c05`; este checkpoint, matriz e capturas ficam no commit documental seguinte.
+- A implementação e as evidências publicadas até o início desta rodada estavam em `13a310ac`. Esta retomada preservou alterações locais alheias à tela. Correção de rotas e teste VD13 foram registrados em `33064c05`; checkpoint, matriz e capturas foram publicados em `0fdee9a7`.
 - Skill em uso: `$neritech-auto` v1.3.1; aplicação do fluxo em cinco etapas e consulta seletiva ao catálogo de 42 seções.
 
 ## Escopo e aplicabilidade
@@ -59,4 +59,4 @@ Durante esta retomada: proxy Angular com prefixo duplicado corrigido; observaç�
 
 ## Parecer e próxima ação
 
-Os 13 controles aplicáveis estão aprovados. Não há trabalho pendente executável nesta retomada. A homologação técnica DEV está integralmente concluída; HML/PRD não foram usados nem homologados. Commit de implementação/teste: `33064c05`. O commit documental com esta atualização será publicado separadamente. Alterações locais não relacionadas em `Backoffice/next-env.d.ts`, artefatos de Compras, `PortalCliente/next-env.d.ts`, `landpage/next-env.d.ts` e `Backoffice/tsconfig.tsbuildinfo` permanecem preservadas e fora do escopo.
+Os 13 controles aplicáveis estão aprovados. Não há trabalho pendente executável nesta retomada. A homologação técnica DEV está integralmente concluída; HML/PRD não foram usados nem homologados. Commit de implementação/teste: `33064c05`; documentação e evidências publicadas em `0fdee9a7`. Alterações locais não relacionadas em `Backoffice/next-env.d.ts`, artefatos de Compras, `PortalCliente/next-env.d.ts`, `landpage/next-env.d.ts` e `Backoffice/tsconfig.tsbuildinfo` permanecem preservadas e fora do escopo.
