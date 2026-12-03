@@ -166,7 +166,7 @@ export class StartupService {
         { route: 'fornecedor/compras', name: 'Compras', type: 'link', icon: 'bag' },
         { route: 'produtos-servicos/entregas-devolucoes', name: 'Entregas & Devoluções', type: 'link', icon: 'bag' },
         { route: 'configuracoes/inventario', name: 'Inventários', type: 'link', icon: 'clipboard' },
-        { route: 'correcoes-estoque', name: 'Correções de estoque', type: 'link', icon: 'estoque', disabled: true },
+        { route: 'correcoes-estoque', name: 'Ajustes de estoque', type: 'link', icon: 'estoque', permissions: { only: ['ADMIN', 'perm_correcao_estoque_correcao_estoque'] } },
         { route: 'transferencias-estoque', name: 'Transferências de estoque', type: 'link', icon: 'transfer', disabled: true },
       ] },
       { route: 'financeiro', name: 'Financeiro', type: 'sub', icon: 'financeiro', children: [
@@ -196,7 +196,7 @@ export class StartupService {
       '/cliente/listar', '/cliente/historico-veiculos', '/cliente/solicitacoes', '/configuracoes/colaboradores',
       '/produtos-servicos/recursos', '/configuracoes/seguradoras', '/fornecedor/lista', '/kits',
       '/configuracoes/transportadoras', '/produtos-servicos/estoque', '/produtos-servicos/consulta-pecas', '/produtos-servicos/cotacoes', '/fornecedor/compras',
-      '/configuracoes/inventario', '/financeiro/contas', '/financeiro/receber',
+      '/configuracoes/inventario', '/correcoes-estoque', '/financeiro/contas', '/financeiro/receber',
       '/financeiro/caixa', '/fiscal/nfe/nfe-lista', '/fiscal/nfe/inutilizar-numeracao',
       '/relatorios/curva-abc', '/pdv', '/importacoes/visual',
     ]);

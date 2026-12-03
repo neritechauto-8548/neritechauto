@@ -3,6 +3,8 @@ package com.neritech.saas.estoque.controller;
 import com.neritech.saas.estoque.domain.enums.TipoMovimentacao;
 import com.neritech.saas.estoque.dto.MovimentacaoEstoqueRequest;
 import com.neritech.saas.estoque.dto.MovimentacaoEstoqueResponse;
+import com.neritech.saas.estoque.dto.AjusteEstoqueRequest;
+import com.neritech.saas.estoque.dto.AjusteEstoqueProdutoResponse;
 import com.neritech.saas.estoque.service.MovimentacaoEstoqueService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/v1/movimentacoes-estoque")
@@ -29,6 +32,32 @@ public class MovimentacaoEstoqueController {
     public ResponseEntity<MovimentacaoEstoqueResponse> create(@Valid @RequestBody MovimentacaoEstoqueRequest request) {
         MovimentacaoEstoqueResponse response = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/ajustes/produtos")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_correcao_estoque_correcao_estoque')")
+    @Operation(summary = "Buscar produtos disponíveis para correção de estoque")
+    public ResponseEntity<Page<AjusteEstoqueProdutoResponse>> buscarProdutosParaAjuste(
+            @RequestParam Long empresaId,
+            @RequestParam(defaultValue = "PECA") String tipoProduto,
+            @RequestParam(required = false) String busca,
+            Pageable pageable) {
+        return ResponseEntity.ok(service.buscarProdutosParaAjuste(empresaId, tipoProduto, busca, pageable));
+    }
+
+    @GetMapping("/ajustes/empresa/{empresaId}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_correcao_estoque_correcao_estoque')")
+    @Operation(summary = "Consultar histórico de correções de estoque")
+    public ResponseEntity<Page<MovimentacaoEstoqueResponse>> buscarAjustes(
+            @PathVariable Long empresaId, Pageable pageable) {
+        return ResponseEntity.ok(service.buscarAjustes(empresaId, pageable));
+    }
+
+    @PostMapping("/ajustes")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_correcao_estoque_correcao_estoque')")
+    @Operation(summary = "Corrigir o saldo físico de um produto")
+    public ResponseEntity<MovimentacaoEstoqueResponse> ajustarSaldo(@Valid @RequestBody AjusteEstoqueRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.ajustarSaldo(request));
     }
 
     @GetMapping("/{id}")

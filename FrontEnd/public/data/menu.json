@@ -227,7 +227,9 @@
           "route": "correcoes-estoque",
           "type": "link",
           "icon": "estoque",
-          "disabled": true
+          "permissions": {
+            "only": ["ADMIN", "perm_correcao_estoque_correcao_estoque"]
+          }
         },
         {
           "name": "Transferências de estoque",

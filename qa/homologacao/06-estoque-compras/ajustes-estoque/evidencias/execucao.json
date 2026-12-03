@@ -1,0 +1,82 @@
+{
+  "alvo": "Ajustes de estoque",
+  "data": "2026-12-03",
+  "branch": "neritech/master",
+  "ambiente": "DEV exclusivo",
+  "resultado": {
+    "controlesAplicaveis": 10,
+    "controlesAprovados": 10,
+    "controlesReprovados": 0,
+    "controlesBloqueados": 0,
+    "secoesCatalogo": 42,
+    "secoesAplicaveis": 39,
+    "secoesNaoAplicaveis": 3
+  },
+  "infraestrutura": {
+    "postgresql": "16.16",
+    "banco": "nerisys",
+    "integridade": "SELECT 1 aprovado",
+    "flyway": {
+      "migrationsAplicadas": 30,
+      "ultimaVersao": 385,
+      "pendencias": 0
+    },
+    "backend": "Spring Boot DEV saudável",
+    "frontend": "Angular DEV saudável e compilado",
+    "playwright": "Chromium DEV"
+  },
+  "testes": [
+    {
+      "suite": "MovimentacaoEstoqueAjusteTest",
+      "comando": "mvn -Dtest=MovimentacaoEstoqueAjusteTest package",
+      "total": 5,
+      "aprovados": 5,
+      "falhas": 0,
+      "ignorados": 0,
+      "duracaoSegundosSurefire": 2.806
+    },
+    {
+      "suite": "permission-guard.spec.ts",
+      "comando": "ng test --watch=false --browsers=ChromeHeadless --include=src/app/core/authentication/permission-guard.spec.ts",
+      "total": 5,
+      "aprovados": 5,
+      "falhas": 0,
+      "duracaoSegundos": 18.88
+    },
+    {
+      "suite": "Playwright @ajustes-estoque",
+      "comando": "bash scripts/dev/test.sh --codex-cloud --saas-only --start --skip-stripe-health --grep @ajustes-estoque",
+      "total": 3,
+      "aprovados": 3,
+      "falhas": 0,
+      "ignorados": 0,
+      "instaveis": 0,
+      "duracaoSegundosSuite": 17.1,
+      "duracaoSegundosRunnerComStartup": 101
+    }
+  ],
+  "evidenciasFuncionais": {
+    "autenticacaoReal": true,
+    "menuERotaProtegida": true,
+    "tenantIsolado": true,
+    "validacaoNegativaPrecisaoMotivo": "422 sem alterar saldo",
+    "ajusteSemDiferenca": "409 e botão bloqueado",
+    "persistencia": "estoques e livro de movimentos validados por API e consulta DEV",
+    "historico": "ordenacao descendente e paginacao sem repeticao",
+    "acessibilidade": "axe sem violacoes WCAG no escopo",
+    "viewportsSemOverflow": [320, 768, 1440],
+    "selecaoPorTeclado": "Enter"
+  },
+  "verificacaoPostgresql": {
+    "fixture": "QA-AJ-E2E-ESTOQUE",
+    "produtoId": 324,
+    "ativo": true,
+    "linhasEstoque": 1,
+    "saldoTabelaEstoque": "0.00",
+    "saldoProdutoCalculadoPelaFormula": "0.00",
+    "movimentosDeAuditoriaQa": 12,
+    "movimentosDeRestauracao": 6
+  },
+  "regressao": "Direcionada aos fluxos alterados e dependencias diretas desta tela; suites globais fora de escopo nao executadas.",
+  "bloqueios": []
+}

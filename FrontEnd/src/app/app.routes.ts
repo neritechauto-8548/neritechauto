@@ -99,6 +99,16 @@ export const routes: Routes = [
         loadComponent: () => import('./routes/kits/kits').then(m => m.Kits),
       },
       {
+        path: 'correcoes-estoque',
+        canActivate: [permissionGuard],
+        data: {
+          title: 'Ajustes de estoque',
+          requiredPermissions: ['ADMIN', 'perm_correcao_estoque_correcao_estoque'],
+          permissionMode: 'any',
+        },
+        loadComponent: () => import('./routes/produtos-servicos/correcoes-estoque/correcoes-estoque').then(m => m.CorrecoesEstoque),
+      },
+      {
         path: 'orcamento',
         canActivate: [permissionGuard],
         data: { requiredPermissions: 'GERAL_ORCAMENTO' },

@@ -1,0 +1,121 @@
+<main class="ajustes-page" aria-labelledby="ajustes-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Peças &amp; Estoque</p>
+      <h1 id="ajustes-title">Ajustes de estoque</h1>
+      <p>Corrija o saldo contado e mantenha o motivo e o responsável no histórico.</p>
+    </div>
+  </header>
+
+  <section class="adjustment-card" aria-labelledby="form-title">
+    <div class="section-heading">
+      <div class="section-icon" aria-hidden="true">±</div>
+      <div><h2 id="form-title">Registrar ajuste</h2><p>Informe a quantidade física atual do produto.</p></div>
+    </div>
+
+    <div class="form-grid">
+      <fieldset class="type-picker">
+        <legend>Tipo de produto</legend>
+        <button type="button" [class.selected]="tipoProduto === 'PECA'" [attr.aria-pressed]="tipoProduto === 'PECA'" (click)="alterarTipoProduto('PECA')">Peças</button>
+        <button type="button" [class.selected]="tipoProduto === 'INSUMO'" [attr.aria-pressed]="tipoProduto === 'INSUMO'" (click)="alterarTipoProduto('INSUMO')">Insumos</button>
+      </fieldset>
+
+      <label class="field product-field">
+        <span>Produto <b aria-hidden="true">*</b></span>
+        <input type="search" name="buscaProduto" maxlength="100" autocomplete="off"
+          [ngModel]="buscaProduto" (ngModelChange)="alterarBuscaProduto($event)"
+          aria-describedby="produto-help produto-error" placeholder="Buscar por nome ou código" />
+        <small id="produto-help">Selecione um produto da empresa atual.</small>
+        @if (tentouSalvar && !produto) { <small id="produto-error" class="field-error" role="alert">Selecione um produto.</small> }
+        @if (!produto && buscaProduto.trim()) {
+          <div class="product-results" aria-label="Produtos encontrados">
+            @for (opcao of produtos; track opcao.id) {
+              <button type="button" class="product-option" (click)="selecionarProduto(opcao)">
+                <span><strong>{{ opcao.nome }}</strong><small>{{ opcao.codigoInterno || 'Sem código interno' }} · {{ opcao.tipoProduto === 'INSUMO' ? 'Insumo' : 'Peça' }}</small></span>
+                <span class="option-stock">Saldo {{ opcao.quantidadeAtual | number:'1.0-2' }}</span>
+              </button>
+            }
+            @if (carregandoProdutos) { <p class="search-state" role="status">Buscando produtos…</p> }
+            @if (produtosCarregados && produtos.length === 0 && !carregandoProdutos) { <p class="search-state" role="status">Nenhum produto encontrado.</p> }
+            @if (produtos.length > 0 && produtos.length < totalProdutos && !carregandoProdutos) {
+              <button type="button" class="load-more" (click)="carregarMaisProdutos()">Carregar mais produtos</button>
+            }
+          </div>
+        }
+      </label>
+
+      @if (produto) {
+        <div class="balance-card" aria-live="polite">
+          <span>Produto selecionado</span><strong>{{ produto.nome }}</strong>
+          <small>{{ produto.codigoInterno || 'Sem código interno' }} · {{ produto.tipoProduto === 'INSUMO' ? 'Insumo' : 'Peça' }}</small>
+          <div class="balance-values">
+            <div><span>Saldo atual</span><b>{{ saldoAtual | number:'1.0-2' }}</b></div>
+            <button type="button" class="change-product" (click)="limparProdutoSelecionado()">Trocar produto</button>
+          </div>
+        </div>
+      }
+
+      <label class="field">
+        <span>Novo saldo contado <b aria-hidden="true">*</b></span>
+        <input type="number" name="quantidadeAtual" min="0" max="99999999.99" step="0.01" inputmode="decimal"
+          [(ngModel)]="quantidadeAtual" aria-describedby="saldo-help saldo-error" placeholder="0,00" />
+        <small id="saldo-help">Use até duas casas decimais. Zero é permitido.</small>
+        @if (tentouSalvar && saldoInvalido) {
+          <small id="saldo-error" class="field-error" role="alert">Informe um saldo válido, não negativo e com até duas casas decimais.</small>
+        }
+      </label>
+
+      <div class="difference-card" [class.increase]="(diferenca ?? 0) > 0" [class.decrease]="(diferenca ?? 0) < 0" aria-live="polite">
+        <span>Variação do saldo</span><strong>{{ diferencaLabel }}</strong>
+        <small>O valor será calculado e registrado pelo servidor.</small>
+      </div>
+
+      <label class="field field-wide">
+        <span>Motivo do ajuste <b aria-hidden="true">*</b></span>
+        <textarea name="motivo" [(ngModel)]="motivo" maxlength="500" rows="3" aria-describedby="motivo-help motivo-error"
+          placeholder="Ex.: contagem física após conferência da prateleira"></textarea>
+        <small id="motivo-help">Explique por que o saldo precisa ser corrigido. {{ motivo.length }}/500</small>
+        @if (tentouSalvar && !motivo.trim()) { <small id="motivo-error" class="field-error" role="alert">Informe o motivo do ajuste.</small> }
+      </label>
+
+      <label class="field field-wide">
+        <span>Observações</span>
+        <textarea name="observacoes" [(ngModel)]="observacoes" maxlength="2000" rows="2" placeholder="Informação complementar (opcional)"></textarea>
+        <small>{{ observacoes.length }}/2000 caracteres</small>
+      </label>
+    </div>
+
+    <footer class="form-actions">
+      <p>O lançamento não pode ser editado ou removido. Registre outro ajuste para corrigir um valor lançado.</p>
+      <div><button type="button" class="button-secondary" (click)="limparFormulario()" [disabled]="salvando">Limpar</button>
+        <button type="button" class="button-primary" (click)="registrarAjuste()" [disabled]="salvando || (produto && diferenca === 0)">
+          {{ salvando ? 'Registrando…' : 'Registrar ajuste' }}
+        </button></div>
+    </footer>
+  </section>
+
+  <section class="history-card" aria-labelledby="history-title">
+    <header class="history-heading"><div><h2 id="history-title">Histórico de ajustes</h2><p>{{ totalAjustes }} lançamento(s) · mais recentes primeiro</p></div>
+      <button type="button" class="button-secondary" (click)="carregarHistorico(paginaHistorico)" [disabled]="carregandoHistorico">Atualizar</button>
+    </header>
+    @if (erroHistorico) { <p class="history-error" role="alert">{{ erroHistorico }}</p> }
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Data</th><th scope="col">Produto</th><th scope="col">Variação</th><th scope="col">Saldo anterior</th><th scope="col">Saldo atual</th><th scope="col">Motivo</th><th scope="col">Responsável (ID)</th></tr></thead>
+        <tbody>
+          @for (ajuste of ajustes; track trackAjuste($index, ajuste)) {
+            <tr><td>{{ ajuste.dataMovimentacao | date:'dd/MM/yyyy HH:mm' }}</td><td><strong>{{ ajuste.produtoNome }}</strong><small>{{ ajuste.produtoId }}</small></td>
+              <td><span class="movement-chip" [class.increase]="ajuste.subtipoMovimentacao === 'ACRESCIMO'" [class.decrease]="ajuste.subtipoMovimentacao === 'REDUCAO'">{{ ajuste.subtipoMovimentacao === 'ACRESCIMO' ? '+' : '−' }}{{ ajuste.quantidade | number:'1.0-2' }}</span></td>
+              <td>{{ ajuste.quantidadeAnterior | number:'1.0-2' }}</td><td>{{ ajuste.quantidadeAtual | number:'1.0-2' }}</td><td>{{ ajuste.motivo }}</td><td>{{ ajuste.usuarioResponsavel }}</td></tr>
+          }
+          @if (carregandoHistorico) { <tr><td colspan="7" class="table-state" role="status">Carregando histórico…</td></tr> }
+          @if (!carregandoHistorico && !erroHistorico && ajustes.length === 0) { <tr><td colspan="7" class="table-state" role="status">Nenhum ajuste de estoque registrado.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <footer class="history-pagination"><span>Página {{ totalPaginasHistorico ? paginaHistorico + 1 : 0 }} de {{ totalPaginasHistorico }}</span>
+      <div><button type="button" class="button-secondary" (click)="paginaAnterior()" [disabled]="paginaHistorico === 0 || carregandoHistorico">Anterior</button>
+        <button type="button" class="button-secondary" (click)="proximaPagina()" [disabled]="paginaHistorico + 1 >= totalPaginasHistorico || carregandoHistorico">Próxima</button></div>
+    </footer>
+  </section>
+</main>

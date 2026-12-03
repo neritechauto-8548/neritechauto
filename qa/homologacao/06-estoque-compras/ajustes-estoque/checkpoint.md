@@ -2,47 +2,46 @@
 
 ## Identificação e baseline
 
-- Alvo: `Ajustes de estoque`, menu `Peças & Estoque` e rota existente no menu `/correcoes-estoque`.
+- Tela: `Ajustes de estoque`, opção do grupo `Estoque & Compras`, rota `/correcoes-estoque`.
 - Branch: `neritech/master`.
-- SHA base confirmado: `b78fa2b5` (`docs(qa): confirm published inventory checkpoint`).
-- Ambiente: Codex Cloud DEV, PostgreSQL 16.16 (`nerisys`, schema `public`), backend Spring Boot e Angular SaaS.
-- Não havia checkpoint/matriz anteriores para Ajustes de estoque. O checkpoint de Inventários permanece independente.
-- Verificação DEV em 2026-12-03: PostgreSQL autenticado, `SELECT 1`, 30 migrations válidas até V385, API e Angular saudáveis; duração aproximada 1 s.
-- Estado Git inicial: arquivos locais não relacionados em `Backoffice/next-env.d.ts`, `PortalCliente/next-env.d.ts`, `landpage/next-env.d.ts`, imagens de Compras e `Backoffice/tsconfig.tsbuildinfo`; preservados fora do stage.
+- SHA base antes da implementação: `b78fa2b5`. Checkpoint inicial publicado em `60ba6be5`.
+- Ambiente exclusivo DEV: PostgreSQL 16.16 (`nerisys`, schema `public`), Spring Boot com perfil `dev`, Angular e Playwright.
+- Health final: PostgreSQL respondeu `SELECT 1`; Flyway validou 30 migrations até V385; API e Angular saudáveis. A inicialização necessária à última rodada levou 83 s.
+- Arquivos locais não relacionados de Next.js, imagens de Compras e `Backoffice/tsconfig.tsbuildinfo` foram preservados e ficaram fora do stage.
 
-## Análise de escopo
+## Análise e decisão funcional
 
-- `FrontEnd/public/data/menu.json` e o menu padrão do bootstrap registravam a rota como desabilitada; não havia rota Angular nem tela de correção.
-- O backend já possui `AJUSTE`, `movimentacoes_estoque`, `estoques` e permissões `perm_correcao_estoque_correcao_estoque` e `perm_pecas_visualizar_estoques`.
-- A criação genérica de movimentos persiste o registro, mas não altera o saldo para `AJUSTE`; movimentos de entrada/saída alteram `estoques` sem manter `produtos.quantidade_estoque`, que também é consumido por Inventários. Isso causa divergência nas fontes de saldo.
-- Decisão operacional implementada: a correção informa o novo saldo físico contado. O backend calcula a diferença, registra `AJUSTE` com quantidade absoluta da diferença e subtipo de acréscimo/redução, exige motivo, atualiza os dois saldos na mesma transação e atribui o usuário autenticado. O lançamento é imutável; correções posteriores são novos lançamentos.
-- Dependências diretas: cadastro de produtos/insumos, persistência de saldo e histórico de movimentações, Inventários e fluxos que registram entrada/saída.
-- Fora do escopo: transferências entre empresas/localizações, recebimento de compras, ciclo de Inventário, lançamentos financeiros, relatórios/exportações e integrações externas.
-- Nenhuma migration é prevista: o schema existente contém quantidade anterior, atual, motivo, autor, produto e empresa.
+- A opção de menu estava desabilitada e não havia rota nem tela.
+- `Produto.quantidadeEstoque` não é uma coluna gravável: é uma fórmula que soma `estoques.quantidade_atual`. A tabela `estoques` é a fonte do saldo usado pelo cadastro e Inventários.
+- O fluxo anterior de movimentação atualizava o saldo para entradas e saídas, mas o tipo `AJUSTE` apenas registrava movimento. Por isso uma correção não alterava o saldo efetivo.
+- O ajuste recebe o saldo físico contado. O serviço calcula a diferença, bloqueia a linha de estoque antes de ler o saldo anterior, rejeita saldo ambíguo com múltiplas linhas e grava a correção e o novo saldo na mesma transação. Se ainda não existir linha, bloqueia o produto antes de criar a linha de estoque.
+- A entidade Produto reflete o novo total pela fórmula do banco; não há gravação fictícia de saldo em Produto. Entrada e saída continuam atualizando a fonte `estoques`, com saldo anterior e atual registrados no movimento.
+- A correção exige motivo e usuário autenticado da empresa. Cada lançamento é imutável; uma retificação cria um novo movimento.
+- Não foi necessária migration.
 
-## Aplicabilidade do catálogo de 42 seções
+## Escopo
 
-Consultar `aplicabilidade-42-secoes.csv`. As 42 seções permanecem referência; foram selecionados critérios aplicáveis a esta tela, sem expandir a execução a outros módulos. Seções não aplicáveis têm justificativa individual.
+Dependências verificadas: produtos e insumos ativos da empresa, saldos de estoque, histórico de movimentações, autenticação e permissão, inventários e movimentos de entrada/saída.
 
-## Funcionalidades mapeadas
+Transferências, recebimento de compras, ciclo de inventários, financeiro, relatórios/exportação e integrações externas ficaram fora do escopo. A matriz `aplicabilidade-42-secoes.csv` mantém 42 seções como catálogo; 39 critérios foram aplicáveis e 3 tiveram justificativa de não aplicabilidade.
 
-1. Navegar pelo menu e abrir a rota protegida.
-2. Buscar e selecionar peça ou insumo da empresa autenticada.
-3. Informar novo saldo físico e motivo; visualizar saldo atual e diferença.
-4. Rejeitar dados inválidos, ajuste sem mudança ou referências de outra empresa.
-5. Persistir saldo e movimento de auditoria de forma atômica.
-6. Listar histórico de ajustes paginado e ordenado.
-7. Comunicar carregamento, vazio, sucesso e falha.
-8. Usar a tela por teclado e em resoluções móveis e desktop.
+## Implementação
 
-## Matriz de rastreabilidade
+- Menu ativo protegido por permissão, rota Angular e tela responsiva com pesquisa, saldo atual, diferença calculada, formulário, feedback e histórico paginado.
+- Endpoints protegidos para opções, histórico e criação. O serviço limita a busca a produtos ativos do tenant, valida referências e registra autor e valores auditáveis.
+- Entrada e saída sincronizam o registro de estoque que alimenta a fórmula do saldo do produto.
+- Os testes de serviço cobrem aumento, redução, validação, ajuste sem variação e uso do saldo existente sob bloqueio concorrente.
 
-Ver `matriz-ajustes-estoque.csv`. Controles iniciais estão `PENDENTE` até execução das respectivas evidências. IDs AJ-01 a AJ-10 serão mantidos.
+## Evidências finais
 
-## Próximo passo
+- **Backend/JUnit:** `MovimentacaoEstoqueAjusteTest`, 5 testes aprovados, 0 falhas, 0 erros, 0 ignorados; 2,806 s no Surefire.
+- **Frontend/guard:** `permission-guard.spec.ts`, Chrome Headless, 5 testes aprovados; build e execução em 18,88 s. Inclui negação quando falta permissão.
+- **Playwright DEV:** 3 testes aprovados, 0 falhas, 0 ignorados, 0 instáveis; duração da suíte 17,1 s. Inclui autenticação real, navegação pelo menu, seleção por teclado, criação, persistência, histórico ordenado e paginado, no-op, validações, isolamento de tenant, responsividade e axe WCAG sem violações.
+- **PostgreSQL DEV após a suíte:** fixture `QA-AJ-E2E-ESTOQUE` ativa; uma linha em `estoques`; saldo calculado pela soma = `0,00`, igual ao saldo restaurado; 12 movimentos de auditoria QA e 6 restaurações. Nenhum segredo foi incluído nas evidências.
+- **Flyway e serviços:** 30 migrations validadas até V385, sem pendências. Nenhuma migration nova.
+- **Diff:** `git diff --check` sem erros.
+- Resumo sanitizado em `evidencias/execucao.json`; rastreabilidade por controle em `matriz-ajustes-estoque.csv`.
 
-Implementar a rota, tela, endpoints de opções/histórico/criação com permissão e isolamento por tenant; corrigir a sincronização dos saldos nas movimentações comuns; criar testes direcionados backend e Playwright; atualizar resultados e seguir controles independentes.
+## Parecer
 
-## Parecer atual
-
-**EM EXECUÇÃO — ainda sem homologação.** Não há controles aprovados ou testes executados para este alvo neste checkpoint.
+**HOMOLOGADO — 10/10 controles aplicáveis aprovados.** A regressão foi limitada aos caminhos alterados e às dependências diretas desta tela; não foi executada suíte global de módulos fora de escopo. Não há bloqueios conhecidos para Ajustes de estoque. Os commits de implementação e evidências ainda precisam ser publicados.

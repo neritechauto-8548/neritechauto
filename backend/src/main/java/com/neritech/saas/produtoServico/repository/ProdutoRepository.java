@@ -15,6 +15,12 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
     java.util.Optional<Produto> findByIdAndEmpresaId(Long id, Long empresaId);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select p from Produto p where p.id = :id and p.empresaId = :empresaId")
+    java.util.Optional<Produto> bloquearPorIdAndEmpresaId(
+            @org.springframework.data.repository.query.Param("id") Long id,
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId);
+
     boolean existsByEmpresaIdAndCodigoInterno(Long empresaId, String codigoInterno);
     boolean existsByEmpresaIdAndCodigoBarras(Long empresaId, String codigoBarras);
 
@@ -34,6 +40,19 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
                    OR LOWER(COALESCE(p.enderecoEstoque, '')) LIKE LOWER(CONCAT('%', :search, '%')))
             """)
     Page<Produto> search(Long empresaId, String search, String tipoProduto, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT p FROM Produto p LEFT JOIN p.categoria c
+            WHERE p.empresaId = :empresaId AND p.ativo = true AND p.tipoProduto = :tipoProduto
+              AND (LOWER(COALESCE(p.nome, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.codigoInterno, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.codigoBarras, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.codigoFabricante, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.marca, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(c.nome, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.enderecoEstoque, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+            """)
+    Page<Produto> buscarAtivosParaAjuste(Long empresaId, String search, String tipoProduto, Pageable pageable);
 
     @org.springframework.data.jpa.repository.Query("""
             SELECT p FROM Produto p LEFT JOIN p.categoria c
