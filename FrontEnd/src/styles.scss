@@ -126,6 +126,31 @@ html.theme-dark body:has(.transportadoras-page) .nt-confirmacao-global {
   background: rgb(16 24 40 / 36%) !important;
 }
 
+/* Consulta de peças mantém o painel de filtros no overlay global. */
+.cdk-overlay-container:has(.nt-consulta-pecas-filtro-panel) {
+  z-index: 21000 !important;
+}
+.cdk-overlay-container:has(.nt-consulta-pecas-filtro-panel) .cdk-global-overlay-wrapper {
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+}
+.cdk-overlay-pane.nt-consulta-pecas-filtro-panel {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  max-width: 100vw !important;
+  transform: none !important;
+}
+.cdk-overlay-pane.nt-consulta-pecas-filtro-panel > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.nt-consulta-pecas-backdrop {
+  background: rgb(16 24 40 / 40%) !important;
+}
+
 /* O cadastro de usuário usa a mesma camada global do modal de configurações,
    mantendo o cabeçalho e o rodapé acima da navegação da aplicação. */
 .cdk-overlay-container:has(.nt-usuarios-modal-painel) {

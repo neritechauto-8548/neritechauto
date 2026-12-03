@@ -1,0 +1,8 @@
+{
+  "controle": "CP-17",
+  "resultado": "NÃO APLICÁVEL",
+  "busca": "Revisão do checkpoint de Produtos, do contrato da API paginada e dos requisitos disponíveis para a rota Consulta de peças.",
+  "achado": "Não há SLO de latência nem perfil de volume aprovado para esta consulta.",
+  "decisao": "Não inventar meta de tempo ou volume. CP-06 ainda verifica paginação limitada como comportamento funcional.",
+  "data": "2026-12-03"
+}

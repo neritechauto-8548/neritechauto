@@ -45,6 +45,8 @@ class ProdutoTenantIntegrationTest extends AbstractIntegrationTest {
         String tokenA = login(empresaA, "a-produto-" + empresaA + "@t.co", "ADMIN");
         String tokenB = login(empresaB, "b-produto-" + empresaB + "@t.co", "ADMIN");
         String leitorA = login(empresaA, "l-produto-" + empresaA + "@t.co", "LEITOR");
+        jdbc.update("insert into estoques (empresa_id, produto_id, quantidade_atual, preco_custo_lote, data_cadastro, data_atualizacao, status, versao) values (?, ?, 2, 3, now(), now(), 'ATIVO', 0)",
+                empresaA, produtoA);
         jdbc.update("insert into estoques (empresa_id, produto_id, quantidade_atual, preco_custo_lote, data_cadastro, data_atualizacao, status, versao) values (?, ?, 4, 5, now(), now(), 'ATIVO', 0)",
                 empresaB, produtoB);
         long categoriaB = jdbc.queryForObject(
@@ -62,6 +64,18 @@ class ProdutoTenantIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + tokenB)).andExpect(status().isOk());
         mvc.perform(get("/v1/produtos").param("empresaId", Long.toString(empresaB))
                 .header("Authorization", "Bearer " + tokenA)).andExpect(status().isForbidden());
+        mvc.perform(get("/v1/estoques/empresa/{empresaId}/produto/{produtoId}", empresaA, produtoA)
+                .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1));
+        mvc.perform(get("/v1/estoques/empresa/{empresaId}/produto/{produtoId}", empresaB, produtoB)
+                .header("Authorization", "Bearer " + tokenA)).andExpect(status().isForbidden());
+        mvc.perform(get("/v1/estoques/empresa/{empresaId}/produto/{produtoId}", empresaB, produtoB)
+                .header("Authorization", "Bearer " + tokenB)).andExpect(status().isOk());
+        mvc.perform(get("/v1/movimentacoes-estoque/empresa/{empresaId}/produto/{produtoId}", empresaB, produtoB)
+                .header("Authorization", "Bearer " + tokenA)).andExpect(status().isForbidden());
+        mvc.perform(get("/v1/movimentacoes-estoque/empresa/{empresaId}/produto/{produtoId}", empresaB, produtoB)
+                .header("Authorization", "Bearer " + tokenB)).andExpect(status().isOk());
 
         String requestA = json.writeValueAsString(Map.of("empresaId", empresaA,
                 "codigoInterno", "MOD-BLOQUEADA-" + produtoB, "nome", "Alteracao indevida",
@@ -151,6 +165,72 @@ class ProdutoTenantIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + tokenA)).andExpect(status().isNoContent());
         assertThat(jdbc.queryForObject("select count(*) from produtos where id=?",
                 Integer.class, produtoA)).isZero();
+    }
+
+    @Test
+    void produtoPermitePersistirESubstituirSituacaoParaConsulta() throws Exception {
+        long empresa = empresa("SITUACAO");
+        String token = login(empresa, "situacao-produto-" + empresa + "@t.co", "ADMIN");
+
+        Map<String, Object> produtoInativo = new HashMap<>();
+        produtoInativo.put("empresaId", empresa);
+        produtoInativo.put("codigoInterno", "INATIVO-CRIADO-" + empresa);
+        produtoInativo.put("nome", "Peça criada inativa " + empresa);
+        produtoInativo.put("tipoProduto", "PECA");
+        produtoInativo.put("precoCusto", 1);
+        produtoInativo.put("precoVenda", 2);
+        produtoInativo.put("ativo", false);
+        var criacaoInativa = mvc.perform(post("/v1/produtos")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(produtoInativo)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.ativo").value(false))
+                .andReturn();
+        long idCriadoInativo = json.readTree(criacaoInativa.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        Map<String, Object> produtoAtivo = new HashMap<>(produtoInativo);
+        produtoAtivo.put("codigoInterno", "ATIVO-ALTERADO-" + empresa);
+        produtoAtivo.put("nome", "Peça que será desativada " + empresa);
+        produtoAtivo.put("ativo", true);
+        var criacaoAtiva = mvc.perform(post("/v1/produtos")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(produtoAtivo)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.ativo").value(true))
+                .andReturn();
+        long idAtualizado = json.readTree(criacaoAtiva.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        produtoAtivo.put("ativo", false);
+        mvc.perform(put("/v1/produtos/{id}", idAtualizado)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(produtoAtivo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ativo").value(false));
+
+        mvc.perform(get("/v1/produtos")
+                .param("empresaId", Long.toString(empresa))
+                .param("tipoProduto", "PECA")
+                .param("ativo", "false")
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[*].ativo").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is(false))));
+
+        mvc.perform(get("/v1/produtos")
+                .param("empresaId", Long.toString(empresa))
+                .param("tipoProduto", "PECA")
+                .param("ativo", "true")
+                .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+
+        assertThat(jdbc.queryForObject("select ativo from produtos where id=?", Boolean.class, idCriadoInativo)).isFalse();
+        assertThat(jdbc.queryForObject("select ativo from produtos where id=?", Boolean.class, idAtualizado)).isFalse();
     }
 
     @Test

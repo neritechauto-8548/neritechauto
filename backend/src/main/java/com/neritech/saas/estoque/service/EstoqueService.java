@@ -1,5 +1,6 @@
 package com.neritech.saas.estoque.service;
 
+import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.estoque.domain.Estoque;
 import com.neritech.saas.estoque.domain.enums.StatusEstoque;
 import com.neritech.saas.estoque.dto.EstoqueRequest;
@@ -76,7 +77,8 @@ public class EstoqueService {
 
     @Transactional(readOnly = true)
     public Page<EstoqueResponse> findByEmpresaAndProduto(Long empresaId, Long produtoId, Pageable pageable) {
-        return repository.findByEmpresaIdAndProdutoId(empresaId, produtoId, pageable)
+        Long tenantId = TenantAccess.require(empresaId);
+        return repository.findByEmpresaIdAndProdutoId(tenantId, produtoId, pageable)
                 .map(mapper::toResponse);
     }
 

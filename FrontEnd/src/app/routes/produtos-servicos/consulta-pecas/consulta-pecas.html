@@ -1,17 +1,259 @@
-<main class="consulta" *ngIf="!produto">
- <nav class="crumb"><span>Sistema Ultracar</span><mat-icon>chevron_right</mat-icon><span>Consulta de peças</span></nav>
- <h1>Consulta de peças <mat-icon>help_outline</mat-icon></h1>
- <div class="busca"><input [(ngModel)]="termo" (keyup.enter)="buscar()" placeholder="Pesquisar"><button (click)="filtroAberto=true"><mat-icon>filter_alt</mat-icon>Filtros</button></div>
- <section class="card"><header><span><button class="icon"><mat-icon>fullscreen</mat-icon></button> Resultado da consulta</span><button>▥ &nbsp; Colunas</button></header><table><thead><tr><th>Descrição</th><th>Últimas compras</th><th>Cód. fabric.</th><th>Cód. interno</th><th>Cód. barras</th><th></th></tr></thead><tbody><tr *ngFor="let p of itens"><td><button class="link" (click)="abrir(p)"><mat-icon>inventory_2</mat-icon>{{titulo(p)}}</button></td><td><button class="carrinho" (click)="abrir(p)"><mat-icon>shopping_cart</mat-icon></button></td><td>{{p.codigoFabricante||'Não definido'}}</td><td>{{p.codigoInterno||'—'}}</td><td>{{p.codigoBarras||'SEM GTIN'}}</td><td><button class="selecionar" (click)="abrir(p)"><mat-icon>inventory_2</mat-icon> Selecionar</button></td></tr><tr *ngIf="!carregando&&!itens.length"><td colspan="6" class="vazio">Nenhuma peça encontrada</td></tr></tbody></table></section>
+<main class="consulta" *ngIf="idAtual === null" aria-labelledby="titulo-consulta-pecas">
+  <nav class="crumb" aria-label="Caminho de navegação">
+    <span>NERITECH AUTO</span><mat-icon aria-hidden="true">chevron_right</mat-icon><span aria-current="page">Consulta de peças</span>
+  </nav>
+  <h1 id="titulo-consulta-pecas">Consulta de peças <mat-icon aria-hidden="true">help_outline</mat-icon></h1>
+
+  <div class="busca">
+    <label class="campo-busca">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input type="search" [(ngModel)]="termo" (keyup.enter)="pesquisar()" [placeholder]="placeholderPesquisa" aria-label="Pesquisar peças">
+    </label>
+    <button type="button" class="botao-principal" (click)="pesquisar()"><mat-icon aria-hidden="true">search</mat-icon>Pesquisar</button>
+    <button #botaoFiltros type="button" class="botao-secundario" (click)="abrirFiltros()" [attr.aria-expanded]="filtroAberto" aria-haspopup="dialog">
+      <mat-icon aria-hidden="true">filter_alt</mat-icon>Filtros <span *ngIf="filtrosAplicados > 0" class="contador-filtros">{{ filtrosAplicados }}</span>
+    </button>
+  </div>
+
+  <section #cartaoResultados class="card" aria-labelledby="titulo-resultados">
+    <header>
+      <span class="titulo-card">
+        <button type="button" class="icon" (click)="alternarTelaCheia()" [attr.aria-label]="telaCheia ? 'Sair da tela cheia' : 'Expandir resultados para tela cheia'" [attr.aria-pressed]="telaCheia">
+          <mat-icon aria-hidden="true">{{ telaCheia ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
+        </button>
+        <span id="titulo-resultados">Resultado da consulta</span>
+      </span>
+      <div class="acoes-card">
+        <div class="colunas-wrap">
+          <button type="button" class="botao-secundario" (click)="alternarColunas()" [attr.aria-expanded]="colunasAberto" [attr.aria-controls]="colunasAberto ? 'menu-colunas' : null">
+            <mat-icon aria-hidden="true">view_column</mat-icon>Colunas
+          </button>
+          <fieldset *ngIf="colunasAberto" id="menu-colunas" class="colunas-menu">
+            <legend>Colunas visíveis</legend>
+            <label><input type="checkbox" checked disabled> Descrição (obrigatória)</label>
+            <label><input type="checkbox" [(ngModel)]="mostrarUltimasCompras"> Últimas compras</label>
+            <label><input type="checkbox" [(ngModel)]="mostrarCodigoFabricante"> Cód. fabricante</label>
+            <label><input type="checkbox" [(ngModel)]="mostrarCodigoInterno"> Cód. interno</label>
+            <label><input type="checkbox" [(ngModel)]="mostrarCodigoBarras"> Cód. barras</label>
+          </fieldset>
+        </div>
+      </div>
+    </header>
+
+    <div class="tabela-rolagem">
+      <table>
+        <caption class="sr-only">Peças encontradas pela consulta</caption>
+        <thead>
+          <tr>
+            <th scope="col">Descrição</th>
+            <th *ngIf="mostrarUltimasCompras" scope="col">Últimas compras</th>
+            <th *ngIf="mostrarCodigoFabricante" scope="col">Cód. fabric.</th>
+            <th *ngIf="mostrarCodigoInterno" scope="col">Cód. interno</th>
+            <th *ngIf="mostrarCodigoBarras" scope="col">Cód. barras</th>
+            <th scope="col"><span class="sr-only">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="carregando"><td [attr.colspan]="quantidadeColunas" class="estado" role="status">Carregando peças…</td></tr>
+          <tr *ngIf="!carregando && erroLista">
+            <td [attr.colspan]="quantidadeColunas" class="estado erro">
+              <span role="alert">{{ erroLista }}</span>
+              <button type="button" class="link-acao" (click)="buscar()">Tentar novamente</button>
+            </td>
+          </tr>
+          <ng-container *ngIf="!carregando && !erroLista">
+            <tr *ngFor="let p of itens; trackBy: rastrearProduto">
+              <td>
+                <button type="button" class="link-peca" (click)="abrir(p)" [attr.aria-label]="'Abrir detalhes da peça ' + titulo(p)">
+                  <mat-icon aria-hidden="true">inventory_2</mat-icon><span>{{ titulo(p) }}</span>
+                </button>
+              </td>
+              <td *ngIf="mostrarUltimasCompras">
+                <button type="button" class="botao-compras" (click)="abrir(p, 'Últimas compras')" [attr.aria-label]="'Ver últimas compras de ' + titulo(p)">
+                  <mat-icon aria-hidden="true">shopping_cart</mat-icon>
+                </button>
+              </td>
+              <td *ngIf="mostrarCodigoFabricante">{{ p.codigoFabricante || 'Não definido' }}</td>
+              <td *ngIf="mostrarCodigoInterno">{{ p.codigoInterno || '—' }}</td>
+              <td *ngIf="mostrarCodigoBarras">{{ p.codigoBarras || 'SEM GTIN' }}</td>
+              <td><button type="button" class="botao-selecionar" (click)="abrirDetalhes(p)"><mat-icon aria-hidden="true">inventory_2</mat-icon>Selecionar</button></td>
+            </tr>
+            <tr *ngIf="!itens.length"><td [attr.colspan]="quantidadeColunas" class="vazio" role="status">Nenhuma peça encontrada</td></tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+    <footer *ngIf="!carregando && !erroLista && totalPaginas > 1" class="paginacao" aria-label="Paginação das peças">
+      <span>Mostrando {{ primeiroResultado }} a {{ ultimoResultado }} de {{ totalElementos }} peças</span>
+      <div>
+        <button type="button" class="botao-secundario" aria-label="Página anterior" [disabled]="pagina === 0 || carregando" (click)="mudarPagina(-1)">Anterior</button>
+        <span aria-live="polite">Página {{ pagina + 1 }} de {{ totalPaginas }}</span>
+        <button type="button" class="botao-secundario" aria-label="Próxima página" [disabled]="pagina + 1 >= totalPaginas || carregando" (click)="mudarPagina(1)">Próxima</button>
+      </div>
+    </footer>
+  </section>
 </main>
-<main class="consulta" *ngIf="produto as p">
- <nav class="crumb"><span>Sistema Ultracar</span><mat-icon>chevron_right</mat-icon><span (click)="voltar()">Consulta de peças</span><mat-icon>chevron_right</mat-icon><span>Detalhes</span></nav>
- <nav class="abas"><button *ngFor="let nome of ['Estoque','Aplicações','Peças substitutas','Últimas compras']" [class.ativa]="aba===nome" (click)="aba=$any(nome)"><mat-icon>{{nome==='Estoque'?'all_inbox':nome==='Aplicações'?'directions_car':nome==='Peças substitutas'?'hub':'attach_money'}}</mat-icon>{{nome}}</button></nav>
- <section class="resumo"><mat-icon>inventory_2</mat-icon><div><small>Descrição</small><strong>{{titulo(p)}}</strong></div><div><small>Código interno</small>{{p.codigoInterno||'—'}}</div><div><small>Código fabricante</small>{{p.codigoFabricante||'—'}}</div><div><small>Código empresa</small>{{p.codigoEmpresa||'Não definido'}}</div><div><small>Fabricante</small>{{p.marca||'—'}}</div></section>
- <section class="card" *ngIf="aba==='Estoque'"><header>Estoque e preços por empresa</header><table><thead><tr><th>Empresa</th><th>Estoque mínimo</th><th>Estoque</th><th>Venda disponível</th><th>Localização</th><th>Preço de venda</th><th>Preço de custo</th><th>Custo real</th></tr></thead><tbody><tr><td>Comercial Ultracar</td><td>{{p.estoqueMinimo||0|number:'1.2-2':'pt-BR'}}</td><td>{{p.quantidadeEstoque||0|number:'1.2-2':'pt-BR'}}</td><td>{{p.quantidadeEstoque||0|number:'1.2-2':'pt-BR'}}</td><td>{{p.enderecoEstoque||'Não definido'}}</td><td>{{p.precoVenda||0|currency:'BRL'}}</td><td>{{p.precoCusto||0|currency:'BRL'}}</td><td>{{p.precoCusto||0|currency:'BRL'}}</td></tr></tbody></table></section>
- <section class="card" *ngIf="aba==='Aplicações'"><header>Aplicações da peça</header><table><thead><tr><th>Aplicação</th><th>Ano inicial</th><th>Ano final</th></tr></thead></table><div class="vazio">Sem aplicação<br><small>Nenhuma aplicação cadastrada para esta peça</small></div></section>
- <section class="card" *ngIf="aba==='Peças substitutas'"><header>Peças substitutas <button>▥ &nbsp; Colunas</button></header><table><thead><tr><th>Descrição</th><th>Cód. barras</th><th>Cód. interno</th><th>Cód. fabric.</th></tr></thead></table><div class="vazio">Sem peças substitutas<br><small>Nenhuma peça substituta foi cadastrada</small></div></section>
- <section class="card" *ngIf="aba==='Últimas compras'"><header>Histórico de compras</header><table><thead><tr><th>Compra</th><th>Fornecedor</th><th>Data de emissão</th><th>Data de lançamento</th><th>Quantidade</th><th>Valor unit.</th><th>Valor total</th></tr></thead></table><div class="vazio">Nenhuma compra encontrada para esta peça</div></section>
- <footer><button (click)="voltar()">← &nbsp; Voltar</button></footer>
+
+<main class="consulta" *ngIf="idAtual !== null && idAtual !== undefined && produto as p" aria-labelledby="titulo-detalhe-peca">
+  <nav class="crumb" aria-label="Caminho de navegação">
+    <span>NERITECH AUTO</span><mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <button type="button" class="crumb-link" (click)="voltar()">Consulta de peças</button>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon><span aria-current="page">Detalhes</span>
+  </nav>
+  <h1 id="titulo-detalhe-peca">Detalhes da peça</h1>
+
+  <nav class="abas" role="tablist" aria-label="Informações da peça">
+    <button *ngFor="let nome of abas" type="button" role="tab"
+      [id]="abaId(nome)" [attr.aria-selected]="aba === nome" [tabIndex]="aba === nome ? 0 : -1" aria-controls="painel-detalhe-peca"
+      [class.ativa]="aba === nome" (click)="selecionarAba(nome)" (keydown)="navegarAbaTeclado($event, nome)">
+      <mat-icon aria-hidden="true">{{nome==='Estoque'?'all_inbox':nome==='Aplicações'?'directions_car':nome==='Peças substitutas'?'hub':'shopping_cart'}}</mat-icon>{{ nome }}
+    </button>
+  </nav>
+
+  <section class="resumo" aria-label="Identificação da peça">
+    <mat-icon aria-hidden="true">inventory_2</mat-icon>
+    <div class="resumo-nome"><small>Descrição</small><strong>{{ titulo(p) }}</strong></div>
+    <div><small>Código interno</small>{{ p.codigoInterno || '—' }}</div>
+    <div><small>Código fabricante</small>{{ p.codigoFabricante || '—' }}</div>
+    <div><small>Código empresa</small>{{ p.codigoEmpresa || 'Não definido' }}</div>
+    <div><small>Fabricante</small>{{ p.marca || '—' }}</div>
+  </section>
+
+  <section id="painel-detalhe-peca" class="card painel-aba" role="tabpanel" [attr.aria-labelledby]="abaId(aba)" tabindex="0">
+    <ng-container *ngIf="aba === 'Estoque'">
+      <header>Estoque da empresa atual</header>
+      <div class="resumo-estoque">
+        <div><small>Saldo disponível</small><strong>{{ (p.quantidadeEstoque ?? 0) | number:'1.2-2':'pt-BR' }}</strong></div>
+        <div><small>Estoque mínimo</small><strong>{{ (p.estoqueMinimo ?? 0) | number:'1.2-2':'pt-BR' }}</strong></div>
+        <div><small>Preço de venda</small><strong>{{ p.precoVenda | currency:'BRL' }}</strong></div>
+        <div><small>Preço de custo</small><strong>{{ p.precoCusto | currency:'BRL' }}</strong></div>
+      </div>
+      <p *ngIf="carregandoEstoque" class="estado" role="status">Carregando posições de estoque…</p>
+      <p *ngIf="erroEstoque" class="estado erro"><span role="alert">{{ erroEstoque }}</span><button type="button" class="link-acao" (click)="retentarEstoque()">Tentar novamente</button></p>
+      <div *ngIf="!carregandoEstoque && !erroEstoque && estoques.length" class="tabela-rolagem">
+        <table>
+          <caption class="sr-only">Posições de estoque da peça</caption>
+          <thead><tr><th scope="col">Localização</th><th scope="col">Saldo</th><th scope="col">Mínimo</th><th scope="col">Máximo</th><th scope="col">Preço de venda</th><th scope="col">Custo real</th></tr></thead>
+          <tbody><tr *ngFor="let estoque of estoques; trackBy: rastrearEstoque">
+            <td>{{ estoque.localizacao || p.enderecoEstoque || 'Não definido' }}</td>
+            <td>{{ estoque.quantidadeAtual | number:'1.2-2':'pt-BR' }}</td>
+            <td>{{ (estoque.estoqueMinimo ?? p.estoqueMinimo ?? 0) | number:'1.2-2':'pt-BR' }}</td>
+            <td>{{ (estoque.estoqueMaximo ?? p.estoqueMaximo ?? 0) | number:'1.2-2':'pt-BR' }}</td>
+            <td>{{ (estoque.precoVenda ?? p.precoVenda) | currency:'BRL' }}</td>
+            <td>{{ (estoque.custoReal ?? estoque.precoCustoLote ?? p.precoCusto) | currency:'BRL' }}</td>
+          </tr></tbody>
+        </table>
+      </div>
+      <p *ngIf="!carregandoEstoque && !erroEstoque && !estoques.length" class="vazio" role="status">Nenhuma posição de estoque cadastrada para esta peça.</p>
+    </ng-container>
+
+    <ng-container *ngIf="aba === 'Aplicações'">
+      <header>Aplicações da peça</header>
+      <div *ngIf="aplicacoes.length" class="tabela-rolagem">
+        <table>
+          <caption class="sr-only">Aplicações veiculares desta peça</caption>
+          <thead><tr><th scope="col">Aplicação</th><th scope="col">Ano inicial</th><th scope="col">Ano final</th></tr></thead>
+          <tbody><tr *ngFor="let aplicacao of aplicacoes">
+            <td>{{ aplicacao.descricao }}</td><td>{{ aplicacao.anoInicial ?? '—' }}</td><td>{{ aplicacao.anoFinal ?? '—' }}</td>
+          </tr></tbody>
+        </table>
+      </div>
+      <p *ngIf="!aplicacoes.length" class="vazio" role="status">Nenhuma aplicação cadastrada para esta peça.</p>
+    </ng-container>
+
+    <ng-container *ngIf="aba === 'Peças substitutas'">
+      <header>Peças substitutas</header>
+      <p *ngIf="carregandoSubstitutas" class="estado" role="status">Carregando peças substitutas…</p>
+      <p *ngIf="erroSubstitutas" class="estado erro"><span role="alert">{{ erroSubstitutas }}</span><button type="button" class="link-acao" (click)="retentarSubstitutas()">Tentar novamente</button></p>
+      <div *ngIf="!carregandoSubstitutas && !erroSubstitutas && pecasSubstitutas.length" class="tabela-rolagem">
+        <table>
+          <caption class="sr-only">Peças substitutas relacionadas</caption>
+          <thead><tr><th scope="col">Descrição</th><th scope="col">Cód. barras</th><th scope="col">Cód. interno</th><th scope="col">Cód. fabric.</th></tr></thead>
+          <tbody><tr *ngFor="let substituta of pecasSubstitutas">
+            <td>{{ substituta.produto ? titulo(substituta.produto) : 'Peça não encontrada' }}</td>
+            <td>{{ substituta.produto?.codigoBarras || substituta.codigo }}</td>
+            <td>{{ substituta.produto?.codigoInterno || '—' }}</td>
+            <td>{{ substituta.produto?.codigoFabricante || '—' }}</td>
+          </tr></tbody>
+        </table>
+      </div>
+      <p *ngIf="!carregandoSubstitutas && !erroSubstitutas && !pecasSubstitutas.length" class="vazio" role="status">Nenhuma peça substituta cadastrada.</p>
+    </ng-container>
+
+    <ng-container *ngIf="aba === 'Últimas compras'">
+      <header>Histórico de compras</header>
+      <p *ngIf="carregandoCompras" class="estado" role="status">Carregando histórico de compras…</p>
+      <p *ngIf="erroCompras" class="estado erro"><span role="alert">{{ erroCompras }}</span><button type="button" class="link-acao" (click)="retentarCompras()">Tentar novamente</button></p>
+      <div *ngIf="!carregandoCompras && !erroCompras && comprasOrdenadas.length" class="tabela-rolagem">
+        <table>
+          <caption class="sr-only">Últimas compras desta peça</caption>
+          <thead><tr><th scope="col">Fornecedor</th><th scope="col">Documento</th><th scope="col">Data de emissão</th><th scope="col">Data de lançamento</th><th scope="col">Quantidade</th><th scope="col">Valor unitário</th><th scope="col">Valor total</th></tr></thead>
+          <tbody><tr *ngFor="let compra of comprasOrdenadas; trackBy: rastrearMovimento">
+            <td>{{ compra.fornecedorNome || 'Fornecedor #' + compra.fornecedorId }}</td>
+            <td>{{ compra.documentoNumero || '—' }}</td>
+            <td>{{ compra.dataEmissao ? (compra.dataEmissao | date:'dd/MM/yyyy':'':'pt-BR') : '—' }}</td>
+            <td>{{ compra.dataMovimentacao ? (compra.dataMovimentacao | date:'dd/MM/yyyy':'':'pt-BR') : '—' }}</td>
+            <td>{{ compra.quantidade | number:'1.2-2':'pt-BR' }}</td>
+            <td>{{ (compra.valorUnitario ?? 0) | currency:'BRL' }}</td>
+            <td>{{ (compra.valorTotal ?? 0) | currency:'BRL' }}</td>
+          </tr></tbody>
+        </table>
+      </div>
+      <p *ngIf="!carregandoCompras && !erroCompras && !comprasOrdenadas.length" class="vazio" role="status">Nenhuma compra encontrada para esta peça.</p>
+    </ng-container>
+  </section>
+  <footer class="rodape-detalhe"><button type="button" class="botao-secundario" (click)="voltar()">← Voltar à consulta</button></footer>
 </main>
-<aside class="filtro" *ngIf="filtroAberto"><header><b>Filtros da consulta</b><button (click)="filtroAberto=false">×</button><small>0 filtros aplicados</small></header><div class="conteudo"><label>Filtrar por<select><option>Campo - Livre</option><option>Código de barras</option><option>Código interno</option></select></label><h3>◉ &nbsp; Códigos da peça</h3><div class="grade"><label>Cód. barras<input [(ngModel)]="filtro.barra" placeholder="Código de barras"></label><label>Cód. interno<input [(ngModel)]="filtro.interno" placeholder="Código interno"></label><label>Cód. fabricante<input [(ngModel)]="filtro.fabricanteCodigo" placeholder="Código do fabricante"></label><label>Cód. empresa<input [(ngModel)]="filtro.empresaCodigo" placeholder="Código da empresa"></label></div><h3>⬡ &nbsp; Dados da peça</h3><div class="grade"><label>Descrição<input [(ngModel)]="filtro.descricao" placeholder="Descrição da peça"></label><label>Fabricante<input [(ngModel)]="filtro.fabricante" placeholder="Selecione o fabricante"></label><label class="largo">Localização<input [(ngModel)]="filtro.localizacao" placeholder="Prateleira, rua ou posição"></label></div><div class="checks"><label><input type="checkbox" [(ngModel)]="filtro.substitutas"> Mostrar peças substitutas</label><label><input type="checkbox" [(ngModel)]="filtro.estoque"> Mostrar peça com estoque disponível</label></div><h3>⚙ &nbsp; Resultado</h3><div class="grade"><label>Ordenação<select [(ngModel)]="filtro.ordem"><option value="ASC">Ascendente</option><option value="DESC">Descendente</option></select></label><label>Situação<select [(ngModel)]="filtro.situacao"><option>Ativado</option><option>Desativado</option></select></label></div></div><footer><button (click)="filtroAberto=false">Cancelar</button><button class="reset" (click)="resetar()">⌑ &nbsp; Resetar</button><button class="aplicar" (click)="filtrar()">▽ &nbsp; Filtrar</button></footer></aside>
+
+<main *ngIf="idAtual !== null && idAtual !== undefined && !produto" class="consulta estado-detalhe">
+  <p *ngIf="carregandoDetalhe" class="estado" role="status">Carregando dados da peça…</p>
+  <section *ngIf="!carregandoDetalhe && erroDetalhe" class="erro-detalhe" aria-labelledby="titulo-erro-detalhe">
+    <h1 id="titulo-erro-detalhe">Não foi possível abrir esta peça</h1>
+    <p role="alert">{{ erroDetalhe }}</p>
+    <div><button type="button" class="botao-secundario" (click)="voltar()">Voltar à consulta</button><button type="button" class="botao-principal" (click)="retentarDetalhe()">Tentar novamente</button></div>
+  </section>
+</main>
+
+<ng-template #painelFiltros>
+  <aside class="filtro" role="dialog" aria-modal="true" aria-labelledby="titulo-filtros" cdkTrapFocus cdkTrapFocusAutoCapture>
+    <header>
+      <div><h2 id="titulo-filtros">Filtros da consulta</h2><p aria-live="polite">{{ filtrosAplicados }} filtros aplicados</p></div>
+      <button type="button" class="fechar-filtro" (click)="fecharFiltros()" aria-label="Fechar filtros">×</button>
+    </header>
+    <div class="conteudo-filtro">
+      <label>Pesquisar por
+        <select [(ngModel)]="filtros.campo">
+          <option value="LIVRE">Campo livre</option><option value="CODIGO_BARRAS">Código de barras</option><option value="CODIGO_INTERNO">Código interno</option>
+        </select>
+      </label>
+      <p class="dica-filtro">A opção define o campo usado pela pesquisa acima.</p>
+      <h3>Códigos da peça</h3>
+      <div class="grade-filtros">
+        <label>Cód. barras<input [(ngModel)]="filtros.barra" placeholder="Código de barras"></label>
+        <label>Cód. interno<input [(ngModel)]="filtros.interno" placeholder="Código interno"></label>
+        <label>Cód. fabricante<input [(ngModel)]="filtros.fabricanteCodigo" placeholder="Código do fabricante"></label>
+        <label>Cód. empresa<input [(ngModel)]="filtros.empresaCodigo" placeholder="Código da empresa"></label>
+      </div>
+      <h3>Dados da peça</h3>
+      <div class="grade-filtros">
+        <label>Descrição<input [(ngModel)]="filtros.descricao" placeholder="Descrição da peça"></label>
+        <label>Fabricante<input [(ngModel)]="filtros.fabricante" placeholder="Nome do fabricante"></label>
+        <label class="largo">Localização<input [(ngModel)]="filtros.localizacao" placeholder="Prateleira, rua ou posição"></label>
+      </div>
+      <div class="checks-filtro">
+        <label><input type="checkbox" [(ngModel)]="filtros.substitutas"> Mostrar somente peças com substitutas</label>
+        <label><input type="checkbox" [(ngModel)]="filtros.estoque"> Mostrar somente peças com estoque disponível</label>
+      </div>
+      <h3>Resultado</h3>
+      <div class="grade-filtros">
+        <label>Ordenação<select [(ngModel)]="filtros.ordem"><option value="ASC">Ascendente</option><option value="DESC">Descendente</option></select></label>
+        <label>Situação<select [(ngModel)]="filtros.situacao"><option value="Ativado">Ativado</option><option value="Desativado">Desativado</option><option value="Todos">Todos</option></select></label>
+      </div>
+    </div>
+    <footer>
+      <button type="button" class="botao-secundario" (click)="fecharFiltros()">Cancelar</button>
+      <button type="button" class="botao-secundario" (click)="resetar()">Resetar</button>
+      <button type="button" class="botao-principal" (click)="filtrar()">Aplicar filtros</button>
+    </footer>
+  </aside>
+</ng-template>

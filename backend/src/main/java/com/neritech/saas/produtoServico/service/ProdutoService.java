@@ -79,7 +79,7 @@ public class ProdutoService {
         entity.setEmpresaId(request.empresaId());
         entity.setCategoria(categoria);
         entity.setUnidadeMedida(unidadeMedida);
-        entity.setAtivo(true);
+        entity.setAtivo(!Boolean.FALSE.equals(request.ativo()));
         entity.setTipoProduto("INSUMO".equalsIgnoreCase(request.tipoProduto()) ? "INSUMO" : "PECA");
 
         Produto saved = repository.save(entity);
@@ -181,7 +181,7 @@ public class ProdutoService {
         mapper.updateEntityFromRequest(request, entity);
         entity.setCategoria(categoria);
         entity.setUnidadeMedida(unidadeMedida);
-        entity.setAtivo(true);
+        entity.setAtivo(!Boolean.FALSE.equals(request.ativo()));
 
         Produto saved = repository.save(entity);
 

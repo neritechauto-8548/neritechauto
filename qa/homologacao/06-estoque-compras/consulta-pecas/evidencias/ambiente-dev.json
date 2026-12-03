@@ -1,0 +1,21 @@
+{
+  "data": "2026-12-03",
+  "branch": "neritech/master",
+  "shaBase": "29f30163e98a8a554881742076e420d97f5aa1a1",
+  "ambiente": "DEV Codex Cloud",
+  "banco": {
+    "endpoint": "127.0.0.1:5434/nerisys",
+    "postgresql": "16.16",
+    "select1": "APROVADO",
+    "flyway": "30 migrations aplicadas até V385; nenhuma pendente"
+  },
+  "servicos": {
+    "estadoInicial": "PostgreSQL saudável; backend e Angular sem listeners nas portas 8080/4200",
+    "comandoRecuperacao": "bash scripts/dev/start.sh --codex-cloud --saas-only",
+    "backendSegundos": 26,
+    "angularSegundos": 59,
+    "healthFinal": "API e Angular responderam; PostgreSQL interno autenticado"
+  },
+  "duracaoStartupSegundos": 87,
+  "credenciais": "O bootstrap usou QA DEV idempotente. Valores e arquivos privados não foram incluídos nesta evidência."
+}

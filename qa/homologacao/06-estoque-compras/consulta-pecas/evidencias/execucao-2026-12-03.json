@@ -1,0 +1,93 @@
+{
+  "dataUtc": "2026-12-03",
+  "tela": "Consulta de peças",
+  "branch": "neritech/master",
+  "shaBase": "29f30163e98a8a554881742076e420d97f5aa1a1",
+  "escopo": "Rota autenticada de consulta de peças, detalhe, estoque, aplicações, substitutas, últimas compras e dependências de leitura diretamente utilizadas.",
+  "ambiente": {
+    "tipo": "DEV Codex Cloud",
+    "banco": "PostgreSQL 16.16 em 127.0.0.1:5434/nerisys",
+    "integridade": "SELECT 1 aprovado; role DEV autenticada; 30 migrations Flyway bem-sucedidas até V385; nenhuma migration pendente",
+    "apiAngular": "Readiness da API e rota de login Angular responderam antes da suíte direcionada",
+    "autenticacao": "Playwright autenticou um admin DEV pelo formulário real",
+    "segredos": "Nenhum segredo, token, cookie ou arquivo de sessão incluído na evidência"
+  },
+  "implementacao": {
+    "frontend": [
+      "Busca geral e por código, filtros suportados, situação, ordenação e paginação limitada",
+      "Estados de carregamento, vazio, erro e retry; navegação e estado da consulta preservados ao abrir e voltar do detalhe",
+      "Detalhe consultivo com estoque persistido, aplicações legadas/serializadas, peças substitutas e últimas compras",
+      "Painel de filtros acessível, colunas, tela cheia, teclado e layout responsivo"
+    ],
+    "backend": [
+      "Criação e atualização de produto respeitam ativo=false explícito e continuam ativos quando ativo é omitido",
+      "Consulta de estoque exige o tenant da sessão antes de ler por empresa e produto"
+    ],
+    "schema": "Nenhuma migration necessária"
+  },
+  "testes": {
+    "angularBuild": {
+      "resultado": "APROVADO",
+      "duracaoSegundos": 65.632,
+      "observacao": "Build DEV do frontend concluído sem erros de compilação; os avisos são baseline-browser-mapping desatualizado e imports Sass preexistentes fora do escopo"
+    },
+    "backendPackage": {
+      "resultado": "APROVADO",
+      "duracaoSegundos": 6.348,
+      "comando": "bash scripts/dev/test-backend.sh -DskipTests package",
+      "observacao": "JAR DEV recompilado após a proteção tenant de estoque"
+    },
+    "backendProdutoTenantIntegrationTest": {
+      "resultado": "APROVADO",
+      "casos": 5,
+      "falhas": 0,
+      "erros": 0,
+      "ignorados": 0,
+      "duracaoTestcontainersSegundos": 42.586,
+      "duracaoMavenSegundos": 49.268,
+      "evidenciaExecutavel": "backend/target/surefire-reports/TEST-com.neritech.saas.produtoServico.ProdutoTenantIntegrationTest.xml",
+      "coberturaRelevante": "Persistência e filtro de produtos ativos/inativos; tenant próprio permitido; acesso cruzado A→B negado para estoque e movimentações"
+    },
+    "playwrightConsultaPecas": {
+      "resultado": "APROVADO",
+      "arquivo": "FrontEnd/tests/06-estoque-compras/consulta-pecas/consulta-pecas.spec.ts",
+      "navegador": "Chromium DEV",
+      "casosIncluindoSetupDeAutenticacao": 5,
+      "aprovados": 5,
+      "falhos": 0,
+      "ignorados": 0,
+      "instaveis": 0,
+      "duracaoSegundos": 39.724,
+      "dataHoraUtc": "2026-12-03T09:29:26.547Z",
+      "cobertura": [
+        "Leitura autenticada restrita ao tenant, tipo PECA e parâmetros corretos",
+        "Pesquisa, filtros combinados, ordenação, situação ativa/inativa e duas páginas sem duplicatas",
+        "Dados persistidos de estoque (4,50) exibidos no detalhe; aplicações legadas e serializadas; substituta resolvida; estado real vazio de compras",
+        "Estados de carregamento, lista vazia, falha e retry; falhas e retry de estoque, substitutas e compras; acesso à API sem autenticação negado",
+        "Colunas, tela cheia, abas por teclado, foco/overlay, axe WCAG 2.1 A/AA e responsividade de listagem, filtros e detalhe em 320, 768 e 1440 px"
+      ],
+      "evidenciaExecutavel": "FrontEnd/test-results/results.json (artefato local de execução; não versionado)"
+    },
+    "healthDev": {
+      "resultado": "APROVADO",
+      "duracaoSegundos": 1,
+      "comando": "bash scripts/dev/health.sh --codex-cloud --saas-only"
+    }
+  },
+  "seguranca": {
+    "testesTenant": "Integração Testcontainers: tenant A lê próprio estoque; A→B retorna 403; tenant B lê o próprio estoque; A→B para movimentos retorna 403 e B lê os próprios movimentos",
+    "evidenciaAnteriorReutilizada": "qa/homologacao/02-produtos/evidencias/playwright-seguranca.json — autenticação real, token de empresa A tentando consultar empresa B retorna 403 e consulta sem autenticação é negada; reutilizada porque cobre os mesmos contratos de listagem/detalhe de produto sem alteração neles"
+  },
+  "limpeza": {
+    "resultado": "APROVADO",
+    "verificacao": "Consulta DEV após a execução encontrou zero produtos de teste com prefixos QACP/QACPD; fixtures do Playwright são removidas em finally"
+  },
+  "statusHomologacao": {
+    "aprovados": 16,
+    "naoAplicaveis": 1,
+    "pendentes": 0,
+    "reprovados": 0,
+    "bloqueados": 0,
+    "controleNaoAplicavel": "CP-17: não existe SLO nem perfil de volume aprovado; não foi inventada meta de desempenho"
+  }
+}

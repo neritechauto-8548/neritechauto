@@ -1,0 +1,43 @@
+seção;título;aplicabilidade;justificativa
+01;Identificação da atividade;APLICÁVEL;Rota Consulta de peças identificada e branch registrada
+02;Perfil profissional;NÃO APLICÁVEL;Não é comportamento ou regra observável da tela
+03;Diretrizes de execução;APLICÁVEL;Execução incremental com escopo direto e checkpoints
+04;Ambiente DEV;APLICÁVEL;PostgreSQL Flyway backend Angular e autenticação necessários
+05;Engenharia reversa;APLICÁVEL;Rota componente API tabelas e dependências mapeados
+06;Inventário de funcionalidades;APLICÁVEL;Busca filtros tabela detalhe abas e ações inventariados
+07;Matriz de rastreabilidade;APLICÁVEL;Controles verificáveis na matriz-consulta-pecas.csv
+08;Regras de negócio automotivas;APLICÁVEL;Consulta de peças e dados operacionais do estoque
+09;Campos;APLICÁVEL;Campos de busca e filtro avaliados
+10;Máscaras e documentos;APLICÁVEL;Valores monetários e datas das compras exibidos
+11;CRUD;NÃO APLICÁVEL;A tela é somente leitura; consultas cobertas pelas seções 13 e 20
+12;Botões e ações;APLICÁVEL;Busca filtro colunas expandir abas navegação e retry
+13;Pesquisa filtros e tabelas;APLICÁVEL;Busca avançada ordenação status e paginação
+14;Status do registro;APLICÁVEL;Filtro de situação ativa/inativa
+15;Fluxos entre módulos;APLICÁVEL;Consulta consome produtos estoque e compras diretamente
+16;Jornadas ponta a ponta;NÃO APLICÁVEL;OS vendas e compras como jornadas completas não pertencem à consulta
+17;Impactos em dependências;APLICÁVEL;Dados de estoque aplicações substitutas e movimentos
+18;Integridade transacional;NÃO APLICÁVEL;A tela não realiza operações de escrita/transação
+19;Backend;APLICÁVEL;Contratos de leitura existentes validados com API real
+20;APIs;APLICÁVEL;Endpoints autenticados tenant query filtros e dados consultados
+21;PostgreSQL/Flyway;APLICÁVEL;Persistência de leitura e schema relacionado verificados
+22;Arquitetura e código;APLICÁVEL;Angular e serviços existentes reutilizados
+23;Segurança;APLICÁVEL;Autenticação autorização e proteção de tenant
+24;Permissões;APLICÁVEL;Acesso de leitura depende da autorização server-side
+25;Multiempresa;APLICÁVEL;Produto estoque e movimento limitados à empresa autenticada
+26;LGPD e auditoria;APLICÁVEL;Fornecedor e histórico de movimentos exibidos sob autorização/tenant
+27;UX/UI;APLICÁVEL;Filtros estados tabela e detalhe são parte do produto
+28;Tipografia;APLICÁVEL;Hierarquia e contraste da interface avaliados
+29;Formulários e drawers;APLICÁVEL;Painel de filtros modal e foco
+30;Feedback e estados;APLICÁVEL;Loading vazio erro e retry
+31;Responsividade;APLICÁVEL;Listagem drawer e detalhe
+32;Acessibilidade;APLICÁVEL;WCAG teclado nomes de controles e estados
+33;Performance;NÃO APLICÁVEL;Sem SLO nem volume de consulta aprovados, não se inventa meta; limite de página é verificado em CP-06
+34;Integrações externas;NÃO APLICÁVEL;Não há integração externa direta nesta rota
+35;Relatórios e exportação;NÃO APLICÁVEL;Tela não oferece impressão ou exportação
+36;Playwright;APLICÁVEL;Teste organizado sob tests/06-estoque-compras/consulta-pecas
+37;Seleção de testes;APLICÁVEL;Playwright direcionado e contratos de API reutilizados quando equivalentes
+38;Massa e cenários negativos;APLICÁVEL;Dados sintéticos isolados com limpeza e falhas de consulta
+39;Correção e regressão;APLICÁVEL;Teste direcionado a cada causa e regressão do alvo no final
+40;Evidências;APLICÁVEL;Matriz checkpoint JSON e resultados automatizados
+41;Checkpoint;APLICÁVEL;Atualizado por lote estável e pendências explícitas
+42;Parecer e commit;APLICÁVEL;Resultado final com SHA e publicação verificados
