@@ -41,5 +41,6 @@ Próximos passos independentes: obter definição de ciclo de vida e retenção;
 ## Git
 
 - Commit de implementação, testes, matriz e evidências: `7079fb33` (`feat(estoque): implement inventory controls and QA`).
+- Checkpoint versionado em commit documental incremental.
 - Alterações locais fora do escopo permaneceram fora do stage e foram preservadas.
-- Antes da publicação, `origin/neritech/master` estava em `d365b84c`; atualização pendente.
+- Publicação de `neritech/master` em `origin` concluída por fast-forward a partir de `d365b84c`.
