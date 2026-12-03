@@ -1,0 +1,16 @@
+{
+  "comando": "bash scripts/dev/test-backend.sh -Dtest=CompraControllerTenantTest",
+  "perfil": "test com PostgreSQL Testcontainers efêmero, sem acesso ao banco DEV",
+  "tipo": "teste unitário do limite de tenant",
+  "testes": {
+    "executados": 1,
+    "aprovados": 1,
+    "falhos": 0,
+    "erros": 0,
+    "ignorados": 0
+  },
+  "cobertura": "11 endpoints rejeitam empresaId divergente do tenant autenticado com HTTP 403 antes de acessar JdbcTemplate",
+  "duracao_maven": "3.274 s",
+  "resultado": "BUILD SUCCESS",
+  "evidencia_bruta": "backend/target/surefire-reports/TEST-com.neritech.saas.produtoServico.controller.CompraControllerTenantTest.xml"
+}

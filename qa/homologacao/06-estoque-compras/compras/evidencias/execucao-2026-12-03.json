@@ -1,0 +1,145 @@
+{
+  "alvo": "Lançamentos de compras / SaaS /fornecedor/compras",
+  "data": "2026-12-03",
+  "branch": "neritech/master",
+  "baseline": "e560eb15",
+  "ambiente": {
+    "uso": "DEV Codex Cloud exclusivamente",
+    "postgresql": "PostgreSQL 16.16 em 127.0.0.1:5434/nerisys; SELECT 1 aprovado",
+    "flyway": {
+      "migrations_aplicadas": 30,
+      "versao": 385,
+      "pendentes": 0
+    },
+    "servicos": "Backend :8080 e Angular :4200; startup com health gerenciado",
+    "autenticacao": "Login real via formulário com credenciais privadas de QA; autenticação secundária real para outro tenant",
+    "duracao_startup_observada_segundos": [
+      83,
+      86,
+      87,
+      92
+    ],
+    "segredos_incluidos": false
+  },
+  "alteracoes_verificadas": [
+    "tenant obrigatório em 11 métodos e validação antes de consultar o banco",
+    "rejeição de desconto de item maior que o valor bruto com HTTP 400",
+    "contraste de drawers corrigido; Axe WCAG 2.1 A/AA e foco/Escape verificados",
+    "referências de fornecedor e insumo de outro tenant ou inativos rejeitadas",
+    "limites da quantidade e intervalo de parcelas normalizados; valor negativo não envia POST",
+    "fixture QA removida por API autenticada"
+  ],
+  "execucoes": [
+    {
+      "atividade": "Playwright base de Compras, antes dos ajustes finais",
+      "resultado": "APROVADO",
+      "testes": {
+        "executados": 10,
+        "aprovados": 10,
+        "falhos": 0
+      },
+      "duracao_segundos": 67.99
+    },
+    {
+      "atividade": "Reteste inicial da regra de desconto, contra processo ainda carregando JAR anterior",
+      "resultado": "FALHOU como esperado no artefato desatualizado; executado após a compilação do JAR em seguida",
+      "testes": {
+        "executados": 4,
+        "aprovados": 3,
+        "falhos": 1
+      }
+    },
+    {
+      "atividade": "Backend Maven package com alterações atuais",
+      "comando": "bash scripts/dev/test-backend.sh -DskipTests package",
+      "resultado": "BUILD SUCCESS; testes pulados nesta etapa",
+      "duracao_segundos": 6.284
+    },
+    {
+      "atividade": "Teste unitário tenant",
+      "comando": "bash scripts/dev/test-backend.sh -Dtest=CompraControllerTenantTest",
+      "resultado": "BUILD SUCCESS",
+      "testes": {
+        "executados": 1,
+        "aprovados": 1,
+        "falhos": 0
+      },
+      "duracao_segundos": 3.274
+    },
+    {
+      "atividade": "Playwright regressão de Compras após correções do produto",
+      "resultado": "9 aprovados; 1 falha exclusiva do filtro do teste multiempresa, que consultava prefixo compartilhado com a compra válida da fixture",
+      "testes": {
+        "executados": 10,
+        "aprovados": 9,
+        "falhos": 1
+      },
+      "duracao_segundos": 75
+    },
+    {
+      "atividade": "Reteste isolado multiempresa após corrigir filtro da fixture",
+      "resultado": "APROVADO, cenário cobre fornecedor/insumo estrangeiro e inativo sem contaminação persistente",
+      "testes": {
+        "executados": 2,
+        "aprovados": 2,
+        "falhos": 0
+      },
+      "duracao_segundos": 21
+    },
+    {
+      "atividade": "Retestes do limite financeiro; duas falhas anteriores documentadas por ngModel manter valor digitado; terceira tentativa corrigida passou",
+      "resultado": "APROVADO",
+      "testes": {
+        "executados": 2,
+        "aprovados": 2,
+        "falhos": 0
+      },
+      "duracao_segundos": 22.12
+    },
+    {
+      "atividade": "Build Angular de produção final após todas as alterações",
+      "comando": "source scripts/dev/common.sh; dev_use_node22; cd FrontEnd; dev_yarn build",
+      "resultado": "BUILD SUCCESS",
+      "duracao_angular_build_segundos": 73.582,
+      "duracao_yarn_total_segundos": 74.75,
+      "avisos": [
+        "baseline-browser-mapping desatualizado",
+        "depreciações Sass fora do escopo",
+        "budgets Sass em Profile e telas de clientes fora do escopo"
+      ]
+    },
+    {
+      "atividade": "Pós-teste PostgreSQL",
+      "resultado": "Nenhum resíduo PW; nenhum plano de contas ativo para compras no tenant QA",
+      "contagens": {
+        "compras_PW": 0,
+        "fornecedores_PW": 0,
+        "produtos_PW": 0,
+        "planos_ativos_aceitam_lancamento": 0
+      }
+    }
+  ],
+  "cobertura_playwright": "Os nove testes de tela e o setup de autenticação foram aprovados entre a regressão de 9/10 (incluindo setup) e os retestes direcionados dos casos afetados. A falha era uma consulta do próprio teste multiempresa; após corrigi-la, o cenário isolado passou. Não foi repetida a suíte inteira sem mudança no código relacionado.",
+  "matriz": {
+    "controles": 27,
+    "aprovados": 23,
+    "bloqueados": 4,
+    "pendentes": 0,
+    "reprovados": 0,
+    "nao_aplicaveis": 0,
+    "criterios_aplicaveis_aprovados": "23/27 (85.2%)"
+  },
+  "bloqueios": [
+    "COMP-09: plano ativo ausente para geração financeira segura",
+    "COMP-11: sem usuário QA de permissões restritas",
+    "COMP-21: sem fixture segura de financeiro/título para exclusão",
+    "COMP-26: validação de centro/banco precedida por plano ativo ausente"
+  ],
+  "evidencias": [
+    "matriz-compras.csv",
+    "evidencias/aplicabilidade-42-secoes.csv",
+    "evidencias/teste-unitario-tenant.json",
+    "evidencias/execucao-2026-12-03.json"
+  ],
+  "resultado": "Homologação parcial em DEV; não declarada integral devido aos quatro bloqueios. Não houve testes HML/PRD nem exposição de credenciais."
+}

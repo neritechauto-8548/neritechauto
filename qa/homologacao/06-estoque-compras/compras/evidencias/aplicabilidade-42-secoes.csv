@@ -1,0 +1,43 @@
+seção;título;aplicabilidade;justificativa ou controle relacionado
+01;Identificação da atividade;APLICÁVEL;Tela Compras, rota, branch e escopo definidos no checkpoint
+02;Perfil profissional;NÃO APLICÁVEL;Perfil profissional não altera regra ou comportamento observável desta tela
+03;Diretrizes de execução;APLICÁVEL;Execução incremental, evidências reutilizadas e limite de correção aplicados
+04;Verificação e inicialização do ambiente DEV;APLICÁVEL;PostgreSQL, Flyway, API, Angular e autenticação usados
+05;Engenharia reversa completa da tela;APLICÁVEL;Rota, componente, service, controller, tabelas e permissões mapeados
+06;Inventário de funcionalidades;APLICÁVEL;Listagem, filtros, lançamento, XML, itens, tributos, autorização e financeiro inventariados
+07;Matriz de rastreabilidade;APLICÁVEL;Matriz independente atualizada com 27 controles de Compras e status por evidência
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Compra, itens de estoque, autorização e títulos financeiros fazem parte do fluxo
+09;Validação individual de todos os campos;APLICÁVEL;"Datas e valores em COMP-03/13; quantidade, desconto e tributos de itens em COMP-20; parcelas em COMP-18/27"
+10;Máscaras e documentos brasileiros;APLICÁVEL;Tela recebe chave NF-e, CNPJ/XML de fornecedor e campos fiscais
+11;Validação completa do CRUD;APLICÁVEL;Criar, consultar, incluir/remover itens, autorizar e excluir são operações da tela
+12;Validação de todos os botões e ações;APLICÁVEL;Ações de filtros, drawers, importação, itens, autorização e financeiro incluídas
+13;Pesquisa, filtros e tabelas;APLICÁVEL;Listagem e filtros são parte da tela e têm controle próprio
+14;Status e ciclo de vida dos registros;APLICÁVEL;ABERTA/AUTORIZADA e restrições de edição/exclusão são regras do lançamento
+15;Fluxos relacionados entre módulos;APLICÁVEL;Fornecedor, insumos e cadastros financeiros são dependências diretas
+16;Jornadas operacionais de ponta a ponta;APLICÁVEL;Criar, compor, autorizar e gerar parcelas é o percurso direto da tela
+17;Impactos em módulos dependentes;APLICÁVEL;Somente referências consultadas pela tela, processos posteriores de estoque/contas a pagar ficam fora do escopo
+18;Integridade transacional;APLICÁVEL;Criação, itens, tributos, financeiro e validações devem evitar persistência parcial
+19;Validação do backend;APLICÁVEL;CompraController e testes direcionados são exercitados
+20;Validação das APIs;APLICÁVEL;API autenticada `/v1/compras` dirige o comportamento da tela
+21;PostgreSQL e Flyway;APLICÁVEL;Persistência e histórico de migrations DEV são necessários
+22;Arquitetura e qualidade de código;APLICÁVEL;Revisão e compilação das mudanças de controller, testes e frontend
+23;Segurança da informação;APLICÁVEL;Autenticação, limites por tenant, XML e credenciais são relevantes
+24;Usuários, cargos e permissões;APLICÁVEL;A rota e cada operação usam autoridades específicas
+25;Isolamento multiempresa;APLICÁVEL;O `empresaId` informado precisa coincidir com tenant autenticado
+26;LGPD e auditoria;APLICÁVEL;XML de NF-e contém dados de identificação de fornecedor e pode conter dados pessoais
+27;UX/UI e Design System;APLICÁVEL;Listagem, drawers, tabs, confirmações e feedback da tela
+28;Tipografia e utilização de negrito;APLICÁVEL;Hierarquia/legibilidade dos formulários e tabelas avaliáveis
+29;Formulários, modais e drawers;APLICÁVEL;Cadastro, importação, seleção de item e confirmação são fluxos principais
+30;Feedback e estados da interface;APLICÁVEL;Sucesso, validação, erro, vazio e carregamento afetam a tela
+31;Responsividade;APLICÁVEL;Listagem e formulários devem funcionar nos breakpoints do SaaS
+32;Acessibilidade;APLICÁVEL;Labels, listagem e diálogos verificados por Axe e testes de foco/teclado em COMP-15/23
+33;Performance;NÃO APLICÁVEL;Não foi localizado SLO nem perfil de volume aprovado, duração observada será registrada sem inventar meta
+34;Integrações externas;NÃO APLICÁVEL;A tela recebe arquivo XML local e não chama serviço externo direto
+35;Relatórios, impressão e exportação;APLICÁVEL;"Relatórios e etiquetas acionam impressão; ação verificada no controle COMP-22"
+36;Playwright — autenticação e organização;APLICÁVEL;Setup real de admin DEV e specs dedicadas do fluxo
+37;Seleção de testes automatizados;APLICÁVEL;Teste unitário direcionado e Playwright focados na tela, regressão ampla condicionada ao risco
+38;Massa de dados e cenários negativos;APLICÁVEL;Fixtures PW sintéticas e entradas inválidas precisam ser limitadas e limpas
+39;Ciclo de correção e regressão;APLICÁVEL;Correção por causa raiz, reteste direcionado e tentativas limitadas
+40;Evidências e relatórios;APLICÁVEL;Evidências JSON, relatórios Playwright, build e PostgreSQL DEV atualizados sem segredos
+41;Critérios de homologação e checkpoint;APLICÁVEL;Checkpoint e status independentes permitem retomada sem repetir trabalho
+42;Relatório final, parecer técnico e commit;APLICÁVEL;Parecer baseado em evidência e commit incremental na branch solicitada

@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import com.neritech.saas.common.tenancy.TenantAccess;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
@@ -137,6 +138,7 @@ public class CompraController {
             @RequestParam(required=false) String dataLancamento, @RequestParam(required=false) String fornecedor,
             @RequestParam(required=false) String numeroOs, @RequestParam(required=false) BigDecimal valorTotal,
             @RequestParam(required=false) String agrupamento) {
+        TenantAccess.require(empresaId);
         String termo = search == null ? "" : search.trim();
         String estado = situacao == null ? "" : situacao.trim().toUpperCase(Locale.ROOT);
         String codigoInformado = codigo == null ? "" : codigo.trim();
@@ -190,6 +192,7 @@ public class CompraController {
 
     @GetMapping("/insumos")
     public List<Map<String,Object>> listarInsumos(@RequestParam Long empresaId,@RequestParam(required=false) String search) {
+        TenantAccess.require(empresaId);
         String termo=search==null?"":search.trim();
         return jdbc.query("""
             SELECT p.id,p.nome,p.codigo_interno,p.codigo_barras,p.codigo_fabricante,p.marca,p.preco_custo,p.preco_venda,
@@ -253,6 +256,7 @@ public class CompraController {
 
     @GetMapping("/{id}")
     public Map<String,Object> obter(@PathVariable Long id,@RequestParam Long empresaId) {
+        TenantAccess.require(empresaId);
         Map<String,Object> compra = jdbc.query("""
             SELECT c.id,c.empresa_id,c.fornecedor_id,c.situacao,c.numero_documento,c.serie_documento,c.modelo_documento,c.chave_nfe,
             c.data_emissao,c.data_lancamento,c.data_saida,c.valor_total,c.nome_fornecedor,c.cnpj_fornecedor,c.xml_nome_arquivo,
@@ -305,7 +309,10 @@ public class CompraController {
                 "unidade",Objects.toString(rs.getString("sigla"),"")):null,req.produtoId(),empresaId);
         if (produto == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Insumo não encontrado ou inativo nesta empresa.");
         BigDecimal desconto=valor(req.desconto());
-        BigDecimal total=req.quantidade().multiply(req.valorUnitario()).subtract(desconto).max(BigDecimal.ZERO);
+        BigDecimal valorBruto=req.quantidade().multiply(req.valorUnitario());
+        if(desconto.compareTo(valorBruto)>0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"O desconto não pode exceder o valor bruto do item.");
+        BigDecimal total=valorBruto.subtract(desconto);
         String fabricante=padrao(req.fabricante(),Objects.toString(produto.get("fabricante"),""));
         String ncm=padrao(req.ncm(),Objects.toString(produto.get("ncm"),""));
         String cfop=padrao(req.cfop(),"");
@@ -398,6 +405,7 @@ public class CompraController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_compra_adicionar_compras')")
     public void autorizar(@PathVariable Long id, @RequestParam Long empresaId, @RequestBody AutorizacaoCompraRequest request) {
+        TenantAccess.require(empresaId);
         Map<String,Object> compra=jdbc.query("SELECT situacao FROM lancamentos_compra WHERE id=? AND empresa_id=? FOR UPDATE",rs->rs.next()?Map.of("situacao",rs.getString("situacao")):null,id,empresaId);
         if(compra==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Compra não encontrada nesta empresa.");
         if(!"ABERTA".equals(compra.get("situacao")))throw new ResponseStatusException(HttpStatus.CONFLICT,"Somente compras abertas podem ser autorizadas.");
@@ -409,6 +417,7 @@ public class CompraController {
     @GetMapping("/{id}/financeiro")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_compra_visualizar_compras') or hasAuthority('perm_compra_adicionar_compras')")
     public Map<String,Object> obterFinanceiro(@PathVariable Long id,@RequestParam Long empresaId) {
+        TenantAccess.require(empresaId);
         Map<String,Object> cabecalho=jdbc.query("SELECT f.* FROM financeiro_lancamento_compra f JOIN lancamentos_compra c ON c.id=f.lancamento_id WHERE f.lancamento_id=? AND f.empresa_id=? AND c.empresa_id=?",rs->{if(!rs.next())return null;Map<String,Object> m=new LinkedHashMap<>();m.put("planoContasId",rs.getLong("plano_contas_id"));m.put("centroCustoId",(Long)rs.getObject("centro_custo_id"));m.put("vencimentoPrimeiraParcela",rs.getDate("vencimento_primeira_parcela").toLocalDate());m.put("quantidadeParcelas",rs.getInt("quantidade_parcelas"));m.put("intervaloDias",rs.getInt("intervalo_dias"));return m;},id,empresaId,empresaId);
         if(cabecalho==null)return Map.of("financeiro",Map.of());
         Long financeiroId=jdbc.queryForObject("SELECT id FROM financeiro_lancamento_compra WHERE lancamento_id=? AND empresa_id=?",Long.class,id,empresaId);
@@ -423,6 +432,7 @@ public class CompraController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_compra_adicionar_compras')")
     public Map<String,Object> gerarFinanceiro(@PathVariable Long id,@RequestParam Long empresaId,@Valid @RequestBody FinanceiroCompraRequest request) {
+        TenantAccess.require(empresaId);
         Map<String,Object> compra=jdbc.query("SELECT situacao,fornecedor_id,data_emissao,data_lancamento,numero_documento,valor_total FROM lancamentos_compra WHERE id=? AND empresa_id=? FOR UPDATE",rs->{if(!rs.next())return null;Map<String,Object> m=new HashMap<>();m.put("situacao",rs.getString("situacao"));m.put("fornecedorId",(Long)rs.getObject("fornecedor_id"));m.put("dataEmissao",rs.getDate("data_emissao")==null?rs.getDate("data_lancamento").toLocalDate():rs.getDate("data_emissao").toLocalDate());m.put("numeroDocumento",rs.getString("numero_documento"));m.put("valorTotal",rs.getBigDecimal("valor_total"));return m;},id,empresaId);
         if(compra==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Compra não encontrada nesta empresa.");
         if(!"AUTORIZADA".equals(compra.get("situacao")))throw new ResponseStatusException(HttpStatus.CONFLICT,"Autorize a compra antes de gerar o financeiro.");
@@ -450,6 +460,7 @@ public class CompraController {
     }
 
     private void validarCompraAberta(Long id,Long empresaId) {
+        TenantAccess.require(empresaId);
         Integer existe=jdbc.queryForObject("SELECT COUNT(*) FROM lancamentos_compra WHERE id=? AND empresa_id=? AND situacao='ABERTA'",Integer.class,id,empresaId);
         if(existe==null||existe==0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Compra não encontrada ou não está aberta para edição.");
     }
@@ -465,11 +476,12 @@ public class CompraController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_compra_excluir_compras')")
     public void remover(@PathVariable Long id,@RequestParam Long empresaId) {
+        TenantAccess.require(empresaId);
         int removidos=jdbc.update("DELETE FROM lancamentos_compra c WHERE c.id=? AND c.empresa_id=? AND (c.situacao='ABERTA' OR (c.situacao='AUTORIZADA' AND NOT EXISTS (SELECT 1 FROM financeiro_lancamento_compra f WHERE f.lancamento_id=c.id)))",id,empresaId);
         if(removidos==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"A compra não existe, ou já possui financeiro gerado e não pode ser removida.");
     }
 
-    private void validarEmpresa(Long id){Integer n=jdbc.queryForObject("SELECT COUNT(*) FROM empresa WHERE id=?",Integer.class,id);if(n==null||n==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Empresa não encontrada.");}
+    private void validarEmpresa(Long id){TenantAccess.require(id);Integer n=jdbc.queryForObject("SELECT COUNT(*) FROM empresa WHERE id=?",Integer.class,id);if(n==null||n==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Empresa não encontrada.");}
     private static BigDecimal valor(BigDecimal numero){return numero==null?BigDecimal.ZERO:numero;}
     private static String padrao(String valor,String padrao){return valor==null||valor.isBlank()?padrao:valor.trim();}
     private void validarFornecedor(Long empresaId,Long fornecedorId){if(fornecedorId==null)return;Integer n=jdbc.queryForObject("SELECT COUNT(*) FROM fornecedores WHERE id=? AND empresa_id=? AND ativo=true",Integer.class,fornecedorId,empresaId);if(n==null||n==0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Fornecedor não encontrado ou inativo nesta empresa.");}
