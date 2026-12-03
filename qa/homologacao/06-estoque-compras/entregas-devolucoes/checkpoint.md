@@ -1,50 +1,53 @@
 # Homologação — Entregas e devoluções
 
-## Identificação e retomada
+## Estado atual
 
-- Tela: **Entregas e devoluções de materiais**, SaaS `/produtos-servicos/entregas-devolucoes` e `/produtos-servicos/entregas-devolucoes/:id`; API `/api/v1/entregas-materiais`.
-- Branch: `neritech/master`; SHA base: `ecff31be`.
-- Início da retomada: 03/12/2026; ambiente autorizado: DEV do Codex Cloud.
-- Não havia checkpoint ou matriz próprios desta tela. Esta trilha começa após conferir o código e a matriz existente; não reinicia homologações anteriores.
-- Alterações locais preexistentes e fora do escopo foram preservadas: arquivos `next-env.d.ts` dos outros frontends, `Backoffice/tsconfig.tsbuildinfo` e imagens de Compras.
-- Método: cinco etapas da skill v1.3.1. Aplicabilidade das 42 seções registrada em `aplicabilidade-42-secoes.csv`; controles independentes em `matriz-entregas-devolucoes.csv`.
+- **Conclusão dos controles:** 19/19 controles aplicáveis aprovados; nenhum pendente, reprovado ou bloqueado.
+- **Aplicabilidade:** 40 das 42 seções da metodologia aplicáveis; 2 justificadas como não aplicáveis em `aplicabilidade-42-secoes.csv`.
+- **Parecer:** homologada para o escopo da tela em DEV. O resultado cobre autenticação/autorização, consulta, pesquisa, catálogo de O.S., entrega/devolução, saldo e ledger PostgreSQL, isolamento por empresa, PDF, teclado, acessibilidade e resoluções de 320/768/1440 px.
+- **Branch:** `neritech/master`. Baseline: `ecff31be`. O checkpoint inicial `4a953de4` já estava publicado. Implementação, testes e capturas finais estão no commit `4f96d8d4`; esta revisão final da matriz/checkpoint será registrada no commit de documentação seguinte.
 
-## Escopo confirmado
+## Escopo
 
-Inclui autenticação e permissão da rota/API; opções de empresa e colaboradores; listagem, pesquisa, colunas e detalhe; entrega de peças/insumos vinculados à O.S.; entrega avulsa de insumos; validação de quantidade e estoque; devoluções parciais calculadas pelo histórico; lançamentos de estoque; isolamento por empresa; geração, visualização, impressão e download do PDF; responsividade e acessibilidade da própria tela.
+Tela SaaS `/produtos-servicos/entregas-devolucoes`, detalhe `/produtos-servicos/entregas-devolucoes/:id`, API `/api/v1/entregas-materiais`. Abrange listagem, busca, permissões, dados de empresa/colaboradores, seleção por O.S., entrega avulsa de insumos, devolução parcial/total, estoque, ledger, relatório PDF, responsividade e acessibilidade diretamente relacionados à tela.
 
-O fluxo termina no registro da movimentação e no saldo do estoque. O ciclo completo de O.S., compras, fiscal, financeiro, portal, Backoffice, EPI/RH e relatório de estoque fica fora, exceto quando uma referência direta for necessária para criar ou validar uma movimentação. A tela não oferece edição ou exclusão de registros históricos; testar essas operações como CRUD seria inaplicável.
+O ciclo completo de O.S., compras, fiscal, financeiro, Portal, Backoffice e outros módulos segue fora de escopo, exceto pelas referências necessárias a uma movimentação. A tela não possui edição/exclusão histórica. A aplicabilidade de todas as 42 seções está documentada individualmente no CSV.
 
-## Estado inicial do DEV
+## Ambiente DEV e preservação
 
-- Cloud conectado; variáveis obrigatórias DEV disponíveis.
-- `bash scripts/dev/health.sh --codex-cloud --saas-only`: PostgreSQL 16.16, `127.0.0.1:5434/nerisys`, `SELECT 1` e histórico Flyway íntegro: 30 migrations, versão V385. O primeiro health falhou apenas porque backend e Angular estavam parados.
-- `bash scripts/dev/start.sh --codex-cloud --saas-only`: terminou com sucesso após 92 s, inicializou/reutilizou PostgreSQL, validou Flyway e levantou backend :8080 (33 s) e Angular :4200 (59 s).
-- O health executado em outra chamada já não alcançou o backend: o executor encerrou os processos filhos em background ao terminar o comando. Diagnóstico pendente: manter os serviços em sessão persistente do executor e repetir health antes de Playwright.
-- Nenhuma migration pendente; não foi recriado banco ou volume. Nenhum valor de credencial foi exibido.
+- PostgreSQL DEV: `127.0.0.1:5434/nerisys`, PostgreSQL 16.16, schema `public`; autenticação de banco validada, `SELECT 1` e 30 migrations Flyway até V385, sem pendências.
+- API Spring Boot em :8080 e Angular em :4200 passaram os health checks e a rota de login respondeu HTTP 200. Playwright autenticou por formulário real com usuário QA DEV.
+- Os testes de integração de backend usaram PostgreSQL efêmero Testcontainers. Os fluxos visuais sintéticos foram rotulados nos testes; nenhum fluxo válido de movimentação foi gravado no DEV. Nenhuma configuração HML/PRD, credencial ou sessão foi alterada/versionada.
+- O script `start.sh` reconheceu a API mas recusou adotar o Angular saudável porque o processo existente aparece como `ng serve --configuration=development --host 0.0.0.0 --port 4200`, sem o marcador interno `@angular/cli/bin/ng.js`. O processo foi preservado; sua linha de comando, rota HTTP e health foram conferidos manualmente. Esse detalhe do marcador não bloqueou a homologação nem exigiu reconfigurar o ambiente.
+- Alterações anteriores fora do escopo permanecem intactas e não foram incluídas: `next-env.d.ts` de Backoffice/Portal/Landing, `Backoffice/tsconfig.tsbuildinfo` e imagens de Compras.
 
-## Engenharia reversa inicial
+## Implementações e causas corrigidas
 
-- Angular standalone: `FrontEnd/src/app/routes/produtos-servicos/entregas-devolucoes/` (componente, HTML, SCSS e service); rotas definidas em `produtos-servicos.routes.ts`.
-- Backend: `EntregaMateriaisController` e `EntregaMateriaisService`; API autenticada em `/v1/entregas-materiais`.
-- Persistência em PostgreSQL: `entregas_materiais`, `itens_entregas_materiais`, `estoques` e `movimentacoes_estoque`; referências diretas a `produtos`, `ordens_servico`, `itens_os_produtos`, `usuarios` e veículo/cliente para exibição.
-- Operações: GET opções, listagem, empresa, O.S., catálogo e devoluções pendentes; GET detalhe e PDF; POST de entrega/devolução. Sem PUT/DELETE da operação.
-- Controller e consultas escopam a empresa autenticada. A criação é transacional; estoque usa lock pessimista; devoluções vinculam ao item da entrega de origem.
-- Não foram encontrados testes próprios desta tela em `FrontEnd/tests` ou testes Java do serviço. Regressões de módulos vizinhos não serão repetidas sem alteração direta.
+1. Criação de cabeçalho usava `GeneratedKeyHolder.getKey()` com `RETURNING *`, que não fornece chave única; inserção agora usa `RETURNING id`.
+2. Entregas concorrentes da mesma linha da O.S. podiam ultrapassar a quantidade líquida; o saldo de estoque é bloqueado antes da verificação, serializando a regra.
+3. A API não limitava entrega avulsa ao tipo INSUMO; peças agora são rejeitadas e produtos inativos/estrangeiros não são aceitos.
+4. Precisão extra, quantidades acima do tipo numérico, data futura/malformada e nomes de responsáveis acima do limite passam por validação antes da persistência.
+5. O catálogo agora informa quantidade já entregue e pendente líquida de devoluções; a interface transfere esses campos ao item e limita a entrega ao menor valor entre estoque e saldo da O.S.
+6. Consultas de O.S./catálogo não vinculavam veículo à empresa da ordem em todos os joins; referências divergentes agora não vazam placa entre tenants.
+7. Relatório Jasper ocultava nome da empresa e título; a definição/layout dos campos foi corrigida e o conteúdo do PDF validado para entrega e devolução.
+8. O drawer tinha conteúdo flexível com largura intrínseca maior que a viewport, ocultando o botão de ação em 320 px. O contêiner agora encolhe, a tabela larga rola internamente e o botão fica dentro do viewport.
+9. Contraste, nomes acessíveis, foco, semântica de ações, colspans e encaminhamento de erros foram corrigidos no fluxo da tela.
 
-## Achados para reproduzir e decidir
+## Testes e resultados finais
 
-1. A interface permite entrega avulsa apenas de insumos, mas o serviço não verifica `tipo_produto` ao receber POST sem item da O.S.; testar tentativa direta com peça.
-2. O serviço verifica o saldo solicitado da O.S. antes de bloquear a linha `itens_os_produtos`; duas entregas concorrentes podem ler o mesmo saldo. Reproduzir/cobrir e, se confirmado, bloquear a linha antes do cálculo.
-3. A coluna `quantidade` é `numeric(10,2)` e a tela apresenta duas casas decimais; confirmar que valores com mais precisão não são arredondados silenciosamente pelo banco.
-4. Data futura é aceita pelo backend apesar de a operação registrar uma movimentação realizada; verificar critério de negócio e corrigir se o cenário confirmar inconsistência.
-5. A linha da listagem responde a Enter, mas não tem ação explícita por botão/semântica; verificar navegação por teclado e acessibilidade automatizada.
+- Integração Spring `EntregaMateriaisTenantIntegrationTest`: 6/6 aprovados no ciclo completo. Depois de adicionar busca parcial e asserções dos PDFs dos dois tipos, o cenário principal foi retestado e passou 1/1. Cobriu persistência/ledger, saldo insuficiente, concorrência, rollback, permissões, tenant, produto estrangeiro/inativo, devoluções parciais/totais e PDF.
+- Playwright final da tela: **7 aprovados, 0 falhas, 0 ignorados, 0 instáveis**, em 37,34 s, incluindo autenticação real. Cobre lista, busca real, filtros de tipo/pesquisa de devolução, visualização/download PDF, seleção O.S./quantidade, teclado, axe WCAG e limites do drawer.
+- Build de produção Angular: sucesso em 66,92 s. Avisos existentes de `baseline-browser-mapping`, imports Sass de relatórios fora do escopo e limites de estilos excedidos em profile/clientes; sem erro de build.
+- Empacotamento Spring `mvn -o -DskipTests package`: sucesso em 4,93 s.
+- Health DEV final antes da regressão: PostgreSQL, API e Angular disponíveis; Flyway V385 sem migrations pendentes.
 
-Esses são achados de revisão estática, ainda não defeitos reproduzidos.
+## Evidências
 
-## Estado da matriz e próximo passo
+- Matriz independente: `matriz-entregas-devolucoes.csv` (status por controle).
+- Registro de comandos, durações, limitações e fixtures: `evidencias/execucao-final.md`.
+- Capturas da lista sob sessão QA DEV: `evidencias/lista-320.png` e `evidencias/lista-1440.png`; capturas do drawer sintético: `evidencias/drawer-catalogo-320.png` e `evidencias/drawer-catalogo-1440.png`.
+- Resultados Playwright e Surefire detalhados permanecem nos diretórios locais de saída/ignorados; resumos sanitizados e capturas visuais essenciais estão versionados. Não foram incluídos traces, vídeos, arquivos de sessão ou dados de credencial.
 
-- Controles registrados: 19, inicialmente `PENDENTE`.
-- Aprovação inicial: 0/19; nenhum teste ou resultado foi presumido.
-- Próximo passo: resolver a persistência do executor DEV, revisar os contratos de criação de fixtures e executar smoke Playwright autenticado e controles negativos API. Depois, corrigir causas reproduzidas e executar os fluxos integrados de entrega/devolução.
-- Evidências executadas devem apontar para comandos/resultados e capturas produzidas; arquivos de sessão, tokens e credenciais permanecem fora do Git.
+## Retomada
+
+A homologação está concluída neste escopo. Para repetir, validar primeiro o health DEV, depois executar a suíte Playwright focada e a integração `EntregaMateriaisTenantIntegrationTest`; preservar serviços saudáveis e as evidências quando os arquivos de código correspondentes não mudarem.

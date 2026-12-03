@@ -9,11 +9,11 @@ secao;aplicabilidade;justificativa
 08;APLICÁVEL;Entrega e devolução afetam materiais e operação de oficina.
 09;APLICÁVEL;Data, responsáveis e quantidades são campos de operação.
 10;NÃO APLICÁVEL;A tela não coleta documentos ou identificadores brasileiros sujeitos a máscaras desta seção.
-11;APLICÁVEL;Validar criação e consulta; edição e exclusão não existem na experiência da tela.
+11;APLICÁVEL;Validar criação e consulta, edição e exclusão não existem na experiência da tela.
 12;APLICÁVEL;Validar botões de entrega, devolução, seleção, cancelamento, navegação e relatório.
 13;APLICÁVEL;Busca, filtro por tipo e colunas fazem parte da tela.
 14;APLICÁVEL;ENTREGA e DEVOLUCAO têm efeito operacional distinto e saldo derivado.
-15;APLICÁVEL;Dependências diretas: estoque, produtos e itens de O.S.; outros módulos só como referência.
+15;APLICÁVEL;Dependências diretas: estoque, produtos e itens de O.S., outros módulos só como referência.
 16;APLICÁVEL;Validar a jornada entrega → movimento de estoque → devolução parcial e saldo.
 17;APLICÁVEL;Corrigir impacto apenas em produto/O.S./estoque quando bloquear esta tela.
 18;APLICÁVEL;Cabeçalho, item, saldo e ledger devem persistir/rollback juntos.
@@ -32,7 +32,7 @@ secao;aplicabilidade;justificativa
 31;APLICÁVEL;Validar reflow das tabelas, formulário e overlays em telas móveis e desktop.
 32;APLICÁVEL;Validar nomes, foco, teclado, dialogs e leitura da tabela.
 33;APLICÁVEL;Listagem, consulta de pendentes e bloqueios concorrentes são relevantes à integridade/performance.
-34;NÃO APLICÁVEL;A tela não chama serviços externos; PostgreSQL, API e Jasper local não são integrações externas.
+34;NÃO APLICÁVEL;A tela não chama serviços externos, PostgreSQL, API e Jasper local não são integrações externas.
 35;APLICÁVEL;Detalhe inclui relatório PDF com visualizar, imprimir e baixar.
 36;APLICÁVEL;Usar Playwright com login real e sessão QA DEV.
 37;APLICÁVEL;Selecionar smoke, fluxos, API, persistência, tenant, responsividade e acessibilidade conforme risco.
