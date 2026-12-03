@@ -5,6 +5,7 @@
 - Tela: `Ajustes de estoque`, opção do grupo `Estoque & Compras`, rota `/correcoes-estoque`.
 - Branch: `neritech/master`.
 - SHA base antes da implementação: `b78fa2b5`. Checkpoint inicial publicado em `60ba6be5`.
+- Implementação homologada e publicada em `deb24740` na `origin/neritech/master`.
 - Ambiente exclusivo DEV: PostgreSQL 16.16 (`nerisys`, schema `public`), Spring Boot com perfil `dev`, Angular e Playwright.
 - Health final: PostgreSQL respondeu `SELECT 1`; Flyway validou 30 migrations até V385; API e Angular saudáveis. A inicialização necessária à última rodada levou 83 s.
 - Arquivos locais não relacionados de Next.js, imagens de Compras e `Backoffice/tsconfig.tsbuildinfo` foram preservados e ficaram fora do stage.
@@ -44,4 +45,4 @@ Transferências, recebimento de compras, ciclo de inventários, financeiro, rela
 
 ## Parecer
 
-**HOMOLOGADO — 10/10 controles aplicáveis aprovados.** A regressão foi limitada aos caminhos alterados e às dependências diretas desta tela; não foi executada suíte global de módulos fora de escopo. Não há bloqueios conhecidos para Ajustes de estoque. Os commits de implementação e evidências ainda precisam ser publicados.
+**HOMOLOGADO — 10/10 controles aplicáveis aprovados.** A regressão foi limitada aos caminhos alterados e às dependências diretas desta tela; não foi executada suíte global de módulos fora de escopo. Não há bloqueios conhecidos para Ajustes de estoque. Implementação, matriz e evidências estão publicadas em `deb24740`.

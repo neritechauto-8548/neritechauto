@@ -2,6 +2,8 @@
   "alvo": "Ajustes de estoque",
   "data": "2026-12-03",
   "branch": "neritech/master",
+  "commitPublicado": "deb24740",
+  "remoto": "origin/neritech/master",
   "ambiente": "DEV exclusivo",
   "resultado": {
     "controlesAplicaveis": 10,
