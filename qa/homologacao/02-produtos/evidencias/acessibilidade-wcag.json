@@ -1,0 +1,28 @@
+{
+  "executado_em": "2026-12-03",
+  "ambiente": "DEV",
+  "arquivo_playwright": "FrontEnd/tests/06-estoque-compras/produtos/produtos.spec.ts",
+  "resultado": "APROVADO",
+  "auditoria": {
+    "ferramenta": "@axe-core/playwright",
+    "criterios": ["WCAG 2.1 A", "WCAG 2.1 AA"],
+    "regioes": [".estoque-pagina", ".estoque-painel-cadastro"],
+    "violacoes_nas_regioes": 0
+  },
+  "verificacoes": {
+    "teclado": "foco passa da busca ao botão Filtrar com Tab",
+    "estados": ["carregamento anunciado", "resultado vazio anunciado", "erro 503 anunciado", "nova tentativa recupera HTTP 200"],
+    "larguras_css_px": [320, 768, 1440],
+    "cadastro_sem_transbordamento_em_320px": true
+  },
+  "achados_corrigidos": [
+    "contraste do título e breadcrumb no tema escuro",
+    "contraste dos títulos e ordenação da tabela",
+    "contraste de textos auxiliares e código gerado no formulário",
+    "nome acessível para o seletor Grupo e o campo de saldo inicial",
+    "estado de erro distinguido de lista vazia com ação Tentar novamente"
+  ],
+  "fora_das_regioes_do_produto": [
+    "uma auditoria exploratória do documento inteiro encontrou dois alvos CDK de foco ocultos e incompatibilidade entre texto visível e nome acessível no acionador global de busca; não pertencem aos componentes da tela Produtos e foram registrados como pendência do shell compartilhado"
+  ]
+}

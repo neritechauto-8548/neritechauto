@@ -88,6 +88,9 @@
         <button class="estoque-botao estoque-botao-secundario" type="button" (click)="onImprimir()">
           <mat-icon aria-hidden="true">description</mat-icon><span>Relatórios</span>
         </button>
+        <button class="estoque-botao estoque-botao-secundario" type="button" (click)="onExport('CSV')">
+          <mat-icon aria-hidden="true">file_download</mat-icon><span>Exportar CSV</span>
+        </button>
         <button class="estoque-botao estoque-botao-secundario" type="button" (click)="onImport('CSV')">
           <mat-icon aria-hidden="true">file_upload</mat-icon><span>Importar CSV</span>
         </button>
@@ -136,15 +139,21 @@
               </button>
             </td>
           </tr>
-          <tr *ngIf="items.length === 0 && !loading">
-            <td class="estoque-vazio" [attr.colspan]="colunasVisiveis.length + 2">
+          <tr *ngIf="items.length === 0 && !loading && !loadError">
+            <td class="estoque-vazio" [attr.colspan]="colunasVisiveis.length + 2" role="status">
               <mat-icon aria-hidden="true">inventory_2</mat-icon>
               <strong>Nenhuma peça encontrada</strong>
               <button type="button" (click)="cadastrarNovoProduto()">Cadastrar nova peça</button>
             </td>
           </tr>
+          <tr *ngIf="loadError && !loading">
+            <td class="estoque-vazio" [attr.colspan]="colunasVisiveis.length + 2" role="alert">
+              <strong>Não foi possível carregar as peças.</strong>
+              <button type="button" (click)="buscar()">Tentar novamente</button>
+            </td>
+          </tr>
           <tr *ngIf="loading">
-            <td class="estoque-vazio estoque-carregando" [attr.colspan]="colunasVisiveis.length + 2">
+            <td class="estoque-vazio estoque-carregando" [attr.colspan]="colunasVisiveis.length + 2" role="status" aria-live="polite">
               <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Carregando peças...
             </td>
           </tr>

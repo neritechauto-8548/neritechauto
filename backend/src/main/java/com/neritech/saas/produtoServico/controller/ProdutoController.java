@@ -106,9 +106,16 @@ public class ProdutoController {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_PROD')")
     @Operation(summary = "Upload da foto", description = "Realiza o upload da foto do produto")
     public ResponseEntity<ProdutoResponse> uploadFoto(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
-        service.validateFotoUpload(id); // Check tenant BEFORE writing any bytes.
+        ProdutoResponse anterior = service.findById(id); // Check tenant BEFORE writing any bytes.
         String path = fotoStorageService.store(id, file);
-        ProdutoResponse saved = service.updateFotoPath(id, path);
+        ProdutoResponse saved;
+        try {
+            saved = service.updateFotoPath(id, path);
+        } catch (RuntimeException erro) {
+            fotoStorageService.delete(path);
+            throw erro;
+        }
+        if (!path.equals(anterior.fotoPrincipalUrl())) fotoStorageService.delete(anterior.fotoPrincipalUrl());
         return ResponseEntity.ok(saved);
     }
 
@@ -116,7 +123,9 @@ public class ProdutoController {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_EDIT_PROD')")
     @Operation(summary = "Remover foto do produto", description = "Remove a imagem atual do produto")
     public ResponseEntity<Void> removerFoto(@PathVariable Long id) {
+        String path = service.findById(id).fotoPrincipalUrl();
         service.updateFotoPath(id, null);
+        fotoStorageService.delete(path);
         return ResponseEntity.noContent().build();
     }
 

@@ -1,0 +1,27 @@
+{
+  "dataUtc": "2026-12-02",
+  "ambiente": "DEV",
+  "navegador": "Chromium headless",
+  "autenticacao": "Administrador sintético pelo formulário real; bearer validado sem registrar token",
+  "arquivoTeste": "FrontEnd/tests/06-estoque-compras/produtos/produtos.spec.ts",
+  "execucao": {
+    "casos": 1,
+    "aprovados": 1,
+    "reprovados": 0,
+    "duracaoSegundos": 15.6
+  },
+  "verificacoes": {
+    "listagemHttp": 200,
+    "buscaHttp": 200,
+    "ordenacaoHttp": 200,
+    "filtroSubstitutasHttp": 200,
+    "resetFiltroHttp": 200,
+    "substitutasDesativadoPorPadrao": true,
+    "substitutasAtivadasSomentePorAcaoDoUsuario": true,
+    "resetRemoveFiltro": true,
+    "bearerPresente": true,
+    "tenantValido": true,
+    "largurasSemOverflowPx": [320, 768, 1440]
+  },
+  "dadosPessoaisOuCredenciais": "não armazenados"
+}

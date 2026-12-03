@@ -1,0 +1,19 @@
+{
+  "dataUtc": "2026-12-02",
+  "ambiente": "DEV",
+  "navegador": "Chromium headless",
+  "arquivoTeste": "FrontEnd/tests/06-estoque-compras/produtos/produtos.spec.ts",
+  "execucao": {
+    "casos": 1,
+    "aprovados": 1,
+    "reprovados": 0,
+    "duracaoSegundos": 16.8
+  },
+  "verificacoes": {
+    "loginRealEmpresaB": 200,
+    "consultaDaEmpresaB": 200,
+    "empresaAComTokenTenantB": 403,
+    "consultaSemAutenticacao": 403
+  },
+  "tokensEIdsDeEmpresas": "não armazenados"
+}

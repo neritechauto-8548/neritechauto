@@ -80,6 +80,12 @@
   }
 }
 
+:host-context(html.theme-dark) .estoque-caminho {
+  color: #e5e7eb;
+
+  .estoque-caminho-atual { color: #cbd5e1; }
+}
+
 .estoque-abas {
   display: flex;
   align-items: center;
@@ -145,7 +151,7 @@
     align-items: center;
     gap: 9px;
     margin: 0;
-    color: #080d18;
+    color: #111827;
     font-size: 26px;
     font-weight: 700;
     line-height: 34px;
@@ -157,6 +163,12 @@
       font-size: 20px;
     }
   }
+}
+
+:host-context(html.theme-dark) .estoque-titulo-linha h1 {
+  color: #f3f4f6;
+
+  mat-icon { color: #93c5fd; }
 }
 
 .estoque-busca-linha {
@@ -325,7 +337,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  color: #7b8796;
+  color: #64748b;
   font-size: 15px;
   white-space: nowrap;
 }
@@ -376,7 +388,7 @@
     padding: 0 14px;
     border-bottom: 1px solid #d8dfe7;
     background: #fff;
-    color: #8592a2;
+    color: #64748b;
     font-size: 14px;
     font-weight: 400;
     white-space: nowrap;

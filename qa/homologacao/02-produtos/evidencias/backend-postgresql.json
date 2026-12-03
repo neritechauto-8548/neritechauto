@@ -1,0 +1,33 @@
+{
+  "executado_em": "2026-12-03",
+  "ambiente": "DEV e PostgreSQL efêmero de integração",
+  "runtime_dev": {
+    "postgresql": "16.16",
+    "porta_local": 5434,
+    "banco": "nerisys",
+    "migrations_flyway_aplicadas": 30,
+    "ultima_migration": "V385",
+    "migrations_pendentes": 0,
+    "api_readiness_http": 200,
+    "frontend_http": 200,
+    "registros_de_teste_apos_limpeza": 0
+  },
+  "teste": {
+    "classe": "ProdutoTenantIntegrationTest",
+    "container": "postgres:16-alpine",
+    "total": 4,
+    "aprovados": 4,
+    "falhas": 0,
+    "erros": 0,
+    "tempo_testes_segundos": 40.4,
+    "tempo_maven_segundos": 45.927
+  },
+  "cobertura": [
+    "CRUD, preço, fiscal, estoque, duplicação e auditoria",
+    "filtros com campos opcionais nulos",
+    "isolamento por tenant e permissões de leitura, criação, alteração, duplicação, exclusão e foto",
+    "exclusão bloqueada por dependência fiscal retorna HTTP 409 e preserva produto e vínculo",
+    "validação de formato tamanho conteúdo e armazenamento seguro de foto"
+  ],
+  "segredos_ou_dados_pessoais_incluidos": false
+}

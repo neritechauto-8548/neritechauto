@@ -90,6 +90,9 @@ public class ProdutoService {
             estoque.setProduto(saved);
             estoque.setQuantidadeAtual(request.quantidadeEstoque());
             estoque.setPrecoCustoLote(saved.getPrecoCusto() != null ? saved.getPrecoCusto() : java.math.BigDecimal.ZERO);
+            estoque.setEstoqueMinimo(request.estoqueMinimo());
+            estoque.setEstoqueMaximo(request.estoqueMaximo());
+            estoque.setLocalizacao(request.enderecoEstoque());
             estoqueRepository.save(estoque);
         }
 
@@ -192,6 +195,9 @@ public class ProdutoService {
                         return novo;
                     });
             estoque.setQuantidadeAtual(request.quantidadeEstoque());
+            estoque.setEstoqueMinimo(request.estoqueMinimo());
+            estoque.setEstoqueMaximo(request.estoqueMaximo());
+            estoque.setLocalizacao(request.enderecoEstoque());
             estoqueRepository.save(estoque);
         }
 
@@ -481,6 +487,9 @@ public class ProdutoService {
         estoque.setProduto(saved);
         estoque.setQuantidadeAtual(java.math.BigDecimal.ZERO);
         estoque.setPrecoCustoLote(saved.getPrecoCusto() != null ? saved.getPrecoCusto() : java.math.BigDecimal.ZERO);
+        estoque.setEstoqueMinimo(saved.getEstoqueMinimo());
+        estoque.setEstoqueMaximo(saved.getEstoqueMaximo());
+        estoque.setLocalizacao(saved.getEnderecoEstoque());
         estoqueRepository.save(estoque);
 
         // Registrar auditoria

@@ -1,0 +1,25 @@
+{
+  "executado_em": "2026-12-03",
+  "ambiente": "DEV",
+  "aplicacao": "Angular + API Spring Boot + PostgreSQL DEV",
+  "navegador": "Chromium headless",
+  "arquivo": "FrontEnd/tests/06-estoque-compras/produtos/produtos.spec.ts",
+  "execucao": {
+    "testes": 7,
+    "aprovados": 7,
+    "falhas": 0,
+    "duracao_segundos": 55.3
+  },
+  "cobertura": [
+    "listagem, pesquisa, ordenação, filtro de substitutas e reset",
+    "autenticação real de QA, tenant próprio, tenant cruzado e acesso anônimo",
+    "importação CSV persistida e exportação filtrada",
+    "paginação 10+1 sem duplicação e com filtro preservado",
+    "validação do formulário",
+    "criação, detalhe, edição, estoque, fiscal, aplicações, substitutas, compras e duplicação",
+    "PDF de relatório, etiquetas e preferência de colunas",
+    "limpeza dos dados de teste"
+  ],
+  "evidencia_sanitizada": true,
+  "segredos_ou_sessoes_incluidos": false
+}

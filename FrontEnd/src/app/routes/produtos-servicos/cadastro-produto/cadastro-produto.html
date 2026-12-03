@@ -79,8 +79,8 @@
                 <header><strong>Identificação e organização</strong><span>Dados usados para localizar, categorizar e reconhecer a peça no dia a dia.</span></header>
                 <div class="peca-grade">
                   <label class="campo span-todo"><span>Nome da peça <b>*</b></span><input pInputText formControlName="nome" placeholder="Ex.: Filtro de óleo" maxlength="255" /></label>
-                  <label class="campo"><span>Fabricante <b>*</b></span><p-select formControlName="marca" [options]="fabricanteOptions" optionLabel="label" optionValue="value" placeholder="Selecione o fabricante" class="w-full" appendTo="body" /></label>
-                  <label class="campo"><span>Grupo <b>*</b></span><p-select formControlName="categoriaId" [options]="categoriaOptions" optionLabel="label" optionValue="value" placeholder="Selecione o grupo" class="w-full" appendTo="body" (onChange)="sincronizarSelectObrigatorio('categoriaId', $event.value)" /></label>
+                  <label class="campo"><span>Fabricante <b>*</b></span><input pInputText formControlName="marca" list="fabricantesPecaCadastro" placeholder="Informe ou selecione o fabricante" maxlength="100" autocomplete="organization" /><datalist id="fabricantesPecaCadastro"><option *ngFor="let fabricante of fabricanteOptions" [value]="fabricante.value">{{ fabricante.label }}</option></datalist></label>
+                  <label class="campo"><span>Grupo <b>*</b></span><p-select formControlName="categoriaId" [options]="categoriaOptions" optionLabel="label" optionValue="value" ariaLabel="Grupo" placeholder="Selecione o grupo" class="w-full" appendTo="body" (onChange)="sincronizarSelectObrigatorio('categoriaId', $event.value)" /></label>
                   <label class="campo codigo-curto"><span>Código interno</span><input pInputText formControlName="codigoInterno" readonly placeholder="Código interno de estoque" /></label>
                   <label class="campo codigo-curto"><span>Código do fabricante</span><input pInputText formControlName="codigoFabricante" placeholder="Referência do fabricante" maxlength="50" /></label>
                   <label class="campo codigo-curto"><span>Código de barras <b>*</b></span><input pInputText formControlName="codigoBarras" placeholder="EAN, GTIN ou código equivalente" maxlength="50" /></label>
@@ -102,20 +102,41 @@
                 <div class="peca-grade">
                   <label class="campo"><span>CFOP</span><input pInputText formControlName="cfop" placeholder="Selecione o CFOP" maxlength="4" /></label>
                   <label class="campo"><span>NCM</span><input pInputText formControlName="ncm" placeholder="Selecione o NCM" maxlength="8" /></label>
-                  <label class="campo span-todo"><span>Origem do ICMS</span><p-select formControlName="icmsOrigem" [options]="origemOptions" optionLabel="label" optionValue="value" placeholder="Selecione a origem do ICMS" class="w-full" appendTo="body" /></label>
+                  <label class="campo"><span>CEST</span><input pInputText formControlName="cest" placeholder="Informe o CEST" maxlength="7" inputmode="numeric" /></label>
+                  <label class="campo span-todo"><span>Origem do ICMS</span><p-select formControlName="icmsOrigem" [options]="origemOptions" optionLabel="label" optionValue="value" ariaLabel="Origem do ICMS" placeholder="Selecione a origem do ICMS" class="w-full" appendTo="body" /></label>
                   <label class="campo"><span>Código ANP</span><input pInputText formControlName="combCodAnp" placeholder="Código do produto na ANP" /></label>
                   <label class="campo span-2"><span>Descrição ANP</span><input pInputText formControlName="combDescAnp" placeholder="Descrição conforme a ANP" /></label>
-                  <label class="campo"><span>Unidade principal <b>*</b></span><p-select formControlName="unidadeMedidaId" [options]="unidadeOptions" optionLabel="label" optionValue="value" placeholder="Ex.: UN" class="w-full" appendTo="body" (onChange)="sincronizarSelectObrigatorio('unidadeMedidaId', $event.value)" /></label>
+                  <label class="campo"><span>Unidade principal <b>*</b></span><p-select formControlName="unidadeMedidaId" [options]="unidadeOptions" optionLabel="label" optionValue="value" ariaLabel="Unidade principal" placeholder="Ex.: UN" class="w-full" appendTo="body" (onChange)="sincronizarSelectObrigatorio('unidadeMedidaId', $event.value)" /></label>
                   <label class="campo"><span>Unidade alternativa</span><input pInputText formControlName="unidadeAlternativa" placeholder="Ex.: CX" maxlength="10" /></label>
                   <label class="campo"><span>Fator de conversão</span><p-inputnumber formControlName="fatorConversao" [min]="0" [minFractionDigits]="0" [maxFractionDigits]="4" placeholder="Ex.: 12" class="w-full" /></label>
                   <label class="campo"><span>Peso bruto</span><p-inputnumber formControlName="pesoBruto" [min]="0" [maxFractionDigits]="3" placeholder="Peso em kg" class="w-full" /></label>
                   <label class="campo"><span>Peso líquido</span><p-inputnumber formControlName="pesoLiquido" [min]="0" [maxFractionDigits]="3" placeholder="Peso em kg" class="w-full" /></label>
                 </div>
               </section>
+              <section class="peca-secao" aria-label="Precificação da peça">
+                <header><strong>Precificação</strong><span>Defina os preços de compra, custo e venda. A margem e o desconto recalculam os valores relacionados.</span></header>
+                <div class="peca-grade">
+                  <label class="campo"><span>Preço de compra</span><p-inputnumber formControlName="precoCompra" mode="currency" currency="BRL" locale="pt-BR" [min]="0" [maxFractionDigits]="4" class="w-full" /></label>
+                  <label class="campo"><span>Desconto do fornecedor (%)</span><p-inputnumber formControlName="descontoFornecedorPercentual" suffix="%" [min]="0" [max]="100" [maxFractionDigits]="2" class="w-full" /></label>
+                  <label class="campo"><span>Preço de custo</span><p-inputnumber formControlName="precoCusto" mode="currency" currency="BRL" locale="pt-BR" [min]="0" [maxFractionDigits]="4" class="w-full" /></label>
+                  <label class="campo"><span>Margem de lucro (%)</span><p-inputnumber formControlName="margemLucroPercentual" suffix="%" [maxFractionDigits]="2" class="w-full" /></label>
+                  <label class="campo"><span>Preço de venda</span><p-inputnumber formControlName="precoVenda" mode="currency" currency="BRL" locale="pt-BR" [min]="0" [maxFractionDigits]="2" class="w-full" /></label>
+                </div>
+              </section>
               <section class="peca-secao peca-estoque-inicial">
-                <header><strong>Estoque inicial por empresa</strong><span>Informe somente o saldo disponível no momento do cadastro.</span></header>
+                <header><strong>Estoque e armazenagem</strong><span>Informe o saldo inicial e os parâmetros usados para reposição, localização e validade.</span></header>
                 <div class="peca-estoque-cabecalho"><span>Empresa</span><span>Qtde.</span></div>
-                <div class="peca-estoque-linha"><span><b>Co</b><span><strong>Comercial Ultracar</strong><small>Empresa atual</small></span></span><p-inputnumber formControlName="quantidadeEstoque" [min]="0" [maxFractionDigits]="2" class="w-full" /></div>
+                <div class="peca-estoque-linha"><span><b>Co</b><span><strong>Comercial Ultracar</strong><small>Empresa atual</small></span></span><p-inputnumber formControlName="quantidadeEstoque" ariaLabel="Quantidade de estoque inicial" [min]="0" [maxFractionDigits]="2" class="w-full" /></div>
+                <div class="peca-grade">
+                  <label class="campo"><span>Estoque mínimo</span><p-inputnumber formControlName="estoqueMinimo" [min]="0" [maxFractionDigits]="2" class="w-full" /></label>
+                  <label class="campo"><span>Estoque máximo</span><p-inputnumber formControlName="estoqueMaximo" [min]="0" [maxFractionDigits]="2" class="w-full" /></label>
+                  <label class="campo"><span>Ponto de reposição</span><p-inputnumber formControlName="pontoReposicao" [min]="0" [maxFractionDigits]="2" class="w-full" /></label>
+                  <label class="campo"><span>Endereço no estoque</span><input pInputText formControlName="enderecoEstoque" placeholder="Corredor, prateleira ou posição" maxlength="100" /></label>
+                  <label class="campo"><span>Setor</span><input pInputText formControlName="setor" placeholder="Informe o setor" maxlength="100" /></label>
+                  <label class="campo"><span>Vencimento inicial</span><p-datepicker formControlName="dataVencimento" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body" [baseZIndex]="10000" class="w-full" /></label>
+                  <label class="peca-diagnostico span-todo"><p-checkbox formControlName="controlaLote" [binary]="true" inputId="produtoControlaLote" /><span><label for="produtoControlaLote">Controla lote</label><small>Solicita lote nas movimentações deste produto.</small></span></label>
+                  <label class="peca-diagnostico span-todo"><p-checkbox formControlName="controlaValidade" [binary]="true" inputId="produtoControlaValidade" /><span><label for="produtoControlaValidade">Controla validade</label><small>Solicita validade nas movimentações deste produto.</small></span></label>
+                </div>
               </section>
             </section>
 

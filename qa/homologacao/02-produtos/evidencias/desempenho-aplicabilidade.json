@@ -1,0 +1,9 @@
+{
+  "executado_em": "2026-12-03",
+  "controle": "PROD-018",
+  "resultado": "NÃO APLICÁVEL",
+  "busca": "Documentação do repositório e arquivos de requisitos foi pesquisada por SLO, orçamento de latência, p95 e volume esperado para Produtos.",
+  "resultado_da_busca": "Nenhuma meta de resposta ou volume aprovado para a tela Produtos foi localizada.",
+  "justificativa": "Sem limite de aceitação ou perfil de carga acordado, uma medição isolada não pode provar conformidade. Não foi inventado um SLO nem executado teste de carga sem objetivo verificável.",
+  "escopo": "Esta classificação não substitui medição funcional da latência; ela registra somente a ausência de critério de desempenho aplicável e verificável."
+}

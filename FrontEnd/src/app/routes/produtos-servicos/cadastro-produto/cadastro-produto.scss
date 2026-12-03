@@ -30,7 +30,7 @@
 :host .peca-secao { overflow: hidden; border: 1px solid #d8e0e7; border-radius: 8px; background: #fff; }
 :host .peca-secao > header { min-height: 61px; padding: 9px 12px; border-bottom: 1px solid #d8e0e7; display: flex; flex-direction: column; justify-content: center; }
 :host .peca-secao > header strong { color: #111827; font-size: 15px; line-height: 20px; font-weight: 600; }
-:host .peca-secao > header span { color: #84909d; font-size: 13px; line-height: 18px; }
+:host .peca-secao > header span { color: #64748b; font-size: 13px; line-height: 18px; }
 :host .peca-grade { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 16px; padding: 12px; }
 :host .peca-grade .campo { grid-column: span 3; display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #111; font-size: 15px; line-height: 18px; font-weight: 500; }
 :host .peca-grade .campo.codigo-curto { grid-column: span 2; }
@@ -39,11 +39,11 @@
 :host .peca-grade .campo b { color: #ef4444; font-weight: 500; }
 :host .peca-grade .campo input, :host .peca-grade .campo textarea, :host .peca-grade .campo p-select, :host .peca-grade .campo p-inputnumber { width: 100%; font-size: 15px; font-weight: 400; }
 :host .peca-grade .campo textarea { min-height: 90px; resize: vertical; }
-:host .peca-grade .campo input[readonly] { background: #f1f3f5; color: #c3cbd3; }
+:host .peca-grade .campo input[readonly] { background: #f1f3f5; color: #475569; }
 :host .peca-diagnostico { min-height: 44px; display: flex; align-items: flex-start; gap: 12px; }
 :host .peca-diagnostico > span { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #202833; }
 :host .peca-diagnostico label { cursor: pointer; }
-:host .peca-diagnostico small { color: #84909d; font-size: 11px; }
+:host .peca-diagnostico small { color: #64748b; font-size: 11px; }
 :host .peca-foto { width: 150px; height: 150px; margin: 0 0 0 0; border: 1px solid #d9dfe5; border-radius: 8px; background: #f1f3f5; color: #89929d; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; }
 :host .peca-foto mat-icon { width: 28px; height: 28px; font-size: 28px; }
 :host .peca-foto small { font-size: 10px; }
@@ -55,7 +55,7 @@
 :host .peca-estoque-linha > span > span { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 :host .peca-estoque-linha small { color: #89929d; font-size: 11px; }
 :host ::ng-deep .peca-grade input.p-inputtext, :host ::ng-deep .peca-grade textarea.p-textarea, :host ::ng-deep .peca-grade .p-select, :host ::ng-deep .peca-grade .p-inputnumber-input, :host ::ng-deep .peca-estoque-linha .p-inputnumber-input { min-height: 42px; border: 1px solid #cbd5df; border-radius: 8px; box-shadow: none; padding: 9px 14px; }
-:host ::ng-deep .peca-grade input::placeholder, :host ::ng-deep .peca-grade textarea::placeholder { color: #aab4c0; opacity: 1; }
+:host ::ng-deep .peca-grade input::placeholder, :host ::ng-deep .peca-grade textarea::placeholder { color: #64748b; opacity: 1; }
 @media (max-width: 700px) {
   :host .peca-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :host .peca-grade .campo, :host .peca-grade .campo.codigo-curto, :host .peca-grade .campo.span-2 { grid-column: span 1; }

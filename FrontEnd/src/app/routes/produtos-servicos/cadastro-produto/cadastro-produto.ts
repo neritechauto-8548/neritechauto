@@ -188,6 +188,7 @@ export class CadastroProduto implements OnInit {
       quantidadeEstoque: [0],
       estoqueMinimo: [0],
       estoqueMaximo: [0],
+      pontoReposicao: [0],
       controlaLote: [false],
       controlaValidade: [false],
       diasValidade: [null],
@@ -466,7 +467,15 @@ export class CadastroProduto implements OnInit {
     }).subscribe({
       next: ({ produto, cotacoes }) => {
         this.tipoProduto = produto.tipoProduto === 'INSUMO' ? 'INSUMO' : 'PECA';
-        this.form.patchValue(produto, { emitEvent: false });
+        this.form.patchValue({
+          ...produto,
+          dadosFiscais: {
+            ...produto.dadosFiscais,
+            ncm: produto.dadosFiscais?.ncm || produto.ncm || '',
+            cest: produto.dadosFiscais?.cest || produto.cest || '',
+            icmsOrigem: produto.dadosFiscais?.icmsOrigem || produto.origemProduto || '',
+          },
+        }, { emitEvent: false });
         this.quantidadeEstoqueOriginal = produto.quantidadeEstoque || 0;
         if ((produto as any).fotoPrincipalUrl) {
           this.fotoUrl = this.produtoService.getFotoUrl(id);
@@ -811,14 +820,15 @@ export class CadastroProduto implements OnInit {
       precoVenda: formVal.precoVenda,
       margemLucroPercentual: formVal.margemLucroPercentual,
       quantidadeEstoque: formVal.quantidadeEstoque,
+      pontoReposicao: formVal.pontoReposicao,
       diasValidade: formVal.diasValidade,
       estoqueMinimo: formVal.estoqueMinimo,
       estoqueMaximo: formVal.estoqueMaximo,
       controlaLote: formVal.controlaLote,
       controlaValidade: formVal.controlaValidade,
       ncm: formVal.ncm || formVal.dadosFiscais?.ncm,
-      cest: formVal.cest,
-      origemProduto: formVal.origemProduto,
+      cest: formVal.cest || formVal.dadosFiscais?.cest,
+      origemProduto: formVal.origemProduto || formVal.dadosFiscais?.icmsOrigem,
       observacoes: formVal.observacoes,
       ativo: formVal.ativo,
       enderecoEstoque: formVal.enderecoEstoque,

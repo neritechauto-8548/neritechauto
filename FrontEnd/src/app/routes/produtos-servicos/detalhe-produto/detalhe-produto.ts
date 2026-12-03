@@ -501,7 +501,17 @@ export class DetalheProduto implements OnInit {
 
   private montarRequisicao(alteracoes: Partial<ProdutoResponse> = {}): Omit<ProdutoRequest, 'empresaId'> {
     const { id, categoriaNome, unidadeMedidaSigla, ...dados } = { ...this.produto!, ...alteracoes };
-    return dados as Omit<ProdutoRequest, 'empresaId'>;
+    const ncm = dados.ncm ?? dados.dadosFiscais?.ncm;
+    const cest = dados.cest ?? dados.dadosFiscais?.cest;
+    const icmsOrigem = dados.origemProduto ?? dados.dadosFiscais?.icmsOrigem;
+    const dadosFiscais = { ...(dados.dadosFiscais ?? {}) } as NonNullable<typeof dados.dadosFiscais> & { id?: number };
+    delete dadosFiscais.id;
+    return {
+      ...dados,
+      ncm,
+      cest,
+      dadosFiscais: { ...dadosFiscais, ncm, cest, icmsOrigem },
+    } as Omit<ProdutoRequest, 'empresaId'>;
   }
 
   private lerAplicacoes(valor?: string | null): AplicacaoVeicular[] {

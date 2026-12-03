@@ -2,7 +2,7 @@ import { Component, inject, OnInit, ChangeDetectionStrategy, ChangeDetectorRef }
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subject, catchError, concatMap, debounceTime, distinctUntilChanged, from, map, of, toArray } from 'rxjs';
 
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
@@ -16,7 +16,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ProdutoService } from '../produto.service';
-import { ProdutoResponse } from '../models/produto.models';
+import { ProdutoRequest, ProdutoResponse } from '../models/produto.models';
 import { ConfirmationService } from '../../../shared/services/confirmation.service';
 import { CadastroProduto } from '../cadastro-produto/cadastro-produto';
 
@@ -114,7 +114,7 @@ export class Estoque implements OnInit {
   filtroLocalizacao = '';
   filtroAtivo: boolean | null = true;
   filtroComEstoque = false;
-  filtroMostrarSubstitutas = true;
+  filtroMostrarSubstitutas = false;
   buscaColunasOpcoes = '';
   buscaColunasSelecionadas = '';
   colunasRascunho = this.criarColunasPadrao();
@@ -126,7 +126,12 @@ export class Estoque implements OnInit {
     { chave: 'descricao', titulo: 'Descrição', selecionada: true, fixa: true },
     { chave: 'codigoBarras', titulo: 'Cód. barras', selecionada: true, fixa: false },
     { chave: 'codigoInterno', titulo: 'Cód. interno', selecionada: true, fixa: false },
-    { chave: 'codFab', titulo: 'Cód. fabric.', selecionada: true, fixa: false }
+    { chave: 'codFab', titulo: 'Cód. fabric.', selecionada: true, fixa: false },
+    { chave: 'preco', titulo: 'Preço de venda', selecionada: false, fixa: false },
+    { chave: 'estoqueAtual', titulo: 'Estoque atual', selecionada: false, fixa: false },
+    { chave: 'estoqueMin', titulo: 'Estoque mínimo', selecionada: false, fixa: false },
+    { chave: 'estoqueMax', titulo: 'Estoque máximo', selecionada: false, fixa: false },
+    { chave: 'end', titulo: 'Localização', selecionada: false, fixa: false }
   ];
 
   get colunasVisiveis() { return this.colunasDisponiveis.filter(coluna => coluna.selecionada); }
@@ -150,6 +155,7 @@ export class Estoque implements OnInit {
   first = 0;
   totalRecords = 0;
   loading = false;
+  loadError = false;
 
   get currentPage() {
     return Math.floor(this.first / this.rows) + 1;
@@ -306,6 +312,7 @@ export class Estoque implements OnInit {
 
   buscar() {
     this.loading = true;
+    this.loadError = false;
     const page = Math.floor(this.first / this.rows);
     const params: Record<string, any> = { page, size: this.rows, sort: this.getSortParam(), tipoProduto: this.tipoProduto };
     const busca = this.termo.trim();
@@ -340,6 +347,7 @@ export class Estoque implements OnInit {
         this.items = [];
         this.totalRecords = 0;
         this.loading = false;
+        this.loadError = true;
         this.cdr.markForCheck();
       },
     });
@@ -351,7 +359,11 @@ export class Estoque implements OnInit {
       codigoBarras: 'codigoBarras',
       codigoInterno: 'codigoInterno',
       codFab: 'codigoFabricante',
-      preco: 'precoVenda'
+      preco: 'precoVenda',
+      estoqueAtual: 'quantidadeEstoque',
+      estoqueMin: 'estoqueMinimo',
+      estoqueMax: 'estoqueMaximo',
+      end: 'enderecoEstoque'
     };
     return `${propriedades[this.colunaOrdenada] || 'nome'},${this.direcaoOrdenacao}`;
   }
@@ -372,7 +384,12 @@ export class Estoque implements OnInit {
       { chave: 'descricao', titulo: 'Descrição', selecionada: true, fixa: true },
       { chave: 'codigoBarras', titulo: 'Cód. barras', selecionada: true, fixa: false },
       { chave: 'codigoInterno', titulo: 'Cód. interno', selecionada: true, fixa: false },
-      { chave: 'codFab', titulo: 'Cód. fabric.', selecionada: true, fixa: false }
+      { chave: 'codFab', titulo: 'Cód. fabric.', selecionada: true, fixa: false },
+      { chave: 'preco', titulo: 'Preço de venda', selecionada: false, fixa: false },
+      { chave: 'estoqueAtual', titulo: 'Estoque atual', selecionada: false, fixa: false },
+      { chave: 'estoqueMin', titulo: 'Estoque mínimo', selecionada: false, fixa: false },
+      { chave: 'estoqueMax', titulo: 'Estoque máximo', selecionada: false, fixa: false },
+      { chave: 'end', titulo: 'Localização', selecionada: false, fixa: false }
     ];
   }
 
@@ -468,10 +485,10 @@ export class Estoque implements OnInit {
       categoria: p.categoriaNome || '',
       ativo: p.ativo,
       preco: p.precoVenda || 0,
-      end: '',
+      end: p.enderecoEstoque || '',
       estoqueAtual: p.quantidadeEstoque || 0,
       estoqueMin: p.estoqueMinimo || 0,
-      estoqueMax: 0,
+      estoqueMax: p.estoqueMaximo || 0,
     };
   }
 
@@ -558,7 +575,7 @@ export class Estoque implements OnInit {
     this.filtroLocalizacao = '';
     this.filtroAtivo = this.tipoProduto === 'INSUMO' ? null : true;
     this.filtroComEstoque = false;
-    this.filtroMostrarSubstitutas = true;
+    this.filtroMostrarSubstitutas = false;
     this.termo = '';
     this.aplicarFiltros();
   }
@@ -647,38 +664,92 @@ ${this.items.map(item => `  <item>
 
   private importFromCSV(file: File) {
     const reader = new FileReader();
+    reader.onerror = () => this.messageService.add({ severity: 'error', summary: 'Falha na importação', detail: 'Não foi possível ler o arquivo CSV.' });
     reader.onload = (e) => {
-      const csv = e.target?.result as string;
-      const lines = csv.split('\n');
-      const headers = lines[0].split(',');
+      const csv = `${e.target?.result ?? ''}`.replace(/^\uFEFF/, '');
+      const lines = csv.split(/\r?\n/).filter(line => line.trim());
+      const cabecalhoEsperado = ['codigo', 'descricao', 'cod original', 'cod fab', 'preco', 'end', 'estoque atual', 'estoque min', 'estoque max'];
+      const cabecalho = lines.length ? this.parseCSVLine(lines[0]).map(valor =>
+        valor.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')) : [];
+      if (cabecalho.length !== cabecalhoEsperado.length || cabecalho.some((valor, indice) => valor !== cabecalhoEsperado[indice])) {
+        this.messageService.add({ severity: 'error', summary: 'Formato CSV inválido', detail: 'Use o cabeçalho e as colunas do CSV exportado pela tela de peças.' });
+        return;
+      }
 
-      const newItems: EstoqueItem[] = [];
+      const lote = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const produtos: Array<Omit<ProdutoRequest, 'empresaId'>> = [];
+      let linhasInvalidas = 0;
       for (let i = 1; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (line) {
-          const values = this.parseCSVLine(line);
-          if (values.length >= 9) {
-            newItems.push({
-              codigo: parseInt(values[0]) || 0,
-              descricao: values[1].replace(/^"|"$/g, '').replace(/""/g, '"'),
-              codOriginal: values[2].replace(/^"|"$/g, ''),
-              codFab: values[3].replace(/^"|"$/g, ''),
-              preco: parseFloat(values[4]) || 0,
-              end: values[5].replace(/^"|"$/g, ''),
-              estoqueAtual: parseInt(values[6]) || 0,
-              estoqueMin: parseInt(values[7]) || 0,
-              estoqueMax: parseInt(values[8]) || 0
-            });
-          }
+        const values = this.parseCSVLine(lines[i]).map(valor => valor.trim());
+        const precoVenda = this.parseNumeroCSV(values[4] ?? '');
+        const quantidadeEstoque = values[6]?.trim() ? this.parseNumeroCSV(values[6]) : 0;
+        const estoqueMinimo = values[7]?.trim() ? this.parseNumeroCSV(values[7]) : 0;
+        const estoqueMaximo = values[8]?.trim() ? this.parseNumeroCSV(values[8]) : 0;
+        const codigoBarras = values[2] || undefined;
+        const codigoFabricante = values[3] || undefined;
+        const enderecoEstoque = values[5] || undefined;
+        if (values.length < 9 || !values[1] || values[1].length > 255 || precoVenda === null
+          || quantidadeEstoque === null || estoqueMinimo === null || estoqueMaximo === null
+          || (codigoBarras?.length ?? 0) > 50 || (codigoFabricante?.length ?? 0) > 50
+          || (enderecoEstoque?.length ?? 0) > 100 || estoqueMinimo > estoqueMaximo && estoqueMaximo > 0) {
+          linhasInvalidas++;
+          continue;
         }
+        produtos.push({
+          codigoInterno: `IMP-${lote}-${i}`,
+          codigoBarras,
+          codigoFabricante,
+          nome: values[1],
+          marca: '',
+          tipoProduto: 'PECA',
+          precoCusto: 0,
+          precoVenda,
+          quantidadeEstoque,
+          estoqueMinimo,
+          estoqueMaximo,
+          enderecoEstoque,
+          ativo: true,
+        });
+      }
+      if (!produtos.length) {
+        this.messageService.add({ severity: 'error', summary: 'Nenhuma peça importada', detail: `${linhasInvalidas} linhas inválidas ou sem dados.` });
+        return;
       }
 
-      if (newItems.length > 0) {
-        this.items = [...this.items, ...newItems];
-        alert(`${newItems.length} itens importados com sucesso!`);
-      }
+      this.loading = true;
+      from(produtos).pipe(
+        concatMap(produto => this.produtoService.create(produto).pipe(map(() => true), catchError(() => of(false)))),
+        toArray(),
+      ).subscribe({
+        next: resultados => {
+          const importados = resultados.filter(Boolean).length;
+          const recusados = resultados.length - importados;
+          this.first = 0;
+          this.buscar();
+          const parciais = linhasInvalidas + recusados;
+          this.messageService.add({
+            severity: parciais ? 'warn' : 'success',
+            summary: parciais ? 'Importação parcial' : 'Importação concluída',
+            detail: `${importados} peças importadas; ${parciais} linhas inválidas ou recusadas.`,
+          });
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.loading = false;
+          this.messageService.add({ severity: 'error', summary: 'Falha na importação', detail: 'Não foi possível importar as peças do arquivo.' });
+          this.cdr.markForCheck();
+        },
+      });
     };
-    reader.readAsText(file);
+    reader.readAsText(file, 'utf-8');
+  }
+
+  private parseNumeroCSV(valor: string): number | null {
+    const texto = valor.trim();
+    if (!texto) return null;
+    const normalizado = texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto;
+    const numero = Number(normalizado);
+    return Number.isFinite(numero) && numero >= 0 ? numero : null;
   }
 
   private importFromXML(file: File) {

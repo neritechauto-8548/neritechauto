@@ -1,0 +1,16 @@
+{
+  "executado_em": "2026-12-03",
+  "ambiente": "DEV",
+  "angular": {
+    "servidor": "ng serve",
+    "resultado": "bundle recompilado com sucesso durante os testes Playwright",
+    "ultimo_tempo_incremental_observado_segundos": 7.073,
+    "rota_http": 200
+  },
+  "spring_boot": {
+    "resultado": "compilado durante mvn test e readiness HTTP 200",
+    "teste_direcionado": "ProdutoTenantIntegrationTest"
+  },
+  "observacao": "Não foi executado build de produção; a validação foi direcionada ao bundle DEV e aos fluxos reais da tela.",
+  "segredos_incluidos": false
+}
