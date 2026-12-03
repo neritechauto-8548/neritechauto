@@ -1,41 +1,59 @@
 # Homologação — Venda direta
 
-## Identificação e retomada
+## Retomada
 
-- Tela: Venda direta, módulo Vendas/PDV; rota de entrada `/pdv`, lançamento `/pdv/venda-balcao`, detalhe `/pdv/detalhe-venda/:id`, indicadores `/pdv/indicadores`.
-- Branch: `neritech/master`; SHA base: `4a5a74b9328d7162c4e4ef7d45bec9c8abba09e6`.
-- Não havia checkpoint próprio para Venda direta. A matriz `FrontEnd/tests/MATRIZ-COBERTURA.md` listava o alvo sem cenários reais. Esta é a primeira retomada estruturada, não uma homologação iniciada anteriormente.
-- Alterações preexistentes em Backoffice, PortalCliente, landing page e capturas de Compras foram identificadas e permanecem fora do escopo e do stage.
-- Ambiente DEV validado nesta retomada: PostgreSQL local 16.16 na porta 5434, Flyway em V385, Spring Boot na porta 8084 e Angular na 4200. `/actuator/health` sem prefixo retornou 404 e `/api/actuator/health` sem autenticação retornou 403; por isso a saúde do backend foi confirmada pelas chamadas autenticadas e pela jornada Playwright, sem alegar health check anônimo.
+- Branch: `neritech/master`.
+- Último checkpoint publicado antes desta rodada: `dd717aa1` (`docs(qa): registrar homologacao parcial de venda direta`). Implementação funcional anterior: `2668bd57`.
+- Esta rodada continuou do estado publicado e preservou alterações locais alheias à tela. O checkpoint, matriz, capturas e correções desta rodada ainda precisam ser incluídos no commit incremental.
+- Skill em uso: `$neritech-auto` v1.3.1; aplicação do fluxo em cinco etapas e consulta seletiva ao catálogo de 42 seções.
 
-## Escopo e engenharia reversa inicial
+## Escopo e aplicabilidade
 
-- Jornadas no escopo: consultar e filtrar vendas; criar/editar rascunho; carregar produto, cliente, vendedor e forma de pagamento; calcular itens; autorizar com baixa de estoque e título financeiro; cancelar preservando histórico e estornando quando permitido; ver detalhes, comprovantes/relatório e indicadores.
-- Frontend atual: `FrontEnd/src/app/routes/pdv`; serviço HTTP compartilhado `OrdemServicoService`; catálogo em `public/data/menu.json`; rotas filhas em `pdv.routes.ts`.
-- Backend atual: `OrdemServicoController` e `OrdemServicoService`, com `ordens_servico`, `itens_os_produtos`, movimentos do estoque e títulos de `fin_contas_receber`. O serviço já possui transação na classe. Flyway define `VENDA_PRODUTO` e `situacao_venda`; não foi observada necessidade de migration na leitura inicial.
-- Permissões de escrita `PDV_REALIZAR_VENDAS` já protegem as quatro operações do backend. O teste de rotas existente não corresponde às rotas implementadas: presume guards/dados e `loadComponent` que não estão declarados. Leituras reutilizam APIs genéricas com permissão de OS e precisam ser verificadas para usuários com apenas permissões de PDV.
-- Lacunas encontradas na leitura inicial e tratadas nesta etapa: ausência de endpoints próprios de leitura/indicadores/detalhe, permissões PDV divergentes do catálogo, listagem sem filtros agregados, detalhe com confirmação nativa e ausência de teste funcional. O estado vazio da listagem ficava fora da área visível em viewports estreitos por causa da largura mínima da tabela; agora permanece visível e foi retestado.
-- Fora do escopo: emissão/cancelamento fiscal real e integrações externas fiscais/bancárias; serão mantidos estados verdadeiros e não simulados. A tela poderá indicar ausência de documento fiscal, sem declarar emissão homologada.
+Rotas cobertas: `/pdv`, `/pdv/listar-vendas`, `/pdv/venda-balcao`, `/pdv/detalhe-venda/:id` e `/pdv/indicadores`. Controles da matriz: 13; 40 critérios do catálogo aplicáveis e 2 não aplicáveis, com justificativas individuais em `aplicabilidade-42-secoes.csv`.
 
-## Aplicabilidade do catálogo de 42 seções
+Jornadas abrangidas: pesquisa e paginação; rascunho; cálculo e validação de itens; autorização e baixa de estoque; geração e cancelamento de contas a receber; isolamento por tenant; detalhe; comprovantes/relatório; indicadores; interface responsiva e feedback. Emissão fiscal real e integração bancária permanecem fora do escopo porque a aplicação não as implementa como parte desta tela.
 
-40 seções aplicáveis e 2 não aplicáveis; justificativas individuais em `aplicabilidade-42-secoes.csv`. Os critérios escolhidos cobrem produto, dados, permissões, estoque, financeiro, persistência, interface e jornadas diretas. O catálogo não é executado como 42 etapas.
+## Estado atual dos controles
 
-## Matriz de controles
+**12 APROVADOS; 1 PENDENTE; nenhum REPROVADO ou BLOQUEADO.** O único pendente é VD13, jornada de escrita completa pela UI autenticada em DEV. O ciclo equivalente de API/DB está aprovado por integração isolada, mas não há fixture descartável com saldo e forma de pagamento ativa no tenant QA. Nenhuma venda foi inserida no DEV compartilhado. A homologação permanece parcial.
 
-Matriz independente em `matriz-venda-direta.csv`: 8 APROVADOS, 5 PENDENTES, nenhum REPROVADO ou BLOQUEADO e nenhum NÃO APLICÁVEL. Os controles restantes mantêm critérios agrupados que ainda não foram integralmente provados; não há aprovação parcial convertida em integral.
+| Controle | Estado | Resultado desta retomada |
+|---|---|---|
+| VD01–VD07 | APROVADOS | Navegação, autorização, listagem, rascunho, cálculo, transições, isolamento e indicadores com integração PostgreSQL; ciclo de autorização/cancelamento reexecutado após novas verificações financeiras. |
+| VD08 | APROVADO | Detalhe e título persistidos verificados na API/DB; interface testada para exibição, 403, ausência de título e erro 404 real. A captura de detalhe autorizado usa fixture visual sintética; a busca financeira no navegador foi real e retornou 200 sem título no DEV. |
+| VD09 | APROVADO | Comprovantes A4, bobina, termo LGPD e relatório PDF legíveis, com conteúdo validado por extração de texto e autorização/tenant verificados. |
+| VD10 | APROVADO | Indicadores agregados e filtros validados em integração PostgreSQL. |
+| VD11 | APROVADO | UI bloqueia reenvio e anuncia estados; API mantém transições idempotentes. |
+| VD12 | APROVADO | Playwright em 320, 768 e 1440 px; nomes acessíveis dos seletores/campos, navegação por teclado, rolagem horizontal da tabela por teclado e ausência de overflow horizontal do documento. |
+| VD13 | PENDENTE | Falta executar criar/editar/autorizar/detalhar/cancelar inteiramente pela UI autenticada contra dados QA de DEV. O tenant consultado possui 1 produto ativo, nenhum saldo positivo, nenhuma forma de pagamento ativa e nenhuma venda direta. |
 
-## Próximo passo
+## Ambiente verificado
 
-## Execução e evidências — 2026-12-03
+- Cloud conectada e em execução. PostgreSQL DEV `127.0.0.1:5434`, PostgreSQL 16.16; consulta somente leitura retornou `SELECT 1`, banco `nerisys`, schema `public` e Flyway V385 (histórico consistente).
+- Backend DEV em `127.0.0.1:8084`; `/api/actuator/health/readiness` respondeu HTTP 200. O endpoint `/actuator/health` não é o caminho deste ambiente. Frontend Angular em `127.0.0.1:4200` respondeu HTTP 200.
+- O script genérico `scripts/dev/start.sh` presume backend na porta 8080; ele não foi usado para reinicializar nem substituir o serviço atual em 8084. Os serviços saudáveis foram reutilizados.
+- Não foram criadas, alteradas ou removidas vendas, estoque, pagamentos ou dados de clientes no PostgreSQL DEV. As escritas de integração ocorreram no PostgreSQL efêmero de Testcontainers.
+- Nenhuma credencial, sessão, token, trace ou relatório bruto foi versionado.
 
-- Playwright autenticado DEV: 1 cenário aprovado em 1440, 768 e 320 px. Verificados acesso à central, rota de listagem, HTTP 200 da consulta, envio do termo de busca à API, estado vazio dentro do viewport, ausência de overflow horizontal no documento e navegação por teclado em 320 px. A preparação de autenticação real foi aprovada antes desta repetição; a execução final usou a sessão existente para evitar login duplicado.
-- Angular Karma: `pdv.routes.spec.ts`, 1 teste aprovado; confirmou as guards e as permissões existentes no catálogo em cada rota.
-- PostgreSQL de integração (Testcontainers, PostgreSQL 16.16, Flyway V385): 2 testes focados aprovados. Cobrem filtros por código/cliente/situação/período, paginação, tenant, indicadores com 25 linhas, título financeiro existente/ausente, permissões, cliente/produto/vendedor externos, rascunho com cliente opcional, persistência e recálculo do rascunho, quantidade/preço/desconto e margem protegidos por perfil, estoque insuficiente, autorização, criação de título, cancelamento aberto e autorizado, pagamento parcial bloqueando estorno e idempotência. O teste do ciclo foi reexecutado após ampliar as validações.
-- Evidências visuais sanitizadas em `evidencias/`; capturam central e lista sem dados de cliente. Relatórios Playwright, vídeos, traces e armazenamento de sessão permanecem fora do stage.
-- Correções no backend: filtros de listagem/indicadores com cast explícito para parâmetros de data nulos (resolvido SQLSTATE 42P18); isolamento por tenant/tipo, resposta de lista com financeiro derivado do título persistido, busca e indicadores agregados; permissões corrigidas para `perm_venda_*` e relatório.
-- Correções no frontend: serviços diretos para listar/detalhar/criar/editar/autorizar/cancelar/indicadores; guards alinhadas ao catálogo, lista sem N+1, carregamento real do detalhe/financeiro, validação de item e bloqueio de reenvio; estado vazio móvel visível.
+## Execuções e evidências desta rodada
 
-## Próximo checkpoint
+- Playwright autenticado DEV: 3/3 cenários — listagem/filtro; estado 404 real e formulário vazio; detalhe visual autorizado/financeiro com fixture explicitamente sintética e consulta financeira real. As rotas visuais foram verificadas em 1440, 768 e 320 px.
+- Angular/Karma: 7/7 testes focados — guards de rotas (1), detalhe (4) e formulário/feedback (2).
+- Backend em PostgreSQL Testcontainers: 3/3 métodos focados — filtros/indicadores, ciclo de rascunho/autorização/estoque/contas/cancelamento e comprovantes/relatório. O teste de ciclo foi reexecutado após adicionar verificações de permissão financeira e tenant.
+- Tempos observados nas execuções focadas: Playwright cerca de 12–26 s por cenário; Karma cerca de 16–26 s por conjunto; integrações Maven cerca de 39–40 s por método de execução com inicialização de container. A regressão completa não foi repetida sem alteração que a justificasse.
+- Capturas sanitizadas atualizadas em `evidencias/`; 9 capturas novas para detalhe indisponível, formulário vazio e detalhe visual sintético nos três viewports. As capturas não contêm dados reais de clientes.
 
-Continuar pelos controles pendentes VD08, VD09, VD11, VD12 e VD13. Priorizar estados financeiros na interface, impressão/relatório PDF, mensagens e clique duplicado, acessibilidade do detalhe e jornada Playwright de gravação. A homologação permanece parcial; não declarar 100% enquanto esses critérios aplicáveis estiverem pendentes.
+## Correções de causa raiz
+
+- A consulta financeira `GET /v1/financeiro/contas-receber` não exigia permissão específica e aceitava `empresaId` arbitrário. Agora exige `ADMIN` ou `perm_contas_receber_visualizar_contas_receber` e vincula a consulta à empresa da sessão. Testes verificam perfil só-PDV e tenant forjado.
+- O link de retorno do detalhe era filho de `nt-data-view-state`, que não projeta conteúdo; foi movido para fora do componente para continuar acessível no estado 404.
+- Tabelas largas no detalhe agora são regiões acessíveis por teclado, com rótulos; autorização e cancelamento anunciam processamento e bloqueiam reenvio. O cabeçalho móvel do formulário evita quebra vertical do botão de saída.
+- O termo LGPD não mostrava o identificador da venda. O template agora imprime a referência existente. O template de relatório usava ordem inválida de bandas Jasper, causando HTTP 500; a ordem foi corrigida.
+
+## Tentativas com falha e resolução
+
+Falhas transitórias encontradas durante a execução foram corrigidas e as verificações finais passaram: ID fora do limite seguro de JavaScript no Playwright; link de retorno ausente; compilação de teste Angular com tipos estritos; seletor Playwright ambíguo; expectativa incorreta do envelope JSON; tentativa Karma sem `CHROME_BIN`; falta do ffmpeg empacotado no primeiro início Playwright (reexecutado com vídeo desativado apenas na execução); formatação de moeda no PDF; ausência de referência no termo LGPD; e ordem de bandas inválida no Jasper. Não há falha aplicável conhecida sem tratamento nesta rodada. Os relatórios brutos foram mantidos fora do Git por poderem conter dados de sessão.
+
+## Próxima retomada
+
+Executar VD13 quando existir fixture QA isolada e descartável com produto em estoque e forma de pagamento ativa no tenant DEV. A jornada deve criar/editar, autorizar, confirmar estoque/título, abrir detalhe e cancelar conforme as regras, sem usar dados de clientes reais. Não repetir os 12 controles aprovados sem alteração de código ou ambiente que invalide suas evidências.

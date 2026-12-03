@@ -19,6 +19,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.core.io.Resource;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.neritech.saas.financeiro.dto.DashboardFinanceiroDTO;
 import com.neritech.saas.financeiro.dto.RecebimentoTituloDTO;
 import com.neritech.saas.financeiro.dto.AnexoTituloDTO;
@@ -35,6 +37,7 @@ public class ContasReceberController {
     private final ComprovanteContaReceberService comprovanteService;
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_contas_receber_visualizar_contas_receber')")
     @Operation(summary = "Listar contas a receber")
     public ResponseEntity<Page<ContasReceberResponse>> findAll(
             @RequestParam(required = false) Long empresaId,
@@ -47,7 +50,11 @@ public class ContasReceberController {
             @RequestParam(required = false) Long planoContasId,
             @RequestParam(required = false) Long formaPagamentoId,
             Pageable pageable) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresaSessao = usuarioService.getCurrentUser().getEmpresaId();
+        if (empresaId != null && !empresaId.equals(empresaSessao)) {
+            throw new AccessDeniedException("A empresa solicitada não corresponde à empresa da sessão.");
+        }
+        Long empresa = empresaSessao;
         return ResponseEntity.ok(service.findAll(empresa, termo, dataInicio, dataFim, status, contaBancariaId, centroCustoId, planoContasId, formaPagamentoId, pageable));
     }
 

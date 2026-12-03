@@ -187,6 +187,81 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void comprovantesERelatorioPdfDaVendaDiretaRespeitamTenantPermissaoEConteudoPersistido() throws Exception {
+        long empresa = company("VDP");
+        long outraEmpresa = company("VDE");
+        long clienteId = cliente(empresa);
+        long produtoId = produtoVenda(empresa);
+        long vendaId = venda(empresa, clienteId, "VD-QA-PDF-01", "AUTORIZADA", "2026-12-03 10:15:00");
+        jdbc.update("update ordens_servico set valor_produtos=15.00, valor_desconto=0.00, data_aprovacao_cliente=now(), data_cadastro=now() where id=?", vendaId);
+        jdbc.update("""
+                insert into itens_os_produtos
+                    (ordem_servico_id, produto_id, descricao, quantidade, valor_unitario, valor_total, valor_final, empresa_id)
+                values (?, ?, 'Produto comprovante QA', 1, 15.00, 15.00, 15.00, ?)
+                """, vendaId, produtoId, empresa);
+
+        String token = "Bearer " + login(empresa, "qa-venda-pdf@test.invalid");
+        String semPermissao = "Bearer " + loginWithoutCapability(empresa, "qa-venda-pdf-leitor@test.invalid");
+        String outraEmpresaToken = "Bearer " + login(outraEmpresa, "qa-venda-pdf-outra@test.invalid");
+
+        for (String formato : java.util.List.of("a4", "bobina", "termo-lgpd")) {
+            var resposta = mvc.perform(get("/v1/relatorios/venda-direta/{id}/{formato}", vendaId, formato)
+                            .header("Authorization", token))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
+                    .andReturn();
+            String texto = extrairTextoPdf(resposta.getResponse().getContentAsByteArray());
+            assertThat(texto).contains("Cliente teste");
+            if (formato.equals("termo-lgpd")) {
+                assertThat(texto).contains("VD-QA-PDF-01", "Termo de Consentimento");
+            } else {
+                assertThat(texto).contains("VD-QA-PDF-01");
+                assertThat(texto).contains("Produto comprovante QA");
+                assertThat(texto).matches("(?s).*15[,.]00.*");
+            }
+        }
+
+        mvc.perform(get("/v1/relatorios/venda-direta/{id}/a4", vendaId)
+                        .header("Authorization", semPermissao))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v1/relatorios/venda-direta/{id}/a4", vendaId)
+                        .header("Authorization", outraEmpresaToken))
+                .andExpect(status().is4xxClientError());
+
+        var relatorio = mvc.perform(get("/v1/relatorios/venda-direta/pdf")
+                        .header("Authorization", token)
+                        .param("dataInicio", java.time.LocalDate.now().toString())
+                        .param("dataFim", java.time.LocalDate.now().toString())
+                        .param("dataReferencia", "CRIACAO")
+                        .param("modelo", "TOTAL_VENDA")
+                        .param("situacoes", "AUTORIZADA"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
+                .andReturn();
+        assertThat(extrairTextoPdf(relatorio.getResponse().getContentAsByteArray()))
+                .contains("VD-QA-PDF-01", "Cliente teste", "Produto comprovante QA", "15.00");
+        mvc.perform(get("/v1/relatorios/venda-direta/pdf")
+                        .header("Authorization", semPermissao)
+                        .param("dataInicio", java.time.LocalDate.now().toString())
+                        .param("dataFim", java.time.LocalDate.now().toString())
+                        .param("situacoes", "AUTORIZADA"))
+                .andExpect(status().isForbidden());
+    }
+
+    private String extrairTextoPdf(byte[] arquivo) throws Exception {
+        var leitor = new PdfReader(arquivo);
+        try {
+            StringBuilder texto = new StringBuilder();
+            for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
+                texto.append(new PdfTextExtractor(leitor).getTextFromPage(pagina)).append('\n');
+            }
+            return texto.toString();
+        } finally {
+            leitor.close();
+        }
+    }
+
+    @Test
     void vendaDiretaEditaCalculaAutorizaBaixaGeraTituloEEstornaUmaVez() throws Exception {
         long empresa = company("VDT");
         long clienteId = cliente(empresa);
@@ -375,6 +450,20 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
                 BigDecimal.class, empresa, numeroVenda)).isEqualByComparingTo("9.00");
         assertThat(jdbc.queryForObject("select status from fin_contas_receber where empresa_id=? and numero_titulo=?",
                 String.class, empresa, numeroVenda)).isEqualTo("ABERTO");
+        mvc.perform(get("/v1/financeiro/contas-receber").header("Authorization", token)
+                        .param("termo", numeroVenda).param("page", "0").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].numeroTitulo").value(numeroVenda))
+                .andExpect(jsonPath("$.data.content[0].valorOriginal").value(9.00))
+                .andExpect(jsonPath("$.data.content[0].saldoDevedor").value(9.00));
+        String somentePDV = "Bearer " + loginWithPermissions(empresa, "qa-venda-sem-financeiro@test.invalid",
+                "perm_venda_visualizar_vendas");
+        mvc.perform(get("/v1/financeiro/contas-receber").header("Authorization", somentePDV)
+                        .param("termo", numeroVenda))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v1/financeiro/contas-receber").header("Authorization", token)
+                        .param("empresaId", String.valueOf(outraEmpresa)).param("termo", numeroVenda))
+                .andExpect(status().isForbidden());
 
         mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/autorizar", vendaId)
                         .header("Authorization", token))
@@ -760,7 +849,9 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
         var grupo = funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresa)
                 .comNome("QA_PDV_" + Long.toString(System.nanoTime(), 36)).naoSistema().build());
         String flags = java.util.Arrays.stream(permissoes).map(permissao -> {
-            if (!permissao.matches("perm_venda_[a-z0-9_]+")) throw new IllegalArgumentException("Permissão de teste inválida");
+            if (!permissao.matches("perm_venda_[a-z0-9_]+|perm_contas_receber_visualizar_contas_receber")) {
+                throw new IllegalArgumentException("Permissão de teste inválida");
+            }
             return permissao + "='S'";
         }).collect(java.util.stream.Collectors.joining(", "));
         if (!flags.isBlank()) {
