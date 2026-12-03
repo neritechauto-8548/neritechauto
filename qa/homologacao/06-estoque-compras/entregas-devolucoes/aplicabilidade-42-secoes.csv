@@ -1,0 +1,43 @@
+secao;aplicabilidade;justificativa
+01;APLICÁVEL;Identificar esta tela, rota, branch, baseline e ambiente DEV.
+02;APLICÁVEL;Exige análise multidisciplinar dos fluxos Angular, Spring, estoque, PostgreSQL e testes.
+03;APLICÁVEL;Diretrizes do alvo, DEV e preservação do checkout são obrigatórias.
+04;APLICÁVEL;PostgreSQL, API, Angular, sessão e Playwright sustentam a homologação integrada.
+05;APLICÁVEL;Mapear rota, componente, API, serviço, tabelas, permissões e fixtures diretas.
+06;APLICÁVEL;Inventariar listagem, filtros, ações, drawers, formulário, detalhe e relatório.
+07;APLICÁVEL;Rastrear controles independentes na matriz própria da tela.
+08;APLICÁVEL;Entrega e devolução afetam materiais e operação de oficina.
+09;APLICÁVEL;Data, responsáveis e quantidades são campos de operação.
+10;NÃO APLICÁVEL;A tela não coleta documentos ou identificadores brasileiros sujeitos a máscaras desta seção.
+11;APLICÁVEL;Validar criação e consulta; edição e exclusão não existem na experiência da tela.
+12;APLICÁVEL;Validar botões de entrega, devolução, seleção, cancelamento, navegação e relatório.
+13;APLICÁVEL;Busca, filtro por tipo e colunas fazem parte da tela.
+14;APLICÁVEL;ENTREGA e DEVOLUCAO têm efeito operacional distinto e saldo derivado.
+15;APLICÁVEL;Dependências diretas: estoque, produtos e itens de O.S.; outros módulos só como referência.
+16;APLICÁVEL;Validar a jornada entrega → movimento de estoque → devolução parcial e saldo.
+17;APLICÁVEL;Corrigir impacto apenas em produto/O.S./estoque quando bloquear esta tela.
+18;APLICÁVEL;Cabeçalho, item, saldo e ledger devem persistir/rollback juntos.
+19;APLICÁVEL;Controller, serviço transacional, regras e respostas são parte da funcionalidade.
+20;APLICÁVEL;Testar endpoints próprios e tentativas de contorno por API.
+21;APLICÁVEL;Validar tabelas, constraints, precisão, referências e histórico Flyway existentes.
+22;APLICÁVEL;Revisar alterações diretamente no componente, serviço e fluxo de persistência.
+23;APLICÁVEL;Autenticação, autorização, IDOR e dados entre empresas se aplicam.
+24;APLICÁVEL;Controlar acesso de leitura e gravação da tela/API.
+25;APLICÁVEL;Toda consulta e mutação é escopada por empresa.
+26;APLICÁVEL;Operações precisam registrar responsável/data e preservar histórico operacional.
+27;APLICÁVEL;Revisar a interface da tela com o design system existente.
+28;APLICÁVEL;Verificar hierarquia tipográfica existente durante a avaliação visual, sem comparação pixel a pixel sem referência aprovada.
+29;APLICÁVEL;Formulário e drawers de seleção de materiais são centrais.
+30;APLICÁVEL;Estados de carregamento, vazio, sucesso e erro são visíveis na própria tela.
+31;APLICÁVEL;Validar reflow das tabelas, formulário e overlays em telas móveis e desktop.
+32;APLICÁVEL;Validar nomes, foco, teclado, dialogs e leitura da tabela.
+33;APLICÁVEL;Listagem, consulta de pendentes e bloqueios concorrentes são relevantes à integridade/performance.
+34;NÃO APLICÁVEL;A tela não chama serviços externos; PostgreSQL, API e Jasper local não são integrações externas.
+35;APLICÁVEL;Detalhe inclui relatório PDF com visualizar, imprimir e baixar.
+36;APLICÁVEL;Usar Playwright com login real e sessão QA DEV.
+37;APLICÁVEL;Selecionar smoke, fluxos, API, persistência, tenant, responsividade e acessibilidade conforme risco.
+38;APLICÁVEL;Fixtures exclusivamente sintéticas e negativas são necessárias para as regras de estoque.
+39;APLICÁVEL;Corrigir por causa raiz, retestar direcionado e limitar tentativas por causa.
+40;APLICÁVEL;Checkpoint, matriz, logs sanitizados e capturas comprovam os resultados.
+41;APLICÁVEL;Esta tela precisa de retomada confiável e status de cada controle.
+42;APLICÁVEL;Parecer e estado Git/remote devem refletir evidências reais.
