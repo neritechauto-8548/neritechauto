@@ -1,0 +1,43 @@
+seção;título;aplicabilidade;justificativa
+01;Identificação da atividade;APLICÁVEL;Alvo, rota, branch e escopo são definidos
+02;Perfil profissional;NÃO APLICÁVEL;Não é regra ou comportamento observável da tela
+03;Diretrizes de execução;APLICÁVEL;Retomada incremental com escopo próprio
+04;Ambiente DEV;APLICÁVEL;PostgreSQL, backend, Angular e autenticação são usados
+05;Engenharia reversa completa da tela;APLICÁVEL;Rotas, componentes, controller, banco e permissões mapeados
+06;Inventário de funcionalidades;APLICÁVEL;Listagem, edição, itens, O.S., fornecedores e ações inventariados
+07;Matriz de rastreabilidade;APLICÁVEL;Controles individuais em matriz-cotacoes.csv
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Cotação para aquisição de peças/insumos é regra operacional
+09;Validação individual de todos os campos;APLICÁVEL;Data, funcionário, tipo, descrição, fabricante, quantidade e vínculos
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;Não há CPF, CNPJ, placa, documento ou valor monetário editável; data/quantidade cobertas na seção 09
+11;Validação completa do CRUD;APLICÁVEL;Criação, consulta, atualização, exclusão e relações persistidas
+12;Validação de todos os botões e ações;APLICÁVEL;Ações de busca, seleção, vínculo, salvar, cancelar e remover
+13;Pesquisa, filtros e tabelas;APLICÁVEL;Listagem, pesquisa, colunas, seleção de itens e fornecedor
+14;Status e ciclo de vida dos registros;APLICÁVEL;Cotação tem status CONFIGURANDO/ENVIADA/FINALIZADA/CANCELADA; envio não contratado na implementação atual
+15;Fluxos relacionados entre módulos;APLICÁVEL;Catálogo de produtos, O.S. e fornecedores são dependências diretas
+16;Jornadas operacionais de ponta a ponta;APLICÁVEL;Criação → inclusão de itens → vínculo de fornecedor é fluxo direto; compra/envio externo além desse limite não será inventado
+17;Impactos em módulos dependentes;APLICÁVEL;Produtos, O.S., fornecedores, compras e relatórios consultam dados relacionados
+18;Integridade transacional;APLICÁVEL;Cabeçalho, itens e relações são gravados sob @Transactional
+19;Validação do backend;APLICÁVEL;Controller JDBC implementa operações principais
+20;Validação das APIs;APLICÁVEL;Contratos REST alimentam a tela
+21;PostgreSQL e Flyway;APLICÁVEL;Cotação e relacionamentos são persistidos
+22;Arquitetura e qualidade de código;APLICÁVEL;Service Angular e controller/SQL existente devem ser avaliados
+23;Segurança da informação;APLICÁVEL;API tem autenticação e precisa validar tenant e permissões
+24;Usuários, cargos e permissões;APLICÁVEL;Permissões específicas de visualizar, adicionar, editar, excluir e enviar existem
+25;Isolamento multiempresa;APLICÁVEL;Solicitações recebem empresaId e precisam ser limitadas ao JWT
+26;LGPD e auditoria;APLICÁVEL;Dados de funcionários, fornecedores e itens de O.S. são exibidos
+27;UX/UI e Design System;APLICÁVEL;Estados, ações, drawers e feedback afetam operação
+28;Tipografia e utilização de negrito;APLICÁVEL;Avaliar clareza visual dos campos e estados existentes
+29;Formulários, modais e drawers;APLICÁVEL;Drawer de cotação/seleção/fornecedor e confirmação
+30;Feedback e estados da interface;APLICÁVEL;Listagem, detalhe e gravações precisam loading/empty/error/success
+31;Responsividade;APLICÁVEL;Tabelas e drawers devem ser utilizáveis em telas menores
+32;Acessibilidade;APLICÁVEL;Teclado, foco, rótulos e erros nos fluxos
+33;Performance;NÃO APLICÁVEL;Não há SLO nem perfil de volume aprovado para a tela
+34;Integrações externas;APLICÁVEL;Botão Pedido de cotação indica ação externa, mas não há endpoint/contrato; registrar bloqueio sem enviar para terceiros
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;A tela não oferece relatório, impressão ou exportação
+36;Playwright — autenticação e organização;APLICÁVEL;Teste E2E usa login DEV real e estrutura de testes do projeto
+37;Seleção de testes automatizados;APLICÁVEL;Teste direcionado priorizado e casos complementares de API/integração
+38;Massa de dados e cenários negativos;APLICÁVEL;Massas fictícias, tenant A/B, campos limites e erro de rede
+39;Ciclo de correção e regressão;APLICÁVEL;Correções direcionadas e regressão final do alvo
+40;Evidências e relatórios;APLICÁVEL;Relatório Playwright, testes backend e evidência sanitizada
+41;Critérios de homologação e checkpoint;APLICÁVEL;Checkpoint incremental e controles por status
+42;Relatório final, parecer técnico e commit;APLICÁVEL;Homologação DEV, bloqueios e commit em branch são registrados

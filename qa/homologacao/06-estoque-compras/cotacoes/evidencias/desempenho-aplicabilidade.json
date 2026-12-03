@@ -1,0 +1,8 @@
+{
+  "controle": "Seção 33 (aplicabilidade)",
+  "resultado": "NÃO APLICÁVEL",
+  "busca": "Requisitos e código atual da tela foram revisados em 2026-12-03.",
+  "achado": "Não há SLO de latência, volume aprovado ou requisito de desempenho para Cotações.",
+  "decisao": "Não inventar meta; validar comportamento funcional e registrar duração dos testes, sem declarar meta de performance.",
+  "data": "2026-12-03"
+}

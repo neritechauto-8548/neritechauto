@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '@env/environment';
 import { LocalStorageService } from '@shared/services/storage.service';
+import { empresaIdAtual } from '@shared/utils/empresa-context';
 import { Observable } from 'rxjs';
 
 export type ItemCotacao = { id?: number; produtoId?: number; ordemServicoId?: number; numeroOs?: string; tipo: 'PECA'|'INSUMO'|'SERVICO'; descricao: string; codigoInterno?: string; fabricante?: string; marcaModelo?: string; quantidade: number; fornecedores?: {id:number;nome:string}[] };
@@ -13,7 +14,7 @@ type DadosCotacao = Omit<Cotacao,'id'|'codigo'|'funcionario'|'empresa'|'situacao
 @Injectable({providedIn:'root'})
 export class CotacaoService {
   private readonly http=inject(HttpClient); private readonly armazenamento=inject(LocalStorageService); private readonly base=`${environment.baseUrl}/v1/cotacoes`;
-  empresaId():number { const v=this.armazenamento.get('tenantId') as string|number; return Number(v||1); }
+  empresaId():number { return empresaIdAtual(this.armazenamento) ?? 0; }
   private parametros(extra:Record<string,string|number>={}):HttpParams {let p=new HttpParams().set('empresaId',this.empresaId());for(const [k,v] of Object.entries(extra))p=p.set(k,String(v));return p;}
   listar(search=''):Observable<Cotacao[]>{return this.http.get<Cotacao[]>(this.base,{params:this.parametros(search?{search}:{})});}
   obter(id:number):Observable<Cotacao>{return this.http.get<Cotacao>(`${this.base}/${id}`,{params:this.parametros()});}

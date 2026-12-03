@@ -3,3 +3,19 @@
 .cotacoes-pagina{margin:0}
 .acoes-lista{display:flex;align-items:center;gap:12px}
 @media(max-width:767px){.cotacoes-pagina{margin:0;padding-top:0}.acoes-lista{gap:6px}.cartao-lista>header{gap:10px;padding:10px;flex-wrap:wrap}}
+
+/* Text in muted states remains legible on the light surfaces used by this screen. */
+.caminho .atual,.caminho a,.cartao-lista>header,.cartao-itens>header,th,.estado,.checkbox-marca small,.drawer-cabecalho p{color:#475467}
+.busca{color:#667085}
+.busca input::placeholder{color:#667085}
+.campo-icone{color:#667085}
+.tipo{color:#0f5eac}
+.tipo.insumo{color:#8a5200}
+
+:host-context(html.theme-dark) .cotacoes-pagina{color:#f3f4f6}
+:host-context(html.theme-dark) .caminho{color:#e5e7eb}
+:host-context(html.theme-dark) .caminho .atual,:host-context(html.theme-dark) .caminho a{color:#b7c0cc}
+:host-context(html.theme-dark) .titulo h1{color:#f3f4f6}
+:host-context(html.theme-dark) .titulo h1>i{color:#c3d4ff}
+:host-context(html.theme-dark) .checkbox-marca small{color:#bfc6d0}
+.tabela-scroll:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
