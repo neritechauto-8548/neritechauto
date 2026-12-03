@@ -1,0 +1,43 @@
+secao;tema;aplicabilidade;justificativa
+01;Identificação da atividade;APLICÁVEL;Define rota, módulo, branch e ambiente desta homologação.
+02;Perfil profissional;APLICÁVEL;A tela lança e baixa obrigações e recebíveis de uma oficina.
+03;Diretrizes de execução;APLICÁVEL;Controla escopo, continuidade e proteção do trabalho.
+04;Verificação e inicialização do ambiente DEV;APLICÁVEL;A validação precisa do PostgreSQL, backend, Angular e login DEV reais.
+05;Engenharia reversa completa da tela;APLICÁVEL;Mapeia a rota, serviços e APIs usados pelo componente.
+06;Inventário de funcionalidades;APLICÁVEL;Enumera campos, filtros, totais, ações e estados exibidos.
+07;Matriz de rastreabilidade;APLICÁVEL;Cada critério possui controle e evidência independente.
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Contas originam despesas e receitas de uma oficina.
+09;Validação individual de todos os campos;APLICÁVEL;Valor, descrição, vencimento, emissão e relações são dados persistidos.
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;Esta tela não solicita CPF, CNPJ, telefone, placa ou outro documento mascarado.
+11;Validação completa do CRUD;APLICÁVEL;Há ações de criação, edição e exclusão de títulos.
+12;Validação de todos os botões e ações;APLICÁVEL;Inclui filtros, criação, quitação e ações da tabela.
+13;Pesquisa, filtros e tabelas;APLICÁVEL;A tabela, ordenação, filtros e seleção formam o uso principal da tela.
+14;Status e ciclo de vida dos registros;APLICÁVEL;Aberto, vencido, pago e recebido influenciam valores e ações.
+15;Fluxos relacionados entre módulos;APLICÁVEL;A tela consome cadastro de clientes, fornecedores e classificações financeiras.
+16;Jornadas operacionais de ponta a ponta;APLICÁVEL;Criação/alteração/baixa devem atravessar UI, API e persistência.
+17;Impactos em módulos dependentes;APLICÁVEL;Baixas sincronizam fluxo de caixa e devem preservar a origem do título.
+18;Integridade transacional;APLICÁVEL;Status liquidado e movimento financeiro precisam ser consistentes.
+19;Validação do backend;APLICÁVEL;Regras, permissões e tenant devem ser garantidos no servidor.
+20;Validação das APIs;APLICÁVEL;As operações da tela usam endpoints reais de contas a pagar e receber.
+21;PostgreSQL e Flyway;APLICÁVEL;Persistência, relações e histórico usam o schema PostgreSQL versionado.
+22;Arquitetura e qualidade de código;APLICÁVEL;A correção deve reutilizar serviços e padrões existentes.
+23;Segurança da informação;APLICÁVEL;A tela acessa e altera dados financeiros protegidos.
+24;Usuários, cargos e permissões;APLICÁVEL;Operações financeiras precisam de autorização por perfil.
+25;Isolamento multiempresa;APLICÁVEL;Títulos financeiros são segregados por empresa SaaS.
+26;LGPD e auditoria;APLICÁVEL;Descrições podem conter dados pessoais e alterações financeiras precisam de rastreabilidade.
+27;UX/UI e Design System;APLICÁVEL;Formulário, tabela e diálogos precisam seguir a interface vigente.
+28;Tipografia e utilização de negrito;APLICÁVEL;A hierarquia de totais, campos e tabela é parte desta interface.
+29;Formulários, modais e drawers;APLICÁVEL;Criação, edição, quitação e exclusão exigem interação modal segura.
+30;Feedback e estados da interface;APLICÁVEL;A tela carrega várias APIs e precisa expor falhas e sucessos.
+31;Responsividade;APLICÁVEL;A tabela e o formulário devem funcionar em dispositivos móveis e desktop.
+32;Acessibilidade;APLICÁVEL;Filtros, seleção de linhas, ações e confirmação precisam funcionar por teclado e leitor de tela.
+33;Performance;APLICÁVEL;Paginação e totais precisam permanecer corretos sem carregar registros arbitrariamente limitados.
+34;Integrações externas;NÃO APLICÁVEL;A rota não oferece integração bancária ou chamada externa como parte do fluxo validado.
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;A tela não apresenta ação visível de impressão/exportação, pois o método `print()` não está ligado à interface.
+36;Playwright — autenticação e organização;APLICÁVEL;A jornada deve usar login real e testes no diretório existente.
+37;Seleção de testes automatizados;APLICÁVEL;Os riscos exigem E2E, API, autorização e persistência direcionados.
+38;Massa de dados e cenários negativos;APLICÁVEL;Valores inválidos, estados e empresas diferentes são necessários para verificar regras.
+39;Ciclo de correção e regressão;APLICÁVEL;Falhas terão reprodução, correção e reteste direcionados.
+40;Evidências e relatórios;APLICÁVEL;Os controles dependem de evidências reproduzíveis no DEV.
+41;Critérios de homologação e checkpoint;APLICÁVEL;Registra estados e permite retomar sem repetir os aprovados.
+42;Relatório final, parecer técnico e commit;APLICÁVEL;Entrega o parecer com SHA e o estado real do remote.
