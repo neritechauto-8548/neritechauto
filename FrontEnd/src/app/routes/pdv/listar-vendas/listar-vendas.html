@@ -16,7 +16,7 @@
   </section>
   @if (filtrosAbertos) {
     <section class="vd-filter-panel" aria-label="Filtros avançados">
-      <label><span>Situação</span><select [(ngModel)]="situacao" (ngModelChange)="pesquisar()"><option value="">Todas</option><option value="Aberta">Aberta</option><option value="Autorizada">Autorizada</option><option value="Cancelada">Cancelada</option></select></label>
+      <label><span>Situação</span><select [(ngModel)]="situacao" (ngModelChange)="pesquisar()"><option value="">Todas</option><option value="ABERTA">Aberta</option><option value="AUTORIZADA">Autorizada</option><option value="CANCELADA">Cancelada</option></select></label>
       <label><span>Data inicial</span><input type="date" [(ngModel)]="dataDe" (ngModelChange)="pesquisar()" /></label>
       <label><span>Data final</span><input type="date" [(ngModel)]="dataAte" (ngModelChange)="pesquisar()" /></label>
       <button class="vd-text-button" type="button" (click)="limparFiltros()">Limpar filtros</button>
@@ -27,7 +27,7 @@
     <div class="vd-table-actions">
       <button class="vd-icon-button" type="button" [title]="tabelaExpandida ? 'Restaurar tabela' : 'Expandir tabela'" [attr.aria-label]="tabelaExpandida ? 'Restaurar tabela' : 'Expandir tabela'" (click)="alternarTabelaExpandida()"><span aria-hidden="true">⛶</span></button>
       <div class="vd-table-actions__right">
-        <button class="vd-button" type="button" (click)="imprimirRelatorio()"><span aria-hidden="true">▤</span> Relatórios</button>
+        @if (podeImprimirRelatorio) { <button class="vd-button" type="button" (click)="imprimirRelatorio()"><span aria-hidden="true">▤</span> Relatórios</button> }
         <div class="vd-popover-anchor">
           <button class="vd-button" type="button" (click)="colunasAbertas = !colunasAbertas" [attr.aria-expanded]="colunasAbertas"><span aria-hidden="true">▥</span> Colunas</button>
           @if (colunasAbertas) { <div class="vd-column-menu" aria-label="Selecionar colunas">@for (coluna of colunas; track coluna.chave) {<label><input type="checkbox" [checked]="coluna.visivel" (change)="alternarColuna(coluna.chave)" />{{ coluna.rotulo }}</label>}</div> }
@@ -48,9 +48,9 @@
           @if (temColuna('financeiro')) { <th>Financeiro</th> }
         </tr></thead>
         <tbody>
-          @if (loading) { <tr><td class="vd-state" [attr.colspan]="colunasVisiveis.length">Carregando vendas…</td></tr> }
-          @else if (erro) { <tr><td class="vd-state vd-state--error" [attr.colspan]="colunasVisiveis.length"><span>{{ erro }}</span><button type="button" class="vd-text-button" (click)="buscar()">Tentar novamente</button></td></tr> }
-          @else if (vendasFiltradas.length === 0) { <tr><td class="vd-state" [attr.colspan]="colunasVisiveis.length"><span class="vd-empty-icon" aria-hidden="true">▱</span>{{ carregou ? 'Não há dados' : 'Carregando vendas…' }}</td></tr> }
+          @if (loading) { <tr><td class="vd-state" [attr.colspan]="colunasVisiveis.length"><span class="vd-state-message">Carregando vendas…</span></td></tr> }
+          @else if (erro) { <tr><td class="vd-state vd-state--error" [attr.colspan]="colunasVisiveis.length"><div class="vd-state-message"><span>{{ erro }}</span><button type="button" class="vd-text-button" (click)="buscar()">Tentar novamente</button></div></td></tr> }
+          @else if (vendasFiltradas.length === 0) { <tr><td class="vd-state" [attr.colspan]="colunasVisiveis.length"><span class="vd-state-message"><span class="vd-empty-icon" aria-hidden="true">▱</span>{{ carregou ? 'Não há dados' : 'Carregando vendas…' }}</span></td></tr> }
           @else { @for (venda of vendasFiltradas; track venda.id) {
             <tr class="vd-row" tabindex="0" role="link" [attr.aria-label]="'Abrir venda ' + venda.codigo" (click)="abrirVenda(venda)" (keydown)="onLinhaKeydown($event, venda)">
               @if (temColuna('codigo')) { <td><strong class="vd-code">{{ venda.codigo }}</strong></td> }

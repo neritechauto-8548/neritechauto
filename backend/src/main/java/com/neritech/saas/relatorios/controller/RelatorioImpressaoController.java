@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.neritech.saas.common.tenancy.TenantContext;
 import com.neritech.saas.ordemservico.dto.OrdemServicoResponse;
@@ -229,18 +230,21 @@ public class RelatorioImpressaoController {
     }
 
     @GetMapping(value = "/venda-direta/{id}/a4", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_imprimir_venda')")
     @Operation(summary = "Gerar comprovante A4 da venda direta")
     public ResponseEntity<byte[]> imprimirVendaDiretaA4(@PathVariable Long id) {
         return gerarRelatorioVendaDireta(id, "venda_direta_a4", "venda-direta-a4");
     }
 
     @GetMapping(value = "/venda-direta/{id}/bobina", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_imprimir_venda')")
     @Operation(summary = "Gerar comprovante térmico da venda direta")
     public ResponseEntity<byte[]> imprimirVendaDiretaBobina(@PathVariable Long id) {
         return gerarRelatorioVendaDireta(id, "venda_direta_bobina", "venda-direta-bobina");
     }
 
     @GetMapping(value = "/venda-direta/{id}/termo-lgpd", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_imprimir_venda')")
     @Operation(summary = "Gerar termo LGPD relacionado à venda direta")
     public ResponseEntity<byte[]> imprimirTermoLgpdVendaDireta(@PathVariable Long id) {
         return gerarRelatorioVendaDireta(id, "venda_direta_lgpd", "venda-direta-termo-lgpd");
@@ -561,6 +565,7 @@ public class RelatorioImpressaoController {
     }
 
     @GetMapping("/vendas")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_relatorio_visualizar_relatorios')")
     @Operation(summary = "Relatório de Vendas")
     public ResponseEntity<byte[]> relatorioVendas(@RequestParam Long empresaId) {
         empresaId = com.neritech.saas.common.tenancy.TenantAccess.require(empresaId);

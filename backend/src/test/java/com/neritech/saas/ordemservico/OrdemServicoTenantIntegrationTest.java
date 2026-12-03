@@ -113,6 +113,348 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void vendasDiretasFiltraPorTenantPeriodoClienteESituacaoEConfirmaTituloPersistido() throws Exception {
+        long empresa = company("VDL");
+        long outraEmpresa = company("VDO");
+        long clienteEmpresa = cliente(empresa);
+        long clienteOutraEmpresa = cliente(outraEmpresa);
+        long vendaComTitulo = venda(empresa, clienteEmpresa, "VD-QA-LISTA-01", "ABERTA", "2026-11-15 11:30:00");
+        long vendaSemTitulo = venda(empresa, clienteEmpresa, "VD-QA-LISTA-02", "CANCELADA", "2026-11-16 09:10:00");
+        long vendaExterna = venda(outraEmpresa, clienteOutraEmpresa, "VD-QA-LISTA-03", "ABERTA", "2026-11-15 11:30:00");
+        for (int i = 0; i < 25; i++) {
+            venda(empresa, clienteEmpresa, "VD-QA-MASS-" + i, "AUTORIZADA", "2026-11-18 11:30:00");
+        }
+        os(empresa, clienteEmpresa, null);
+        jdbc.update("""
+                insert into fin_contas_receber
+                    (empresa_id, numero_titulo, data_emissao, data_vencimento, valor_nominal, valor_pendente, descricao, tipo_titulo)
+                values (?, 'VD-QA-LISTA-01', date '2026-11-15', date '2026-11-15', 15.00, 15.00,
+                    'Venda direta VD-QA-LISTA-01', 'VENDA_BALCAO')
+                """, empresa);
+
+        String token = "Bearer " + login(empresa, "qa-venda-lista@test.invalid");
+        String semPermissao = "Bearer " + loginWithoutCapability(empresa, "qa-venda-lista-leitor@test.invalid");
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}", empresa)
+                        .header("Authorization", token)
+                        .param("busca", "qa-lista-01")
+                        .param("situacao", "ABERTA")
+                        .param("de", "2026-11-15")
+                        .param("ate", "2026-11-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(vendaComTitulo))
+                .andExpect(jsonPath("$.data.content[0].numeroOS").value("VD-QA-LISTA-01"))
+                .andExpect(jsonPath("$.data.content[0].financeiro").value(true));
+
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}", empresa)
+                        .header("Authorization", token).param("situacao", "CANCELADA")
+                        .param("de", "2026-11-16").param("ate", "2026-11-16"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(vendaSemTitulo))
+                .andExpect(jsonPath("$.data.content[0].financeiro").value(false));
+
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}", empresa)
+                        .header("Authorization", token).param("busca", "Cliente teste").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(27))
+                .andExpect(jsonPath("$.data.totalPages").value(27))
+                .andExpect(jsonPath("$.data.content.length()").value(1));
+
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}", empresa)
+                        .header("Authorization", token).param("busca", "VD-QA-LISTA-03"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}", outraEmpresa)
+                        .header("Authorization", token))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}", empresa)
+                        .header("Authorization", semPermissao))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}/indicadores", empresa)
+                        .header("Authorization", semPermissao))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/{id}", vendaExterna)
+                        .header("Authorization", token))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/empresa/{empresaId}/indicadores", empresa)
+                        .header("Authorization", token).param("de", "2026-11-18").param("ate", "2026-11-18"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].situacaoVenda").value("AUTORIZADA"))
+                .andExpect(jsonPath("$.data[0].quantidade").value(25))
+                .andExpect(jsonPath("$.data[0].valorTotal").value(375.00));
+    }
+
+    @Test
+    void vendaDiretaEditaCalculaAutorizaBaixaGeraTituloEEstornaUmaVez() throws Exception {
+        long empresa = company("VDT");
+        long clienteId = cliente(empresa);
+        long vendedorId = funcionarioVenda(empresa);
+        long produtoId = produtoVenda(empresa);
+        jdbc.update("insert into estoques (empresa_id,produto_id,quantidade_atual,status) values (?,?,5,'ATIVO')",
+                empresa, produtoId);
+        String token = "Bearer " + login(empresa, "qa-venda-ciclo@test.invalid");
+
+        var ordem = new java.util.HashMap<String, Object>();
+        ordem.put("empresaId", empresa);
+        ordem.put("numeroOS", "RASCUNHO");
+        ordem.put("clienteId", clienteId);
+        ordem.put("tipoOS", "VENDA_PRODUTO");
+        ordem.put("consultorResponsavelId", vendedorId);
+        ordem.put("valorTotal", new BigDecimal("999.00"));
+        ordem.put("valorProdutos", new BigDecimal("999.00"));
+        ordem.put("aprovadoCliente", false);
+        var item = new java.util.HashMap<String, Object>();
+        item.put("produtoId", produtoId);
+        item.put("descricao", "descrição enviada pelo cliente");
+        item.put("quantidade", new BigDecimal("2.00"));
+        item.put("valorUnitario", new BigDecimal("10.00"));
+        item.put("valorTotal", new BigDecimal("999.00"));
+        item.put("descontoPercentual", new BigDecimal("10.00"));
+        item.put("descontoValor", new BigDecimal("2.00"));
+        item.put("valorFinal", new BigDecimal("999.00"));
+        var corpo = new java.util.HashMap<String, Object>();
+        corpo.put("ordemServico", ordem);
+        corpo.put("produtos", java.util.List.of(item));
+
+        int quantidadeInicial = jdbc.queryForObject(
+                "select count(*) from ordens_servico where empresa_id=? and tipo_os='VENDA_PRODUTO'", Integer.class, empresa);
+        String semPermissao = "Bearer " + loginWithoutCapability(empresa, "qa-venda-ciclo-leitor@test.invalid");
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", semPermissao).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isForbidden());
+
+        long outraEmpresa = company("VDX");
+        long clienteExterno = cliente(outraEmpresa);
+        long produtoExterno = produtoVenda(outraEmpresa);
+        long vendedorExterno = funcionarioVenda(outraEmpresa);
+        ordem.put("clienteId", clienteExterno);
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isNotFound());
+        ordem.put("clienteId", clienteId);
+        ordem.put("consultorResponsavelId", vendedorExterno);
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isUnprocessableEntity());
+        ordem.put("consultorResponsavelId", vendedorId);
+        item.put("produtoId", produtoExterno);
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isNotFound());
+        item.put("produtoId", produtoId);
+        item.put("quantidade", BigDecimal.ZERO);
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from ordens_servico where empresa_id=? and tipo_os='VENDA_PRODUTO'", Integer.class, empresa))
+                .isEqualTo(quantidadeInicial);
+        item.put("quantidade", new BigDecimal("2.00"));
+
+        String criarSemAlteracaoPreco = "Bearer " + loginWithPermissions(empresa,
+                "qa-venda-preco-limitado@test.invalid", "perm_venda_criar_nova_venda", "perm_venda_visualizar_vendas");
+        item.put("valorUnitario", new BigDecimal("11.00"));
+        item.put("valorTotal", new BigDecimal("22.00"));
+        item.put("descontoPercentual", BigDecimal.ZERO);
+        item.put("descontoValor", BigDecimal.ZERO);
+        item.put("valorFinal", new BigDecimal("22.00"));
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", criarSemAlteracaoPreco).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isForbidden());
+
+        item.put("valorUnitario", new BigDecimal("10.00"));
+        item.put("valorTotal", new BigDecimal("20.00"));
+        item.put("descontoPercentual", new BigDecimal("10.00"));
+        item.put("descontoValor", new BigDecimal("2.00"));
+        item.put("valorFinal", new BigDecimal("18.00"));
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", criarSemAlteracaoPreco).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isForbidden());
+
+        String criarComPrecoSemMargem = "Bearer " + loginWithPermissions(empresa,
+                "qa-venda-margem-limitada@test.invalid", "perm_venda_criar_nova_venda",
+                "perm_venda_visualizar_vendas", "perm_venda_alterar_valor_venda_item");
+        item.put("valorUnitario", new BigDecimal("4.00"));
+        item.put("valorTotal", new BigDecimal("8.00"));
+        item.put("descontoPercentual", BigDecimal.ZERO);
+        item.put("descontoValor", BigDecimal.ZERO);
+        item.put("valorFinal", new BigDecimal("8.00"));
+        mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", criarComPrecoSemMargem).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isForbidden());
+
+        item.put("valorUnitario", new BigDecimal("10.00"));
+        item.put("valorTotal", new BigDecimal("20.00"));
+        item.put("descontoPercentual", BigDecimal.ZERO);
+        item.put("descontoValor", BigDecimal.ZERO);
+        item.put("valorFinal", new BigDecimal("20.00"));
+        ordem.put("clienteId", null);
+        var vendaSemCliente = mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", criarSemAlteracaoPreco).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.valorTotal").value(20.00))
+                .andReturn();
+        long vendaSemClienteId = json.readTree(vendaSemCliente.getResponse().getContentAsString()).path("data").path("id").asLong();
+        assertThat(jdbc.queryForObject("select cliente_id from ordens_servico where id=?", Long.class, vendaSemClienteId))
+                .isNull();
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/{id}", vendaSemClienteId)
+                        .header("Authorization", criarSemAlteracaoPreco))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.produtos[0].valorFinal").value(20.00));
+        ordem.put("clienteId", clienteId);
+        item.put("descontoPercentual", new BigDecimal("10.00"));
+        item.put("descontoValor", new BigDecimal("2.00"));
+        item.put("valorFinal", new BigDecimal("18.00"));
+
+        var respostaCriacao = mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.situacaoVenda").value("ABERTA"))
+                .andExpect(jsonPath("$.data.valorTotal").value(18.00))
+                .andReturn();
+        long vendaId = json.readTree(respostaCriacao.getResponse().getContentAsString()).path("data").path("id").asLong();
+        String numeroVenda = json.readTree(respostaCriacao.getResponse().getContentAsString()).path("data").path("numeroOS").asText();
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/{id}", vendaId)
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.situacaoVenda").value("ABERTA"))
+                .andExpect(jsonPath("$.data.produtos[0].quantidade").value(2.00))
+                .andExpect(jsonPath("$.data.valorTotal").value(18.00));
+        mvc.perform(get("/v1/ordens-servico/venda-balcao/{id}", vendaId)
+                        .header("Authorization", semPermissao))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/v1/ordens-servico/venda-balcao/{id}", vendaId)
+                        .header("Authorization", semPermissao).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/autorizar", vendaId)
+                        .header("Authorization", semPermissao))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/cancelar", vendaId)
+                        .header("Authorization", semPermissao))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select descricao from itens_os_produtos where ordem_servico_id=?", String.class, vendaId))
+                .isEqualTo("Produto Venda QA");
+        assertThat(jdbc.queryForObject("select valor_total from itens_os_produtos where ordem_servico_id=?", BigDecimal.class, vendaId))
+                .isEqualByComparingTo("20.00");
+        assertThat(jdbc.queryForObject("select valor_final from itens_os_produtos where ordem_servico_id=?", BigDecimal.class, vendaId))
+                .isEqualByComparingTo("18.00");
+
+        item.put("quantidade", new BigDecimal("1.00"));
+        item.put("valorTotal", new BigDecimal("0.00"));
+        item.put("descontoValor", new BigDecimal("1.00"));
+        item.put("valorFinal", new BigDecimal("0.00"));
+        corpo.put("produtos", java.util.List.of(item));
+        mvc.perform(put("/v1/ordens-servico/venda-balcao/{id}", vendaId)
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valorTotal").value(9.00));
+
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/autorizar", vendaId)
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.situacaoVenda").value("AUTORIZADA"));
+        assertThat(jdbc.queryForObject("select quantidade_atual from estoques where empresa_id=? and produto_id=?",
+                BigDecimal.class, empresa, produtoId)).isEqualByComparingTo("4.00");
+        assertThat(jdbc.queryForObject("select count(*) from movimentacoes_estoque where documento_tipo='VENDA_DIRETA' and documento_id=? and tipo_movimentacao='SAIDA'",
+                Integer.class, vendaId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select valor_nominal from fin_contas_receber where empresa_id=? and numero_titulo=?",
+                BigDecimal.class, empresa, numeroVenda)).isEqualByComparingTo("9.00");
+        assertThat(jdbc.queryForObject("select status from fin_contas_receber where empresa_id=? and numero_titulo=?",
+                String.class, empresa, numeroVenda)).isEqualTo("ABERTO");
+
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/autorizar", vendaId)
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select quantidade_atual from estoques where empresa_id=? and produto_id=?",
+                BigDecimal.class, empresa, produtoId)).isEqualByComparingTo("4.00");
+
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/cancelar", vendaId)
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.situacaoVenda").value("CANCELADA"));
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/cancelar", vendaId)
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.situacaoVenda").value("CANCELADA"));
+        assertThat(jdbc.queryForObject("select quantidade_atual from estoques where empresa_id=? and produto_id=?",
+                BigDecimal.class, empresa, produtoId)).isEqualByComparingTo("5.00");
+        assertThat(jdbc.queryForObject("select count(*) from movimentacoes_estoque where documento_tipo='ESTORNO_VENDA' and documento_id=? and tipo_movimentacao='ENTRADA'",
+                Integer.class, vendaId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select status from fin_contas_receber where empresa_id=? and numero_titulo=?",
+                String.class, empresa, numeroVenda)).isEqualTo("CANCELADO");
+
+        item.put("quantidade", new BigDecimal("6.00"));
+        item.put("valorTotal", new BigDecimal("60.00"));
+        item.put("descontoValor", new BigDecimal("6.00"));
+        item.put("valorFinal", new BigDecimal("54.00"));
+        corpo.put("produtos", java.util.List.of(item));
+        var respostaEstoqueInsuficiente = mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isCreated()).andReturn();
+        long vendaSemSaldo = json.readTree(respostaEstoqueInsuficiente.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/autorizar", vendaSemSaldo)
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select situacao_venda from ordens_servico where id=?", String.class, vendaSemSaldo))
+                .isEqualTo("ABERTA");
+        assertThat(jdbc.queryForObject("select count(*) from fin_contas_receber where numero_titulo=(select numero_os from ordens_servico where id=?)",
+                Integer.class, vendaSemSaldo)).isZero();
+        assertThat(jdbc.queryForObject("select quantidade_atual from estoques where empresa_id=? and produto_id=?",
+                BigDecimal.class, empresa, produtoId)).isEqualByComparingTo("5.00");
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/cancelar", vendaSemSaldo)
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.situacaoVenda").value("CANCELADA"));
+        assertThat(jdbc.queryForObject("select count(*) from ordens_servico where id=?", Integer.class, vendaSemSaldo))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from itens_os_produtos where ordem_servico_id=?", Integer.class, vendaSemSaldo))
+                .isEqualTo(1);
+
+        item.put("quantidade", new BigDecimal("1.00"));
+        item.put("valorTotal", new BigDecimal("10.00"));
+        item.put("descontoValor", new BigDecimal("1.00"));
+        item.put("valorFinal", new BigDecimal("9.00"));
+        corpo.put("produtos", java.util.List.of(item));
+        var respostaVendaParcial = mvc.perform(post("/v1/ordens-servico/venda-balcao")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo)))
+                .andExpect(status().isCreated()).andReturn();
+        long vendaComPagamento = json.readTree(respostaVendaParcial.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        String numeroVendaParcial = json.readTree(respostaVendaParcial.getResponse().getContentAsString())
+                .path("data").path("numeroOS").asText();
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/autorizar", vendaComPagamento)
+                        .header("Authorization", token))
+                .andExpect(status().isOk());
+        jdbc.update("update fin_contas_receber set status='PARCIALMENTE_PAGO', valor_pago=1, valor_pendente=8 where empresa_id=? and numero_titulo=?",
+                empresa, numeroVendaParcial);
+        mvc.perform(post("/v1/ordens-servico/venda-balcao/{id}/cancelar", vendaComPagamento)
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select situacao_venda from ordens_servico where id=?", String.class, vendaComPagamento))
+                .isEqualTo("AUTORIZADA");
+        assertThat(jdbc.queryForObject("select quantidade_atual from estoques where empresa_id=? and produto_id=?",
+                BigDecimal.class, empresa, produtoId)).isEqualByComparingTo("4.00");
+        assertThat(jdbc.queryForObject("select count(*) from movimentacoes_estoque where documento_tipo='ESTORNO_VENDA' and documento_id=?",
+                Integer.class, vendaComPagamento)).isZero();
+    }
+
     private long etiqueta(long empresa) {
         return jdbc.queryForObject("""
                 insert into etiquetas_ordem_servico (empresa_id, descricao, cor)
@@ -282,6 +624,20 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
                 """, Long.class, empresa, "OS-" + status, status);
     }
 
+    private long funcionarioVenda(long empresa) {
+        return jdbc.queryForObject("""
+                insert into funcionarios (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Vendedor Venda QA',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, empresa, "VD-" + Long.toString(System.nanoTime(), 36));
+    }
+
+    private long produtoVenda(long empresa) {
+        return jdbc.queryForObject("""
+                insert into produtos (empresa_id,codigo_interno,nome,preco_custo,preco_venda,tipo_produto,ativo,data_cadastro,versao)
+                values (?,?, 'Produto Venda QA', 5.00, 10.00, 'PECA', true, now(), 0) returning id
+                """, Long.class, empresa, "VD-" + Long.toString(System.nanoTime(), 36));
+    }
+
     private long criarStatus(long empresa, String codigo, boolean finaliza) {
         return jdbc.queryForObject("""
                 insert into status_os (empresa_id,nome,codigo,finaliza_os,ativo)
@@ -376,6 +732,13 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
         return jdbc.queryForObject("insert into ordens_servico (empresa_id, numero_os, cliente_id, veiculo_id, tipo_os, valor_total, data_cadastro) values (?, ?, ?, ?, 'MANUTENCAO', 10, now()) returning id", Long.class,
                 empresa, "OS-" + Long.toString(System.nanoTime(), 36), cliente, veiculo);
     }
+    private long venda(long empresa, long cliente, String numero, String situacao, String dataAbertura) {
+        return jdbc.queryForObject("""
+                insert into ordens_servico
+                    (empresa_id, numero_os, cliente_id, tipo_os, situacao_venda, valor_total, data_abertura, data_cadastro)
+                values (?, ?, ?, 'VENDA_PRODUTO', ?, 15.00, ?::timestamp, now()) returning id
+                """, Long.class, empresa, numero, cliente, situacao, dataAbertura);
+    }
     private String login(long empresa, String email) throws Exception {
         return loginWithRole(empresa, email, "ADMIN");
     }
@@ -390,6 +753,26 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
         usuarios.save(usuario);
         var response = mvc.perform(post("/auth/login").header("X-Tenant-Id", Long.toString(empresa))
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("email", email, "senha", "senha123"))))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(response.getResponse().getContentAsString()).get("accessToken").asText();
+    }
+    private String loginWithPermissions(long empresa, String email, String... permissoes) throws Exception {
+        var grupo = funcoes.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresa)
+                .comNome("QA_PDV_" + Long.toString(System.nanoTime(), 36)).naoSistema().build());
+        String flags = java.util.Arrays.stream(permissoes).map(permissao -> {
+            if (!permissao.matches("perm_venda_[a-z0-9_]+")) throw new IllegalArgumentException("Permissão de teste inválida");
+            return permissao + "='S'";
+        }).collect(java.util.stream.Collectors.joining(", "));
+        if (!flags.isBlank()) {
+            jdbc.update("update grupos_usuarios set " + flags + " where empresa_id=? and id=?", empresa, grupo.getId());
+        }
+        var usuario = TestDataBuilder.umUsuario().comEmpresaId(empresa).comEmail(email)
+                .comSenha(encoder.encode("senha123")).comGrupo(grupo).build();
+        usuario.setLogin(email.substring(0, email.indexOf('@')));
+        usuarios.save(usuario);
+        var response = mvc.perform(post("/auth/login").header("X-Tenant-Id", Long.toString(empresa))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "senha", "senha123"))))
                 .andExpect(status().isOk()).andReturn();
         return json.readTree(response.getResponse().getContentAsString()).get("accessToken").asText();
     }

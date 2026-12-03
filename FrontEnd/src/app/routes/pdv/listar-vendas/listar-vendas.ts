@@ -3,9 +3,8 @@ import { CommonModule, DatePipe, CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { OrdemServicoService } from '../../os/ordem-servico.service';
-import { ClientesService } from '../../cliente/cliente/cliente.service';
-import { FinanceiroService } from '../../financeiro/financeiro.service';
 import { LocalStorageService } from '@shared/services/storage.service';
+import { NgxPermissionsService } from 'ngx-permissions';
 
 interface VendaDiretaLinha {
   id: number;
@@ -32,10 +31,9 @@ interface VendaDiretaLinha {
 export class ListarVendasPDV implements OnInit {
   private readonly router = inject(Router);
   private readonly osService = inject(OrdemServicoService);
-  private readonly clienteService = inject(ClientesService);
-  private readonly financeiroService = inject(FinanceiroService);
   private readonly datePipe = inject(DatePipe);
   private readonly storage = inject(LocalStorageService);
+  private readonly permissions = inject(NgxPermissionsService);
 
   vendas: VendaDiretaLinha[] = [];
   busca = '';
@@ -67,25 +65,23 @@ export class ListarVendasPDV implements OnInit {
   ngOnInit(): void { this.buscar(); }
 
   get colunasVisiveis() { return this.colunas.filter(coluna => coluna.visivel); }
-  get vendasFiltradas(): VendaDiretaLinha[] {
-    const termo = this.busca.trim().toLocaleLowerCase('pt-BR');
-    const de = this.dataDe ? new Date(`${this.dataDe}T00:00:00`) : null;
-    const ate = this.dataAte ? new Date(`${this.dataAte}T23:59:59`) : null;
-    return this.vendas.filter(venda => {
-      const dataVenda = venda.origem.dataAbertura ? new Date(venda.origem.dataAbertura) : null;
-      return (!termo || [venda.codigo, venda.empresa, venda.cliente, venda.situacao]
-        .some(valor => valor?.toLocaleLowerCase('pt-BR').includes(termo)))
-        && (!this.situacao || venda.situacao.toLocaleLowerCase('pt-BR') === this.situacao.toLocaleLowerCase('pt-BR'))
-        && (!de || (!!dataVenda && dataVenda >= de))
-        && (!ate || (!!dataVenda && dataVenda <= ate));
-    });
+  get podeImprimirRelatorio(): boolean {
+    return !!this.permissions.getPermission('ADMIN') || !!this.permissions.getPermission('perm_relatorio_visualizar_relatorios');
   }
+  get vendasFiltradas(): VendaDiretaLinha[] { return this.vendas; }
 
   buscar(): void {
     this.loading = true;
     this.erro = '';
     const tenant = Number(this.storage.get('tenantId'));
-    this.osService.list({ page: this.pagina, size: this.tamanhoPagina, tipo: 'VENDA_PRODUTO', search: this.busca.trim() || undefined })
+    this.osService.listVendasDiretas({
+      page: this.pagina,
+      size: this.tamanhoPagina,
+      busca: this.busca.trim() || undefined,
+      situacao: this.situacao || undefined,
+      de: this.dataDe || undefined,
+      ate: this.dataAte || undefined,
+    })
       .subscribe({
         next: page => {
           const content = page?.content ?? [];
@@ -96,29 +92,16 @@ export class ListarVendasPDV implements OnInit {
             situacao: os.situacaoVenda === 'AUTORIZADA' ? 'Autorizada' : os.situacaoVenda === 'CANCELADA' ? 'Cancelada' : 'Aberta',
             etiqueta: os.etiquetaNome || '',
             clienteId: os.clienteId,
-            cliente: os.nomeCliente || (os.clienteId ? 'Carregando…' : 'Cliente não informado'),
+            cliente: os.nomeCliente || (os.clienteId ? 'Cliente indisponível' : 'Cliente não informado'),
             data: this.datePipe.transform(os.dataAbertura, 'dd/MM/yyyy') ?? undefined,
             valor: Number(os.valorTotal ?? 0),
-            financeiro: os.situacaoVenda === 'AUTORIZADA',
+            financeiro: Boolean(os.financeiro),
             origem: os,
           }));
           this.totalElementos = page.totalElements ?? content.length;
           this.totalPaginas = Math.max(page.totalPages ?? 1, 1);
           this.carregou = true;
           this.loading = false;
-          for (const venda of this.vendas.filter(item => item.origem.situacaoVenda === 'AUTORIZADA')) {
-            if (!venda.clienteId) { venda.cliente = 'Cliente não informado'; continue; }
-            this.clienteService.getById(venda.clienteId).subscribe({
-              next: (cliente: any) => venda.cliente = cliente.nomeCompleto || cliente.razaoSocial || cliente.nomeFantasia || 'Cliente',
-              error: () => venda.cliente = 'Cliente não informado',
-            });
-          }
-          for (const venda of this.vendas) {
-            this.financeiroService.listReceber({ termo: venda.codigo, page: 0, size: 10 }).subscribe({
-              next: titulos => venda.financeiro = (titulos.content ?? []).some((titulo: any) => titulo.numeroTitulo === venda.codigo),
-              error: () => venda.financeiro = false,
-            });
-          }
         },
         error: () => {
           this.erro = 'Não foi possível carregar as vendas. Verifique sua conexão e permissão de consulta.';
@@ -138,6 +121,7 @@ export class ListarVendasPDV implements OnInit {
   anterior(): void { if (this.pagina > 0) { this.pagina--; this.buscar(); } }
   proxima(): void { if (this.pagina + 1 < this.totalPaginas) { this.pagina++; this.buscar(); } }
   imprimirRelatorio(): void {
+    if (!this.podeImprimirRelatorio) return;
     const empresaId = Number(this.storage.get('tenantId'));
     if (!Number.isSafeInteger(empresaId) || empresaId <= 0) {
       this.erro = 'Empresa autenticada indisponível para gerar o relatório.';

@@ -243,7 +243,10 @@
           "name": "Venda direta",
           "route": "pdv",
           "type": "link",
-          "icon": "pdv"
+          "icon": "pdv",
+          "permissions": {
+            "only": ["ADMIN", "perm_venda_visualizar_vendas", "perm_venda_criar_nova_venda"]
+          }
         }
       ]
     },

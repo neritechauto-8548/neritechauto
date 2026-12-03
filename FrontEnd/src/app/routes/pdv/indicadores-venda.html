@@ -2,7 +2,7 @@
   <div class="vi-breadcrumb"><span>Sistema Ultracar</span><span>›</span><span>Indicadores</span></div>
   <nav class="vi-tabs" aria-label="Venda direta"><a routerLink="/pdv/listar-vendas">▣&nbsp; Lançamentos</a><a class="active" routerLink="/pdv/indicadores">⌁&nbsp; Indicadores</a></nav>
   <h1 id="vi-title">Indicadores <span class="vi-help" aria-label="Ajuda sobre indicadores">?</span></h1>
-  <section class="vi-filters" aria-label="Filtros dos indicadores"><span class="vi-company">▦&nbsp; Empresa {{ empresaId }}</span><label><span class="sr-only">Data inicial</span><input type="date" [(ngModel)]="inicio" /></label><span>–</span><label><span class="sr-only">Data final</span><input type="date" [(ngModel)]="fim" /></label></section>
+  <section class="vi-filters" aria-label="Filtros dos indicadores"><span class="vi-company">▦&nbsp; Empresa {{ empresaId }}</span><label><span class="sr-only">Data inicial</span><input type="date" [(ngModel)]="inicio" (ngModelChange)="carregar()" /></label><span>–</span><label><span class="sr-only">Data final</span><input type="date" [(ngModel)]="fim" (ngModelChange)="carregar()" /></label></section>
   @if (erro) { <p class="vi-error" role="alert">{{ erro }}</p> }
   @if (carregando) { <p class="vi-state">Carregando indicadores…</p> }
   @else {

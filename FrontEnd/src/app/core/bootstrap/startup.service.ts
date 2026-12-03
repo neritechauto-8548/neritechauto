@@ -184,7 +184,7 @@ export class StartupService {
       ] },
       { route: 'importacoes/visual', name: 'Importações', type: 'link', icon: 'import', badge: { color: 'novo', value: 'Novo' } },
       { route: 'relatorios/curva-abc', name: 'Relatórios', type: 'link', icon: 'analytics' },
-      { route: 'pdv', name: 'Venda direta', type: 'link', icon: 'pdv' },
+      { route: 'pdv', name: 'Venda direta', type: 'link', icon: 'pdv', permissions: { only: ['ADMIN', 'perm_venda_visualizar_vendas', 'perm_venda_criar_nova_venda'] } },
     ];
 
     // Apenas destinos confirmados no app.routes.ts e seus módulos lazy-loaded.

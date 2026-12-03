@@ -15,10 +15,13 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping({"/v1/ordens-servico","/api/v1/ordens-servico"})
@@ -110,8 +113,35 @@ public class OrdemServicoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping("/venda-balcao/empresa/{empresaId}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_visualizar_vendas')")
+    public Page<com.neritech.saas.ordemservico.dto.VendaDiretaListaResponse> listarVendasDiretas(
+            @PathVariable Long empresaId,
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) String situacao,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            Pageable pageable) {
+        return service.listarVendasDiretas(empresaId, busca, situacao, de, ate, pageable);
+    }
+
+    @GetMapping("/venda-balcao/empresa/{empresaId}/indicadores")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_visualizar_vendas')")
+    public java.util.List<com.neritech.saas.ordemservico.dto.VendaDiretaIndicadorResponse> indicadoresVendasDiretas(
+            @PathVariable Long empresaId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return service.indicadoresVendasDiretas(empresaId, de, ate);
+    }
+
+    @GetMapping("/venda-balcao/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('perm_venda_visualizar_vendas', 'perm_venda_editar_venda')")
+    public OrdemServicoResponse buscarVendaDireta(@PathVariable Long id) {
+        return service.findVendaDireta(id);
+    }
+
     @PostMapping("/venda-balcao")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PDV_REALIZAR_VENDAS')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_criar_nova_venda')")
     @Operation(summary = "Criar nova Venda Balcão (PDV)")
     public ResponseEntity<OrdemServicoResponse> criarVendaBalcao(@Valid @RequestBody com.neritech.saas.ordemservico.dto.VendaBalcaoRequest request) {
         OrdemServicoResponse response = service.criarVendaBalcao(request);
@@ -119,20 +149,20 @@ public class OrdemServicoController {
     }
 
     @PutMapping("/venda-balcao/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PDV_REALIZAR_VENDAS')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_editar_venda')")
     public ResponseEntity<OrdemServicoResponse> atualizarVendaBalcao(@PathVariable Long id,
             @Valid @RequestBody com.neritech.saas.ordemservico.dto.VendaBalcaoRequest request) {
         return ResponseEntity.ok(service.atualizarVendaBalcao(id, request));
     }
 
     @PostMapping("/venda-balcao/{id}/autorizar")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PDV_REALIZAR_VENDAS')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_autorizar_venda')")
     public ResponseEntity<OrdemServicoResponse> autorizarVendaBalcao(@PathVariable Long id) {
         return ResponseEntity.ok(service.autorizarVendaBalcao(id));
     }
 
     @PostMapping("/venda-balcao/{id}/cancelar")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PDV_REALIZAR_VENDAS')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_venda_cancelar_venda')")
     public ResponseEntity<OrdemServicoResponse> cancelarVendaBalcao(@PathVariable Long id) {
         return ResponseEntity.ok(service.cancelarVendaBalcao(id));
     }

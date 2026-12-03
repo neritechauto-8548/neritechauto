@@ -15,6 +15,9 @@ import com.neritech.saas.empresa.repository.EmpresaRepository;
 import com.neritech.saas.financeiro.repository.FaturaRepository;
 import com.neritech.saas.ordemservico.domain.enums.TipoOS;
 import com.neritech.saas.ordemservico.domain.enums.MetodoAprovacao;
+import com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta;
+import com.neritech.saas.ordemservico.dto.VendaDiretaIndicadorResponse;
+import com.neritech.saas.ordemservico.dto.VendaDiretaListaResponse;
 import com.neritech.saas.rh.domain.enums.StatusFuncionario;
 import com.neritech.saas.rh.repository.FuncionarioRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -23,6 +26,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -65,6 +70,7 @@ public class OrdemServicoService {
     private final EmpresaRepository empresas;
     private final FuncionarioRepository funcionarios;
     private final FaturaRepository faturas;
+    private final com.neritech.saas.financeiro.repository.FormaPagamentoRepository formasPagamento;
     private final NamedParameterJdbcTemplate jdbc;
     private final IntegridadeItensOrdem integridadeItens;
 
@@ -132,6 +138,41 @@ public class OrdemServicoService {
         return enrichResponse(mapper.toResponse(saved));
     }
 
+    @Transactional(readOnly = true)
+    public Page<VendaDiretaListaResponse> listarVendasDiretas(Long empresaId, String busca, String situacao,
+                                                               LocalDate de, LocalDate ate, Pageable pageable) {
+        Long empresaAutorizada = TenantAccess.require(empresaId);
+        validarIntervaloDatas(de, ate);
+        SituacaoVendaDireta estado = parseSituacaoVenda(situacao);
+        Pageable paginaOrdenada = pageable.getSort().isUnsorted()
+                ? org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                        org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "dataAbertura"))
+                : pageable;
+        LocalDateTime inicio = de == null ? null : de.atStartOfDay();
+        LocalDateTime fimExclusivo = ate == null ? null : ate.plusDays(1).atStartOfDay();
+        String termo = busca == null || busca.isBlank() ? null : busca.strip();
+        return repository.buscarVendasDiretas(empresaAutorizada, TipoOS.VENDA_PRODUTO, estado,
+                inicio, fimExclusivo, termo, paginaOrdenada);
+    }
+
+    @Transactional(readOnly = true)
+    public List<VendaDiretaIndicadorResponse> indicadoresVendasDiretas(Long empresaId, LocalDate de, LocalDate ate) {
+        Long empresaAutorizada = TenantAccess.require(empresaId);
+        validarIntervaloDatas(de, ate);
+        LocalDateTime inicio = de == null ? null : de.atStartOfDay();
+        LocalDateTime fimExclusivo = ate == null ? null : ate.plusDays(1).atStartOfDay();
+        return repository.indicadoresVendasDiretas(empresaAutorizada, TipoOS.VENDA_PRODUTO, inicio, fimExclusivo);
+    }
+
+    @Transactional(readOnly = true)
+    public OrdemServicoResponse findVendaDireta(Long id) {
+        Long empresaId = TenantAccess.requireCurrent();
+        OrdemServico entity = repository.findByIdAndEmpresaId(id, empresaId)
+                .filter(venda -> venda.getTipoOS() == TipoOS.VENDA_PRODUTO)
+                .orElseThrow(() -> new ResourceNotFoundException("Venda direta não encontrada"));
+        return enrichResponse(mapper.toResponse(entity));
+    }
+
     public OrdemServicoResponse criarVendaBalcao(VendaBalcaoRequest request) {
         OrdemServicoRequest dados = request.ordemServico();
         Long empresaId = TenantAccess.require(dados.empresaId());
@@ -141,11 +182,20 @@ public class OrdemServicoService {
         if (request.produtos() == null || request.produtos().isEmpty()) {
             throw new IllegalArgumentException("Adicione ao menos um produto antes de salvar a venda.");
         }
+        if (dados.consultorResponsavelId() == null) {
+            throw new IllegalArgumentException("Selecione um vendedor ativo antes de salvar a venda.");
+        }
+        validateRelations(dados, empresaId);
+        validarResponsavel(dados.consultorResponsavelId(), empresaId);
+        validarFormaPagamento(dados.formaPagamentoId(), empresaId);
 
         String numero = gerarNumeroVenda(empresaId);
         OrdemServico entity = mapper.toEntity(dados);
         entity.setEmpresaId(empresaId);
         entity.setNumeroOS(numero);
+        if (!temPermissao("perm_venda_alterar_data_venda") || dados.dataAbertura() == null) {
+            entity.setDataAbertura(LocalDateTime.now());
+        }
         entity.setSituacaoVenda(com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta.ABERTA);
         entity.setStatus(null);
         entity.setAprovadoCliente(false);
@@ -176,6 +226,11 @@ public class OrdemServicoService {
             throw new IllegalArgumentException("O tipo do registro deve ser VENDA_PRODUTO.");
         }
         validateRelations(dados, empresaId);
+        if (dados.consultorResponsavelId() == null) {
+            throw new IllegalArgumentException("Selecione um vendedor ativo antes de salvar a venda.");
+        }
+        validarResponsavel(dados.consultorResponsavelId(), empresaId);
+        validarFormaPagamento(dados.formaPagamentoId(), empresaId);
         entity.setClienteId(dados.clienteId());
         entity.setConsultorResponsavelId(dados.consultorResponsavelId());
         entity.setFormaPagamentoId(dados.formaPagamentoId());
@@ -807,16 +862,50 @@ public class OrdemServicoService {
 
         var produto = produtoRepository.findByIdAndEmpresaId(request.produtoId(), empresaId)
                 .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado nesta empresa"));
-        BigDecimal bruto = request.quantidade().multiply(request.valorUnitario()).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal desconto = request.descontoValor() == null ? BigDecimal.ZERO : request.descontoValor();
+        if (!Boolean.TRUE.equals(produto.getAtivo())) {
+            throw new IllegalArgumentException("O produto selecionado está inativo.");
+        }
+        BigDecimal valorUnitario = request.valorUnitario();
+        if (!temPermissao("perm_venda_alterar_valor_venda_item")
+                && valorUnitario.compareTo(produto.getPrecoVenda()) != 0) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Seu perfil não pode alterar o preço de venda do catálogo.");
+        }
+        BigDecimal bruto = request.quantidade().multiply(valorUnitario).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal percentualSolicitado = request.descontoPercentual() == null
+                ? BigDecimal.ZERO : request.descontoPercentual();
+        if (percentualSolicitado.signum() < 0 || percentualSolicitado.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException("O desconto percentual deve estar entre zero e 100.");
+        }
+        BigDecimal descontoCalculado = bruto.multiply(percentualSolicitado)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal desconto = request.descontoValor() == null ? descontoCalculado : request.descontoValor();
         if (desconto.signum() < 0 || desconto.compareTo(bruto) > 0) throw new IllegalArgumentException("O desconto deve estar entre zero e o valor do item.");
+        if (request.descontoValor() != null && request.descontoPercentual() != null
+                && desconto.subtract(descontoCalculado).abs().compareTo(new BigDecimal("0.01")) > 0) {
+            throw new IllegalArgumentException("O valor e o percentual de desconto não correspondem.");
+        }
+        if (desconto.signum() > 0 && !temPermissao("perm_venda_alterar_valor_desconto_item")) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Seu perfil não pode aplicar desconto nesta venda.");
+        }
         BigDecimal finalItem = bruto.subtract(desconto).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal custoTotal = (produto.getPrecoCusto() == null ? BigDecimal.ZERO : produto.getPrecoCusto())
+                .multiply(request.quantidade()).setScale(2, RoundingMode.HALF_UP);
+        if (finalItem.compareTo(custoTotal) < 0 && !temPermissao("perm_venda_vender_item_abaixo_margem_lucro")) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Seu perfil não pode vender o item abaixo do custo total.");
+        }
 
         ItemOSProduto item = produtoMapper.toEntity(request);
         item.setOrdemServico(venda);
         item.setDescricao(produto.getNome());
+        item.setValorUnitario(valorUnitario);
         item.setValorTotal(bruto);
         item.setDescontoValor(desconto);
+        BigDecimal percentualEfetivo = bruto.signum() == 0 ? BigDecimal.ZERO
+                : desconto.multiply(BigDecimal.valueOf(100)).divide(bruto, 2, RoundingMode.HALF_UP);
+        item.setDescontoPercentual(percentualEfetivo);
         item.setValorFinal(finalItem);
         item.setPrecoCusto(produto.getPrecoCusto());
         item.setFornecedor(null);
@@ -850,6 +939,35 @@ public class OrdemServicoService {
                     || !request.clienteId().equals(veiculo.getCliente().getId())) {
                 throw new ResourceNotFoundException("Veículo não encontrado");
             }
+        }
+    }
+
+    private void validarFormaPagamento(Long formaPagamentoId, Long empresaId) {
+        if (formaPagamentoId == null) return;
+        boolean disponivel = formasPagamento.findByIdAndEmpresaId(formaPagamentoId, empresaId)
+                .filter(forma -> Boolean.TRUE.equals(forma.getAtivo())).isPresent();
+        if (!disponivel) throw new ResourceNotFoundException("Forma de pagamento ativa não encontrada nesta empresa");
+    }
+
+    private boolean temPermissao(String autoridade) {
+        var autenticacao = SecurityContextHolder.getContext().getAuthentication();
+        return autenticacao != null && autenticacao.getAuthorities().stream()
+                .anyMatch(granted -> "ROLE_ADMIN".equals(granted.getAuthority())
+                        || autoridade.equals(granted.getAuthority()));
+    }
+
+    private void validarIntervaloDatas(LocalDate de, LocalDate ate) {
+        if (de != null && ate != null && de.isAfter(ate)) {
+            throw new IllegalArgumentException("A data inicial deve ser anterior ou igual à data final.");
+        }
+    }
+
+    private SituacaoVendaDireta parseSituacaoVenda(String situacao) {
+        if (situacao == null || situacao.isBlank()) return null;
+        try {
+            return SituacaoVendaDireta.valueOf(situacao.strip().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Situação de venda direta inválida.");
         }
     }
 

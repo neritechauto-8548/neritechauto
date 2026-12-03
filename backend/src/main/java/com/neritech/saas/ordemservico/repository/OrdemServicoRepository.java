@@ -2,6 +2,9 @@ package com.neritech.saas.ordemservico.repository;
 
 import com.neritech.saas.ordemservico.domain.OrdemServico;
 import com.neritech.saas.ordemservico.domain.enums.TipoOS;
+import com.neritech.saas.ordemservico.domain.enums.SituacaoVendaDireta;
+import com.neritech.saas.ordemservico.dto.VendaDiretaIndicadorResponse;
+import com.neritech.saas.ordemservico.dto.VendaDiretaListaResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -55,6 +58,50 @@ public interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long
             @org.springframework.data.repository.query.Param("status") String status,
             @org.springframework.data.repository.query.Param("search") String search,
             Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query(
+        value = "select new com.neritech.saas.ordemservico.dto.VendaDiretaListaResponse(" +
+                "o.id, o.empresaId, o.numeroOS, o.clienteId, coalesce(c.nomeCompleto, c.nomeFantasia, c.razaoSocial, 'Cliente'), " +
+                "o.dataAbertura, o.valorTotal, o.situacaoVenda, case when exists (select cr.id from ContasReceber cr " +
+                "where cr.empresaId = :empresaId and cr.numeroTitulo = o.numeroOS) then true else false end) " +
+                "from OrdemServico o left join Cliente c on c.id = o.clienteId and c.empresaId = :empresaId " +
+                "where o.empresaId = :empresaId and o.tipoOS = :tipo " +
+                "and (:situacao is null or o.situacaoVenda = :situacao) " +
+                "and (cast(:inicio as timestamp) is null or o.dataAbertura >= :inicio) " +
+                "and (cast(:fimExclusivo as timestamp) is null or o.dataAbertura < :fimExclusivo) " +
+                "and (:busca is null or :busca = '' or lower(o.numeroOS) like lower(concat('%', :busca, '%')) " +
+                "or exists (select c.id from Cliente c where c.empresaId = :empresaId and c.id = o.clienteId " +
+                "and (lower(coalesce(c.nomeCompleto, '')) like lower(concat('%', :busca, '%')) " +
+                "or lower(coalesce(c.nomeFantasia, '')) like lower(concat('%', :busca, '%')) " +
+                "or lower(coalesce(c.razaoSocial, '')) like lower(concat('%', :busca, '%')))))",
+        countQuery = "select count(o) from OrdemServico o where o.empresaId = :empresaId and o.tipoOS = :tipo " +
+                "and (:situacao is null or o.situacaoVenda = :situacao) " +
+                "and (cast(:inicio as timestamp) is null or o.dataAbertura >= :inicio) " +
+                "and (cast(:fimExclusivo as timestamp) is null or o.dataAbertura < :fimExclusivo) " +
+                "and (:busca is null or :busca = '' or lower(o.numeroOS) like lower(concat('%', :busca, '%')) " +
+                "or exists (select c.id from Cliente c where c.empresaId = :empresaId and c.id = o.clienteId " +
+                "and (lower(coalesce(c.nomeCompleto, '')) like lower(concat('%', :busca, '%')) " +
+                "or lower(coalesce(c.nomeFantasia, '')) like lower(concat('%', :busca, '%')) " +
+                "or lower(coalesce(c.razaoSocial, '')) like lower(concat('%', :busca, '%')))))")
+    Page<VendaDiretaListaResponse> buscarVendasDiretas(
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
+            @org.springframework.data.repository.query.Param("tipo") TipoOS tipo,
+            @org.springframework.data.repository.query.Param("situacao") SituacaoVendaDireta situacao,
+            @org.springframework.data.repository.query.Param("inicio") java.time.LocalDateTime inicio,
+            @org.springframework.data.repository.query.Param("fimExclusivo") java.time.LocalDateTime fimExclusivo,
+            @org.springframework.data.repository.query.Param("busca") String busca,
+            Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("select new com.neritech.saas.ordemservico.dto.VendaDiretaIndicadorResponse(" +
+            "o.situacaoVenda, count(o), coalesce(sum(o.valorTotal), 0)) " +
+            "from OrdemServico o where o.empresaId = :empresaId and o.tipoOS = :tipo " +
+            "and (cast(:inicio as timestamp) is null or o.dataAbertura >= :inicio) " +
+            "and (cast(:fimExclusivo as timestamp) is null or o.dataAbertura < :fimExclusivo) group by o.situacaoVenda")
+    java.util.List<VendaDiretaIndicadorResponse> indicadoresVendasDiretas(
+            @org.springframework.data.repository.query.Param("empresaId") Long empresaId,
+            @org.springframework.data.repository.query.Param("tipo") TipoOS tipo,
+            @org.springframework.data.repository.query.Param("inicio") java.time.LocalDateTime inicio,
+            @org.springframework.data.repository.query.Param("fimExclusivo") java.time.LocalDateTime fimExclusivo);
 
     Page<OrdemServico> findByClienteId(Long clienteId, Pageable pageable);
     Page<OrdemServico> findByClienteIdAndEmpresaId(Long clienteId, Long empresaId, Pageable pageable);

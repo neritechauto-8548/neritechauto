@@ -100,6 +100,36 @@ export class OrdemServicoService {
     });
   }
 
+  listVendasDiretas(params?: { page?: number; size?: number; sort?: string; busca?: string; situacao?: string; de?: string; ate?: string }): Observable<Page<OrdemServicoResponse>> {
+    return defer(() => {
+      const empresaId = this.getTenantId();
+      let httpParams = new HttpParams();
+      Object.entries(params || {}).forEach(([chave, valor]) => {
+        if (valor !== undefined && valor !== null && `${valor}` !== '') {
+          httpParams = httpParams.set(chave, String(valor));
+        }
+      });
+      return this.http.get<any>(`${this.base}/venda-balcao/empresa/${empresaId}`, { params: httpParams })
+        .pipe(map((response: any) => response?.data ?? response));
+    });
+  }
+
+  getVendaDireta(id: number | string): Observable<OrdemServicoResponse> {
+    return this.http.get<OrdemServicoResponse>(`${this.base}/venda-balcao/${id}`).pipe(map((resp: any) => resp?.data ?? resp));
+  }
+
+  indicadoresVendasDiretas(params?: { de?: string; ate?: string }): Observable<Array<{ situacaoVenda: string; quantidade: number; valorTotal: number }>> {
+    return defer(() => {
+      const empresaId = this.getTenantId();
+      let httpParams = new HttpParams();
+      Object.entries(params || {}).forEach(([chave, valor]) => {
+        if (valor) httpParams = httpParams.set(chave, valor);
+      });
+      return this.http.get<any>(`${this.base}/venda-balcao/empresa/${empresaId}/indicadores`, { params: httpParams })
+        .pipe(map((response: any) => response?.data ?? response));
+    });
+  }
+
   getById(id: number | string): Observable<OrdemServicoResponse> {
     return this.http.get<any>(`${this.base}/${id}`).pipe(map((resp: any) => resp?.data ?? resp));
   }
@@ -130,7 +160,8 @@ export class OrdemServicoService {
         ordemServico: { ...dto.ordemServico, empresaId: tenantId },
         produtos: dto.produtos
       };
-      return this.http.post<OrdemServicoResponse>(`${this.base}/venda-balcao`, body);
+      return this.http.post<any>(`${this.base}/venda-balcao`, body)
+        .pipe(map((response: any) => response?.data ?? response));
     });
   }
 
@@ -138,16 +169,19 @@ export class OrdemServicoService {
     return defer(() => {
       const tenantId = this.getTenantId();
       const body = { ordemServico: { ...dto.ordemServico, empresaId: tenantId }, produtos: dto.produtos };
-      return this.http.put<OrdemServicoResponse>(`${this.base}/venda-balcao/${id}`, body);
+      return this.http.put<any>(`${this.base}/venda-balcao/${id}`, body)
+        .pipe(map((response: any) => response?.data ?? response));
     });
   }
 
   autorizarVendaBalcao(id: number): Observable<OrdemServicoResponse> {
-    return this.http.post<OrdemServicoResponse>(`${this.base}/venda-balcao/${id}/autorizar`, {});
+    return this.http.post<any>(`${this.base}/venda-balcao/${id}/autorizar`, {})
+      .pipe(map((response: any) => response?.data ?? response));
   }
 
   cancelarVendaBalcao(id: number): Observable<OrdemServicoResponse> {
-    return this.http.post<OrdemServicoResponse>(`${this.base}/venda-balcao/${id}/cancelar`, {});
+    return this.http.post<any>(`${this.base}/venda-balcao/${id}/cancelar`, {})
+      .pipe(map((response: any) => response?.data ?? response));
   }
 
 
