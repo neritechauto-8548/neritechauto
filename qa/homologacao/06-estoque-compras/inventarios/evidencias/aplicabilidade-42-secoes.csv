@@ -1,0 +1,43 @@
+secao;título;aplicabilidade;justificativa
+01;Identificação da atividade;APLICÁVEL;Define o alvo, branch e ambiente desta homologação.
+02;Perfil profissional;NÃO APLICÁVEL;É orientação de atuação, não critério de produto ou teste da tela.
+03;Diretrizes de execução;APLICÁVEL;Define escopo, DEV, preservação e ferramentas autorizadas.
+04;Verificação e inicialização do ambiente DEV;APLICÁVEL;A tela depende de PostgreSQL, backend, Angular e autenticação reais.
+05;Engenharia reversa completa da tela;APLICÁVEL;Mapeia as duas rotas, chamadas, entidades e persistência direta.
+06;Inventário de funcionalidades;APLICÁVEL;Lista, formulários, itens, ações e estados precisam de validação.
+07;Matriz de rastreabilidade;APLICÁVEL;Controla cada critério de Inventários individualmente.
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Conferência de saldo e divergência de estoque são regras operacionais.
+09;Validação individual de todos os campos;APLICÁVEL;Cabeçalho e item possuem campos e limites próprios.
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;Inventário não coleta CPF, CNPJ, CEP, placa ou outro documento nacional.
+11;Validação completa do CRUD;APLICÁVEL;Cabeçalho e itens expõem criação, consulta, alteração e remoção.
+12;Validação de todos os botões e ações;APLICÁVEL;Ações de criar, ver, bipar, editar, excluir e paginação afetam o fluxo.
+13;Pesquisa, filtros e tabelas;APLICÁVEL;As duas páginas apresentam busca, listas e paginação local.
+14;Status e ciclo de vida dos registros;APLICÁVEL;Inventário e item possuem estados persistidos.
+15;Fluxos relacionados entre módulos;APLICÁVEL;Produtos, saldo de estoque e localização são referências diretas do item contado.
+16;Jornadas operacionais de ponta a ponta;NÃO APLICÁVEL;OS, compras, vendas e financeiro são consumidores fora das rotas e sem fluxo direto comprovado nesta tela.
+17;Impactos em módulos dependentes;APLICÁVEL;Deve-se confirmar se ajuste de inventário afeta saldo/movimentação antes de homologar o estado AJUSTADO.
+18;Integridade transacional;APLICÁVEL;Gravação de item, referência e totais deve ser atômica e consistente.
+19;Validação do backend;APLICÁVEL;Regras críticas precisam ser garantidas fora do navegador.
+20;Validação das APIs;APLICÁVEL;Controllers CRUD são a interface de persistência e autorização da tela.
+21;PostgreSQL e Flyway;APLICÁVEL;Tabelas e constraints armazenam todos os dados inventariados.
+22;Arquitetura e qualidade de código;APLICÁVEL;Verifica integração Angular/Spring existente e correções com escopo direto.
+23;Segurança da informação;APLICÁVEL;IDs, quantidades e status chegam do cliente e exigem validação e autorização.
+24;Usuários, cargos e permissões;APLICÁVEL;O schema declara permissões específicas de Inventário que precisam ser aplicadas.
+25;Isolamento multiempresa;APLICÁVEL;Inventários, produtos, estoque e localizações são segregados por empresa.
+26;LGPD e auditoria;APLICÁVEL;Dados não são pessoais sensíveis, mas autor e horários da contagem/conferência são campos auditáveis.
+27;UX/UI e Design System;APLICÁVEL;Lista e diálogos são parte visível do SaaS.
+28;Tipografia e utilização de negrito;APLICÁVEL;Rótulos/tabela/diálogos são a interface da tela e devem seguir tokens existentes.
+29;Formulários, modais e drawers;APLICÁVEL;Criação/edição ocorrem em diálogos dinâmicos.
+30;Feedback e estados da interface;APLICÁVEL;Carregamento, falhas de leitura/gravação e sucesso precisam ser representados.
+31;Responsividade;APLICÁVEL;Listagem e diálogos precisam funcionar em tamanhos móveis, tablet e desktop.
+32;Acessibilidade;APLICÁVEL;Campos, botões de ícone, tabela, foco e diálogo são interativos.
+33;Performance;NÃO APLICÁVEL;Não há SLO ou perfil de volume aprovado específico, limite/paginação funcional será testado em INV-02.
+34;Integrações externas;NÃO APLICÁVEL;O fluxo identificado usa apenas APIs internas e PostgreSQL.
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;As rotas Inventários não expõem relatório, impressão ou exportação.
+36;Playwright — autenticação e organização;APLICÁVEL;A tela exige sessão real e evidência ponta a ponta via estrutura existente.
+37;Seleção de testes automatizados;APLICÁVEL;Serão escolhidos testes direcionados para as regras identificadas.
+38;Massa de dados e cenários negativos;APLICÁVEL;São necessários dados fictícios de dois tenants e entradas inválidas para integridade.
+39;Ciclo de correção e regressão;APLICÁVEL;Falhas serão reproduzidas, corrigidas e retestadas por causa raiz.
+40;Evidências e relatórios;APLICÁVEL;Execuções reais precisam ficar registradas sem segredos/sessões.
+41;Critérios de homologação e checkpoint;APLICÁVEL;Preserva continuidade e parecer mensurável da tela.
+42;Relatório final, parecer técnico e commit;APLICÁVEL;Entrega exige status real e commits apenas do escopo próprio.

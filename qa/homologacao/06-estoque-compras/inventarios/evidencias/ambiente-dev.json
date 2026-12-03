@@ -1,0 +1,13 @@
+{
+  "executadoEm": "2026-12-03",
+  "ambiente": "DEV Codex Cloud",
+  "healthCommand": "bash scripts/dev/health.sh --codex-cloud --saas-only",
+  "resultado": {
+    "postgresql": "SELECT 1 aprovado; PostgreSQL 16.16; database nerisys",
+    "flyway": "30 migrations aplicadas até V385; sem pendências",
+    "api": "respondeu",
+    "angularSaas": "respondeu",
+    "duracaoTotalSegundosReportados": 0
+  },
+  "observacao": "Saída sanitizada, sem credenciais, tokens ou dados de sessão. Login real e Playwright ainda não foram exercitados nesta etapa."
+}

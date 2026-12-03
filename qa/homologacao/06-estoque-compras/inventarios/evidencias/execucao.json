@@ -1,0 +1,9 @@
+{
+  "alvo": "Inventários",
+  "baseline": "d365b84c",
+  "executadoEm": "2026-12-03",
+  "ambiente": "DEV Codex Cloud",
+  "fase": "Analisar",
+  "testes": [],
+  "observacao": "Checkpoint inicial; nenhuma evidência funcional foi executada ou inferida da leitura do código."
+}
