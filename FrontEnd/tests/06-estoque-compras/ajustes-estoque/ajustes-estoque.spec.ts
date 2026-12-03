@@ -8,6 +8,7 @@ test('Ajustes de estoque registra saldo, sincroniza persistência e preserva his
 }, async ({ page, request, apiURL }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Estoque & Compras', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Transferências de estoque', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Ajustes de estoque', exact: true }).click();
   await page.waitForURL('**/correcoes-estoque');
   await expect(page.getByRole('heading', { level: 1, name: 'Ajustes de estoque' })).toBeVisible();

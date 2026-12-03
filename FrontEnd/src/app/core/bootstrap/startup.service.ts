@@ -167,7 +167,6 @@ export class StartupService {
         { route: 'produtos-servicos/entregas-devolucoes', name: 'Entregas & Devoluções', type: 'link', icon: 'bag' },
         { route: 'configuracoes/inventario', name: 'Inventários', type: 'link', icon: 'clipboard' },
         { route: 'correcoes-estoque', name: 'Ajustes de estoque', type: 'link', icon: 'estoque', permissions: { only: ['ADMIN', 'perm_correcao_estoque_correcao_estoque'] } },
-        { route: 'transferencias-estoque', name: 'Transferências de estoque', type: 'link', icon: 'transfer', disabled: true },
       ] },
       { route: 'financeiro', name: 'Financeiro', type: 'sub', icon: 'financeiro', children: [
         { route: 'contas', name: 'Contas', type: 'link', icon: 'financeiro' },

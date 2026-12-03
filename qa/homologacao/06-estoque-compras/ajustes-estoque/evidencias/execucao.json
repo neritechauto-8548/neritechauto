@@ -53,8 +53,9 @@
       "falhas": 0,
       "ignorados": 0,
       "instaveis": 0,
-      "duracaoSegundosSuite": 17.1,
-      "duracaoSegundosRunnerComStartup": 101
+      "duracaoSegundosSuite": 17.0,
+      "duracaoSegundosRunnerComStartup": 107,
+      "validacaoMenuTransferencias": "link ausente; Ajustes permanece navegável"
     }
   ],
   "evidenciasFuncionais": {
@@ -80,5 +81,6 @@
     "movimentosDeRestauracao": 6
   },
   "regressao": "Direcionada aos fluxos alterados e dependencias diretas desta tela; suites globais fora de escopo nao executadas.",
+  "menuTransferencias": "Item desabilitado removido do menu principal e do fallback; verificado no Playwright DEV.",
   "bloqueios": []
 }

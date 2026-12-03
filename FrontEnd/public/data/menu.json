@@ -230,13 +230,6 @@
           "permissions": {
             "only": ["ADMIN", "perm_correcao_estoque_correcao_estoque"]
           }
-        },
-        {
-          "name": "Transferências de estoque",
-          "route": "transferencias-estoque",
-          "type": "link",
-          "icon": "transfer",
-          "disabled": true
         }
       ]
     },

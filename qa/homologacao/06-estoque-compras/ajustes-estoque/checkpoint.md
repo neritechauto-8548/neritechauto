@@ -10,6 +10,13 @@
 - Health final: PostgreSQL respondeu `SELECT 1`; Flyway validou 30 migrations até V385; API e Angular saudáveis. A inicialização necessária à última rodada levou 83 s.
 - Arquivos locais não relacionados de Next.js, imagens de Compras e `Backoffice/tsconfig.tsbuildinfo` foram preservados e ficaram fora do stage.
 
+## Continuidade — remoção do item de Transferências
+
+- Em 2026-12-03, foi removido o item desabilitado `Transferências de estoque` do menu principal e do menu fallback. A opção ativa `Ajustes de estoque` e a rota protegida `/correcoes-estoque` permanecem disponíveis.
+- Playwright DEV direcionado: 3 testes aprovados, 0 falhas, 0 ignorados, 0 instáveis. O fluxo autenticado confirma que o link de Transferências não aparece e que Ajustes continua navegável.
+- PostgreSQL DEV, backend e frontend foram reutilizados/inicializados pelo runner; a rodada terminou em 107 s incluindo inicialização. Sem migration necessária.
+- A matriz de Ajustes permanece 10/10 aprovada; esta alteração de navegação não muda seus critérios funcionais. Ver `evidencias/execucao.json`.
+
 ## Análise e decisão funcional
 
 - A opção de menu estava desabilitada e não havia rota nem tela.
