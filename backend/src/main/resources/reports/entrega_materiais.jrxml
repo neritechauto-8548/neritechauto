@@ -4,10 +4,10 @@
   <field name="numeroOs" class="java.lang.String"/><field name="descricao" class="java.lang.String"/><field name="codigoInterno" class="java.lang.String"/><field name="tipoProduto" class="java.lang.String"/><field name="quantidadeSolicitada" class="java.math.BigDecimal"/><field name="quantidade" class="java.math.BigDecimal"/>
   <title><band height="135">
     <staticText><reportElement x="0" y="0" width="48" height="42" backcolor="#123B63" forecolor="#FFFFFF" mode="Opaque"/><textElement textAlignment="Center" verticalAlignment="Middle"><font size="22" isBold="true"/></textElement><text><![CDATA[N]]></text></staticText>
-    <textField><reportElement x="60" y="0" width="475" height="26" forecolor="#123B63"/><textElement verticalAlignment="Middle"><font size="17" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{NOME_EMPRESA}]]></textFieldExpression></textField>
-    <textField><reportElement x="60" y="29" width="475" height="17" forecolor="#526477"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["CNPJ: " + $P{CNPJ_EMPRESA}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="60" y="0" width="475" height="30"/><textElement verticalAlignment="Middle"><font fontName="SansSerif" size="15" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{NOME_EMPRESA} == null ? "" : $P{NOME_EMPRESA}.toString()]]></textFieldExpression></textField>
+    <textField><reportElement x="60" y="31" width="475" height="17" forecolor="#526477"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["CNPJ: " + $P{CNPJ_EMPRESA}]]></textFieldExpression></textField>
     <line><reportElement x="0" y="58" width="535" height="1" forecolor="#D7DEE7"/></line>
-    <textField><reportElement x="0" y="73" width="535" height="27" forecolor="#172B43"/><textElement textAlignment="Center" verticalAlignment="Middle"><font size="17" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{TITULO}]]></textFieldExpression></textField>
+    <textField isBlankWhenNull="true"><reportElement x="0" y="69" width="535" height="33"/><textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="SansSerif" size="15" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{TITULO} == null ? "" : $P{TITULO}.toString()]]></textFieldExpression></textField>
     <textField><reportElement x="0" y="105" width="535" height="18" forecolor="#526477"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA["Emitido em " + $P{DATA_OPERACAO}]]></textFieldExpression></textField>
   </band></title>
   <columnHeader><band height="76">

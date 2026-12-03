@@ -2,15 +2,11 @@ package com.neritech.saas.estoque.service;
 
 import com.neritech.saas.common.tenancy.TenantContext;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.sql.PreparedStatement;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -68,8 +64,8 @@ public class EntregaMateriaisService {
                    coalesce(c.nome_completo,c.razao_social,c.nome_fantasia,'Cliente') as cliente,
                    coalesce(v.placa,'') as placa, os.tipo_os as situacao, coalesce(s.nome,'') as status,
                    coalesce(f.nome_completo,'') as estimador
-              from ordens_servico os left join cliente c on c.id=os.cliente_id
-              left join veiculos v on v.id=os.veiculo_id left join status_os s on s.id=os.status_id
+              from ordens_servico os left join cliente c on c.id=os.cliente_id and c.empresa_id=os.empresa_id
+              left join veiculos v on v.id=os.veiculo_id and v.empresa_id=os.empresa_id left join status_os s on s.id=os.status_id
               left join funcionarios f on f.id=os.consultor_responsavel_id and f.empresa_id=os.empresa_id
               join itens_os_produtos io on io.ordem_servico_id=os.id
              where os.empresa_id=? and io.produto_id is not null and (?='' or os.numero_os ilike '%'||?||'%' or c.nome_completo ilike '%'||?||'%')
@@ -83,19 +79,28 @@ public class EntregaMateriaisService {
             select io.id as "itemOsId", io.produto_id as "produtoId", os.id as "ordemServicoId", os.numero_os as "numeroOs",
                    p.nome as descricao, p.marca as fabricante, p.codigo_barras as "codigoBarras", p.codigo_interno as "codigoInterno",
                    p.codigo_fabricante as "codigoFabricante", coalesce(cat.nome,'') as grupo, case when p.ativo then 'Ativo' else 'Inativo' end as status, coalesce(v.placa,'') as placa,
-                   io.quantidade as "quantidadeSolicitada", coalesce(es.quantidade_atual,0) as "quantidadeDisponivel",
+                   io.quantidade as "quantidadeSolicitada", saldo_os.quantidade_entregue as "quantidadeEntregue",
+                   greatest(io.quantidade-saldo_os.quantidade_entregue,0) as "quantidadePendente", coalesce(es.quantidade_atual,0) as "quantidadeDisponivel",
                    coalesce(p.preco_custo,0) as "valorUnitario", coalesce(p.tipo_produto,'PECA') as "tipoProduto"
               from itens_os_produtos io join ordens_servico os on os.id=io.ordem_servico_id
-              join produtos p on p.id=io.produto_id left join categorias_produtos cat on cat.id=p.categoria_id and cat.empresa_id=p.empresa_id left join veiculos v on v.id=os.veiculo_id
+              join produtos p on p.id=io.produto_id left join categorias_produtos cat on cat.id=p.categoria_id and cat.empresa_id=p.empresa_id left join veiculos v on v.id=os.veiculo_id and v.empresa_id=os.empresa_id
               left join estoques es on es.empresa_id=os.empresa_id and es.produto_id=p.id
-             where os.empresa_id=? and os.id=? and p.ativo=true and p.tipo_produto=? and (?='' or p.nome ilike '%'||?||'%' or p.codigo_interno ilike '%'||?||'%')
+              left join lateral (
+                  select coalesce(sum(case when cab.tipo='ENTREGA' then im.quantidade else -im.quantidade end),0) as quantidade_entregue
+                    from itens_entregas_materiais im join entregas_materiais cab on cab.id=im.entrega_id
+                   where cab.empresa_id=os.empresa_id and im.item_os_produto_id=io.id
+              ) saldo_os on true
+             where os.empresa_id=? and os.id=? and p.empresa_id=os.empresa_id and p.ativo=true and p.tipo_produto=?
+               and io.quantidade>saldo_os.quantidade_entregue
+               and (?='' or p.nome ilike '%'||?||'%' or p.codigo_interno ilike '%'||?||'%')
              order by io.id
             """, empresa(), ordemId, tipo, q, q, q);
         return jdbc.queryForList("""
             select p.id as "produtoId", null::bigint as "itemOsId", null::bigint as "ordemServicoId", null::text as "numeroOs",
                    p.nome as descricao, p.marca as fabricante, p.codigo_barras as "codigoBarras", p.codigo_interno as "codigoInterno",
                    p.codigo_fabricante as "codigoFabricante", coalesce(cat.nome,'') as grupo, case when p.ativo then 'Ativo' else 'Inativo' end as status, '' as placa,
-                   0::numeric as "quantidadeSolicitada", coalesce(es.quantidade_atual,0) as "quantidadeDisponivel",
+                   0::numeric as "quantidadeSolicitada", null::numeric as "quantidadeEntregue", null::numeric as "quantidadePendente",
+                   coalesce(es.quantidade_atual,0) as "quantidadeDisponivel",
                    coalesce(p.preco_custo,0) as "valorUnitario", coalesce(p.tipo_produto,'PECA') as "tipoProduto"
               from produtos p left join categorias_produtos cat on cat.id=p.categoria_id and cat.empresa_id=p.empresa_id left join estoques es on es.empresa_id=p.empresa_id and es.produto_id=p.id
              where p.empresa_id=? and p.ativo=true and p.tipo_produto=? and (?='' or p.nome ilike '%'||?||'%' or p.codigo_interno ilike '%'||?||'%')
@@ -135,17 +140,23 @@ public class EntregaMateriaisService {
         String entreguePor = texto(body.get("entreguePor"), "Informe quem entregou/devolveu.");
         String recebidoPor = texto(body.get("recebidoPor"), "Informe quem recebeu.");
         LocalDate data = body.get("data") == null ? LocalDate.now() : LocalDate.parse(String.valueOf(body.get("data")));
+        if (data.isAfter(LocalDate.now())) throw new IllegalArgumentException("A data da operação não pode ser futura.");
         Object raw = body.get("itens");
         if (!(raw instanceof List<?> itens) || itens.isEmpty()) throw new IllegalArgumentException("Adicione ao menos um material.");
         Long empresaId = empresa(); Long usuarioId = usuario(principal);
         if (usuarioId == null) throw new IllegalStateException("Não foi possível identificar o usuário autenticado para auditoria.");
-        KeyHolder header = new GeneratedKeyHolder();
-        jdbc.update(con -> { PreparedStatement ps=con.prepareStatement("insert into entregas_materiais (empresa_id,tipo,data_operacao,entregue_por,recebido_por,criado_por) values (?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS); ps.setLong(1,empresaId);ps.setString(2,tipo);ps.setObject(3,data);ps.setString(4,entreguePor);ps.setString(5,recebidoPor);if(usuarioId==null)ps.setNull(6,java.sql.Types.BIGINT);else ps.setLong(6,usuarioId);return ps;},header);
-        Long headerId = header.getKey().longValue();
+        Long headerId = jdbc.queryForObject("""
+                insert into entregas_materiais (empresa_id,tipo,data_operacao,entregue_por,recebido_por,criado_por)
+                values (?,?,?,?,?,?) returning id
+                """, Long.class, empresaId, tipo, data, entreguePor, recebidoPor, usuarioId);
         for (Object rawItem : itens) {
             if (!(rawItem instanceof Map<?,?> item)) throw new IllegalArgumentException("Item inválido.");
             Long productId = number(item.get("produtoId")); BigDecimal quantidade = decimal(item.get("quantidade"));
             if (quantidade.signum() <= 0) throw new IllegalArgumentException("A quantidade deve ser maior que zero.");
+            if (quantidade.stripTrailingZeros().scale() > 2)
+                throw new IllegalArgumentException("A quantidade aceita no máximo duas casas decimais.");
+            if (quantidade.compareTo(new BigDecimal("99999999.99")) > 0)
+                throw new IllegalArgumentException("A quantidade excede o limite permitido.");
             if (tipo.equals("ENTREGA")) incluirEntrega(headerId, empresaId, usuarioId, productId, quantidade, item);
             else incluirDevolucao(headerId, empresaId, usuarioId, quantidade, item);
         }
@@ -159,18 +170,24 @@ public class EntregaMateriaisService {
         String placa = item.get("placa") == null ? null : String.valueOf(item.get("placa"));
         BigDecimal quantidadeSolicitada = null;
         if (osItem != null) {
-            Map<String,Object> os = jdbc.queryForMap("select io.id,io.produto_id,io.quantidade,os.id as osid,os.numero_os,coalesce(v.placa,'') as placa from itens_os_produtos io join ordens_servico os on os.id=io.ordem_servico_id left join veiculos v on v.id=os.veiculo_id where io.id=? and io.produto_id=? and os.empresa_id=?", osItem, produto, empresa);
+            Map<String,Object> os = jdbc.queryForMap("select io.id,io.produto_id,io.quantidade,os.id as osid,os.numero_os,coalesce(v.placa,'') as placa from itens_os_produtos io join ordens_servico os on os.id=io.ordem_servico_id left join veiculos v on v.id=os.veiculo_id and v.empresa_id=os.empresa_id where io.id=? and io.produto_id=? and os.empresa_id=?", osItem, produto, empresa);
             osId=((Number)os.get("osid")).longValue(); numeroOs=String.valueOf(os.get("numero_os"));placa=String.valueOf(os.get("placa"));
             BigDecimal solicitada=(BigDecimal)os.get("quantidade"); quantidadeSolicitada=solicitada;
+        } else if (osId != null) throw new IllegalArgumentException("Item da O.S. inválido.");
+        else if (!"INSUMO".equals(String.valueOf(p.get("tipo_produto"))))
+            throw new IllegalArgumentException("Somente insumos podem ser entregues sem vínculo à O.S.");
+        BigDecimal saldo=jdbc.query("select quantidade_atual from estoques where empresa_id=? and produto_id=? for update",rs->rs.next()?rs.getBigDecimal(1):BigDecimal.ZERO,empresa,produto);
+        if(saldo.compareTo(qtd)<0)throw new IllegalArgumentException("Estoque insuficiente para " + p.get("nome") + ". Disponível: " + saldo + ".");
+        if (osItem != null) {
+            // Lock do saldo é obtido antes do cálculo do líquido, serializando entregas
+            // concorrentes do mesmo produto e impedindo excesso na linha da O.S.
             BigDecimal entregueLiquido=jdbc.query("""
                 select coalesce(sum(case when cab.tipo='ENTREGA' then i.quantidade else -i.quantidade end),0)
                   from itens_entregas_materiais i join entregas_materiais cab on cab.id=i.entrega_id
                  where cab.empresa_id=? and i.item_os_produto_id=?
                 """,rs->rs.next()?rs.getBigDecimal(1):BigDecimal.ZERO,empresa,osItem);
-            if(qtd.add(entregueLiquido).compareTo(solicitada)>0)throw new IllegalArgumentException("A quantidade informada excede o saldo solicitado na O.S. " + numeroOs + ". Saldo: " + solicitada.subtract(entregueLiquido) + ".");
-        } else if (osId != null) throw new IllegalArgumentException("Item da O.S. inválido.");
-        BigDecimal saldo=jdbc.query("select quantidade_atual from estoques where empresa_id=? and produto_id=? for update",rs->rs.next()?rs.getBigDecimal(1):BigDecimal.ZERO,empresa,produto);
-        if(saldo.compareTo(qtd)<0)throw new IllegalArgumentException("Estoque insuficiente para " + p.get("nome") + ". Disponível: " + saldo + ".");
+            if(qtd.add(entregueLiquido).compareTo(quantidadeSolicitada)>0)throw new IllegalArgumentException("A quantidade informada excede o saldo solicitado na O.S. " + numeroOs + ". Saldo: " + quantidadeSolicitada.subtract(entregueLiquido) + ".");
+        }
         jdbc.update("update estoques set quantidade_atual=quantidade_atual-?,data_atualizacao=current_timestamp where empresa_id=? and produto_id=?",qtd,empresa,produto);
         BigDecimal custo=decimal(p.get("preco_custo"));
         registrarMovimento(empresa,produto,"SAIDA",qtd,custo,usuario,osId,header);
@@ -211,7 +228,7 @@ public class EntregaMateriaisService {
         jdbc.update("insert into itens_entregas_materiais (entrega_id,produto_id,item_os_produto_id,ordem_servico_id,item_entrega_origem_id,tipo_produto,numero_os,descricao,codigo_interno,placa,quantidade_solicitada,quantidade,valor_unitario) values (?,?,?,?,?,?,?,?,?,?,?,?,?)",header,produto,osItem,ordemId,origem,tipoProduto,numeroOs,descricao,codigo,placa,solicitada,qtd,valor==null?BigDecimal.ZERO:valor);
     }
 
-    private String texto(Object value,String erro){String s=value==null?"":String.valueOf(value).trim();if(s.isEmpty())throw new IllegalArgumentException(erro);return s;}
+    private String texto(Object value,String erro){String s=value==null?"":String.valueOf(value).trim();if(s.isEmpty())throw new IllegalArgumentException(erro);if(s.length()>160)throw new IllegalArgumentException("O nome do responsável deve ter no máximo 160 caracteres.");return s;}
     private Long number(Object value){if(value==null||String.valueOf(value).isBlank())return null;return value instanceof Number n?n.longValue():Long.valueOf(String.valueOf(value));}
     private BigDecimal decimal(Object value){return value==null?BigDecimal.ZERO:value instanceof BigDecimal b?b:new BigDecimal(String.valueOf(value));}
 }

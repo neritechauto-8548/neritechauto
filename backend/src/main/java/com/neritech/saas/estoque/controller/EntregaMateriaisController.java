@@ -3,6 +3,10 @@ package com.neritech.saas.estoque.controller;
 import com.neritech.saas.estoque.service.EntregaMateriaisService;
 import com.neritech.saas.relatorios.service.JasperRelatorioService;
 import com.neritech.saas.common.tenancy.TenantContext;
+import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,13 +18,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.dao.EmptyResultDataAccessException;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 @RestController
 @RequestMapping("/v1/entregas-materiais")
-@PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','OS_EDITAR')")
+@PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','OS_EDITAR','perm_material_entrega_materiais','perm_material_visualizar_entrega_materiais','perm_material_entregar_material','perm_material_devolver_material')")
 public class EntregaMateriaisController {
     private final EntregaMateriaisService service;
     private final JasperRelatorioService jasper;
@@ -37,10 +37,17 @@ public class EntregaMateriaisController {
     @GetMapping("/catalogo") public List<Map<String,Object>> catalogo(@RequestParam String tipo, @RequestParam(required=false) Long ordemId, @RequestParam(defaultValue="") String busca) { return service.catalogo(tipo,ordemId,busca); }
     @GetMapping("/devolucoes-pendentes") public List<Map<String,Object>> pendentes(@RequestParam(defaultValue="") String busca) { return service.pendentesDevolucao(busca); }
     @GetMapping("/{id}") public Map<String,Object> obter(@PathVariable Long id) { return service.obter(id); }
-    @PostMapping public ResponseEntity<Map<String,Object>> criar(@RequestBody Map<String,Object> body, @AuthenticationPrincipal UserDetails principal) { return ResponseEntity.status(201).body(service.criar(body,principal)); }
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','OS_EDITAR','perm_material_entrega_materiais') or (#body['tipo'] == 'DEVOLUCAO' and hasAuthority('perm_material_devolver_material')) or (#body['tipo'] != 'DEVOLUCAO' and hasAuthority('perm_material_entregar_material'))")
+    public ResponseEntity<Map<String,Object>> criar(@RequestBody Map<String,Object> body, @AuthenticationPrincipal UserDetails principal) { return ResponseEntity.status(201).body(service.criar(body,principal)); }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String,String>> validar(IllegalArgumentException ex) { return ResponseEntity.unprocessableEntity().body(Map.of("message",ex.getMessage())); }
+
+    @ExceptionHandler(DateTimeParseException.class)
+    public ResponseEntity<Map<String,String>> dataInvalida(DateTimeParseException ex) {
+        return ResponseEntity.unprocessableEntity().body(Map.of("message", "Data da operação inválida. Use o formato AAAA-MM-DD."));
+    }
 
     @ExceptionHandler(EmptyResultDataAccessException.class)
     public ResponseEntity<Map<String,String>> naoEncontrado(EmptyResultDataAccessException ex) { return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message","Registro de entrega/devolução não encontrado para a empresa atual.")); }

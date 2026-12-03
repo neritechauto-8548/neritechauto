@@ -8,6 +8,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { MessageService } from 'primeng/api';
+import { NgxPermissionsService } from 'ngx-permissions';
 import { EntregasDevolucoesService } from './entregas-devolucoes.service';
 
 type TipoOperacao = 'ENTREGA' | 'DEVOLUCAO';
@@ -27,6 +28,7 @@ export class EntregasDevolucoes implements OnInit, AfterViewInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly messages = inject(MessageService);
+  private readonly permissions = inject(NgxPermissionsService);
   @ViewChild('drawer') private drawerPortal?: TemplateRef<unknown>;
   @ViewChild('report') private reportPortal?: TemplateRef<unknown>;
   private drawerRef?: OverlayRef;
@@ -39,6 +41,10 @@ export class EntregasDevolucoes implements OnInit, AfterViewInit, OnDestroy {
   mode:'LIST'|'CREATE'|'DETAIL'='LIST'; tipo:TipoOperacao='ENTREGA'; date=this.today(); entreguePor=''; recebidoPor=''; items:ItemMaterial[]=[];
   addMenu=false; drawerStep:'OS'|'CATALOGO'|'AVULSO'|'DEVOLUCAO'='OS'; drawerSearch=''; drawerRows:any[]=[]; selected=new Set<number>(); selectedOs?:any; selectedType:'PECA'|'INSUMO'='INSUMO'; pending:any[]=[]; returnType:'PECA'|'INSUMO'='PECA'; returnSearch='';
   reportUrl=''; safeReportUrl?:SafeResourceUrl; reportLoading=false;
+
+  get canCreateDelivery():boolean {return this.hasAnyPermission('ADMIN','GERAL_USUARIO','OS_EDITAR','perm_material_entrega_materiais','perm_material_entregar_material');}
+  get canCreateReturn():boolean {return this.hasAnyPermission('ADMIN','GERAL_USUARIO','OS_EDITAR','perm_material_entrega_materiais','perm_material_devolver_material');}
+  private hasAnyPermission(...names:string[]):boolean {return names.some(name=>!!this.permissions.getPermission(name));}
 
   ngOnInit():void { this.routeSub=this.route.paramMap.subscribe(params=>{const id=Number(params.get('id'));if(id){this.mode='DETAIL';this.loadDetail(id);}else{this.mode='LIST';this.loadList();}});this.api.opcoes().subscribe({next:r=>{this.empresaNome=r.empresa?.nome||'';this.colaboradores=r.colaboradores||[];},error:e=>this.error=this.errorText(e)}); }
   ngAfterViewInit():void{}
@@ -64,6 +70,8 @@ export class EntregasDevolucoes implements OnInit, AfterViewInit, OnDestroy {
   visibleColumnCount():number {return Object.values(this.columns).filter(Boolean).length;}
   itemsByType(type:'PECA'|'INSUMO'):ItemMaterial[] {return this.items.filter(item=>item.tipoProduto===type);}
   itemHasInsumo():boolean {return this.items.some(item=>item.tipoProduto==='INSUMO');}
+  maximoEntrega(item:ItemMaterial):number|null {const limites=[item.quantidadeDisponivel,item.quantidadePendente].filter((valor):valor is number=>valor!=null&&Number.isFinite(valor));return limites.length?Math.min(...limites):null;}
+  private quantidadeDentroDoLimite(item:ItemMaterial):boolean {const limite=this.tipo==='DEVOLUCAO'?item.quantidadePendente:this.maximoEntrega(item);return item.quantidade>0&&(limite==null||item.quantidade<=limite);}
   chooseOs(os:any):void {this.selectedOs=os;this.drawerStep='CATALOGO';this.drawerSearch='';this.selected.clear();this.loadCatalog();}
   backToOs():void {this.drawerStep='OS';this.drawerSearch='';this.selected.clear();this.api.ordens().subscribe({next:r=>this.drawerRows=r||[],error:e=>this.error=this.errorText(e)});}
   private loadCatalog():void {if(this.drawerStep==='DEVOLUCAO'){this.api.pendentes(this.drawerSearch).subscribe({next:r=>this.pending=r||[],error:e=>this.error=this.errorText(e)});return;}
@@ -75,14 +83,14 @@ export class EntregasDevolucoes implements OnInit, AfterViewInit, OnDestroy {
     if(this.drawerStep==='DEVOLUCAO'){
       for(const p of this.pending.filter(row=>this.selected.has(Number(row.itemOrigemId)))){if(this.items.some(i=>i.itemOrigemId===p.itemOrigemId))continue;this.items.push({...p,produtoId:Number(p.produtoId),tipoProduto:p.tipoProduto,quantidade:Number(p.quantidadePendente),itemOrigemId:Number(p.itemOrigemId)});}
     } else {
-      for(const p of this.drawerRows.filter(row=>this.selected.has(Number(row.itemOsId??row.produtoId)))){if(this.items.some(i=>i.produtoId===p.produtoId&&i.itemOsId===p.itemOsId&&i.ordemServicoId===p.ordemServicoId))continue;this.items.push({produtoId:Number(p.produtoId),itemOsId:p.itemOsId?Number(p.itemOsId):undefined,ordemServicoId:p.ordemServicoId?Number(p.ordemServicoId):undefined,tipoProduto:p.tipoProduto||this.selectedType,numeroOs:p.numeroOs,descricao:p.descricao,codigoInterno:p.codigoInterno,placa:p.placa,quantidade:1,quantidadeDisponivel:Number(p.quantidadeDisponivel),quantidadeSolicitada:Number(p.quantidadeSolicitada),valorUnitario:Number(p.valorUnitario)});}
+      for(const p of this.drawerRows.filter(row=>this.selected.has(Number(row.itemOsId??row.produtoId)))){if(this.items.some(i=>i.produtoId===p.produtoId&&i.itemOsId===p.itemOsId&&i.ordemServicoId===p.ordemServicoId))continue;this.items.push({produtoId:Number(p.produtoId),itemOsId:p.itemOsId?Number(p.itemOsId):undefined,ordemServicoId:p.ordemServicoId?Number(p.ordemServicoId):undefined,tipoProduto:p.tipoProduto||this.selectedType,numeroOs:p.numeroOs,descricao:p.descricao,codigoInterno:p.codigoInterno,placa:p.placa,quantidade:1,quantidadeDisponivel:Number(p.quantidadeDisponivel),quantidadeSolicitada:Number(p.quantidadeSolicitada),quantidadeEntregue:p.quantidadeEntregue==null?undefined:Number(p.quantidadeEntregue),quantidadePendente:p.quantidadePendente==null?undefined:Number(p.quantidadePendente),valorUnitario:Number(p.valorUnitario)});}
     }
     this.items=[...this.items];this.closeOverlay();
   }
   removeItem(index:number):void {this.items=this.items.filter((_,i)=>i!==index);}
-  canSave():boolean {return !this.saving&&!!this.entreguePor.trim()&&!!this.recebidoPor.trim()&&!!this.date&&this.items.length>0&&this.items.every(i=>i.quantidade>0&&(i.quantidadePendente==null||this.tipo!=='DEVOLUCAO'||i.quantidade<=i.quantidadePendente)&&(this.tipo==='DEVOLUCAO'||i.quantidadeDisponivel==null||i.quantidade<=i.quantidadeDisponivel));}
+  canSave():boolean {return !this.saving&&!!this.entreguePor.trim()&&!!this.recebidoPor.trim()&&!!this.date&&this.items.length>0&&this.items.every(i=>this.quantidadeDentroDoLimite(i));}
   save():void {this.error='';if(!this.canSave()){this.messages.add({severity:'warn',summary:'Dados incompletos',detail:'Informe data e responsáveis, adicione materiais e confira as quantidades.'});return;}this.saving=true;this.api.criar({tipo:this.tipo,data:this.date,entreguePor:this.entreguePor,recebidoPor:this.recebidoPor,itens:this.items.map(i=>({produtoId:i.produtoId,itemOsId:i.itemOsId,ordemServicoId:i.ordemServicoId,itemOrigemId:i.itemOrigemId,quantidade:Number(i.quantidade)}))}).subscribe({next:r=>{this.saving=false;this.mode='DETAIL';this.detail=r;this.messages.add({severity:'success',summary:'Operação registrada',detail:`${this.tipo==='DEVOLUCAO'?'Devolução':'Entrega'} salva com sucesso.`});this.router.navigate(['/produtos-servicos/entregas-devolucoes',r.id]);},error:e=>{this.saving=false;this.notifyError(e);}});}
-  showReport():void {if(!this.detail?.id||!this.reportPortal)return;this.reportLoading=true;this.api.relatorio(this.detail.id).subscribe({next:blob=>{if(this.reportUrl)URL.revokeObjectURL(this.reportUrl);this.reportUrl=URL.createObjectURL(blob);this.safeReportUrl=this.sanitizer.bypassSecurityTrustResourceUrl(this.reportUrl);this.reportLoading=false;this.reportRef=this.createOverlay('nt-entrega-report','min(980px, 96vw)');this.reportRef.attach(new TemplatePortal(this.reportPortal!,this.view));},error:e=>{this.reportLoading=false;this.error=this.errorText(e);}});}
+  showReport():void {if(!this.detail?.id||!this.reportPortal)return;this.reportLoading=true;this.api.relatorio(this.detail.id).subscribe({next:blob=>{if(this.reportUrl)URL.revokeObjectURL(this.reportUrl);this.reportUrl=URL.createObjectURL(blob);this.safeReportUrl=this.sanitizer.bypassSecurityTrustResourceUrl(this.reportUrl);this.reportLoading=false;this.reportRef=this.createOverlay('nt-entrega-report','min(980px, 96vw)');this.reportRef.attach(new TemplatePortal(this.reportPortal!,this.view));},error:e=>{this.reportLoading=false;this.notifyError(e);}});}
   printReport():void {const frame=document.querySelector<HTMLIFrameElement>('.report-frame');frame?.contentWindow?.print();}
   personalizarLayout():void {if(this.reportUrl)window.open(this.reportUrl,'_blank','noopener');}
   downloadReport():void {if(!this.reportUrl)return;const a=document.createElement('a');a.href=this.reportUrl;a.download=`entrega-material-${this.detail?.id||''}.pdf`;a.click();}
