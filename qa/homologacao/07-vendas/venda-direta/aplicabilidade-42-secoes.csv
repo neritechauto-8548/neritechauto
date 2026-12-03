@@ -1,0 +1,43 @@
+secao,titulo,aplicabilidade,justificativa
+01,Identificação da atividade,APLICÁVEL,Define rota branch ambiente e alvo da homologação.
+02,Perfil profissional,NÃO APLICÁVEL,Seção de composição de papéis profissionais e não critério funcional do produto.
+03,Diretrizes de execução,APLICÁVEL,Define limites DEV escopo segurança e continuidade.
+04,Verificação e inicialização do ambiente DEV,APLICÁVEL,Fluxos integrados dependem do PostgreSQL backend frontend e autenticação reais.
+05,Engenharia reversa completa da tela,APLICÁVEL,Existem rotas APIs dependências de estoque e financeiro.
+06,Inventário de funcionalidades,APLICÁVEL,Lista filtros ações rascunhos detalhes e documentos.
+07,Matriz de rastreabilidade,APLICÁVEL,Controla os critérios e evidências desta tela.
+08,Regras de negócio de oficinas mecânicas,APLICÁVEL,Preço cliente estoque e atendimento em balcão têm regras próprias.
+09,Validação individual de todos os campos,APLICÁVEL,Formulário de produto quantidade preço desconto vendedor cliente e pagamento.
+10,Máscaras e documentos brasileiros,APLICÁVEL,Pesquisa de cliente aceita CPF/CNPJ e valores usam BRL.
+11,Validação completa do CRUD,APLICÁVEL,Criar editar consultar e cancelar fazem parte da venda.
+12,Validação de todos os botões e ações,APLICÁVEL,A tela contém inclusão remoção autorização cancelamento impressão e filtros.
+13,Pesquisa filtros e tabelas,APLICÁVEL,Lista paginada com pesquisa situação e período.
+14,Status e ciclo de vida dos registros,APLICÁVEL,Rascunho aberto autorização e cancelamento controlam efeitos colaterais.
+15,Fluxos relacionados entre módulos,APLICÁVEL,Autorização movimenta estoque e gera título financeiro.
+16,Jornadas operacionais de ponta a ponta,APLICÁVEL,O fluxo venda produto estoque autorização financeiro atravessa a tela.
+17,Impactos em módulos dependentes,APLICÁVEL,Estoque financeiro clientes e impressão são dependências diretas.
+18,Integridade transacional,APLICÁVEL,Criação autorização e cancelamento alteram várias tabelas.
+19,Validação do backend,APLICÁVEL,Preço tenant e transições precisam de garantias no servidor.
+20,Validação das APIs,APLICÁVEL,Contratos de listagem edição autorização cancelamento e leitura precisam de testes.
+21,PostgreSQL e Flyway,APLICÁVEL,Venda itens saldo movimentos e títulos são persistidos no banco.
+22,Arquitetura e qualidade de código,APLICÁVEL,Reutilizar rotas serviços e domínio existentes sem criar fluxo paralelo.
+23,Segurança da informação,APLICÁVEL,Rotas e APIs expõem preços clientes e ações com efeitos persistentes.
+24,Usuários cargos e permissões,APLICÁVEL,Leitura e escrita têm permissões distintas.
+25,Isolamento multiempresa,APLICÁVEL,Produto cliente vendedor venda saldo e título pertencem à empresa.
+26,LGPD e auditoria,APLICÁVEL,Detalhe e comprovante podem expor dados de cliente e registrar operações.
+27,UX/UI e Design System,APLICÁVEL,Valida consistência das telas de venda existentes.
+28,Tipografia e utilização de negrito,APLICÁVEL,Aplica padrões visuais à interface revisada.
+29,Formulários modais e drawers,APLICÁVEL,Criação edição e confirmação são fluxos centrais.
+30,Feedback e estados da interface,APLICÁVEL,Carregamento erro sucesso vazio e bloqueio precisam ser claros.
+31,Responsividade,APLICÁVEL,O lançamento e detalhe devem operar em desktop tablet e celular.
+32,Acessibilidade,APLICÁVEL,Busca ações e tabelas precisam ser operáveis por teclado e tecnologias assistivas.
+33,Performance,APLICÁVEL,A lista usa paginação e precisa evitar consultas por linha.
+34,Integrações externas,NÃO APLICÁVEL,Nenhum provedor externo é necessário para a operação interna básica; emissão fiscal real permanece fora do escopo.
+35,Relatórios impressão e exportação,APLICÁVEL,Comprovantes e relatório de vendas estão presentes na tela.
+36,Playwright autenticação e organização,APLICÁVEL,Será necessária navegação e escrita com login real em DEV.
+37,Seleção de testes automatizados,APLICÁVEL,Define testes direcionados para interfaces APIs e persistência.
+38,Massa de dados e cenários negativos,APLICÁVEL,Precisam-se fixtures fictícias de produto estoque cliente e tenant.
+39,Ciclo de correção e regressão,APLICÁVEL,Corrige causas raízes e valida apenas impactos relacionados.
+40,Evidências e relatórios,APLICÁVEL,Registra resultados reproduzíveis e sanitizados.
+41,Critérios de homologação e checkpoint,APLICÁVEL,Permite retomar a tela sem reiniciar controles comprovados.
+42,Relatório final parecer técnico e commit,APLICÁVEL,Entrega parecer baseado na matriz e publica a mudança quando possível.

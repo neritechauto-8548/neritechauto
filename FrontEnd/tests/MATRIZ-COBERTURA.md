@@ -2,7 +2,7 @@
 
 Descoberta em 30/11/2026: `scripts/dev/test.sh --list` lista 97 entradas SaaS, incluindo setup, e 2 entradas do Backoffice com autenticação real. A configuração separada de UI mockada do Backoffice lista 28 entradas e não representa integração DEV; a landing lista mais 2 testes mockados em configuração isolada. O scaffold `example.spec.ts` permanece arquivado, fora da descoberta por apontar para Playwright.dev. A listagem confirma descoberta e compilação/transpilação, não execução contra banco ou serviços externos.
 
-**Última validação da configuração:** 30/11/2026. **Execução funcional no DEV compartilhado:** NÃO EXECUTADA neste checkout; não havia egress PostgreSQL nem variáveis de runtime para login/Stripe. Os resultados anteriores de landing e bloqueio PRD não comprovam o DEV compartilhado. Nenhuma tela de integração real está aprovada sem evidência.
+**Última validação da configuração:** 30/11/2026. **Execução funcional no DEV compartilhado:** 03/12/2026 — executado apenas Venda direta com autenticação real, API e PostgreSQL DEV. A evidência dessa tela não implica aprovação das demais integrações; os resultados de landing mockada e proteção PRD continuam separados.
 
 | Módulo | Tela / cobertura existente | Arquivos de teste | Cenários base | Categorias principais | Implementação | Execução / pendências |
 |---|---|---|---:|---|---|---|
@@ -13,7 +13,7 @@ Descoberta em 30/11/2026: `scripts/dev/test.sh --list` lista 97 entradas SaaS, i
 | 04-clientes | Clientes (3), veículos (1) | `gerenciar-clientes/crud.spec.ts`; `veiculos-historico/veiculos.spec.ts` | 4 | CRUD, formulários, visual, negócio | PARCIAL | NÃO EXECUTADO; revisar importações de evidência e isolamento por empresa. |
 | 05-crm | Informativos | `emails/informativos.spec.ts` | 1 | CRUD, integração, visual | PARCIAL | NÃO EXECUTADO; cenário exige dados/usuários de QA específicos e requer revisão de autenticação e limpeza. |
 | 06-estoque-compras | Compras e acesso | `compras/{autenticacao,compras}.spec.ts` | 5 | smoke, permissões, CRUD, integração | PARCIAL | NÃO EXECUTADO; dados sintéticos e DB DEV exclusivo necessários. |
-| 07-vendas | Venda direta | — | 0 | — | PENDENTE | IMPLEMENTAÇÃO FUTURA. |
+| 07-vendas | Venda direta | `07-vendas/venda-direta.spec.ts` | 1 | `@smoke`, `@integration`, `@responsive`, `@a11y` | PARCIAL | Playwright DEV 1/1 aprovado em 1440, 768 e 320 px; backend focado 2/2 aprovados. A matriz por controle e pendências restantes estão em `qa/homologacao/07-vendas/venda-direta/`. |
 | 08-financeiro | Contas, pagar/receber, movimentações, boletos, conciliação | — | 0 | — | PENDENTE | IMPLEMENTAÇÃO FUTURA. |
 | 09-fiscal | Notas, manifestação, Sintegra, NCM e inutilização | — | 0 | — | PENDENTE | IMPLEMENTAÇÃO FUTURA; serviços fiscais em homologação. |
 | 10-relatorios | Central de relatórios (10 cenários) | `central-relatorios/*.spec.ts` | 10 | leitura, integração, segurança | PARCIAL | NÃO EXECUTADO; cenários esperam tenant de QA (configurável por `PLAYWRIGHT_EXPECTED_TENANT_ID`) e dados de relatório. Marcados `@legacy-auth`, fora de HML/PRD até migrarem para sessão central. |
