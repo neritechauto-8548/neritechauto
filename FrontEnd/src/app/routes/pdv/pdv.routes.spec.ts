@@ -4,12 +4,12 @@ import { routes } from './pdv.routes';
 describe('Rotas de PDV', () => {
   it('protege as superfícies de Venda direta com permissões existentes no catálogo', () => {
     const expectativas: Record<string, { permissao: string | string[]; any?: boolean }> = {
-      '': { permissao: ['perm_venda_visualizar_vendas', 'perm_venda_criar_nova_venda'], any: true },
-      'listar-vendas': { permissao: 'perm_venda_visualizar_vendas' },
-      'detalhe-venda/:id': { permissao: 'perm_venda_visualizar_vendas' },
-      indicadores: { permissao: 'perm_venda_visualizar_vendas' },
-      'venda-balcao': { permissao: 'perm_venda_criar_nova_venda' },
-      'venda-balcao/:id': { permissao: 'perm_venda_editar_venda' },
+      '': { permissao: ['ADMIN', 'perm_venda_visualizar_vendas', 'perm_venda_criar_nova_venda'], any: true },
+      'listar-vendas': { permissao: ['ADMIN', 'perm_venda_visualizar_vendas'], any: true },
+      'detalhe-venda/:id': { permissao: ['ADMIN', 'perm_venda_visualizar_vendas'], any: true },
+      indicadores: { permissao: ['ADMIN', 'perm_venda_visualizar_vendas'], any: true },
+      'venda-balcao': { permissao: ['ADMIN', 'perm_venda_criar_nova_venda'], any: true },
+      'venda-balcao/:id': { permissao: ['ADMIN', 'perm_venda_editar_venda'], any: true },
     };
 
     for (const [path, expectativa] of Object.entries(expectativas)) {

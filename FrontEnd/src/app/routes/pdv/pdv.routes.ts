@@ -9,26 +9,26 @@ import { PdvCentral } from './pdv-central';
 export const routes: Routes = [
   {
     path: '', component: PdvCentral, canActivate: [permissionGuard],
-    data: { requiredPermissions: ['perm_venda_visualizar_vendas', 'perm_venda_criar_nova_venda'], permissionMode: 'any' },
+    data: { requiredPermissions: ['ADMIN', 'perm_venda_visualizar_vendas', 'perm_venda_criar_nova_venda'], permissionMode: 'any' },
   },
   {
     path: 'listar-vendas', component: ListarVendasPDV, canActivate: [permissionGuard],
-    data: { requiredPermissions: 'perm_venda_visualizar_vendas' },
+    data: { requiredPermissions: ['ADMIN', 'perm_venda_visualizar_vendas'], permissionMode: 'any' },
   },
   {
     path: 'detalhe-venda/:id', component: DetalheVenda, canActivate: [permissionGuard],
-    data: { requiredPermissions: 'perm_venda_visualizar_vendas' },
+    data: { requiredPermissions: ['ADMIN', 'perm_venda_visualizar_vendas'], permissionMode: 'any' },
   },
   {
     path: 'indicadores', component: IndicadoresVendaDireta, canActivate: [permissionGuard],
-    data: { requiredPermissions: 'perm_venda_visualizar_vendas' },
+    data: { requiredPermissions: ['ADMIN', 'perm_venda_visualizar_vendas'], permissionMode: 'any' },
   },
   {
     path: 'venda-balcao', component: VendaBalcaoPDV, canActivate: [permissionGuard],
-    data: { requiredPermissions: 'perm_venda_criar_nova_venda' },
+    data: { requiredPermissions: ['ADMIN', 'perm_venda_criar_nova_venda'], permissionMode: 'any' },
   },
   {
     path: 'venda-balcao/:id', component: VendaBalcaoPDV, canActivate: [permissionGuard],
-    data: { requiredPermissions: 'perm_venda_editar_venda' },
+    data: { requiredPermissions: ['ADMIN', 'perm_venda_editar_venda'], permissionMode: 'any' },
   },
 ];
