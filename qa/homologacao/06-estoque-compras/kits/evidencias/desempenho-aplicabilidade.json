@@ -1,0 +1,8 @@
+{
+  "controle": "KITS-17",
+  "resultado": "NÃO APLICÁVEL",
+  "busca": "Revisão da documentação da tela Kits, matriz existente de Produtos e fonte do endpoint GET /v1/kits.",
+  "achado": "Não existe SLO de latência nem perfil de volume aprovado específico para Kits.",
+  "decisao": "Não inventar limites numéricos ou carga de referência; reavaliar quando o produto aprovar SLO/perfil de volume.",
+  "data": "2026-12-03"
+}

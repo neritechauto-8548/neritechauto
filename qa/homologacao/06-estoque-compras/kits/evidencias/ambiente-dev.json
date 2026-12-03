@@ -1,0 +1,19 @@
+{
+  "executadoEm": "2026-12-03",
+  "ambiente": "DEV Codex Cloud",
+  "healthCommand": "bash scripts/dev/health.sh --codex-cloud --saas-only",
+  "resultado": {
+    "postgresql": "SELECT 1 aprovado; PostgreSQL 16.16; database nerisys",
+    "flyway": "30 migrations aplicadas até V385; backend não encontrou pendências",
+    "api": "respondeu",
+    "angularSaas": "respondeu",
+    "duracaoTotalSegundos": 1
+  },
+  "contagensSomenteLeitura": {
+    "kits": 0,
+    "itensKit": 0,
+    "pecasAtivas": 0,
+    "servicosAtivos": 0
+  },
+  "observacao": "Não contém credenciais, tokens, URLs privadas ou conteúdo de sessão."
+}

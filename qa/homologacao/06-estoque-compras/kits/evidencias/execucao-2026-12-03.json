@@ -1,0 +1,81 @@
+{
+  "executadoEm": "2026-12-03",
+  "branch": "neritech/master",
+  "ambiente": "DEV Codex Cloud",
+  "buildAngular": {
+    "comando": "node node_modules/@angular/cli/bin/ng.js build --configuration development --progress=false",
+    "resultado": "APROVADO",
+    "duracaoSegundos": 50.015,
+    "observacoes": [
+      "Build development concluído sem erros.",
+      "Warnings de depreciação Sass @import existentes em componentes de relatórios de Clientes e Veículos; arquivos fora do escopo e não alterados.",
+      "O pacote baseline-browser-mapping avisou que seus dados têm mais de dois meses."
+    ]
+  },
+  "playwrightFinal": {
+    "comando": "bash scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health --grep @kits",
+    "projeto": "dev-admin-chromium",
+    "autenticacao": "Setup Playwright autenticou administrador DEV pelo formulário real e backend DEV.",
+    "resultado": "APROVADO",
+    "total": 8,
+    "aprovados": 8,
+    "falhos": 0,
+    "instaveis": 0,
+    "duracaoSuiteSegundos": 41.5,
+    "specs": [
+      "API DEV de Kits com tenant, paginação e sessão real",
+      "carregamento, falha, retry e estado vazio da listagem",
+      "busca e navegação entre páginas sem duplicação",
+      "CRUD real via UI: peça temporária, criação, limites, persistência, edição, relatório/PDF real, cancelar exclusão, confirmar exclusão e limpeza",
+      "falha/retry/vazio e botão Incluir desabilitado no catálogo de Peças",
+      "seleção de Serviço por código, selecionar todos, remoção, expansão/recolhimento de detalhes, deduplicação, axe e breakpoints da seleção",
+      "descrição obrigatória, axe na listagem e drawer de criação, breakpoints 320/768/1440"
+    ],
+    "evidenciasPlaywright": "FrontEnd/test-results/ e FrontEnd/playwright-report/ (artefatos locais do teste; sessão de autenticação não versionada)."
+  },
+  "integracaoBackend": {
+    "classe": "backend/src/test/java/com/neritech/saas/produtoServico/KitProdutoServicoIntegrationTest.java",
+    "banco": "PostgreSQL 16 Testcontainers efêmero; nunca conectado ao banco DEV/HML/PRD.",
+    "metodosAprovados": [
+      {
+        "nome": "validaLimitesDuplicidadeEReferenciasAntesDePersistir",
+        "resultado": "APROVADO",
+        "escopoDaExecucao": "Executado com a classe de integração; validou descrição, percentuais, quantidade, itens vazios, duplicidade, tipo inválido, referências cruzadas e rollback de gravação parcial."
+      },
+      {
+        "nome": "crudIsolaTenantsRestringePermissoesEPreservaCascade",
+        "resultado": "APROVADO",
+        "escopoDaExecucao": "Retestado isoladamente após correção de fixtures de status/rota; CRUD, busca, tenant, ADMIN/LEITOR e cascade de itens."
+      }
+    ],
+    "observacao": "Uma execução inicial apresentou falhas de fixture, corrigidas sem alteração de regra de produção; resultados de cada método foram retestados e aprovados. MockMvc configurado para não imprimir respostas/tokens nos logs."
+  },
+  "postgresqlDevAposLimpeza": {
+    "resultado": "APROVADO",
+    "kits": 0,
+    "itensKit": 0,
+    "pecasAtivas": 0,
+    "servicosAtivos": 0,
+    "metodo": "Consulta somente leitura via container PostgreSQL DEV após a suíte E2E."
+  },
+  "regressaoDeCodigo": {
+    "gitDiffCheck": "APROVADO",
+    "migrations": "Nenhuma necessária; estrutura e FKs de Kits já existem em V1.",
+    "escopo": "Somente Kits, integração direta de relatório, teste isolado e documentação da homologação."
+  },
+  "controles": {
+    "total": 18,
+    "aplicaveis": 17,
+    "aprovados": 17,
+    "naoAplicaveis": [
+      {
+        "id": "KITS-17",
+        "motivo": "Não há SLO ou perfil de volume aprovado para Kits; limites de desempenho não foram inventados."
+      }
+    ],
+    "reprovados": 0,
+    "bloqueados": 0,
+    "pendentes": 0
+  },
+  "segredos": "Nenhuma credencial, token ou arquivo de sessão foi adicionado à evidência ou ao Git."
+}

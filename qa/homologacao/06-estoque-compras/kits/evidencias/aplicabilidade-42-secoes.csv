@@ -1,0 +1,43 @@
+seção;título;aplicabilidade;justificativa ou controle relacionado
+01;Identificação da atividade;APLICÁVEL;Tela Kits e branch neritech/master identificadas no checkpoint
+02;Perfil profissional;NÃO APLICÁVEL;Perfil profissional não altera uma regra ou comportamento da tela
+03;Diretrizes de execução;APLICÁVEL;Método incremental e limites de tentativas usados nesta homologação
+04;Verificação e inicialização do ambiente DEV;APLICÁVEL;Health DEV, PostgreSQL, Flyway, API e Angular registrados
+05;Engenharia reversa completa da tela;APLICÁVEL;Rota, componente, template, serviço e controller examinados
+06;Inventário de funcionalidades;APLICÁVEL;Listagem, busca, paginação, composição, CRUD e relatório cobertos na matriz
+07;Matriz de rastreabilidade;APLICÁVEL;Dezoito controles independentes na matriz-kits.csv
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Composição e percentuais de Kits/Peças/Serviços verificados
+09;Validação individual de todos os campos;APLICÁVEL;Descrição, percentuais, quantidade e lista de itens cobertos por KITS-05
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;Tela não recebe CNPJ/CPF/CEP ou outro documento; regras numéricas permanecem aplicáveis em KITS-05
+11;Validação completa do CRUD;APLICÁVEL;CRUD de kit coberto por integração backend e fluxo autenticado DEV
+12;Validação de todos os botões e ações;APLICÁVEL;Ações de navegação, seleção, salvar, editar, excluir, retry e relatório verificadas
+13;Pesquisa, filtros e tabelas;APLICÁVEL;Busca, paginação, filtro de código e tabelas cobertos
+14;Status e ciclo de vida dos registros;APLICÁVEL;Criação ativa e exclusão física são comportamentos verificados; tela não oferece alternância de status
+15;Fluxos relacionados entre módulos;APLICÁVEL;Catálogos de Peças/Serviços e rota de relatório são dependências diretas
+16;Jornadas operacionais de ponta a ponta;NÃO APLICÁVEL;Jornadas de OS, venda, estoque e financeiro são consumidoras fora da tela Kits
+17;Impactos em módulos dependentes;APLICÁVEL;Só dependências diretas de catálogo e relatório incluídas; integração com OS explicitamente fora de escopo
+18;Integridade transacional;APLICÁVEL;Rollback de referência inválida, substituição de itens e cascade verificados
+19;Validação do backend;APLICÁVEL;Controller/service e integração Spring com PostgreSQL Testcontainers executados
+20;Validação das APIs;APLICÁVEL;API de Kits e dependências diretas chamadas com autenticação real ou credenciais de teste isoladas
+21;PostgreSQL e Flyway;APLICÁVEL;DEV validado em V385; schema e FKs de Kits revisados; sem migration necessária
+22;Arquitetura e qualidade de código;APLICÁVEL;Build Angular, revisão dos arquivos alterados e compilação dos testes backend
+23;Segurança da informação;APLICÁVEL;Credenciais não versionadas; chamadas de escrita somente em DEV e PostgreSQL Testcontainers
+24;Usuários, cargos e permissões;APLICÁVEL;ADMIN autorizado e LEITOR sem permissões de leitura/escrita testados
+25;Isolamento multiempresa;APLICÁVEL;Isolamento de Kits e referências PECA/SERVICO entre tenants verificado
+26;LGPD e auditoria;NÃO APLICÁVEL;Kit não contém dado pessoal e não há requisito de histórico individual nesta tela; metadados genéricos são infraestrutura compartilhada
+27;UX/UI e Design System;APLICÁVEL;Estados, ação de colunas, drawers e feedback verificados
+28;Tipografia e utilização de negrito;APLICÁVEL;Hierarquia e estilo da tela revisados com texto de contraste adequado
+29;Formulários, modais e drawers;APLICÁVEL;Drawer principal e seleção testados com criação/edição e cancelamento
+30;Feedback e estados da interface;APLICÁVEL;Carregamento, erro, vazio, retry e confirmação avaliados
+31;Responsividade;APLICÁVEL;Listagem, drawer de criação e seleção verificados em 320/768/1440 px
+32;Acessibilidade;APLICÁVEL;Axe WCAG 2.1 A/AA executado em listagem e drawers
+33;Performance;NÃO APLICÁVEL;Nenhum SLO ou perfil de volume aprovado para Kits; justificativa em desempenho-aplicabilidade.json
+34;Integrações externas;NÃO APLICÁVEL;Tela e dependências diretas não chamam serviço externo
+35;Relatórios, impressão e exportação;APLICÁVEL;Botão abre o relatório completo existente e PDF real foi baixado no DEV
+36;Playwright — autenticação e organização;APLICÁVEL;Setup de autenticação real admin DEV e testes na pasta dedicada
+37;Seleção de testes automatizados;APLICÁVEL;Testes direcionados, sem regressão ampla do SaaS
+38;Massa de dados e cenários negativos;APLICÁVEL;Massa sintética temporária com limpeza e respostas negativas testadas
+39;Ciclo de correção e regressão;APLICÁVEL;Falhas corrigidas por causa raiz e regressões limitadas a Kits
+40;Evidências e relatórios;APLICÁVEL;Matriz, checkpoint, JSON de ambiente e relatórios Playwright preservados
+41;Critérios de homologação e checkpoint;APLICÁVEL;Critérios verificáveis e retomada registrada em checkpoint.md
+42;Relatório final, parecer técnico e commit;APLICÁVEL;Parecer e publicação incremental serão registrados após regressão final

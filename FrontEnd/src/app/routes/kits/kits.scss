@@ -6,3 +6,13 @@
 @media(max-width:720px){.kits-pagina{margin:0 12px;padding-top:16px}.kits-cartao>header{gap:12px;padding:10px;flex-wrap:wrap}.kits-cartao .acoes{gap:6px}.kits-cartao .acoes>button,.colunas-wrap>button{min-width:96px;padding:0 8px}.kit-drawer{width:100vw}.drawer-corpo{padding:16px}.campos-topo{grid-template-columns:1fr}.drawer-rodape{padding:0 16px}.selecao-corpo{padding:16px 14px 0}.busca-catalogo{gap:8px}.botao-filtro{min-width:90px}}
 .detalhe-linha td{height:auto;min-height:40px;padding:10px 18px;background:#f7f9fb;color:#778394;font-size:12px}
 .kits-cartao th.coluna-acoes{width:62px}.kits-cartao td.celula-acoes{width:62px;padding:0 16px;text-align:right}.kit-editar{max-width:100%;padding:0;border:0;background:transparent;color:#143b8f;text-align:left;font:inherit;cursor:pointer}.kit-editar:hover{text-decoration:underline}.kit-editar:disabled{opacity:.55;cursor:wait}.kit-excluir{display:inline-grid;width:30px;height:34px;place-items:center;border:0;border-radius:7px;background:transparent;color:#ff3b3b;font-size:15px;cursor:pointer}.kit-excluir:hover{background:#fff0f0}.kit-excluir:disabled{opacity:.55;cursor:wait}
+.kits-paginacao{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid #dce1e7;color:#475467;font-size:13px}.kits-paginacao>div{display:flex;align-items:center;gap:12px}.kits-paginacao button{min-height:34px;padding:0 12px;border:1px solid #cbd3df;border-radius:7px;background:#fff;color:#101828;font:inherit;cursor:pointer}.kits-paginacao button:disabled,.botao-salvar:disabled{opacity:.5;cursor:not-allowed}.selecao-estado{margin:0;padding:28px;text-align:center;color:#475467}.selecao-estado.erro{color:#b42318}.selecao-estado button{margin-left:8px;border:0;background:none;color:#143b8f;text-decoration:underline;font:inherit;cursor:pointer}
+.kits-cartao>header{color:#475467}th{color:#475467}.estado{color:#475467}
+.sem-itens{color:#475467}
+.drawer-cabecalho-duplo p{color:#475467}.filtro-codigo input{color:#101828;background:#fff;color-scheme:light}
+:host-context(html.theme-dark) .kits-pagina{background:#1f1f1f;color:#f3f4f6}
+:host-context(html.theme-dark) .kits-caminho{color:#e5e7eb}
+:host-context(html.theme-dark) .kits-caminho .atual{color:#b7c0cc}
+:host-context(html.theme-dark) .kits-titulo h1{color:#f3f4f6}
+.kits-paginacao{flex-wrap:wrap}
+@media(max-width:480px){.kits-paginacao{align-items:flex-start;flex-direction:column}.kits-paginacao>div{width:100%;justify-content:space-between}}

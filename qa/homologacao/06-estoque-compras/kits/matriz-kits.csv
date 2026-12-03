@@ -1,0 +1,19 @@
+id;área;objetivo;critério de aceitação verificável;evidência;status
+KITS-01;Acesso e listagem;Carregar kits do tenant autenticado;GET retorna apenas kits da empresa da sessão e estado vazio/carregando/erro é inequívoco;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-02;Pesquisa;Pesquisar kits por descrição;Filtro é enviado à API após debounce e o resultado corresponde ao tenant e termo;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-03;Paginação;Percorrer resultados sem omissões ou repetição;Listagem usa página/tamanho da API, exibe faixa e navegação, preserva busca e volta à página 0 ao pesquisar;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-04;Criação;Criar kit com peça e serviço válidos;POST persiste descrição, percentuais, tipos, IDs e quantidades e a leitura devolve os mesmos dados;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-05;Validação;Rejeitar valores inválidos de descrição, percentual, quantidade e itens vazios;Limites documentados são aplicados na UI e no backend e requisição inválida não persiste;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-06;Composição;Selecionar itens sem duplicidade;Peças/serviços podem ser selecionados, filtrados e incluídos; mesma referência/tipo não duplica no kit;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-07;Catálogo;Representar carregamento, vazio, falha e repetição;Falha mostra alerta e ação tentar novamente; vazio só aparece após resposta bem-sucedida; botão Incluir desabilitado sem seleção;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-08;Edição;Atualizar kit e substituir seus itens;PUT preserva tenant, altera campos/itens atomicamente e GET reflete o resultado;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-09;Exclusão;Confirmar/cancelar exclusão e remover kit;Cancelar não chama DELETE; confirmar retorna 204 e remove kit e itens em cascata;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-10;API e permissão;Aplicar autenticação e permissões por operação;Sem autenticação/permissão leitura e escrita são negadas; perfil autorizado executa somente ações permitidas;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-11;Multiempresa;Isolar kits e referências por tenant;Leitura/crud entre empresas não revela nem altera dados e referência cruzada de peça/serviço é rejeitada;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-12;Persistência;Manter integridade referencial e transacional;Falha ao mapear item reverte kit/itens; constraints impedem referência incoerente e delete remove filhos;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-13;Relatório;Abrir relatório completo de Kits pela ação da tela;Botão navega para /relatorios/kits e permite visualizar conteúdo completo e solicitar PDF;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-14;Tabela;Manter descrição identificável;Única coluna de dados não pode ser ocultada pelo menu de colunas;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-15;Acessibilidade;Usar tela e drawers com teclado e leitores de tela;Axe WCAG 2.1 A/AA não aponta violações aplicáveis; controles e estados têm nomes acessíveis;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-16;Responsividade;Usar listagem e composição nas larguras suportadas;320, 768 e 1440 px não cortam ações, cabeçalhos ou diálogos; tabelas permitem rolagem horizontal quando necessário;evidencias/execucao-2026-12-03.json;APROVADO
+KITS-17;Desempenho;Validar tempo/volume aprovado para Kits;Não há SLO nem perfil de volume aprovado específico; sem meta documentada o controle é NÃO APLICÁVEL, sem inferir aprovação;evidencias/desempenho-aplicabilidade.json;NÃO APLICÁVEL
+KITS-18;Regressão;Confirmar integrações diretas da tela após correções;Testes direcionados cobrem catálogo e relatório; regressão final limitada às rotas/dependências alteradas;evidencias/execucao-2026-12-03.json;APROVADO

@@ -19,8 +19,8 @@ export class KitService {
     return String(id);
   }
   private cabecalhos(): HttpHeaders { return new HttpHeaders({ 'X-Tenant-Id': this.empresa(), Accept: 'application/json' }); }
-  private parametros(busca = ''): HttpParams { let p = new HttpParams().set('empresaId', this.empresa()).set('page', '0').set('size', '100'); if (busca.trim()) p = p.set('busca', busca.trim()); return p; }
-  listar(busca = ''): Observable<PaginaKits> { return this.http.get<PaginaKits>(this.base, { headers: this.cabecalhos(), params: this.parametros(busca) }); }
+  private parametros(busca = '', page = 0, size = 10): HttpParams { let p = new HttpParams().set('empresaId', this.empresa()).set('page', String(page)).set('size', String(size)); if (busca.trim()) p = p.set('busca', busca.trim()); return p; }
+  listar(busca = '', page = 0, size = 10): Observable<PaginaKits> { return this.http.get<PaginaKits>(this.base, { headers: this.cabecalhos(), params: this.parametros(busca, page, size) }); }
   buscar(id: number): Observable<Kit> { return this.http.get<Kit>(`${this.base}/${id}`, { headers: this.cabecalhos() }); }
   criar(entrada: { descricao: string; acrescimoPercentual: number; itens: ItemKit[] }): Observable<Kit> { return this.http.post<Kit>(this.base, entrada, { headers: this.cabecalhos() }); }
   atualizar(id: number, entrada: { descricao: string; acrescimoPercentual: number; itens: ItemKit[] }): Observable<Kit> { return this.http.put<Kit>(`${this.base}/${id}`, entrada, { headers: this.cabecalhos() }); }
