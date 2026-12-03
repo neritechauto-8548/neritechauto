@@ -40,6 +40,6 @@ Próximos passos independentes: obter definição de ciclo de vida e retenção;
 
 ## Git
 
-- Estado na atualização: alterações funcionais e evidências ainda não commitadas; alterações locais fora do escopo preservadas e excluídas do stage.
-- SHA a preencher após o commit incremental: pendente.
-- Publicação: verificar remote/upstream da branch após o commit e registrar o resultado.
+- Commit de implementação, testes, matriz e evidências: `7079fb33` (`feat(estoque): implement inventory controls and QA`).
+- Alterações locais fora do escopo permaneceram fora do stage e foram preservadas.
+- Antes da publicação, `origin/neritech/master` estava em `d365b84c`; atualização pendente.
