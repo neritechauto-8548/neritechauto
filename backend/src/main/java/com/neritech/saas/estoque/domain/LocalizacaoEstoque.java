@@ -4,6 +4,7 @@ import com.neritech.saas.common.tenancy.TenantEntity;
 import com.neritech.saas.estoque.domain.enums.TipoLocalizacao;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import org.hibernate.annotations.ColumnTransformer;
 
 @Entity
 @Table(name = "localizacoes_estoque")
@@ -59,6 +60,7 @@ public class LocalizacaoEstoque extends TenantEntity {
     private Boolean acessoRestrito = false;
 
     @Column(name = "usuarios_acesso", columnDefinition = "jsonb")
+    @ColumnTransformer(write = "?::jsonb")
     private String usuariosAcesso;
 
     @Column(name = "observacoes", columnDefinition = "TEXT")

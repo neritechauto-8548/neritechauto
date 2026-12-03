@@ -1,9 +1,92 @@
 {
   "alvo": "Inventários",
+  "branch": "neritech/master",
   "baseline": "d365b84c",
   "executadoEm": "2026-12-03",
-  "ambiente": "DEV Codex Cloud",
-  "fase": "Analisar",
-  "testes": [],
-  "observacao": "Checkpoint inicial; nenhuma evidência funcional foi executada ou inferida da leitura do código."
+  "ambiente": {
+    "tipo": "DEV Codex Cloud",
+    "postgresql": "16.16",
+    "database": "nerisys",
+    "flyway": {
+      "migrationsAplicadas": 30,
+      "versaoMaisRecente": "V385",
+      "pendencias": 0
+    },
+    "backend": "Spring Boot DEV, readiness saudável",
+    "frontend": "Angular DEV saudável; rebuild incremental após mudanças da tela"
+  },
+  "atividades": [
+    {
+      "atividade": "Health do PostgreSQL, Flyway, backend e frontend",
+      "resultado": "APROVADO",
+      "duracaoSegundos": 1
+    },
+    {
+      "atividade": "Empacotamento Maven do backend após correção do jsonb",
+      "resultado": "APROVADO",
+      "observacao": "Compilação/empacotamento; sem testes Maven específicos para Inventários encontrados."
+    },
+    {
+      "atividade": "Rebuild incremental Angular DEV após alterações de template",
+      "resultado": "APROVADO",
+      "duracaoSegundos": 1.752
+    }
+  ],
+  "playwright": [
+    {
+      "tipo": "Regressão final da tela Inventários",
+      "comando": "bash scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health tests/06-estoque-compras/inventarios/inventarios.spec.ts",
+      "testesDaTela": 6,
+      "setupAutenticacaoReal": 1,
+      "totalAprovados": 7,
+      "falhas": 0,
+      "duracaoSuiteSegundos": 34.46,
+      "casos": [
+        { "nome": "a tela Inventários carrega a lista pelo backend DEV com a sessão de QA", "resultado": "APROVADO", "duracaoSegundos": 2.4 },
+        { "nome": "busca e navegação paginada não omitem nem repetem inventários", "resultado": "APROVADO", "duracaoSegundos": 3.3 },
+        { "nome": "Inventários exige sessão autenticada na rota e na API", "resultado": "APROVADO", "duracaoSegundos": 1.1 },
+        { "nome": "cabeçalho e itens têm CRUD acessível pela interface e respeitam confirmações", "resultado": "APROVADO", "duracaoSegundos": 7.7 },
+        { "nome": "empresa B não consegue consultar nem alterar inventário, item ou referência da empresa A", "resultado": "APROVADO", "duracaoSegundos": 6.5 },
+        { "nome": "API deriva saldo e diferença e rejeita contagem negativa", "resultado": "APROVADO", "duracaoSegundos": 2.8 }
+      ]
+    },
+    {
+      "tipo": "Reteste direcionado da interface após asserções de toast e teclado",
+      "comando": "bash scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health --grep 'cabeçalho e itens têm CRUD acessível' tests/06-estoque-compras/inventarios/inventarios.spec.ts",
+      "testesDaTela": 1,
+      "setupAutenticacaoReal": 1,
+      "totalAprovados": 2,
+      "falhas": 0,
+      "duracaoSuiteSegundos": 18.39
+    }
+  ],
+  "persistencia": {
+    "evidencia": "Respostas de leitura após gravação confirmaram cabeçalho, item, auditoria de contagem e totais agregados.",
+    "limpeza": "Consultas PostgreSQL DEV posteriores encontraram zero registros temporários com os prefixos QAINVUI, QAINV, QAINVX e QAPG."
+  },
+  "correcoesRegistradas": [
+    "Busca e paginação passaram a ser server-side e enviam sort como parâmetros repetidos.",
+    "Escopo tenant foi aplicado a cabeçalhos, itens e referências de produto/localização.",
+    "Criação de localização falhava ao vincular texto a coluna jsonb usuarios_acesso; cast explícito foi aplicado e o teste de localização passou.",
+    "Seletor de localização usava descricao opcional como rótulo; agora mostra nome e filtra também por código.",
+    "Labels ARIA dos p-select foram ligados explicitamente aos seus rótulos visíveis."
+  ],
+  "resultadoMatriz": {
+    "aplicaveis": 16,
+    "aprovados": 13,
+    "reprovados": 0,
+    "bloqueados": 3,
+    "pendentes": 0,
+    "naoAplicaveis": 0
+  },
+  "bloqueios": [
+    { "controle": "INV-04", "motivo": "Falta regra de negócio aprovada para transições e efeitos do ciclo de vida do inventário." },
+    { "controle": "INV-10", "motivo": "DEV dispõe somente de contas sintéticas ADMIN; falta perfil autenticado sem permissões para testar negar cada ação." },
+    { "controle": "INV-13", "motivo": "Exclusão atual é física com cascata; falta decisão de retenção ou arquivamento do histórico." }
+  ],
+  "parecer": "PARCIALMENTE HOMOLOGADO. 13 de 16 controles aplicáveis aprovados. Não declarar homologação integral enquanto INV-04, INV-10 e INV-13 permanecerem bloqueados.",
+  "naoExecutado": [
+    "Nenhuma execução em HML ou PRD.",
+    "Sem regressão completa do monorepo; foram executados os testes dedicados de Inventários e dependências diretas necessárias."
+  ]
 }

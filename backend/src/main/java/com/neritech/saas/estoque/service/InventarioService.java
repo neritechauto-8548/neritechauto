@@ -6,6 +6,7 @@ import com.neritech.saas.estoque.dto.InventarioRequest;
 import com.neritech.saas.estoque.dto.InventarioResponse;
 import com.neritech.saas.estoque.mapper.InventarioMapper;
 import com.neritech.saas.estoque.repository.InventarioRepository;
+import com.neritech.saas.common.tenancy.TenantAccess;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,58 +26,81 @@ public class InventarioService {
 
     @Transactional
     public InventarioResponse create(InventarioRequest request) {
-        if (repository.existsByEmpresaIdAndCodigo(request.empresaId(), request.codigo())) {
+        Long empresaId = TenantAccess.require(request.empresaId());
+        validarPeriodo(request);
+        String codigo = request.codigo().trim();
+        if (repository.existsByEmpresaIdAndCodigo(empresaId, codigo)) {
             throw new IllegalArgumentException("JÃ¡ existe um inventÃ¡rio com o cÃ³digo " + request.codigo());
         }
 
         Inventario entity = mapper.toEntity(request);
+        entity.setEmpresaId(empresaId);
+        entity.setCodigo(codigo);
+        entity.setDescricao(request.descricao().trim());
+        entity.setStatus(StatusInventario.PLANEJADO);
         Inventario saved = repository.save(entity);
         return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
     public InventarioResponse findById(Long id) {
-        return repository.findById(id)
+        return repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
                 .map(mapper::toResponse)
                 .orElseThrow(() -> new EntityNotFoundException("InventÃ¡rio nÃ£o encontrado"));
     }
 
     @Transactional(readOnly = true)
-    public Page<InventarioResponse> findByEmpresa(Long empresaId, Pageable pageable) {
-        return repository.findByEmpresaId(empresaId, pageable)
+    public Page<InventarioResponse> findByEmpresa(Long empresaId, String busca, Pageable pageable) {
+        Long tenantId = TenantAccess.require(empresaId);
+        Page<Inventario> resultado = busca == null || busca.isBlank()
+                ? repository.findByEmpresaId(tenantId, pageable)
+                : repository.pesquisarPorEmpresa(tenantId, busca.trim(), pageable);
+        return resultado
                 .map(mapper::toResponse);
     }
 
     @Transactional(readOnly = true)
     public Page<InventarioResponse> findByEmpresaAndStatus(Long empresaId, StatusInventario status, Pageable pageable) {
-        return repository.findByEmpresaIdAndStatus(empresaId, status, pageable)
+        return repository.findByEmpresaIdAndStatus(TenantAccess.require(empresaId), status, pageable)
                 .map(mapper::toResponse);
     }
 
     @Transactional
     public InventarioResponse update(Long id, InventarioRequest request) {
-        Inventario entity = repository.findById(id)
+        Long empresaId = TenantAccess.require(request.empresaId());
+        validarPeriodo(request);
+        Inventario entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("InventÃ¡rio nÃ£o encontrado"));
-
-        if (!entity.getEmpresaId().equals(request.empresaId())) {
-            throw new IllegalArgumentException("NÃ£o Ã© permitido alterar o ID da empresa");
+        if (entity.getStatus() != StatusInventario.PLANEJADO) {
+            throw new IllegalArgumentException("Somente inventários planejados podem ser editados");
         }
 
-        if (!entity.getCodigo().equals(request.codigo()) &&
-                repository.existsByEmpresaIdAndCodigo(request.empresaId(), request.codigo())) {
+        String codigo = request.codigo().trim();
+        if (!entity.getCodigo().equals(codigo) &&
+                repository.existsByEmpresaIdAndCodigo(empresaId, codigo)) {
             throw new IllegalArgumentException("JÃ¡ existe um inventÃ¡rio com o cÃ³digo " + request.codigo());
         }
 
         mapper.updateEntityFromRequest(request, entity);
+        entity.setCodigo(codigo);
+        entity.setDescricao(request.descricao().trim());
         Inventario saved = repository.save(entity);
         return mapper.toResponse(saved);
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new EntityNotFoundException("InventÃ¡rio nÃ£o encontrado");
+        Inventario entity = repository.findByIdAndEmpresaId(id, TenantAccess.requireCurrent())
+                .orElseThrow(() -> new EntityNotFoundException("InventÃ¡rio nÃ£o encontrado"));
+        if (entity.getStatus() != StatusInventario.PLANEJADO) {
+            throw new IllegalArgumentException("Somente inventários planejados podem ser excluídos");
         }
-        repository.deleteById(id);
+        repository.delete(entity);
+    }
+
+    private void validarPeriodo(InventarioRequest request) {
+        if (request.dataFim() != null && request.dataFim().isBefore(request.dataInicio())) {
+            throw new IllegalArgumentException("A data final não pode ser anterior à data inicial");
+        }
     }
 }

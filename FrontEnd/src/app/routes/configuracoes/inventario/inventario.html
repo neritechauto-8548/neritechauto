@@ -10,6 +10,7 @@
       <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#635bff] transition-colors !text-[18px] !w-[18px] !h-[18px] pointer-events-none">search</mat-icon>
       <input
           pInputText
+          aria-label="Buscar inventários"
           [(ngModel)]="searchTerm"
           (ngModelChange)="onSearch()"
           placeholder="Buscar inventários..."
@@ -17,7 +18,7 @@
       />
     </div>
 
-    <button (click)="openAddDialog()" class="bg-[#635bff] hover:bg-[#5851eb] text-white font-bold py-2 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2 text-sm whitespace-nowrap active:scale-95">
+    <button *ngIf="canCreate" (click)="openAddDialog()" class="bg-[#635bff] hover:bg-[#5851eb] text-white font-bold py-2 px-4 rounded-lg shadow-sm transition-all flex items-center gap-2 text-sm whitespace-nowrap active:scale-95">
       <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add</mat-icon>
       <span>Novo Inventário</span>
     </button>
@@ -137,18 +138,18 @@
             <!-- Actions -->
             <td class="py-3 px-6 align-middle text-right">
               <div class="flex items-center justify-end gap-1 transition-opacity duration-300">
-                <button [routerLink]="['/configuracoes/inventario', row.id, 'itens']" pTooltip="Ver Itens Salvos" tooltipPosition="left" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 hover:border-blue-200 shadow-sm transition-all active:scale-90 border border-transparent">
+                <button [routerLink]="['/configuracoes/inventario', row.id, 'itens']" [attr.aria-label]="'Ver itens do inventário ' + row.codigo" pTooltip="Ver Itens Salvos" tooltipPosition="left" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 hover:border-blue-200 shadow-sm transition-all active:scale-90 border border-transparent">
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">visibility</mat-icon>
                 </button>
                 <div class="w-px h-4 bg-slate-200 mx-1"></div>
-                <button (click)="openAddItems(row.id)" pTooltip="Bipar Novo Item" tooltipPosition="left" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-emerald-50 hover:border-emerald-200 shadow-sm transition-all active:scale-90 border border-transparent">
+                <button *ngIf="canCreate" (click)="openAddItems(row.id)" [attr.aria-label]="'Adicionar peça ao inventário ' + row.codigo" pTooltip="Bipar Novo Item" tooltipPosition="left" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-emerald-50 hover:border-emerald-200 shadow-sm transition-all active:scale-90 border border-transparent">
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">add_shopping_cart</mat-icon>
                 </button>
                 <div class="w-px h-4 bg-slate-200 mx-1" *ngIf="row.status === 'PLANEJADO'"></div>
-                <button *ngIf="row.status === 'PLANEJADO'" (click)="edit(row)" title="Editar Cabeçalho" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#635bff] hover:bg-white hover:border-slate-200 shadow-sm transition-all active:scale-90 border border-transparent">
+                <button *ngIf="row.status === 'PLANEJADO' && canEdit" (click)="edit(row)" [attr.aria-label]="'Editar inventário ' + row.codigo" title="Editar Cabeçalho" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#635bff] hover:bg-white hover:border-slate-200 shadow-sm transition-all active:scale-90 border border-transparent">
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">edit</mat-icon>
                 </button>
-                <button *ngIf="row.status === 'PLANEJADO'" (click)="remove(row)" title="Excluir" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-white hover:border-slate-200 shadow-sm transition-all active:scale-90 border border-transparent">
+                <button *ngIf="row.status === 'PLANEJADO' && canDelete" (click)="remove(row)" [attr.aria-label]="'Excluir inventário ' + row.codigo" title="Excluir" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-white hover:border-slate-200 shadow-sm transition-all active:scale-90 border border-transparent">
                   <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">delete_outline</mat-icon>
                 </button>
               </div>
@@ -163,7 +164,7 @@
                   <mat-icon class="text-3xl text-slate-300">fact_check</mat-icon>
                 </div>
                 <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Nenhum inventário registrado</p>
-                <button (click)="openAddDialog()" class="text-xs text-[#635bff] font-bold hover:text-[#5851eb] transition-colors uppercase tracking-tight">Iniciar primeiro inventário</button>
+                <button *ngIf="canCreate" (click)="openAddDialog()" class="text-xs text-[#635bff] font-bold hover:text-[#5851eb] transition-colors uppercase tracking-tight">Iniciar primeiro inventário</button>
               </div>
             </td>
           </tr>

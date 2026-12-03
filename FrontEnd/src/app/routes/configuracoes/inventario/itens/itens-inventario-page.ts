@@ -4,17 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 import { DialogService, DynamicDialogModule } from 'primeng/dynamicdialog';
 import { MessageService } from 'primeng/api';
-import { HotToastService } from '@ngxpert/hot-toast';
 
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { ItemInventarioService, ItemInventarioResponse, ItemInventarioRequest } from '../item-inventario.service';
 import { InventarioService } from '../inventario.service';
 import { ItemInventarioDialog } from '../item-inventario-dialog';
+import { NgxPermissionsService } from 'ngx-permissions';
+import { environment } from '../../../../../environments/environment';
 
 @Component({
   selector: 'itens-inventario-page',
@@ -26,12 +26,11 @@ import { ItemInventarioDialog } from '../item-inventario-dialog';
     RouterModule,
     ButtonModule,
     InputTextModule,
-    ToastModule,
     TooltipModule,
     MatIconModule,
     DynamicDialogModule
   ],
-  providers: [DialogService, MessageService]
+  providers: [DialogService]
 })
 export class ItensInventarioPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -39,10 +38,12 @@ export class ItensInventarioPage implements OnInit {
   private readonly inventarioService = inject(InventarioService);
   private readonly dialogService = inject(DialogService);
   private readonly confirmationService = inject(ConfirmationService);
-  private readonly toast = inject(HotToastService);
+  private readonly messageService = inject(MessageService);
+  private readonly permissions = inject(NgxPermissionsService);
 
   inventarioId = 0;
   inventarioDescricao = 'Carregando...';
+  inventarioStatus = '';
 
   itensRaw: ItemInventarioResponse[] = [];
   loading = false;
@@ -54,6 +55,25 @@ export class ItensInventarioPage implements OnInit {
 
   first = 0;
   rows = 15;
+
+  get inventarioReadOnly(): boolean {
+    return this.inventarioStatus === 'FINALIZADO' || this.inventarioStatus === 'CANCELADO';
+  }
+
+  get canAdd(): boolean {
+    return environment.uxPreview || !!this.permissions.getPermission('ADMIN')
+      || !!this.permissions.getPermission('perm_inventario_adicionar_inventario');
+  }
+
+  get canEdit(): boolean {
+    return environment.uxPreview || !!this.permissions.getPermission('ADMIN')
+      || !!this.permissions.getPermission('perm_inventario_editar_inventario');
+  }
+
+  get canDelete(): boolean {
+    return environment.uxPreview || !!this.permissions.getPermission('ADMIN')
+      || !!this.permissions.getPermission('perm_inventario_excluir_inventario');
+  }
 
   ngOnInit() {
     this.route.params.subscribe(params => {
@@ -69,7 +89,12 @@ export class ItensInventarioPage implements OnInit {
     this.inventarioService.getById(this.inventarioId).subscribe({
       next: (inv) => {
         this.inventarioDescricao = `${inv.codigo} - ${inv.descricao}`;
-      }
+        this.inventarioStatus = inv.status || '';
+      },
+      error: () => {
+        this.inventarioDescricao = 'Inventário indisponível';
+        this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível carregar o inventário solicitado.' });
+      },
     });
   }
 
@@ -82,7 +107,7 @@ export class ItensInventarioPage implements OnInit {
       },
       error: () => {
         this.loading = false;
-        this.toast.error('Erro ao carregar itens.');
+        this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível carregar os itens deste inventário.' });
       }
     });
   }
@@ -153,6 +178,7 @@ export class ItensInventarioPage implements OnInit {
 
   // --- ACTIONS ---
   openAddItem() {
+    if (this.inventarioReadOnly || !this.canAdd) return;
     const ref = this.dialogService.open(ItemInventarioDialog, {
       header: 'Adicionar Peça Bipada',
       width: '800px',
@@ -168,6 +194,7 @@ export class ItensInventarioPage implements OnInit {
   }
 
   editItem(item: ItemInventarioResponse) {
+    if (this.inventarioReadOnly || !this.canEdit || item.status === 'AJUSTADO') return;
     const ref = this.dialogService.open(ItemInventarioDialog, {
       header: 'Editar Peça Bipada',
       width: '800px',
@@ -194,24 +221,24 @@ export class ItensInventarioPage implements OnInit {
       status: result.status,
       motivoDiferenca: result.motivoDiferenca || '',
       observacoes: result.observacoes || '',
-      usuarioContagem: result.usuarioContagem ? Number(result.usuarioContagem) : undefined,
-      usuarioConferencia: result.usuarioConferencia ? Number(result.usuarioConferencia) : undefined,
       fotoComprovanteUrl: result.fotoComprovanteUrl || '',
     };
 
     const request = id ? this.itemService.update(id, dto) : this.itemService.create(dto);
     request.subscribe({
       next: () => {
-        this.toast.success(id ? 'Peça atualizada' : 'Peça adicionada');
+        this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: id ? 'Peça atualizada.' : 'Peça adicionada.' });
         this.loadItens();
         if (!id && result.continuar) {
           setTimeout(() => this.openAddItem(), 0);
         }
-      }
+      },
+      error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível salvar a peça. Revise os dados e tente novamente.' }),
     });
   }
 
   removeItem(item: ItemInventarioResponse) {
+    if (this.inventarioReadOnly || !this.canDelete || item.status === 'AJUSTADO') return;
     this.confirmationService.confirm({
       title: 'Remover Peça Bipada',
       message: `Certeza que deseja excluir o apontamento da peça <span class="font-semibold">${item.produtoNome}</span>?`,
@@ -223,9 +250,10 @@ export class ItensInventarioPage implements OnInit {
       if (confirmed) {
         this.itemService.delete(item.id).subscribe({
           next: () => {
-            this.toast.success('Apontamento excluído com sucesso');
+            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Apontamento excluído com sucesso.' });
             this.loadItens();
-          }
+          },
+          error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível excluir o apontamento.' }),
         });
       }
     });

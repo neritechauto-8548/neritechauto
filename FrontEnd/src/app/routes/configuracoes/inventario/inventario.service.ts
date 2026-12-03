@@ -45,8 +45,14 @@ export class InventarioService {
   private readonly base = environment.baseUrl + '/v1/inventarios';
 
   private getHeaders(): HttpHeaders {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') tenantId = '1';
+    const stored = this.storage.has('tenantId') ? this.storage.get('tenantId') : null;
+    const tenantValue = stored && typeof stored === 'object'
+      ? (stored as { id?: number; empresaId?: number; tenantId?: number }).id
+        ?? (stored as { empresaId?: number }).empresaId
+        ?? (stored as { tenantId?: number }).tenantId
+      : stored;
+    const tenantId = Number(tenantValue);
+    if (!Number.isSafeInteger(tenantId) || tenantId < 1) throw new Error('Sessão sem empresa ativa. Entre novamente.');
     return new HttpHeaders({
       'X-Tenant-Id': String(tenantId),
       'Accept': 'application/json',
@@ -54,11 +60,16 @@ export class InventarioService {
     });
   }
 
-  listPorEmpresa(empresaId: number, params?: { page?: number; size?: number; sort?: string }): Observable<Page<InventarioResponse>> {
+  listPorEmpresa(empresaId: number, params?: { page?: number; size?: number; sort?: string | string[]; busca?: string }): Observable<Page<InventarioResponse>> {
     let httpParams = new HttpParams();
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
-        if (v !== null && v !== undefined && `${v}` !== '') httpParams = httpParams.set(k, String(v));
+        if (v === null || v === undefined) return;
+        if (Array.isArray(v)) {
+          v.filter(value => value !== '').forEach(value => httpParams = httpParams.append(k, String(value)));
+        } else if (`${v}` !== '') {
+          httpParams = httpParams.set(k, String(v));
+        }
       });
     }
     return this.http.get<Page<InventarioResponse>>(`${this.base}/empresa/${empresaId}`, { params: httpParams, headers: this.getHeaders() });

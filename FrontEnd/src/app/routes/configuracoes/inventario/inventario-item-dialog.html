@@ -4,46 +4,47 @@
 
       <!-- Linha 1 -->
       <div class="md:col-span-3 flex flex-col gap-1">
-        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Código <span class="text-rose-500">*</span></label>
-        <input pInputText [(ngModel)]="form.codigo" placeholder="Ex: INV-001"
+        <label for="inventory-code" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Código <span class="text-rose-500">*</span></label>
+        <input id="inventory-code" pInputText [(ngModel)]="form.codigo" placeholder="Ex: INV-001"
                class="modern-input w-full !text-xs !py-2" />
       </div>
 
       <div class="md:col-span-6 flex flex-col gap-1">
-        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Descrição <span class="text-rose-500">*</span></label>
-        <input pInputText [(ngModel)]="form.descricao" placeholder="Ex: Inventário Mensal"
+        <label for="inventory-description" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Descrição <span class="text-rose-500">*</span></label>
+        <input id="inventory-description" pInputText [(ngModel)]="form.descricao" placeholder="Ex: Inventário Mensal"
                class="modern-input w-full !text-xs !py-2" />
       </div>
 
       <div class="md:col-span-3 flex flex-col gap-1">
-        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Tipo</label>
-        <p-select [options]="tipoOptions" [(ngModel)]="form.tipoInventario" name="tipo"
+        <label id="inventory-type-label" for="inventory-type" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Tipo</label>
+        <p-select inputId="inventory-type" ariaLabelledBy="inventory-type-label" [options]="tipoOptions" [(ngModel)]="form.tipoInventario" name="tipo"
                   styleClass="w-full modern-select !text-xs" />
       </div>
 
       <!-- Linha 2 -->
       <div class="md:col-span-4 flex flex-col gap-1">
-        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Data de Início <span class="text-rose-500">*</span></label>
-        <input pInputText type="date" [(ngModel)]="form.dataInicio"
+        <label for="inventory-start-date" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Data de Início <span class="text-rose-500">*</span></label>
+        <input id="inventory-start-date" pInputText type="date" [(ngModel)]="form.dataInicio"
                class="modern-input w-full uppercase !text-xs !py-2" />
       </div>
 
       <div class="md:col-span-4 flex flex-col gap-1">
-        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Data Fim</label>
-        <input pInputText type="date" [(ngModel)]="form.dataFim"
+        <label for="inventory-end-date" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Data Fim</label>
+        <input id="inventory-end-date" pInputText type="date" [(ngModel)]="form.dataFim"
                class="modern-input w-full uppercase !text-xs !py-2" />
       </div>
 
       <div class="md:col-span-4 flex flex-col gap-1">
-        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Status</label>
-        <p-select [options]="statusOptions" [(ngModel)]="form.status" name="status"
-                  styleClass="w-full modern-select !text-xs" />
+        <label for="inventory-status" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Status</label>
+        <input id="inventory-status" pInputText [value]="form.status" readonly aria-readonly="true"
+               class="modern-input w-full bg-slate-50 !text-xs !py-2" />
+        <small class="text-slate-500">O ciclo de vida do inventário não pode ser alterado por este formulário.</small>
       </div>
 
       <!-- Linha 3 -->
       <div class="md:col-span-12 flex flex-col gap-1">
-        <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Observações Extras</label>
-        <textarea pTextarea [(ngModel)]="form.observacoes" rows="1" class="modern-input w-full resize-none !text-xs !py-2" placeholder="Qualquer nota ou justificativa para este inventário..."></textarea>
+        <label for="inventory-observations" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Observações Extras</label>
+        <textarea id="inventory-observations" pTextarea [(ngModel)]="form.observacoes" rows="1" class="modern-input w-full resize-none !text-xs !py-2" placeholder="Qualquer nota ou justificativa para este inventário..."></textarea>
       </div>
 
     </div>

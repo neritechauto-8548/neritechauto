@@ -7,6 +7,7 @@ import com.neritech.saas.estoque.service.ItemInventarioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/itens-inventario")
+@PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_inventario_visualizar_inventario')")
 @Tag(name = "Itens de InventÃ¡rio", description = "Gerenciamento de itens de inventÃ¡rio")
 public class ItemInventarioController {
 
@@ -25,6 +27,7 @@ public class ItemInventarioController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_inventario_adicionar_inventario')")
     @Operation(summary = "Criar novo item de inventÃ¡rio")
     public ResponseEntity<ItemInventarioResponse> create(@Valid @RequestBody ItemInventarioRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
@@ -54,6 +57,7 @@ public class ItemInventarioController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_inventario_editar_inventario')")
     @Operation(summary = "Atualizar item de inventÃ¡rio")
     public ResponseEntity<ItemInventarioResponse> update(
             @PathVariable Long id,
@@ -62,6 +66,7 @@ public class ItemInventarioController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_inventario_excluir_inventario')")
     @Operation(summary = "Excluir item de inventÃ¡rio")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

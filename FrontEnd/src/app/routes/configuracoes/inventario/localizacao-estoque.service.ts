@@ -25,8 +25,14 @@ export class LocalizacaoEstoqueService {
   private readonly base = environment.baseUrl + '/v1/localizacoes-estoque';
 
   private getHeaders(): HttpHeaders {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') tenantId = '1';
+    const stored = this.storage.has('tenantId') ? this.storage.get('tenantId') : null;
+    const tenantValue = stored && typeof stored === 'object'
+      ? (stored as { id?: number; empresaId?: number; tenantId?: number }).id
+        ?? (stored as { empresaId?: number }).empresaId
+        ?? (stored as { tenantId?: number }).tenantId
+      : stored;
+    const tenantId = Number(tenantValue);
+    if (!Number.isSafeInteger(tenantId) || tenantId < 1) throw new Error('Sessão sem empresa ativa. Entre novamente.');
     return new HttpHeaders({
       'X-Tenant-Id': String(tenantId),
       'Accept': 'application/json'

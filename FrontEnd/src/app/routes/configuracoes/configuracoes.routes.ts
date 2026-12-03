@@ -149,13 +149,23 @@ export const routes: Routes = [
   },
   {
     path: 'inventario',
+    canActivate: [permissionGuard],
     loadComponent: () => import('./inventario/inventario').then(m => m.Inventario),
-    data: { title: 'Inventário' }
+    data: {
+      title: 'Inventário',
+      requiredPermissions: ['ADMIN', 'perm_inventario_visualizar_inventario'],
+      permissionMode: 'any'
+    }
   },
   {
     path: 'inventario/:id/itens',
+    canActivate: [permissionGuard],
     loadComponent: () => import('./inventario/itens/itens-inventario-page').then(m => m.ItensInventarioPage),
-    data: { title: 'Peças Bipadas' }
+    data: {
+      title: 'Peças Bipadas',
+      requiredPermissions: ['ADMIN', 'perm_inventario_visualizar_inventario'],
+      permissionMode: 'any'
+    }
   },
   {
     path: 'questionario-envio',

@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -11,10 +11,11 @@ import { ItemInventarioService, ItemInventarioRequest } from './item-inventario.
 import { LocalStorageService } from '@shared/services/storage.service';
 import { MatIconModule } from '@angular/material/icon';
 import { ConfirmationService } from '@shared/services/confirmation.service';
-import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { RouterModule } from '@angular/router';
 import { ConfirmationDialogComponent } from '@shared/components';
+import { NgxPermissionsService } from 'ngx-permissions';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'inventario',
@@ -28,19 +29,34 @@ import { ConfirmationDialogComponent } from '@shared/components';
     InputTextModule,
     DynamicDialogModule,
     MatIconModule,
-    ToastModule,
     RouterModule,
     ConfirmationDialogComponent
   ],
-  providers: [DialogService, MessageService, ConfirmationService],
+  providers: [DialogService],
 })
-export class Inventario implements OnInit {
+export class Inventario implements OnInit, OnDestroy {
   private readonly dialogService = inject(DialogService);
   private readonly inventarioService = inject(InventarioService);
   private readonly itemService = inject(ItemInventarioService);
   private readonly storage = inject(LocalStorageService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
+  private readonly permissions = inject(NgxPermissionsService);
+
+  get canCreate(): boolean {
+    return environment.uxPreview || !!this.permissions.getPermission('ADMIN')
+      || !!this.permissions.getPermission('perm_inventario_adicionar_inventario');
+  }
+
+  get canEdit(): boolean {
+    return environment.uxPreview || !!this.permissions.getPermission('ADMIN')
+      || !!this.permissions.getPermission('perm_inventario_editar_inventario');
+  }
+
+  get canDelete(): boolean {
+    return environment.uxPreview || !!this.permissions.getPermission('ADMIN')
+      || !!this.permissions.getPermission('perm_inventario_excluir_inventario');
+  }
 
   dialogRef: DynamicDialogRef | null = null;
 
@@ -49,29 +65,56 @@ export class Inventario implements OnInit {
   // Custom Pagination / Search
   searchTerm = '';
   page = 0;
-  size = 1000; // Load all for client-side pagination matching Categoria
+  size = 10;
+  totalRegistros = 0;
   loading = false;
 
-  // Client-side pagination state
   first = 0;
-  rows = 10;
+  rows = this.size;
+  private searchTimeout?: ReturnType<typeof setTimeout>;
 
   ngOnInit() {
     this.load();
   }
 
+  ngOnDestroy() {
+    if (this.searchTimeout) clearTimeout(this.searchTimeout);
+  }
+
   private getEmpresaId(): number {
-    let tenantId = this.storage.has('tenantId') ? (this.storage.get('tenantId') as string | number) : '1';
-    if (!tenantId || typeof tenantId === 'object') tenantId = '1';
-    return Number(tenantId);
+    const stored = this.storage.has('tenantId') ? this.storage.get('tenantId') : null;
+    const tenantValue = stored && typeof stored === 'object'
+      ? (stored as { id?: number; empresaId?: number; tenantId?: number }).id
+        ?? (stored as { empresaId?: number }).empresaId
+        ?? (stored as { tenantId?: number }).tenantId
+      : stored;
+    const empresaId = Number(tenantValue);
+    if (!Number.isSafeInteger(empresaId) || empresaId < 1) throw new Error('Sessão sem empresa ativa. Entre novamente.');
+    return empresaId;
   }
 
   load() {
     this.loading = true;
-    const empresaId = this.getEmpresaId();
-    this.inventarioService.listPorEmpresa(empresaId, { page: this.page, size: this.size, sort: 'dataInicio,desc' }).subscribe({
+    let empresaId: number;
+    try {
+      empresaId = this.getEmpresaId();
+    } catch (error) {
+      this.loading = false;
+      this.itens = [];
+      this.messageService.add({ severity: 'error', summary: 'Sessão indisponível', detail: error instanceof Error ? error.message : 'Entre novamente para consultar inventários.' });
+      return;
+    }
+    this.inventarioService.listPorEmpresa(empresaId, {
+      page: this.page,
+      size: this.size,
+      sort: ['dataInicio,desc', 'id,desc'],
+      busca: this.searchTerm.trim() || undefined,
+    }).subscribe({
       next: resp => {
         this.itens = resp.content || [];
+        this.totalRegistros = resp.totalElements ?? this.itens.length;
+        this.page = resp.number ?? this.page;
+        this.first = this.page * this.rows;
         this.loading = false;
       },
       error: () => {
@@ -83,7 +126,7 @@ export class Inventario implements OnInit {
 
   // --- STATS GETTERS ---
   get totalInventarios() {
-    return this.itens.length;
+    return this.totalRegistros;
   }
 
   get totalEmAndamento() {
@@ -109,21 +152,15 @@ export class Inventario implements OnInit {
 
   // --- FILTER & PAGINATION GETTERS ---
   get filteredItens() {
-    const term = this.searchTerm.trim().toLowerCase();
-    if (!term) return this.itens;
-    return this.itens.filter(i =>
-      (i.descricao && i.descricao.toLowerCase().includes(term)) ||
-      (i.codigo && i.codigo.toLowerCase().includes(term)) ||
-      String(i.id).includes(term)
-    );
+    return this.itens;
   }
 
   get paginatedItens() {
-    return this.filteredItens.slice(this.first, this.first + this.rows);
+    return this.filteredItens;
   }
 
   get totalRecords() {
-    return this.filteredItens.length;
+    return this.totalRegistros;
   }
 
   get rangeStart() {
@@ -135,17 +172,22 @@ export class Inventario implements OnInit {
   }
 
   onSearch() {
+    this.page = 0;
     this.first = 0;
+    if (this.searchTimeout) clearTimeout(this.searchTimeout);
+    this.searchTimeout = setTimeout(() => this.load(), 250);
   }
 
   goPrev() {
-    this.first = Math.max(0, this.first - this.rows);
+    if (this.page === 0 || this.loading) return;
+    this.page--;
+    this.load();
   }
 
   goNext() {
-    if (this.first + this.rows < this.totalRecords) {
-      this.first += this.rows;
-    }
+    if (this.first + this.rows >= this.totalRecords || this.loading) return;
+    this.page++;
+    this.load();
   }
 
   // --- UTILS ---
@@ -155,6 +197,7 @@ export class Inventario implements OnInit {
 
   // --- ACTIONS ---
   openAddDialog() {
+    if (!this.canCreate) return;
     const ref = this.dialogService.open(InventarioItemDialog, {
       header: 'Novo Inventário',
       width: '800px',
@@ -185,7 +228,7 @@ export class Inventario implements OnInit {
                 this.openAddItems(created.id);
               }
             },
-            error: () => {}
+            error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível criar o inventário. Verifique os campos e tente novamente.' })
           });
         } else if (result) {
           this.messageService.add({ severity: 'error', summary: 'Aviso', detail: 'Preencha Código, Descrição e Data de Início' });
@@ -195,6 +238,7 @@ export class Inventario implements OnInit {
   }
 
   openAddItems(inventarioId: number) {
+    if (!this.canCreate) return;
     const ref = this.dialogService.open(ItemInventarioDialog, {
       header: 'Adicionar itens ao inventário',
       width: '800px',
@@ -216,18 +260,17 @@ export class Inventario implements OnInit {
             status: result.status,
             motivoDiferenca: result.motivoDiferenca || '',
             observacoes: result.observacoes || '',
-            usuarioContagem: result.usuarioContagem ? Number(result.usuarioContagem) : undefined,
-            usuarioConferencia: result.usuarioConferencia ? Number(result.usuarioConferencia) : undefined,
             fotoComprovanteUrl: result.fotoComprovanteUrl || '',
           };
           this.itemService.create(dto).subscribe({
             next: () => {
               this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Item adicionado ao inventário' });
+              this.load();
               if (result.continuar) {
                 setTimeout(() => this.openAddItems(inventarioId), 0);
               }
             },
-            error: () => {}
+            error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível adicionar o item. Verifique os dados e tente novamente.' })
           });
         }
       });
@@ -235,6 +278,7 @@ export class Inventario implements OnInit {
   }
 
   edit(row: InventarioResponse) {
+    if (!this.canEdit) return;
     const ref = this.dialogService.open(InventarioItemDialog, {
       header: 'Editar Inventário',
       width: '800px',
@@ -271,7 +315,7 @@ export class Inventario implements OnInit {
               this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Inventário atualizado com sucesso' });
               this.load();
             },
-            error: () => {}
+            error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível atualizar o inventário. Verifique os campos e tente novamente.' })
           });
         }
       });
@@ -279,6 +323,7 @@ export class Inventario implements OnInit {
   }
 
   remove(row: InventarioResponse) {
+    if (!this.canDelete) return;
     this.confirmationService.confirm({
       title: 'Excluir Inventário',
       message: `Tem certeza que deseja excluir o inventário <span class="font-semibold text-slate-900">${row.codigo}</span>?`,
@@ -291,9 +336,12 @@ export class Inventario implements OnInit {
         this.inventarioService.delete(row.id).subscribe({
           next: () => {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Inventário apagado com sucesso' });
+            if (this.first > 0 && this.itens.length === 1) {
+              this.page = Math.max(0, this.page - 1);
+            }
             this.load();
           },
-          error: () => {}
+          error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível excluir o inventário.' })
         });
       }
     });

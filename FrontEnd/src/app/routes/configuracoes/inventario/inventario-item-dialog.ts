@@ -38,13 +38,6 @@ export class InventarioItemDialog implements OnInit {
     { label: 'EMERGENCIAL', value: 'EMERGENCIAL' },
   ];
 
-  statusOptions = [
-    { label: 'PLANEJADO', value: 'PLANEJADO' },
-    { label: 'EM_ANDAMENTO', value: 'EM_ANDAMENTO' },
-    { label: 'FINALIZADO', value: 'FINALIZADO' },
-    { label: 'CANCELADO', value: 'CANCELADO' },
-  ];
-
   cancelar() {
     this.ref.close(null);
   }
