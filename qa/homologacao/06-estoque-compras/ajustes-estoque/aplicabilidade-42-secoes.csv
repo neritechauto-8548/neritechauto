@@ -1,0 +1,43 @@
+secao;aplicabilidade;justificativa
+01;APLICÁVEL;Identidade da tela, rota, branch e objetivo.
+02;APLICÁVEL;Regras de ajuste de saldo em oficina e rastreabilidade.
+03;APLICÁVEL;Limites do ambiente DEV e preservação do workspace.
+04;APLICÁVEL;Health do PostgreSQL, Flyway, backend, Angular e autenticação antes dos testes.
+05;APLICÁVEL;Rota, componente, API, serviço, repositórios e tabelas de saldo/movimento.
+06;APLICÁVEL;Inventário de ações, campos, lista, estados e histórico da tela.
+07;APLICÁVEL;Rastreio de cada requisito e evidência.
+08;APLICÁVEL;Correção de quantidade física, motivo e prevenção de lançamentos ambíguos.
+09;APLICÁVEL;Validação do produto, novo saldo, limites, precisão e motivo.
+10;NÃO APLICÁVEL;A tela não recebe documentos ou dados pessoais brasileiros.
+11;APLICÁVEL;Cria e consulta ajustes; atualização/exclusão não se aplicam a lançamentos imutáveis.
+12;APLICÁVEL;Navegação, busca, selecionar produto, registrar e paginar histórico.
+13;APLICÁVEL;Busca de produto, ordenação e paginação do histórico.
+14;APLICÁVEL;Lançamento imutável e nova correção como forma de retificação.
+15;APLICÁVEL;Ajuste afeta saldo usado diretamente pelo cadastro, Inventários e movimentações.
+16;APLICÁVEL;Validar a jornada direta de produto a ajuste e saldo de Inventário.
+17;APLICÁVEL;Sincronizar as fontes de saldo que as telas e movimentos dependentes usam.
+18;APLICÁVEL;Saldo e livro de movimentações devem persistir atomicamente e em ordem serializada.
+19;APLICÁVEL;Serviço, validação, autorização, transação e tratamento de exceção no backend.
+20;APLICÁVEL;Contratos de opções, consulta paginada e criação do ajuste.
+21;APLICÁVEL;Verificar schema e constraints existentes; sem alteração prevista de migration.
+22;APLICÁVEL;Implementar dentro da arquitetura Angular/Spring/PostgreSQL existente.
+23;APLICÁVEL;Autenticação, autorização, entrada não confiável e proteção contra IDOR.
+24;APLICÁVEL;Exigir permissão específica para visualizar opções e criar ajustes.
+25;APLICÁVEL;Produto, histórico e escrita devem permanecer no tenant autenticado.
+26;APLICÁVEL;Registrar ator, empresa, data, motivo e valores anteriores/posteriores.
+27;APLICÁVEL;Conformidade com os padrões de navegação e interface existentes.
+28;APLICÁVEL;Hierarquia e legibilidade tipográfica da tela.
+29;APLICÁVEL;Validação, foco, cancelamento e confirmação/feedback do formulário.
+30;APLICÁVEL;Estados inicial, carregando, vazio, erro, processamento e sucesso.
+31;APLICÁVEL;Verificar layout em 320, 768 e 1440 px.
+32;APLICÁVEL;Navegação por teclado, semântica, labels, foco e contraste automatizável.
+33;APLICÁVEL;Pesquisa e paginação devem evitar carga desnecessária e resposta sem progresso.
+34;NÃO APLICÁVEL;Não há integração externa no fluxo de ajustes.
+35;NÃO APLICÁVEL;A tela não possui relatório, impressão ou exportação.
+36;APLICÁVEL;Playwright deve autenticar pela sessão real de QA DEV.
+37;APLICÁVEL;Selecionar testes direcionados da tela e contratos backend afetados.
+38;APLICÁVEL;Usar somente produtos e usuários QA fictícios e cenários negativos relevantes.
+39;APLICÁVEL;Reproduzir defeitos, limitar tentativas por causa e testar correções.
+40;APLICÁVEL;Preservar evidências reais e sanitizadas da execução.
+41;APLICÁVEL;Atualizar matriz e checkpoint após os lotes estáveis.
+42;APLICÁVEL;Emitir parecer fiel, revisar diff, commit e publicação.
