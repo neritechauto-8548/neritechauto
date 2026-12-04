@@ -51,7 +51,7 @@ describe('Navegação lateral aprovada', () => {
       .toEqual(['Produtos', 'Consulta de peças', 'Kits', 'Cotações', 'Compras',
         'Entregas & Devoluções', 'Inventários', 'Correções de estoque', 'Transferências de estoque']);
     expect(itens.find(item => item.name === 'Financeiro')?.children?.map(item => item.name))
-      .toEqual(['Contas', 'Pagar & Receber', 'Movimentação financeira', 'Boletos bancários', 'Conciliação bancária']);
+      .toEqual(['Contas', 'Pagar & Receber', 'Movimentação financeira']);
     expect(itens.find(item => item.name === 'Fiscal')?.children?.map(item => item.name))
       .toEqual(['Nota fiscal', 'Manifestação do destinatário', 'Sintegra', 'NCM', 'Inutilizar faixa de numeração']);
     expect(JSON.stringify(itens)).not.toMatch(/CRM|Portal do Cliente|Indicadores|Configurar menu/);
@@ -81,7 +81,7 @@ describe('Navegação lateral aprovada', () => {
     for (const nome of [
       'Agendamentos', 'Diagnósticos',
       'Entregas & Devoluções', 'Correções de estoque', 'Transferências de estoque',
-      'Boletos bancários', 'Conciliação bancária', 'Manifestação do destinatário',
+      'Manifestação do destinatário',
       'Sintegra', 'NCM',
     ]) {
       expect(localizar(itens, nome)?.item.disabled).withContext(nome).toBeTrue();

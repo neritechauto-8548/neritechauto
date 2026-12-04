@@ -279,20 +279,6 @@
               "ADMIN"
             ]
           }
-        },
-        {
-          "name": "Boletos bancários",
-          "route": "boletos",
-          "type": "link",
-          "icon": "document",
-          "disabled": true
-        },
-        {
-          "name": "Conciliação bancária",
-          "route": "conciliacao",
-          "type": "link",
-          "icon": "financeiro",
-          "disabled": true
         }
       ]
     },
