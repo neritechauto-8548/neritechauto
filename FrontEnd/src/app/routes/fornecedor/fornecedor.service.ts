@@ -132,9 +132,11 @@ export class FornecedorService {
       `${this.referencia}/${fornecedorId}/creditos`,
       { headers: this.headers(t), params: { busca, ordem } }));
   }
-  importar(linhas: LinhaImportacaoFornecedor[]): Observable<{ importados: number }> {
-    return this.safe(t => this.http.post<{ importados: number }>(
-      `${this.referencia}/importar`, linhas, { headers: this.headers(t) }));
+  importar(linhas: LinhaImportacaoFornecedor[], nomeArquivo?: string): Observable<{ importados: number; execucaoId: number }> {
+    return this.safe(t => this.http.post<{ importados: number; execucaoId: number }>(
+      `${this.referencia}/importar`, linhas, { headers: nomeArquivo
+        ? this.headers(t).set('X-Importacao-Arquivo', nomeArquivo)
+        : this.headers(t) }));
   }
 
   /** Exclui o fornecedor quando não há registros de negócio vinculados. */

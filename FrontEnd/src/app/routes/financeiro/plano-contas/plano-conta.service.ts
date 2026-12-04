@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -40,8 +40,9 @@ export class PlanoContaService {
   }
 
   criar(request: PlanoContaRequest): Observable<PlanoConta> { return this.http.post<PlanoConta>(this.base, request); }
-  importar(linhas: LinhaImportacaoPlanoConta[]): Observable<{ importados: number }> {
-    return this.http.post<{ importados: number }>(`${this.base}/importar`, linhas);
+  importar(linhas: LinhaImportacaoPlanoConta[], nomeArquivo?: string): Observable<{ importados: number; execucaoId: number }> {
+    const headers = nomeArquivo ? new HttpHeaders({ 'X-Importacao-Arquivo': nomeArquivo }) : undefined;
+    return this.http.post<{ importados: number; execucaoId: number }>(`${this.base}/importar`, linhas, { headers });
   }
   atualizar(id: number, request: PlanoContaRequest): Observable<PlanoConta> { return this.http.put<PlanoConta>(`${this.base}/${id}`, request); }
   excluir(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}`); }

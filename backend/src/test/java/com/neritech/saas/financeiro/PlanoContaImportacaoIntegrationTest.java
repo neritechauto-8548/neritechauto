@@ -36,6 +36,7 @@ class PlanoContaImportacaoIntegrationTest extends AbstractIntegrationTest {
         long empresaA = criarEmpresa("PC-A");
         long empresaB = criarEmpresa("PC-B");
         String adminA = token(empresaA, "admin", "ADMIN");
+        String adminOutroUsuarioA = token(empresaA, "admin-secundario", "ADMIN");
         String adminB = token(empresaB, "admin", "ADMIN");
         String leitorA = token(empresaA, "leitor", "LEITOR");
         String codigoPai = (1000 + Math.floorMod(System.nanoTime(), 9000)) + ".";
@@ -43,12 +44,38 @@ class PlanoContaImportacaoIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> filha = Map.of("codigo", codigoFilha, "descricao", "Conta filha de teste", "receitaDespesa", "D");
         Map<String, Object> pai = Map.of("codigo", codigoPai, "descricao", "Conta pai de teste", "receitaDespesa", "D");
 
-        mvc.perform(post("/v1/financeiro/plano-contas/importar")
+        var importacao = mvc.perform(post("/v1/financeiro/plano-contas/importar")
                 .header("Authorization", "Bearer " + adminA)
+                .header("X-Importacao-Arquivo", "C:\\fakepath\\plano.csv")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(List.of(filha, pai))))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.data.importados").value(2));
+            .andExpect(jsonPath("$.data.importados").value(2))
+            .andReturn();
+        long execucaoId = json.readTree(importacao.getResponse().getContentAsString()).path("data").path("execucaoId").asLong();
+        assertThat(jdbc.queryForObject("select status from importacoes_execucoes where id=?", String.class, execucaoId))
+            .isEqualTo("CONCLUIDA");
+        assertThat(jdbc.queryForObject("select nome_arquivo from importacoes_execucoes where id=?", String.class, execucaoId))
+            .isEqualTo("plano.csv");
+        assertThat(jdbc.queryForObject("select quantidade_importada from importacoes_execucoes where id=?", Integer.class, execucaoId))
+            .isEqualTo(2);
+        mvc.perform(get("/v1/importacoes/execucoes/{id}", execucaoId).header("Authorization", "Bearer " + adminA))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(execucaoId))
+            .andExpect(jsonPath("$.data.status").value("CONCLUIDA"));
+        mvc.perform(get("/v1/importacoes/execucoes").header("Authorization", "Bearer " + adminA)
+                .param("tipo", "PLANO_CONTAS"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.registros[0].nomeArquivo").value("plano.csv"));
+        mvc.perform(get("/v1/importacoes/execucoes").header("Authorization", "Bearer " + adminOutroUsuarioA))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/v1/importacoes/execucoes/{id}", execucaoId).header("Authorization", "Bearer " + adminOutroUsuarioA))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/importacoes/execucoes").header("Authorization", "Bearer " + adminB))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/v1/importacoes/execucoes/{id}", execucaoId).header("Authorization", "Bearer " + adminB))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/importacoes/execucoes").header("Authorization", "Bearer " + leitorA))
+            .andExpect(status().isForbidden());
 
         long idPai = jdbc.queryForObject("select id from fin_plano_contas where empresa_id=? and codigo=?", Long.class, empresaA, codigoPai);
         long idFilha = jdbc.queryForObject("select id from fin_plano_contas where empresa_id=? and codigo=?", Long.class, empresaA, codigoFilha);
@@ -69,6 +96,20 @@ class PlanoContaImportacaoIntegrationTest extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(List.of(Map.of("codigo", "8123.", "descricao", "Não gravar", "receitaDespesa", "R"), duplicada))))
             .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("""
+            select count(*) from importacoes_execucoes
+             where empresa_id=? and usuario_id=(select id from usuarios where empresa_id=? and email like 'admin%@plano-contas.test' limit 1)
+               and tipo_importacao='PLANO_CONTAS' and status='REJEITADA'
+            """, Integer.class, empresaA, empresaA)).isGreaterThan(0);
+        mvc.perform(get("/v1/importacoes/execucoes").header("Authorization", "Bearer " + adminA)
+                .param("tipo", "PLANO_CONTAS"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.registros[0].status").value("REJEITADA"));
+        mvc.perform(get("/v1/importacoes/execucoes").header("Authorization", "Bearer " + adminA)
+                .param("desde", "2099-01-01").param("ate", "2099-01-02"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/v1/importacoes/execucoes").header("Authorization", "Bearer " + adminA)
+                .param("desde", "2026-12-02").param("ate", "2026-12-01"))
+            .andExpect(status().isUnprocessableEntity());
 
         Map<String, Object> linhaDuplicada = Map.of("codigo", codigoPai + "0002", "descricao", "Duplicada no arquivo", "receitaDespesa", "D");
         mvc.perform(post("/v1/financeiro/plano-contas/importar")
@@ -116,7 +157,10 @@ class PlanoContaImportacaoIntegrationTest extends AbstractIntegrationTest {
 
     private String token(long empresaId, String rotulo, String nomeGrupo) throws Exception {
         String email = rotulo + empresaId + "@plano-contas.test";
-        var grupo = grupos.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresaId).comNome(nomeGrupo).build());
+        var grupo = grupos.findAllByEmpresaId(empresaId).stream()
+            .filter(candidato -> candidato.getDescricao().equalsIgnoreCase(nomeGrupo))
+            .findFirst()
+            .orElseGet(() -> grupos.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresaId).comNome(nomeGrupo).build()));
         usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresaId).comEmail(email)
                 .comSenha(codificador.encode("senha123")).comGrupo(grupo).build());
         var resposta = mvc.perform(post("/auth/login").header("X-Tenant-Id", Long.toString(empresaId))

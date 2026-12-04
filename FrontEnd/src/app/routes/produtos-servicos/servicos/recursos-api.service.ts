@@ -128,8 +128,12 @@ export class RecursosApi {
   alterarPrecos(data: { operacao: string; valor: number; areaId: number | null; empresasIds: number[] }) {
     return this.http.post<{ alterados: number }>(`${this.url}/servicos/precos-lote`, data, this.options);
   }
-  importarServicos(dados: { servicos: LinhaServicoImportacao[]; precos: LinhaPrecoServicoImportacao[] }) {
-    return this.http.post<{ importados: number }>(`${this.url}/servicos/importar`, dados, this.options);
+  importarServicos(dados: { servicos: LinhaServicoImportacao[]; precos: LinhaPrecoServicoImportacao[] }, nomeArquivo?: string) {
+    const headers = nomeArquivo
+      ? { ...this.options.headers, 'X-Importacao-Arquivo': nomeArquivo }
+      : this.options.headers;
+    return this.http.post<{ importados: number; execucaoId: number }>(
+      `${this.url}/servicos/importar`, dados, { headers });
   }
   marcas() { return this.http.get<OpcaoRecurso[]>(`${this.url}/marcas`, this.options); }
   modelos(marcaId: number) {

@@ -221,9 +221,9 @@ test('valida máscara, natureza e códigos repetidos de Plano de contas sem envi
   expect(envios).toBe(0);
 });
 
-test('importa contas pai e filha em lote mesmo com a filha primeiro no arquivo', { tag: ['@regression', '@integracoes', '@persistence', '@security'] }, async ({ page }) => {
+test('importa contas pai e filha em lote e consulta o histórico no DEV', { tag: ['@regression', '@integracoes', '@persistence', '@security', '@a11y'] }, async ({ page }) => {
   test.setTimeout(30_000);
-  const codigoPai = `${1000 + Math.floor(Math.random() * 9000)}.`;
+  const codigoPai = `${1000 + (Date.now() % 9000)}.`;
   const codigoFilha = `${codigoPai}0001`;
   await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Plano de contas' }).click();
@@ -243,9 +243,37 @@ test('importa contas pai e filha em lote mesmo com a filha primeiro no arquivo',
   await page.getByRole('dialog', { name: 'Importar contas' }).getByRole('button', { name: 'Importar contas' }).click();
   const resposta = await envio;
   expect(resposta.status()).toBe(201);
-  expect(await resposta.json()).toEqual({ data: { importados: 2 }, message: null, code: null, errors: null, timestamp: expect.any(String) });
+  const payload = await resposta.json();
+  expect(payload).toEqual({ data: { importados: 2, execucaoId: expect.any(Number) }, message: null, code: null, errors: null, timestamp: expect.any(String) });
   await expect(page.getByRole('heading', { name: 'Importação concluída' })).toBeVisible();
   await expect(page.getByText('2 conta(s) foram gravadas no plano de contas da empresa autenticada.')).toBeVisible();
+  await expect(page.locator('.historico-execucao-id')).toContainText(`#${payload.data.execucaoId}`);
+  await page.getByRole('button', { name: 'Ver histórico' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Histórico', exact: true })).toBeVisible();
+  await page.getByRole('combobox').selectOption('PLANO_CONTAS');
+  await page.getByRole('button', { name: 'Filtrar e atualizar' }).click();
+  const execucao = page.locator('.historico-item').first();
+  await expect(execucao).toContainText('plano-contas-qa.csv');
+  await expect(execucao).toContainText('Concluída');
+  await execucao.click();
+  await expect(page.getByRole('heading', { name: `Execução #${payload.data.execucaoId}` })).toBeVisible();
+  await expect(page.locator('.historico-detalhe')).toContainText('Importados: 2');
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  const auditoriaHistorico = await new AxeBuilder({ page })
+    .include('.importacao-backdrop')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  if (auditoriaHistorico.violations.length) {
+    console.error(JSON.stringify(auditoriaHistorico.violations.map(violacao => ({
+      id: violacao.id,
+      help: violacao.help,
+      nodes: violacao.nodes.map(no => ({ target: no.target, html: no.html, summary: no.failureSummary })),
+    })), null, 2));
+  }
+  expect(auditoriaHistorico.violations.map(violacao => ({ id: violacao.id, impact: violacao.impact }))).toEqual([]);
 });
 
 test('recusa regras específicas de Serviços antes de habilitar a gravação', { tag: ['@regression', '@integracoes', '@csv', '@security'] }, async ({ page }) => {
@@ -362,6 +390,21 @@ test('confirma, persiste e rejeita duplicidade no catálogo de Serviços do tena
   await expect(page.locator('.erro-selecao')).toContainText('Já existe um serviço cadastrado com este código nesta empresa.');
   await expect(page.locator('.erro-selecao')).toContainText('Nenhum serviço foi gravado; o lote foi rejeitado por completo.');
 
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Histórico' }).click();
+  await page.getByRole('combobox').selectOption('SERVICOS');
+  await page.getByRole('button', { name: 'Filtrar e atualizar' }).click();
+  const rejeitada = page.locator('.historico-item').first();
+  await expect(rejeitada).toContainText('servico-duplicado.csv');
+  await expect(rejeitada).toContainText('Rejeitada');
+  await rejeitada.click();
+  await expect(page.locator('.historico-mensagem')).toHaveText('Lote rejeitado. Nenhum registro foi gravado.');
+  const relatorio = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar resumo da rejeição (CSV)' }).click();
+  const downloadRelatorio = await relatorio;
+  expect(downloadRelatorio.suggestedFilename()).toMatch(/^resumo-rejeicao-importacao-\d+\.csv$/);
+  const conteudoRelatorio = await readFile((await downloadRelatorio.path())!, 'utf8');
+  expect(conteudoRelatorio.replace(/^\uFEFF/, '')).toContain('Lote rejeitado. Nenhum registro foi gravado.');
+
   await page.goto('/produtos-servicos/servicos', { waitUntil: 'domcontentloaded' });
   await page.getByRole('searchbox', { name: 'Pesquisar por descrição' }).fill(`Serviço QA ${codigo}`);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
@@ -405,8 +448,8 @@ test('recusa extensão inválida, aponta erros reais de cabeçalho e linha e exp
   expect(relatorio).toContain("'=1+1");
 
   await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Histórico' }).click();
-  await expect(page.getByRole('heading', { name: 'Histórico indisponível' })).toBeVisible();
-  await expect(page.getByText('Nenhuma importação é exibida como concluída ou falha.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Histórico', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Filtros do histórico' })).toBeVisible();
 });
 
 test('interrompe o CSV quando excede o limite de linhas do modelo', { tag: ['@regression', '@integracoes', '@csv'] }, async ({ page }) => {

@@ -9,6 +9,7 @@ import { ConfirmationService } from '@shared/services/confirmation.service';
 import { FornecedorService, LinhaImportacaoFornecedor } from '../fornecedor/fornecedor.service';
 import { LinhaImportacaoPlanoConta, PlanoContaService } from '../financeiro/plano-contas/plano-conta.service';
 import { LinhaServicoImportacao, RecursosApi } from '../produtos-servicos/servicos/recursos-api.service';
+import { ExecucaoImportacao, HistoricoImportacao, ImportacaoExecucaoService, TipoExecucaoImportacao } from './importacao-execucao.service';
 import { compararCabecalhoCsv, percorrerCsv, protegerFormulaCsv, validarArquivoSelecionadoCsv, validarValorCampoCsv } from './importacoes-csv';
 
 type TipoImportacao = {
@@ -36,6 +37,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   private readonly recursosApi = inject(RecursosApi);
   private readonly fornecedoresApi = inject(FornecedorService);
   private readonly planoContasApi = inject(PlanoContaService);
+  private readonly historicoApi = inject(ImportacaoExecucaoService);
   private readonly confirmacoes = inject(ConfirmationService);
   private readonly mensagens = inject(MessageService);
   private readonly tamanhoMaximoCsv = 200 * 1024 * 1024;
@@ -129,6 +131,16 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   private linhasContasCsv: LinhaImportacaoPlanoConta[] = [];
   salvandoImportacao = false;
   quantidadeImportada = 0;
+  idExecucaoImportacao: number | null = null;
+  historico: HistoricoImportacao = { registros: [], total: 0 };
+  historicoCarregando = false;
+  erroHistorico = '';
+  tipoFiltroHistorico: TipoExecucaoImportacao | '' = '';
+  desdeHistorico = '';
+  ateHistorico = '';
+  execucaoSelecionada: ExecucaoImportacao | null = null;
+  detalheCarregando = false;
+  private requisicaoHistorico = 0;
   mostrarCampos = true;
   filtrosAbertos = false;
   readonly passosIcones = ['cloud_upload', 'assignment_turned_in', 'checklist', 'settings'];
@@ -520,10 +532,74 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasFornecedoresCsv = [];
     this.linhasContasCsv = [];
     this.quantidadeImportada = 0;
+    this.idExecucaoImportacao = null;
     if (this.seletorCsv) this.seletorCsv.nativeElement.value = '';
   }
 
-  selecionarEstado(estado: string): void { this.estado = estado; }
+  selecionarEstado(estado: string): void {
+    this.estado = estado;
+    this.execucaoSelecionada = null;
+    if (estado === 'historico') this.carregarHistorico();
+  }
+
+  carregarHistorico(): void {
+    const requisicao = ++this.requisicaoHistorico;
+    this.historicoCarregando = true;
+    this.erroHistorico = '';
+    this.execucaoSelecionada = null;
+    this.historicoApi.listar({ tipo: this.tipoFiltroHistorico, desde: this.desdeHistorico, ate: this.ateHistorico }).subscribe({
+      next: historico => {
+        if (requisicao !== this.requisicaoHistorico) return;
+        this.historico = historico;
+        this.historicoCarregando = false;
+      },
+      error: () => {
+        if (requisicao !== this.requisicaoHistorico) return;
+        this.historicoCarregando = false;
+        this.erroHistorico = 'Não foi possível carregar o histórico da empresa autenticada. Tente atualizar novamente.';
+      },
+    });
+  }
+
+  abrirExecucao(id: number): void {
+    this.detalheCarregando = true;
+    this.execucaoSelecionada = null;
+    this.historicoApi.obter(id).subscribe({
+      next: execucao => { this.execucaoSelecionada = execucao; this.detalheCarregando = false; },
+      error: () => {
+        this.detalheCarregando = false;
+        this.erroHistorico = 'Não foi possível abrir esta execução. Atualize o histórico e tente novamente.';
+      },
+    });
+  }
+
+  nomeTipoHistorico(tipo: TipoExecucaoImportacao): string {
+    return tipo === 'SERVICOS' ? 'Serviços' : tipo === 'FORNECEDORES' ? 'Fornecedores' : 'Plano de contas';
+  }
+
+  rotuloStatusHistorico(status: ExecucaoImportacao['status']): string {
+    return status === 'CONCLUIDA' ? 'Concluída' : status === 'REJEITADA' ? 'Rejeitada' : 'Em andamento';
+  }
+
+  baixarResumoRejeicao(execucao: ExecucaoImportacao): void {
+    if (execucao.status !== 'REJEITADA') return;
+    const linhas = [
+      ['ID da execução', 'Tipo', 'Arquivo', 'Status', 'Erro'],
+      [String(execucao.id), this.nomeTipoHistorico(execucao.tipo), execucao.nomeArquivo,
+        this.rotuloStatusHistorico(execucao.status), execucao.mensagem ?? 'Lote rejeitado.'],
+    ];
+    const csv = `\uFEFF${linhas.map(linha => linha.map(valor =>
+      `"${protegerFormulaCsv(valor).replaceAll('"', '""')}"`).join(';')).join('\r\n')}\r\n`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `resumo-rejeicao-importacao-${execucao.id}.csv`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
   icone(tipo: TipoImportacao): string { return tipo.icone; }
 
   confirmarImportacao(): void {
@@ -545,11 +621,12 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
       this.salvandoImportacao = true;
       this.mensagemErroCsv = '';
       const requisicao = tipo === 'Serviços'
-        ? this.recursosApi.importarServicos({ servicos, precos: [] })
-        : tipo === 'Fornecedores' ? this.fornecedoresApi.importar(fornecedores) : this.planoContasApi.importar(contas);
+        ? this.recursosApi.importarServicos({ servicos, precos: [] }, this.nomeArquivoCsv)
+        : tipo === 'Fornecedores' ? this.fornecedoresApi.importar(fornecedores, this.nomeArquivoCsv) : this.planoContasApi.importar(contas, this.nomeArquivoCsv);
       requisicao.subscribe({
         next: resposta => {
           this.quantidadeImportada = resposta.importados;
+          this.idExecucaoImportacao = resposta.execucaoId;
           this.estado = 'sucesso';
           this.salvandoImportacao = false;
           const substantivo = tipo === 'Serviços' ? 'serviço(s)' : tipo === 'Fornecedores' ? 'fornecedor(es)' : 'conta(s)';

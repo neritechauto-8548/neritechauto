@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
+import com.neritech.saas.importacoes.service.ImportacaoExecucaoService;
 import com.neritech.saas.produtoServico.dto.FornecedorRequest;
 import com.neritech.saas.produtoServico.service.FornecedorService;
 import java.math.BigDecimal;
@@ -28,10 +29,12 @@ public class FornecedorReferenciaController {
     private final UsuarioRepository usuarios;
     private final ObjectMapper json;
     private final FornecedorService fornecedores;
+    private final ImportacaoExecucaoService importacoes;
 
     public FornecedorReferenciaController(JdbcTemplate jdbc, UsuarioRepository usuarios,
-            ObjectMapper json, FornecedorService fornecedores) {
+            ObjectMapper json, FornecedorService fornecedores, ImportacaoExecucaoService importacoes) {
         this.jdbc=jdbc; this.usuarios=usuarios; this.json=json; this.fornecedores=fornecedores;
+        this.importacoes=importacoes;
     }
 
     private static void fail(String reason) {
@@ -252,7 +255,10 @@ public class FornecedorReferenciaController {
     @PostMapping("/importar")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('PS_INC_FORN') or hasAuthority('FORNECEDOR_CRIAR')")
-    public Map<String,Integer> importar(@RequestBody List<LinhaImportacao> linhas) {
+    public Map<String,Object> importar(@RequestBody List<LinhaImportacao> linhas,
+            @RequestHeader(value = "X-Importacao-Arquivo", required = false) String nomeArquivo) {
+        long execucao = importacoes.iniciar("FORNECEDORES", nomeArquivo, linhas == null ? 0 : linhas.size());
+        try {
         if(linhas==null||linhas.isEmpty()||linhas.size()>500)fail("Importe de 1 a 500 fornecedores.");
         Set<String> documentos=new HashSet<>();
         for(LinhaImportacao l:linhas){
@@ -306,6 +312,11 @@ public class FornecedorReferenciaController {
             fornecedores.create(json.convertValue(data,FornecedorRequest.class));
             count++;
         }
-        return Map.of("importados",count);
+        importacoes.concluir(execucao, count);
+        return Map.of("importados",count, "execucaoId", execucao);
+        } catch (RuntimeException erro) {
+            importacoes.rejeitar(execucao);
+            throw erro;
+        }
     }
 }

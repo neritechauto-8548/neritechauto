@@ -4,6 +4,7 @@ import com.neritech.saas.financeiro.dto.PlanoContaRequest;
 import com.neritech.saas.financeiro.dto.PlanoContaResponse;
 import com.neritech.saas.financeiro.service.PlanoContaService;
 import com.neritech.saas.gestaoUsuarios.service.UsuarioService;
+import com.neritech.saas.importacoes.service.ImportacaoExecucaoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ public class PlanoContaController {
 
     private final PlanoContaService service;
     private final UsuarioService usuarioService;
+    private final ImportacaoExecucaoService importacoes;
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_plano_contas_visualizar_planos_contas')")
@@ -50,14 +52,25 @@ public class PlanoContaController {
     }
 
     @PostMapping("/importar")
+    @org.springframework.transaction.annotation.Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('perm_plano_contas_adicionar_planos_contas','perm_plano_contas_cadastro_planos_conta')")
     @Operation(summary = "Importar contas em lote")
-    public ResponseEntity<PlanoContaService.ResultadoImportacao> importar(
-            @RequestBody java.util.List<PlanoContaService.LinhaImportacao> linhas) {
+    public ResponseEntity<ResultadoImportacao> importar(
+            @RequestBody java.util.List<PlanoContaService.LinhaImportacao> linhas,
+            @RequestHeader(value = "X-Importacao-Arquivo", required = false) String nomeArquivo) {
         var usuario = usuarioService.getCurrentUser();
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.importar(usuario.getEmpresaId(), usuario.getId(), linhas));
+        long execucao = importacoes.iniciar("PLANO_CONTAS", nomeArquivo, linhas == null ? 0 : linhas.size());
+        try {
+            var resultado = service.importar(usuario.getEmpresaId(), usuario.getId(), linhas);
+            importacoes.concluir(execucao, resultado.importados());
+            return ResponseEntity.status(HttpStatus.CREATED).body(new ResultadoImportacao(resultado.importados(), execucao));
+        } catch (RuntimeException erro) {
+            importacoes.rejeitar(execucao);
+            throw erro;
+        }
     }
+
+    public record ResultadoImportacao(int importados, long execucaoId) {}
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_plano_contas_editar_planos_contas')")

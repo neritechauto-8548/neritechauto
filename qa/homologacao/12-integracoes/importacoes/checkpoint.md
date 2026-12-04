@@ -1,5 +1,17 @@
 # Checkpoint — Importações
 
+## Estado atual — 04/12/2026, Marco 5
+
+- Branch `neritech/master`; base versionada antes deste checkpoint `294cc2e9` (`feat(importacoes): integrar plano de contas`).
+- **Progresso: 9/11 controles APROVADOS, 2/11 REPROVADOS, 0 BLOQUEADOS.** IM-08 e IM-09 avançaram após a integração do histórico; IM-06 e IM-07 continuam reprovados. A tela não está integralmente homologada.
+- Aplicabilidade preservada: 40/42 seções; 02 e 34 não aplicáveis, justificadas em `aplicabilidade-42-secoes.csv`.
+- Migration V386 foi aplicada e validada no PostgreSQL DEV 16.16. Serviços, Fornecedores e Plano de Contas agora registram IDs e estados reais; a API restringe a consulta por empresa e usuário, os filtros têm limites verificáveis e nenhum conteúdo do CSV é armazenado no histórico.
+- A tela mostra filtros, lista, detalhe e resumo CSV seguro de rejeição. Importações são síncronas e transacionais: fila e cancelamento não se aplicam. O histórico atualizado passou pelas verificações responsivas e Axe A/AA.
+- Verificações deste marco: build Angular development **sucesso em 56,0 s**; Playwright da tela: 11/12 no primeiro ciclo, com a única falha em uma expectativa antiga “Histórico indisponível”; asserção atualizada e caso retestado **1/1 em 4,5 s** (12 cenários distintos aprovados, sem repetir os 11 que passaram); backend dirigido **11/11** no lote anterior e reteste de `PlanoContaImportacaoIntegrationTest` **1/1**, incluindo isolamento entre dois usuários da mesma empresa (39,58 s de teste; 44,73 s Maven). DEV validado em PostgreSQL 16.16/Flyway V386; backend iniciou em 27 s e Angular em 55–57 s.
+- Pendências de produto: IM-06 exige política de duplicidade e resultados por linha; IM-07 exige integração segura e transacional para os seis modelos restantes (Clientes, Veículos, Peças, NCM, Financeiro e Ordens de serviço). Os contratos inseguros ou sem mapeamento descritos adiante continuam sem alteração; não habilitar gravação baseada nesses contratos.
+- **Próxima retomada:** continuar IM-06/07 somente em integrações cujo contrato completo, tenant/permissão, retenção de campos e atomicidade possam ser comprovados. Não repetir IM-08/09/11 sem mudança que os afete. Se produto não fornecer modelo seguro para os seis tipos, registrar o bloqueio funcional e concluir controles independentes; não declarar homologação integral.
+
+
 ## Retomada — 04/12/2026
 
 - Rota: `/importacoes/visual` (com redirecionamento de `/importacoes`); branch `neritech/master`.
@@ -68,7 +80,7 @@
 - **IM-09 — Reprovado:** download de erros locais e mensagem de rejeição real funcionam, mas ID, fila, detalhe e cancelamento de execução persistida dependem de serviço de histórico ainda ausente.
 - **IM-10 — Aprovado para as operações atuais:** sessão, permissões dos endpoints de Serviços, Fornecedores e Plano de Contas, negação a perfil LEITOR e isolamento entre empresas foram verificados. Seis importações desabilitadas não enviam arquivos; suas futuras APIs exigirão validação própria.
 
-## Próxima retomada
+## Próxima retomada antes do Marco 5 (histórica)
 
 Continuar em IM-06/07: mapear Clientes, Veículos, Peças, NCM e Financeiro; não ligar o endpoint de OS ao CSV histórico, pois seus contratos têm semânticas distintas. Integrar somente quando todos os campos tiverem destino, tenant/permissão forem aplicados e a atomicidade for comprovada. Manter os seis desabilitados até cumprir esses critérios. Depois retomar histórico/ciclo (IM-08/09). Não considerar o progresso atual como homologação integral.
 

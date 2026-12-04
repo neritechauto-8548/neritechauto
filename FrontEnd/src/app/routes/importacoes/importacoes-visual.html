@@ -58,7 +58,7 @@
             }
           } @else if (estado === 'sucesso') {
             <section class="cartao-estado"><span class="estado-icone">✓</span><h2>Importação concluída</h2><p>{{ mensagemSucessoImportacao }}</p></section>
-            <div class="aviso azul"><b>Histórico de importações indisponível</b><p>Este resultado real permanece nesta tela até sair dela. A API ainda não registra execuções para consulta posterior no Histórico.</p></div>
+            @if (idExecucaoImportacao) { <p class="historico-execucao-id">Execução registrada: <strong>#{{ idExecucaoImportacao }}</strong></p> }
           } @else {
             <section class="secao-inicio"><h3>▤ &nbsp; Prepare o arquivo</h3><p>Use o modelo para manter os cabeçalhos e formatos esperados.</p></section>
             <div class="aviso azul aviso-confirmacao"><span class="material-icons">verified_user</span>A validação verifica os dados no navegador. A gravação ainda depende da integração do tipo selecionado.</div>
@@ -87,8 +87,47 @@
             }
           }
         } @else {
-          <header class="titulo-pagina"><div class="material-icons">history</div><div><h2>Histórico</h2><p>Os resultados de importações aparecerão aqui quando o serviço estiver integrado</p></div></header>
-          <section class="cartao-estado"><span class="estado-icone">history</span><h2>Histórico indisponível</h2><p>Esta tela ainda não está conectada a um serviço de histórico. Nenhuma importação é exibida como concluída ou falha.</p></section>
+          <header class="titulo-pagina"><div class="material-icons">history</div><div><h2>Histórico</h2><p>Execuções do seu usuário, ordenadas da mais recente para a mais antiga</p></div></header>
+          <section class="historico-filtros" aria-label="Filtros do histórico">
+            <label>Tipo
+              <select [(ngModel)]="tipoFiltroHistorico">
+                <option value="">Todos os tipos integrados</option><option value="SERVICOS">Serviços</option><option value="FORNECEDORES">Fornecedores</option><option value="PLANO_CONTAS">Plano de contas</option>
+              </select>
+            </label>
+            <label>Desde <input type="date" [(ngModel)]="desdeHistorico"></label>
+            <label>Até <input type="date" [(ngModel)]="ateHistorico"></label>
+            <button type="button" (click)="carregarHistorico()" [disabled]="historicoCarregando">{{ historicoCarregando ? 'Atualizando…' : 'Filtrar e atualizar' }}</button>
+          </section>
+          @if (erroHistorico) { <p class="erro-selecao" role="alert">{{ erroHistorico }}</p> }
+          @if (historicoCarregando) {
+            <section class="cartao-estado"><h2>Carregando histórico…</h2></section>
+          } @else if (!erroHistorico && historico.registros.length === 0) {
+            <section class="cartao-estado"><span class="estado-icone">history</span><h2>Nenhuma importação encontrada</h2><p>O histórico registra as importações confirmadas deste usuário. Os arquivos e seus dados não são armazenados.</p></section>
+          } @else if (!erroHistorico) {
+            <p class="historico-contagem">{{ historico.registros.length }} de {{ historico.total }} execução(ões) · exibindo até 100 registros mais recentes</p>
+            <section class="historico-lista" aria-label="Execuções de importação">
+              @for (execucao of historico.registros; track execucao.id) {
+                <button type="button" class="historico-item" (click)="abrirExecucao(execucao.id)">
+                  <span><strong>{{ nomeTipoHistorico(execucao.tipo) }}</strong><small>{{ execucao.nomeArquivo }} · {{ execucao.inicio | date:'dd/MM/yyyy HH:mm' }}</small></span>
+                  <span class="historico-status" [class.erro-status]="execucao.status === 'REJEITADA'">{{ rotuloStatusHistorico(execucao.status) }}</span>
+                  <span class="historico-quantidade">{{ execucao.quantidadeImportada }} importado(s)</span>
+                </button>
+              }
+            </section>
+          }
+          @if (detalheCarregando) { <section class="historico-detalhe"><p>Carregando execução…</p></section> }
+          @if (execucaoSelecionada) {
+            <section class="historico-detalhe" aria-live="polite">
+              <header><h3>Execução #{{ execucaoSelecionada.id }}</h3><button type="button" aria-label="Fechar detalhe" (click)="execucaoSelecionada = null">×</button></header>
+              <p><strong>{{ nomeTipoHistorico(execucaoSelecionada.tipo) }}</strong> · {{ execucaoSelecionada.nomeArquivo }}</p>
+              <p>Status: <strong>{{ rotuloStatusHistorico(execucaoSelecionada.status) }}</strong></p>
+              <p>Solicitados: {{ execucaoSelecionada.quantidadeSolicitada }} · Importados: {{ execucaoSelecionada.quantidadeImportada }}</p>
+              <p>Início: {{ execucaoSelecionada.inicio | date:'dd/MM/yyyy HH:mm:ss' }}@if (execucaoSelecionada.fim) { · Fim: {{ execucaoSelecionada.fim | date:'dd/MM/yyyy HH:mm:ss' }} }</p>
+              @if (execucaoSelecionada.mensagem) { <p class="historico-mensagem">{{ execucaoSelecionada.mensagem }}</p> }
+              @if (execucaoSelecionada.status === 'REJEITADA') { <button type="button" class="botao" (click)="baixarResumoRejeicao(execucaoSelecionada)">⇩ &nbsp; Baixar resumo da rejeição (CSV)</button> }
+            </section>
+          }
+          <p class="historico-nota">Importações são síncronas e transacionais; não há fila nem execução cancelável. O histórico exibe apenas o usuário atual e não armazena o conteúdo do CSV.</p>
         }
       </main>
     </div>
@@ -98,7 +137,7 @@
       @else if (estado === 'arquivo-selecionado') { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao verde-botao" [disabled]="validandoCsv" (click)="validarArquivoCsv()">{{ validandoCsv ? 'Validando…' : 'Validar arquivo' }}</button> }
       @else if (estado === 'erro-linhas' || estado === 'erro-cabecalho') { <button type="button" class="botao" [disabled]="!errosCsv.length" (click)="baixarRelatorioErrosCsv()">⇩ &nbsp; Baixar relatório de erros</button><button type="button" class="botao verde-botao" (click)="limparImportacao()">⟳ &nbsp; Corrigir arquivo</button> }
       @else if (estado === 'revisao') { <button type="button" class="botao" [disabled]="salvandoImportacao" (click)="limparImportacao()">Descartar arquivo</button><button type="button" class="botao verde-botao" [class.desabilitado]="!integracaoDisponivel" [disabled]="!integracaoDisponivel || salvandoImportacao" [title]="integracaoDisponivel ? 'Enviar o lote validado para o cadastro autenticado' : 'O serviço deste tipo ainda não está integrado'" (click)="confirmarImportacao()">{{ salvandoImportacao ? 'Importando…' : textoBotaoImportar }}</button> }
-      @else if (estado === 'sucesso') { <button type="button" class="botao verde-botao" (click)="limparImportacao()">Nova importação</button> }
+      @else if (estado === 'sucesso') { <button type="button" class="botao" (click)="selecionarEstado('historico')">Ver histórico</button><button type="button" class="botao verde-botao" (click)="limparImportacao()">Nova importação</button> }
       @else { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao desabilitado" disabled>➤ &nbsp; Validar arquivo</button> }
     </footer>
 

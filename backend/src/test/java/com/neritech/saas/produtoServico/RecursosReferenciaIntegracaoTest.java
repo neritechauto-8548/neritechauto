@@ -172,9 +172,12 @@ class RecursosReferenciaIntegracaoTest extends AbstractIntegrationTest {
         long subareaId = area.path("subareas").get(0).get("id").asLong();
         mvc.perform(get(areas + "/{id}", areaId).header("Authorization", "Bearer " + b)).andExpect(status().isNotFound());
         Map<String, Object> linha = Map.of("codigo", "IT-CSV", "descricao", "Avaliação d’óleo", "area", "Mecânica & elétrica", "subarea", "Freios", "unidade", "Hr", "tempo", 1.5, "observacao", "Importado pelo centro QA");
-        enviar(post(servicos + "/importar"), a, Map.of("servicos", java.util.List.of(linha),
+        var servicoImportado = enviar(post(servicos + "/importar"), a, Map.of("servicos", java.util.List.of(linha),
                 "precos", java.util.List.of(Map.of("codigo", "IT-CSV", "preco", 150, "custoFixo", 20, "comissao", 5))))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data.importados").value(1));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.importados").value(1)).andReturn();
+        long idExecucaoServico = json.readTree(servicoImportado.getResponse().getContentAsString()).path("data").path("execucaoId").asLong();
+        assertThat(jdbc.queryForObject("select status from importacoes_execucoes where id=?", String.class, idExecucaoServico))
+                .isEqualTo("CONCLUIDA");
         mvc.perform(get(servicos + "/pagina").header("Authorization", "Bearer " + a).param("codigo", "IT-CSV").param("areaId", "" + areaId))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
             .andExpect(jsonPath("$.data.registros[0].subareaId").value(subareaId))
@@ -193,6 +196,11 @@ class RecursosReferenciaIntegracaoTest extends AbstractIntegrationTest {
                 Map.of("codigo", "IT-ROLLBACK", "descricao", "Código repetido", "area", "Área rollback QA", "subarea", "", "unidade", "Hr", "tempo", 1));
         enviar(post(servicos + "/importar"), a, Map.of("servicos", duplicadas, "precos", java.util.List.of()))
             .andExpect(status().isUnprocessableEntity());
+        assertThat(jdbc.queryForObject("""
+            select count(*) from importacoes_execucoes where empresa_id=? and usuario_id=(
+                select id from usuarios where empresa_id=? and email='a' || ? || '@integracao.test'
+            ) and tipo_importacao='SERVICOS' and status='REJEITADA'
+            """, Integer.class, empresaA, empresaA, empresaA)).isGreaterThan(0);
         assertThat(jdbc.queryForObject("select count(*) from servicos where empresa_id=? and codigo='IT-ROLLBACK'", Integer.class, empresaA))
             .isZero();
         assertThat(jdbc.queryForObject("select count(*) from departamentos_contabio where empresa_id=? and lower(descricao)=lower(?)",

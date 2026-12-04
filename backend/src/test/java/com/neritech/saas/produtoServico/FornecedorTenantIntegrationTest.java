@@ -93,11 +93,17 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
             .andExpect(status().isUnprocessableEntity());
         assertThat(jdbc.queryForObject("select count(*) from fornecedores where empresa_id=?",
                 Long.class, empresaA)).isZero();
-        mvc.perform(post("/v1/fornecedores/referencia/importar")
+        var importacao = mvc.perform(post("/v1/fornecedores/referencia/importar")
                 .header("Authorization", "Bearer " + adminA)
+                .header("X-Importacao-Arquivo", "fornecedores.csv")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(java.util.List.of(linha))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.importados").value(1)).andReturn();
+        long execucaoId = json.readTree(importacao.getResponse().getContentAsString()).path("data").path("execucaoId").asLong();
+        assertThat(jdbc.queryForObject("select status from importacoes_execucoes where id=?", String.class, execucaoId))
+            .isEqualTo("CONCLUIDA");
+        assertThat(jdbc.queryForObject("select nome_arquivo from importacoes_execucoes where id=?", String.class, execucaoId))
+            .isEqualTo("fornecedores.csv");
         long fornecedorId = jdbc.queryForObject("select id from fornecedores where empresa_id=? and cnpj=?",
                 Long.class, empresaA, "11222333000181");
         mvc.perform(get("/v1/fornecedores/{id}", fornecedorId)

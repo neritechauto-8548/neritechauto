@@ -6,6 +6,7 @@ import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.empresa.dto.DepartamentoContabioRequest;
 import com.neritech.saas.empresa.service.DepartamentoContabioService;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
+import com.neritech.saas.importacoes.service.ImportacaoExecucaoService;
 import com.neritech.saas.produtoServico.dto.ServicoRequest;
 import com.neritech.saas.produtoServico.service.ServicoService;
 import jakarta.validation.Valid;
@@ -36,14 +37,17 @@ public class RecursosReferenciaController {
     private final DepartamentoContabioService areas;
     private final UsuarioRepository usuarios;
     private final ObjectMapper mapper;
+    private final ImportacaoExecucaoService importacoes;
 
     public RecursosReferenciaController(JdbcTemplate jdbc, ServicoService servicos,
-            DepartamentoContabioService areas, UsuarioRepository usuarios, ObjectMapper mapper) {
+            DepartamentoContabioService areas, UsuarioRepository usuarios, ObjectMapper mapper,
+            ImportacaoExecucaoService importacoes) {
         this.jdbc = jdbc;
         this.servicos = servicos;
         this.areas = areas;
         this.usuarios = usuarios;
         this.mapper = mapper;
+        this.importacoes = importacoes;
     }
 
     private static void invalid(String message) { throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, message); }
@@ -503,7 +507,11 @@ public class RecursosReferenciaController {
     @PostMapping("/servicos/importar")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PS_INC_SERV')")
-    public Map<String,Integer> importarServicos(@RequestBody EntradaImportacaoServicos entrada) {
+    public Map<String,Object> importarServicos(@RequestBody EntradaImportacaoServicos entrada,
+            @RequestHeader(value = "X-Importacao-Arquivo", required = false) String nomeArquivo) {
+        long execucao = importacoes.iniciar("SERVICOS", nomeArquivo,
+                entrada == null || entrada.servicos() == null ? 0 : entrada.servicos().size());
+        try {
         bloquearEscritasDoCatalogo();
         if (entrada == null || entrada.servicos() == null || entrada.servicos().isEmpty()
                 || entrada.servicos().size() > 1000) invalid("Informe de 1 a 1000 serviços.");
@@ -560,7 +568,12 @@ public class RecursosReferenciaController {
                 audit("precos_servico_empresa", servicoId, "UPDATE", Map.of("preco", valor, "custoFixo", custo, "comissao", comissao));
             }
         }
-        return Map.of("importados",total);
+        importacoes.concluir(execucao, total);
+        return Map.of("importados",total, "execucaoId", execucao);
+        } catch (RuntimeException erro) {
+            importacoes.rejeitar(execucao);
+            throw erro;
+        }
     }
 
     private record ClassificacaoImportacao(Long areaId, Long subareaId) {}
