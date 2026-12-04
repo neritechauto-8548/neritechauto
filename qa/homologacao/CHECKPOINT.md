@@ -51,3 +51,7 @@ Os dois casos integrados do Portal passaram. A troca de Pro para Ultra foi confi
 ## Clientes — Solicitações dos clientes — 04/12/2026
 
 Homologação direcionada na branch `neritech/master`: 11 de 12 controles aprovados e SC-03 bloqueado por falta de evidência integrada de veículo persistido. PostgreSQL DEV 16.16 e Flyway V385 validados. Playwright autenticado 1/1, Angular da tela/rota 9/9, guard de permissão 5/5, diálogo compartilhado 6/6 e teste de serviço backend 5/5. Transições com GET posterior, bloqueio de tenant divergente, axe nos dois temas e responsividade passaram. Consulte o [checkpoint e matriz da tela](04-clientes/solicitacoes-clientes/checkpoint.md) e as [evidências finais](04-clientes/solicitacoes-clientes/evidencias/execucao-final.md).
+
+## Atendimento — Agenda — 04/12/2026
+
+Homologação direcionada na branch `neritech/master`: 14 de 15 controles aplicáveis aprovados; AG-01 permanece bloqueado porque “Agendamentos” continua desabilitado e “Em breve” no menu e no fallback. Catálogo: 39 seções aplicáveis, 3 não aplicáveis com justificativa. PostgreSQL DEV 16.16 e Flyway V385 validados. Angular 7/7, backend 5/5 e Playwright com autenticação real 2/2. O teste integrado confirmou isolamento, projeção, atualização, cancelamento lógico com leitura posterior, estados de UI e ausência de resíduos. Consulte o [checkpoint e a matriz da Agenda](02-atendimento/agenda/checkpoint.md) e as [evidências finais](02-atendimento/agenda/evidencias/execucao-final.md).

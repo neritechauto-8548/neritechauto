@@ -3,44 +3,33 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { DialogModule } from 'primeng/dialog';
-import { ToastModule } from 'primeng/toast';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { forkJoin } from 'rxjs';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { LocalStorageService } from '@shared/services/storage.service';
-import { environment } from '../../../../environments/environment';
+import { MessageService } from 'primeng/api';
+import { Observable } from 'rxjs';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsModule } from 'ngx-permissions';
 
-import { AgendamentoService, AgendamentoResponse } from '../agendamento.service';
-import { FuncionarioService } from '../../configuracoes/colaboradores/funcionario.service';
-import { ClientesService } from '../../cliente/cliente/cliente.service';
+import { AgendamentoCalendarioResponse, AgendamentoService } from '../agendamento.service';
 
 interface EventoCalendario {
   id: number;
   titulo: string;
   inicio: Date;
   termino: Date;
-  agendamento: AgendamentoResponse;
+  agendamento: AgendamentoCalendarioResponse;
 }
 
 @Component({
   selector: 'app-calendario-agendamento',
   standalone: true,
-  imports: [CommonModule, FormsModule, DialogModule, ToastModule, ConfirmDialogModule, NgxPermissionsModule],
-  providers: [MessageService, ConfirmationService],
+  imports: [CommonModule, FormsModule, DialogModule, NgxPermissionsModule],
   templateUrl: './calendario-agendamento.html',
   styleUrls: ['./calendario-agendamento.scss'],
 })
 export class CalendarioAgendamento implements OnInit {
   private agendamentoService = inject(AgendamentoService);
-  private funcionarioService = inject(FuncionarioService);
-  private clienteService = inject(ClientesService);
   private confirmationService = inject(ConfirmationService);
   private messageService = inject(MessageService);
   private router = inject(Router);
-  private http = inject(HttpClient);
-  private storage = inject(LocalStorageService);
 
   @Input() embed = false;
   // Toolbar
@@ -49,77 +38,49 @@ export class CalendarioAgendamento implements OnInit {
 
   mecanicoMap = new Map<number, string>();
 
-  get tenantId(): string {
-    const v = this.storage.has('tenantId') ? (this.storage.get('tenantId') as any) : '7';
-    return String(v && typeof v !== 'object' ? v : '7');
-  }
-
   // Calendário
   hoje = new Date();
   corrente = new Date(this.hoje);
   viewMode: 'mes' | 'semana' | 'dia' = 'mes';
 
   eventos: EventoCalendario[] = [];
+  carregando = false;
+  erroCarregamento = '';
 
   // Popup de visualização
   mostrarDialogEvento = false;
   eventoSelecionado: EventoCalendario | null = null;
-  rawEventoSelecionado: AgendamentoResponse | null = null;
+  rawEventoSelecionado: AgendamentoCalendarioResponse | null = null;
 
   ngOnInit() {
-    this.carregarFuncionarios();
     this.carregarEventos();
   }
 
-  carregarFuncionarios() {
-    const headers = new HttpHeaders({ 'X-Tenant-Id': this.tenantId, 'Accept': 'application/json' });
-    forkJoin({
-      funcionarios: this.funcionarioService.list({ size: 1000 }),
-      mecanicos: this.http.get<any>(`${environment.baseUrl}/v1/rh/mecanicos`, { params: { size: '1000' }, headers })
-    }).subscribe({
-      next: (res: any) => {
-        const funcList = res.funcionarios?.content || res.funcionarios || [];
-        const mecList = res.mecanicos?.content || res.mecanicos || [];
-
-        // Mapear funcionarioId -> nomeCompleto
-        const funcMap = new Map<number, string>();
-        funcList.forEach((f: any) => {
-          if (f.nomeCompleto) {
-            funcMap.set(f.id, f.nomeCompleto);
-          }
-        });
-
-        // Montar a lista de nomes para o dropdown
-        const nomes = funcList.map((f: any) => f.nomeCompleto).filter(Boolean);
-        this.funcionarioOptions = ['TODOS', ...nomes];
-
-        // Mapear mecanicoId -> nomeCompleto
-        this.mecanicoMap.clear();
-        mecList.forEach((m: any) => {
-          const nome = funcMap.get(m.funcionarioId);
-          if (nome) {
-            this.mecanicoMap.set(m.id, nome);
-          }
-        });
-      },
-      error: (err) => console.error('Falha ao carregar funcionários e mecânicos', err)
-    });
-  }
-
   carregarEventos() {
-    forkJoin({
-      agendamentos: this.agendamentoService.listPorEmpresa(),
-      clientes: this.clienteService.list({})
-    }).subscribe({
-      next: res => {
-        const listClientes = res.clientes.content || res.clientes;
+    if (this.carregando) return;
+    this.carregando = true;
+    this.erroCarregamento = '';
+    let consulta: Observable<AgendamentoCalendarioResponse[]>;
+    try {
+      consulta = this.agendamentoService.listarParaCalendario();
+    } catch {
+      this.eventos = [];
+      this.erroCarregamento = 'Não foi possível carregar os agendamentos. Tente novamente.';
+      this.carregando = false;
+      this.messageService.add({ severity: 'error', summary: 'Falha ao carregar agenda', detail: 'Não foi possível carregar os agendamentos. Tente novamente.' });
+      return;
+    }
+    consulta.subscribe({
+      next: agendamentos => {
+        this.mecanicoMap = new Map(agendamentos.flatMap(a => {
+          const responsavelId = a.mecanicoAlocadoId || a.mecanicoPreferidoId;
+          return responsavelId && a.responsavelNome ? [[responsavelId, a.responsavelNome] as [number, string]] : [];
+        }));
+        const nomes = [...new Set(this.mecanicoMap.values())].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        this.funcionarioOptions = ['TODOS', ...nomes];
+        if (!this.funcionarioOptions.includes(this.funcionarioSelecionado)) this.funcionarioSelecionado = 'TODOS';
 
-        this.eventos = res.agendamentos.map(a => {
-          // Mapear ClienteNome
-          const cli: any = listClientes.find((c: any) => c.id === a.clienteId);
-          a.clienteNome = cli ? (cli.nomeCompleto || cli.razaoSocial || 'Desconhecido') : 'Desconhecido';
-
-          // Combinar Data e Hora
+        this.eventos = agendamentos.flatMap(a => {
           const dataParts = a.dataAgendamento.split('-');
           const horaInicioParts = a.horaInicio.split(':');
           const horaFimParts = a.horaFim.split(':');
@@ -139,16 +100,23 @@ export class CalendarioAgendamento implements OnInit {
             Number(horaFimParts[1])
           );
 
-          return {
+          if (Number.isNaN(inicio.getTime()) || Number.isNaN(termino.getTime())) return [];
+          return [{
             id: a.id,
             titulo: `${a.tipoAgendamentoNome || 'Agendamento'}`,
             inicio,
             termino,
             agendamento: a
-          };
+          }];
         });
+        this.carregando = false;
       },
-      error: err => console.error('Erro ao carregar agendamentos e clientes', err),
+      error: () => {
+        this.eventos = [];
+        this.erroCarregamento = 'Não foi possível carregar os agendamentos. Tente novamente.';
+        this.carregando = false;
+        this.messageService.add({ severity: 'error', summary: 'Falha ao carregar agenda', detail: 'Não foi possível carregar os agendamentos. Tente novamente.' });
+      },
     });
   }
 
@@ -157,7 +125,7 @@ export class CalendarioAgendamento implements OnInit {
   }
 
   calendarioGeral(): void {
-    // Nesta página já estamos no calendário geral; mantemos por consistência
+    this.carregarEventos();
   }
 
   get tituloMes(): string {
@@ -281,13 +249,6 @@ export class CalendarioAgendamento implements OnInit {
     return filteredList;
   }
 
-  onFilterChange() {
-    // This empty method just exists to ensure Angular's change detection cycle 
-    // runs fully and the calendar re-evaluates the `eventosDoDia` method.
-    // We can also trigger a small state mutation if needed.
-    this.hoje = new Date();
-  }
-
   abrirEvento(e: EventoCalendario): void {
     this.eventoSelecionado = e;
     this.rawEventoSelecionado = e.agendamento;
@@ -336,26 +297,34 @@ export class CalendarioAgendamento implements OnInit {
     this.mostrarDialogEvento = false;
   }
 
-  excluir(): void {
-    if (!this.eventoSelecionado) return;
+  get podeCancelarEvento(): boolean {
+    return ['AGENDADO', 'CONFIRMADO', 'REAGENDADO'].includes(this.eventoSelecionado?.agendamento.status || '');
+  }
 
+  cancelarAgendamento(): void {
+    if (!this.eventoSelecionado) return;
+    if (!this.podeCancelarEvento) return;
+    const selecionado = this.eventoSelecionado;
     this.confirmationService.confirm({
-      header: 'Confirmar Cancelamento',
-      message: `Atenção! Realmente deseja cancelar o agendamento de ${this.rawEventoSelecionado?.clienteNome || 'este cliente'}?`,
-      acceptLabel: 'Sim, Cancelar',
-      rejectLabel: 'Não, Manter',
-      acceptButtonStyleClass: 'p-button-danger',
-      icon: 'pi pi-exclamation-triangle',
-      accept: () => {
-        this.agendamentoService.delete(this.eventoSelecionado!.id).subscribe({
-          next: () => {
-            this.messageService.add({ severity: 'success', summary: 'Cancelado', detail: 'Agendamento cancelado com sucesso.' });
-            this.carregarEventos();
-            this.mostrarDialogEvento = false;
-          },
-          error: () => this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Falha ao cancelar o agendamento.' })
-        });
-      }
+      title: 'Cancelar agendamento',
+      message: `Deseja cancelar o agendamento de ${this.rawEventoSelecionado?.clienteNome || 'este cliente'}? O registro será mantido no histórico com status CANCELADO.`,
+      confirmText: 'Cancelar agendamento',
+      cancelText: 'Manter agendamento',
+      type: 'danger',
+      icon: 'warning',
+    }).subscribe(confirmado => {
+      if (!confirmado) return;
+      this.agendamentoService.cancelar(selecionado.id).subscribe({
+        next: () => {
+          this.messageService.add({ severity: 'success', summary: 'Agendamento cancelado', detail: 'O registro foi mantido no histórico com status CANCELADO.' });
+          this.mostrarDialogEvento = false;
+          this.carregarEventos();
+        },
+        error: error => this.messageService.add({
+          severity: 'error', summary: 'Não foi possível cancelar',
+          detail: error?.error?.message || 'Atualize a agenda e tente novamente.'
+        })
+      });
     });
   }
 }

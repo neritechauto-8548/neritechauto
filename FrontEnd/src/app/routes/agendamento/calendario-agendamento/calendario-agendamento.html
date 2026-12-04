@@ -14,20 +14,20 @@
       </div>
 
       <div class="flex gap-3 items-center">
-          <div class="relative w-48 hidden md:block">
+          <div class="relative w-48">
             <i class="pi pi-filter absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-            <select [(ngModel)]="funcionarioSelecionado" (ngModelChange)="onFilterChange()" class="w-full modern-select pl-9 py-2 bg-white !text-sm appearance-none cursor-pointer">
+            <select aria-label="Filtrar por responsável" [(ngModel)]="funcionarioSelecionado" class="w-full modern-select pl-9 py-2 bg-white !text-sm appearance-none cursor-pointer">
               @for (f of funcionarioOptions; track f) {
                 <option [value]="f">Responsável: {{ f }}</option>
               }
             </select>
           </div>
 
-          <button (click)="calendarioGeral()" class="px-3.5 py-2 rounded-md border border-slate-200 text-slate-600 bg-white font-medium hover:bg-slate-50 transition-colors text-sm shadow-sm flex items-center gap-2">
-            <i class="pi pi-refresh text-xs"></i> Atualizar
+          <button type="button" (click)="calendarioGeral()" [disabled]="carregando" aria-label="Atualizar agenda" class="px-3.5 py-2 rounded-md border border-slate-200 text-slate-600 bg-white font-medium hover:bg-slate-50 transition-colors text-sm shadow-sm flex items-center gap-2 disabled:opacity-60">
+            <i class="pi pi-refresh text-xs" [class.pi-spin]="carregando"></i> Atualizar
           </button>
 
-          <button (click)="criarAgendamento()" class="px-3.5 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 shadow-sm transition-colors text-sm flex items-center gap-1.5">
+          <button type="button" (click)="criarAgendamento()" class="px-3.5 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 shadow-sm transition-colors text-sm flex items-center gap-1.5">
               <i class="pi pi-plus text-xs"></i>
               Novo Agendamento
           </button>
@@ -37,17 +37,27 @@
 
   <div class="p-6 w-full max-w-[1400px] mx-auto space-y-4">
 
+    @if (erroCarregamento) {
+      <div role="alert" class="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <span>{{ erroCarregamento }}</span>
+        <button type="button" (click)="carregarEventos()" class="shrink-0 font-semibold underline">Tentar novamente</button>
+      </div>
+    }
+    @if (carregando && !eventos.length) {
+      <div role="status" class="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-600">Carregando agenda…</div>
+    }
+
     <!-- Calendario Header Nav -->
     @if (!embed) {
     <div class="flex flex-col sm:flex-row gap-4 items-center justify-between bg-white px-5 py-4 border border-slate-200 rounded-xl shadow-sm">
       <div class="flex items-center gap-2">
-        <button (click)="anterior()" class="w-8 h-8 rounded-md flex items-center justify-center border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
+        <button type="button" (click)="anterior()" aria-label="Período anterior" class="w-8 h-8 rounded-md flex items-center justify-center border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
           <i class="pi pi-chevron-left text-xs"></i>
         </button>
-        <button (click)="proxima()" class="w-8 h-8 rounded-md flex items-center justify-center border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
+        <button type="button" (click)="proxima()" aria-label="Próximo período" class="w-8 h-8 rounded-md flex items-center justify-center border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">
           <i class="pi pi-chevron-right text-xs"></i>
         </button>
-        <button (click)="hojeClick()" class="ml-2 px-3 py-1.5 text-sm font-medium border border-slate-200 rounded-md text-slate-700 hover:bg-slate-50 transition-colors">
+        <button type="button" (click)="hojeClick()" class="ml-2 px-3 py-1.5 text-sm font-medium border border-slate-200 rounded-md text-slate-700 hover:bg-slate-50 transition-colors">
           Hoje
         </button>
       </div>
@@ -58,13 +68,13 @@
       </div>
 
       <div class="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/60">
-        <button (click)="viewMode = 'mes'"
+        <button type="button" (click)="viewMode = 'mes'" [attr.aria-pressed]="viewMode === 'mes'"
                 [ngClass]="viewMode === 'mes' ? 'bg-white text-slate-800 border border-slate-200/50 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'"
                 class="px-4 py-1.5 text-sm font-medium rounded-md transition-all cursor-pointer">Mês</button>
-        <button (click)="viewMode = 'semana'"
+        <button type="button" (click)="viewMode = 'semana'" [attr.aria-pressed]="viewMode === 'semana'"
                 [ngClass]="viewMode === 'semana' ? 'bg-white text-slate-800 border border-slate-200/50 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'"
                 class="px-4 py-1.5 text-sm font-medium rounded-md transition-all cursor-pointer">Semana</button>
-        <button (click)="viewMode = 'dia'"
+        <button type="button" (click)="viewMode = 'dia'" [attr.aria-pressed]="viewMode === 'dia'"
                 [ngClass]="viewMode === 'dia' ? 'bg-white text-slate-800 border border-slate-200/50 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'"
                 class="px-4 py-1.5 text-sm font-medium rounded-md transition-all cursor-pointer">Dia</button>
       </div>
@@ -99,7 +109,7 @@
 
           <div class="events">
             @for (e of eventosDoDia(d); track e.id) {
-            <div class="event" [class.event-dia]="viewMode === 'dia'" (click)="abrirEvento(e)">
+            <button type="button" class="event text-left" [attr.data-testid]="'agenda-evento-' + e.id" [class.event-dia]="viewMode === 'dia'" [attr.aria-label]="'Abrir agendamento de ' + (e.agendamento.clienteNome || 'cliente') + ', ' + (e.agendamento.status || 'PENDENTE')" (click)="abrirEvento(e)">
               @if (viewMode === 'dia') {
                 <div class="flex flex-col gap-1 w-full">
                   <div class="flex justify-between items-center w-full">
@@ -126,7 +136,7 @@
                 <span class="time">{{ e.inicio | date:'HH:mm' }}</span>
                 <span class="title">{{ e.titulo }}</span>
               }
-            </div>
+            </button>
             } @empty {
               @if (viewMode === 'dia') {
                 <div class="text-slate-400 text-sm py-12 text-center flex flex-col items-center gap-3">
@@ -145,7 +155,7 @@
   </div>
 
   <!-- Dialog Ver/Editar Visual (Read Only visual mode for now) -->
-  <p-dialog [(visible)]="mostrarDialogEvento" [modal]="true" [dismissableMask]="true" [closable]="true" [style]="{ width: '650px' }" header="Detalhes do Agendamento" styleClass="modern-dialog">
+  <p-dialog [(visible)]="mostrarDialogEvento" [modal]="true" [dismissableMask]="true" [closable]="true" [style]="{ width: 'min(650px, calc(100vw - 24px))' }" header="Detalhes do Agendamento" styleClass="modern-dialog">
     <div class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
 
       <div class="space-y-1 sm:col-span-2">
@@ -197,18 +207,20 @@
     </div>
 
     <ng-template pTemplate="footer">
-        <div class="flex justify-between items-center mt-6 border-t border-slate-100 pt-4 pb-2">
-            <button (click)="excluir()" class="px-3 py-2 text-sm font-medium text-red-600 bg-transparent hover:bg-red-50 rounded-lg transition-colors flex items-center gap-2">
+        <div class="flex flex-col sm:flex-row sm:justify-between items-stretch sm:items-center gap-3 mt-6 border-t border-slate-100 pt-4 pb-2">
+            @if (podeCancelarEvento) {
+            <button type="button" *ngxPermissionsOnly="['GERAL_AGENDAMENTO_EDITAR']" (click)="cancelarAgendamento()" class="px-3 py-2 text-sm font-medium text-red-600 bg-transparent hover:bg-red-50 rounded-lg transition-colors flex items-center gap-2">
                 <i class="pi pi-trash text-xs"></i> Cancelar Agendamento
             </button>
-            <div class="flex gap-2">
-                <button (click)="mostrarDialogEvento=false" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm">
+            }
+            <div class="flex flex-col sm:flex-row gap-2">
+                <button type="button" (click)="mostrarDialogEvento=false" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm">
                     Fechar
                 </button>
-                <button *ngxPermissionsOnly="['OS_INCLUIR']" (click)="criarOsParaAgendamentoSelecionado()" class="px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors shadow-sm flex items-center gap-2">
+                <button type="button" *ngxPermissionsOnly="['OS_INCLUIR']" (click)="criarOsParaAgendamentoSelecionado()" class="px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors shadow-sm flex items-center gap-2">
                     <i class="pi pi-cog text-xs"></i> Gerar Ordem de Serviço
                 </button>
-                <button (click)="gravarAlteracoes()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm flex items-center gap-2">
+                <button type="button" *ngxPermissionsOnly="['GERAL_AGENDAMENTO_EDITAR']" (click)="gravarAlteracoes()" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm flex items-center gap-2">
                     <i class="pi pi-external-link text-xs"></i> Editar Ficha Completa
                 </button>
             </div>
@@ -216,6 +228,4 @@
     </ng-template>
   </p-dialog>
 
-  <!-- Global Confirm Dialog Component for Calendar -->
-  <p-confirmDialog [style]="{width: '450px'}"></p-confirmDialog>
 </div>

@@ -6,6 +6,7 @@ import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.dto.AgendamentoRequest;
 import com.neritech.saas.agendamento.dto.AgendamentoResponse;
+import com.neritech.saas.agendamento.dto.AgendamentoCalendarioResponse;
 import com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse;
 import com.neritech.saas.agendamento.mapper.AgendamentoMapper;
 import com.neritech.saas.agendamento.repository.AgendamentoRepository;
@@ -139,6 +140,12 @@ public class AgendamentoService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<AgendamentoCalendarioResponse> listarParaCalendario(Long empresaId) {
+        TenantAccess.require(empresaId);
+        return repository.listarParaCalendario(empresaId);
+    }
+
     @Transactional
     public AgendamentoResponse atualizar(Long id, AgendamentoRequest request) {
         Long tenant = TenantAccess.require(request.empresaId());
@@ -184,6 +191,22 @@ public class AgendamentoService {
 
         Agendamento atualizado = repository.save(agendamento);
         return mapper.toResponse(atualizado);
+    }
+
+    @Transactional
+    public AgendamentoResponse cancelar(Long id) {
+        Long tenant = TenantAccess.requireCurrent();
+        lockCalendar(tenant);
+        Agendamento agendamento = repository.findByIdAndEmpresaId(id, tenant)
+                .orElseThrow(() -> new EntityNotFoundException("Agendamento não encontrado"));
+        if (agendamento.getStatus() != StatusAgendamento.AGENDADO
+                && agendamento.getStatus() != StatusAgendamento.CONFIRMADO
+                && agendamento.getStatus() != StatusAgendamento.REAGENDADO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Este agendamento não pode ser cancelado no estado atual");
+        }
+        agendamento.setStatus(StatusAgendamento.CANCELADO);
+        return mapper.toResponse(repository.save(agendamento));
     }
 
     @Transactional

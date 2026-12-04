@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LocalStorageService } from '@shared/services/storage.service';
+import { empresaIdAtual } from '@shared/utils/empresa-context';
 
 export interface AgendamentoRequest {
   id?: number;
@@ -59,6 +60,23 @@ export interface AgendamentoResponse {
   formaPagamentoPreferidaId: number;
   canalAgendamento: string;
   dataCadastro: string;
+}
+
+export interface AgendamentoCalendarioResponse {
+  id: number;
+  clienteId: number;
+  clienteNome: string | null;
+  veiculoId: number | null;
+  tipoAgendamentoNome: string | null;
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
+  mecanicoPreferidoId: number | null;
+  mecanicoAlocadoId: number | null;
+  responsavelNome: string | null;
+  status: string;
+  canalAgendamento: string;
+  problemaRelatado: string | null;
 }
 
 export interface SolicitacaoAgendamentoResponse {
@@ -131,12 +149,36 @@ export class AgendamentoService {
   private api = `${environment.baseUrl}/v1/agendamentos`;
 
   get tenantId(): number {
-    return this.storage.get('tenantId') || 1;
+    const tenantId = empresaIdAtual(this.storage);
+    if (!tenantId) throw new Error('Não foi possível identificar sua empresa. Entre novamente.');
+    return tenantId;
   }
 
   listPorEmpresa(): Observable<AgendamentoResponse[]> {
     if (environment.uxPreview) return of([...this.previewAgendamentos]);
     return this.http.get<AgendamentoResponse[]>(`${this.api}/empresa/${this.tenantId}`);
+  }
+
+  listarParaCalendario(): Observable<AgendamentoCalendarioResponse[]> {
+    if (environment.uxPreview) {
+      return of(this.previewAgendamentos.map(item => ({
+        id: item.id,
+        clienteId: item.clienteId,
+        clienteNome: `Cliente ${item.clienteId}`,
+        veiculoId: item.veiculoId,
+        tipoAgendamentoNome: item.tipoAgendamentoNome,
+        dataAgendamento: item.dataAgendamento,
+        horaInicio: item.horaInicio,
+        horaFim: item.horaFim,
+        mecanicoPreferidoId: item.mecanicoPreferidoId,
+        mecanicoAlocadoId: item.mecanicoAlocadoId,
+        responsavelNome: null,
+        status: item.status,
+        canalAgendamento: item.canalAgendamento,
+        problemaRelatado: item.problemaRelatado,
+      })));
+    }
+    return this.http.get<AgendamentoCalendarioResponse[]>(`${this.api}/empresa/${this.tenantId}/calendario`);
   }
 
   listarSolicitacoes(): Observable<SolicitacaoAgendamentoResponse[]> {
@@ -198,6 +240,19 @@ export class AgendamentoService {
       return of(updated);
     }
     return this.http.put<AgendamentoResponse>(`${this.api}/${id}`, data);
+  }
+
+  cancelar(id: number): Observable<AgendamentoResponse | void> {
+    if (environment.uxPreview) {
+      const item = this.previewAgendamentos.find(a => a.id === id);
+      if (!item) return throwError(() => ({ status: 404 }));
+      if (!['AGENDADO', 'CONFIRMADO', 'REAGENDADO'].includes(item.status)) {
+        return throwError(() => ({ status: 409 }));
+      }
+      item.status = 'CANCELADO';
+      return of({ ...item });
+    }
+    return this.http.patch<AgendamentoResponse>(`${this.api}/${id}/cancelamento`, {});
   }
 
   delete(id: number): Observable<void> {

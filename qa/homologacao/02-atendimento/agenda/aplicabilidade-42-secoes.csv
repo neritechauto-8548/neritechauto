@@ -1,0 +1,43 @@
+secao;aplicabilidade;justificativa
+01;APLICÁVEL;Identificação da rota, branch, alvo e ambiente da homologação.
+02;APLICÁVEL;Engenharia necessária para entender e validar a tela.
+03;APLICÁVEL;Execução incremental com preservação do workspace.
+04;APLICÁVEL;PostgreSQL DEV, Flyway, backend, Angular, autenticação e Playwright.
+05;APLICÁVEL;Análise de componente, serviços, APIs, entidade, permissões e menu.
+06;APLICÁVEL;Inventário das ações, campos, estados e navegação do calendário.
+07;APLICÁVEL;Rastreabilidade individual com critérios e evidências.
+08;APLICÁVEL;Regras de agenda, disponibilidade, status, cancelamento e conflitos.
+09;APLICÁVEL;Validação de datas/horas e identificação de evento.
+10;NÃO APLICÁVEL;A tela não coleta CPF, CNPJ nem documentos brasileiros.
+11;APLICÁVEL;Consulta, nova agenda, edição e cancelamento lógico acionados na tela.
+12;APLICÁVEL;Todos os botões, ações de evento e controles de visualização.
+13;APLICÁVEL;Filtro por responsável e listagem de eventos.
+14;APLICÁVEL;Ciclo de vida do agendamento e preservação do cancelamento.
+15;APLICÁVEL;Criação/ficha de agenda e geração de OS são ligações diretas da tela; demais módulos não serão homologados integralmente.
+16;APLICÁVEL;Jornada de abertura, navegação, detalhe, edição, OS e cancelamento.
+17;APLICÁVEL;Impacto direto em agendamento, cliente, mecânico e OS.
+18;APLICÁVEL;Atualização/cancelamento devem preservar consistência e histórico.
+19;APLICÁVEL;Backend Spring Boot autoriza e executa o ciclo de vida.
+20;APLICÁVEL;Endpoints de listagem, detalhe, escrita e cancelamento.
+21;APLICÁVEL;PostgreSQL e histórico Flyway; migração somente se necessária.
+22;APLICÁVEL;Qualidade e contrato da integração frontend/backend.
+23;APLICÁVEL;Proteção de dados internos, autorização e dados de sessão.
+24;APLICÁVEL;Permissão de visualização e edição/cancelamento.
+25;APLICÁVEL;Isolamento de empresa e ausência de tenant fallback.
+26;APLICÁVEL;Dados pessoais de clientes e conteúdo do relato exibidos na agenda.
+27;APLICÁVEL;Padrões visuais existentes aplicados ao calendário.
+28;APLICÁVEL;Hierarquia e leitura de rótulos/datas.
+29;APLICÁVEL;Diálogo de detalhes e confirmação global.
+30;APLICÁVEL;Estados de carregamento, vazio, erro e feedback das ações.
+31;APLICÁVEL;Grade adaptável para celular, tablet e desktop.
+32;APLICÁVEL;Teclado, foco, nomes acessíveis e diálogo.
+33;APLICÁVEL;Consultas, renderização mensal e atualização sem chamadas repetidas.
+34;NÃO APLICÁVEL;Agenda usa somente serviços internos e PostgreSQL; nenhuma integração externa direta é necessária.
+35;NÃO APLICÁVEL;A tela não oferece relatórios, impressão ou exportação.
+36;APLICÁVEL;Playwright DEV usa autenticação real e fluxo de acesso à Agenda.
+37;APLICÁVEL;Selecionar testes direcionados de navegação, regra, autorização, tenant e persistência.
+38;APLICÁVEL;Fixtures QA com cenários de datas, status, filtro e falhas.
+39;APLICÁVEL;Correções limitadas por causa-raiz e regressão proporcional ao impacto.
+40;APLICÁVEL;Evidências reproduzíveis sem credenciais e checkpoint incremental.
+41;APLICÁVEL;Critérios de conclusão e status independentes por controle.
+42;APLICÁVEL;Parecer técnico, commits e checkpoint após validação.

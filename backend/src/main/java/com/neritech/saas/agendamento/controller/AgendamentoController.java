@@ -2,6 +2,7 @@ package com.neritech.saas.agendamento.controller;
 
 import com.neritech.saas.agendamento.dto.AgendamentoRequest;
 import com.neritech.saas.agendamento.dto.AgendamentoResponse;
+import com.neritech.saas.agendamento.dto.AgendamentoCalendarioResponse;
 import com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.service.AgendamentoService;
@@ -61,12 +62,24 @@ public class AgendamentoController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/empresa/{empresaId}/calendario")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_VISUALIZAR')")
+    public ResponseEntity<List<AgendamentoCalendarioResponse>> listarParaCalendario(@PathVariable Long empresaId) {
+        return ResponseEntity.ok(service.listarParaCalendario(empresaId));
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_EDITAR')")
     public ResponseEntity<AgendamentoResponse> atualizar(@PathVariable Long id,
             @Valid @RequestBody AgendamentoRequest request) {
         AgendamentoResponse response = service.atualizar(id, request);
         return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/{id}/cancelamento")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_EDITAR')")
+    public ResponseEntity<AgendamentoResponse> cancelar(@PathVariable Long id) {
+        return ResponseEntity.ok(service.cancelar(id));
     }
 
     @DeleteMapping("/{id}")

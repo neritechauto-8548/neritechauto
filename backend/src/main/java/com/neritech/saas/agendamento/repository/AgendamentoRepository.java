@@ -4,6 +4,7 @@ import com.neritech.saas.agendamento.domain.Agendamento;
 import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse;
+import com.neritech.saas.agendamento.dto.AgendamentoCalendarioResponse;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -21,6 +22,25 @@ import java.util.Collection;
 public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> {
 
     List<Agendamento> findByEmpresaId(Long empresaId);
+
+    @Query("""
+            select new com.neritech.saas.agendamento.dto.AgendamentoCalendarioResponse(
+                a.id, a.clienteId,
+                coalesce(nullif(c.nomeCompleto, ''), nullif(c.nomeFantasia, ''), c.razaoSocial),
+                a.veiculoId, tipo.nome, a.dataAgendamento, a.horaInicio, a.horaFim,
+                a.mecanicoPreferidoId, a.mecanicoAlocadoId, responsavel.nomeCompleto,
+                a.status, a.canalAgendamento, a.problemaRelatado)
+            from Agendamento a
+            left join com.neritech.saas.cliente.domain.Cliente c
+                on c.id = a.clienteId and c.empresaId = a.empresaId
+            left join a.tipoAgendamento tipo
+            left join com.neritech.saas.rh.domain.Funcionario responsavel
+                on responsavel.id = coalesce(a.mecanicoAlocadoId, a.mecanicoPreferidoId)
+                and responsavel.empresaId = a.empresaId
+            where a.empresaId = :empresaId
+            order by a.dataAgendamento asc, a.horaInicio asc
+            """)
+    List<AgendamentoCalendarioResponse> listarParaCalendario(@Param("empresaId") Long empresaId);
 
     List<Agendamento> findByEmpresaIdAndCanalAgendamentoInOrderByDataAgendamentoAscHoraInicioAsc(
             Long empresaId, Collection<CanalAgendamento> canais);
