@@ -60,6 +60,7 @@ describe('Navegação lateral aprovada', () => {
       expect(item?.label).withContext(nome).toEqual({ color: 'em-breve', value: 'Em breve' });
     }
     expect(JSON.stringify(itens)).not.toMatch(/CRM|Portal do Cliente|Indicadores|Configurar menu/);
+    expect(JSON.stringify(itens)).not.toMatch(/Recepção \/ Check-in|Entrega \/ Check-out/);
   });
 
   it('não habilita destinos ausentes e preserva módulos confirmados', () => {

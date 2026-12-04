@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-04",
+  "environment": "DEV / workspace Codex Cloud",
+  "branch": "neritech/master",
+  "base_commit": "389c56e87f4d0a7d92a260e7e55e4ef4506b77f4",
+  "target": "FrontEnd/public/data/menu.json",
+  "static_menu_validation": {
+    "result": "APROVADO",
+    "valid_json": true,
+    "total_entries": 58,
+    "removed_entries_absent": [
+      "Recepção / Check-in",
+      "Entrega / Check-out"
+    ],
+    "preserved_entries": [
+      "Solicitações dos clientes",
+      "Ordens de serviço",
+      "Agenda",
+      "Boletos bancários",
+      "Conciliação bancária"
+    ]
+  },
+  "targeted_navigation_tests": {
+    "command": "CHROME_BIN=/usr/bin/chromium; dev_yarn ng test --watch=false --browsers=ChromeHeadless --include=src/app/theme/sidemenu/*.spec.ts",
+    "browser": "Chrome Headless 154.0.0.0",
+    "passed": 8,
+    "failed": 0,
+    "duration_seconds": 18.56,
+    "result": "APROVADO"
+  }
+}

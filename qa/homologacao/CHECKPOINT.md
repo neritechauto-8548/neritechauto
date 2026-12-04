@@ -55,3 +55,8 @@ Homologação direcionada na branch `neritech/master`: 11 de 12 controles aprova
 ## Atendimento — Agenda — 04/12/2026
 
 Homologação direcionada na branch `neritech/master`: 15 de 15 controles aplicáveis aprovados. Agenda, Boletos bancários e Conciliação bancária aparecem como placeholders “Em breve” desabilitados no menu estático/fallback e na barra lateral. Catálogo: 39 seções aplicáveis, 3 não aplicáveis com justificativa. PostgreSQL DEV 16.16 e Flyway V385 validados. Angular da Agenda 7/7, navegação lateral 8/8, backend 5/5 e Playwright autenticado 2/2. O teste integrado confirmou isolamento, projeção, atualização, cancelamento lógico com leitura posterior, estados de UI e ausência de resíduos. Consulte o [checkpoint e a matriz da Agenda](02-atendimento/agenda/checkpoint.md) e as [evidências finais](02-atendimento/agenda/evidencias/execucao-final.md).
+
+
+## Navegação — Remoção de Check-in e Check-out — 04/12/2026
+
+O menu estático não oferece mais “Recepção / Check-in” nem “Entrega / Check-out”. O item genérico “Recepção”, as “Ordens de serviço”, a Agenda e os placeholders financeiros foram preservados. A validação do JSON confirmou os dois rótulos ausentes entre 58 itens; os testes direcionados da navegação passaram 8/8 em Chrome Headless. Mudança limitada à navegação: sem alteração de rotas, permissões, backend ou banco. Consulte o [checkpoint e a matriz do menu](menu/checkpoint.md).

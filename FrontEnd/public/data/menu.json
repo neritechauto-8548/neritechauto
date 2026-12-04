@@ -24,18 +24,6 @@
           }
         },
         {
-          "name": "Recepção / Check-in",
-          "route": "recepcao/check-in",
-          "type": "link",
-          "icon": "clipboard",
-          "permissions": {
-            "only": [
-              "GERAL_USUARIO",
-              "ADMIN"
-            ]
-          }
-        },
-        {
           "name": "Solicitações dos clientes",
           "route": "cliente/solicitacoes",
           "type": "link",
@@ -43,18 +31,6 @@
           "permissions": {
             "only": [
               "GERAL_AGENDAMENTO_VISUALIZAR",
-              "ADMIN"
-            ]
-          }
-        },
-        {
-          "name": "Entrega / Check-out",
-          "route": "os",
-          "type": "link",
-          "icon": "oficina",
-          "permissions": {
-            "only": [
-              "GERAL_USUARIO",
               "ADMIN"
             ]
           }

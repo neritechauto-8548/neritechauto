@@ -1,0 +1,2 @@
+id;objetivo;critério de aceitação;resultado esperado;evidência;status
+MN-01;Remover os links “Recepção / Check-in” e “Entrega / Check-out” da navegação;Os dois nomes não aparecem em nenhum nível do menu estático e as demais entradas previstas permanecem;Os links solicitados estão ausentes e o JSON continua válido;"FrontEnd/public/data/menu.json; qa/homologacao/menu/evidencias/verificacao-menu-2026-12-04.json; Karma/Chrome Headless 8/8";APROVADO
