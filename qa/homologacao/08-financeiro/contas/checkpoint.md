@@ -56,5 +56,5 @@
 **PARCIALMENTE HOMOLOGADO em DEV.** 15 de 16 controles funcionais aprovados; CT-16 bloqueado por ausência de dados auxiliares. Não declarar homologação integral até essa evidência.
 
 - Commit de implementação/evidências: `bd352eca` (`feat(financeiro): homologar tela Contas em DEV`).
-- Publicação de `neritech/master`: push não forçado pendente da verificação remota.
+- Publicação de `neritech/master`: commits desta retomada publicados em `origin/neritech/master` por push não forçado.
 - Credenciais, sessões, `.dev` e artefatos de teste não devem ser versionados.
