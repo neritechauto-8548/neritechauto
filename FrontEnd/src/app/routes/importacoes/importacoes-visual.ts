@@ -7,6 +7,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { FornecedorService, LinhaImportacaoFornecedor } from '../fornecedor/fornecedor.service';
+import { LinhaImportacaoPlanoConta, PlanoContaService } from '../financeiro/plano-contas/plano-conta.service';
 import { LinhaServicoImportacao, RecursosApi } from '../produtos-servicos/servicos/recursos-api.service';
 import { compararCabecalhoCsv, percorrerCsv, protegerFormulaCsv, validarArquivoSelecionadoCsv, validarValorCampoCsv } from './importacoes-csv';
 
@@ -34,6 +35,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   private readonly sobreposicao = inject(Overlay);
   private readonly recursosApi = inject(RecursosApi);
   private readonly fornecedoresApi = inject(FornecedorService);
+  private readonly planoContasApi = inject(PlanoContaService);
   private readonly confirmacoes = inject(ConfirmationService);
   private readonly mensagens = inject(MessageService);
   private readonly tamanhoMaximoCsv = 200 * 1024 * 1024;
@@ -93,7 +95,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     ] },
     { nome: 'Plano de contas', subtitulo: 'Importe contas pai e filhas do plano de contas em massa', icone: 'account_tree', limite: 'Até 5.000 linhas', campos: [
       { nome: 'Código', tipo: 'texto · até 9 caracteres', obrigatorio: true }, { nome: 'Descrição', tipo: 'texto · até 255 caracteres', obrigatorio: true }, { nome: 'Receita/Despesa', tipo: 'texto', detalhe: 'Aceita: R, D', obrigatorio: true },
-    ], orientacoes: ['O código segue uma de duas máscaras: conta pai (1000.) ou conta filha (1000.0001). Receita/Despesa aceita só a letra R ou D. Cada conta filha precisa da conta pai no mesmo arquivo, em qualquer ordem, ou já cadastrada e ativa nesta matriz.'] },
+    ], orientacoes: ['O código segue uma de duas máscaras: conta pai (1000.) ou conta filha (1000.0001). Receita/Despesa aceita só a letra R ou D. Cada conta filha precisa da conta pai no mesmo arquivo, em qualquer ordem, ou já cadastrada e ativa nesta empresa. Código duplicado ou vínculo inválido rejeita o lote inteiro.'] },
     { nome: 'Financeiro', subtitulo: 'Importe o histórico de contas a pagar e a receber em massa', icone: 'receipt', limite: 'Até 100.000 linhas', campos: [
       { nome: 'Código do Lançamento', tipo: 'número inteiro', obrigatorio: true }, { nome: 'Código da Empresa', tipo: 'número inteiro', obrigatorio: true }, { nome: 'CNPJ da Empresa Responsável', tipo: 'texto · até 14 caracteres', obrigatorio: true }, { nome: 'Usuário/Funcionário', tipo: 'texto · até 255 caracteres' },
       { nome: 'Cliente/Fornecedor', tipo: 'texto · até 255 caracteres' }, { nome: 'Centro de Custo', tipo: 'texto · até 255 caracteres' }, { nome: 'Plano de Contas', tipo: 'texto · até 255 caracteres' }, { nome: 'Tipo de Lançamento', tipo: 'texto', detalhe: 'Aceita: PAGAR, RECEBER', obrigatorio: true },
@@ -124,6 +126,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   linhasIgnoradasCsv = 0;
   private linhasServicosCsv: LinhaServicoImportacao[] = [];
   private linhasFornecedoresCsv: LinhaImportacaoFornecedor[] = [];
+  private linhasContasCsv: LinhaImportacaoPlanoConta[] = [];
   salvandoImportacao = false;
   quantidadeImportada = 0;
   mostrarCampos = true;
@@ -131,7 +134,8 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   readonly passosIcones = ['cloud_upload', 'assignment_turned_in', 'checklist', 'settings'];
   get descricoesPassos(): string[] {
     const final = this.tipoSelecionado.nome === 'Serviços' ? 'Gravar no catálogo'
-      : this.tipoSelecionado.nome === 'Fornecedores' ? 'Gravar no cadastro' : 'Integração indisponível';
+      : this.tipoSelecionado.nome === 'Fornecedores' ? 'Gravar no cadastro'
+        : this.tipoSelecionado.nome === 'Plano de contas' ? 'Gravar no plano de contas' : 'Integração indisponível';
     return ['Selecionar CSV', 'Conferir dados', 'Revisar dados', final];
   }
   readonly maximoDetalhesErroCsv = 5000;
@@ -184,15 +188,18 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   get vistaCamposLonga(): boolean { return ['02', '03', '07', '09', '10'].includes(this.referenciaTela); }
   get opcaoDuplicadoUnica(): boolean { return ['04', '05.1', '06.1', '08.1'].includes(this.referenciaTela); }
   get exibeOpcaoIgnorar(): boolean { return !this.opcaoDuplicadoUnica; }
-  get integracaoDisponivel(): boolean { return ['Serviços', 'Fornecedores'].includes(this.tipoSelecionado.nome); }
+  get integracaoDisponivel(): boolean { return ['Serviços', 'Fornecedores', 'Plano de contas'].includes(this.tipoSelecionado.nome); }
   get textoBotaoImportar(): string {
     return this.tipoSelecionado.nome === 'Serviços' ? 'Importar serviços'
-      : this.tipoSelecionado.nome === 'Fornecedores' ? 'Importar fornecedores' : 'Gravação indisponível';
+      : this.tipoSelecionado.nome === 'Fornecedores' ? 'Importar fornecedores'
+        : this.tipoSelecionado.nome === 'Plano de contas' ? 'Importar contas' : 'Gravação indisponível';
   }
   get mensagemSucessoImportacao(): string {
     return this.tipoSelecionado.nome === 'Serviços'
       ? `${this.quantidadeImportada} serviço(s) foram gravados no catálogo da empresa autenticada.`
-      : `${this.quantidadeImportada} fornecedor(es) foram gravados no cadastro da empresa autenticada.`;
+      : this.tipoSelecionado.nome === 'Fornecedores'
+        ? `${this.quantidadeImportada} fornecedor(es) foram gravados no cadastro da empresa autenticada.`
+        : `${this.quantidadeImportada} conta(s) foram gravadas no plano de contas da empresa autenticada.`;
   }
   get indicePasso(): number {
     if (this.estado === 'sucesso') return 3;
@@ -284,6 +291,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasIgnoradasCsv = 0;
     this.linhasServicosCsv = [];
     this.linhasFornecedoresCsv = [];
+    this.linhasContasCsv = [];
     this.quantidadeImportada = 0;
   }
 
@@ -299,11 +307,13 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasIgnoradasCsv = 0;
     this.linhasServicosCsv = [];
     this.linhasFornecedoresCsv = [];
+    this.linhasContasCsv = [];
     this.quantidadeImportada = 0;
     let leuCabecalho = false;
     let cabecalhoValido = false;
     const codigosServicos = new Set<string>();
     const documentosFornecedores = new Set<string>();
+    const codigosPlanoContas = new Set<string>();
 
     const registrarErro = (erro: ErroImportacaoCsv): void => {
       this.quantidadeErrosCsv++;
@@ -432,6 +442,29 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
             });
           }
         }
+        if (this.tipoSelecionado.nome === 'Plano de contas') {
+          const obter = (campo: string): string => {
+            const indice = this.tipoSelecionado.campos.findIndex(item => item.nome === campo);
+            return indice < 0 ? '' : (linha.valores[indice] ?? '').trim();
+          };
+          const codigo = obter('Código');
+          if (!/^(?:\d{4}\.\d{4}|\d{4}\.)$/.test(codigo)) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Código', erro: 'Use o código de conta pai 0000. ou de conta filha 0000.0000.', valor: codigo.slice(0, 200) });
+            linhaValida = false;
+          }
+          if (codigo && codigosPlanoContas.has(codigo)) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Código', erro: 'Código repetido neste arquivo; o lote não pode conter contas duplicadas.', valor: codigo.slice(0, 200) });
+            linhaValida = false;
+          }
+          if (codigo) codigosPlanoContas.add(codigo);
+          if (linhaValida) {
+            this.linhasContasCsv.push({
+              codigo,
+              descricao: obter('Descrição'),
+              receitaDespesa: obter('Receita/Despesa').toLocaleUpperCase('pt-BR') as 'R' | 'D',
+            });
+          }
+        }
         if (linhaValida) this.linhasValidasCsv++;
         return true;
       });
@@ -485,6 +518,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasIgnoradasCsv = 0;
     this.linhasServicosCsv = [];
     this.linhasFornecedoresCsv = [];
+    this.linhasContasCsv = [];
     this.quantidadeImportada = 0;
     if (this.seletorCsv) this.seletorCsv.nativeElement.value = '';
   }
@@ -497,10 +531,11 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     const tipo = this.tipoSelecionado.nome;
     const servicos = tipo === 'Serviços' ? this.linhasServicosCsv.map(linha => ({ ...linha })) : [];
     const fornecedores = tipo === 'Fornecedores' ? this.linhasFornecedoresCsv.map(linha => ({ ...linha })) : [];
-    const quantidade = tipo === 'Serviços' ? servicos.length : fornecedores.length;
+    const contas = tipo === 'Plano de contas' ? this.linhasContasCsv.map(linha => ({ ...linha })) : [];
+    const quantidade = tipo === 'Serviços' ? servicos.length : tipo === 'Fornecedores' ? fornecedores.length : contas.length;
     if (quantidade === 0 || quantidade !== this.linhasValidasCsv) return;
-    const titulo = tipo === 'Serviços' ? 'Importar serviços' : 'Importar fornecedores';
-    const destino = tipo === 'Serviços' ? 'catálogo de serviços' : 'cadastro de fornecedores';
+    const titulo = tipo === 'Serviços' ? 'Importar serviços' : tipo === 'Fornecedores' ? 'Importar fornecedores' : 'Importar contas';
+    const destino = tipo === 'Serviços' ? 'catálogo de serviços' : tipo === 'Fornecedores' ? 'cadastro de fornecedores' : 'plano de contas';
     this.confirmacoes.confirm({
       title: titulo,
       message: `A confirmação enviará ${quantidade} registro(s) ao ${destino} da empresa autenticada. O lote é transacional: um conflito rejeita toda a operação. Deseja continuar?`,
@@ -511,20 +546,21 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
       this.mensagemErroCsv = '';
       const requisicao = tipo === 'Serviços'
         ? this.recursosApi.importarServicos({ servicos, precos: [] })
-        : this.fornecedoresApi.importar(fornecedores);
+        : tipo === 'Fornecedores' ? this.fornecedoresApi.importar(fornecedores) : this.planoContasApi.importar(contas);
       requisicao.subscribe({
         next: resposta => {
           this.quantidadeImportada = resposta.importados;
           this.estado = 'sucesso';
           this.salvandoImportacao = false;
-          this.mensagens.add({ severity: 'success', summary: 'Importação concluída', detail: `${resposta.importados} ${tipo === 'Serviços' ? 'serviço(s)' : 'fornecedor(es)'} importado(s).` });
+          const substantivo = tipo === 'Serviços' ? 'serviço(s)' : tipo === 'Fornecedores' ? 'fornecedor(es)' : 'conta(s)';
+          this.mensagens.add({ severity: 'success', summary: 'Importação concluída', detail: `${resposta.importados} ${substantivo} importado(s).` });
         },
         error: erro => {
           const detalhe = erro?.error?.message ?? erro?.error?.detail ?? erro?.message;
           const motivo = typeof detalhe === 'string' && detalhe.trim()
             ? detalhe.trim()
             : 'O servidor recusou o lote.';
-          const substantivo = tipo === 'Serviços' ? 'serviço' : 'fornecedor';
+          const substantivo = tipo === 'Serviços' ? 'serviço' : tipo === 'Fornecedores' ? 'fornecedor' : 'conta';
           this.mensagemErroCsv = `${motivo} Nenhum ${substantivo} foi gravado; o lote foi rejeitado por completo.`;
           this.salvandoImportacao = false;
         },

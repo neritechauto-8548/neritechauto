@@ -13,6 +13,7 @@ import java.util.List;
 @Repository
 public interface PlanoContaRepository extends JpaRepository<PlanoConta, Long>, JpaSpecificationExecutor<PlanoConta> {
     Page<PlanoConta> findByEmpresaId(Long empresaId, Pageable pageable);
+    List<PlanoConta> findAllByEmpresaId(Long empresaId);
     List<PlanoConta> findByEmpresaIdAndAtivoTrueAndAceitaLancamentoTrueOrderByCodigoAsc(Long empresaId);
 
     Optional<PlanoConta> findById(Long id);

@@ -26,6 +26,7 @@ export interface PlanoConta {
 }
 
 export type PlanoContaRequest = Omit<PlanoConta, 'id' | 'empresaId' | 'contaPaiNome' | 'hierarquia'>;
+export interface LinhaImportacaoPlanoConta { codigo: string; descricao: string; receitaDespesa: 'R' | 'D'; }
 
 @Injectable({ providedIn: 'root' })
 export class PlanoContaService {
@@ -39,6 +40,9 @@ export class PlanoContaService {
   }
 
   criar(request: PlanoContaRequest): Observable<PlanoConta> { return this.http.post<PlanoConta>(this.base, request); }
+  importar(linhas: LinhaImportacaoPlanoConta[]): Observable<{ importados: number }> {
+    return this.http.post<{ importados: number }>(`${this.base}/importar`, linhas);
+  }
   atualizar(id: number, request: PlanoContaRequest): Observable<PlanoConta> { return this.http.put<PlanoConta>(`${this.base}/${id}`, request); }
   excluir(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}`); }
 }

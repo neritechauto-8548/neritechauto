@@ -104,8 +104,8 @@ test('seleciona e valida localmente os nove modelos, habilitando somente as grav
     await expect(page.getByText('Validação local concluída')).toBeVisible();
     await expect(page.locator('.metricas article').nth(0)).toContainText('1');
     await expect(page.locator('.metricas article').nth(1)).toContainText('1');
-    if (modelo === 'Serviços' || modelo === 'Fornecedores') {
-      const nomeBotao = modelo === 'Serviços' ? 'Importar serviços' : 'Importar fornecedores';
+    if (modelo === 'Serviços' || modelo === 'Fornecedores' || modelo === 'Plano de contas') {
+      const nomeBotao = modelo === 'Serviços' ? 'Importar serviços' : modelo === 'Fornecedores' ? 'Importar fornecedores' : 'Importar contas';
       const importar = page.locator('footer').getByRole('button', { name: nomeBotao });
       await expect(importar).toBeEnabled();
     } else {
@@ -192,6 +192,60 @@ test('valida tipo, documento e email de Fornecedores antes de enviar o lote', { 
   await expect(erros).toContainText('Valor não permitido. Opções: AC, AL, AM, AP, BA, CE, DF, ES, GO, MA, MG, MS, MT, PA, PB, PE, PI, PR, RJ, RN, RO, RR, RS, SC, SE, SP, TO.');
   await expect(page.locator('footer').getByRole('button', { name: 'Corrigir arquivo' })).toBeEnabled();
   expect(envios).toBe(0);
+});
+
+test('valida máscara, natureza e códigos repetidos de Plano de contas sem enviar', { tag: ['@regression', '@integracoes', '@csv', '@security'] }, async ({ page }) => {
+  test.setTimeout(15_000);
+  let envios = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/v1/financeiro/plano-contas/importar')) envios++;
+  });
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Plano de contas' }).click();
+  const cabecalhos = await page.locator('.grade-campos .campo > b').allTextContents();
+  const linhas: Record<string, string>[] = [
+    { 'Código': '8245.', 'Descrição': 'Conta pai de QA', 'Receita/Despesa': 'D' },
+    { 'Código': '8245.', 'Descrição': 'Conta repetida', 'Receita/Despesa': 'D' },
+    { 'Código': '82.1', 'Descrição': 'Máscara inválida', 'Receita/Despesa': 'R' },
+    { 'Código': '8245.0001', 'Descrição': 'Natureza inválida', 'Receita/Despesa': 'X' },
+  ];
+  const csv = [cabecalhos, ...linhas.map(linha => cabecalhos.map(cabecalho => linha[cabecalho] ?? ''))]
+    .map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'plano-contas-regras-invalidas.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}\r\n`) });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  const erros = page.locator('.tabela-erros');
+  await expect(erros).toContainText('Código repetido neste arquivo');
+  await expect(erros).toContainText('Use o código de conta pai 0000. ou de conta filha 0000.0000.');
+  await expect(erros).toContainText('Valor não permitido. Opções: R, D.');
+  await expect(page.locator('footer').getByRole('button', { name: 'Corrigir arquivo' })).toBeEnabled();
+  expect(envios).toBe(0);
+});
+
+test('importa contas pai e filha em lote mesmo com a filha primeiro no arquivo', { tag: ['@regression', '@integracoes', '@persistence', '@security'] }, async ({ page }) => {
+  test.setTimeout(30_000);
+  const codigoPai = `${1000 + Math.floor(Math.random() * 9000)}.`;
+  const codigoFilha = `${codigoPai}0001`;
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Plano de contas' }).click();
+  const cabecalhos = await page.locator('.grade-campos .campo > b').allTextContents();
+  const valores: Record<string, string>[] = [
+    { 'Código': codigoFilha, 'Descrição': 'Conta filha importada QA', 'Receita/Despesa': 'R' },
+    { 'Código': codigoPai, 'Descrição': 'Conta pai importada QA', 'Receita/Despesa': 'R' },
+  ];
+  const csv = [cabecalhos, ...valores.map(linha => cabecalhos.map(cabecalho => linha[cabecalho] ?? ''))]
+    .map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'plano-contas-qa.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}\r\n`) });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  await expect(page.getByText('Validação local concluída')).toBeVisible();
+  const envio = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/v1/financeiro/plano-contas/importar'));
+  await page.locator('footer').getByRole('button', { name: 'Importar contas' }).click();
+  await page.getByRole('dialog', { name: 'Importar contas' }).getByRole('button', { name: 'Importar contas' }).click();
+  const resposta = await envio;
+  expect(resposta.status()).toBe(201);
+  expect(await resposta.json()).toEqual({ data: { importados: 2 }, message: null, code: null, errors: null, timestamp: expect.any(String) });
+  await expect(page.getByRole('heading', { name: 'Importação concluída' })).toBeVisible();
+  await expect(page.getByText('2 conta(s) foram gravadas no plano de contas da empresa autenticada.')).toBeVisible();
 });
 
 test('recusa regras específicas de Serviços antes de habilitar a gravação', { tag: ['@regression', '@integracoes', '@csv', '@security'] }, async ({ page }) => {

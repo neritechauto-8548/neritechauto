@@ -8,6 +8,14 @@
 - Matriz independente: **7/11 APROVADOS, 4/11 REPROVADOS, 0/11 BLOQUEADOS**. Os controles aprovados sem impacto de código foram preservados.
 - Aplicabilidade: 40 seções aplicáveis e 2 não aplicáveis (02 e 34), com justificativas em [aplicabilidade-42-secoes.csv](aplicabilidade-42-secoes.csv).
 
+## Marco 4 — Importação transacional de Plano de Contas
+
+- O modelo CSV de três campos agora importa contas pais (`0000.`) e filhas (`0000.0000`) pelo endpoint autenticado `/v1/financeiro/plano-contas/importar`. A empresa e o usuário auditor vêm da sessão; a permissão é a mesma do cadastro individual.
+- O backend valida máscara, descrição, natureza R/D, duplicidade no lote e na empresa, existência/atividade do pai e consistência de natureza. Ordena pais antes de filhas mesmo quando o arquivo apresenta a filha primeiro, grava tudo em uma única transação e registra o usuário autenticado em `criado_por`.
+- Campos do CSV foram mapeados para o domínio sem perda; nível, vínculo pai/filha, tipo contábil, natureza do saldo, tipo geral e classificação obrigatória de despesa recebem valores derivados de R/D e hierarquia. A UI só habilita a gravação para arquivo localmente válido, confirma antes do POST e informa o resultado real.
+- Segurança e integridade foram comprovadas no PostgreSQL Testcontainers 16.16: importação pai/filha fora de ordem, usuário de auditoria, outro tenant não vê registros, LEITOR recebe 403 e duplicidade rejeita o lote sem persistência parcial.
+- Serviços, Fornecedores e Plano de Contas são os três modelos com escrita real. Clientes, Veículos, Peças, NCM, Financeiro e Ordens de Serviço continuam sem gravação; não considerar a tela integralmente homologada.
+
 ## Marco 2 — Importação real do catálogo de Serviços
 
 - O modelo Serviços envia até 1.000 linhas ao endpoint transacional existente `/v1/recursos/servicos/importar`; o servidor usa tenant e autorização da sessão. Código, descrição, unidade, área, subárea, tempo e observação são mapeados. Preços e Código Temporário (Referência) não são enviados; referência preenchida é rejeitada para não descartar dados.
@@ -42,16 +50,27 @@
 - `bash scripts/dev/health.sh --codex-cloud --saas-only`: PostgreSQL DEV 16.16 autenticado, `SELECT 1`, 30 migrations Flyway até V385, backend e Angular saudáveis.
 - Comandos, ambiente e limitações de autenticação estão em [execucao-dev.md](evidencias/execucao-dev.md).
 
+### Reteste do Marco 4
+
+- `PlanoContaImportacaoIntegrationTest`: 1/1 aprovado no PostgreSQL Testcontainers (teste final 36,7 s); verificou duplicidade no arquivo e no domínio, filha sem pai e natureza incompatível além de tenant/permissões/rollback. Build do backend: sucesso em 22,1 s; build Angular development: sucesso em 94,7 s.
+- Playwright DEV focado: 6/6 aprovado em 32,8 s, cobrindo validação local e importação de Plano de Contas, habilitação somente dos três modelos integrados e regressão de confirmação/persistência em Serviços e Fornecedores.
+- As evidências verificam o envelope real da API (`data`); duas primeiras execuções expuseram expectativas incorretas do teste sobre o envelope. A execução corrigida passou.
+- Health DEV confirmou PostgreSQL 16.16, Flyway V385, backend e Angular saudáveis. Clientes, Veículos, Peças, NCM, Financeiro e OS permanecem sem escrita; IM-06/07 e IM-08/09 continuam reprovados.
+
 ## Pendências reais
 
-- **IM-06/07 — Reprovados:** confirmação, duplicidade e transação estão comprovadas para Serviços e Fornecedores, mas não há política de ignorar/resultados por linha; sete modelos continuam sem gravação integrada. A importação de OS existente limita 50 linhas e requer confirmação de atomicidade; financeiro e os demais modelos ainda precisam de contratos seguros antes de ativar.
+- **IM-06/07 — Reprovados:** confirmação, duplicidade e transação estão comprovadas para Serviços, Fornecedores e Plano de Contas, mas não há resultado por linha; seis modelos continuam sem gravação integrada. O endpoint de OS cria ordens de atendimento e não corresponde ao modelo CSV histórico por item; financeiro e os outros modelos ainda precisam de contratos seguros antes de ativar.
+- **Clientes, Veículos e Peças:** a revisão não encontrou endpoint de importação. Os modelos exigem mapeamento para agregados e chaves relacionadas; ainda não há adaptador em lote com tenant, permissão e rollback comprovados.
+- **Financeiro:** `/v1/financeiro/lancamentos-migrados/importar` não tem `@PreAuthorize`, aceita `empresaId` arbitrário e o DTO cobre menos campos que o CSV de histórico. A opção de ligar a tela a esse endpoint foi recusada por risco de escrita fora do tenant e perda de dados.
+- **NCM:** a API de cadastro não exige permissão e o request armazena somente código, descrição e alíquota de IPI, enquanto o CSV tem outros campos fiscais. Não habilitar sem segurança tenant/permissionada e um contrato sem perda.
+- **Ordens de Serviço:** o endpoint existente importa abertura de atendimento atual, enquanto o CSV representa histórico por item e contém dados/estados que não existem no DTO. É necessário um contrato próprio de histórico.
 - **IM-08 — Reprovado:** não há histórico tenant-scoped na API; a interface agora evita mostrar registros demonstrativos como reais.
 - **IM-09 — Reprovado:** download de erros locais e mensagem de rejeição real funcionam, mas ID, fila, detalhe e cancelamento de execução persistida dependem de serviço de histórico ainda ausente.
-- **IM-10 — Aprovado para as operações atuais:** sessão, permissões dos endpoints de Serviços e Fornecedores, negação a perfil LEITOR e isolamento entre empresas foram verificados. Sete importações desabilitadas não enviam arquivos; suas futuras APIs exigirão validação própria.
+- **IM-10 — Aprovado para as operações atuais:** sessão, permissões dos endpoints de Serviços, Fornecedores e Plano de Contas, negação a perfil LEITOR e isolamento entre empresas foram verificados. Seis importações desabilitadas não enviam arquivos; suas futuras APIs exigirão validação própria.
 
 ## Próxima retomada
 
-Continuar em IM-06/07: avaliar primeiro a importação de OS já existente (até 50 linhas), provando/ajustando transação antes de expor; depois mapear finance, Clientes, Veículos, Peças, NCM e Plano de contas e integrar somente se não houver perda, o tenant/permissão forem aplicados e a atomicidade for comprovada. Manter os demais desabilitados até cumprir esses critérios. Depois retomar histórico/ciclo (IM-08/09). Não considerar o progresso atual como homologação integral.
+Continuar em IM-06/07: mapear Clientes, Veículos, Peças, NCM e Financeiro; não ligar o endpoint de OS ao CSV histórico, pois seus contratos têm semânticas distintas. Integrar somente quando todos os campos tiverem destino, tenant/permissão forem aplicados e a atomicidade for comprovada. Manter os seis desabilitados até cumprir esses critérios. Depois retomar histórico/ciclo (IM-08/09). Não considerar o progresso atual como homologação integral.
 
 ## Preservação do workspace
 

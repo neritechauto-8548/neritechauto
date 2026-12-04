@@ -45,7 +45,18 @@ public class PlanoContaController {
     @Operation(summary = "Criar conta")
     public ResponseEntity<PlanoContaResponse> create(
             @Valid @RequestBody PlanoContaRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(usuarioService.getCurrentUser().getEmpresaId(), request));
+        var usuario = usuarioService.getCurrentUser();
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(usuario.getEmpresaId(), usuario.getId(), request));
+    }
+
+    @PostMapping("/importar")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('perm_plano_contas_adicionar_planos_contas','perm_plano_contas_cadastro_planos_conta')")
+    @Operation(summary = "Importar contas em lote")
+    public ResponseEntity<PlanoContaService.ResultadoImportacao> importar(
+            @RequestBody java.util.List<PlanoContaService.LinhaImportacao> linhas) {
+        var usuario = usuarioService.getCurrentUser();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.importar(usuario.getEmpresaId(), usuario.getId(), linhas));
     }
 
     @PutMapping("/{id}")

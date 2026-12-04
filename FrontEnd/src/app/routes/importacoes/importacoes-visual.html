@@ -48,8 +48,10 @@
             @if(integracaoDisponivel){
               @if(tipoSelecionado.nome === 'Serviços'){
                 <div class="aviso azul"><b>Importação transacional habilitada</b><p>Ao confirmar, o servidor grava os serviços na empresa autenticada. Código duplicado rejeita o lote inteiro; esta integração não cria preços nem usa Código Temporário (Referência).</p></div>
-              } @else {
+              } @else if(tipoSelecionado.nome === 'Fornecedores') {
                 <div class="aviso azul"><b>Importação transacional habilitada</b><p>Ao confirmar, o servidor grava os fornecedores e os campos do modelo na empresa autenticada. CPF ou CNPJ já cadastrado rejeita o lote inteiro.</p></div>
+              } @else {
+                <div class="aviso azul"><b>Importação transacional habilitada</b><p>Ao confirmar, o servidor grava as contas e resolve o vínculo entre pais e filhas na empresa autenticada. Código repetido ou pai ausente rejeita o lote inteiro.</p></div>
               }
             } @else {
               <div class="aviso azul"><b>Gravação indisponível</b><p>Este tipo de importação ainda não está conectado ao serviço do sistema. Nada foi enviado nem gravado; os dados do arquivo permanecem apenas nesta sessão.</p></div>
