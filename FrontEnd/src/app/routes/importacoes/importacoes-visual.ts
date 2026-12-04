@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AfterViewInit, Component, inject, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, OnDestroy, ViewChild } from '@angular/core';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { CdkPortal } from '@angular/cdk/portal';
 import { ActivatedRoute, Router } from '@angular/router';
+import { compararCabecalhoCsv, percorrerCsv, protegerFormulaCsv, validarArquivoSelecionadoCsv, validarValorCampoCsv } from './importacoes-csv';
 
 type TipoImportacao = {
   nome: string;
@@ -13,6 +14,8 @@ type TipoImportacao = {
   campos: { nome: string; tipo: string; obrigatorio?: boolean; detalhe?: string }[];
   orientacoes?: string[];
 };
+
+type ErroImportacaoCsv = { arquivo: string; linha: number; coluna: string; erro: string; valor: string };
 
 @Component({
   selector: 'app-importacoes-visual',
@@ -25,11 +28,13 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   private readonly rota = inject(ActivatedRoute);
   private readonly roteador = inject(Router);
   private readonly sobreposicao = inject(Overlay);
+  private readonly tamanhoMaximoCsv = 200 * 1024 * 1024;
   readonly referenciaTela = this.rota.snapshot.queryParamMap.get('ref') ?? '';
   private referenciaSobreposicao?: OverlayRef;
   private rotaAoFechar = '/home';
 
   @ViewChild(CdkPortal) private portalImportacoes!: CdkPortal;
+  @ViewChild('seletorCsv') private seletorCsv?: ElementRef<HTMLInputElement>;
 
   readonly tipos: TipoImportacao[] = [
     { nome: 'Clientes', subtitulo: 'Importe cadastros de clientes em massa', icone: 'group', limite: 'Até 50.000 linhas', campos: [
@@ -93,39 +98,32 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     ], orientacoes: ['Cada linha é um item da OS. A OS repete o Código da OS e os mesmos dados, inclusive a Observação, em todas as suas linhas.', 'Status da OS aceita aberto, aprovado, finalizado ou cancelado: aprovado exige a Data de Autorização e finalizado, a Data de Fechamento.', 'Tipo de Item aceita PEÇA ou SERVIÇO.', 'O desconto do item é em percentual ou em reais, nunca os dois. Zero conta como vazio.', 'Valores sem separador de milhar. Datas no formato DD/MM/AAAA.', '“Código da Empresa” é o código de uma empresa ativa no sistema (veja no bloco “Códigos das empresas”), e o CNPJ da Empresa Responsável, com os 14 caracteres sem ponto, barra ou traço, só confere o código.', 'Valor Bruto e Valor Total do Item e Valor Bruto, Desconto e Valor Líquido da OS são opcionais e não são gravados; se preenchidos, precisam bater com os itens.', 'Para importar o histórico em vários arquivos, mantenha todos os itens de uma OS no mesmo arquivo.'] },
   ];
 
-  readonly passos = ['Arquivo', 'Validação', 'Revisão', 'Conclusão'];
+  readonly passos = ['Arquivo', 'Validação', 'Revisão', 'Gravação'];
   tipoSelecionado = this.tipos[0];
   termoBusca = '';
-  estado = this.rota.snapshot.queryParamMap.get('estado') ?? 'inicio';
+  estado = 'inicio';
+  arquivoCsv: File | null = null;
+  validandoCsv = false;
+  mensagemErroCsv = '';
+  errosCsv: ErroImportacaoCsv[] = [];
+  quantidadeErrosCsv = 0;
+  linhasLidasCsv = 0;
+  linhasValidasCsv = 0;
+  linhasIgnoradasCsv = 0;
   mostrarCampos = true;
   filtrosAbertos = false;
   readonly passosIcones = ['cloud_upload', 'assignment_turned_in', 'checklist', 'settings'];
-  readonly descricoesPassos = ['Selecionar CSV', 'Conferir dados', 'Confirmar alterações', 'Gravar cadastros'];
-  readonly historico = [
-    { tipo: 'Fornecedores', numero: 36, data: '31/10/2026 às 20:53', fim: '31/10/2026 às 20:54', estado: 'detalhe-sucesso' },
-    { tipo: 'Fornecedores', numero: 35, data: '31/10/2026 às 20:51', fim: '31/10/2026 às 20:51', estado: 'detalhe-falha' },
-    { tipo: 'Clientes', numero: 32, data: '31/10/2026 às 20:43', fim: '31/10/2026 às 20:43', estado: 'erro-cabecalho' },
-    { tipo: 'Serviços', numero: 31, data: '30/10/2026 às 16:15', fim: '30/10/2026 às 16:16', estado: 'detalhe-sucesso' },
-    { tipo: 'Peças', numero: 30, data: '29/10/2026 às 09:10', fim: '29/10/2026 às 09:11', estado: 'detalhe-sucesso' },
-  ];
-
+  readonly descricoesPassos = ['Selecionar CSV', 'Conferir dados', 'Revisar dados', 'Integração indisponível'];
+  readonly maximoDetalhesErroCsv = 5000;
   constructor() {
     const rotaAnterior = this.roteador.getCurrentNavigation()?.previousNavigation?.finalUrl?.toString();
     if (rotaAnterior && rotaAnterior !== this.roteador.url) this.rotaAoFechar = rotaAnterior;
 
     const nome = this.rota.snapshot.queryParamMap.get('tipo');
     if (nome) this.tipoSelecionado = this.tipos.find(t => t.nome.toLowerCase() === nome.toLowerCase()) ?? this.tipoSelecionado;
-    const referencia = this.rota.snapshot.queryParamMap.get('ref');
-    if (referencia) {
-      const estados: Record<string, string> = {
-        '01.1': 'fila', '01.2': 'erro-cabecalho', '01.3': 'arquivo-selecionado', '01.4': 'erro-linhas', '01.5': 'revisao', '01.6': 'sucesso', '01.7': 'historico', '01.8': 'detalhe-sucesso', '01.9': 'detalhe-falha',
-        inicio: 'inicio', fila: 'fila', 'erro-cabecalho': 'erro-cabecalho', 'arquivo-selecionado': 'arquivo-selecionado', 'erro-linhas': 'erro-linhas', revisao: 'revisao', sucesso: 'sucesso', historico: 'historico', 'detalhe-sucesso': 'detalhe-sucesso', 'detalhe-falha': 'detalhe-falha',
-      };
-      this.estado = estados[referencia] ?? 'inicio';
-      const tipoPorReferencia: Record<string, string> = { '01.3': 'Fornecedores', '01.4': 'Fornecedores', '01.5': 'Fornecedores', '01.6': 'Fornecedores', '01.7': 'Histórico', '01.8': 'Histórico', '01.9': 'Histórico', '02': 'Clientes', '03': 'Fornecedores', '04': 'Veículos', '05': 'Serviços', '05.1': 'Serviços', '06': 'Peças', '06.1': 'Peças', '07': 'NCM', '08': 'Plano de contas', '08.1': 'Plano de contas', '09': 'Financeiro', '10': 'Ordens de serviço', 'arquivo-selecionado': 'Fornecedores', 'erro-linhas': 'Fornecedores', revisao: 'Fornecedores', sucesso: 'Fornecedores' };
-      const categoria = tipoPorReferencia[referencia];
-      if (categoria && categoria !== 'Histórico') this.tipoSelecionado = this.tipos.find(t => t.nome === categoria) ?? this.tipoSelecionado;
-    }
+    const tipoPorReferencia: Record<string, string> = { '02': 'Clientes', '03': 'Fornecedores', '04': 'Veículos', '05': 'Serviços', '05.1': 'Serviços', '06': 'Peças', '06.1': 'Peças', '07': 'NCM', '08': 'Plano de contas', '08.1': 'Plano de contas', '09': 'Financeiro', '10': 'Ordens de serviço' };
+    const categoria = tipoPorReferencia[this.referenciaTela];
+    if (categoria) this.tipoSelecionado = this.tipos.find(t => t.nome === categoria) ?? this.tipoSelecionado;
   }
 
   ngAfterViewInit(): void {
@@ -161,22 +159,22 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     void this.roteador.navigateByUrl(this.rotaAoFechar);
   }
 
-  get exibeHistorico(): boolean { return ['historico', 'detalhe-sucesso', 'detalhe-falha'].includes(this.estado); }
-  get janelaComMargem(): boolean { return ['arquivo-selecionado', 'erro-linhas', 'revisao', 'sucesso', 'historico', 'detalhe-sucesso', 'detalhe-falha'].includes(this.estado); }
+  get exibeHistorico(): boolean { return this.estado === 'historico'; }
+  get janelaComMargem(): boolean { return ['arquivo-selecionado', 'erro-linhas', 'erro-cabecalho', 'revisao', 'historico'].includes(this.estado); }
   get vistaCamposLonga(): boolean { return ['02', '03', '07', '09', '10'].includes(this.referenciaTela); }
   get opcaoDuplicadoUnica(): boolean { return ['04', '05.1', '06.1', '08.1'].includes(this.referenciaTela); }
   get exibeOpcaoIgnorar(): boolean { return !this.opcaoDuplicadoUnica; }
   get indicePasso(): number {
-    if (this.estado === 'sucesso') return 4;
-    if (['revisao', 'detalhe-sucesso', 'detalhe-falha'].includes(this.estado)) return 2;
-    if (['fila', 'erro-cabecalho', 'erro-linhas'].includes(this.estado)) return 1;
+    if (this.estado === 'revisao') return 2;
+    if (['erro-cabecalho', 'erro-linhas'].includes(this.estado)) return 1;
     return 0;
   }
   get legendaPasso(): string {
-    const legendas: Record<string, string> = { inicio: 'Selecione o arquivo CSV para começar', fila: 'Na fila', 'erro-cabecalho': 'Não foi possível importar', 'erro-linhas': 'Não foi possível importar', revisao: 'Confira o resultado e confirme para gravar', sucesso: 'Importação concluída', 'arquivo-selecionado': 'Selecione o arquivo CSV para começar' };
-    return legendas[this.estado] ?? 'Importação concluída';
+    const legendas: Record<string, string> = { inicio: 'Selecione o arquivo CSV para começar', 'erro-cabecalho': 'Não foi possível validar o arquivo', 'erro-linhas': 'Revise os erros encontrados', revisao: 'Dados conferidos localmente; gravação indisponível', 'arquivo-selecionado': 'Arquivo selecionado para validação', historico: 'Histórico indisponível' };
+    return legendas[this.estado] ?? 'Selecione o arquivo CSV para começar';
   }
   get obrigatorios(): number { return this.tipoSelecionado.campos.filter(c => c.obrigatorio).length; }
+  get errosCsvExibidos(): ErroImportacaoCsv[] { return this.errosCsv.slice(0, 200); }
 
   get tiposFiltrados(): TipoImportacao[] {
     const termo = this.termoBusca.trim().toLocaleLowerCase('pt-BR');
@@ -201,7 +199,164 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  selecionar(tipo: TipoImportacao): void { this.tipoSelecionado = tipo; this.estado = 'inicio'; }
+  get nomeArquivoCsv(): string { return this.arquivoCsv?.name ?? ''; }
+
+  get tamanhoArquivoCsv(): string {
+    if (!this.arquivoCsv) return '';
+    if (this.arquivoCsv.size < 1024) return `${this.arquivoCsv.size} B`;
+    if (this.arquivoCsv.size < 1024 * 1024) return `${(this.arquivoCsv.size / 1024).toFixed(1)} KB`;
+    return `${(this.arquivoCsv.size / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  get limiteLinhasCsv(): number {
+    const limite = this.tipoSelecionado.limite.match(/[\d.]+/);
+    return limite ? Number(limite[0].replaceAll('.', '')) : 5000;
+  }
+
+  selecionar(tipo: TipoImportacao): void {
+    this.tipoSelecionado = tipo;
+    this.mostrarCampos = true;
+    this.limparImportacao();
+  }
+
+  aoSelecionarArquivo(evento: Event): void {
+    const seletor = evento.target as HTMLInputElement;
+    this.aceitarArquivo(seletor.files?.[0] ?? null);
+    seletor.value = '';
+  }
+
+  aoSoltarArquivo(evento: DragEvent): void {
+    evento.preventDefault();
+    this.aceitarArquivo(evento.dataTransfer?.files[0] ?? null);
+  }
+
+  aoArrastarArquivo(evento: DragEvent): void { evento.preventDefault(); }
+
+  abrirSeletorArquivo(): void { this.seletorCsv?.nativeElement.click(); }
+
+  private aceitarArquivo(arquivo: File | null): void {
+    this.mensagemErroCsv = '';
+    if (!arquivo) return;
+    const erroArquivo = validarArquivoSelecionadoCsv(arquivo, this.tamanhoMaximoCsv);
+    if (erroArquivo) {
+      this.arquivoCsv = null;
+      this.estado = 'inicio';
+      this.mensagemErroCsv = erroArquivo;
+      return;
+    }
+    this.arquivoCsv = arquivo;
+    this.estado = 'arquivo-selecionado';
+    this.errosCsv = [];
+    this.quantidadeErrosCsv = 0;
+    this.linhasLidasCsv = 0;
+    this.linhasValidasCsv = 0;
+    this.linhasIgnoradasCsv = 0;
+  }
+
+  async validarArquivoCsv(): Promise<void> {
+    const arquivo = this.arquivoCsv;
+    if (!arquivo || this.validandoCsv) return;
+    this.validandoCsv = true;
+    this.mensagemErroCsv = '';
+    this.errosCsv = [];
+    this.quantidadeErrosCsv = 0;
+    this.linhasLidasCsv = 0;
+    this.linhasValidasCsv = 0;
+    this.linhasIgnoradasCsv = 0;
+    let leuCabecalho = false;
+    let cabecalhoValido = false;
+
+    const registrarErro = (erro: ErroImportacaoCsv): void => {
+      this.quantidadeErrosCsv++;
+      if (this.errosCsv.length < this.maximoDetalhesErroCsv) this.errosCsv.push(erro);
+    };
+
+    try {
+      await percorrerCsv(arquivo, linha => {
+        if (!leuCabecalho) {
+          leuCabecalho = true;
+          const divergencias = compararCabecalhoCsv(linha.valores, this.tipoSelecionado.campos);
+          cabecalhoValido = divergencias.length === 0;
+          for (const divergencia of divergencias) {
+            const coluna = divergencia.match(/^Coluna (\d+)/)?.[1];
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: coluna ? `Coluna ${coluna}` : 'Cabeçalho', erro: divergencia, valor: linha.valores[Number(coluna ?? 1) - 1] ?? '' });
+          }
+          return cabecalhoValido;
+        }
+        if (!cabecalhoValido) return false;
+
+        this.linhasLidasCsv++;
+        if (this.linhasLidasCsv > this.limiteLinhasCsv) {
+          registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Arquivo', erro: `O limite é de ${this.limiteLinhasCsv} linhas de dados.`, valor: String(this.linhasLidasCsv) });
+          return false;
+        }
+        let linhaValida = true;
+        if (linha.valores.length !== this.tipoSelecionado.campos.length) {
+          registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Colunas', erro: `Esperadas ${this.tipoSelecionado.campos.length} colunas; recebidas ${linha.valores.length}.`, valor: '' });
+          linhaValida = false;
+        }
+        this.tipoSelecionado.campos.forEach((campo, indice) => {
+          const valor = linha.valores[indice] ?? '';
+          const erro = validarValorCampoCsv(campo, valor);
+          if (erro) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: campo.nome, erro, valor: valor.slice(0, 200) });
+            linhaValida = false;
+          }
+        });
+        if (linhaValida) this.linhasValidasCsv++;
+        return true;
+      });
+
+      if (!leuCabecalho) {
+        registrarErro({ arquivo: arquivo.name, linha: 1, coluna: 'Arquivo', erro: 'O arquivo não contém cabeçalho.', valor: '' });
+      } else if (cabecalhoValido && this.linhasLidasCsv === 0) {
+        registrarErro({ arquivo: arquivo.name, linha: 2, coluna: 'Arquivo', erro: 'O arquivo não contém linhas de dados.', valor: '' });
+      }
+
+      if (!cabecalhoValido) this.estado = 'erro-cabecalho';
+      else if (this.quantidadeErrosCsv > 0) this.estado = 'erro-linhas';
+      else this.estado = 'revisao';
+    } catch (erro) {
+      const detalhe = erro instanceof Error ? erro.message : 'Não foi possível ler o arquivo CSV.';
+      registrarErro({ arquivo: arquivo.name, linha: 1, coluna: 'Arquivo', erro: detalhe, valor: '' });
+      this.mensagemErroCsv = detalhe;
+      this.estado = 'erro-cabecalho';
+    } finally {
+      this.validandoCsv = false;
+    }
+  }
+
+  baixarRelatorioErrosCsv(): void {
+    if (!this.errosCsv.length) return;
+    const escapar = (valor: string): string => `"${protegerFormulaCsv(valor).replaceAll('"', '""')}"`;
+    const linhas = [
+      ['Arquivo', 'Linha', 'Coluna', 'Erro', 'Valor enviado'],
+      ...this.errosCsv.map(erro => [erro.arquivo, String(erro.linha), erro.coluna, erro.erro, erro.valor]),
+    ].map(linha => linha.map(escapar).join(';')).join('\r\n');
+    const blob = new Blob([`\uFEFF${linhas}\r\n`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `relatorio-erros-${this.nomeArquivoCsv.replace(/\.csv$/i, '')}.csv`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  limparImportacao(): void {
+    this.arquivoCsv = null;
+    this.estado = 'inicio';
+    this.mensagemErroCsv = '';
+    this.errosCsv = [];
+    this.quantidadeErrosCsv = 0;
+    this.linhasLidasCsv = 0;
+    this.linhasValidasCsv = 0;
+    this.linhasIgnoradasCsv = 0;
+    if (this.seletorCsv) this.seletorCsv.nativeElement.value = '';
+  }
+
   selecionarEstado(estado: string): void { this.estado = estado; }
   icone(tipo: TipoImportacao): string { return tipo.icone; }
 }

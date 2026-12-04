@@ -1,26 +1,33 @@
 # Execução DEV — Importações
 
-## Ambiente
+## Ambiente e integridade
 
-- Branch `neritech/master`, base `b9a06088`.
-- `bash scripts/dev/health.sh --codex-cloud --saas-only`: PostgreSQL DEV 16.16 autenticado, `SELECT 1`, Flyway 30/30 migrations até V385; API e Angular responderam. Duração final registrada: 1 s.
-- Utilizada autenticação real pelo formulário de login e conta QA sintética. O teste não gravou dados de negócio.
+- Branch `neritech/master`; base do marco `d5b5f27d`.
+- `bash scripts/dev/health.sh --codex-cloud --saas-only`: PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`, `SELECT 1`, 30 migrations Flyway até V385; backend e Angular responderam. A execução levou menos de um segundo.
+- Nenhum dado de negócio foi gravado, nenhuma migration foi criada e nenhum ambiente HML/PRD foi utilizado.
+- O setup automatizado de login não foi chamado porque esta sessão não tinha as variáveis de senha de QA. O Playwright reutilizou o storage state DEV já presente (não versionado); a tela autenticada abriu e o teste sem sessão redirecionou a `/auth/login`. O conteúdo do arquivo de sessão não foi inspecionado ou alterado, e ele não será incluído no commit.
 
-## Testes direcionados
+## Testes unitários
 
-- Comando: `bash scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health tests/12-integracoes/importacoes/importacoes-centro.spec.ts`.
-- Execução final: **3 aprovados, 0 falhos, 0 ignorados, 0 instáveis**, incluindo o setup real de autenticação; 18,7 s na suíte Playwright e 20 s no comando.
-- Verificou redirecionamento da rota sem sessão para `/auth/login`; busca e seleção de tipo; geração e conteúdo do CSV dos nove modelos; overflow horizontal em 320, 768 e 1440 px; e Axe WCAG 2 A/AA e 2.1 A/AA sem violações dentro de `.importacao-backdrop`.
-- Build: `dev_yarn ng build --configuration development` — geração completa do bundle em 57,5 s (58,9 s total), sucesso. Avisos Sass `@import` estão nos relatórios de clientes/veículos, fora do escopo desta tela; não houve erro de build.
-- O teste de contraste inicial encontrou `#8993a0` abaixo de 4,5:1. O token local foi ajustado para `#667085`; o reteste passou.
-- A primeira auditoria Axe de página inteira também encontrou diferenças no nome acessível de controles globais do shell. Como ficam fora do componente alvo, o teste final limita a auditoria ao centro de Importações; não foram alterados componentes de outras telas.
-- A expansão parametrizada dos modelos teve uma falha de seletor do teste: `exact: true` não incluía o texto do ícone Material no nome acessível. O seletor sem correspondência exata foi usado; a execução final passou. Nenhuma expectativa de negócio foi reduzida.
+- Comando: `CHROME_BIN=/usr/bin/chromium ./node_modules/.bin/ng test --watch=false --browsers=ChromeHeadless --include=src/app/routes/importacoes/importacoes-csv.spec.ts`.
+- Resultado: **7/7 aprovados**. Cobertura: BOM, delimitador, aspas escapadas, multiline, CSV malformado, interrupção antecipada, cabeçalhos, arquivo vazio/limite, proteção contra fórmulas, campos obrigatórios, datas, documento e valores enumerados.
 
-## Controles que não puderam ser homologados
+## Playwright direcionado
 
-- Upload real e limite de arquivo: o seletor atual é um botão desabilitado; não existe campo de arquivo.
-- Parse/validação/preview de CSV, relatório de erros, política de duplicidade e confirmação: não há handlers para essas operações; estados presentes são demonstrações locais.
-- Persistência e histórico: o componente não chama API e exibe histórico estático. Os endpoints especializados encontrados em outros módulos não são contratos desta rota e não foram exercitados como se fossem.
-- Permissões de gravação, isolamento multiempresa, auditoria e atomicidade da importação: bloqueados pela ausência de contrato/API integrada por tipo.
+- Comando: `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium node playwright/qa.mjs run dev tests/12-integracoes/importacoes/importacoes-centro.spec.ts --no-deps`.
+- Resultado: **5/5 aprovados em 21,8 s**.
+- Cobriu: sessão obrigatória; busca e seleção dos nove modelos; downloads de modelo; largura de 320/768/1440 px; Axe A/AA e WCAG 2.1 A/AA sem violações no centro; CSV válido de cada tipo; extensão inválida; cabeçalho/colunas/campos inválidos; exportação de erros com neutralização de fórmulas; limite de 5.000 linhas do NCM.
+- A verificação de persistência no PostgreSQL não se aplica ao marco: nenhuma rota de gravação foi chamada. Controles de persistência e isolamento permanecem pendentes.
 
-Não foram executados testes backend, migrations, build de Backoffice, ou operações em HML/PRD: esta rodada alterou apenas a interface Angular SaaS e não realizou integração de escrita.
+## Build
+
+- Comando: `NG_BUILD_MAX_WORKERS=1 ./node_modules/.bin/ng build --configuration development`.
+- Resultado: bundle Angular concluído em **47,8 s**. A primeira execução sem limite de workers encerrou com código 137; limitar o paralelismo permitiu concluir sem reiniciar serviços.
+- Permanecem avisos Sass `@import` nos relatórios de clientes e veículos, módulos fora deste escopo; não houve erro de compilação.
+
+## Tentativas e correções registradas
+
+- Uma execução E2E foi bloqueada pelo overlay TS7030 (callback sem retorno em todos os caminhos); a implementação foi corrigida e o build/testes subsequentes passaram.
+- Uma asserção E2E esperava texto ambíguo e foi restringida ao heading correto; a segunda execução passou.
+- O teste do limite gerou milhares de erros de largura e expôs excesso de renderização; a amostra visual foi limitada a 200 linhas, preservando até 5.000 registros no relatório. O reteste específico e a suíte completa passaram.
+- Nenhuma tentativa repetiu causas já resolvidas; os testes aprovados anteriormente de busca/modelos/responsividade foram reutilizados até o marco de regressão final, quando a suíte da tela foi executada novamente.

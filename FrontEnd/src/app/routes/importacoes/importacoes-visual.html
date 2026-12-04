@@ -3,7 +3,7 @@
   <section class="importacao-dialog" aria-label="Importações">
     <header class="janela-titulo">
       <div class="titulo-icone material-icons">upload_file</div>
-      <div class="titulo-textos"><h1>Importações <span class="ajuda material-icons">help_outline</span></h1><p>Envie, valide e confirme cadastros em poucos passos</p></div>
+      <div class="titulo-textos"><h1>Importações <span class="ajuda material-icons">help_outline</span></h1><p>Selecione um CSV e confira os dados antes de importar</p></div>
       <button class="icon-button maximizar" type="button" aria-label="Tela cheia">⛶</button>
       <button class="icon-button fechar" type="button" aria-label="Fechar" (click)="fechar()">×</button>
     </header>
@@ -38,34 +38,25 @@
             <p class="legenda-passo">{{ legendaPasso }}</p>
           </section>
 
-          @if (estado === 'fila') {
-            <section class="cartao-estado fila"><span class="spinner"></span><h2>Na fila <small>9s</small></h2><p>Sua importação está na fila e começará automaticamente.</p><div class="progresso"><span></span></div></section>
-            <div class="aviso azul"><span>ⓘ</span>Você pode fechar esta tela. O processo continua no servidor e será retomado automaticamente quando voltar.</div>
-          } @else if (estado === 'erro-cabecalho') {
-            <section class="cartao-estado falha"><span class="estado-icone">⚠</span><h2>Não foi possível importar</h2><p>As colunas não conferem com o modelo.</p><p class="motivo">A coluna 1 deveria ser "Código do Cliente", mas o arquivo tem "Código".</p><div class="badges"><span>▣ 31/10/2026 às 20:43</span><span>Importação #32</span><span class="verde">♧ Nada foi gravado</span></div></section>
-            <div class="aviso azul"><b>▦ &nbsp; Confira o cabeçalho do arquivo</b><p>A primeira linha precisa ter exatamente as colunas do modelo. Baixe o modelo CSV no rodapé e refaça o arquivo a partir dele.</p></div>
-          } @else if (estado === 'erro-linhas') {
-            <section class="cartao-estado falha"><span class="estado-icone">⚠</span><h2>Não foi possível importar</h2><p>Encontramos erros no arquivo. Baixe o relatório, corrija e envie de novo.</p><div class="badges"><span>▣ 31/10/2026 às 20:51</span><span>Importação #35</span><span class="verde">♧ Nada foi gravado</span></div></section>
-            <section class="tabela-erros"><header><b>Erros encontrados no arquivo</b><button type="button">1 ocorrência &nbsp; Esconder</button></header><table><thead><tr><th>Arquivo</th><th>Linha</th><th>Coluna</th><th>Erro</th><th>Valor enviado</th></tr></thead><tbody><tr><td>Fornecedores</td><td>2</td><td>CNPJ</td><td>Informe o CPF ou o CNPJ: é o que identifica o fornecedor e evita duplicidade.</td><td></td></tr></tbody></table></section>
+          @if (estado === 'erro-cabecalho' || estado === 'erro-linhas') {
+            <section class="cartao-estado falha"><span class="estado-icone">⚠</span><h2>Não foi possível validar o arquivo</h2><p>{{ quantidadeErrosCsv }} erro(s) encontrado(s). Nenhum dado foi gravado.</p>@if(mensagemErroCsv){<p class="motivo">{{ mensagemErroCsv }}</p>}</section>
+            <section class="tabela-erros"><header><b>Erros encontrados no arquivo</b><span>{{ quantidadeErrosCsv }} ocorrência(s)</span></header><table><thead><tr><th>Arquivo</th><th>Linha</th><th>Coluna</th><th>Erro</th><th>Valor enviado</th></tr></thead><tbody>@for (erro of errosCsvExibidos; track $index){<tr><td>{{ erro.arquivo }}</td><td>{{ erro.linha }}</td><td>{{ erro.coluna }}</td><td>{{ erro.erro }}</td><td>{{ erro.valor }}</td></tr>}</tbody></table>@if(quantidadeErrosCsv > errosCsvExibidos.length){<p>Exibindo os primeiros {{ errosCsvExibidos.length }} de {{ quantidadeErrosCsv }} erros. O relatório CSV pode incluir até {{ maximoDetalhesErroCsv }} detalhes.</p>}</section>
           } @else if (estado === 'revisao') {
-            <section class="secao-inicio"><h3>▣ &nbsp; Confira antes de gravar</h3><p>Revise o resultado da validação e confirme quando estiver tudo certo.</p></section>
-            <div class="aviso sucesso"><b>☑ &nbsp; Arquivo validado com sucesso</b><p>• &nbsp; 1 registro será importado</p></div>
-            <div class="metricas"><article><b>☷ &nbsp; 1</b><small>Linhas lidas</small></article><article><b>✓ &nbsp; 1</b><small>Válidas</small></article><article><b>♧ &nbsp; 0</b><small>Ignoradas</small></article><article><b>⚠ &nbsp; 0</b><small>Com erro</small></article></div>
-            <div class="aviso azul">♧ &nbsp; Nada foi gravado até aqui. Use "Confirmar importação" para aplicar as alterações ou "Descartar e recomeçar" para voltar ao início.</div>
-          } @else if (estado === 'sucesso') {
-            <section class="cartao-estado sucesso-cartao"><span class="estado-icone">✓</span><h2>Importação concluída</h2><p>O arquivo foi processado e os cadastros aprovados já estão disponíveis no sistema.</p><div class="badges"><span>▣ 31/10/2026 às 20:54</span><span>◷ Levou 1 min 9s</span><span>Importação #36</span></div></section>
-            <div class="aviso sucesso"><b>✓ &nbsp; Importação gravada com sucesso</b><p>• &nbsp; 1 registro importado</p></div>
-            <div class="metricas"><article><b>☷ &nbsp; 1</b><small>Linhas lidas</small></article><article><b>✓ &nbsp; 1</b><small>Válidas</small></article><article><b>♧ &nbsp; 0</b><small>Ignoradas</small></article><article><b>⚠ &nbsp; 0</b><small>Com erro</small></article></div>
+            <section class="secao-inicio"><h3>▣ &nbsp; Validação local concluída</h3><p>Os dados passaram pelas verificações de formato e campos obrigatórios deste navegador.</p></section>
+            <div class="metricas"><article><b>☷ &nbsp; {{ linhasLidasCsv }}</b><small>Linhas lidas</small></article><article><b>✓ &nbsp; {{ linhasValidasCsv }}</b><small>Válidas</small></article><article><b>♧ &nbsp; {{ linhasIgnoradasCsv }}</b><small>Ignoradas</small></article><article><b>⚠ &nbsp; {{ quantidadeErrosCsv }}</b><small>Com erro</small></article></div>
+            <div class="aviso azul"><b>Gravação indisponível</b><p>Este tipo de importação ainda não está conectado ao serviço do sistema. Nada foi enviado nem gravado; os dados do arquivo permanecem apenas nesta sessão.</p></div>
           } @else {
             <section class="secao-inicio"><h3>▤ &nbsp; Prepare o arquivo</h3><p>Use o modelo para manter os cabeçalhos e formatos esperados.</p></section>
-            <div class="aviso azul aviso-confirmacao"><span class="material-icons">verified_user</span>Seus cadastros só serão gravados depois da validação e da sua confirmação.</div>
+            <div class="aviso azul aviso-confirmacao"><span class="material-icons">verified_user</span>A validação verifica os dados no navegador. A gravação ainda depende da integração do tipo selecionado.</div>
             @if (tipoSelecionado.orientacoes?.length) {
               @if (tipoSelecionado.nome === 'Plano de contas') { <section class="orientacoes orientacoes-conta"><span class="material-icons">info</span><p>{{ tipoSelecionado.orientacoes?.[0] }}</p></section> }
               @else { <section class="orientacoes"><span class="material-icons">info</span><ul>@for (orientacao of tipoSelecionado.orientacoes; track orientacao){<li>{{ orientacao }}</li>}</ul></section> }
             }
-            <button type="button" class="area-arquivo" [class.tem-arquivo]="estado === 'arquivo-selecionado'" disabled><span class="upload-icone material-icons">cloud_upload</span><b>Arraste o CSV aqui ou clique para selecionar</b><small>Apenas um arquivo .csv de até 200 MB</small></button>
-            @if(estado === 'arquivo-selecionado'){<div class="arquivo-selecionado"><span>▤</span><div><b>suppliers-model.csv</b><small>161 B · pronto para validar</small></div><span class="remover">♧</span></div>}
-            <section class="duplicados"><h3>Como tratar registros que já existem?</h3><p>Escolha o comportamento antes de validar o arquivo.</p><div class="opcoes"><article class="opcao marcada"><span class="radio"></span><div><b>Falhar se já existir</b><small>A importação será interrompida se algum registro já existir.</small></div></article>@if(exibeOpcaoIgnorar){<article class="opcao"><span class="radio"></span><div><b>{{ tipoSelecionado.nome === 'NCM' ? 'Atualizar registros já cadastrados' : 'Ignorar registros já cadastrados' }}</b><small>{{ tipoSelecionado.nome === 'NCM' ? 'Registros já cadastrados poderão ser atualizados após a sua revisão.' : 'Registros já cadastrados não serão alterados.' }}</small></div></article>}</div></section>
+            <input #seletorCsv type="file" accept=".csv,text/csv" hidden (change)="aoSelecionarArquivo($event)">
+            <button type="button" class="area-arquivo" [class.tem-arquivo]="estado === 'arquivo-selecionado'" [disabled]="validandoCsv" (click)="abrirSeletorArquivo()" (dragover)="aoArrastarArquivo($event)" (drop)="aoSoltarArquivo($event)"><span class="upload-icone material-icons">cloud_upload</span><b>Arraste o CSV aqui ou clique para selecionar</b><small>Apenas um arquivo .csv de até 200 MB</small></button>
+            @if(mensagemErroCsv){<p class="erro-selecao" role="alert">{{ mensagemErroCsv }}</p>}
+            @if(arquivoCsv){<div class="arquivo-selecionado"><span>▤</span><div><b>{{ nomeArquivoCsv }}</b><small>{{ tamanhoArquivoCsv }} · pronto para validar</small></div><button type="button" class="remover" aria-label="Remover arquivo" (click)="limparImportacao()">Remover</button></div>}
+            <section class="duplicados"><h3>Registros já existentes</h3><p>A validação local não consulta o banco; duplicidades serão verificadas quando a integração de gravação estiver disponível.</p></section>
             @if (mostrarCampos) {
               <section class="campos">
                 <header><div><h3>Formato esperado do arquivo</h3><p>{{ tipoSelecionado.campos.length }} colunas · {{ obrigatorios }} obrigatórias</p></div><span class="limite">{{ tipoSelecionado.limite }}</span><button type="button" (click)="mostrarCampos = false">Esconder</button></header>
@@ -74,36 +65,28 @@
                 @else if (tipoSelecionado.nome === 'Peças') { <div class="aviso azul">ⓘ &nbsp; Ao informar Subgrupo, preencha também Grupo.</div> }
                 @if (tipoSelecionado.nome === 'Fornecedores') { <div class="aviso azul">ⓘ &nbsp; Preencha somente uma das colunas de documento indicadas no modelo.</div> }
               </section>
+            } @else {
+              <button type="button" class="mostrar" (click)="mostrarCampos = true">Mostrar formato esperado</button>
             }
             @if(tipoSelecionado.nome === 'Financeiro' || tipoSelecionado.nome === 'Ordens de serviço'){
-              <section class="codigos-empresa"><h3>Códigos das empresas</h3><div><span>Código</span><span>Empresa</span><span>CNPJ</span></div><div><span>50004331</span><span>Comercial Ultracar</span><span>90808270000116</span></div></section>
+              <section class="codigos-empresa"><h3>Códigos das empresas</h3><p>Lista indisponível: os códigos precisam ser carregados do ambiente autenticado.</p></section>
             }
           }
         } @else {
-          <header class="titulo-pagina"><div class="material-icons">history</div><div><h2>Histórico</h2><p>Acompanhe quem importou, o que foi importado e como cada envio terminou</p></div></header>
-          <section class="periodo"><h3>▣ &nbsp; Período</h3><p>O período considera a data de criação da importação</p><label>Filtrar período</label><div class="atalhos"><button>Hoje</button><button>Ontem</button><button>Últimos 7 dias</button><button>Últimos 30 dias</button><button>Este mês</button><button>Personalizado</button></div><div class="data-periodo">▣ &nbsp; Período<br><b>Selecione uma data - Selecione uma data</b></div></section>
-          <button class="filtros" type="button" (click)="filtrosAbertos = !filtrosAbertos">☷ &nbsp; Filtros avançados <small>Restrinja por status, modelo importado ou responsável</small><span>⌄</span></button>
-          @if(filtrosAbertos){<div class="filtros-opcoes"><label>Status<select><option>Todos</option><option>Concluída</option><option>Falhou</option></select></label><label>Modelo importado<select><option>Todos</option></select></label><label>Responsável<select><option>Todos</option></select></label></div>}
-          <div class="historico-resumo"><span>5 importações</span><button>↕ &nbsp; Mais recentes primeiro</button><button aria-label="Atualizar">⟳</button></div><h4>HOJE <span>5 importações</span></h4>
-          @for (item of historico; track item.numero){<button type="button" class="item-historico" (click)="selecionarEstado(item.estado)"><b>{{ item.tipo }}</b><small>Importação #{{ item.numero }}</small><span class="status" [class.erro-status]="item.estado === 'erro-linhas'">{{ item.estado === 'sucesso' ? 'Concluída' : 'Falhou' }}</span><p><i>Co</i> Comercial &nbsp; ▣ Iniciada em {{ item.data }} &nbsp; Finalizada em {{ item.fim }} · 1 min 9s</p><span class="seta">›</span></button>}
+          <header class="titulo-pagina"><div class="material-icons">history</div><div><h2>Histórico</h2><p>Os resultados de importações aparecerão aqui quando o serviço estiver integrado</p></div></header>
+          <section class="cartao-estado"><span class="estado-icone">history</span><h2>Histórico indisponível</h2><p>Esta tela ainda não está conectada a um serviço de histórico. Nenhuma importação é exibida como concluída ou falha.</p></section>
         }
       </main>
     </div>
 
     <footer class="rodape">
-      @if (estado === 'fila') { <button type="button" class="botao">× &nbsp; Cancelar importação</button> }
-      @else if (estado === 'arquivo-selecionado') { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao verde-botao">➤ &nbsp; Validar arquivo</button> }
-      @else if (estado === 'erro-linhas') { <button type="button" class="botao">⇩ &nbsp; Baixar relatório de erros</button><button type="button" class="botao verde-botao">⟳ &nbsp; Corrigir e tentar novamente</button> }
-      @else if (estado === 'revisao') { <button type="button" class="botao">♜ &nbsp; Descartar e recomeçar</button><button type="button" class="botao verde-botao">✓ &nbsp; Confirmar importação</button> }
-      @else if (estado === 'sucesso') { <button type="button" class="botao verde-botao">＋ &nbsp; Nova importação</button> }
+      @if (estado === 'historico') { <button type="button" class="botao" (click)="selecionarEstado('inicio')">Voltar às importações</button> }
+      @else if (estado === 'arquivo-selecionado') { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao verde-botao" [disabled]="validandoCsv" (click)="validarArquivoCsv()">{{ validandoCsv ? 'Validando…' : 'Validar arquivo' }}</button> }
+      @else if (estado === 'erro-linhas' || estado === 'erro-cabecalho') { <button type="button" class="botao" [disabled]="!errosCsv.length" (click)="baixarRelatorioErrosCsv()">⇩ &nbsp; Baixar relatório de erros</button><button type="button" class="botao verde-botao" (click)="limparImportacao()">⟳ &nbsp; Corrigir arquivo</button> }
+      @else if (estado === 'revisao') { <button type="button" class="botao" (click)="limparImportacao()">Descartar arquivo</button><button type="button" class="botao desabilitado" disabled title="O serviço de importação ainda não está integrado">Gravação indisponível</button> }
       @else { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao desabilitado" disabled>➤ &nbsp; Validar arquivo</button> }
     </footer>
 
-    @if(estado === 'detalhe-sucesso' || estado === 'detalhe-falha'){
-      <div class="drawer-backdrop"><aside class="drawer"><header><div><h2>Importação #{{ estado === 'detalhe-sucesso' ? '36' : '35' }}</h2><span class="status" [class.erro-status]="estado === 'detalhe-falha'">{{ estado === 'detalhe-sucesso' ? 'Concluída' : 'Falhou' }}</span></div><button type="button" (click)="selecionarEstado('historico')">×</button></header><section class="drawer-resumo"><small>MODELOS ENVIADOS</small><h3>Fornecedores</h3><p>A importação {{ estado === 'detalhe-sucesso' ? 'foi concluída. Veja os resultados de cada arquivo abaixo.' : 'não foi concluída. Confira o motivo abaixo.' }}</p><hr><div class="drawer-grid"><label>RESPONSÁVEL<strong>🔴 Comercial</strong></label><label>INICIADA EM<strong>{{ estado === 'detalhe-sucesso' ? '31/10/2026 às 20:53' : '31/10/2026 às 20:51' }}</strong></label><label>FINALIZADA EM<strong>{{ estado === 'detalhe-sucesso' ? '31/10/2026 às 20:54' : '31/10/2026 às 20:51' }}</strong></label><label>DURAÇÃO<strong>{{ estado === 'detalhe-sucesso' ? '1 min 9s' : '10s' }}</strong></label></div></section>
-        @if(estado === 'detalhe-falha'){<div class="motivo-falha">⚠ &nbsp; Motivo da falha<p>Encontramos erros no arquivo. Baixe o relatório, corrija e envie de novo.</p></div>}
-        <h3>Resultado por arquivo</h3><p>Confira os contadores de cada arquivo conforme o que o modelo informa.</p><section class="drawer-resultado"><header><span class="material-icons">description</span><b>Fornecedores</b>@if(estado === 'detalhe-falha'){<button type="button">⇩ &nbsp; Baixar erros</button>}</header><section class="drawer-metricas"><b>▤ &nbsp; 1 <small>Linhas lidas</small></b><b>✓ &nbsp; {{ estado === 'detalhe-sucesso' ? '1' : '0' }} <small>Válidas</small></b><b>♧ &nbsp; 0 <small>Ignoradas</small></b><b>⚠ &nbsp; {{ estado === 'detalhe-falha' ? '1' : '0' }} <small>Com erro</small></b></section></section></aside></div>
-    }
   </section>
 </div>
 </ng-template>
