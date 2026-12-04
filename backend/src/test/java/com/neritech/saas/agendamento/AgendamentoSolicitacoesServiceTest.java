@@ -4,6 +4,7 @@ import com.neritech.saas.agendamento.domain.Agendamento;
 import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.mapper.AgendamentoMapper;
+import com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse;
 import com.neritech.saas.agendamento.repository.AgendamentoRepository;
 import com.neritech.saas.agendamento.repository.TipoAgendamentoRepository;
 import com.neritech.saas.agendamento.service.AgendamentoService;
@@ -37,12 +38,16 @@ class AgendamentoSolicitacoesServiceTest {
 
     @Test void listaApenasCanaisDigitaisDoTenantAtual() {
         TenantContext.setCurrentTenant(12L);
-        when(repository.findByEmpresaIdAndCanalAgendamentoInOrderByDataAgendamentoAscHoraInicioAsc(
-                12L, List.of(CanalAgendamento.SITE, CanalAgendamento.APP))).thenReturn(List.of());
+        SolicitacaoAgendamentoResponse linha = new SolicitacaoAgendamentoResponse(
+                41L, 12L, "Oficina QA", "AGD-QA-0041", 7L, "Cliente QA",
+                null, null, null, null, null, null, null, null, "Revisão", null,
+                StatusAgendamento.AGENDADO);
+        when(repository.listarSolicitacoesDaEmpresa(
+                12L, List.of(CanalAgendamento.SITE, CanalAgendamento.APP))).thenReturn(List.of(linha));
 
-        assertThat(service.listarSolicitacoes()).isEmpty();
+        assertThat(service.listarSolicitacoes()).containsExactly(linha);
 
-        verify(repository).findByEmpresaIdAndCanalAgendamentoInOrderByDataAgendamentoAscHoraInicioAsc(
+        verify(repository).listarSolicitacoesDaEmpresa(
                 12L, List.of(CanalAgendamento.SITE, CanalAgendamento.APP));
         verifyNoInteractions(jdbc);
     }
@@ -77,6 +82,16 @@ class AgendamentoSolicitacoesServiceTest {
 
         assertThatThrownBy(() -> service.atualizarStatusSolicitacao(41L, StatusAgendamento.RECUSADO))
                 .isInstanceOf(EntityNotFoundException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test void naoPermiteAlterarSolicitacaoDeOutraEmpresa() {
+        TenantContext.setCurrentTenant(13L);
+
+        assertThatThrownBy(() -> service.atualizarStatusSolicitacao(41L, StatusAgendamento.RECUSADO))
+                .isInstanceOf(EntityNotFoundException.class);
+
+        verify(repository).findByIdAndEmpresaId(41L, 13L);
         verify(repository, never()).save(any());
     }
 

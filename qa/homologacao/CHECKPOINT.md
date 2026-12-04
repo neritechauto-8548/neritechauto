@@ -47,3 +47,7 @@ O redirecionamento automático do perfil para o Portal foi removido. Após o log
 No fluxo de faturas pagas pela API do sandbox, os webhooks assinados de R$ 79,90 e R$ 230,00 receberam HTTP 200 e os valores foram conciliados em BRL no banco isolado. Os 21 testes de regressão de usuário e assinatura passaram. A validação de um webhook permanente depende de uma URL pública de homologação. Consulte [o relatório da assinatura](01-administracao/assinatura-stripe.md).
 
 Os dois casos integrados do Portal passaram. A troca de Pro para Ultra foi confirmada na tela do Stripe e refletida em Minha assinatura. O Chromium também verificou o catálogo exclusivamente mensal e o link das faturas para os dois cadastros. A matriz registra 11 de 17 cenários aprovados e 6 parciais.
+
+## Clientes — Solicitações dos clientes — 04/12/2026
+
+Homologação direcionada na branch `neritech/master`: 11 de 12 controles aprovados e SC-03 bloqueado por falta de evidência integrada de veículo persistido. PostgreSQL DEV 16.16 e Flyway V385 validados. Playwright autenticado 1/1, Angular da tela/rota 9/9, guard de permissão 5/5, diálogo compartilhado 6/6 e teste de serviço backend 5/5. Transições com GET posterior, bloqueio de tenant divergente, axe nos dois temas e responsividade passaram. Consulte o [checkpoint e matriz da tela](04-clientes/solicitacoes-clientes/checkpoint.md) e as [evidências finais](04-clientes/solicitacoes-clientes/evidencias/execucao-final.md).

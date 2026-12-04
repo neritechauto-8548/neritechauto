@@ -2,6 +2,7 @@ package com.neritech.saas.agendamento.controller;
 
 import com.neritech.saas.agendamento.dto.AgendamentoRequest;
 import com.neritech.saas.agendamento.dto.AgendamentoResponse;
+import com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.service.AgendamentoService;
 import jakarta.validation.Valid;
@@ -28,7 +29,7 @@ public class AgendamentoController {
 
     @GetMapping("/solicitacoes")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_VISUALIZAR')")
-    public ResponseEntity<List<AgendamentoResponse>> listarSolicitacoes() {
+    public ResponseEntity<List<SolicitacaoAgendamentoResponse>> listarSolicitacoes() {
         return ResponseEntity.ok(service.listarSolicitacoes());
     }
 

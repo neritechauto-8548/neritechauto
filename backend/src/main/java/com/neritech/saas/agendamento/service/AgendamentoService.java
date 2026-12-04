@@ -6,6 +6,7 @@ import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.dto.AgendamentoRequest;
 import com.neritech.saas.agendamento.dto.AgendamentoResponse;
+import com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse;
 import com.neritech.saas.agendamento.mapper.AgendamentoMapper;
 import com.neritech.saas.agendamento.repository.AgendamentoRepository;
 import com.neritech.saas.agendamento.repository.TipoAgendamentoRepository;
@@ -35,11 +36,10 @@ public class AgendamentoService {
     private final JdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
-    public List<AgendamentoResponse> listarSolicitacoes() {
+    public List<SolicitacaoAgendamentoResponse> listarSolicitacoes() {
         Long tenant = TenantAccess.requireCurrent();
-        return repository.findByEmpresaIdAndCanalAgendamentoInOrderByDataAgendamentoAscHoraInicioAsc(
-                        tenant, List.of(CanalAgendamento.SITE, CanalAgendamento.APP))
-                .stream().map(mapper::toResponse).toList();
+        return repository.listarSolicitacoesDaEmpresa(
+                tenant, List.of(CanalAgendamento.SITE, CanalAgendamento.APP));
     }
 
     @Transactional

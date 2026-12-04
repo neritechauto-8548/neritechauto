@@ -3,6 +3,7 @@ package com.neritech.saas.agendamento.repository;
 import com.neritech.saas.agendamento.domain.Agendamento;
 import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
 import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
+import com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,6 +24,32 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
 
     List<Agendamento> findByEmpresaIdAndCanalAgendamentoInOrderByDataAgendamentoAscHoraInicioAsc(
             Long empresaId, Collection<CanalAgendamento> canais);
+
+    @Query("""
+            select new com.neritech.saas.agendamento.dto.SolicitacaoAgendamentoResponse(
+                a.id, a.empresaId,
+                coalesce(nullif(e.nomeFantasia, ''), e.razaoSocial),
+                a.numeroAgendamento, a.clienteId,
+                coalesce(nullif(c.nomeCompleto, ''), nullif(c.nomeFantasia, ''), c.razaoSocial),
+                a.veiculoId, v.placa,
+                coalesce(nullif(v.marcaInformada, ''), marca.nome),
+                coalesce(nullif(v.modeloInformado, ''), modelo.nome),
+                a.dataAgendamento, a.horaInicio, a.horaFim,
+                a.servicosSolicitados, a.problemaRelatado, a.observacoesCliente, a.status)
+            from Agendamento a
+            left join com.neritech.saas.empresa.domain.Empresa e on e.id = a.empresaId
+            left join com.neritech.saas.cliente.domain.Cliente c
+                on c.id = a.clienteId and c.empresaId = a.empresaId
+            left join com.neritech.saas.veiculo.domain.Veiculo v
+                on v.id = a.veiculoId and v.empresaId = a.empresaId
+            left join v.marca marca
+            left join v.modelo modelo
+            where a.empresaId = :empresaId and a.canalAgendamento in :canais
+            order by a.dataAgendamento asc, a.horaInicio asc
+            """)
+    List<SolicitacaoAgendamentoResponse> listarSolicitacoesDaEmpresa(
+            @Param("empresaId") Long empresaId,
+            @Param("canais") Collection<CanalAgendamento> canais);
 
     Optional<Agendamento> findByIdAndEmpresaId(Long id, Long empresaId);
 

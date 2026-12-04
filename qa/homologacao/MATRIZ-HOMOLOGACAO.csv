@@ -54,3 +54,4 @@ etapa,funcionalidade,id,requisito,status,evidencia
 01,Assinatura,S15,Idempotência e recuperação de falhas,PARCIAL,01-administracao/assinatura-stripe.md
 01,Assinatura,S16,Tela Assinatura e oferta somente mensal,APROVADO,01-administracao/assinatura-stripe.md
 01,Assinatura,S17,Regressão das dependências,PARCIAL,01-administracao/assinatura-stripe.md
+04,Clientes / Solicitações dos clientes,SC-01–SC-12,11 controles aprovados e 1 bloqueado (SC-03),PARCIAL,04-clientes/solicitacoes-clientes/checkpoint.md

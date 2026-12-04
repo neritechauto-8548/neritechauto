@@ -73,10 +73,10 @@
           <thead><tr><th scope="col">Data / Hora</th><th scope="col">Veículo / Cliente</th><th scope="col">Empresa</th><th scope="col">Status</th></tr></thead>
           <tbody>
             @for(item of solicitacoesVisiveis;track item.id){
-              <tr tabindex="0" (click)="abrir(item)" (keydown.enter)="abrir(item)" [attr.data-testid]="'solicitacao-'+item.id">
-                <td><strong>{{item.dataAgendamento | date:'dd/MM/yyyy'}}</strong><small>{{hora(item)}}</small></td>
+              <tr (click)="abrir(item)" [attr.data-testid]="'solicitacao-'+item.id">
+                <td><button type="button" class="row-open" (click)="$event.stopPropagation();abrir(item)"><strong>{{dataLocal(item.dataAgendamento) | date:'dd/MM/yyyy'}}</strong><small>{{hora(item)}}</small><span class="sr-only"> — {{item.numeroAgendamento}} — {{item.nomeCliente}}</span></button></td>
                 <td><strong>{{item.nomeVeiculo}}</strong><small>{{item.nomeCliente}}</small></td>
-                <td>{{empresaAtual}}</td>
+                <td>{{item.empresaNome||empresaAtual}}</td>
                 <td><span class="status-badge" [class]="'status-badge '+classeStatus(item.status)"><i></i>{{nomeStatus(item.status)}}</span></td>
               </tr>
             } @empty {
@@ -91,20 +91,20 @@
 
 <p-dialog [(visible)]="mostrarDetalhe" [modal]="true" [draggable]="false" [resizable]="false"
   [appendTo]="'body'" [style]="{width:'min(620px, calc(100vw - 24px))'}" styleClass="solicitacao-dialog"
-  header="Detalhes da solicitação" (onHide)="fecharDetalhe()">
+  header="Detalhes da solicitação" closeAriaLabel="Fechar detalhes da solicitação" (onHide)="fecharDetalhe()">
   @if(selecionada){
     <div class="request-details">
       <div class="detail-status"><span class="status-badge" [class]="'status-badge '+classeStatus(selecionada.status)"><i></i>{{nomeStatus(selecionada.status)}}</span><span>{{selecionada.numeroAgendamento}}</span></div>
       <dl>
         <div><dt>Cliente</dt><dd>{{selecionada.nomeCliente}}</dd></div>
         <div><dt>Veículo</dt><dd>{{selecionada.nomeVeiculo}}</dd></div>
-        <div><dt>Data e hora</dt><dd>{{selecionada.dataAgendamento | date:'dd/MM/yyyy'}} às {{hora(selecionada)}}</dd></div>
+        <div><dt>Data e hora</dt><dd>{{dataLocal(selecionada.dataAgendamento) | date:'dd/MM/yyyy'}} às {{hora(selecionada)}}</dd></div>
         <div><dt>Serviço solicitado</dt><dd>{{selecionada.problemaRelatado||selecionada.servicosSolicitados||'Não informado'}}</dd></div>
         @if(selecionada.observacoesCliente){<div><dt>Observações do cliente</dt><dd>{{selecionada.observacoesCliente}}</dd></div>}
       </dl>
-      @if(statusNormalizado(selecionada.status)==='PENDENTE'){
+      @if(podeTratarSolicitacoes&&statusNormalizado(selecionada.status)==='PENDENTE'){
         <footer><button type="button" class="button-danger" [disabled]="salvandoStatus" (click)="tratar('RECUSADO')">Recusar</button><button type="button" class="button-primary" [disabled]="salvandoStatus" (click)="tratar('CONFIRMADO')">Confirmar solicitação</button></footer>
-      } @else if(statusNormalizado(selecionada.status)==='CONFIRMADO'){
+      } @else if(podeTratarSolicitacoes&&statusNormalizado(selecionada.status)==='CONFIRMADO'){
         <footer><button type="button" class="button-danger" [disabled]="salvandoStatus" (click)="tratar('CANCELADO')">Cancelar agendamento</button></footer>
       }
     </div>

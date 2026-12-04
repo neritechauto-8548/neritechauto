@@ -3,19 +3,13 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { MessageService } from 'primeng/api';
-import { forkJoin } from 'rxjs';
-import { AgendamentoResponse, AgendamentoService } from '../../agendamento/agendamento.service';
-import { ClientesService } from '../cliente/cliente.service';
-import { ClienteResponse } from '../models/cliente.models';
-import { VeiculoService } from '../../veiculo/veiculo/veiculo.service';
-import { VeiculoResponse } from '../../veiculo/models/veiculo.models';
-import { EmpresaService } from '../../configuracoes/empresa/services/empresa.service';
+import { AgendamentoResponse, AgendamentoService, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
+import { NgxPermissionsService } from 'ngx-permissions';
 
-type FiltroStatus = 'TODOS'|'PENDENTE'|'RECUSADO'|'CONFIRMADO'|'CANCELADO';
+type FiltroStatus = 'TODOS'|'PENDENTE'|'RECUSADO'|'CONFIRMADO'|'CANCELADO'|'EM_ANDAMENTO'|'CONCLUIDO'|'NAO_COMPARECEU'|'REAGENDADO';
 type StatusSolicitacao = 'CONFIRMADO'|'RECUSADO'|'CANCELADO';
-interface SolicitacaoView extends AgendamentoResponse {
-  nomeCliente:string;
+interface SolicitacaoView extends SolicitacaoAgendamentoResponse {
   nomeVeiculo:string;
 }
 
@@ -28,11 +22,9 @@ interface SolicitacaoView extends AgendamentoResponse {
 })
 export class SolicitacoesAgendamento {
   private readonly agendamentos=inject(AgendamentoService);
-  private readonly clientes=inject(ClientesService);
-  private readonly veiculos=inject(VeiculoService);
-  private readonly empresas=inject(EmpresaService);
   private readonly confirmations=inject(ConfirmationService);
   private readonly messages=inject(MessageService);
+  private readonly permissions=inject(NgxPermissionsService);
 
   modo:'calendario'|'lista'='calendario';
   filtroStatus:FiltroStatus='TODOS';
@@ -44,19 +36,26 @@ export class SolicitacoesAgendamento {
   selecionada:SolicitacaoView|null=null;
   mostrarDetalhe=false;
   salvandoStatus=false;
-  empresaAtual='Empresa atual';
+  empresaAtual='Empresa autenticada';
   readonly diasSemana=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
   readonly statusOptions:{id:FiltroStatus,label:string,cor:string}[]=[
     {id:'TODOS',label:'Todos',cor:'todos'},
     {id:'PENDENTE',label:'Pendente',cor:'pendente'},
-    {id:'RECUSADO',label:'Recusado',cor:'recusado'},
     {id:'CONFIRMADO',label:'Confirmado',cor:'confirmado'},
     {id:'CANCELADO',label:'Cancelado',cor:'cancelado'},
+    {id:'RECUSADO',label:'Recusado',cor:'recusado'},
+    {id:'EM_ANDAMENTO',label:'Em andamento',cor:'em-andamento'},
+    {id:'CONCLUIDO',label:'Concluído',cor:'concluido'},
+    {id:'NAO_COMPARECEU',label:'Não compareceu',cor:'nao-compareceu'},
+    {id:'REAGENDADO',label:'Reagendado',cor:'reagendado'},
   ];
 
   constructor(){this.carregar();}
 
   get rotuloMes():string{return new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(this.mesAtual);}
+  get podeTratarSolicitacoes():boolean{
+    return !!(this.permissions.getPermission('ADMIN')||this.permissions.getPermission('GERAL_AGENDAMENTO_EDITAR'));
+  }
   get solicitacoesVisiveis():SolicitacaoView[]{
     const termo=this.busca.trim().toLocaleLowerCase('pt-BR');
     return this.solicitacoes.filter(item=>{
@@ -77,26 +76,16 @@ export class SolicitacoesAgendamento {
 
   carregar():void{
     this.carregando=true;this.erro=false;
-    forkJoin({
-      solicitacoes:this.agendamentos.listarSolicitacoes(),
-      clientes:this.clientes.list({page:0,size:1000}),
-      veiculos:this.veiculos.list(),
-      empresas:this.empresas.listarEmpresas(),
-    }).subscribe({
+    this.agendamentos.listarSolicitacoes().subscribe({
       next:resultado=>{
-        const clientes=(resultado.clientes?.content??[]) as ClienteResponse[];
-        const veiculos=(resultado.veiculos??[]) as VeiculoResponse[];
-        const empresas=resultado.empresas?.content??[];
-        const empresa=empresas[0];
-        this.empresaAtual=empresa?.nomeFantasia?.trim()||empresa?.razaoSocial?.trim()||'Empresa atual';
-        this.solicitacoes=resultado.solicitacoes.map(item=>{
-          const cliente=clientes.find(c=>c.id===item.clienteId);
-          const veiculo=veiculos.find(v=>v.id===item.veiculoId);
+        this.solicitacoes=resultado.map(item=>{
+          const nomeVeiculo=[item.placaVeiculo,item.marcaVeiculo,item.modeloVeiculo].filter(Boolean).join(' · ');
           return {...item,
-            nomeCliente:cliente?.nomeCompleto||cliente?.nomeFantasia||cliente?.razaoSocial||`Cliente ${item.clienteId}`,
-            nomeVeiculo:veiculo?[veiculo.placa,veiculo.marcaNome,veiculo.modeloNome].filter(Boolean).join(' · '):'Veículo não informado',
+            nomeCliente:item.nomeCliente?.trim()||`Cliente ${item.clienteId}`,
+            nomeVeiculo:nomeVeiculo||'Veículo não informado',
           };
         });
+        this.empresaAtual=this.solicitacoes.find(item=>item.empresaNome?.trim())?.empresaNome?.trim()||'Empresa autenticada';
         this.carregando=false;
       },
       error:()=>{
@@ -111,21 +100,26 @@ export class SolicitacoesAgendamento {
   pertenceAoMes(dia:Date):boolean{return dia.getMonth()===this.mesAtual.getMonth();}
   statusNormalizado(status:string):FiltroStatus{
     if(status==='AGENDADO'||status==='PENDENTE')return 'PENDENTE';
-    if(status==='RECUSADO')return 'RECUSADO';
-    if(status==='CONFIRMADO')return 'CONFIRMADO';
-    if(status==='CANCELADO')return 'CANCELADO';
+    const conhecido=this.statusOptions.find(option=>option.id===status);
+    if(conhecido)return conhecido.id;
     return 'TODOS';
   }
   nomeStatus(status:string):string{
     const normalized=this.statusNormalizado(status);
-    return normalized==='TODOS'?status:normalized==='PENDENTE'?'Pendente':normalized==='RECUSADO'?'Recusado':normalized==='CONFIRMADO'?'Confirmado':'Cancelado';
+    return this.statusOptions.find(option=>option.id===normalized)?.label??status;
   }
   classeStatus(status:string):string{return `status-${this.statusNormalizado(status).toLowerCase()}`;}
-  hora(item:AgendamentoResponse):string{return String(item.horaInicio||'').slice(0,5);}
+  hora(item:Pick<AgendamentoResponse,'horaInicio'>):string{return String(item.horaInicio||'').slice(0,5);}
+  dataLocal(data:string):Date|null{
+    const correspondencia=/^(\d{4})-(\d{2})-(\d{2})/.exec(data||'');
+    if(!correspondencia)return null;
+    const [,ano,mes,dia]=correspondencia;
+    return new Date(Number(ano),Number(mes)-1,Number(dia),12);
+  }
   abrir(item:SolicitacaoView):void{this.selecionada=item;this.mostrarDetalhe=true;}
   fecharDetalhe():void{if(!this.salvandoStatus){this.mostrarDetalhe=false;this.selecionada=null;}}
   tratar(status:StatusSolicitacao):void{
-    const item=this.selecionada;if(!item||this.salvandoStatus)return;
+    const item=this.selecionada;if(!item||this.salvandoStatus||!this.podeTratarSolicitacoes)return;
     const labels:Record<StatusSolicitacao,string>={CONFIRMADO:'Confirmar solicitação',RECUSADO:'Recusar solicitação',CANCELADO:'Cancelar solicitação'};
     const impacto=status==='CONFIRMADO'?'A solicitação será confirmada e ficará visível como compromisso confirmado.':status==='RECUSADO'?'A solicitação será marcada como recusada, preservando o histórico.':'A solicitação será cancelada, preservando o histórico.';
     this.confirmations.confirm({title:labels[status],message:`${impacto} ${item.nomeCliente} · ${item.nomeVeiculo}.`,confirmText:status==='CONFIRMADO'?'Confirmar':status==='RECUSADO'?'Recusar':'Cancelar solicitação',cancelText:'Voltar',type:status==='CONFIRMADO'?'info':'danger',icon:status==='CONFIRMADO'?'check':'delete'})

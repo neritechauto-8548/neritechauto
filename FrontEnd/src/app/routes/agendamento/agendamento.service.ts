@@ -61,6 +61,26 @@ export interface AgendamentoResponse {
   dataCadastro: string;
 }
 
+export interface SolicitacaoAgendamentoResponse {
+  id: number;
+  empresaId: number;
+  empresaNome: string | null;
+  numeroAgendamento: string;
+  clienteId: number;
+  nomeCliente: string | null;
+  veiculoId: number | null;
+  placaVeiculo: string | null;
+  marcaVeiculo: string | null;
+  modeloVeiculo: string | null;
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
+  servicosSolicitados: string | null;
+  problemaRelatado: string | null;
+  observacoesCliente: string | null;
+  status: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -119,9 +139,18 @@ export class AgendamentoService {
     return this.http.get<AgendamentoResponse[]>(`${this.api}/empresa/${this.tenantId}`);
   }
 
-  listarSolicitacoes(): Observable<AgendamentoResponse[]> {
-    if(environment.uxPreview) return of(this.previewAgendamentos.filter(a=>a.canalAgendamento==='SITE'||a.canalAgendamento==='APP'));
-    return this.http.get<AgendamentoResponse[]>(`${this.api}/solicitacoes`);
+  listarSolicitacoes(): Observable<SolicitacaoAgendamentoResponse[]> {
+    if(environment.uxPreview) return of(this.previewAgendamentos
+      .filter(a=>a.canalAgendamento==='SITE'||a.canalAgendamento==='APP')
+      .map(a=>({
+        id:a.id,empresaId:a.empresaId,empresaNome:'NeriTech Auto',numeroAgendamento:a.numeroAgendamento,
+        clienteId:a.clienteId,nomeCliente:`Cliente ${a.clienteId}`,veiculoId:a.veiculoId,
+        placaVeiculo:`QA${String(a.veiculoId).padStart(5,'0')}`,marcaVeiculo:null,modeloVeiculo:null,
+        dataAgendamento:a.dataAgendamento,horaInicio:a.horaInicio,horaFim:a.horaFim,
+        servicosSolicitados:a.servicosSolicitados,problemaRelatado:a.problemaRelatado,
+        observacoesCliente:a.observacoesCliente,status:a.status,
+      })));
+    return this.http.get<SolicitacaoAgendamentoResponse[]>(`${this.api}/solicitacoes`);
   }
 
   atualizarStatusSolicitacao(id:number,status:'CONFIRMADO'|'RECUSADO'|'CANCELADO'):Observable<AgendamentoResponse>{

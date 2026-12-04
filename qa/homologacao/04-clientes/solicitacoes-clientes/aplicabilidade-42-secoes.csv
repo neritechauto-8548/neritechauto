@@ -1,0 +1,43 @@
+seção;título;aplicabilidade;justificativa
+01;Identificação da atividade;APLICÁVEL;Rota `/cliente/solicitacoes` identificada e branch registrada
+02;Perfil profissional;NÃO APLICÁVEL;Não representa comportamento ou regra observável da tela
+03;Diretrizes de execução;APLICÁVEL;Retomada incremental com escopo limitado e checkpoint
+04;Ambiente DEV;APLICÁVEL;PostgreSQL backend Angular autenticação real e Playwright
+05;Engenharia reversa;APLICÁVEL;Componente contrato API permissões e persistência mapeados
+06;Inventário de funcionalidades;APLICÁVEL;Calendário lista busca filtros detalhes e transições avaliados
+07;Matriz de rastreabilidade;APLICÁVEL;Critérios individuais registrados em matriz-solicitacoes-clientes.csv
+08;Regras de negócio automotivas;APLICÁVEL;Solicitações de serviço e vínculo do cliente e veículo
+09;Campos;APLICÁVEL;Campos de busca dados exibidos e observações do cliente
+10;Máscaras e documentos;NÃO APLICÁVEL;A tela não coleta nem formata documentos ou valores mascarados
+11;CRUD;APLICÁVEL;A tela lê solicitações e atualiza status por operação autorizada
+12;Botões e ações;APLICÁVEL;Alternância de visualização confirmação recusa cancelamento e retry
+13;Pesquisa filtros e tabelas;APLICÁVEL;Busca por texto e filtro independente para cada status
+14;Status do registro;APLICÁVEL;Transições e rótulos acompanham o estado persistido
+15;Fluxos entre módulos;APLICÁVEL;Leitura inclui dados vinculados de cliente veículo e empresa
+16;Jornadas ponta a ponta;APLICÁVEL;Pedido digital passa pela consulta e decisão autenticada
+17;Impactos em dependências;APLICÁVEL;Transição de status altera o agendamento usado pela oficina
+18;Integridade transacional;APLICÁVEL;Atualização do status deve persistir sem reprocessamento inválido
+19;Backend;APLICÁVEL;Service controller autorização e consulta ao tenant
+20;APIs;APLICÁVEL;GET de solicitações e PATCH de transição autenticados
+21;PostgreSQL/Flyway;APLICÁVEL;Consulta e atualização atuam em dados PostgreSQL existentes
+22;Arquitetura e código;APLICÁVEL;Integração Angular Spring e repository do domínio
+23;Segurança;APLICÁVEL;Sessão dados mínimos e proteção por empresa
+24;Permissões;APLICÁVEL;Visualizar e tratar solicitações exigem permissões distintas
+25;Multiempresa;APLICÁVEL;JWT define o tenant da consulta e da atualização
+26;LGPD e auditoria;APLICÁVEL;Dados exibidos são mínimos e restritos à empresa autenticada
+27;UX/UI;APLICÁVEL;Busca estados filtros calendário lista e detalhe
+28;Tipografia;APLICÁVEL;Leitura responsiva e hierarquia de texto verificadas
+29;Formulários e drawers;APLICÁVEL;Detalhe da solicitação e confirmação são modais
+30;Feedback e estados;APLICÁVEL;Carregamento lista vazia erro retry e atualização
+31;Responsividade;APLICÁVEL;Calendário lista e detalhe em viewport móvel e desktop
+32;Acessibilidade;APLICÁVEL;Navegação por teclado nomes semânticos foco e WCAG
+33;Performance;NÃO APLICÁVEL;Não há SLO ou volume aprovado para inventar meta de performance
+34;Integrações externas;NÃO APLICÁVEL;A tela não depende de integração externa
+35;Relatórios e exportação;NÃO APLICÁVEL;Não oferece impressão exportação nem relatório
+36;Playwright;APLICÁVEL;Fluxo integrado com navegador e autenticação real no DEV
+37;Seleção de testes;APLICÁVEL;Testes direcionados e regressão somente do alvo
+38;Massa e cenários negativos;APLICÁVEL;Massa sintética isolada falha e transição concorrente/ inválida
+39;Correção e regressão;APLICÁVEL;Correção seguida por reteste direcionado
+40;Evidências;APLICÁVEL;Resultados automatizados e screenshots sem segredos
+41;Checkpoint;APLICÁVEL;Estado Git serviço matriz e pendências registrados
+42;Parecer e commit;APLICÁVEL;Parecer baseado em evidência e publicação na branch alvo

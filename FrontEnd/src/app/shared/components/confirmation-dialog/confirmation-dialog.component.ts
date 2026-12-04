@@ -16,6 +16,7 @@ import { NeriTechIcon, NeriTechIconName } from '../neritech-icon/neritech-icon';
       [closable]="true"
       [closeOnEscape]="true"
       [header]="config?.title || 'Confirmação'"
+      closeAriaLabel="Fechar confirmação"
       (onHide)="onDialogHide()"
       [draggable]="false"
       [resizable]="false"
