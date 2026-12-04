@@ -1,5 +1,5 @@
 # NERITECH AUTO — instruções vigentes
-Atualizado em 30/11/2026. Este arquivo substitui as instruções anteriores para o desenvolvimento do SISTEMA NERITECH AUTO.
+Atualizado em 04/12/2026. Este arquivo substitui as instruções anteriores para o desenvolvimento do SISTEMA NERITECH AUTO.
 
 ## Escopo, repositório e branch
 - Repositório: `neritechauto-8548/neritechauto`.
@@ -7,16 +7,13 @@ Atualizado em 30/11/2026. Este arquivo substitui as instruções anteriores para
 - O sistema, a landing page e o portal do cliente são produtos distintos; não misturar suas alterações.
 - Trabalhar uma entrega coerente por vez e verificar o código existente antes de criar arquivos ou componentes novos.
 
-## ÚNICA referência vigente para organização de módulos, menu e ordem de execução
-- Quadro Trello **NERITECH AUTO — Desenvolvimento das Telas**:
-  https://trello.com/b/PgSFFi0U/neritech-auto-desenvolvimento-das-telas
-- Primeiro cartão de execução: **01 · BASE — Login, segurança, shell e menu**:
-  https://trello.com/c/EXiOl0bm
-- Os cartões numerados de execução organizam prioridades e dependências; os cartões de telas detalham seus processos.
-- Em conflito entre um arquivo do repositório, contratos antigos do Notion e o Trello atual, **Trello atual + imagens mais recentes aprovadas pelo usuário prevalecem para o produto**, sem dispensar validação do funcionamento e segurança.
-- **Não utilizar como especificação vigente** a documentação antiga em `Documentacao/`, `Documentacao/notion/`, roteiros históricos de telas, links antigos de Notion ou a antiga árvore de menu. Esses arquivos são apenas histórico e não devem ditar novas implementações.
-- **Não reestruturar o Trello** nem presumir que um cartão está concluído só porque há rota, menu, build verde ou sufixo "-ok".
-- Capturas de tela mais recentes fornecidas pelo usuário são a referência visual de cada tela. Não alegar fidelidade pixel a pixel sem comparação real entre captura e navegador.
+## Referência oficial de produto, documentação e organização de módulos
+- Notion **NERITECH AUTO — Documentação Oficial**: https://app.notion.com/p/42501fd65a9c815ab133e67983e5adce
+- Conforme decisão do responsável em 04/12/2026, o Notion substitui o Trello como fonte oficial de requisitos, menu, prioridades, decisões e documentação. Não consulte Trello.
+- O GitHub comprova implementação, e evidências de testes comprovam comportamento. Em conflito, registre divergência e não aprove alteração de negócio sem autorização.
+- Documentação antiga em Documentacao/ e contratos antigos não substituem a estrutura vigente do Notion. Não duplique páginas nem reorganize a documentação sem autorização.
+- Capturas de tela mais recentes aprovadas pelo usuário são evidência visual; não alegue fidelidade pixel a pixel sem comparação real.
+- Para engenharia executada por neritech-auto, mantenha a restrição de não consultar Notion ou Trello; utilize requisitos fornecidos na tarefa e evidências do repositório. Para documentação, use .agents/skills/neritech-docs/SKILL.md.
 
 ## Stack existente e implementação
 - Frontend do sistema: `FrontEnd/` — Angular 20, Yarn, Node 22, Tailwind e bibliotecas já integradas, conforme código existente.
@@ -33,16 +30,16 @@ Atualizado em 30/11/2026. Este arquivo substitui as instruções anteriores para
 - Segurança obrigatória: autenticação, controle de acesso no servidor, isolamento multiempresa/empresa_id, impedimento de acesso cruzado, tratamento correto de exceções e logs sem exposição de segredos.
 - Durante desenvolvimento, apresentar mensagens de erro acionáveis e identificação diagnóstica segura sem mascarar falhas; nunca expor credenciais, tokens ou dados sensíveis na interface.
 
-## Critérios de aceite por cartão
-1. Conferir a descrição e os checklists do cartão vigente e as imagens atuais.
+## Critérios de aceite por funcionalidade
+1. Conferir requisitos autorizados e critérios de aceite da funcionalidade, além das imagens atuais; respeitar as restrições de fontes da skill acionada.
 2. Verificar que layout, campos, estados, interações e rotas correspondem às evidências fornecidas.
 3. Validar regras de negócio e funcionamento ponta a ponta, inclusive persistência, permissões, estados vazios, erros, filtros e casos limítrofes.
 4. Testar frontend/backend, multiempresa, fluxo por usuário e migrações envolvidas. Validar navegação por teclado, acessibilidade e resoluções 320/768/1440.
 5. Reportar o que foi executado com evidência, resultados, arquivos alterados, divergências restantes e impedimentos. Não afirmar testes ou QA visual que não ocorreram.
-6. Só solicitar movimentação do cartão para "Em validação"/"Concluído" após evidência suficiente; não mover nem reorganizar cartões sem autorização.
+6. Só solicitar atualização de status documental após evidência suficiente; não alterar status de produto sem autorização.
 
 ## Primeira entrega
-Começar pelo cartão 01 — BASE. Auditar login, sessão, autenticação, menu lateral/superior, roteamento, permissões, isolamento entre empresas, exceções, Flyway e CI na branch autorizada da tarefa. Corrigir primeiro inconsistências comprovadas de navegação e testes sem reescrever o sistema.
+A base inicial de engenharia é login, segurança, shell e menu; retomar pelo checkpoint vigente. Auditar login, sessão, autenticação, menu lateral/superior, roteamento, permissões, isolamento entre empresas, exceções, Flyway e CI na branch autorizada da tarefa. Corrigir primeiro inconsistências comprovadas de navegação e testes sem reescrever o sistema.
 
 **Importante:** instruções antigas do próprio repositório em desacordo com este arquivo não devem ser reutilizadas como requisitos.
 
@@ -62,7 +59,7 @@ O computador local e o Codex Cloud usam o mesmo profile `dev`, mas destinos Post
 - Não execute integrações externas desnecessárias; Stripe permanece em modo de teste. Não enviar e-mails reais nem emitir documentos fiscais. Não declare PostgreSQL, Flyway, backend, Angular, login, persistência, JasperReports ou Playwright aprovado sem execução e evidência no projeto.
 
 ## Skill oficial de engenharia e homologação
-- Para implementar, corrigir, validar, homologar ou retomar uma tela, rota, módulo ou fluxo, use a Skill oficial única em `.agents/skills/neritech-auto/SKILL.md` e leia integralmente a metodologia vinculada em `.agents/skills/neritech-auto/references/metodologia-42-secoes.md` antes da execução. Não duplique a metodologia neste arquivo nem crie Skills paralelas.
+- Para implementar, corrigir, validar, homologar ou retomar uma tela, rota, módulo ou fluxo, use a Skill oficial única em `.agents/skills/neritech-auto/SKILL.md` e leia integralmente a metodologia vinculada em `.agents/skills/neritech-auto/references/metodologia-42-secoes.md` antes da execução. Não duplique a metodologia neste arquivo nem crie skills paralelas de engenharia; a skill documental tem responsabilidade distinta.
 - O acionamento único é `$neritech-auto <tela, rota ou módulo>`; não exija que o usuário separe implementação, correção, testes ou homologação. A mesma invocação retoma os checkpoints registrados. Se a interface não reconhecer `$neritech-auto`, abra e siga diretamente `.agents/skills/neritech-auto/SKILL.md` com o nome do alvo informado.
-- Em execuções iniciadas por esta Skill, respeite a restrição nela definida de não consultar Notion ou Trello; as regras de fonte do Trello acima continuam válidas para tarefas fora desse escopo.
+- Em execuções iniciadas por esta Skill, respeite a restrição nela definida de não consultar Notion ou Trello; a skill documental consulta o Notion oficial, sem consultar Trello.
 - As proteções deste `AGENTS.md` continuam obrigatórias, em especial DEV isolado, preservação de alterações e credenciais, segurança, migrações revisáveis e proibição de operações destrutivas ou publicação forçada. A Skill não substitui essas proteções.
