@@ -1,0 +1,43 @@
+seção;título;aplicabilidade;justificativa
+01;Identificação da atividade;APLICÁVEL;Alvo e estado Git registrados.
+02;Perfil profissional;NÃO APLICÁVEL;Perfil profissional não define critério observável adicional para esta tela.
+03;Diretrizes de execução;APLICÁVEL;Execução DEV e escopo restrito ao workspace principal.
+04;Verificação e inicialização do ambiente DEV;APLICÁVEL;Validar os serviços DEV necessários aos fluxos integrados.
+05;Engenharia reversa completa da tela;APLICÁVEL;Rota, componentes, APIs e dependências identificados.
+06;Inventário de funcionalidades;APLICÁVEL;Inventariar visões, campos, filtros, ações e estados.
+07;Matriz de rastreabilidade;APLICÁVEL;Controlar os critérios em matriz individual.
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Fluxo operacional de veículos/OS no pátio.
+09;Validação individual de todos os campos;APLICÁVEL;Formulário de atividade e situação possui campos e limites.
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;A tela não coleta documentos brasileiros nem aplica CPF/CNPJ/CEP.
+11;Validação completa do CRUD;APLICÁVEL;Criar, consultar, atualizar e cancelar atividades.
+12;Validação de todos os botões e ações;APLICÁVEL;Validar botões e ações do workspace.
+13;Pesquisa, filtros e tabelas;APLICÁVEL;Pesquisar, filtrar, ordenar e representar estado vazio.
+14;Status e ciclo de vida dos registros;APLICÁVEL;Estado de atividade, OS, diário e situação.
+15;Fluxos relacionados entre módulos;APLICÁVEL;Dependências diretas de OS, Agenda, funcionário e catálogo.
+16;Jornadas operacionais de ponta a ponta;APLICÁVEL;Jornada de entrada, execução e entrega da oficina.
+17;Impactos em módulos dependentes;APLICÁVEL;Efeitos diretos na OS e recursos usados pelo Pátio.
+18;Integridade transacional;APLICÁVEL;Criação da atividade e OS na mesma transação.
+19;Validação do backend;APLICÁVEL;Serviços Java e regras de domínio da tela.
+20;Validação das APIs;APLICÁVEL;Endpoints usados pela tela.
+21;PostgreSQL e Flyway;APLICÁVEL;Tabelas, chaves empresa_id, constraints e Flyway DEV.
+22;Arquitetura e qualidade de código;APLICÁVEL;Revisão da arquitetura e cobertura do workspace.
+23;Segurança da informação;APLICÁVEL;Autorização e tratamento seguro de mídias.
+24;Usuários, cargos e permissões;APLICÁVEL;Permissões por leitura e escrita.
+25;Isolamento multiempresa;APLICÁVEL;Isolamento entre empresas em consultas e mutações.
+26;LGPD e auditoria;APLICÁVEL;Dados de clientes/veículos e histórico de ações.
+27;UX/UI e Design System;APLICÁVEL;Navegação, estados, painéis e Design System.
+28;Tipografia e utilização de negrito;APLICÁVEL;Hierarquia e legibilidade dos textos.
+29;Formulários, modais e drawers;APLICÁVEL;"Drawer de cadastro, edição e detalhe; confirmações."
+30;Feedback e estados da interface;APLICÁVEL;Feedback de sucesso, falha, vazio e carregamento.
+31;Responsividade;APLICÁVEL;Usabilidade em celular, tablet e desktop.
+32;Acessibilidade;APLICÁVEL;Teclado, foco, rótulos e nomes acessíveis.
+33;Performance;APLICÁVEL;Limites de paginação e chamadas feitas em paralelo.
+34;Integrações externas;NÃO APLICÁVEL;"O workspace usa serviços internos; não há integração externa necessária no escopo."
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;A rota não oferece relatórios, impressão ou exportação.
+36;Playwright — autenticação e organização;APLICÁVEL;Playwright autenticado para jornada principal no DEV.
+37;Seleção de testes automatizados;APLICÁVEL;Testes direcionados e regressão proporcional à alteração.
+38;Massa de dados e cenários negativos;APLICÁVEL;Dados sintéticos e cenários de limite/erro.
+39;Ciclo de correção e regressão;APLICÁVEL;Limite de tentativas e reteste direcionado.
+40;Evidências e relatórios;APLICÁVEL;Relatório de execução e evidências.
+41;Critérios de homologação e checkpoint;APLICÁVEL;Matriz e checkpoint incremental.
+42;Relatório final, parecer técnico e commit;APLICÁVEL;Parecer final, commit e publicação autorizada.

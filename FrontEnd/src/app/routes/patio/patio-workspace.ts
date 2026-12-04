@@ -7,7 +7,8 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { MessageService } from 'primeng/api';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { ConfirmationService } from '@shared/services/confirmation.service';
 import { PatioActivity, PatioActivityEvent, PatioActivityMedia, PatioActivityNote, PatioActivityService, PatioBoard, PatioDiary, PatioService, PatioSituation, PatioWorkspaceOptions } from './patio.service';
 
 type WorkspaceView = 'kanban' | 'lista' | 'calendario' | 'diario';
@@ -26,6 +27,7 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   @ViewChild('situationDialog') situationDialog?: TemplateRef<unknown>;
   @ViewChild('detailDrawer') detailDrawer?: TemplateRef<unknown>;
   private readonly api=inject(PatioService); private readonly dialog=inject(Dialog); private readonly overlay=inject(Overlay); private readonly messages=inject(MessageService);
+  private readonly confirmations=inject(ConfirmationService);
   private dialogRef:DialogRef<unknown>|null=null;
   view:WorkspaceView='kanban'; scale:CalendarScale='mes'; cursor=new Date(); eventKind:'entrada'|'entrega'='entrada';
   options:PatioWorkspaceOptions|null=null; activities:PatioActivity[]=[]; board:PatioBoard|null=null;
@@ -43,7 +45,7 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   detail:PatioActivity|null=null; detailTab:ActivityTab='servicos'; detailServices:PatioActivityService[]=[];
   detailNotes:PatioActivityNote[]=[]; detailMedia:PatioActivityMedia[]=[]; detailEvents:PatioActivityEvent[]=[];
   newNote=''; serviceId:number|null=null; serviceEmployeeId:number|null=null; mediaVisibility:'TODOS'|'INTERNO'='TODOS';
-  confirmCancel=false; busy=false; saveError='';
+  busy=false; saveError='';
 
   ngOnInit():void { this.load(); }
   ngOnDestroy():void { this.dialogRef?.close(); }
@@ -53,7 +55,9 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
     const range=this.view==='calendario'?this.calendarRange():null;
     forkJoin({options:this.api.activityOptions(),activities:this.api.activities({busca:this.search,statusId:this.statusId,
       orcamentistaId:this.orcamentistaId,atrasado:this.overdue,diarioId:this.view==='diario'?this.selectedDiaryId:null,
-      inicio:range?.inicio,fim:range?.fim,tipoData:this.eventKind.toUpperCase()}),board:this.api.board({search:'',statusId:null,responsavelId:null,prioridade:'',atrasado:null},0,100),situations:this.api.situations(),diaries:this.api.diaries()}).subscribe({
+      inicio:range?.inicio,fim:range?.fim,tipoData:this.eventKind.toUpperCase()}),
+      board:this.view==='kanban'?this.api.board({search:'',statusId:null,responsavelId:null,prioridade:'',atrasado:null},0,100):of(null),
+      situations:this.api.situations(),diaries:this.api.diaries()}).subscribe({
       next:r=>{this.loading=false;this.options=r.options??null;this.activities=Array.isArray(r.activities)?r.activities:[];this.board=r.board??null;
         this.situations=Array.isArray(r.situations)?r.situations:[];this.diaries=Array.isArray(r.diaries)?r.diaries:[];
         if(this.selectedDiaryId==null)this.selectedDiaryId=this.diaries.find(d=>d.estado==='ABERTO')?.id??null;},error:e=>{this.loading=false;this.messages.add({severity:'warn',summary:'Pátio indisponível',detail:e.status===403?'Acesso negado ao Pátio.':'Não foi possível carregar atividades do Pátio.'});}
@@ -78,9 +82,9 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   openSituationManager():void {this.situationName='';this.situationColor='#4F46E5';this.dialogRef=this.dialog.open(this.situationDialog!,{ariaLabel:'Situações do pátio',width:'min(94vw,560px)',maxWidth:'94vw',panelClass:'patio-workspace-modal',backdropClass:'patio-workspace-backdrop',autoFocus:'first-tabbable',restoreFocus:true});}
   createSituation():void {if(!this.situationName.trim())return;this.busy=true;this.api.createSituation(this.situationName,this.situationColor).subscribe({next:s=>{this.busy=false;this.situations=[...this.situations,s].sort((a,b)=>a.ordemExibicao-b.ordemExibicao);this.situationName='';this.messages.add({severity:'success',summary:'Situação criada'});},error:()=>{this.busy=false;this.messages.add({severity:'warn',summary:'Não foi possível criar a situação'});}});}
   setDefaultSituation(s:PatioSituation):void {this.api.setDefaultSituation(s.id).subscribe({next:updated=>{this.situations=this.situations.map(x=>({...x,padrao:x.id===updated.id}));this.messages.add({severity:'success',summary:'Situação padrão atualizada'});},error:()=>this.messages.add({severity:'warn',summary:'Não foi possível definir a situação padrão'})});}
-  createDiary():void {const d=this.selectedDiary?.data??this.dateKey(new Date());this.api.createDiary(d).subscribe({next:diary=>{this.diaries=[diary,...this.diaries];this.selectedDiaryId=diary.id;this.view='diario';this.load();},error:()=>this.messages.add({severity:'warn',summary:'Não foi possível criar o diário'})});}
+  createDiary():void {const d=this.selectedDiary?.data??this.dateKey(new Date());this.api.createDiary(d).subscribe({next:diary=>{this.diaries=[diary,...this.diaries];this.selectedDiaryId=diary.id;this.view='diario';this.messages.add({severity:'success',summary:'Diário criado'});this.load();},error:e=>this.messages.add({severity:'error',summary:'Erro ao criar diário',detail:e.error?.message||'Não foi possível criar o diário.'})});}
   closeDiary():void {if(!this.selectedDiary||this.selectedDiary.estado!=='ABERTO')return;this.api.closeDiary(this.selectedDiary.id,this.selectedDiary.versao).subscribe({next:()=>{this.messages.add({severity:'success',summary:'Diário fechado'});this.selectedDiaryId=null;this.load();},error:()=>this.messages.add({severity:'warn',summary:'Não foi possível fechar o diário'})});}
-  moveActivity(event:CdkDragDrop<PatioSituation>):void {const a=event.item.data as PatioActivity;const to=event.container.data;if(!a||!this.selectedDiary)return;this.api.moveActivityToSituation(this.selectedDiary.id,a.id,to.id,a.versao).subscribe({next:()=>this.load(),error:e=>this.messages.add({severity:'warn',summary:'Movimento recusado',detail:e.status===409?'A atividade mudou; atualize o diário.':'Confira a permissão e a situação.'})});}
+  moveActivity(event:CdkDragDrop<PatioSituation>):void {const a=event.item.data as PatioActivity;const to=event.container.data;if(!a||!this.selectedDiary)return;this.api.moveActivityToSituation(this.selectedDiary.id,a.id,to.id,a.versao).subscribe({next:()=>{this.messages.add({severity:'success',summary:'Atividade movida',detail:`Situação atualizada para ${to.nome}.`});this.load();},error:e=>this.messages.add({severity:'error',summary:'Movimento recusado',detail:e.status===409?'A atividade mudou; atualize o diário.':(e.error?.message||'Confira a permissão e a situação.')})});}
   activitiesForStatus(id:number):PatioActivity[]{return this.activities.filter(a=>a.statusOSId===id);}
   diariesForSituation(id:number):PatioActivity[]{return this.activities.filter(a=>a.diarioId===this.selectedDiaryId&&a.situacaoId===id);}
   linkedOrderId(id:number):number|null{return this.activities.find(a=>a.ordemServicoId===id)?.id??null;}
@@ -89,12 +93,13 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   openActivity(a:PatioActivity):void {this.showActivity(a);}
   private loadDetailData():void {if(!this.detail)return;const id=this.detail.id;forkJoin({services:this.api.activityServices(id),notes:this.api.activityNotes(id),media:this.api.activityMedia(id),events:this.api.activityEvents(id)}).subscribe({next:r=>{this.detailServices=r.services;this.detailNotes=r.notes;this.detailMedia=r.media;this.detailEvents=r.events;},error:()=>this.messages.add({severity:'warn',summary:'Não foi possível carregar o detalhe'})});}
   selectDetailTab(tab:ActivityTab):void {this.detailTab=tab;}
-  addNote():void {if(!this.detail||!this.newNote.trim())return;this.api.addActivityNote(this.detail.id,this.newNote).subscribe({next:notes=>{this.detailNotes=notes;this.newNote='';this.loadDetailData();},error:()=>this.messages.add({severity:'warn',summary:'Não foi possível salvar a observação'})});}
-  addService():void {if(!this.detail||!this.serviceId)return;const service=this.options?.servicos.find(s=>s.id===this.serviceId);this.api.addActivityService(this.detail.id,this.serviceId,this.serviceEmployeeId,service?.minutosPrevistos??0).subscribe({next:rows=>{this.detailServices=rows;this.serviceId=null;this.serviceEmployeeId=null;this.loadDetailData();this.load();},error:()=>this.messages.add({severity:'warn',summary:'Não foi possível adicionar o serviço'})});}
-  uploadMedia(event:Event):void {const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!this.detail||!file)return;this.api.uploadActivityMedia(this.detail.id,file,this.mediaVisibility).subscribe({next:m=>{this.detailMedia=[...this.detailMedia,m];input.value='';},error:e=>{input.value='';this.messages.add({severity:'warn',summary:'Envio recusado',detail:e.status===413?'O arquivo excede o limite.':'Use imagem PNG/JPG/WEBP até 5 MB ou vídeo MP4 até 30 MB.'});}});}
-  deleteMedia(media:PatioActivityMedia):void {if(!confirm(`Remover ${media.nomeArquivo}?`))return;this.api.deleteActivityMedia(media.id).subscribe({next:()=>this.detailMedia=this.detailMedia.filter(m=>m.id!==media.id),error:()=>this.messages.add({severity:'warn',summary:'Não foi possível remover a mídia'})});}
+  addNote():void {if(!this.detail||!this.newNote.trim())return;this.api.addActivityNote(this.detail.id,this.newNote).subscribe({next:notes=>{this.detailNotes=notes;this.newNote='';this.loadDetailData();this.messages.add({severity:'success',summary:'Observação salva'});},error:e=>this.messages.add({severity:'error',summary:'Erro ao salvar observação',detail:e.error?.message||'Não foi possível salvar a observação.'})});}
+  addService():void {if(!this.detail||!this.serviceId)return;const service=this.options?.servicos.find(s=>s.id===this.serviceId);this.api.addActivityService(this.detail.id,this.serviceId,this.serviceEmployeeId,service?.minutosPrevistos??0).subscribe({next:rows=>{this.detailServices=rows;this.serviceId=null;this.serviceEmployeeId=null;this.loadDetailData();this.load();this.messages.add({severity:'success',summary:'Serviço adicionado'});},error:e=>this.messages.add({severity:'error',summary:'Erro ao adicionar serviço',detail:e.error?.message||'Não foi possível adicionar o serviço.'})});}
+  uploadMedia(event:Event):void {const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!this.detail||!file)return;this.api.uploadActivityMedia(this.detail.id,file,this.mediaVisibility).subscribe({next:m=>{this.detailMedia=[...this.detailMedia,m];input.value='';this.messages.add({severity:'success',summary:'Mídia enviada'});},error:e=>{input.value='';this.messages.add({severity:'error',summary:'Envio recusado',detail:e.status===413?'O arquivo excede o limite.':(e.error?.message||'Use imagem PNG/JPG/WEBP até 5 MB ou vídeo MP4 até 30 MB.')});}});}
+  deleteMedia(media:PatioActivityMedia):void {this.confirmations.confirm({title:'Remover mídia do pátio',message:`O arquivo ${media.nomeArquivo} será removido permanentemente desta atividade.`,confirmText:'Remover mídia',cancelText:'Manter arquivo',type:'danger',icon:'delete'}).subscribe(confirmado=>{if(!confirmado)return;this.api.deleteActivityMedia(media.id).subscribe({next:()=>{this.detailMedia=this.detailMedia.filter(m=>m.id!==media.id);this.messages.add({severity:'success',summary:'Mídia removida'});},error:e=>this.messages.add({severity:'error',summary:'Erro ao remover mídia',detail:e.error?.message||'Não foi possível remover a mídia.'})});});}
+  isVideoMedia(media:PatioActivityMedia):boolean{return media.tipoMime.toLowerCase().startsWith('video/');}
   mediaUrl(id:number):string{return `/api/v1/patio/midias/${id}/arquivo`;}
-  cancelActivity():void {if(!this.detail||!this.confirmCancel)return;this.busy=true;this.api.cancelActivity(this.detail.id,this.detail.versao).subscribe({next:()=>{this.busy=false;this.dialogRef?.close();this.dialogRef=null;this.detail=null;this.confirmCancel=false;this.load();this.messages.add({severity:'success',summary:'Atividade cancelada'});},error:()=>{this.busy=false;this.messages.add({severity:'warn',summary:'Não foi possível cancelar a atividade'})}});}
+  cancelActivity():void {const activity=this.detail;if(!activity)return;this.confirmations.confirm({title:'Cancelar atividade do pátio',message:`A atividade ${activity.numeroOS||activity.placa} será marcada como cancelada. O registro e seu histórico serão preservados.`,confirmText:'Cancelar atividade',cancelText:'Manter ativa',type:'warning',icon:'warning'}).subscribe(confirmado=>{if(!confirmado||this.detail?.id!==activity.id)return;this.busy=true;this.api.cancelActivity(activity.id,activity.versao).subscribe({next:()=>{this.busy=false;this.dialogRef?.close();this.dialogRef=null;this.detail=null;this.load();this.messages.add({severity:'success',summary:'Atividade cancelada'});},error:e=>{this.busy=false;this.messages.add({severity:'error',summary:'Erro ao cancelar atividade',detail:e.status===409?'A atividade mudou ou já foi cancelada. Atualize os dados e tente novamente.':(e.error?.message||'Não foi possível cancelar a atividade.')});}});});}
   get calendarDays():Date[]{const year=this.cursor.getFullYear(),month=this.cursor.getMonth();const first=new Date(year,month,1);const start=new Date(year,month,1-first.getDay());return Array.from({length:42},(_,i)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+i));}
   get weekDays():Date[]{const start=new Date(this.cursor);start.setDate(start.getDate()-start.getDay());return Array.from({length:7},(_,i)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+i));}
   get calendarEvents():PatioActivity[]{if(this.scale==='ano')return this.activities;return this.activities;}
@@ -104,7 +109,7 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   monthName(month:number):string{return new Date(this.cursor.getFullYear(),month,1).toLocaleDateString('pt-BR',{month:'long'});}
   selectMonth(month:number):void {this.cursor=new Date(this.cursor.getFullYear(),month,1);this.scale='mes';this.load();}
   moveCalendar(delta:number):void {const d=new Date(this.cursor);if(this.scale==='dia')d.setDate(d.getDate()+delta);else if(this.scale==='semana')d.setDate(d.getDate()+delta*7);else if(this.scale==='ano')d.setFullYear(d.getFullYear()+delta);else d.setMonth(d.getMonth()+delta);this.cursor=d;this.load();}
-  today():void {this.cursor=new Date();}
+  today():void {this.cursor=new Date();this.load();}
   calendarCellTime(a:PatioActivity):string{return new Date(this.eventKind==='entrada'?a.dataEntrada:a.saidaPrevista).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
   shortDate(value:string):string{return new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}
   get hasDefaultSituation():boolean{return (this.situations??[]).some(s=>s.padrao);}
