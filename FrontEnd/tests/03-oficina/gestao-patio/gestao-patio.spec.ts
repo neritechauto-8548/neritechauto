@@ -114,6 +114,24 @@ test('abre Gestão de pátio autenticada e valida as visões e a navegação de 
   expect((await respostaFiltrada).status()).toBe(200);
   await expect(page.getByText('Nenhuma atividade encontrada.')).toBeVisible();
 
+  const filtroOrcamentista = page.getByLabel('Orçamentista');
+  const respostaOrcamentista = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith('/v1/patio/atividades') && url.searchParams.has('orcamentistaId');
+  });
+  await filtroOrcamentista.selectOption({ index: 1 });
+  expect((await respostaOrcamentista).status()).toBe(200);
+
+  const filtroPrazo = page.getByLabel('Prazo');
+  for (const [valor, label] of [['false', 'No prazo'], ['true', 'Atrasados']]) {
+    const respostaPrazo = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/v1/patio/atividades') && url.searchParams.get('atrasado') === valor;
+    });
+    await filtroPrazo.selectOption({ label });
+    expect((await respostaPrazo).status()).toBe(200);
+  }
+
   await page.getByRole('button', { name: 'Calendário', exact: true }).click();
   await expect(page.locator('section.calendar')).toBeVisible();
   await page.getByRole('button', { name: '‹', exact: true }).click();
@@ -135,6 +153,63 @@ test('abre Gestão de pátio autenticada e valida as visões e a navegação de 
   expect(parametros.get('inicio')! <= dataHoje).toBe(true);
   expect(parametros.get('fim')! >= dataHoje).toBe(true);
 
+  const hojeDate = new Date(`${dataHoje}T12:00:00`);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const chave = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const ranges: Record<string, [string, string]> = {
+    dia: [dataHoje, dataHoje],
+    semana: (() => {
+      const start = new Date(hojeDate);
+      start.setDate(start.getDate() - start.getDay());
+      const end = new Date(start);
+      end.setDate(end.getDate() + 6);
+      return [chave(start), chave(end)];
+    })(),
+    mes: [chave(new Date(hojeDate.getFullYear(), hojeDate.getMonth(), 1)),
+      chave(new Date(hojeDate.getFullYear(), hojeDate.getMonth() + 1, 0))],
+    ano: [chave(new Date(hojeDate.getFullYear(), 0, 1)), chave(new Date(hojeDate.getFullYear(), 11, 31))],
+  };
+  const exibir = page.getByLabel('Exibir');
+  for (const escala of ['dia', 'semana', 'mes', 'ano']) {
+    const respostaEscala = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/v1/patio/atividades')
+        && url.searchParams.get('inicio') === ranges[escala][0]
+        && url.searchParams.get('fim') === ranges[escala][1];
+    });
+    await exibir.selectOption(escala);
+    const resposta = await respostaEscala;
+    expect(resposta.status(), `consulta da escala ${escala}`).toBe(200);
+  }
+  const filtroEventos = page.getByLabel('Eventos');
+  for (const [valor, tipo] of [['entrega', 'ENTREGA'], ['entrada', 'ENTRADA']]) {
+    const respostaTipo = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/v1/patio/atividades') && url.searchParams.get('tipoData') === tipo;
+    });
+    await filtroEventos.selectOption(valor);
+    expect((await respostaTipo).status(), `eventos de ${tipo}`).toBe(200);
+  }
+  await pesquisa.fill('');
+  await page.getByLabel('Status da OS').selectOption({ label: 'Todos os status' });
+  await filtroOrcamentista.selectOption({ label: 'Todos' });
+  await filtroPrazo.selectOption({ label: 'Todos' });
+  await filtroEventos.selectOption('entrada');
+  await exibir.selectOption('mes');
+  const consultaHojeSemFiltros = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith('/v1/patio/atividades')
+      && url.searchParams.get('inicio') === ranges.mes[0]
+      && url.searchParams.get('fim') === ranges.mes[1]
+      && !url.searchParams.has('busca')
+      && !url.searchParams.has('statusId')
+      && !url.searchParams.has('orcamentistaId')
+      && !url.searchParams.has('atrasado');
+  });
+  await page.getByRole('button', { name: 'Hoje', exact: true }).click();
+  expect((await consultaHojeSemFiltros).status()).toBe(200);
+  await expect(page.getByText('Carregando dados do pátio…')).toBeHidden();
+
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator('.patio-workspace')).toBeVisible();
@@ -149,4 +224,59 @@ test('abre Gestão de pátio autenticada e valida as visões e a navegação de 
 
   expect(respostas.filter(r => r.status >= 400), JSON.stringify(respostas)).toEqual([]);
   console.log(`APIs Pátio DEV: ${respostas.map(r => `${r.status} ${r.metodo} ${r.caminho}`).join(' | ')}`);
+});
+
+test('informa falha de carga e permite tentar novamente', {
+  tag: ['@oficina', '@readonly', '@resilience'],
+}, async ({ page }) => {
+  let falhouUmaVez = false;
+  await page.route('**/api/v1/patio/atividades/opcoes', async route => {
+    if (falhouUmaVez) {
+      await route.continue();
+      return;
+    }
+    falhouUmaVez = true;
+    await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"indisponível"}' });
+  });
+
+  await page.goto('/patio', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Pátio indisponível')).toBeVisible();
+  await expect(page.getByText('Carregando dados do pátio…')).toBeHidden();
+  const recuperacao = page.waitForResponse(response =>
+    new URL(response.url()).pathname.endsWith('/v1/patio/atividades/opcoes') && response.status() === 200);
+  await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+  await recuperacao;
+  await expect(page.getByText('Carregando dados do pátio…')).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Gestão de Pátio' })).toBeVisible();
+});
+
+test('abre os drawers do cadastro e das situações com foco acessível', {
+  tag: ['@oficina', '@readonly', '@responsive', '@a11y'],
+}, async ({ page }) => {
+  await page.goto('/patio', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Carregando dados do pátio…')).toBeHidden();
+  await page.getByRole('button', { name: /Nova atividade/ }).click();
+  const cadastro = page.getByRole('dialog', { name: 'Cadastrar atividade' });
+  await expect(cadastro).toBeVisible();
+  await expect(cadastro.getByRole('heading', { name: 'Dados da atividade' })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include('.patio-workspace-drawer').analyze()).violations).toEqual([]);
+
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensoes = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      pagina: document.documentElement.scrollWidth,
+    }));
+    expect(dimensoes.pagina, `overflow do drawer de cadastro em ${width}px`).toBeLessThanOrEqual(dimensoes.viewport);
+  }
+  await cadastro.getByRole('button', { name: 'Fechar' }).click();
+  await page.getByRole('button', { name: 'Diário', exact: true }).click();
+  await page.getByRole('button', { name: 'Gerenciar situações' }).click();
+  const situacoes = page.getByRole('dialog', { name: 'Situações do pátio' });
+  await expect(situacoes).toBeVisible();
+  await expect(situacoes.getByPlaceholder('Nome da situação')).toBeVisible();
+  await expect(situacoes.getByRole('button', { name: 'Adicionar situação' })).toBeDisabled();
+  await expect(situacoes.getByRole('button', { name: 'Fechar' })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include('.patio-workspace-modal').analyze()).violations).toEqual([]);
+  await situacoes.getByRole('button', { name: 'Fechar' }).click();
 });

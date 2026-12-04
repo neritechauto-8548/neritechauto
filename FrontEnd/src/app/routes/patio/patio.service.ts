@@ -192,6 +192,7 @@ export class PatioService {
   activityServices(id:number) { return this.http.get<PatioActivityService[] | {data:PatioActivityService[]}>(`${this.base}/atividades/${id}/servicos`).pipe(map(r=>this.payload(r))); }
   addActivityService(id:number,servicoId:number,funcionarioId:number|null,minutosPrevistos:number) { return this.http.post<PatioActivityService[] | {data:PatioActivityService[]}>(`${this.base}/atividades/${id}/servicos`,{servicoId,funcionarioId,minutosPrevistos}).pipe(map(r=>this.payload(r))); }
   activityMedia(id:number) { return this.http.get<PatioActivityMedia[] | {data:PatioActivityMedia[]}>(`${this.base}/atividades/${id}/midias`).pipe(map(r=>this.payload(r))); }
+  downloadActivityMedia(id:number) { return this.http.get(`${this.base}/midias/${id}/arquivo`,{responseType:'blob'}); }
   uploadActivityMedia(id:number,file:File,visibilidade:'TODOS'|'INTERNO') { const body=new FormData();body.append('arquivo',file);return this.http.post<PatioActivityMedia | {data:PatioActivityMedia}>(`${this.base}/atividades/${id}/midias?visibilidade=${visibilidade}`,body).pipe(map(r=>this.payload(r))); }
   deleteActivityMedia(id:number) { return this.http.delete<void>(`${this.base}/midias/${id}`); }
   activityEvents(id:number) { return this.http.get<PatioActivityEvent[] | {data:PatioActivityEvent[]}>(`${this.base}/atividades/${id}/historico`).pipe(map(r=>this.payload(r))); }

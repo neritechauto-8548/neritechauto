@@ -44,3 +44,43 @@ Corrigir as confirmações/feedback das ações destrutivas e criar testes direc
 
 - Obter/preparar massa DEV QA reversível, com status de OS elegível, atividade, serviço, situação e diário aberto, para validar fluxos de gravação, detalhe, mídia, movimentação, cancelamento e persistência. A API atual não remove situações; evitar semear configuração persistente até haver processo de limpeza aprovado.
 - Em seguida, concluir falhas de carga, filtros positivos, escalas/categorias do calendário e drawers; executar regressão final direcionada conforme mudanças e atualizar os controles.
+
+## Checkpoint de retomada — 04/12/2026 (estado atual)
+
+Este checkpoint substitui o ponto de retomada acima. Base: `c0f8fd66` na branch `neritech/master`.
+
+### Concluído nesta retomada
+
+- Health DEV confirmou PostgreSQL 16.16, Flyway V385, Backend e Angular disponíveis.
+- Playwright permanente da tela: 6/6; Angular/Karma do workspace: 12/12. Foram atualizadas as capturas de 320, 768 e 1440 px.
+- Fluxos autenticados DEV com massa identificável verificaram cadastro sem OS, edição, conflito de versão, filtros, Kanban, calendário, serviços, observações, mídia, diário, situações, confirmação de cancelamento e leitura de persistência. Status de acesso e isolamento entre empresas continuam cobertos.
+- As fixtures de QA foram removidas por ID/código exato. PostgreSQL confirmou zero atividades e filhos, situações, diários, status/serviços temporários ou mídias ao final.
+- A matriz foi reavaliada por controle independente: 13 `APROVADO`, 1 `BLOQUEADO` (PT-06); ver [matriz-patio.csv](matriz-patio.csv) e [evidencias/execucao-dev.md](evidencias/execucao-dev.md).
+
+### Correções desta retomada
+
+- O formulário de atividade sem OS enviava KM/combustível como propriedades não reconhecidas e recebia HTTP 400. O frontend agora omite esses campos quando a OS está desligada. Datas `datetime-local` são serializadas com segundos.
+- O DTO/controller foi atualizado para receber quilometragem não negativa e nível de combustível no caminho de criação com OS vinculada e repassá-los ao serviço.
+- A prévia da mídia tentava acessar um endpoint protegido usando `<img src>` sem bearer token e recebia 403. O workspace agora baixa por `HttpClient`, usa URL Blob e revoga o recurso ao remover/fechar.
+
+### Bloqueio e próxima ação
+
+- A compilação Backend falhou porque o `maven-compiler-plugin` não reconhece `release 21` (`error: release version 21 not supported`); o executor não oferece `javac`. Não reconfigurei nem instalei ferramentas no ambiente.
+- A alteração do controller não está executada no Backend DEV. Permanecem bloqueados o cadastro com OS vinculada, persistência de KM/combustível e a deduplicação end-to-end entre OS vinculada e atividade. Não declarar homologação integral.
+- Retomar quando houver executor com compilador Java 21: compilar o Backend, retestar cadastro com OS e KM/combustível, validar OS legada vinculada no Kanban e executar a regressão Pátio direcionada. As demais evidências permanecem válidas enquanto o código relacionado não mudar.
+
+## Checkpoint de continuidade — atualização 04/12/2026
+
+Este registro substitui o bloqueio PT-06 descrito no checkpoint anterior. Base de trabalho: `c0f8fd66`, branch `neritech/master`.
+
+### Controle retomado e concluído
+
+- O JDK/Javac 21.0.13.1 já provisionado em `.dev/tools/openjdk21` foi usado; compilação e empacotamento do Backend passaram. O novo teste `PatioAtividadeControllerTest` passou 1/1 e comprovou a passagem de quilometragem e nível de combustível do DTO ao serviço.
+- No DEV autenticado, o formulário criou atividade com OS vinculada; a leitura da OS e do PostgreSQL confirmou quilometragem `12345` e combustível `3/4`. A API recusou KM negativo com 422 e não persistiu tentativa inválida. O Kanban mostrou exatamente um cartão, sem OS legada duplicada.
+- As duas fixtures foram removidas por IDs exatos e endpoints autenticados; as leituras finais retornaram zero atividades/filhos, OS temporárias e status temporários.
+- Health final: PostgreSQL 16.16, Flyway V385/30 migrations, Backend e Angular saudáveis. O backend DEV permanece gerenciado com limite de heap apenas no processo atual; nenhum arquivo de configuração foi alterado.
+- Regressão Pátio final: Playwright 6/6; Karma workspace 12/12 permanece válida, pois o frontend não mudou nesta retomada. A matriz está em 14/14 controles aplicáveis `APROVADO`, incluindo PT-06.
+
+### Próximo passo
+
+Não há controles técnicos pendentes na matriz atual. Revisar o diff, fazer commit apenas dos arquivos de Gestão de pátio e publicar na `neritech/master`; manter fora do commit as alterações preexistentes de Backoffice, Portal do Cliente, Landing Page e artefatos fiscais.

@@ -1,9 +1,11 @@
 package com.neritech.saas.ordemservico.controller;
 
 import com.neritech.saas.ordemservico.service.PatioAtividadeService;
+import com.neritech.saas.ordemservico.domain.enums.NivelCombustivel;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
@@ -48,7 +50,7 @@ public class PatioAtividadeController {
         return service.criar(new PatioAtividadeService.CriarAtividade(request.clienteId(),request.veiculoId(),
                 request.orcamentistaId(),request.statusOSId(),request.situacaoId(),request.diarioId(),
                 request.dataEntrada(),request.saidaPrevista(),request.observacaoInicial(),request.gerarOrdemServico(),
-                null, null));
+                request.quilometragemEntrada(), request.nivelCombustivelEntrada()));
     }
 
     @PutMapping("/atividades/{id}")
@@ -146,7 +148,8 @@ public class PatioAtividadeController {
 
     public record CriarAtividade(@NotNull Long clienteId,@NotNull Long veiculoId,@NotNull Long orcamentistaId,
             @NotNull Long statusOSId,Long situacaoId,Long diarioId,@NotNull java.time.LocalDateTime dataEntrada,
-            @NotNull java.time.LocalDateTime saidaPrevista,@Size(max=2000) String observacaoInicial,Boolean gerarOrdemServico) {}
+            @NotNull java.time.LocalDateTime saidaPrevista,@Size(max=2000) String observacaoInicial,Boolean gerarOrdemServico,
+            @PositiveOrZero Integer quilometragemEntrada,NivelCombustivel nivelCombustivelEntrada) {}
     public record AtualizarAtividade(@NotNull Long clienteId,@NotNull Long veiculoId,@NotNull Long orcamentistaId,
             @NotNull Long statusOSId,Long situacaoId,Long diarioId,@NotNull java.time.LocalDateTime dataEntrada,
             @NotNull java.time.LocalDateTime saidaPrevista,@Size(max=2000) String observacaoInicial,@NotNull Integer versao) {}
