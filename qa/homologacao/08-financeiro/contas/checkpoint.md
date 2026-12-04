@@ -40,15 +40,17 @@
 ## Validação final
 
 - Playwright final: **13/13 aprovados**, 12 casos da tela mais setup de autenticação real, duração reportada 1,4 min.
+- Reteste focado de pagar/receber nesta retomada: **3/3 aprovados**, incluindo setup real, os dois casos CRUD existentes concluídos em 29,2 s. Inicialização/health SaaS após processos ausentes: 78 s; PostgreSQL/Flyway reutilizados, 30 migrations até V385 e sem pendências.
 - Backend direcionado: **7/7 aprovados** em `ContasPagarServiceTest` e `ContasReceberServiceTest`, Maven 6,98 s.
 - `permissionGuard.spec.ts`: **5/5 aprovados**, Chrome Headless, duração total 17,93 s.
 - Build Angular DEV: concluído em 54,53 s. Avisos de Baseline desatualizado e `@import` Sass depreciado em relatórios não relacionados; sem erro de build.
 - Evidência detalhada: [`evidencias/contas-dev.md`](evidencias/contas-dev.md).
-- Após testes, consultas PostgreSQL retornaram zero contas sintéticas residuais. Não foram criados dados de apoio para filtros de classificação.
+- Após o reteste, consulta PostgreSQL confirmou zero títulos sintéticos residuais de pagar e receber. O registro criado pela tentativa com URL de teste divergente foi removido pela API autenticada. Não foram criados dados de apoio para filtros de classificação.
 
 ## Controle bloqueado e próximo passo
 
 - `CT-16 — Filtros por classificação` está `BLOQUEADO`. As tabelas DEV de conta bancária, departamento, plano de contas e forma de pagamento estão vazias em todas as empresas. O endpoint de departamento inativa o registro em vez de excluí-lo; criar massa só para esse teste deixaria dados auxiliares residuais. A implementação dos filtros existe, mas não há opções reais para provar seleção e vínculo.
+- Os controles de criação, edição e exclusão de pagar/receber (CT-05, CT-06 e CT-07) foram retestados nesta retomada sem alterações de código; permanecem aprovados. Duas tentativas anteriores falharam apenas no processo/URL do executor e não são contadas como evidência positiva; detalhes e correção estão no relatório de evidências.
 - Para retomar: disponibilizar referências financeiras sintéticas de QA com limpeza reversível; executar apenas o teste direcionado de CT-16, verificar o vínculo persistido e atualizar matriz/checkpoint. Os outros 15 controles aprovados não precisam ser repetidos sem mudança que os afete.
 
 ## Parecer e Git

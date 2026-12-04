@@ -22,6 +22,17 @@
 | Testes existentes de `permissionGuard` | 5/5 | 17,93 s, incluindo compilação Karma |
 | Build Angular de desenvolvimento | Concluído | 54,53 s |
 
+## Reteste focado de pagar e receber — 04/12/2026
+
+| Atividade | Resultado | Duração observada |
+|---|---:|---:|
+| Inicialização DEV SaaS após o executor estar sem os processos de aplicação | Backend e Angular iniciados, PostgreSQL e Flyway reutilizados, sem migrations pendentes | 78 s |
+| Playwright direcionado para os fluxos existentes de pagar e receber | 3/3, incluindo autenticação real e um caso CRUD para cada tipo | 29,2 s |
+
+O caso de pagar criou um título pela tela, confirmou a persistência, verificou o cancelamento da confirmação de quitação, editou e excluiu o registro. O caso de receber selecionou cliente da própria empresa QA, criou, confirmou a persistência, editou e excluiu a receita. Os testes existentes foram reutilizados; nenhum caso redundante foi criado. A URL de API usada pelo Playwright foi alinhada ao backend DEV em `:8080`.
+
+Duas tentativas anteriores desta retomada não são contadas como aprovação: a primeira perdeu os processos de aplicação quando a chamada de inicialização terminou; a seguinte manteve os serviços ativos, mas herdou a URL `:8084` para chamadas de API, embora o backend DEV esteja em `:8080`. Após corrigir apenas o contexto de execução, os mesmos testes passaram. O título sintético criado na tentativa com URL divergente foi removido pela API autenticada. A consulta final no PostgreSQL retornou `pagar=0` e `receber=0` títulos de teste residuais.
+
 O Playwright usou a autenticação DEV existente, API real e PostgreSQL real. O teste da quitação executou uma baixa real e confirmou título e saída no fluxo de caixa. A falha do segundo item no cenário parcial foi simulada apenas no navegador para verificar a mensagem de resultado parcial; o primeiro item foi liquidado pelo backend real. Os testes removeram seus títulos sintéticos.
 
 O build Angular concluiu sem erros. Foram exibidos avisos existentes de dados de compatibilidade do navegador desatualizados e de `@import` Sass depreciado em relatórios fora do escopo de Contas.
