@@ -1,0 +1,43 @@
+secao;nome;aplicabilidade;justificativa
+01;Identificação da atividade;APLICÁVEL;Define tela rota branch e objetivo.
+02;Perfil profissional;APLICÁVEL;Abrange análise de finanças SaaS oficina frontend backend QA e segurança.
+03;Diretrizes de execução;APLICÁVEL;Orienta escopo DEV continuidade e preservação.
+04;Verificação e inicialização do ambiente DEV;APLICÁVEL;Requer PostgreSQL backend frontend autenticação e Playwright reais.
+05;Engenharia reversa completa da tela;APLICÁVEL;Necessária para mapa UI API serviço e persistência.
+06;Inventário de funcionalidades;APLICÁVEL;A tela inclui filtros lançamentos transferências estorno e PDFs.
+07;Matriz de rastreabilidade;APLICÁVEL;Controla os critérios desta tela.
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Controla pagamentos recebimentos movimentação bancária e histórico.
+09;Validação individual de todos os campos;APLICÁVEL;Formulários e filtros registram dados monetários e bancários.
+10;Máscaras e documentos brasileiros;APLICÁVEL;Recibos permitem CPF/CNPJ de pagador e recebedor.
+11;Validação completa do CRUD;APLICÁVEL;A tela e API expõem criação atualização e remoção de lançamentos.
+12;Validação de todos os botões e ações;APLICÁVEL;Há filtros transferência estorno recibos e ações de formulário.
+13;Pesquisa filtros e tabelas;APLICÁVEL;A lista fornece busca filtros e paginação.
+14;Status e ciclo de vida dos registros;APLICÁVEL;Estornos e fechamento afetam a mutabilidade do movimento.
+15;Fluxos relacionados entre módulos;APLICÁVEL;Há vínculos com pagamentos recebimentos contas e fechamento.
+16;Jornadas operacionais de ponta a ponta;APLICÁVEL;Movimento manual transferência estorno e recibos formam jornadas.
+17;Impactos em módulos dependentes;APLICÁVEL;Lançamentos afetam saldos relatórios e títulos financeiros.
+18;Integridade transacional;APLICÁVEL;Transferência e estorno devem gravar contrapartidas atomicamente.
+19;Validação do backend;APLICÁVEL;Regras financeiras e tenant precisam validação no servidor.
+20;Validação das APIs;APLICÁVEL;Listagem escrita estorno e PDFs são endpoints HTTP.
+21;PostgreSQL e Flyway;APLICÁVEL;Persistência e esquema sustentam os lançamentos; migração só se necessária.
+22;Arquitetura e qualidade de código;APLICÁVEL;Reutilizar os componentes e serviços existentes.
+23;Segurança da informação;APLICÁVEL;Rotas financeiras contêm dados sensíveis e operações monetárias.
+24;Usuários cargos e permissões;APLICÁVEL;A tela depende de FIN_VIS_CAIXA e APIs exigem autorização.
+25;Isolamento multiempresa;APLICÁVEL;Contas e movimentos pertencem a empresa específica.
+26;LGPD e auditoria;APLICÁVEL;Recibos permitem inserir documentos pessoais e funcionário.
+27;UX/UI e Design System;APLICÁVEL;Lista drawer filtros e diálogos formam a interface do alvo.
+28;Tipografia e utilização de negrito;APLICÁVEL;Cabeçalhos labels e tabelas pertencem à tela.
+29;Formulários modais e drawers;APLICÁVEL;A tela usa drawer e diálogos para criar filtrar estornar e imprimir.
+30;Feedback e estados da interface;APLICÁVEL;Carregamento erros vazio e sucesso precisam estar claros.
+31;Responsividade;APLICÁVEL;Lista drawer e diálogos devem funcionar em telas móveis.
+32;Acessibilidade;APLICÁVEL;Inputs labels foco teclado e modal são aplicáveis.
+33;Performance;APLICÁVEL;Listagem paginada e carregamento de opções são usados na tela.
+34;Integrações externas;NÃO APLICÁVEL;O fluxo alvo usa serviços internos e não chama integração externa.
+35;Relatórios impressão e exportação;APLICÁVEL;Há geração preview e download de recibos PDF.
+36;Playwright autenticação e organização;APLICÁVEL;Jornadas integradas exigem login real DEV.
+37;Seleção de testes automatizados;APLICÁVEL;Escolha testes unitários API e Playwright conforme risco.
+38;Massa de dados e cenários negativos;APLICÁVEL;Fixtures sintéticas são necessárias para contas e transferências.
+39;Ciclo de correção e regressão;APLICÁVEL;Correções serão retestadas de forma direcionada.
+40;Evidências e relatórios;APLICÁVEL;Resultados precisam ser reproduzíveis e sanitizados.
+41;Critérios de homologação e checkpoint;APLICÁVEL;Registra status cobertura e bloqueios.
+42;Relatório final parecer técnico e commit;APLICÁVEL;Entrega exige parecer e publicação do trabalho autorizado.
