@@ -69,8 +69,8 @@ test('abre Importações, pesquisa os modelos e mantém a tela utilizável nas l
   expect(auditoria.violations.map(violacao => ({ id: violacao.id, impact: violacao.impact, description: violacao.description }))).toEqual([]);
 });
 
-test('seleciona, valida localmente e bloqueia gravação nos nove modelos', { tag: ['@regression', '@integracoes', '@csv'] }, async ({ page }) => {
-  test.setTimeout(45_000);
+test('seleciona e valida localmente os nove modelos, habilitando gravação somente para Serviços', { tag: ['@regression', '@integracoes', '@csv'] }, async ({ page }) => {
+  test.setTimeout(30_000);
   await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
   const nav = page.getByRole('navigation', { name: 'Tipos de importação' });
   const exemplos: Record<string, Record<string, string>> = {
@@ -101,9 +101,134 @@ test('seleciona, valida localmente e bloqueia gravação nos nove modelos', { ta
     await expect(page.getByText('Validação local concluída')).toBeVisible();
     await expect(page.locator('.metricas article').nth(0)).toContainText('1');
     await expect(page.locator('.metricas article').nth(1)).toContainText('1');
-    await expect(page.locator('footer').getByRole('button', { name: 'Gravação indisponível' })).toBeDisabled();
+    if (modelo === 'Serviços') {
+      const importar = page.locator('footer').getByRole('button', { name: 'Importar serviços' });
+      await expect(importar).toBeEnabled();
+    } else {
+      await expect(page.locator('footer').getByRole('button', { name: 'Gravação indisponível' })).toBeDisabled();
+    }
     await page.getByRole('button', { name: 'Descartar arquivo' }).click();
   }
+});
+
+test('recusa regras específicas de Serviços antes de habilitar a gravação', { tag: ['@regression', '@integracoes', '@csv', '@security'] }, async ({ page }) => {
+  test.setTimeout(15_000);
+  let envios = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/v1/recursos/servicos/importar')) envios++;
+  });
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Serviços' }).click();
+  const cabecalhos = await page.locator('.grade-campos .campo > b').allTextContents();
+  const linhas: Record<string, string>[] = [
+    { 'Código do Serviço': 'DUP-LOCAL', 'Descrição': 'Primeira ocorrência', 'Unidade': 'Hr' },
+    { 'Código do Serviço': 'DUP-LOCAL', 'Descrição': 'Duplicado local', 'Unidade': 'Hr' },
+    { 'Código do Serviço': 'REF-LOCAL', 'Descrição': 'Referência não persistida', 'Unidade': 'Hr', 'Código Temporário (Referência)': 'REF-ORIGEM' },
+    { 'Código do Serviço': 'SUB-LOCAL', 'Descrição': 'Subárea sem área', 'Unidade': 'Hr', 'Subárea': 'Motor' },
+    { 'Código do Serviço': 'TEMPO-LOCAL', 'Descrição': 'Tempo inválido', 'Unidade': 'Hr', 'Tempo': '0' },
+  ];
+  const csv = [cabecalhos, ...linhas.map(linha => cabecalhos.map(cabecalho => linha[cabecalho] ?? ''))]
+    .map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'servicos-regras-invalidas.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}\r\n`) });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  const erros = page.locator('.tabela-erros');
+  await expect(erros).toContainText('Código repetido neste arquivo');
+  await expect(erros).toContainText('não possui campo para persistir a referência temporária');
+  await expect(erros).toContainText('Informe Área quando Subárea estiver preenchida.');
+  await expect(erros).toContainText('Informe horas positivas');
+  await expect(page.locator('footer').getByRole('button', { name: 'Corrigir arquivo' })).toBeEnabled();
+  expect(envios).toBe(0);
+});
+
+test('pode cancelar a confirmação antes de enviar qualquer serviço', { tag: ['@regression', '@integracoes', '@security'] }, async ({ page }) => {
+  test.setTimeout(15_000);
+  let envios = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/v1/recursos/servicos/importar')) envios++;
+  });
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Serviços' }).click();
+  const cabecalhos = await page.locator('.grade-campos .campo > b').allTextContents();
+  const valoresPorCampo: Record<string, string> = { 'Código do Serviço': 'QA-CANCEL', 'Descrição': 'Serviço cancelado', 'Unidade': 'Hr' };
+  const csv = [cabecalhos, cabecalhos.map(nome => valoresPorCampo[nome] ?? '')]
+    .map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'servicos-cancelados.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}\r\n`) });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  await expect(page.getByText('Validação local concluída')).toBeVisible();
+  await page.locator('footer').getByRole('button', { name: 'Importar serviços' }).click();
+  const confirmacao = page.getByRole('dialog', { name: 'Importar serviços' });
+  await expect(confirmacao).toBeVisible();
+  await confirmacao.getByRole('button', { name: 'Revisar depois' }).click({ timeout: 5_000 });
+  await expect(confirmacao).toBeHidden({ timeout: 3_000 });
+  await expect(page.locator('footer').getByRole('button', { name: 'Importar serviços' })).toBeEnabled();
+  expect(envios).toBe(0);
+});
+
+test('confirma, persiste e rejeita duplicidade no catálogo de Serviços do tenant DEV', { tag: ['@regression', '@integracoes', '@persistence', '@security'] }, async ({ page }) => {
+  test.setTimeout(45_000);
+  const codigo = `QA-IMP-${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Serviços' }).click();
+  const cabecalhos = await page.locator('.grade-campos .campo > b').allTextContents();
+  const valoresPorCampo: Record<string, string> = {
+    'Código do Serviço': codigo,
+    'Descrição': `Serviço QA ${codigo}`,
+    'Unidade': 'Hr',
+    'Área': '',
+    'Subárea': '',
+    'Tempo': '1,25',
+    'Código Temporário (Referência)': '',
+    'Observação': 'Registro sintético criado pelo Playwright em DEV',
+  };
+  const linha = cabecalhos.map(cabecalho => valoresPorCampo[cabecalho] ?? '');
+  const csv = [cabecalhos, linha].map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'servicos-qa.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}\r\n`, 'utf8'),
+  });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  await expect(page.getByText('Validação local concluída')).toBeVisible();
+  const enviar = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/v1/recursos/servicos/importar'));
+  await page.locator('footer').getByRole('button', { name: 'Importar serviços' }).click();
+  const confirmacao = page.getByRole('dialog', { name: 'Importar serviços' });
+  await expect(confirmacao).toBeVisible();
+  await confirmacao.getByRole('button', { name: 'Importar serviços' }).click();
+  const resposta = await enviar;
+  expect(resposta.ok()).toBe(true);
+  await expect(page.getByRole('heading', { name: 'Importação concluída' })).toBeVisible();
+  await expect(page.getByText('1 serviço(s) foram gravados no catálogo da empresa autenticada.')).toBeVisible();
+
+  await page.goto('/produtos-servicos/servicos', { waitUntil: 'domcontentloaded' });
+  const busca = page.getByRole('searchbox', { name: 'Pesquisar por descrição' });
+  await busca.fill(`Serviço QA ${codigo}`);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: codigo })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: codigo })).toContainText('Serviço QA');
+
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Serviços' }).click();
+  const valoresDuplicados = { ...valoresPorCampo, 'Descrição': `Serviço QA duplicado ${codigo}` };
+  const linhaDuplicada = cabecalhos.map(cabecalho => valoresDuplicados[cabecalho] ?? '');
+  const csvDuplicado = [cabecalhos, linhaDuplicada]
+    .map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'servico-duplicado.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csvDuplicado}\r\n`, 'utf8'),
+  });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  await expect(page.getByText('Validação local concluída')).toBeVisible();
+  const duplicidade = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/v1/recursos/servicos/importar'));
+  await page.locator('footer').getByRole('button', { name: 'Importar serviços' }).click();
+  await page.getByRole('dialog', { name: 'Importar serviços' }).getByRole('button', { name: 'Importar serviços' }).click();
+  const rejeicao = await duplicidade;
+  expect(rejeicao.status()).toBe(400);
+  await expect(page.locator('.erro-selecao')).toContainText('Já existe um serviço cadastrado com este código nesta empresa.');
+  await expect(page.locator('.erro-selecao')).toContainText('Nenhum serviço foi gravado; o lote foi rejeitado por completo.');
+
+  await page.goto('/produtos-servicos/servicos', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('searchbox', { name: 'Pesquisar por descrição' }).fill(`Serviço QA ${codigo}`);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: codigo })).toHaveCount(1);
 });
 
 test('recusa extensão inválida, aponta erros reais de cabeçalho e linha e exporta relatório', { tag: ['@regression', '@integracoes', '@csv'] }, async ({ page }) => {

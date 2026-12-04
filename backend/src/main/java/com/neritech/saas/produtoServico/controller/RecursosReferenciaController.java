@@ -494,7 +494,7 @@ public class RecursosReferenciaController {
     }
 
     public record LinhaImportacaoServico(String codigo, String descricao, String area, String subarea,
-                                  String unidade, BigDecimal tempo) {}
+                                  String unidade, BigDecimal tempo, String observacao) {}
     public record LinhaPrecoServicoImportacao(String codigo, BigDecimal preco, BigDecimal custoFixo,
                                   BigDecimal comissao) {}
     public record EntradaImportacaoServicos(List<LinhaImportacaoServico> servicos,
@@ -519,9 +519,11 @@ public class RecursosReferenciaController {
             if (l.unidade()==null || l.unidade().length()>5) invalid("Unidade inválida (até 5 caracteres).");
             if (l.tempo()!=null && l.tempo().stripTrailingZeros().scale()>2)
                 invalid("Tempo deve usar horas decimais com até duas casas.");
+            if (l.observacao()!=null && l.observacao().length()>700)
+                invalid("Observação deve ter até 700 caracteres.");
             var classificacao = obterOuCriarAreaImportada(l.area(), l.subarea());
             Map<String,Object> servico = criarServico(new EntradaServico(l.descricao(),codigo,classificacao.areaId(),l.unidade(),
-                    l.tempo()==null ? BigDecimal.ONE:l.tempo(),null,null,null,null,
+                    l.tempo()==null ? BigDecimal.ONE:l.tempo(),null,null,null,l.observacao(),
                     BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,true,null,classificacao.subareaId()));
             servicosImportados.put(codigo.toLowerCase(Locale.ROOT), ((Number) servico.get("id")).longValue());
             total++;

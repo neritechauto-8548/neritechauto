@@ -171,24 +171,47 @@ class RecursosReferenciaIntegracaoTest extends AbstractIntegrationTest {
         long areaId = area.get("id").asLong();
         long subareaId = area.path("subareas").get(0).get("id").asLong();
         mvc.perform(get(areas + "/{id}", areaId).header("Authorization", "Bearer " + b)).andExpect(status().isNotFound());
-        Map<String, Object> linha = Map.of("codigo", "IT-CSV", "descricao", "Avaliação d’óleo", "area", "Mecânica & elétrica", "subarea", "Freios", "unidade", "Hr", "tempo", 1.5);
+        Map<String, Object> linha = Map.of("codigo", "IT-CSV", "descricao", "Avaliação d’óleo", "area", "Mecânica & elétrica", "subarea", "Freios", "unidade", "Hr", "tempo", 1.5, "observacao", "Importado pelo centro QA");
         enviar(post(servicos + "/importar"), a, Map.of("servicos", java.util.List.of(linha),
                 "precos", java.util.List.of(Map.of("codigo", "IT-CSV", "preco", 150, "custoFixo", 20, "comissao", 5))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.importados").value(1));
         mvc.perform(get(servicos + "/pagina").header("Authorization", "Bearer " + a).param("codigo", "IT-CSV").param("areaId", "" + areaId))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-            .andExpect(jsonPath("$.data.registros[0].subareaId").value(subareaId));
+            .andExpect(jsonPath("$.data.registros[0].subareaId").value(subareaId))
+            .andExpect(jsonPath("$.data.registros[0].observacao").value("Importado pelo centro QA"));
+        mvc.perform(get(servicos + "/pagina").header("Authorization", "Bearer " + b).param("codigo", "IT-CSV"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        String leitorA = token(empresaA, "leitor", "LEITOR");
+        enviar(post(servicos + "/importar"), leitorA, Map.of("servicos", java.util.List.of(
+                Map.of("codigo", "IT-NEGADO", "descricao", "Não deve gravar", "area", "Mecânica & elétrica", "subarea", "", "unidade", "Hr", "tempo", 1)),
+                "precos", java.util.List.of()))
+            .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select count(*) from servicos where empresa_id=? and codigo='IT-NEGADO'", Integer.class, empresaA))
+            .isZero();
+        var duplicadas = java.util.List.of(
+                Map.of("codigo", "IT-ROLLBACK", "descricao", "Primeira linha", "area", "Área rollback QA", "subarea", "", "unidade", "Hr", "tempo", 1),
+                Map.of("codigo", "IT-ROLLBACK", "descricao", "Código repetido", "area", "Área rollback QA", "subarea", "", "unidade", "Hr", "tempo", 1));
+        enviar(post(servicos + "/importar"), a, Map.of("servicos", duplicadas, "precos", java.util.List.of()))
+            .andExpect(status().isUnprocessableEntity());
+        assertThat(jdbc.queryForObject("select count(*) from servicos where empresa_id=? and codigo='IT-ROLLBACK'", Integer.class, empresaA))
+            .isZero();
+        assertThat(jdbc.queryForObject("select count(*) from departamentos_contabio where empresa_id=? and lower(descricao)=lower(?)",
+                Integer.class, empresaA, "Área rollback QA"))
+            .isZero();
         enviar(post(servicos + "/precos-lote"), a, Map.of("operacao", "SOMAR_VALOR", "valor", 10, "empresasIds", java.util.List.of(empresaA, empresaB)))
             .andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("select preco_base from servicos where empresa_id=? and codigo='IT-CSV'", BigDecimal.class, empresaA))
             .isEqualByComparingTo("150.00");
+        assertThat(jdbc.queryForObject("select instrucoes_execucao from servicos where empresa_id=? and codigo='IT-CSV'", String.class, empresaA))
+            .isEqualTo("Importado pelo centro QA");
         enviar(post(servicos + "/precos-lote"), a, Map.of("operacao", "SOMAR_VALOR", "valor", 10, "empresasIds", java.util.List.of(empresaA)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.alterados").value(1));
         assertThat(jdbc.queryForObject("select preco_base from servicos where empresa_id=? and codigo='IT-CSV'", BigDecimal.class, empresaA))
             .isEqualByComparingTo("160.00");
 
         Long servicoId = jdbc.queryForObject("select id from servicos where empresa_id=? and codigo='IT-CSV'", Long.class, empresaA);
-        Long autor = jdbc.queryForObject("select id from usuarios where empresa_id=?", Long.class, empresaA);
+        Long autor = jdbc.queryForObject("select id from usuarios where empresa_id=? and email=?", Long.class,
+                empresaA, "a" + empresaA + "@integracao.test");
         Long marca = jdbc.queryForObject("""
             insert into marcas_veiculos (nome, data_cadastro, data_atualizacao, criado_por, atualizado_por)
             values (?,now(),now(),?,?) returning id

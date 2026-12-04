@@ -44,7 +44,15 @@
           } @else if (estado === 'revisao') {
             <section class="secao-inicio"><h3>▣ &nbsp; Validação local concluída</h3><p>Os dados passaram pelas verificações de formato e campos obrigatórios deste navegador.</p></section>
             <div class="metricas"><article><b>☷ &nbsp; {{ linhasLidasCsv }}</b><small>Linhas lidas</small></article><article><b>✓ &nbsp; {{ linhasValidasCsv }}</b><small>Válidas</small></article><article><b>♧ &nbsp; {{ linhasIgnoradasCsv }}</b><small>Ignoradas</small></article><article><b>⚠ &nbsp; {{ quantidadeErrosCsv }}</b><small>Com erro</small></article></div>
-            <div class="aviso azul"><b>Gravação indisponível</b><p>Este tipo de importação ainda não está conectado ao serviço do sistema. Nada foi enviado nem gravado; os dados do arquivo permanecem apenas nesta sessão.</p></div>
+            @if(mensagemErroCsv){<p class="erro-selecao" role="alert">{{ mensagemErroCsv }}</p>}
+            @if(integracaoDisponivel){
+              <div class="aviso azul"><b>Importação transacional habilitada</b><p>Ao confirmar, o servidor grava os serviços na empresa autenticada. Código duplicado rejeita o lote inteiro; esta integração não cria preços nem usa Código Temporário (Referência).</p></div>
+            } @else {
+              <div class="aviso azul"><b>Gravação indisponível</b><p>Este tipo de importação ainda não está conectado ao serviço do sistema. Nada foi enviado nem gravado; os dados do arquivo permanecem apenas nesta sessão.</p></div>
+            }
+          } @else if (estado === 'sucesso') {
+            <section class="cartao-estado"><span class="estado-icone">✓</span><h2>Importação concluída</h2><p>{{ quantidadeImportada }} serviço(s) foram gravados no catálogo da empresa autenticada.</p></section>
+            <div class="aviso azul"><b>Histórico de importações indisponível</b><p>Este resultado real permanece nesta tela até sair dela. A API ainda não registra execuções para consulta posterior no Histórico.</p></div>
           } @else {
             <section class="secao-inicio"><h3>▤ &nbsp; Prepare o arquivo</h3><p>Use o modelo para manter os cabeçalhos e formatos esperados.</p></section>
             <div class="aviso azul aviso-confirmacao"><span class="material-icons">verified_user</span>A validação verifica os dados no navegador. A gravação ainda depende da integração do tipo selecionado.</div>
@@ -83,7 +91,8 @@
       @if (estado === 'historico') { <button type="button" class="botao" (click)="selecionarEstado('inicio')">Voltar às importações</button> }
       @else if (estado === 'arquivo-selecionado') { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao verde-botao" [disabled]="validandoCsv" (click)="validarArquivoCsv()">{{ validandoCsv ? 'Validando…' : 'Validar arquivo' }}</button> }
       @else if (estado === 'erro-linhas' || estado === 'erro-cabecalho') { <button type="button" class="botao" [disabled]="!errosCsv.length" (click)="baixarRelatorioErrosCsv()">⇩ &nbsp; Baixar relatório de erros</button><button type="button" class="botao verde-botao" (click)="limparImportacao()">⟳ &nbsp; Corrigir arquivo</button> }
-      @else if (estado === 'revisao') { <button type="button" class="botao" (click)="limparImportacao()">Descartar arquivo</button><button type="button" class="botao desabilitado" disabled title="O serviço de importação ainda não está integrado">Gravação indisponível</button> }
+      @else if (estado === 'revisao') { <button type="button" class="botao" [disabled]="salvandoImportacao" (click)="limparImportacao()">Descartar arquivo</button><button type="button" class="botao verde-botao" [class.desabilitado]="!integracaoDisponivel" [disabled]="!integracaoDisponivel || salvandoImportacao" [title]="integracaoDisponivel ? 'Enviar o lote validado para o catálogo' : 'O serviço deste tipo ainda não está integrado'" (click)="confirmarImportacao()">{{ salvandoImportacao ? 'Importando…' : (integracaoDisponivel ? 'Importar serviços' : 'Gravação indisponível') }}</button> }
+      @else if (estado === 'sucesso') { <button type="button" class="botao verde-botao" (click)="limparImportacao()">Nova importação</button> }
       @else { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao desabilitado" disabled>➤ &nbsp; Validar arquivo</button> }
     </footer>
 

@@ -4,6 +4,9 @@ import { AfterViewInit, Component, ElementRef, inject, OnDestroy, ViewChild } fr
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { CdkPortal } from '@angular/cdk/portal';
 import { ActivatedRoute, Router } from '@angular/router';
+import { MessageService } from 'primeng/api';
+import { ConfirmationService } from '@shared/services/confirmation.service';
+import { LinhaServicoImportacao, RecursosApi } from '../produtos-servicos/servicos/recursos-api.service';
 import { compararCabecalhoCsv, percorrerCsv, protegerFormulaCsv, validarArquivoSelecionadoCsv, validarValorCampoCsv } from './importacoes-csv';
 
 type TipoImportacao = {
@@ -28,6 +31,9 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   private readonly rota = inject(ActivatedRoute);
   private readonly roteador = inject(Router);
   private readonly sobreposicao = inject(Overlay);
+  private readonly recursosApi = inject(RecursosApi);
+  private readonly confirmacoes = inject(ConfirmationService);
+  private readonly mensagens = inject(MessageService);
   private readonly tamanhoMaximoCsv = 200 * 1024 * 1024;
   readonly referenciaTela = this.rota.snapshot.queryParamMap.get('ref') ?? '';
   private referenciaSobreposicao?: OverlayRef;
@@ -62,11 +68,11 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
       { nome: 'Cor', tipo: 'texto', obrigatorio: true, detalhe: 'Aceita: Branco, Preto, Vermelho, Azul, Amarelo, Prata, Bege, Cinza, Dourado, Laranja, Marrom, Rosa, Roxo, Verde, Indefinida, Fantasia, Grená' },
       { nome: 'Combustível', tipo: 'texto · até 20 caracteres', obrigatorio: true },
     ] },
-    { nome: 'Serviços', subtitulo: 'Importe o catálogo de serviços em massa', icone: 'build', limite: 'Até 50.000 linhas', campos: [
+    { nome: 'Serviços', subtitulo: 'Importe o catálogo de serviços em massa', icone: 'build', limite: 'Até 1.000 linhas', campos: [
       { nome: 'Código do Serviço', tipo: 'texto · até 50 caracteres', obrigatorio: true }, { nome: 'Descrição', tipo: 'texto · até 200 caracteres', obrigatorio: true },
       { nome: 'Unidade', tipo: 'texto · até 5 caracteres', obrigatorio: true }, { nome: 'Área', tipo: 'texto · até 200 caracteres' },
       { nome: 'Subárea', tipo: 'texto · até 200 caracteres' }, { nome: 'Tempo', tipo: 'número decimal' }, { nome: 'Código Temporário (Referência)', tipo: 'texto · até 200 caracteres' }, { nome: 'Observação', tipo: 'texto · até 700 caracteres' },
-    ], orientacoes: ['Código do Serviço, Descrição e Unidade são obrigatórios.', 'O Código do Serviço é o código do sistema de origem; é por ele que os preços encontram o serviço, e reenviar um código já importado e ativo falha.', 'Unidade aceita até 5 caracteres; use as siglas da tabela: Hr, Horas, Mi, Minutos, D, Dias, Sm, Semanas, Me ou Meses para a unidade aparecer no cadastro.', 'Área e Subárea são nomes, criadas se não existirem; subárea em branco recebe o nome da área; as duas em branco viram “PADRÃO”, e um nome que só existe inativo é recusado.', 'Tempo é opcional, em horas decimais com até 2 casas (1,5 = uma hora e meia).', 'Vida útil e Km de manutenção ficam em branco.', 'Para importar os preços junto, valide os serviços e, na Revisão, envie o arquivo de preços antes de confirmar.'] },
+    ], orientacoes: ['Código do Serviço, Descrição e Unidade são obrigatórios.', 'O Código do Serviço identifica o cadastro; códigos já ativos rejeitam o lote inteiro. Não há opção para ignorar duplicados.', 'Unidade aceita até 5 caracteres; use as siglas da tabela: Hr, Horas, Mi, Minutos, D, Dias, Sm, Semanas, Me ou Meses para a unidade aparecer no cadastro.', 'Área e Subárea são nomes; novas classificações exigem permissão de configuração. Subárea em branco fica sem vínculo; as duas em branco usam “PADRÃO”. Nomes existentes somente inativos são recusados.', 'Tempo é opcional, em horas decimais positivas com até 2 casas; vazio assume 1 hora.', 'Observação é persistida no cadastro. Código Temporário (Referência) não possui destino de persistência neste contrato e precisa ficar vazio.', 'A importação envia um lote de até 1.000 serviços; o servidor aplica a permissão do catálogo, tenant e transação.'] },
     { nome: 'Peças', subtitulo: 'Importe o catálogo de peças em massa', icone: 'inventory_2', limite: 'Até 50.000 linhas', campos: [
       { nome: 'Código do Produto', tipo: 'texto · até 50 caracteres', obrigatorio: true }, { nome: 'Nome', tipo: 'texto · até 200 caracteres', obrigatorio: true }, { nome: 'Código de Barras', tipo: 'texto · até 50 caracteres', obrigatorio: true }, { nome: 'Unidade (Sigla)', tipo: 'texto · até 20 caracteres', obrigatorio: true },
       { nome: 'Grupo', tipo: 'texto · até 200 caracteres' }, { nome: 'Subgrupo', tipo: 'texto · até 200 caracteres' }, { nome: 'Fabricante', tipo: 'texto · até 200 caracteres' }, { nome: 'Código de Fabricante', tipo: 'texto · até 50 caracteres' },
@@ -110,10 +116,15 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   linhasLidasCsv = 0;
   linhasValidasCsv = 0;
   linhasIgnoradasCsv = 0;
+  private linhasServicosCsv: LinhaServicoImportacao[] = [];
+  salvandoImportacao = false;
+  quantidadeImportada = 0;
   mostrarCampos = true;
   filtrosAbertos = false;
   readonly passosIcones = ['cloud_upload', 'assignment_turned_in', 'checklist', 'settings'];
-  readonly descricoesPassos = ['Selecionar CSV', 'Conferir dados', 'Revisar dados', 'Integração indisponível'];
+  get descricoesPassos(): string[] {
+    return ['Selecionar CSV', 'Conferir dados', 'Revisar dados', this.tipoSelecionado.nome === 'Serviços' ? 'Gravar no catálogo' : 'Integração indisponível'];
+  }
   readonly maximoDetalhesErroCsv = 5000;
   constructor() {
     const rotaAnterior = this.roteador.getCurrentNavigation()?.previousNavigation?.finalUrl?.toString();
@@ -164,13 +175,15 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   get vistaCamposLonga(): boolean { return ['02', '03', '07', '09', '10'].includes(this.referenciaTela); }
   get opcaoDuplicadoUnica(): boolean { return ['04', '05.1', '06.1', '08.1'].includes(this.referenciaTela); }
   get exibeOpcaoIgnorar(): boolean { return !this.opcaoDuplicadoUnica; }
+  get integracaoDisponivel(): boolean { return this.tipoSelecionado.nome === 'Serviços'; }
   get indicePasso(): number {
+    if (this.estado === 'sucesso') return 3;
     if (this.estado === 'revisao') return 2;
     if (['erro-cabecalho', 'erro-linhas'].includes(this.estado)) return 1;
     return 0;
   }
   get legendaPasso(): string {
-    const legendas: Record<string, string> = { inicio: 'Selecione o arquivo CSV para começar', 'erro-cabecalho': 'Não foi possível validar o arquivo', 'erro-linhas': 'Revise os erros encontrados', revisao: 'Dados conferidos localmente; gravação indisponível', 'arquivo-selecionado': 'Arquivo selecionado para validação', historico: 'Histórico indisponível' };
+    const legendas: Record<string, string> = { inicio: 'Selecione o arquivo CSV para começar', 'erro-cabecalho': 'Não foi possível validar o arquivo', 'erro-linhas': 'Revise os erros encontrados', revisao: this.integracaoDisponivel ? 'Dados validados; revise e confirme para importar' : 'Dados conferidos localmente; gravação indisponível', sucesso: 'Lote gravado pelo serviço de catálogo', 'arquivo-selecionado': 'Arquivo selecionado para validação', historico: 'Histórico indisponível' };
     return legendas[this.estado] ?? 'Selecione o arquivo CSV para começar';
   }
   get obrigatorios(): number { return this.tipoSelecionado.campos.filter(c => c.obrigatorio).length; }
@@ -251,6 +264,8 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasLidasCsv = 0;
     this.linhasValidasCsv = 0;
     this.linhasIgnoradasCsv = 0;
+    this.linhasServicosCsv = [];
+    this.quantidadeImportada = 0;
   }
 
   async validarArquivoCsv(): Promise<void> {
@@ -263,8 +278,11 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasLidasCsv = 0;
     this.linhasValidasCsv = 0;
     this.linhasIgnoradasCsv = 0;
+    this.linhasServicosCsv = [];
+    this.quantidadeImportada = 0;
     let leuCabecalho = false;
     let cabecalhoValido = false;
+    const codigosServicos = new Set<string>();
 
     const registrarErro = (erro: ErroImportacaoCsv): void => {
       this.quantidadeErrosCsv++;
@@ -303,6 +321,46 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
             linhaValida = false;
           }
         });
+        if (this.tipoSelecionado.nome === 'Serviços') {
+          const codigoTemporario = (linha.valores[6] ?? '').trim();
+          if (codigoTemporario) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Código Temporário (Referência)', erro: 'Este contrato não possui campo para persistir a referência temporária. Deixe a coluna vazia para evitar perda de dados.', valor: codigoTemporario.slice(0, 200) });
+            linhaValida = false;
+          }
+          const codigo = (linha.valores[0] ?? '').trim();
+          const chaveCodigo = codigo.toLocaleLowerCase('pt-BR');
+          if (codigo && codigosServicos.has(chaveCodigo)) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Código do Serviço', erro: 'Código repetido neste arquivo; cada código pode aparecer uma única vez.', valor: codigo.slice(0, 200) });
+            linhaValida = false;
+          }
+          if (codigo) codigosServicos.add(chaveCodigo);
+          const area = (linha.valores[3] ?? '').trim();
+          const subarea = (linha.valores[4] ?? '').trim();
+          if (subarea && !area) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Subárea', erro: 'Informe Área quando Subárea estiver preenchida.', valor: subarea.slice(0, 200) });
+            linhaValida = false;
+          }
+          const tempoOriginal = linha.valores[5] ?? '';
+          const tempoTexto = tempoOriginal.trim().replace(',', '.');
+          if (tempoTexto) {
+            const tempo = Number(tempoTexto);
+            if (!Number.isFinite(tempo) || tempo <= 0 || tempo > 999999.99 || !/^\d+(?:[.,]\d{1,2})?$/.test(tempoOriginal.trim())) {
+              registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'Tempo', erro: 'Informe horas positivas, no máximo 999999,99 e com até 2 casas decimais.', valor: tempoOriginal.slice(0, 200) });
+              linhaValida = false;
+            }
+          }
+          if (linhaValida) {
+            this.linhasServicosCsv.push({
+              codigo,
+              descricao: (linha.valores[1] ?? '').trim(),
+              unidade: (linha.valores[2] ?? '').trim(),
+              area,
+              subarea,
+              tempo: tempoTexto ? Number(tempoTexto) : 1,
+              observacao: linha.valores[7] ?? '',
+            });
+          }
+        }
         if (linhaValida) this.linhasValidasCsv++;
         return true;
       });
@@ -354,9 +412,43 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasLidasCsv = 0;
     this.linhasValidasCsv = 0;
     this.linhasIgnoradasCsv = 0;
+    this.linhasServicosCsv = [];
+    this.quantidadeImportada = 0;
     if (this.seletorCsv) this.seletorCsv.nativeElement.value = '';
   }
 
   selecionarEstado(estado: string): void { this.estado = estado; }
   icone(tipo: TipoImportacao): string { return tipo.icone; }
+
+  confirmarImportacao(): void {
+    if (!this.integracaoDisponivel || this.salvandoImportacao || this.estado !== 'revisao'
+        || this.linhasServicosCsv.length === 0 || this.linhasServicosCsv.length !== this.linhasValidasCsv) return;
+
+    const linhas = this.linhasServicosCsv.map(linha => ({ ...linha }));
+    this.confirmacoes.confirm({
+      title: 'Importar serviços',
+      message: `A confirmação enviará ${linhas.length} serviço(s) ao catálogo da empresa autenticada. O lote é transacional: um conflito rejeita toda a operação. Deseja continuar?`,
+      confirmText: 'Importar serviços', cancelText: 'Revisar depois', type: 'warning', icon: 'warning',
+    }).subscribe(confirmado => {
+      if (!confirmado || this.salvandoImportacao) return;
+      this.salvandoImportacao = true;
+      this.mensagemErroCsv = '';
+      this.recursosApi.importarServicos({ servicos: linhas, precos: [] }).subscribe({
+        next: resposta => {
+          this.quantidadeImportada = resposta.importados;
+          this.estado = 'sucesso';
+          this.salvandoImportacao = false;
+          this.mensagens.add({ severity: 'success', summary: 'Importação concluída', detail: `${resposta.importados} serviço(s) importado(s).` });
+        },
+        error: erro => {
+          const detalhe = erro?.error?.message ?? erro?.error?.detail ?? erro?.message;
+          const motivo = typeof detalhe === 'string' && detalhe.trim()
+            ? detalhe.trim()
+            : 'O servidor recusou o lote.';
+          this.mensagemErroCsv = `${motivo} Nenhum serviço foi gravado; o lote foi rejeitado por completo.`;
+          this.salvandoImportacao = false;
+        },
+      });
+    });
+  }
 }

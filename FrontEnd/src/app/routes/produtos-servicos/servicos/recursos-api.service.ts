@@ -31,7 +31,7 @@ export interface PaginaRecursos<T> { registros: T[]; total: number; }
 export interface RecursosPorAba { areas: AreaRecurso; servicos: ServicoRecurso; acessorios: AcessorioRecurso; }
 export interface EmpresaPrecoRecurso { id: number; nome: string; }
 export interface LinhaServicoImportacao {
-  codigo: string; descricao: string; area: string; subarea: string; unidade: string; tempo: number;
+  codigo: string; descricao: string; area: string; subarea: string; unidade: string; tempo: number; observacao?: string;
 }
 export interface LinhaPrecoServicoImportacao {
   codigo: string; preco: number; custoFixo: number; comissao: number;

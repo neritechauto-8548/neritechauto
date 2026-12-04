@@ -98,7 +98,7 @@ class RecursosReferenciaControllerTest {
             .thenReturn(List.of(Map.of("id", 14L, "ativo", false)));
         var entrada = new RecursosReferenciaController.EntradaImportacaoServicos(
             List.of(new RecursosReferenciaController.LinhaImportacaoServico(
-                "SRV001", "Revisão", "Oficina", "", "Hr", BigDecimal.ONE)), List.of());
+                "SRV001", "Revisão", "Oficina", "", "Hr", BigDecimal.ONE, null)), List.of());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> controller.importarServicos(entrada));

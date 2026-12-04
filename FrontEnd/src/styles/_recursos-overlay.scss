@@ -96,11 +96,11 @@ html.theme-dark .cdk-overlay-container .price-popover {
   :is(p, small) { color: var(--recursos-secundario); }
 }
 
-/* A confirmação global precisa ficar acima dos painéis de recursos (z-index 21000). */
-body:has(.nt-confirmacao-global) .p-dialog-mask {
-  z-index: 22000 !important;
+/* A confirmação global precisa ficar acima dos painéis de recursos, inclusive Importações (z-index 25000). */
+.p-dialog-mask:has(.nt-confirmacao-global) {
+  z-index: 30000 !important;
 }
 
-body:has(.nt-confirmacao-global) .p-dialog {
-  z-index: 22001 !important;
+.p-dialog-mask:has(.nt-confirmacao-global) .p-dialog {
+  z-index: 30001 !important;
 }
