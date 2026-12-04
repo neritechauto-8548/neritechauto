@@ -171,7 +171,7 @@ export class StartupService {
       { route: 'financeiro', name: 'Financeiro', type: 'sub', icon: 'financeiro', children: [
         { route: 'contas', name: 'Contas', type: 'link', icon: 'financeiro', permissions: { only: ['ADMIN', 'perm_contas_pagar_visualizar_contas_pagar', 'perm_contas_receber_visualizar_contas_receber'] } },
         { route: 'receber', name: 'Pagar & Receber', type: 'link', icon: 'financeiro' },
-        { route: 'movimentacao-financeira', name: 'Movimentação financeira', type: 'link', icon: 'financeiro', permissions: { only: ['FIN_VIS_CAIXA', 'ADMIN'] } },
+        { route: 'movimentacao-financeira', name: 'Movimentação financeira', type: 'link', icon: 'financeiro', permissions: { only: ['perm_lancamento_bancario_visualizar_movimento_caixa', 'ADMIN'] } },
         { route: 'boletos', name: 'Boletos bancários', type: 'link', icon: 'document', permissions: { only: ['perm_conta_visualizar_historico_boletos', 'ADMIN'] } },
         { route: 'conciliacao', name: 'Conciliação bancária', type: 'link', icon: 'financeiro', disabled: true },
       ] },

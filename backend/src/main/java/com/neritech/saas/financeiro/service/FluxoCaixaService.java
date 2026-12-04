@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.LocalDate;
 
 @Service
@@ -28,6 +29,7 @@ public class FluxoCaixaService {
     private final FechamentoCaixaService fechamentoCaixaService;
     private final PlanoContaRepository planoContaRepository;
     private final TipoDocumentoFinanceiroRepository tipoDocumentoRepository;
+    private final JdbcTemplate jdbc;
 
     private FluxoCaixaResponse toResponseWithDates(FluxoCaixa entity) {
         return toResponseWithDates(entity, java.util.Collections.emptyMap(), java.util.Collections.emptyMap());
@@ -86,7 +88,7 @@ public class FluxoCaixaService {
                 dto.formaPagamentoNome(),
                 dto.tipoDocumentoId(), dto.tipoDocumentoNome(),
                 dto.documentoNumero(), dto.tarifa(), dto.contaDestinoId(), dto.contaDestinoNome(), dto.estornoDeId(),
-                dto.estornado(), dto.transferenciaId(), dto.funcionarioId(), dto.clienteId(), dto.fornecedorId(), dto.dataConciliacao());
+                dto.estornado(), dto.transferenciaId(), dto.funcionarioId(), dto.clienteId(), dto.fornecedorId(), dto.dataConciliacao(), dto.conciliado());
     }
 
     @Transactional(readOnly = true)
@@ -211,6 +213,10 @@ public class FluxoCaixaService {
 
     @Transactional
     public FluxoCaixaResponse create(Long empresaId, Long usuarioId, FluxoCaixaRequest request) {
+        validarValores(request);
+        if (request.dataConciliacao() != null) {
+            throw new IllegalArgumentException("A conciliação deve ser registrada pela rotina de conciliação bancária.");
+        }
         java.time.LocalDate dataMov = request.dataMovimento() != null
                 ? request.dataMovimento()
                 : java.time.LocalDate.now();
@@ -225,15 +231,16 @@ public class FluxoCaixaService {
 
         setRelationships(entity, request);
 
-        if (request.tarifa() != null && request.tarifa().signum() < 0) {
-            throw new IllegalArgumentException("A tarifa não pode ser negativa.");
-        }
-
         if (request.contaDestinoId() != null) {
+            if (request.tipoMovimentacao() != com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.SAIDA) {
+                throw new IllegalArgumentException("A natureza da transferência deve ser saída na conta de origem.");
+            }
             if (request.contaBancariaId() == null || request.contaBancariaId().equals(request.contaDestinoId())) {
                 throw new IllegalArgumentException("Selecione contas bancárias de origem e destino diferentes.");
             }
-            if (request.valor().signum() <= 0) throw new IllegalArgumentException("O valor da transferência deve ser maior que zero.");
+            if (request.pagamentoId() != null || request.recebimentoId() != null) {
+                throw new IllegalArgumentException("Uma transferência não pode ser vinculada a um título de pagar ou receber.");
+            }
             entity.setCategoria("TRANSFERENCIA");
             entity.setTipoMovimentacao(com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.SAIDA);
             entity = repository.save(entity);
@@ -249,10 +256,14 @@ public class FluxoCaixaService {
             entrada.setDocumentoTipo(entity.getDocumentoTipo()); entrada.setDocumentoNumero(entity.getDocumentoNumero());
             entrada.setContaBancaria(entity.getContaDestino()); entrada.setContaDestino(entity.getContaBancaria());
             entrada.setCentroCusto(entity.getCentroCusto()); entrada.setPlanoContas(entity.getPlanoContas());
-            entrada.setTipoDocumento(entity.getTipoDocumento()); entrada.setTarifa(entity.getTarifa());
+            entrada.setTipoDocumento(entity.getTipoDocumento()); entrada.setTarifa(java.math.BigDecimal.ZERO);
             entrada.setObservacoes(entity.getObservacoes()); entrada.setTransferenciaId(entity.getId());
             repository.save(entrada);
             return toResponseWithDates(entity);
+        }
+
+        if (request.tipoMovimentacao() == com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.TRANSFERENCIA) {
+            throw new IllegalArgumentException("Informe as contas de origem e destino para registrar uma transferência.");
         }
 
         return toResponseWithDates(repository.save(entity));
@@ -297,6 +308,14 @@ public class FluxoCaixaService {
         FluxoCaixa entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Lançamento de fluxo de caixa não encontrado"));
 
+        validarElegibilidadeParaEdicao(entity);
+        validarValores(request);
+        if (request.contaDestinoId() != null
+                || request.tipoMovimentacao() == com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.TRANSFERENCIA
+                || request.pagamentoId() != null || request.recebimentoId() != null) {
+            throw new IllegalArgumentException("A edição não pode transformar um lançamento manual em transferência ou vinculá-lo a título.");
+        }
+
         fechamentoCaixaService.validarCaixaAberto(empresaId, entity.getDataMovimentacao());
         if (request.dataMovimento() != null) {
             fechamentoCaixaService.validarCaixaAberto(empresaId, request.dataMovimento());
@@ -313,11 +332,44 @@ public class FluxoCaixaService {
     public void delete(Long id, Long empresaId) {
         FluxoCaixa entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("LanÃ§amento de fluxo de caixa nÃ£o encontrado"));
+        validarElegibilidadeParaEdicao(entity);
         fechamentoCaixaService.validarCaixaAberto(empresaId, entity.getDataMovimentacao());
         repository.delete(entity);
     }
 
+    private void validarElegibilidadeParaEdicao(FluxoCaixa entity) {
+        if (entity.getTransferenciaId() != null
+                || entity.getTipoMovimentacao() == com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.TRANSFERENCIA
+                || entity.getEstornoDe() != null
+                || Boolean.TRUE.equals(entity.getEstornado()) || Boolean.TRUE.equals(entity.getConciliado())
+                || entity.getDataConciliacao() != null || entity.getDocumentoId() != null) {
+            throw new IllegalStateException(
+                    "Lançamentos transferidos, conciliados, estornados ou vinculados a títulos não podem ser editados ou excluídos; use o estorno quando necessário.");
+        }
+    }
+
+    private void validarValores(FluxoCaixaRequest request) {
+        if (request.valor() == null || request.valor().signum() <= 0) {
+            throw new IllegalArgumentException("O valor deve ser maior que zero.");
+        }
+        validarPrecisaoMonetaria(request.valor(), "O valor");
+        if (request.tarifa() != null) {
+            if (request.tarifa().signum() < 0) throw new IllegalArgumentException("A tarifa não pode ser negativa.");
+            validarPrecisaoMonetaria(request.tarifa(), "A tarifa");
+        }
+    }
+
+    private void validarPrecisaoMonetaria(java.math.BigDecimal valor, String campo) {
+        java.math.BigDecimal normalizado = valor.stripTrailingZeros();
+        if (normalizado.scale() > 2 || normalizado.precision() - normalizado.scale() > 10) {
+            throw new IllegalArgumentException(campo + " deve caber em 10 dígitos inteiros e 2 casas decimais.");
+        }
+    }
+
     private void setRelationships(FluxoCaixa entity, FluxoCaixaRequest request) {
+        if (request.pagamentoId() != null && request.recebimentoId() != null) {
+            throw new IllegalArgumentException("Um lançamento não pode estar vinculado a um título a pagar e a receber ao mesmo tempo.");
+        }
         if (request.contaBancariaId() != null) {
             ContaBancaria contaBancaria = contaBancariaRepository.findByIdAndEmpresaId(request.contaBancariaId(), entity.getEmpresaId())
                     .orElseThrow(() -> new EntityNotFoundException("Conta bancária não encontrada para esta empresa."));
@@ -344,20 +396,52 @@ public class FluxoCaixaService {
             entity.setTipoDocumento(tipoDocumentoRepository.findByIdAndEmpresaId(request.tipoDocumentoId(), entity.getEmpresaId())
                     .orElseThrow(() -> new EntityNotFoundException("Tipo de documento não encontrado para esta empresa.")));
         }
-        if (request.tarifa() != null) entity.setTarifa(request.tarifa());
-        if (request.dataConciliacao() != null) entity.setDataConciliacao(request.dataConciliacao().atStartOfDay());
+        entity.setTarifa(request.tarifa() == null ? java.math.BigDecimal.ZERO : request.tarifa());
+        if (request.dataConciliacao() != null) {
+            throw new IllegalArgumentException("A conciliação deve ser registrada pela rotina de conciliação bancária.");
+        }
         if (request.documentoTipo() != null) entity.setDocumentoTipo(request.documentoTipo());
         if (request.documentoNumero() != null) entity.setDocumentoNumero(request.documentoNumero());
-        if (request.funcionarioId() != null) entity.setFuncionarioId(request.funcionarioId());
-        if (request.clienteId() != null) entity.setClienteId(request.clienteId());
-        if (request.fornecedorId() != null) entity.setFornecedorId(request.fornecedorId());
+        int partes = (request.funcionarioId() == null ? 0 : 1)
+                + (request.clienteId() == null ? 0 : 1)
+                + (request.fornecedorId() == null ? 0 : 1);
+        if (partes > 1) throw new IllegalArgumentException("Informe no máximo um favorecido por lançamento.");
+        if (request.funcionarioId() != null) {
+            validarReferenciaEmpresa("funcionarios", request.funcionarioId(), entity.getEmpresaId(), "Funcionário");
+            entity.setFuncionarioId(request.funcionarioId());
+        }
+        if (request.clienteId() != null) {
+            validarReferenciaEmpresa("cliente", request.clienteId(), entity.getEmpresaId(), "Cliente");
+            entity.setClienteId(request.clienteId());
+        }
+        if (request.fornecedorId() != null) {
+            validarReferenciaEmpresa("fornecedores", request.fornecedorId(), entity.getEmpresaId(), "Fornecedor");
+            entity.setFornecedorId(request.fornecedorId());
+        }
 
         // Note: pagamentoId and recebimentoId are stored as documentoId in FluxoCaixa
         // The service layer handles the logic to determine which ID to use
         if (request.pagamentoId() != null) {
+            if (request.tipoMovimentacao() != com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.SAIDA
+                    || contasPagarRepository.findByIdAndEmpresaId(request.pagamentoId(), entity.getEmpresaId()).isEmpty()) {
+                throw new EntityNotFoundException("Conta a pagar não encontrada para esta empresa ou natureza incompatível.");
+            }
             entity.setDocumentoId(request.pagamentoId());
         } else if (request.recebimentoId() != null) {
+            if (request.tipoMovimentacao() != com.neritech.saas.financeiro.domain.enums.TipoMovimentacao.ENTRADA
+                    || contasReceberRepository.findByIdAndEmpresaId(request.recebimentoId(), entity.getEmpresaId()).isEmpty()) {
+                throw new EntityNotFoundException("Conta a receber não encontrada para esta empresa ou natureza incompatível.");
+            }
             entity.setDocumentoId(request.recebimentoId());
+        }
+    }
+
+    private void validarReferenciaEmpresa(String tabela, Long id, Long empresaId, String descricao) {
+        Boolean existe = jdbc.queryForObject(
+                "select exists (select 1 from " + tabela + " where id = ? and empresa_id = ?)",
+                Boolean.class, id, empresaId);
+        if (!Boolean.TRUE.equals(existe)) {
+            throw new EntityNotFoundException(descricao + " não encontrado para esta empresa.");
         }
     }
 }

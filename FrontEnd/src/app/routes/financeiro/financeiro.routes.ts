@@ -85,7 +85,10 @@ export const routes: Routes = [
   {
     path: 'movimentacao-financeira',
     canActivate: [permissionGuard],
-    data: { requiredPermissions: 'FIN_VIS_CAIXA' },
+    data: {
+      requiredPermissions: ['ADMIN', 'perm_lancamento_bancario_visualizar_movimento_caixa'],
+      permissionMode: 'any'
+    },
     loadComponent: () => import('./movimentacao-bancaria/movimentacao-bancaria').then(m => m.MovimentacaoBancariaComponent),
   },
   {

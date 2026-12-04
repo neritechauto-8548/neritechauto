@@ -127,7 +127,7 @@ public class FechamentoCaixaService {
                 .ifPresent(ultimoFechamento -> {
                     LocalDate limite = ultimoFechamento.getDataFechamento().toLocalDate();
                     if (!dataMovimentacao.isAfter(limite)) {
-                        throw new RuntimeException("Não é possível realizar lançamentos ou alterações em um período de caixa fechado (" + 
+                        throw new IllegalStateException("Não é possível realizar lançamentos ou alterações em um período de caixa fechado (" +
                             limite.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")");
                     }
                 });

@@ -31,8 +31,11 @@ public class ReciboMovimentacaoService {
             boolean exibirCpfFuncionario, boolean usarNomeEmpresa) {
         FluxoCaixaResponse movimento = fluxoCaixa.findById(movimentoId, empresaId);
         Map<String, Object> p = parametrosBase(empresaId, movimento);
-        Map<String, Object> funcionario = funcionarioId == null ? Map.of()
+        Map<String, Object> funcionario = usarNomeEmpresa ? Map.of()
                 : primeiroOuVazio(jdbc.queryForList("select nome_completo as nome, coalesce(cpf, '') as documento from funcionarios where id = ? and empresa_id = ?", funcionarioId, empresaId));
+        if (!usarNomeEmpresa && funcionario.isEmpty()) {
+            throw new jakarta.persistence.EntityNotFoundException("Funcionário não encontrado para esta empresa.");
+        }
         p.put("FUNCIONARIO_NOME", usarNomeEmpresa ? p.get("EMPRESA_NOME") : funcionario.getOrDefault("nome", ""));
         p.put("FUNCIONARIO_DOCUMENTO", exibirCpfFuncionario ? funcionario.getOrDefault("documento", "") : "");
         return jasper.gerarRelatorioPdf("recibo_movimento_duas_vias", p,
@@ -40,6 +43,8 @@ public class ReciboMovimentacaoService {
     }
 
     public byte[] reciboEmBranco(Long empresaId, ReciboEmBrancoRequest request) {
+        validarDocumentoBrasileiro(request.documentoPagador(), "CPF/CNPJ do pagador");
+        validarDocumentoBrasileiro(request.documentoRecebedor(), "CPF/CNPJ do recebedor");
         Map<String, Object> p = empresa(empresaId);
         p.put("NUMERO_RECIBO", texto(request.numeroRecibo()));
         p.put("DATA_PAGAMENTO", data(request.dataPagamento() == null ? java.time.LocalDate.now() : request.dataPagamento()));
@@ -100,6 +105,14 @@ public class ReciboMovimentacaoService {
     private String consulta(String sql, Long id, Long empresaId) {
         List<String> rows = jdbc.query(sql, (rs, n) -> rs.getString(1), id, empresaId);
         return rows.isEmpty() ? "" : texto(rows.get(0));
+    }
+
+    private void validarDocumentoBrasileiro(String documento, String campo) {
+        if (documento == null || documento.isBlank()) return;
+        boolean valido = documento.matches(".*[a-zA-Z].*") || documento.replaceAll("\\D", "").length() == 14
+                ? com.neritech.saas.util.DocumentoValidator.isValidCnpj(documento)
+                : com.neritech.saas.util.DocumentoValidator.isValidCpf(documento);
+        if (!valido) throw new IllegalArgumentException(campo + " inválido.");
     }
 
     private static Map<String, Object> primeiroOuVazio(List<Map<String, Object>> rows) { return rows.isEmpty() ? Map.of() : rows.get(0); }

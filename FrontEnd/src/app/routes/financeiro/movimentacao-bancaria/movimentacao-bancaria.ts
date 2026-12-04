@@ -13,10 +13,11 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { ToastModule } from 'primeng/toast';
 import { TextareaModule } from 'primeng/textarea';
 import { MessageService } from 'primeng/api';
+import { NgxPermissionsService } from 'ngx-permissions';
 import { FinanceiroService } from '../financeiro.service';
+import { isValidCnpj, isValidCpf } from '@shared/utils/validators';
 
 interface MovimentoBancario {
   id: number;
@@ -53,8 +54,7 @@ interface MovimentoBancario {
   standalone: true,
   selector: 'app-movimentacao-bancaria',
   templateUrl: './movimentacao-bancaria.html',
-  imports: [CommonModule, FormsModule, RouterLink, OverlayModule, CdkTrapFocus, ButtonModule, CheckboxModule, DatePickerModule, DialogModule, InputNumberModule, InputTextModule, SelectModule, TextareaModule, ToastModule],
-  providers: [MessageService],
+  imports: [CommonModule, FormsModule, RouterLink, OverlayModule, CdkTrapFocus, ButtonModule, CheckboxModule, DatePickerModule, DialogModule, InputNumberModule, InputTextModule, SelectModule, TextareaModule],
 })
 export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
   private readonly financeiro = inject(FinanceiroService);
@@ -62,6 +62,7 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly messages = inject(MessageService);
+  private readonly permissions = inject(NgxPermissionsService);
   private formOverlay?: OverlayRef;
   private previousFocus?: HTMLElement;
   private blankPdfBlob?: Blob;
@@ -78,6 +79,8 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
   term = '';
   companyName = '';
   companyDocument = '';
+  auxiliaryLoading = false;
+  auxiliaryErrors: string[] = [];
   accountOptions: Array<{ label: string; value: number }> = [];
   get accountFilterOptions(): Array<{ label: string; value: number | null }> { return [{ label: 'Todas as contas', value: null }, ...this.accountOptions]; }
   chartOptions: Array<{ label: string; value: number }> = [];
@@ -89,6 +92,7 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
   dateStart: Date | null = null;
   dateEnd: Date | null = null;
   filterOpen = false;
+  reciboMenuOpen = false;
 
   drawerMode: 'form' | 'detail' = 'form';
   selected?: MovimentoBancario;
@@ -105,6 +109,22 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
   reciboEmBrancoOpen = false;
   blankPreviewLoading = false;
   blank = this.emptyBlank();
+
+  private temPermissao(...nomes: string[]): boolean {
+    return nomes.some(nome => !!this.permissions.getPermission(nome));
+  }
+
+  podeCriar(): boolean {
+    return this.temPermissao('ADMIN', 'perm_lancamento_bancario_adicionar_movimento_caixa');
+  }
+
+  podeAlterar(): boolean {
+    return this.temPermissao('ADMIN', 'perm_lancamento_bancario_editar_lancamento_bancario');
+  }
+
+  podeEstornar(): boolean {
+    return this.temPermissao('ADMIN', 'perm_lancamento_bancario_estornar_lancamento_bancario');
+  }
 
   private emptyForm() {
     return { descricao: '', documentoNumero: '', natureza: 'ENTRADA' as 'ENTRADA' | 'SAIDA' | 'TRANSFERENCIA', planoContasId: null as number | null, contaBancariaId: null as number | null, tipoDocumentoId: null as number | null, dataMovimento: new Date(), dataConciliacao: null as Date | null, valor: 0, tarifa: 0, transferencia: false, contaDestinoId: null as number | null, observacoes: '' };
@@ -126,12 +146,34 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
 
   private array(response: any): any[] { return response?.content ?? response?.items ?? response ?? []; }
 
+  limparReciboEmBranco(): void {
+    this.blank = this.emptyBlank();
+    this.blankPdfBlob = undefined;
+    this.blankPreviewLoading = false;
+    if (this.blankPdfObjectUrl) URL.revokeObjectURL(this.blankPdfObjectUrl);
+    this.blankPdfObjectUrl = undefined;
+    this.blankPdfSafeUrl = undefined;
+  }
+
   private carregarAuxiliares(): void {
-    this.financeiro.empresaAtivaFinanceira().subscribe({ next: x => { this.companyName = x?.nome ?? ''; this.companyDocument = x?.documento ?? ''; } });
-    this.financeiro.listContasBancarias().subscribe({ next: x => this.accountOptions = this.array(x).map((a: any) => ({ label: `${a.bancoNome ?? a.nome ?? 'Conta'}${a.conta ? ` · ${a.conta}` : ''}`, value: Number(a.id) })) });
-    this.financeiro.listPlanosConta().subscribe({ next: x => this.chartOptions = this.array(x).map((a: any) => ({ label: `${a.codigo ?? ''} ${a.nome ?? a.descricao ?? ''}`.trim(), value: Number(a.id) })) });
-    this.financeiro.listTiposDocumento().subscribe({ next: x => this.documentOptions = this.array(x).map((a: any) => ({ label: a.descricao ?? a.nome ?? '', value: Number(a.id) })) });
-    this.financeiro.listFuncionariosFinanceiro().subscribe({ next: x => this.employeeOptions = this.array(x).map((a: any) => ({ label: a.nomeCompleto ?? a.nome ?? '', value: Number(a.id) })) });
+    this.auxiliaryLoading = true;
+    this.auxiliaryErrors = [];
+    this.financeiro.opcoesMovimentacaoFinanceira().subscribe({
+      next: result => {
+        this.companyName = result?.empresaNome ?? '';
+        this.companyDocument = result?.empresaDocumento ?? '';
+        this.accountOptions = this.array(result?.contas).map((a: any) => ({ label: `${a.bancoNome ?? 'Conta'} · final ${a.contaFinal ?? ''}`, value: Number(a.id) }));
+        this.chartOptions = this.array(result?.planos).map((a: any) => ({ label: `${a.codigo ?? ''} ${a.nome ?? ''}`.trim(), value: Number(a.id) }));
+        this.documentOptions = this.array(result?.tiposDocumento).map((a: any) => ({ label: a.descricao ?? '', value: Number(a.id) }));
+        this.employeeOptions = this.array(result?.funcionarios).map((a: any) => ({ label: a.nomeCompleto ?? '', value: Number(a.id) }));
+        this.auxiliaryLoading = false;
+      },
+      error: err => {
+        this.auxiliaryLoading = false;
+        this.auxiliaryErrors = ['opções financeiras'];
+        this.messages.add({ severity: 'error', summary: 'Dados auxiliares indisponíveis', detail: err?.error?.message || 'Não foi possível carregar as opções para os lançamentos. Tente novamente.' });
+      },
+    });
   }
 
   carregar(): void {
@@ -148,12 +190,20 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
     });
   }
 
-  pesquisar(): void { this.page = 0; this.carregar(); }
+  pesquisar(): void {
+    if (this.dateStart && this.dateEnd && this.dateStart > this.dateEnd) {
+      this.messages.add({ severity: 'warn', summary: 'Período inválido', detail: 'A data inicial deve ser anterior ou igual à data final.' });
+      return;
+    }
+    this.page = 0; this.carregar();
+  }
+  tentarCarregarAuxiliares(): void { this.carregarAuxiliares(); }
   limparFiltros(): void { this.natureFilter = ''; this.accountFilter = null; this.dateStart = null; this.dateEnd = null; this.pesquisar(); }
   proximaPagina(): void { if ((this.page + 1) * this.pageSize < this.total) { this.page++; this.carregar(); } }
   paginaAnterior(): void { if (this.page > 0) { this.page--; this.carregar(); } }
 
   novo(): void {
+    if (!this.podeCriar()) return;
     this.editing = false; this.selected = undefined; this.showTransfer = false;
     this.form = this.emptyForm(); this.abrirDrawer('form');
   }
@@ -176,15 +226,29 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
   }
 
   iniciarEdicao(): void {
-    if (!this.selected) return;
+    if (!this.podeAlterar() || !this.selected || !this.podeEditar(this.selected)) return;
     const d = this.selected;
-    this.form = { descricao: d.descricao ?? '', documentoNumero: d.documentoNumero ?? '', natureza: d.tipoMovimentacao ?? 'ENTRADA', planoContasId: d.planoContasId ?? null, contaBancariaId: d.contaBancariaId ?? null, tipoDocumentoId: d.tipoDocumentoId ?? null, dataMovimento: this.toDate(d.dataMovimento), dataConciliacao: d.dataConciliacao ? this.toDate(d.dataConciliacao) : null, valor: Number(d.valor ?? 0), tarifa: Number(d.tarifa ?? 0), transferencia: d.tipoMovimentacao === 'TRANSFERENCIA' || d.transferenciaId != null, contaDestinoId: d.contaDestinoId ?? null, observacoes: d.observacoes ?? '' };
+    this.form = { descricao: d.descricao ?? '', documentoNumero: d.documentoNumero ?? '', natureza: d.tipoMovimentacao ?? 'ENTRADA', planoContasId: d.planoContasId ?? null, contaBancariaId: d.contaBancariaId ?? null, tipoDocumentoId: d.tipoDocumentoId ?? null, dataMovimento: this.toDate(d.dataMovimento), dataConciliacao: null, valor: Number(d.valor ?? 0), tarifa: Number(d.tarifa ?? 0), transferencia: false, contaDestinoId: null, observacoes: d.observacoes ?? '' };
     this.editing = true; this.abrirDrawer('form');
   }
 
+  podeEditar(movimento: MovimentoBancario): boolean {
+    return movimento.tipoMovimentacao !== 'TRANSFERENCIA' && movimento.transferenciaId == null
+      && movimento.estornado !== true && movimento.estornoDeId == null
+      && movimento.pagamentoId == null && movimento.recebimentoId == null
+      && movimento.conciliado !== true && movimento.dataConciliacao == null;
+  }
+
   salvar(): void {
-    if (!this.form.descricao.trim() || !this.form.planoContasId || !this.form.tipoDocumentoId || !this.form.contaBancariaId || this.form.valor <= 0) {
+    if (this.editing ? !this.podeAlterar() : !this.podeCriar()) return;
+    if (!this.form.descricao.trim() || this.form.descricao.length > 500 || !this.form.planoContasId || !this.form.tipoDocumentoId || !this.form.contaBancariaId || !this.dinheiroValido(this.form.valor, true)) {
       this.messages.add({ severity: 'warn', summary: 'Campos obrigatórios', detail: 'Informe descrição, plano de contas, conta bancária, tipo de documento e valor.' }); return;
+    }
+    if (this.form.documentoNumero.length > 50 || this.form.observacoes.length > 2000) {
+      this.messages.add({ severity: 'warn', summary: 'Limite de caracteres', detail: 'O número do documento aceita até 50 caracteres e as observações até 2000.' }); return;
+    }
+    if (!this.dinheiroValido(this.form.tarifa ?? 0, false)) {
+      this.messages.add({ severity: 'warn', summary: 'Tarifa inválida', detail: 'A tarifa deve ser não negativa e ter até duas casas decimais.' }); return;
     }
     if (this.form.transferencia && (!this.form.contaDestinoId || this.form.contaDestinoId === this.form.contaBancariaId)) {
       this.messages.add({ severity: 'warn', summary: 'Transferência', detail: 'Selecione contas de origem e destino diferentes.' }); return;
@@ -195,30 +259,107 @@ export class MovimentacaoBancariaComponent implements OnInit, OnDestroy {
     op.subscribe({ next: () => { this.saving = false; this.fecharDrawer(); this.carregar(); this.messages.add({ severity: 'success', summary: 'Salvo', detail: 'Lançamento bancário salvo.' }); }, error: err => { this.saving = false; this.messages.add({ severity: 'error', summary: 'Erro ao salvar', detail: err?.error?.message || 'Não foi possível salvar o lançamento.' }); } });
   }
 
-  abrirEstorno(): void { if (!this.selected) return; this.estornoPlanoId = this.selected.planoContasId ?? null; this.estornoData = new Date(); this.estornoOpen = true; }
+  abrirEstorno(): void { if (!this.podeEstornar() || !this.selected) return; this.estornoPlanoId = this.selected.planoContasId ?? null; this.estornoData = new Date(); this.estornoOpen = true; }
   confirmarEstorno(): void {
-    if (!this.selected || !this.estornoPlanoId || !this.estornoData) return;
+    if (!this.podeEstornar() || !this.selected || !this.estornoPlanoId || !this.estornoData) return;
     this.financeiro.estornarFluxoCaixa(this.selected.id, { planoContasId: this.estornoPlanoId, dataEstorno: this.iso(this.estornoData) }).subscribe({ next: () => { this.estornoOpen = false; this.fecharDrawer(); this.carregar(); this.messages.add({ severity: 'success', summary: 'Estornado', detail: 'Foi criado o lançamento inverso do estorno.' }); }, error: err => this.messages.add({ severity: 'error', summary: 'Erro', detail: err?.error?.message || 'Não foi possível estornar o lançamento.' }) });
   }
 
-  abrirReciboDuasVias(): void { this.reciboFuncionarioId = null; this.reciboCpfFuncionario = false; this.reciboUsarEmpresa = false; this.reciboDuasViasOpen = true; }
-  gerarReciboDuasVias(): void { if (!this.selected || !this.reciboFuncionarioId) return; this.financeiro.reciboDuasViasFluxoCaixa(this.selected.id, this.reciboFuncionarioId, this.reciboCpfFuncionario, this.reciboUsarEmpresa).subscribe({ next: blob => this.abrirPdf(blob), error: () => this.messages.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível gerar o recibo.' }) }); }
-  gerarReciboOficina(): void { if (!this.selected) return; this.financeiro.reciboOficinaFluxoCaixa(this.selected.id).subscribe({ next: blob => this.abrirPdf(blob), error: () => this.messages.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível gerar o recibo.' }) }); }
-  abrirReciboEmBranco(): void { this.blank = this.emptyBlank(); this.blankPdfSafeUrl = undefined; this.reciboEmBrancoOpen = true; }
+  abrirReciboDuasVias(): void {
+    this.reciboMenuOpen = false;
+    if (!this.employeeOptions.length) {
+      this.messages.add({ severity: 'warn', summary: 'Funcionário indisponível', detail: 'Cadastre um funcionário ativo para gerar o recibo de duas vias.' });
+      return;
+    }
+    this.reciboFuncionarioId = null; this.reciboCpfFuncionario = false; this.reciboUsarEmpresa = false; this.reciboDuasViasOpen = true;
+  }
+  gerarReciboDuasVias(): void {
+    if (!this.selected || !this.reciboFuncionarioId) return;
+    this.abrirReciboPdf(
+      () => this.financeiro.reciboDuasViasFluxoCaixa(this.selected!.id, this.reciboFuncionarioId!, this.reciboCpfFuncionario, this.reciboUsarEmpresa),
+      () => { this.reciboDuasViasOpen = false; }
+    );
+  }
+  gerarReciboOficina(): void {
+    this.reciboMenuOpen = false;
+    if (!this.selected) return;
+    this.abrirReciboPdf(() => this.financeiro.reciboOficinaFluxoCaixa(this.selected!.id));
+  }
+  abrirReciboEmBranco(): void { this.reciboMenuOpen = false; this.limparReciboEmBranco(); this.reciboEmBrancoOpen = true; }
 
   visualizarReciboEmBranco(): void {
+    if (!this.validarReciboEmBranco()) return;
     this.blankPreviewLoading = true;
     const payload = { ...this.blank, dataPagamento: this.blank.dataPagamento ? this.iso(this.blank.dataPagamento) : null };
     this.financeiro.reciboEmBrancoFluxoCaixa(payload).subscribe({ next: blob => { this.blankPdfBlob = blob; if (this.blankPdfObjectUrl) URL.revokeObjectURL(this.blankPdfObjectUrl); this.blankPdfObjectUrl = URL.createObjectURL(blob); this.blankPdfSafeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.blankPdfObjectUrl); this.blankPreviewLoading = false; }, error: err => { this.blankPreviewLoading = false; this.messages.add({ severity: 'error', summary: 'Erro', detail: err?.error?.message || 'Não foi possível gerar o recibo em branco.' }); } });
   }
   baixarReciboEmBranco(): void {
+    if (!this.validarReciboEmBranco()) return;
     if (this.blankPdfBlob) { this.baixarBlob(this.blankPdfBlob, 'recibo-em-branco.pdf'); return; }
     const payload = { ...this.blank, dataPagamento: this.blank.dataPagamento ? this.iso(this.blank.dataPagamento) : null };
     this.financeiro.reciboEmBrancoFluxoCaixa(payload).subscribe({ next: blob => { this.blankPdfBlob = blob; this.baixarBlob(blob, 'recibo-em-branco.pdf'); }, error: err => this.messages.add({ severity: 'error', summary: 'Erro', detail: err?.error?.message || 'Não foi possível gerar o recibo em branco.' }) });
   }
 
-  private abrirPdf(blob: Blob): void { window.open(URL.createObjectURL(blob), '_blank', 'noopener'); }
-  private baixarBlob(blob: Blob, filename: string): void { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url); }
+  private abrirReciboPdf(requisicao: () => import('rxjs').Observable<Blob>, aposSucesso?: () => void): void {
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) {
+      this.messages.add({ severity: 'warn', summary: 'Janela bloqueada', detail: 'Permita a abertura do PDF para visualizar o recibo.' });
+      return;
+    }
+    popup.opener = null;
+    requisicao().subscribe({
+      next: blob => { aposSucesso?.(); const url = URL.createObjectURL(blob); popup.location.href = url; window.setTimeout(() => URL.revokeObjectURL(url), 60_000); },
+      error: err => { popup.close(); this.messages.add({ severity: 'error', summary: 'Erro', detail: err?.error?.message || 'Não foi possível gerar o recibo.' }); },
+    });
+  }
+  private baixarBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+  private dinheiroValido(valor: number | null | undefined, deveSerPositivo: boolean): boolean {
+    if (valor == null || !Number.isFinite(valor) || valor > 9_999_999_999.99 || (deveSerPositivo ? valor <= 0 : valor < 0)) return false;
+    return Math.abs(valor * 100 - Math.round(valor * 100)) < 0.0001;
+  }
+  formatarDocumento(campo: 'documentoPagador' | 'documentoRecebedor', valor: string): void {
+    const usarCnpj = /[a-z]/i.test(valor) || valor.replace(/\D/g, '').length > 11;
+    if (usarCnpj) {
+      const raw = valor.replace(/[^a-z\d]/gi, '').toUpperCase().slice(0, 14);
+      this.blank[campo] = raw.slice(0, 2) + (raw.length > 2 ? `.${raw.slice(2, 5)}` : '')
+        + (raw.length > 5 ? `.${raw.slice(5, 8)}` : '') + (raw.length > 8 ? `/${raw.slice(8, 12)}` : '')
+        + (raw.length > 12 ? `-${raw.slice(12, 14)}` : '');
+      return;
+    }
+    const raw = valor.replace(/\D/g, '').slice(0, 11);
+    this.blank[campo] = raw.slice(0, 3) + (raw.length > 3 ? `.${raw.slice(3, 6)}` : '')
+      + (raw.length > 6 ? `.${raw.slice(6, 9)}` : '') + (raw.length > 9 ? `-${raw.slice(9, 11)}` : '');
+  }
+  private validarReciboEmBranco(): boolean {
+    const documentoValido = (valor: string) => {
+      if (!valor.trim()) return true;
+      const digitos = valor.replace(/\D/g, '');
+      return /[a-z]/i.test(valor) || digitos.length === 14 ? isValidCnpj(valor) : isValidCpf(valor);
+    };
+    if (!documentoValido(this.blank.documentoPagador) || !documentoValido(this.blank.documentoRecebedor)) {
+      this.messages.add({ severity: 'warn', summary: 'Documento inválido', detail: 'Informe um CPF ou CNPJ válido ou deixe o campo vazio.' });
+      return false;
+    }
+    const limites: Array<[string, string, number]> = [
+      ['pagador', this.blank.pagador, 160], ['documentoPagador', this.blank.documentoPagador, 18],
+      ['recebedor', this.blank.recebedor, 160], ['documentoRecebedor', this.blank.documentoRecebedor, 18],
+      ['numeroRecibo', this.blank.numeroRecibo, 40], ['ajusteLabel', this.blank.ajusteLabel, 50],
+      ['referente', this.blank.referente, 255], ['identificadoPor', this.blank.identificadoPor, 160],
+      ['planoContas', this.blank.planoContas, 160], ['natureza', this.blank.natureza, 100],
+      ['tipoDocumento', this.blank.tipoDocumento, 100], ['conta', this.blank.conta, 160], ['assinatura', this.blank.assinatura, 160],
+    ];
+    const campoGrande = limites.find(([, valor, limite]) => valor.length > limite);
+    const valoresValidos = [this.blank.valorBruto, this.blank.ajusteValor, this.blank.totalRecebido]
+      .every(valor => valor == null || this.dinheiroValido(valor, false));
+    if (campoGrande || !valoresValidos) {
+      this.messages.add({ severity: 'warn', summary: 'Dados fora do limite', detail: campoGrande ? `O campo ${campoGrande[0]} excede ${campoGrande[2]} caracteres.` : 'Os valores devem ter até 10 dígitos inteiros e 2 casas decimais.' });
+      return false;
+    }
+    return true;
+  }
   iso(value: Date | string): string { const d = value instanceof Date ? value : new Date(value); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   private toDate(value: string): Date { const [y, m, d] = value.substring(0, 10).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); }
   data(value?: string): string { if (!value) return '-'; return new Date(`${value.substring(0, 10)}T00:00:00`).toLocaleDateString('pt-BR'); }

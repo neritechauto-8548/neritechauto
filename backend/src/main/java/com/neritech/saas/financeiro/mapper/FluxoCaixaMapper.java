@@ -19,7 +19,9 @@ public interface FluxoCaixaMapper {
     FluxoCaixa toEntity(FluxoCaixaRequest request);
 
     @Mapping(target = "contaBancariaNome", source = "contaBancaria.bancoNome")
+    @Mapping(target = "contaBancariaId", source = "contaBancaria.id")
     @Mapping(target = "centroCustoNome", source = "centroCusto.descricao")
+    @Mapping(target = "centroCustoId", source = "centroCusto.id")
     @Mapping(target = "formaPagamentoNome", source = "formaPagamento.nome")
     @Mapping(target = "planoContasId", source = "planoContas.id")
     @Mapping(target = "planoContasNome", source = "planoContas.nome")
@@ -28,6 +30,7 @@ public interface FluxoCaixaMapper {
     @Mapping(target = "contaDestinoId", source = "contaDestino.id")
     @Mapping(target = "contaDestinoNome", source = "contaDestino.bancoNome")
     @Mapping(target = "estornoDeId", source = "estornoDe.id")
+    @Mapping(target = "conciliado", source = "conciliado")
     @Mapping(target = "pagamentoId", expression = "java(getPagamentoId(entity))")
     @Mapping(target = "recebimentoId", expression = "java(getRecebimentoId(entity))")
     @Mapping(target = "dataMovimento", source = "dataMovimentacao")

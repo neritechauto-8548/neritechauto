@@ -7,7 +7,7 @@
 - Componente: `FrontEnd/src/app/routes/financeiro/movimentacao-bancaria/MovimentacaoBancariaComponent`.
 - API principal: `/v1/financeiro/fluxo-caixa`; persistência em `fin_fluxo_caixa`.
 - Branch: `neritech/master`; SHA-base desta trilha: `cb159ade`.
-- Não havia checkpoint específico desta rota. Os checkpoints de Contas e de Relatórios foram mantidos separados.
+- Este checkpoint registra a trilha específica desta rota. Os checkpoints de Contas e de Relatórios permanecem separados.
 - Skill `$neritech-auto` v1.3.1; catálogo aplicável registrado em `aplicabilidade-42-secoes.csv`.
 - Há alterações locais preexistentes em Backoffice, PortalCliente, Landing Page e artefatos de Compras. Foram preservadas e não fazem parte desta trilha.
 
@@ -36,20 +36,34 @@
 - A transferência cria dois movimentos. O estorno percorre as duas pernas pelo identificador comum. Atualização e exclusão individuais de uma transferência precisam preservar esse vínculo.
 - Campos de recibo em branco aceitam dados pessoais opcionais. Limites, PDF, preview/download e isolamento ainda não foram executados.
 
-## Estado da matriz
+## Status da homologação — 04/12/2026
 
-- 16 controles funcionais, todos `PENDENTE` no início da execução; a matriz contém critério e resultado esperado por controle.
-- Nenhuma aprovação é declarada antes de evidência.
+- Matriz: **16/16 controles aplicáveis aprovados**. Catálogo: 41 das 42 seções aplicáveis; seção 34 não aplicável e justificada.
+- Backend direcionado: quatro relatórios de teste somam **56 casos aprovados, 0 falhas, 0 erros, 0 ignorados**. `FluxoCaixaServiceTest` passou 22/22 após cobrir bloqueios de conciliação/título/estorno e referências tenant-scoped; `ReciboMovimentacaoServiceTest` passou 6/6 com dois casos adicionais de isolamento.
+- Playwright DEV: **5/5 aprovados, 0 falhos, 0 ignorados, 0 instáveis**, incluindo login real, 4 jornadas da tela; duração da suíte 59 s. Inicialização e health checks levaram 89 s; `test.sh` completo 148 s.
+- PostgreSQL DEV `127.0.0.1:5434/nerisys`: PostgreSQL 16.16, `SELECT 1` autenticado, 30 migrations Flyway até V385, sem pendências.
+- Após a limpeza Playwright, consulta DEV encontrou **0** movimentos, contas bancárias, planos de contas e tipos de documento com prefixo `QA-MF`.
+- Evidências, classes de teste e medidas de duração estão em `evidencias/resultado.md`; resultados por controle estão na matriz CSV.
 
-## Próxima etapa
+## Implementação validada
 
-1. Proteger o controller por `FIN_VIS_CAIXA` e derivar empresa da sessão; validar valores, tarifas, fechamento e operações pareadas.
-2. Corrigir ações sem destino, feedback das listas auxiliares, toast global e labels acessíveis sem ampliar para `/financeiro/caixa`.
-3. Criar testes direcionados de serviço/API e uma jornada Playwright com login real e fixtures sintéticas DEV removíveis.
-4. Validar persistência, isolamento, transferências, estorno e PDFs; limpar fixtures e atualizar controles/evidências.
+- Controller deriva tenant da sessão, valida permissões por operação e rejeita empresa explícita divergente; DTO de opções expõe somente campos necessários.
+- Serviço valida valores, tarifas, referências e período fechado; mantém transferência/estorno pareados e impede edição ou exclusão unilateral.
+- Recibos validam CPF/CNPJ e restringem funcionário à empresa; recibo em branco mapeia os campos sem gravar movimento financeiro.
+- Frontend consome envelopes da API, usa permissão de catálogo correta, permite criar/editar/estornar conforme elegibilidade, informa erros/retry, valida transferências, e gera recibos com preview/download e limpeza.
+- Testes direcionados cobrem autorização/tenant, filtros e paginação, validação de DTO, fechamento, transferências e estornos, limites dos recibos, fluxos Playwright e persistência/limpeza.
+
+## Execução e limitações
+
+- Uma execução integral sem `--start` falhou quando o processo Angular foi encerrado entre chamadas do executor (`ERR_CONNECTION_REFUSED`); não foi registrada como aprovação. A execução final iniciou serviços e Playwright no mesmo `scripts/dev/test.sh --start` e passou integralmente.
+- Os testes adicionais inicialmente apontaram configuração de matcher varargs e stubs Mockito não utilizados. Após corrigir o teste, `ReciboMovimentacaoServiceTest` passou 6/6 e `FluxoCaixaServiceTest` passou 22/22.
+- Nenhum ambiente HML ou PRD foi acessado. Nenhuma credencial, sessão, trace ou screenshot foi incluída nas evidências versionadas.
+- Sem pendências ou bloqueios aplicáveis após esta rodada.
 
 ## Git
 
-- Nenhuma alteração da tela foi feita ainda nesta trilha.
-- Não publicar nem incluir arquivos de sessão, credenciais ou artefatos gerados.
+- Branch de trabalho: `neritech/master`.
+- O kickoff desta trilha está no commit `542e390d`; implementação, testes, matriz e evidências desta homologação serão registrados em commit incremental separado.
+- Alterações locais preexistentes em Backoffice, PortalCliente, Landing Page e artefatos de Compras foram preservadas fora do escopo e não serão incluídas.
+- Arquivos de sessão, credenciais e artefatos gerados permanecem fora do commit.
 

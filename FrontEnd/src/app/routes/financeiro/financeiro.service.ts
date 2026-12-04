@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { LocalStorageService } from '@shared/services/storage.service';
 interface Page<T> {
   content: T[];
@@ -327,7 +328,11 @@ export class FinanceiroService {
       params = params.set('sort', sortValue);
     }
 
-    return this.http.get<Page<any>>(this.API_URL_FLUXO, { params });
+    return this.http.get<any>(this.API_URL_FLUXO, { params }).pipe(map((response: any) => response?.data ?? response));
+  }
+
+  opcoesMovimentacaoFinanceira(): Observable<any> {
+    return this.http.get<any>(`${this.API_URL_FLUXO}/opcoes`).pipe(map((response: any) => response?.data ?? response));
   }
 
   createFluxoCaixa(request: { dataMovimento: string; descricao: string; tipoMovimentacao: 'ENTRADA' | 'SAIDA' | 'TRANSFERENCIA'; valor: number; contaBancariaId?: number; contaDestinoId?: number; centroCustoId?: number; planoContasId?: number; tipoDocumentoId?: number; documentoTipo?: string; documentoNumero?: string; tarifa?: number; dataConciliacao?: string; funcionarioId?: number; clienteId?: number; fornecedorId?: number; observacoes?: string; recebimentoId?: number; pagamentoId?: number }, empresaId?: number): Observable<any> {
@@ -353,15 +358,15 @@ export class FinanceiroService {
       pagamentoId: request.pagamentoId,
       recebimentoId: request.recebimentoId,
       observacoes: request.observacoes
-    }, { params });
+    }, { params }).pipe(map((response: any) => response?.data ?? response));
   }
 
   buscarFluxoCaixa(id: number): Observable<any> {
-    return this.http.get<any>(`${this.API_URL_FLUXO}/${id}`);
+    return this.http.get<any>(`${this.API_URL_FLUXO}/${id}`).pipe(map((response: any) => response?.data ?? response));
   }
 
   atualizarFluxoCaixa(id: number, request: any): Observable<any> {
-    return this.http.put<any>(`${this.API_URL_FLUXO}/${id}`, request);
+    return this.http.put<any>(`${this.API_URL_FLUXO}/${id}`, request).pipe(map((response: any) => response?.data ?? response));
   }
 
   excluirFluxoCaixa(id: number): Observable<void> {
@@ -369,7 +374,7 @@ export class FinanceiroService {
   }
 
   estornarFluxoCaixa(id: number, request: { planoContasId: number; dataEstorno: string }): Observable<any> {
-    return this.http.post<any>(`${this.API_URL_FLUXO}/${id}/estorno`, request);
+    return this.http.post<any>(`${this.API_URL_FLUXO}/${id}/estorno`, request).pipe(map((response: any) => response?.data ?? response));
   }
 
   reciboOficinaFluxoCaixa(id: number): Observable<Blob> {

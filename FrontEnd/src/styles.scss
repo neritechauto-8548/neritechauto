@@ -76,6 +76,11 @@ html.theme-dark body:has(.transportadoras-page) .nt-confirmacao-global {
 
 .cdk-overlay-container:has(.nt-contas-pagar-panel) { z-index: 21000 !important; }
 .cdk-overlay-container:has(.nt-movimentacao-bancaria-panel) { z-index: 21000 !important; }
+/* Selects and receipt dialogs are appended to body while the movement drawer
+   lives in the CDK overlay. Keep their interactive overlays above the drawer. */
+body:has(.nt-movimentacao-bancaria-panel) .p-overlay:has(.p-select-overlay) { z-index: 22002 !important; }
+body:has(.nt-movimentacao-bancaria-panel) .p-dialog-mask:has(.nt-movimentacao-drawer-dialog) { z-index: 22000 !important; }
+.nt-movimentacao-drawer-dialog { z-index: 22001 !important; }
 .nt-movimentacao-bancaria-panel { border-radius: 0; box-shadow: -12px 0 35px rgba(15, 23, 42, .18); }
 .nt-contas-pagar-panel {
   position: fixed !important;

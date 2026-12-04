@@ -39,5 +39,6 @@ public record FluxoCaixaResponse(
         Long funcionarioId,
         Long clienteId,
         Long fornecedorId,
-        LocalDateTime dataConciliacao) {
+        LocalDateTime dataConciliacao,
+        Boolean conciliado) {
 }
