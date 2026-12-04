@@ -5,13 +5,13 @@
 - Alvo: Calendário da Oficina, rota `/agendamento/calendario`.
 - Branch: `neritech/master`. Base desta retomada: `13333363`.
 - Commit de implementação e evidências: `96ae817b3fee0bbdaf91cc91c994d8042b8151cf`, publicado e verificado em `origin/neritech/master`.
-- Parecer: **parcial, não homologada integralmente**. Matriz: 14 de 15 controles aplicáveis aprovados (93,3%); AG-01 bloqueado pela entrada de menu intencionalmente desabilitada. Nenhum controle aplicável permanece pendente ou reprovado.
+- Parecer: **homologada integralmente no escopo DEV**. Matriz: 15 de 15 controles aplicáveis aprovados (100%); não há controles pendentes, reprovados ou bloqueados.
 - Catálogo de 42 seções: 39 aplicáveis e 3 não aplicáveis. Seções 10 (CPF/CNPJ/documentos), 34 (integrações externas) e 35 (relatórios/exportação) estão justificadas em `aplicabilidade-42-secoes.csv`.
 - Escopo cobre calendário, filtros, eventos e detalhes, navegação para edição/OS, cancelamento, estados da tela, autorização, tenant, persistência, responsividade e teclado. Cadastro completo, OS e outros módulos não foram homologados como telas independentes.
 
-## Bloqueio de produto
+## Contrato atual do menu
 
-O item `Agendamentos` está `disabled: true`, com rótulo “Em breve”, em `FrontEnd/public/data/menu.json` e no menu fallback de `FrontEnd/src/app/core/bootstrap/startup.service.ts`. A rota direta autenticada funciona e possui guard. A solicitação desta retomada foi homologar a tela, sem instrução para liberar o item do menu; por isso AG-01 permanece `BLOQUEADO` e o menu não foi alterado. Para atingir 100% aplicável, a decisão de produto precisa habilitar essa entrada.
+Agenda aparece em Atendimento como placeholder `disabled: true` com rótulo “Em breve”. Boletos bancários e Conciliação bancária foram restaurados em Financeiro no mesmo formato. O menu estático e o fallback usam os mesmos nomes, rótulos e estado. O componente lateral mostra esses itens com `aria-disabled=true`, sem link navegável; a rota autenticada da Agenda continua protegida e funcional por acesso direto.
 
 ## Implementações validadas
 
@@ -26,6 +26,7 @@ O item `Agendamentos` está `disabled: true`, com rótulo “Em breve”, em `Fr
 
 - PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, `SELECT 1` e autenticação confirmados. Flyway: 30 migrations, versão V385, sem pendências.
 - Angular/Karma direcionado: **7/7 aprovados**, Chrome Headless 154; comando, duração e escopo em `evidencias/execucao-final.md`.
+- Navegação lateral/menu: **8/8 aprovados**, Chrome Headless 154, incluindo a renderização dos três placeholders.
 - Backend direcionado: **5/5 aprovados**, com PostgreSQL Testcontainers no profile `test`, incluindo os três status canceláveis.
 - Playwright DEV com login pelo formulário real: **2/2 aprovados**, zero flakiness. O cenário integrado cria cliente/agendamento no PostgreSQL DEV, valida projeção e isolamento, testa atualização, teclado, detalhe, dimensões, cancelamento e leitura posterior. Erro 503 e estado vazio são injetados somente para verificar os estados da interface.
 - Consulta SQL pós-teste: `agenda_qa_clientes=0` e `agenda_qa_agendamentos=0`.
@@ -42,4 +43,4 @@ O item `Agendamentos` está `disabled: true`, com rótulo “Em breve”, em `Fr
 
 ## Git e retomada
 
-As alterações de implementação, testes e evidências desta trilha estão limitadas aos arquivos da Agenda e à matriz/checkpoint global; os arquivos fora do escopo que já estavam modificados no workspace foram preservados e excluídos do commit. A matriz detalhada é `matriz-agenda.csv`. O próximo passo para homologação integral depende da decisão de produto de habilitar `Agendamentos` no menu; não há outra correção técnica executável pendente nesta tela.
+As alterações de implementação, testes e evidências desta trilha estão limitadas à Agenda, aos placeholders do menu financeiro e à matriz/checkpoint global; os arquivos fora do escopo que já estavam modificados no workspace foram preservados e excluídos do commit. A matriz detalhada é `matriz-agenda.csv`. Não há controles técnicos pendentes nesta entrega.

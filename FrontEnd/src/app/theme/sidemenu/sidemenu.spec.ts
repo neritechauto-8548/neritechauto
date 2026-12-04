@@ -72,6 +72,12 @@ describe('Expansão da barra lateral ao clicar no menu', () => {
     });
     TestBed.inject(MenuService).set([
       { name: 'Início', route: 'home', type: 'link', icon: 'home' },
+      { name: 'Agenda', route: 'agendamento/calendario', type: 'link', icon: 'calendar', disabled: true,
+        label: { color: 'em-breve', value: 'Em breve' } },
+      { name: 'Boletos bancários', route: 'boletos', type: 'link', icon: 'document', disabled: true,
+        label: { color: 'em-breve', value: 'Em breve' } },
+      { name: 'Conciliação bancária', route: 'conciliacao', type: 'link', icon: 'financeiro', disabled: true,
+        label: { color: 'em-breve', value: 'Em breve' } },
       { name: 'Administração', route: '', type: 'sub', icon: 'settings', children: [
         { name: 'Empresa', route: 'empresa', type: 'link' },
       ] },
@@ -91,6 +97,17 @@ describe('Expansão da barra lateral ao clicar no menu', () => {
 
     expect(expandir).toHaveBeenCalledTimes(1);
     expect(router.url).toBe('/home');
+  });
+
+  it('mostra os placeholders do menu desabilitados com o rótulo Em breve', () => {
+    const placeholders = Array.from(fixture.nativeElement.querySelectorAll('span.nt-menu-disabled')) as HTMLElement[];
+    expect(placeholders.map(item => item.querySelector('.menu-name')?.textContent?.trim()))
+      .toEqual(['Agenda', 'Boletos bancários', 'Conciliação bancária']);
+    for (const item of placeholders) {
+      expect(item.getAttribute('aria-disabled')).toBe('true');
+      expect(item.querySelector('.menu-label')?.textContent?.trim()).toBe('Em breve');
+      expect(item.querySelector('a')).toBeNull();
+    }
   });
 
   it('mantém o submenu ativo aberto ao expandir e volta a alternar na barra aberta', async () => {

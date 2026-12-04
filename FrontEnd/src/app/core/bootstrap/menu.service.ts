@@ -16,6 +16,7 @@ export interface MenuChildrenItem {
   icon?: string;
   name: string;
   type: 'link' | 'sub' | 'extLink' | 'extTabLink' | 'heading';
+  label?: MenuTag;
   children?: MenuChildrenItem[];
   permissions?: MenuPermissions;
   /** Indisponível na navegação (ex.: módulo ainda não implementado na prévia UX). */

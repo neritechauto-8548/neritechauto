@@ -279,6 +279,28 @@
               "ADMIN"
             ]
           }
+        },
+        {
+          "name": "Boletos bancários",
+          "route": "boletos",
+          "type": "link",
+          "icon": "document",
+          "disabled": true,
+          "label": {
+            "color": "em-breve",
+            "value": "Em breve"
+          }
+        },
+        {
+          "name": "Conciliação bancária",
+          "route": "conciliacao",
+          "type": "link",
+          "icon": "financeiro",
+          "disabled": true,
+          "label": {
+            "color": "em-breve",
+            "value": "Em breve"
+          }
         }
       ]
     },

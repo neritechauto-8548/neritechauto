@@ -35,8 +35,8 @@ describe('Navegação lateral aprovada', () => {
   it('mantém a ordem e a hierarquia lateral aprovadas', () => {
     const itens = (startup as any).obterMenuPadrao() as Menu[];
     expect(itens.map(item => item.name)).toEqual([
-      'Visão geral', 'Gestão de pátio', 'Recepção', 'Agendamentos', 'Área do cliente',
-      'Orçamentos & Serviços', 'Clientes', 'Gestão de pessoas', 'Gestão de recursos',
+      'Visão geral', 'Gestão de pátio', 'Recepção', 'Agenda', 'Área do cliente',
+      'Orçamentos & Serviços', 'Clientes', 'Gestão de recursos',
       'Peças & Estoque', 'Financeiro', 'Fiscal', 'Importações', 'Relatórios', 'Venda direta',
     ]);
     expect(itens.find(item => item.name === 'Área do cliente')?.children?.map(item => item.name))
@@ -49,11 +49,16 @@ describe('Navegação lateral aprovada', () => {
       .toEqual(['Cadastros', 'Seguradoras', 'Fornecedores', 'Transportadoras']);
     expect(itens.find(item => item.name === 'Peças & Estoque')?.children?.map(item => item.name))
       .toEqual(['Produtos', 'Consulta de peças', 'Kits', 'Cotações', 'Compras',
-        'Entregas & Devoluções', 'Inventários', 'Correções de estoque', 'Transferências de estoque']);
+        'Entregas & Devoluções', 'Inventários', 'Ajustes de estoque']);
     expect(itens.find(item => item.name === 'Financeiro')?.children?.map(item => item.name))
-      .toEqual(['Contas', 'Pagar & Receber', 'Movimentação financeira']);
+      .toEqual(['Contas', 'Pagar & Receber', 'Movimentação financeira', 'Boletos bancários', 'Conciliação bancária']);
     expect(itens.find(item => item.name === 'Fiscal')?.children?.map(item => item.name))
       .toEqual(['Nota fiscal', 'Manifestação do destinatário', 'Sintegra', 'NCM', 'Inutilizar faixa de numeração']);
+    for (const nome of ['Agenda', 'Boletos bancários', 'Conciliação bancária']) {
+      const item = localizar(itens, nome)?.item;
+      expect(item?.disabled).withContext(nome).toBeTrue();
+      expect(item?.label).withContext(nome).toEqual({ color: 'em-breve', value: 'Em breve' });
+    }
     expect(JSON.stringify(itens)).not.toMatch(/CRM|Portal do Cliente|Indicadores|Configurar menu/);
   });
 
@@ -79,9 +84,9 @@ describe('Navegação lateral aprovada', () => {
       expect(encontrado?.item.disabled).withContext(nome).toBeFalse();
     }
     for (const nome of [
-      'Agendamentos', 'Diagnósticos',
-      'Entregas & Devoluções', 'Correções de estoque', 'Transferências de estoque',
-      'Manifestação do destinatário',
+      'Agenda', 'Diagnósticos',
+      'Entregas & Devoluções',
+      'Boletos bancários', 'Conciliação bancária', 'Manifestação do destinatário',
       'Sintegra', 'NCM',
     ]) {
       expect(localizar(itens, nome)?.item.disabled).withContext(nome).toBeTrue();
