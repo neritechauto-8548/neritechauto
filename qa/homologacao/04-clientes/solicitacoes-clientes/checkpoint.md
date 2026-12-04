@@ -29,4 +29,4 @@ O endpoint de veículos rejeitou a placa sintética com HTTP 400 (`Informe uma p
 ## Git
 
 - Alterações preexistentes em Backoffice/Portal/Landing e imagens de Compras mantidas fora do escopo.
-- Apenas arquivos da tela, dependências diretas, testes e evidências estão preparados para commit na branch indicada.
+- Implementação, testes, evidências e matriz registrados no commit `65de9e20` da branch `neritech/master`.
