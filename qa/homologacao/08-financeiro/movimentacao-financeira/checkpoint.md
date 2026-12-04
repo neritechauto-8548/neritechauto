@@ -63,7 +63,8 @@
 ## Git
 
 - Branch de trabalho: `neritech/master`.
-- O kickoff desta trilha está no commit `542e390d`; implementação, testes, matriz e evidências desta homologação serão registrados em commit incremental separado.
+- O kickoff desta trilha está no commit `542e390d`; implementação, testes, matriz e evidências desta homologação foram registrados no commit `09796979`.
+- O avanço remoto `66acd09d` foi integrado por merge sem sobrescrever alterações da branch; não será feito push forçado.
 - Alterações locais preexistentes em Backoffice, PortalCliente, Landing Page e artefatos de Compras foram preservadas fora do escopo e não serão incluídas.
 - Arquivos de sessão, credenciais e artefatos gerados permanecem fora do commit.
 
