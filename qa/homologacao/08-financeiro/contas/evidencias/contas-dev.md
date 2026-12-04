@@ -33,6 +33,8 @@ O caso de pagar criou um título pela tela, confirmou a persistência, verificou
 
 Duas tentativas anteriores desta retomada não são contadas como aprovação: a primeira perdeu os processos de aplicação quando a chamada de inicialização terminou; a seguinte manteve os serviços ativos, mas herdou a URL `:8084` para chamadas de API, embora o backend DEV esteja em `:8080`. Após corrigir apenas o contexto de execução, os mesmos testes passaram. O título sintético criado na tentativa com URL divergente foi removido pela API autenticada. A consulta final no PostgreSQL retornou `pagar=0` e `receber=0` títulos de teste residuais.
 
+Como uma saída de diagnóstico da tentativa inválida incluiu o bearer de uma sessão do administrador sintético QA, todas as sessões desse usuário foram revogadas pela API DEV (HTTP 204). Senha e permissões não foram alteradas; nenhuma credencial ou sessão foi versionada.
+
 O Playwright usou a autenticação DEV existente, API real e PostgreSQL real. O teste da quitação executou uma baixa real e confirmou título e saída no fluxo de caixa. A falha do segundo item no cenário parcial foi simulada apenas no navegador para verificar a mensagem de resultado parcial; o primeiro item foi liquidado pelo backend real. Os testes removeram seus títulos sintéticos.
 
 O build Angular concluiu sem erros. Foram exibidos avisos existentes de dados de compatibilidade do navegador desatualizados e de `@import` Sass depreciado em relatórios fora do escopo de Contas.

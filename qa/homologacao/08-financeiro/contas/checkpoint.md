@@ -41,6 +41,7 @@
 
 - Playwright final: **13/13 aprovados**, 12 casos da tela mais setup de autenticação real, duração reportada 1,4 min.
 - Reteste focado de pagar/receber nesta retomada: **3/3 aprovados**, incluindo setup real, os dois casos CRUD existentes concluídos em 29,2 s. Inicialização/health SaaS após processos ausentes: 78 s; PostgreSQL/Flyway reutilizados, 30 migrations até V385 e sem pendências.
+- Após a execução, as sessões do administrador sintético de QA foram revogadas pela API DEV (HTTP 204) como medida de proteção; senha e permissões permaneceram intactas.
 - Backend direcionado: **7/7 aprovados** em `ContasPagarServiceTest` e `ContasReceberServiceTest`, Maven 6,98 s.
 - `permissionGuard.spec.ts`: **5/5 aprovados**, Chrome Headless, duração total 17,93 s.
 - Build Angular DEV: concluído em 54,53 s. Avisos de Baseline desatualizado e `@import` Sass depreciado em relatórios não relacionados; sem erro de build.
