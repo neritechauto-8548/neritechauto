@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-04",
+  "environment": "DEV / workspace Codex Cloud",
+  "branch": "neritech/master",
+  "target": "Agenda / agendamento/calendario",
+  "static_menu": {
+    "file": "FrontEnd/public/data/menu.json",
+    "route": "agendamento/calendario",
+    "enabled": true,
+    "label": null,
+    "permissions_only": [
+      "GERAL_AGENDAMENTO_VISUALIZAR",
+      "ADMIN"
+    ],
+    "valid_json": true
+  },
+  "fallback": {
+    "route_registered": true,
+    "enabled": true,
+    "permissions_only": [
+      "GERAL_AGENDAMENTO_VISUALIZAR",
+      "ADMIN"
+    ]
+  },
+  "authorization": {
+    "angular_route_guard": "authGuard + subscriptionGuard + permissionGuard; required permission unchanged",
+    "api_authorization": "unchanged; prior AG-02 evidence remains applicable"
+  },
+  "targeted_tests": {
+    "command": "CHROME_BIN=/usr/bin/chromium; dev_yarn ng test --watch=false --browsers=ChromeHeadless --include=src/app/theme/sidemenu/*.spec.ts",
+    "browser": "Chrome Headless 154.0.0.0",
+    "passed": 8,
+    "failed": 0,
+    "duration_seconds": 18.86,
+    "coverage": [
+      "static fallback route and permission",
+      "sidebar link renders without aria-disabled or Em breve",
+      "click navigates to /agendamento/calendario",
+      "banking placeholders remain disabled"
+    ],
+    "result": "APROVADO"
+  },
+  "initial_retest": {
+    "result": "FAILED",
+    "failed_cases": 2,
+    "root_cause": "The fallback route allowlist did not include /agendamento/calendario and marked Agenda disabled.",
+    "correction": "Added the existing Agenda route to the fallback allowlist; no route or authorization guard was weakened."
+  }
+}

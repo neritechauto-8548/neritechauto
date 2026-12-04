@@ -17,10 +17,11 @@
           "route": "agendamento/calendario",
           "type": "link",
           "icon": "calendar",
-          "disabled": true,
-          "label": {
-            "color": "em-breve",
-            "value": "Em breve"
+          "permissions": {
+            "only": [
+              "GERAL_AGENDAMENTO_VISUALIZAR",
+              "ADMIN"
+            ]
           }
         },
         {

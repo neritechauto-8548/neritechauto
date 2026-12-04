@@ -18,4 +18,12 @@
 
 ## Matriz e critério de aceite
 
-Ver [matriz-menu.csv](matriz-menu.csv). Retomada encerrada: não há controles aplicáveis pendentes para este pedido.
+Ver [matriz-menu.csv](matriz-menu.csv). O controle MN-01 (remoção de Check-in e Check-out) continua aprovado; a ativação incremental da Agenda está registrada abaixo.
+
+## Retomada incremental — Agenda ativa no menu — 04/12/2026
+
+- MN-01 continua **APROVADO**: remoção de Check-in e Check-out preservada.
+- MN-02 **APROVADO**: Agenda está ativa e sem rótulo “Em breve” para os perfis autorizados. O fallback foi corrigido para reconhecer `/agendamento/calendario` como rota registrada.
+- A rota continua exigindo autenticação e `GERAL_AGENDAMENTO_VISUALIZAR` (ou acesso de administrador); a API não teve suas permissões alteradas.
+- Reteste direcionado Karma/Chrome Headless: **8/8 aprovados**, 18,86 s. O teste de componente clicou em Agenda e chegou a `/agendamento/calendario`; o teste do fallback confirmou rota, estado ativo e permissão; Boletos e Conciliação permanecem placeholders.
+- Evidência: [ativação da Agenda](evidencias/agenda-menu-2026-12-04.json).

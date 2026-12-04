@@ -21,8 +21,8 @@ O fluxo Playwright autenticou o admin QA pelo formulário real, criou cliente e 
 
 ## Menu
 
-- O JSON do menu foi validado e conferido por nome, rota, `disabled: true` e etiqueta `Em breve` para Agenda, Boletos bancários e Conciliação bancária.
-- Os testes `preview-menu.spec.ts` e `sidemenu.spec.ts` passaram juntos (8/8). O teste do componente confirmou que os três itens são mostrados como `aria-disabled=true`, sem âncora clicável, e com a etiqueta visível.
+- Na execução original da Agenda, o JSON e os testes registraram os três itens como placeholders; este estado foi atualizado no reteste incremental abaixo.
+- Reteste incremental de 04/12: Agenda ativa e sem rótulo no menu estático/fallback, visível pelos perfis com permissão; Boletos bancários e Conciliação bancária seguem `aria-disabled=true` com “Em breve”. `preview-menu.spec.ts` e `sidemenu.spec.ts` passaram juntos (8/8); o componente confirmou o clique e a navegação a `/agendamento/calendario`. O guard de rota e as permissões da API permaneceram inalterados. Evidência: [agenda-menu-2026-12-04.json](../../../menu/evidencias/agenda-menu-2026-12-04.json), 18,86 s incluindo compilação.
 
 ## Persistência e capturas
 
@@ -34,4 +34,4 @@ O fluxo Playwright autenticou o admin QA pelo formulário real, criou cliente e 
 ## Limites e decisão pendente
 
 - Não executamos a regressão geral do SaaS porque a implementação ficou no fluxo da Agenda e os testes direcionados cobriram a tela, os serviços afetados, o endpoint e a persistência.
-- O menu mantém Agenda como placeholder “Em breve” e os itens Boletos bancários e Conciliação bancária foram restaurados como placeholders com o mesmo rótulo. A suíte Angular confirmou que aparecem desabilitados e sem link; a rota direta autenticada da Agenda também foi testada.
+- A rota direta autenticada da Agenda foi validada na execução Playwright original; o guard e a autorização do backend não foram alterados no reteste do menu.

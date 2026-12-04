@@ -54,7 +54,11 @@ describe('Navegação lateral aprovada', () => {
       .toEqual(['Contas', 'Pagar & Receber', 'Movimentação financeira', 'Boletos bancários', 'Conciliação bancária']);
     expect(itens.find(item => item.name === 'Fiscal')?.children?.map(item => item.name))
       .toEqual(['Nota fiscal', 'Manifestação do destinatário', 'Sintegra', 'NCM', 'Inutilizar faixa de numeração']);
-    for (const nome of ['Agenda', 'Boletos bancários', 'Conciliação bancária']) {
+    const agenda = localizar(itens, 'Agenda')?.item;
+    expect(agenda?.disabled).withContext('Agenda').toBeFalse();
+    expect(agenda?.label).withContext('Agenda').toBeUndefined();
+    expect(agenda?.permissions?.only).withContext('Agenda').toEqual(['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN']);
+    for (const nome of ['Boletos bancários', 'Conciliação bancária']) {
       const item = localizar(itens, nome)?.item;
       expect(item?.disabled).withContext(nome).toBeTrue();
       expect(item?.label).withContext(nome).toEqual({ color: 'em-breve', value: 'Em breve' });
@@ -66,7 +70,7 @@ describe('Navegação lateral aprovada', () => {
   it('não habilita destinos ausentes e preserva módulos confirmados', () => {
     const itens = (startup as any).obterMenuPadrao() as Menu[];
     for (const [nome, caminho] of [
-      ['Visão geral', '/home'], ['Gestão de pátio', '/patio'],
+      ['Visão geral', '/home'], ['Gestão de pátio', '/patio'], ['Agenda', '/agendamento/calendario'],
       ['Checklist', '/configuracoes/checklist'], ['Orçamentos', '/orcamento/orcamento'],
       ['Ordens de serviço', '/os'], ['Gerenciar clientes', '/cliente/listar'],
       ['Solicitações', '/cliente/solicitacoes'],
@@ -85,7 +89,7 @@ describe('Navegação lateral aprovada', () => {
       expect(encontrado?.item.disabled).withContext(nome).toBeFalse();
     }
     for (const nome of [
-      'Agenda', 'Diagnósticos',
+      'Diagnósticos',
       'Entregas & Devoluções',
       'Boletos bancários', 'Conciliação bancária', 'Manifestação do destinatário',
       'Sintegra', 'NCM',

@@ -11,7 +11,7 @@
 
 ## Contrato atual do menu
 
-Agenda aparece em Atendimento como placeholder `disabled: true` com rótulo “Em breve”. Boletos bancários e Conciliação bancária foram restaurados em Financeiro no mesmo formato. O menu estático e o fallback usam os mesmos nomes, rótulos e estado. O componente lateral mostra esses itens com `aria-disabled=true`, sem link navegável; a rota autenticada da Agenda continua protegida e funcional por acesso direto.
+Agenda aparece em Atendimento como link ativo, sem rótulo “Em breve”, para perfis com `GERAL_AGENDAMENTO_VISUALIZAR` ou `ADMIN`. Boletos bancários e Conciliação bancária continuam placeholders “Em breve”. O menu estático e o fallback mantêm esse comportamento. O componente lateral renderiza Agenda como link navegável; a rota e a API continuam protegidas pela autenticação e permissão já existentes.
 
 ## Implementações validadas
 
@@ -26,7 +26,7 @@ Agenda aparece em Atendimento como placeholder `disabled: true` com rótulo “E
 
 - PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, `SELECT 1` e autenticação confirmados. Flyway: 30 migrations, versão V385, sem pendências.
 - Angular/Karma direcionado: **7/7 aprovados**, Chrome Headless 154; comando, duração e escopo em `evidencias/execucao-final.md`.
-- Navegação lateral/menu: **8/8 aprovados**, Chrome Headless 154, incluindo a renderização dos três placeholders.
+- Navegação lateral/menu: **8/8 aprovados** no reteste incremental em Chrome Headless 154, incluindo Agenda ativa e os dois placeholders bancários.
 - Backend direcionado: **5/5 aprovados**, com PostgreSQL Testcontainers no profile `test`, incluindo os três status canceláveis.
 - Playwright DEV com login pelo formulário real: **2/2 aprovados**, zero flakiness. O cenário integrado cria cliente/agendamento no PostgreSQL DEV, valida projeção e isolamento, testa atualização, teclado, detalhe, dimensões, cancelamento e leitura posterior. Erro 503 e estado vazio são injetados somente para verificar os estados da interface.
 - Consulta SQL pós-teste: `agenda_qa_clientes=0` e `agenda_qa_agendamentos=0`.
@@ -34,6 +34,8 @@ Agenda aparece em Atendimento como placeholder `disabled: true` com rótulo “E
 - Não foi executada regressão completa do sistema: o diff ficou restrito ao fluxo da Agenda e a cobertura direcionada cobriu o endpoint, o componente e a jornada real relacionada.
 
 ## Eficiência e retentativas
+
+- O primeiro reteste apontou que `/agendamento/calendario` estava ausente do registro de rotas confirmadas usado pelo fallback, que por isso marcava o link como indisponível. A rota já existia e continuou protegida; após registrá-la no fallback, o reteste passou 8/8.
 
 - Inicialização final dos serviços DEV: 85 s (backend 26 s, Angular 57 s, PostgreSQL/health sem migrations pendentes). A jornada Playwright levou 24 s.
 - Um primeiro teste do toast encontrou seletor ambíguo, pois toast e cartão de retry têm o papel `alert`; o seletor foi restringido ao cartão com o botão “Tentar novamente” e a jornada passou.

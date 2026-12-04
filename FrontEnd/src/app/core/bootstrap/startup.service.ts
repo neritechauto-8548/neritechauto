@@ -138,7 +138,7 @@ export class StartupService {
       { route: 'home', name: 'Visão geral', type: 'link', icon: 'dashboard' },
       { route: 'patio', name: 'Gestão de pátio', type: 'link', icon: 'patio', permissions: { only: ['GERAL_USUARIO', 'ADMIN'] } },
       { route: 'recepcao/fila', name: 'Recepção', type: 'link', icon: 'oficina', permissions: { only: ['GERAL_USUARIO', 'ADMIN'] } },
-      { route: 'agendamento/calendario', name: 'Agenda', type: 'link', icon: 'calendar', disabled: true, label: { color: 'em-breve', value: 'Em breve' } },
+      { route: 'agendamento/calendario', name: 'Agenda', type: 'link', icon: 'calendar', permissions: { only: ['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN'] } },
       { route: '', name: 'Área do cliente', type: 'sub', icon: 'clientes', children: [
         { route: 'cliente/solicitacoes', name: 'Solicitações', type: 'link', icon: 'calendar', permissions: { only: ['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN'] } },
       ] },
@@ -191,7 +191,7 @@ export class StartupService {
     // A árvore oficial continua visível; funcionalidades futuras não redirecionam
     // silenciosamente para /home e não simulam telas prontas.
     const registeredRoutes = new Set([
-      '/home', '/patio', '/configuracoes/checklist', '/orcamento/orcamento', '/os',
+      '/home', '/patio', '/agendamento/calendario', '/configuracoes/checklist', '/orcamento/orcamento', '/os',
       '/cliente/listar', '/cliente/historico-veiculos', '/cliente/solicitacoes', '/configuracoes/colaboradores',
       '/produtos-servicos/recursos', '/configuracoes/seguradoras', '/fornecedor/lista', '/kits',
       '/configuracoes/transportadoras', '/produtos-servicos/estoque', '/produtos-servicos/consulta-pecas', '/produtos-servicos/cotacoes', '/fornecedor/compras',

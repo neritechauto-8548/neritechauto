@@ -57,3 +57,4 @@ etapa,funcionalidade,id,requisito,status,evidencia
 04,Clientes / Solicitações dos clientes,SC-01–SC-12,11 controles aprovados e 1 bloqueado (SC-03),PARCIAL,04-clientes/solicitacoes-clientes/checkpoint.md
 02,Atendimento / Agenda,AG-01–AG-15,15 controles aplicáveis aprovados,HOMOLOGADA,02-atendimento/agenda/checkpoint.md
 02,Navegação / Menu lateral,MN-01,"Remover Recepção / Check-in e Entrega / Check-out mantendo os demais itens solicitados",APROVADO,menu/matriz-menu.csv
+02,Navegação / Menu lateral,MN-02,"Liberar Agenda no menu sem Em breve; manter proteção de permissão",APROVADO,menu/matriz-menu.csv
