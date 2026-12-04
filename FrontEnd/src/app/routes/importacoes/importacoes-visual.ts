@@ -183,6 +183,24 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     return this.tipos.filter(t => t.nome.toLocaleLowerCase('pt-BR').includes(termo));
   }
 
+  baixarModeloCsv(): void {
+    const cabecalho = this.tipoSelecionado.campos
+      .map(campo => `"${campo.nome.replaceAll('"', '""')}"`)
+      .join(';');
+    const arquivo = new Blob([`\uFEFF${cabecalho}\r\n`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `modelo-${this.tipoSelecionado.nome
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')}.csv`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   selecionar(tipo: TipoImportacao): void { this.tipoSelecionado = tipo; this.estado = 'inicio'; }
   selecionarEstado(estado: string): void { this.estado = estado; }
   icone(tipo: TipoImportacao): string { return tipo.icone; }

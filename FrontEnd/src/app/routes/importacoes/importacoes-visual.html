@@ -92,11 +92,11 @@
 
     <footer class="rodape">
       @if (estado === 'fila') { <button type="button" class="botao">× &nbsp; Cancelar importação</button> }
-      @else if (estado === 'arquivo-selecionado') { <button type="button" class="botao">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao verde-botao">➤ &nbsp; Validar arquivo</button> }
+      @else if (estado === 'arquivo-selecionado') { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao verde-botao">➤ &nbsp; Validar arquivo</button> }
       @else if (estado === 'erro-linhas') { <button type="button" class="botao">⇩ &nbsp; Baixar relatório de erros</button><button type="button" class="botao verde-botao">⟳ &nbsp; Corrigir e tentar novamente</button> }
       @else if (estado === 'revisao') { <button type="button" class="botao">♜ &nbsp; Descartar e recomeçar</button><button type="button" class="botao verde-botao">✓ &nbsp; Confirmar importação</button> }
       @else if (estado === 'sucesso') { <button type="button" class="botao verde-botao">＋ &nbsp; Nova importação</button> }
-      @else { <button type="button" class="botao">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao desabilitado" disabled>➤ &nbsp; Validar arquivo</button> }
+      @else { <button type="button" class="botao" (click)="baixarModeloCsv()">⇩ &nbsp; Baixar modelo CSV</button><button type="button" class="botao desabilitado" disabled>➤ &nbsp; Validar arquivo</button> }
     </footer>
 
     @if(estado === 'detalhe-sucesso' || estado === 'detalhe-falha'){
