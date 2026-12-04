@@ -4,6 +4,7 @@
 
 - Alvo: Calendário da Oficina, rota `/agendamento/calendario`.
 - Branch: `neritech/master`. Base desta retomada: `13333363`.
+- Commit de implementação e evidências: `96ae817b3fee0bbdaf91cc91c994d8042b8151cf`, publicado e verificado em `origin/neritech/master`.
 - Parecer: **parcial, não homologada integralmente**. Matriz: 14 de 15 controles aplicáveis aprovados (93,3%); AG-01 bloqueado pela entrada de menu intencionalmente desabilitada. Nenhum controle aplicável permanece pendente ou reprovado.
 - Catálogo de 42 seções: 39 aplicáveis e 3 não aplicáveis. Seções 10 (CPF/CNPJ/documentos), 34 (integrações externas) e 35 (relatórios/exportação) estão justificadas em `aplicabilidade-42-secoes.csv`.
 - Escopo cobre calendário, filtros, eventos e detalhes, navegação para edição/OS, cancelamento, estados da tela, autorização, tenant, persistência, responsividade e teclado. Cadastro completo, OS e outros módulos não foram homologados como telas independentes.
