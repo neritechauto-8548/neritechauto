@@ -70,6 +70,12 @@ export function validarValorCampoCsv(campo: CampoCsv, valor: string): string | n
 
   const limite = campo.tipo.match(/até\s+(\d+)\s+caracteres/i);
   if (limite && valor.length > Number(limite[1])) return `Máximo de ${limite[1]} caracteres.`;
+  if (/^email\b/i.test(campo.tipo) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(conteudo)) {
+    return 'Informe um email válido.';
+  }
+  if (/^CEP\b/i.test(campo.tipo) && !/^\d{5}-?\d{3}$/.test(conteudo)) {
+    return 'Informe um CEP válido com 8 dígitos.';
+  }
 
   if (/CPF ou CNPJ/i.test(campo.tipo)) {
     if (!cpfValido(conteudo) && !cnpjValido(conteudo)) return 'Informe um CPF ou CNPJ válido.';

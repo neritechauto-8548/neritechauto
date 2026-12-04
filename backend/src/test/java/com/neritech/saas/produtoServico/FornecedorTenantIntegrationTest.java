@@ -59,6 +59,87 @@ class FornecedorTenantIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importacaoDoCentroPersisteCamposCompletosEAplicaTenantEPermissao() throws Exception {
+        long empresaA = empresa("CSV-A");
+        long empresaB = empresa("CSV-B");
+        String adminA = login(empresaA, "csv" + empresaA + "@fornecedor.t", "ADMIN");
+        String adminB = login(empresaB, "csv" + empresaB + "@fornecedor.t", "ADMIN");
+        String leitorA = login(empresaA, "leitor" + empresaA + "@fornecedor.t", "LEITOR");
+        Map<String, Object> linha = Map.ofEntries(
+                Map.entry("tipoPessoa", "JURIDICA"), Map.entry("cpf", ""), Map.entry("cnpj", "11222333000181"),
+                Map.entry("razaoSocial", "Auto Peças CSV Ltda"), Map.entry("nomeFantasia", "Auto Peças CSV"),
+                Map.entry("email", "compras@autop.csv"), Map.entry("classificacao", "B"),
+                Map.entry("inscricaoEstadual", "ISENTO"), Map.entry("celular", "81999990000"),
+                Map.entry("telefone", "8133330000"), Map.entry("cep", "50000000"),
+                Map.entry("logradouro", "Rua da Oficina"), Map.entry("numero", "42"),
+                Map.entry("complemento", "Sala 3"), Map.entry("bairro", "Centro"),
+                Map.entry("cidade", "Recife"), Map.entry("uf", "PE"),
+                Map.entry("observacoes", "Fornecedor importado pelo centro de Importações"));
+        Map<String, Object> emailInvalido = new java.util.LinkedHashMap<>(linha);
+        emailInvalido.put("razaoSocial", "Fornecedor com email inválido");
+        emailInvalido.put("email", "sem-arroba");
+        mvc.perform(post("/v1/fornecedores/referencia/importar")
+                .header("Authorization", "Bearer " + adminA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.List.of(emailInvalido))))
+            .andExpect(status().isUnprocessableEntity());
+        Map<String, Object> ufInvalida = new java.util.LinkedHashMap<>(linha);
+        ufInvalida.put("razaoSocial", "Fornecedor com UF inválida");
+        ufInvalida.put("uf", "ZZ");
+        mvc.perform(post("/v1/fornecedores/referencia/importar")
+                .header("Authorization", "Bearer " + adminA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.List.of(ufInvalida))))
+            .andExpect(status().isUnprocessableEntity());
+        assertThat(jdbc.queryForObject("select count(*) from fornecedores where empresa_id=?",
+                Long.class, empresaA)).isZero();
+        mvc.perform(post("/v1/fornecedores/referencia/importar")
+                .header("Authorization", "Bearer " + adminA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.List.of(linha))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.importados").value(1)).andReturn();
+        long fornecedorId = jdbc.queryForObject("select id from fornecedores where empresa_id=? and cnpj=?",
+                Long.class, empresaA, "11222333000181");
+        mvc.perform(get("/v1/fornecedores/{id}", fornecedorId)
+                .header("Authorization", "Bearer " + adminA))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.nomeFantasia").value("Auto Peças CSV"))
+            .andExpect(jsonPath("$.data.emailPrincipal").value("compras@autop.csv"))
+            .andExpect(jsonPath("$.data.classificacao").value("B"))
+            .andExpect(jsonPath("$.data.celularPrincipal").value("81999990000"))
+            .andExpect(jsonPath("$.data.telefonePrincipal").value("8133330000"))
+            .andExpect(jsonPath("$.data.inscricaoEstadual").value("ISENTO"))
+            .andExpect(jsonPath("$.data.logradouro").value("Rua da Oficina"))
+            .andExpect(jsonPath("$.data.numero").value("42"))
+            .andExpect(jsonPath("$.data.complemento").value("Sala 3"))
+            .andExpect(jsonPath("$.data.bairro").value("Centro"))
+            .andExpect(jsonPath("$.data.cidade").value("Recife"))
+            .andExpect(jsonPath("$.data.estado").value("PE"))
+            .andExpect(jsonPath("$.data.observacoes").value("Fornecedor importado pelo centro de Importações"));
+        mvc.perform(get("/v1/fornecedores/{id}", fornecedorId)
+                .header("Authorization", "Bearer " + adminB))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/v1/fornecedores/referencia/importar")
+                .header("Authorization", "Bearer " + leitorA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.List.of(linha))))
+            .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select count(*) from fornecedores where empresa_id=? and cnpj=?",
+                Long.class, empresaA, "11222333000181")).isEqualTo(1L);
+
+        Map<String, Object> semDocumento = new java.util.LinkedHashMap<>(linha);
+        semDocumento.put("cnpj", "");
+        semDocumento.put("razaoSocial", "Fornecedor deve sofrer rollback");
+        mvc.perform(post("/v1/fornecedores/referencia/importar")
+                .header("Authorization", "Bearer " + adminA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(java.util.List.of(semDocumento, linha))))
+            .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from fornecedores where empresa_id=?",
+                Long.class, empresaA)).isEqualTo(1L);
+    }
+
+    @Test
     void inativacaoPreservaPedidoHistoricoEImpedeNovaCompra() throws Exception {
         long a = empresa("A");
         long b = empresa("B");

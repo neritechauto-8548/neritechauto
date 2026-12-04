@@ -6,6 +6,7 @@ import { CdkPortal } from '@angular/cdk/portal';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ConfirmationService } from '@shared/services/confirmation.service';
+import { FornecedorService, LinhaImportacaoFornecedor } from '../fornecedor/fornecedor.service';
 import { LinhaServicoImportacao, RecursosApi } from '../produtos-servicos/servicos/recursos-api.service';
 import { compararCabecalhoCsv, percorrerCsv, protegerFormulaCsv, validarArquivoSelecionadoCsv, validarValorCampoCsv } from './importacoes-csv';
 
@@ -32,6 +33,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   private readonly roteador = inject(Router);
   private readonly sobreposicao = inject(Overlay);
   private readonly recursosApi = inject(RecursosApi);
+  private readonly fornecedoresApi = inject(FornecedorService);
   private readonly confirmacoes = inject(ConfirmationService);
   private readonly mensagens = inject(MessageService);
   private readonly tamanhoMaximoCsv = 200 * 1024 * 1024;
@@ -54,13 +56,17 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
       { nome: 'Cidade', tipo: 'texto · até 35 caracteres' }, { nome: 'UF', tipo: 'UF · até 2 caracteres', detalhe: 'Aceita AC, AL, AM, AP, BA, CE, DF, ES, GO, MA, MG, MS, MT, PA, PB, PE, PI, PR, RJ, RN, RO, RR, RS, SC, SE, SP, TO' },
       { nome: 'Data de Cadastro', tipo: 'data' }, { nome: 'Data de Aniversário', tipo: 'data' }, { nome: 'Observações', tipo: 'texto' },
     ] },
-    { nome: 'Fornecedores', subtitulo: 'Importe cadastros de fornecedores em massa', icone: 'store', limite: 'Até 50.000 linhas', campos: [
+    { nome: 'Fornecedores', subtitulo: 'Importe cadastros de fornecedores em massa', icone: 'store', limite: 'Até 500 linhas', campos: [
+      { nome: 'Tipo de Pessoa', tipo: 'texto', detalhe: 'Aceita: FISICA, JURIDICA', obrigatorio: true },
       { nome: 'Nome', tipo: 'texto · até 255 caracteres', obrigatorio: true }, { nome: 'Nome Fantasia', tipo: 'texto · até 255 caracteres' },
-      { nome: 'CPF', tipo: 'CPF · 11 dígitos' }, { nome: 'CNPJ', tipo: 'CNPJ · 14 dígitos' }, { nome: 'Inscrição Estadual', tipo: 'texto · até 30 caracteres' },
-      { nome: 'Celular', tipo: 'telefone · até 100 caracteres' }, { nome: 'Telefone', tipo: 'telefone · até 100 caracteres' }, { nome: 'CEP', tipo: 'CEP · 8 dígitos' },
-      { nome: 'Logradouro', tipo: 'texto · até 255 caracteres' }, { nome: 'Número', tipo: 'texto · até 60 caracteres' }, { nome: 'Complemento', tipo: 'texto · até 255 caracteres' },
-      { nome: 'Bairro', tipo: 'texto · até 100 caracteres' }, { nome: 'Cidade', tipo: 'texto · até 35 caracteres' }, { nome: 'UF', tipo: 'UF · até 2 caracteres' }, { nome: 'Observações', tipo: 'texto · até 500 caracteres' },
-    ] },
+      { nome: 'Email', tipo: 'email · até 255 caracteres' }, { nome: 'CPF', tipo: 'CPF · 11 dígitos' }, { nome: 'CNPJ', tipo: 'CNPJ · 14 dígitos' },
+      { nome: 'Inscrição Estadual', tipo: 'texto · até 20 caracteres' }, { nome: 'Celular', tipo: 'telefone · até 20 caracteres' },
+      { nome: 'Telefone', tipo: 'telefone · até 20 caracteres' }, { nome: 'CEP', tipo: 'CEP · 8 dígitos' },
+      { nome: 'Logradouro', tipo: 'texto · até 255 caracteres' }, { nome: 'Número', tipo: 'texto · até 30 caracteres' },
+      { nome: 'Complemento', tipo: 'texto · até 255 caracteres' }, { nome: 'Bairro', tipo: 'texto · até 120 caracteres' },
+      { nome: 'Cidade', tipo: 'texto · até 100 caracteres' }, { nome: 'UF', tipo: 'UF · até 2 caracteres', detalhe: 'Aceita: AC, AL, AM, AP, BA, CE, DF, ES, GO, MA, MG, MS, MT, PA, PB, PE, PI, PR, RJ, RN, RO, RR, RS, SC, SE, SP, TO' },
+      { nome: 'Classificação', tipo: 'texto', detalhe: 'Aceita: OUTROS, A, B, C, D, E' }, { nome: 'Observações', tipo: 'texto · até 500 caracteres' },
+    ], orientacoes: ['Tipo de Pessoa é obrigatório e aceita FISICA ou JURIDICA.', 'CPF e CNPJ são opcionais; informe somente o documento compatível com o tipo escolhido. Se informado, precisa ser válido e único na empresa.', 'Email, telefone, endereço, inscrição estadual, classificação e observações são persistidos no cadastro. Classificação vazia usa OUTROS.', 'A importação aceita até 500 fornecedores. O servidor aplica permissão, tenant autenticado e transação; qualquer conflito rejeita o lote.'] },
     { nome: 'Veículos', subtitulo: 'Importe cadastros de veículos em massa', icone: 'directions_car', limite: 'Até 50.000 linhas', campos: [
       { nome: 'Código do Cliente', tipo: 'texto · até 50 caracteres', obrigatorio: true }, { nome: 'Placa', tipo: 'texto · até 7 caracteres', obrigatorio: true },
       { nome: 'Marca', tipo: 'texto · até 30 caracteres', obrigatorio: true }, { nome: 'Modelo', tipo: 'texto · até 255 caracteres', obrigatorio: true },
@@ -117,13 +123,16 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   linhasValidasCsv = 0;
   linhasIgnoradasCsv = 0;
   private linhasServicosCsv: LinhaServicoImportacao[] = [];
+  private linhasFornecedoresCsv: LinhaImportacaoFornecedor[] = [];
   salvandoImportacao = false;
   quantidadeImportada = 0;
   mostrarCampos = true;
   filtrosAbertos = false;
   readonly passosIcones = ['cloud_upload', 'assignment_turned_in', 'checklist', 'settings'];
   get descricoesPassos(): string[] {
-    return ['Selecionar CSV', 'Conferir dados', 'Revisar dados', this.tipoSelecionado.nome === 'Serviços' ? 'Gravar no catálogo' : 'Integração indisponível'];
+    const final = this.tipoSelecionado.nome === 'Serviços' ? 'Gravar no catálogo'
+      : this.tipoSelecionado.nome === 'Fornecedores' ? 'Gravar no cadastro' : 'Integração indisponível';
+    return ['Selecionar CSV', 'Conferir dados', 'Revisar dados', final];
   }
   readonly maximoDetalhesErroCsv = 5000;
   constructor() {
@@ -175,7 +184,16 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   get vistaCamposLonga(): boolean { return ['02', '03', '07', '09', '10'].includes(this.referenciaTela); }
   get opcaoDuplicadoUnica(): boolean { return ['04', '05.1', '06.1', '08.1'].includes(this.referenciaTela); }
   get exibeOpcaoIgnorar(): boolean { return !this.opcaoDuplicadoUnica; }
-  get integracaoDisponivel(): boolean { return this.tipoSelecionado.nome === 'Serviços'; }
+  get integracaoDisponivel(): boolean { return ['Serviços', 'Fornecedores'].includes(this.tipoSelecionado.nome); }
+  get textoBotaoImportar(): string {
+    return this.tipoSelecionado.nome === 'Serviços' ? 'Importar serviços'
+      : this.tipoSelecionado.nome === 'Fornecedores' ? 'Importar fornecedores' : 'Gravação indisponível';
+  }
+  get mensagemSucessoImportacao(): string {
+    return this.tipoSelecionado.nome === 'Serviços'
+      ? `${this.quantidadeImportada} serviço(s) foram gravados no catálogo da empresa autenticada.`
+      : `${this.quantidadeImportada} fornecedor(es) foram gravados no cadastro da empresa autenticada.`;
+  }
   get indicePasso(): number {
     if (this.estado === 'sucesso') return 3;
     if (this.estado === 'revisao') return 2;
@@ -183,7 +201,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     return 0;
   }
   get legendaPasso(): string {
-    const legendas: Record<string, string> = { inicio: 'Selecione o arquivo CSV para começar', 'erro-cabecalho': 'Não foi possível validar o arquivo', 'erro-linhas': 'Revise os erros encontrados', revisao: this.integracaoDisponivel ? 'Dados validados; revise e confirme para importar' : 'Dados conferidos localmente; gravação indisponível', sucesso: 'Lote gravado pelo serviço de catálogo', 'arquivo-selecionado': 'Arquivo selecionado para validação', historico: 'Histórico indisponível' };
+    const legendas: Record<string, string> = { inicio: 'Selecione o arquivo CSV para começar', 'erro-cabecalho': 'Não foi possível validar o arquivo', 'erro-linhas': 'Revise os erros encontrados', revisao: this.integracaoDisponivel ? 'Dados validados; revise e confirme para importar' : 'Dados conferidos localmente; gravação indisponível', sucesso: 'Lote gravado no cadastro autenticado', 'arquivo-selecionado': 'Arquivo selecionado para validação', historico: 'Histórico indisponível' };
     return legendas[this.estado] ?? 'Selecione o arquivo CSV para começar';
   }
   get obrigatorios(): number { return this.tipoSelecionado.campos.filter(c => c.obrigatorio).length; }
@@ -265,6 +283,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasValidasCsv = 0;
     this.linhasIgnoradasCsv = 0;
     this.linhasServicosCsv = [];
+    this.linhasFornecedoresCsv = [];
     this.quantidadeImportada = 0;
   }
 
@@ -279,10 +298,12 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasValidasCsv = 0;
     this.linhasIgnoradasCsv = 0;
     this.linhasServicosCsv = [];
+    this.linhasFornecedoresCsv = [];
     this.quantidadeImportada = 0;
     let leuCabecalho = false;
     let cabecalhoValido = false;
     const codigosServicos = new Set<string>();
+    const documentosFornecedores = new Set<string>();
 
     const registrarErro = (erro: ErroImportacaoCsv): void => {
       this.quantidadeErrosCsv++;
@@ -361,6 +382,56 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
             });
           }
         }
+        if (this.tipoSelecionado.nome === 'Fornecedores') {
+          const obter = (campo: string): string => {
+            const indice = this.tipoSelecionado.campos.findIndex(item => item.nome === campo);
+            return indice < 0 ? '' : (linha.valores[indice] ?? '').trim();
+          };
+          const tipoOriginal = obter('Tipo de Pessoa').toLocaleUpperCase('pt-BR');
+          const cpf = obter('CPF');
+          const cnpj = obter('CNPJ');
+          if (cpf && cnpj) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'CPF/CNPJ', erro: 'Informe somente um documento por fornecedor.', valor: `${cpf} / ${cnpj}`.slice(0, 200) });
+            linhaValida = false;
+          }
+          if (tipoOriginal === 'FISICA' && cnpj) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'CNPJ', erro: 'CNPJ não é permitido para pessoa física.', valor: cnpj.slice(0, 200) });
+            linhaValida = false;
+          }
+          if (tipoOriginal === 'JURIDICA' && cpf) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: 'CPF', erro: 'CPF não é permitido para pessoa jurídica.', valor: cpf.slice(0, 200) });
+            linhaValida = false;
+          }
+          const documento = (tipoOriginal === 'FISICA' ? cpf : cnpj).replace(/\D/g, '');
+          const chaveDocumento = documento ? `${tipoOriginal}:${documento}` : '';
+          if (chaveDocumento && documentosFornecedores.has(chaveDocumento)) {
+            registrarErro({ arquivo: arquivo.name, linha: linha.numero, coluna: tipoOriginal === 'FISICA' ? 'CPF' : 'CNPJ', erro: 'Documento repetido neste arquivo; cada fornecedor pode aparecer uma única vez.', valor: (tipoOriginal === 'FISICA' ? cpf : cnpj).slice(0, 200) });
+            linhaValida = false;
+          }
+          if (chaveDocumento) documentosFornecedores.add(chaveDocumento);
+          if (linhaValida) {
+            this.linhasFornecedoresCsv.push({
+              tipoPessoa: tipoOriginal as 'FISICA' | 'JURIDICA',
+              razaoSocial: obter('Nome'),
+              nomeFantasia: obter('Nome Fantasia'),
+              email: obter('Email'),
+              cpf,
+              cnpj,
+              classificacao: obter('Classificação').toLocaleUpperCase('pt-BR') || 'OUTROS',
+              inscricaoEstadual: obter('Inscrição Estadual'),
+              celular: obter('Celular'),
+              telefone: obter('Telefone'),
+              cep: obter('CEP'),
+              logradouro: obter('Logradouro'),
+              numero: obter('Número'),
+              complemento: obter('Complemento'),
+              bairro: obter('Bairro'),
+              cidade: obter('Cidade'),
+              uf: obter('UF').toLocaleUpperCase('pt-BR'),
+              observacoes: obter('Observações'),
+            });
+          }
+        }
         if (linhaValida) this.linhasValidasCsv++;
         return true;
       });
@@ -413,6 +484,7 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
     this.linhasValidasCsv = 0;
     this.linhasIgnoradasCsv = 0;
     this.linhasServicosCsv = [];
+    this.linhasFornecedoresCsv = [];
     this.quantidadeImportada = 0;
     if (this.seletorCsv) this.seletorCsv.nativeElement.value = '';
   }
@@ -421,31 +493,39 @@ export class ImportacoesVisual implements AfterViewInit, OnDestroy {
   icone(tipo: TipoImportacao): string { return tipo.icone; }
 
   confirmarImportacao(): void {
-    if (!this.integracaoDisponivel || this.salvandoImportacao || this.estado !== 'revisao'
-        || this.linhasServicosCsv.length === 0 || this.linhasServicosCsv.length !== this.linhasValidasCsv) return;
-
-    const linhas = this.linhasServicosCsv.map(linha => ({ ...linha }));
+    if (!this.integracaoDisponivel || this.salvandoImportacao || this.estado !== 'revisao') return;
+    const tipo = this.tipoSelecionado.nome;
+    const servicos = tipo === 'Serviços' ? this.linhasServicosCsv.map(linha => ({ ...linha })) : [];
+    const fornecedores = tipo === 'Fornecedores' ? this.linhasFornecedoresCsv.map(linha => ({ ...linha })) : [];
+    const quantidade = tipo === 'Serviços' ? servicos.length : fornecedores.length;
+    if (quantidade === 0 || quantidade !== this.linhasValidasCsv) return;
+    const titulo = tipo === 'Serviços' ? 'Importar serviços' : 'Importar fornecedores';
+    const destino = tipo === 'Serviços' ? 'catálogo de serviços' : 'cadastro de fornecedores';
     this.confirmacoes.confirm({
-      title: 'Importar serviços',
-      message: `A confirmação enviará ${linhas.length} serviço(s) ao catálogo da empresa autenticada. O lote é transacional: um conflito rejeita toda a operação. Deseja continuar?`,
-      confirmText: 'Importar serviços', cancelText: 'Revisar depois', type: 'warning', icon: 'warning',
+      title: titulo,
+      message: `A confirmação enviará ${quantidade} registro(s) ao ${destino} da empresa autenticada. O lote é transacional: um conflito rejeita toda a operação. Deseja continuar?`,
+      confirmText: titulo, cancelText: 'Revisar depois', type: 'warning', icon: 'warning',
     }).subscribe(confirmado => {
       if (!confirmado || this.salvandoImportacao) return;
       this.salvandoImportacao = true;
       this.mensagemErroCsv = '';
-      this.recursosApi.importarServicos({ servicos: linhas, precos: [] }).subscribe({
+      const requisicao = tipo === 'Serviços'
+        ? this.recursosApi.importarServicos({ servicos, precos: [] })
+        : this.fornecedoresApi.importar(fornecedores);
+      requisicao.subscribe({
         next: resposta => {
           this.quantidadeImportada = resposta.importados;
           this.estado = 'sucesso';
           this.salvandoImportacao = false;
-          this.mensagens.add({ severity: 'success', summary: 'Importação concluída', detail: `${resposta.importados} serviço(s) importado(s).` });
+          this.mensagens.add({ severity: 'success', summary: 'Importação concluída', detail: `${resposta.importados} ${tipo === 'Serviços' ? 'serviço(s)' : 'fornecedor(es)'} importado(s).` });
         },
         error: erro => {
           const detalhe = erro?.error?.message ?? erro?.error?.detail ?? erro?.message;
           const motivo = typeof detalhe === 'string' && detalhe.trim()
             ? detalhe.trim()
             : 'O servidor recusou o lote.';
-          this.mensagemErroCsv = `${motivo} Nenhum serviço foi gravado; o lote foi rejeitado por completo.`;
+          const substantivo = tipo === 'Serviços' ? 'serviço' : 'fornecedor';
+          this.mensagemErroCsv = `${motivo} Nenhum ${substantivo} foi gravado; o lote foi rejeitado por completo.`;
           this.salvandoImportacao = false;
         },
       });

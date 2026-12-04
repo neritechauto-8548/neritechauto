@@ -44,6 +44,9 @@ public class FornecedorReferenciaController {
         if (text==null || text.isBlank() || text.strip().length()>limit) fail(label+" obrigatório (até "+limit+" caracteres).");
         return text.strip();
     }
+    private static void optional(String text, int limit, String label) {
+        if (text!=null && text.length()>limit) fail(label+" deve ter até "+limit+" caracteres.");
+    }
     private void fornecedor(Long id) {
         Long tenant=TenantAccess.requireCurrent();
         if (id==null || jdbc.queryForObject("select count(*) from fornecedores where id=? and empresa_id=?",
@@ -242,7 +245,10 @@ public class FornecedorReferenciaController {
     }
 
     public record LinhaImportacao(String tipoPessoa,String cpf,String cnpj,String razaoSocial,
-                                   String nomeFantasia,String email,String classificacao) {}
+                                   String nomeFantasia,String email,String classificacao,
+                                   String inscricaoEstadual,String celular,String telefone,String cep,
+                                   String logradouro,String numero,String complemento,String bairro,
+                                   String cidade,String uf,String observacoes) {}
     @PostMapping("/importar")
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_CONFIG_SISTEMA') or hasAuthority('PS_INC_FORN') or hasAuthority('FORNECEDOR_CRIAR')")
@@ -252,6 +258,23 @@ public class FornecedorReferenciaController {
         for(LinhaImportacao l:linhas){
             if(l==null || !List.of("FISICA","JURIDICA").contains(l.tipoPessoa()))fail("Tipo de pessoa inválido.");
             required(l.razaoSocial(),255,"Nome/Razão social");
+            optional(l.nomeFantasia(),255,"Nome fantasia");
+            optional(l.email(),255,"Email");
+            if(l.email()!=null&&!l.email().isBlank()&&!l.email().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))fail("Email inválido");
+            optional(l.inscricaoEstadual(),20,"Inscrição estadual");
+            optional(l.celular(),20,"Celular");
+            optional(l.telefone(),20,"Telefone");
+            optional(l.cep(),9,"CEP");
+            optional(l.logradouro(),255,"Logradouro");
+            optional(l.numero(),30,"Número");
+            optional(l.complemento(),255,"Complemento");
+            optional(l.bairro(),120,"Bairro");
+            optional(l.cidade(),100,"Cidade");
+            optional(l.uf(),2,"UF");
+            if(l.uf()!=null&&!l.uf().isBlank()&&!List.of("AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO").contains(l.uf().toUpperCase(Locale.ROOT)))fail("UF inválida");
+            optional(l.observacoes(),500,"Observações");
+            if("FISICA".equals(l.tipoPessoa())&&l.cnpj()!=null&&!l.cnpj().isBlank())fail("CNPJ não permitido para pessoa física");
+            if("JURIDICA".equals(l.tipoPessoa())&&l.cpf()!=null&&!l.cpf().isBlank())fail("CPF não permitido para pessoa jurídica");
             String documento="FISICA".equals(l.tipoPessoa())?l.cpf():l.cnpj();
             if(documento!=null&&!documento.isBlank()&&!documentos.add(documento.replaceAll("[^A-Za-z0-9]","").toUpperCase(Locale.ROOT)))
                 fail("Documento duplicado no arquivo");
@@ -268,6 +291,17 @@ public class FornecedorReferenciaController {
             data.put("nomeFantasia",l.nomeFantasia()==null||l.nomeFantasia().isBlank()?l.razaoSocial().trim():l.nomeFantasia().trim());
             data.put("emailPrincipal",l.email());
             data.put("classificacao",l.classificacao()==null||l.classificacao().isBlank()?"OUTROS":l.classificacao());
+            data.put("inscricaoEstadual",l.inscricaoEstadual());
+            data.put("celularPrincipal",l.celular());
+            data.put("telefonePrincipal",l.telefone());
+            data.put("cep",l.cep());
+            data.put("logradouro",l.logradouro());
+            data.put("numero",l.numero());
+            data.put("complemento",l.complemento());
+            data.put("bairro",l.bairro());
+            data.put("cidade",l.cidade());
+            data.put("estado",l.uf()==null?null:l.uf().toUpperCase(Locale.ROOT));
+            data.put("observacoes",l.observacoes());
             data.put("ativo",true);
             fornecedores.create(json.convertValue(data,FornecedorRequest.class));
             count++;

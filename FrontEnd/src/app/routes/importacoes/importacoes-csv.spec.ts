@@ -76,6 +76,11 @@ describe('validação local de CSV de Importações', () => {
     expect(validarValorCampoCsv({ nome: 'Data', tipo: 'data' }, '31/02/2026')).toBe('Use uma data válida no formato DD/MM/AAAA.');
     expect(validarValorCampoCsv({ nome: 'CPF', tipo: 'CPF · 11 dígitos' }, '52998224725')).toBeNull();
     expect(validarValorCampoCsv({ nome: 'CPF', tipo: 'CPF · 11 dígitos' }, '11111111111')).toContain('CPF válido');
+    expect(validarValorCampoCsv({ nome: 'Email', tipo: 'email · até 255 caracteres' }, 'inválido')).toContain('email válido');
+    expect(validarValorCampoCsv({ nome: 'Email', tipo: 'email · até 255 caracteres' }, 'qa@example.com')).toBeNull();
+    expect(validarValorCampoCsv({ nome: 'CEP', tipo: 'CEP · 8 dígitos' }, '50000000')).toBeNull();
+    expect(validarValorCampoCsv({ nome: 'CEP', tipo: 'CEP · 8 dígitos' }, '50000-000')).toBeNull();
+    expect(validarValorCampoCsv({ nome: 'CEP', tipo: 'CEP · 8 dígitos' }, '5000')).toContain('CEP válido');
     expect(validarValorCampoCsv({ nome: 'Status', tipo: 'texto', detalhe: 'Aceita: L, A' }, 'P')).toContain('Valor não permitido');
   });
 });

@@ -49,6 +49,9 @@ test('abre Importações, pesquisa os modelos e mantém a tela utilizável nas l
     expect(cabecalho).toEqual(campos);
   }
 
+  await tipos.getByRole('button', { name: 'Fornecedores' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Fornecedores' })).toBeVisible();
+
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const semOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -69,13 +72,13 @@ test('abre Importações, pesquisa os modelos e mantém a tela utilizável nas l
   expect(auditoria.violations.map(violacao => ({ id: violacao.id, impact: violacao.impact, description: violacao.description }))).toEqual([]);
 });
 
-test('seleciona e valida localmente os nove modelos, habilitando gravação somente para Serviços', { tag: ['@regression', '@integracoes', '@csv'] }, async ({ page }) => {
+test('seleciona e valida localmente os nove modelos, habilitando somente as gravações integradas', { tag: ['@regression', '@integracoes', '@csv'] }, async ({ page }) => {
   test.setTimeout(30_000);
   await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
   const nav = page.getByRole('navigation', { name: 'Tipos de importação' });
   const exemplos: Record<string, Record<string, string>> = {
     'Clientes': { 'Código do Cliente': 'CLI-1', 'Nome': 'Cliente de teste', 'CPF/CNPJ': '52998224725' },
-    'Fornecedores': { 'Nome': 'Fornecedor de teste' },
+    'Fornecedores': { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'Fornecedor de teste', 'CNPJ': '11222333000181' },
     'Veículos': { 'Código do Cliente': 'CLI-1', 'Placa': 'ABC1D23', 'Marca': 'Marca', 'Modelo': 'Modelo', 'Ano de Fabricação': '2020', 'Ano do Modelo': '2021', 'Cor': 'Branco', 'Combustível': 'Flex' },
     'Serviços': { 'Código do Serviço': 'SRV-1', 'Descrição': 'Serviço de teste', 'Unidade': 'HR' },
     'Peças': { 'Código do Produto': 'PEC-1', 'Nome': 'Peça de teste', 'Código de Barras': 'SEM GTIN', 'Unidade (Sigla)': 'UN' },
@@ -101,14 +104,94 @@ test('seleciona e valida localmente os nove modelos, habilitando gravação some
     await expect(page.getByText('Validação local concluída')).toBeVisible();
     await expect(page.locator('.metricas article').nth(0)).toContainText('1');
     await expect(page.locator('.metricas article').nth(1)).toContainText('1');
-    if (modelo === 'Serviços') {
-      const importar = page.locator('footer').getByRole('button', { name: 'Importar serviços' });
+    if (modelo === 'Serviços' || modelo === 'Fornecedores') {
+      const nomeBotao = modelo === 'Serviços' ? 'Importar serviços' : 'Importar fornecedores';
+      const importar = page.locator('footer').getByRole('button', { name: nomeBotao });
       await expect(importar).toBeEnabled();
     } else {
       await expect(page.locator('footer').getByRole('button', { name: 'Gravação indisponível' })).toBeDisabled();
     }
     await page.getByRole('button', { name: 'Descartar arquivo' }).click();
   }
+});
+
+test('persiste fornecedor com os campos do modelo pelo endpoint tenant-scoped DEV', { tag: ['@regression', '@integracoes', '@persistence', '@security'] }, async ({ page }) => {
+  test.setTimeout(45_000);
+  const identificador = crypto.randomUUID().slice(0, 8);
+  const nome = `Fornecedor QA ${identificador}`;
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Fornecedores' }).click();
+  const cabecalhos = await page.locator('.grade-campos .campo > b').allTextContents();
+  const valoresPorCampo: Record<string, string> = {
+    'Tipo de Pessoa': 'JURIDICA', 'Nome': nome, 'Nome Fantasia': `${nome} Fantasia`,
+    'Email': `compras.${identificador}@example.test`, 'Inscrição Estadual': 'ISENTO',
+    'Celular': '81999990000', 'Telefone': '8133330000', 'CEP': '50000000',
+    'Logradouro': 'Rua da Oficina QA', 'Número': '42', 'Complemento': 'Sala 3',
+    'Bairro': 'Centro', 'Cidade': 'Recife', 'UF': 'PE', 'Classificação': 'B',
+    'Observações': 'Registro sintético importado pelo Playwright em DEV',
+  };
+  const csv = [cabecalhos, cabecalhos.map(cabecalho => valoresPorCampo[cabecalho] ?? '')]
+    .map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'fornecedores-qa.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}\r\n`, 'utf8') });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  await expect(page.getByText('Validação local concluída')).toBeVisible();
+  const envio = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname.endsWith('/v1/fornecedores/referencia/importar'));
+  await page.locator('footer').getByRole('button', { name: 'Importar fornecedores' }).click();
+  await page.getByRole('dialog', { name: 'Importar fornecedores' }).getByRole('button', { name: 'Importar fornecedores' }).click();
+  const resposta = await envio;
+  expect(resposta.ok()).toBe(true);
+  await expect(page.getByRole('heading', { name: 'Importação concluída' })).toBeVisible();
+  await expect(page.getByText('1 fornecedor(es) foram gravados no cadastro da empresa autenticada.')).toBeVisible();
+
+  await page.goto('/fornecedor/lista', { waitUntil: 'domcontentloaded' });
+  const busca = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/fornecedores' && url.searchParams.get('search') === nome;
+  });
+  await page.getByRole('searchbox', { name: 'Pesquisar fornecedores' }).fill(nome);
+  expect((await busca).ok()).toBe(true);
+  const linha = page.getByRole('row').filter({ hasText: nome });
+  await expect(linha).toBeVisible();
+  await expect(linha).toContainText(`compras.${identificador}@example.test`);
+  await expect(linha).toContainText('8133330000');
+});
+
+test('valida tipo, documento e email de Fornecedores antes de enviar o lote', { tag: ['@regression', '@integracoes', '@csv', '@security'] }, async ({ page }) => {
+  test.setTimeout(15_000);
+  let envios = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/v1/fornecedores/referencia/importar')) envios++;
+  });
+  await page.goto('/importacoes/visual', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Tipos de importação' }).getByRole('button', { name: 'Fornecedores' }).click();
+  const cabecalhos = await page.locator('.grade-campos .campo > b').allTextContents();
+  const linhas: Record<string, string>[] = [
+    { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'Fornecedor válido', 'CNPJ': '11222333000181' },
+    { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'Documento repetido', 'CNPJ': '11222333000181' },
+    { 'Tipo de Pessoa': 'FISICA', 'Nome': 'Documento incompatível', 'CNPJ': '11222333000181' },
+    { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'Dois documentos', 'CPF': '52998224725', 'CNPJ': '11222333000181' },
+    { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'Email inválido', 'Email': 'sem-arroba' },
+    { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'CEP inválido', 'CEP': '5000' },
+    { 'Tipo de Pessoa': 'OUTRA', 'Nome': 'Tipo inválido' },
+    { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'Classificação inválida', 'Classificação': 'Z' },
+    { 'Tipo de Pessoa': 'JURIDICA', 'Nome': 'UF inválida', 'UF': 'ZZ' },
+  ];
+  const csv = [cabecalhos, ...linhas.map(linha => cabecalhos.map(cabecalho => linha[cabecalho] ?? ''))]
+    .map(colunas => colunas.map(valor => `"${valor.replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'fornecedores-regras-invalidas.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}\r\n`) });
+  await page.getByRole('button', { name: 'Validar arquivo' }).click();
+  const erros = page.locator('.tabela-erros');
+  await expect(erros).toContainText('Documento repetido neste arquivo');
+  await expect(erros).toContainText('CNPJ não é permitido para pessoa física');
+  await expect(erros).toContainText('Informe somente um documento por fornecedor');
+  await expect(erros).toContainText('Informe um email válido');
+  await expect(erros).toContainText('Informe um CEP válido com 8 dígitos');
+  await expect(erros).toContainText('Valor não permitido. Opções: FISICA, JURIDICA.');
+  await expect(erros).toContainText('Valor não permitido. Opções: OUTROS, A, B, C, D, E.');
+  await expect(erros).toContainText('Valor não permitido. Opções: AC, AL, AM, AP, BA, CE, DF, ES, GO, MA, MG, MS, MT, PA, PB, PE, PI, PR, RJ, RN, RO, RR, RS, SC, SE, SP, TO.');
+  await expect(page.locator('footer').getByRole('button', { name: 'Corrigir arquivo' })).toBeEnabled();
+  expect(envios).toBe(0);
 });
 
 test('recusa regras específicas de Serviços antes de habilitar a gravação', { tag: ['@regression', '@integracoes', '@csv', '@security'] }, async ({ page }) => {

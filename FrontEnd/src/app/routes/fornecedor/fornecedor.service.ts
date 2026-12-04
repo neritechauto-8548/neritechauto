@@ -20,6 +20,9 @@ export interface CreditoFornecedor {
 export interface LinhaImportacaoFornecedor {
   tipoPessoa: 'FISICA' | 'JURIDICA'; cpf: string; cnpj: string; razaoSocial: string;
   nomeFantasia: string; email: string; classificacao: string;
+  inscricaoEstadual?: string; celular?: string; telefone?: string; cep?: string;
+  logradouro?: string; numero?: string; complemento?: string; bairro?: string;
+  cidade?: string; uf?: string; observacoes?: string;
 }
 
 
