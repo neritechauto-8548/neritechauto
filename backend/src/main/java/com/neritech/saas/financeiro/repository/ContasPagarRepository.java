@@ -12,6 +12,9 @@ import java.util.Optional;
 @Repository
 public interface ContasPagarRepository extends JpaRepository<ContasPagar, Long>, JpaSpecificationExecutor<ContasPagar> {
     Page<ContasPagar> findByEmpresaId(Long empresaId, Pageable pageable);
+    Page<ContasPagar> findByEmpresaIdAndDataVencimentoGreaterThanEqual(Long empresaId, java.time.LocalDate dataInicio, Pageable pageable);
+    Page<ContasPagar> findByEmpresaIdAndDataVencimentoLessThanEqual(Long empresaId, java.time.LocalDate dataFim, Pageable pageable);
+    Page<ContasPagar> findByEmpresaIdAndDataVencimentoBetween(Long empresaId, java.time.LocalDate dataInicio, java.time.LocalDate dataFim, Pageable pageable);
     java.util.List<ContasPagar> findByEmpresaId(Long empresaId);
     java.util.List<ContasPagar> findByEmpresaIdAndDataVencimentoBetween(Long empresaId, java.time.LocalDate inicio, java.time.LocalDate fim);
 

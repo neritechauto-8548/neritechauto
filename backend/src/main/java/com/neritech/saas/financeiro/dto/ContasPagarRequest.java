@@ -4,6 +4,7 @@ import com.neritech.saas.financeiro.domain.enums.StatusTitulo;
 import com.neritech.saas.financeiro.domain.enums.TipoTitulo;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -28,7 +29,8 @@ public record ContasPagarRequest(
         LocalDate dataPagamento,
         LocalDate dataAgendamento,
 
-        @NotNull(message = "Valor original Ã© obrigatÃ³rio") BigDecimal valorOriginal,
+        @NotNull(message = "Valor original Ã© obrigatÃ³rio")
+        @DecimalMin(value = "0.01", message = "O valor original deve ser maior que zero") BigDecimal valorOriginal,
 
         BigDecimal valorPago,
         BigDecimal valorJuros,

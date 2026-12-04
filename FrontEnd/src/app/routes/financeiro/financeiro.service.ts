@@ -56,12 +56,13 @@ export class FinanceiroService {
     } catch { return 1; }
   }
 
-  listPagar(query: { empresaId?: number } & Pageable): Observable<Page<ContasPagarResponse>> {
+  listPagar(query: { empresaId?: number; dataInicio?: string; dataFim?: string } & Pageable): Observable<Page<ContasPagarResponse>> {
     let params = new HttpParams()
       .set('page', String(query.page ?? 0))
       .set('size', String(query.size ?? 10));
-    const empresaId = query.empresaId ?? this.getTenantId();
-    if (empresaId != null) params = params.set('empresaId', String(empresaId));
+    if (query.empresaId != null) params = params.set('empresaId', String(query.empresaId));
+    if (query.dataInicio) params = params.set('dataInicio', query.dataInicio);
+    if (query.dataFim) params = params.set('dataFim', query.dataFim);
 
     if (query.sort) {
       const sortValue = Array.isArray(query.sort) ? query.sort.join(',') : query.sort;
@@ -71,20 +72,29 @@ export class FinanceiroService {
     return this.http.get<Page<ContasPagarResponse>>(this.API_URL_PAGAR, { params });
   }
 
-  getPagarById(id: number, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse> {
-      return this.http.get<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}`, { params: { empresaId } });
+  getPagarById(id: number, empresaId?: number): Observable<ContasPagarResponse> {
+      const params = empresaId == null ? undefined : { empresaId };
+      return this.http.get<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}`, { params });
   }
 
-  createPagar(request: ContasPagarRequest, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse> {
-      return this.http.post<ContasPagarResponse>(this.API_URL_PAGAR, request, { params: { empresaId } });
+  createPagar(request: ContasPagarRequest, empresaId?: number): Observable<ContasPagarResponse> {
+      const params = empresaId == null ? undefined : { empresaId };
+      return this.http.post<ContasPagarResponse>(this.API_URL_PAGAR, request, { params });
   }
 
-  updatePagar(id: number, request: ContasPagarRequest, empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse> {
-      return this.http.put<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}`, request, { params: { empresaId } });
+  updatePagar(id: number, request: ContasPagarRequest, empresaId?: number): Observable<ContasPagarResponse> {
+      const params = empresaId == null ? undefined : { empresaId };
+      return this.http.put<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}`, request, { params });
   }
 
-  deletePagar(id: number, empresaId = this.getTenantId() ?? 1): Observable<void> {
-      return this.http.delete<void>(`${this.API_URL_PAGAR}/${id}`, { params: { empresaId } });
+  deletePagar(id: number, empresaId?: number): Observable<void> {
+      const params = empresaId == null ? undefined : { empresaId };
+      return this.http.delete<void>(`${this.API_URL_PAGAR}/${id}`, { params });
+  }
+
+  quitarPagar(id: number, empresaId?: number): Observable<ContasPagarResponse> {
+      const params = empresaId == null ? undefined : { empresaId };
+      return this.http.post<ContasPagarResponse>(`${this.API_URL_PAGAR}/${id}/quitar`, {}, { params });
   }
 
   agruparPagar(contasIds: number[], empresaId = this.getTenantId() ?? 1): Observable<ContasPagarResponse[]> {
@@ -128,8 +138,7 @@ export class FinanceiroService {
     let params = new HttpParams()
       .set('page', String(query.page ?? 0))
       .set('size', String(query.size ?? 10));
-    const empresaId = query.empresaId ?? this.getTenantId();
-    if (empresaId != null) params = params.set('empresaId', String(empresaId));
+    if (query.empresaId != null) params = params.set('empresaId', String(query.empresaId));
 
     if (query.termo) params = params.set('termo', query.termo);
     if (query.dataInicio) params = params.set('dataInicio', query.dataInicio);
@@ -155,8 +164,9 @@ export class FinanceiroService {
     return this.http.get<ContasReceberResponse>(`${this.API_URL_RECEBER}/${id}`, { params });
   }
 
-  createReceber(request: ContasReceberRequest, empresaId = 1): Observable<ContasReceberResponse> {
-    return this.http.post<ContasReceberResponse>(this.API_URL_RECEBER, request, { params: { empresaId } });
+  createReceber(request: ContasReceberRequest, empresaId?: number): Observable<ContasReceberResponse> {
+    const params = empresaId == null ? undefined : { empresaId };
+    return this.http.post<ContasReceberResponse>(this.API_URL_RECEBER, request, { params });
   }
 
   createReceberParcelas(requests: ContasReceberRequest[], empresaId = this.getTenantId() ?? 1): Observable<ContasReceberResponse[]> {
@@ -214,12 +224,14 @@ export class FinanceiroService {
     return this.http.post<any>(`${this.API_URL_RECEBER}/${id}/observacoes`, { texto }, { params: { empresaId } });
   }
 
-  updateReceber(id: number, request: ContasReceberRequest, empresaId = 1): Observable<ContasReceberResponse> {
-    return this.http.put<ContasReceberResponse>(`${this.API_URL_RECEBER}/${id}`, request, { params: { empresaId } });
+  updateReceber(id: number, request: ContasReceberRequest, empresaId?: number): Observable<ContasReceberResponse> {
+    const params = empresaId == null ? undefined : { empresaId };
+    return this.http.put<ContasReceberResponse>(`${this.API_URL_RECEBER}/${id}`, request, { params });
   }
 
-  deleteReceber(id: number, empresaId = 1): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL_RECEBER}/${id}`, { params: { empresaId } });
+  deleteReceber(id: number, empresaId?: number): Observable<void> {
+    const params = empresaId == null ? undefined : { empresaId };
+    return this.http.delete<void>(`${this.API_URL_RECEBER}/${id}`, { params });
   }
 
   getDashboardReceber(empresaId?: number): Observable<DashboardFinanceiroDTO> {
@@ -228,7 +240,7 @@ export class FinanceiroService {
   }
 
   receberTitulo(id: number, request: any, empresaId?: number): Observable<ContasReceberResponse> {
-    const params = empresaId != null ? new HttpParams().set('empresaId', String(empresaId)) : new HttpParams().set('empresaId', String(this.getTenantId() || 1));
+    const params = empresaId != null ? new HttpParams().set('empresaId', String(empresaId)) : undefined;
     return this.http.post<ContasReceberResponse>(`${this.API_URL_RECEBER}/${id}/recebimentos`, request, { params });
   }
 

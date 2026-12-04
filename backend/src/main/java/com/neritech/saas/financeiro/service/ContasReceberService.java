@@ -134,6 +134,7 @@ public class ContasReceberService {
 
     @Transactional
     public ContasReceberResponse create(Long empresaId, ContasReceberRequest request) {
+        validarValorOriginal(request.valorOriginal());
         if (request.status() == StatusTitulo.PAGO) {
             fechamentoCaixaService.validarCaixaAberto(empresaId, request.dataRecebimento() != null ? request.dataRecebimento() : LocalDate.now());
         }
@@ -189,15 +190,14 @@ public class ContasReceberService {
 
     @Transactional
     public ContasReceberResponse update(Long id, Long empresaId, ContasReceberRequest request) {
+        validarValorOriginal(request.valorOriginal());
         ContasReceber entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Conta a receber não encontrada"));
 
-        if (entity.getStatus() == StatusTitulo.PAGO) {
-            java.time.LocalDate dataRec = null;
-            if (entity.getRecebimentos() != null && !entity.getRecebimentos().isEmpty()) {
-                dataRec = entity.getRecebimentos().get(entity.getRecebimentos().size() - 1).getDataRecebimento();
-            }
-            fechamentoCaixaService.validarCaixaAberto(empresaId, dataRec != null ? dataRec : LocalDate.now());
+        if (entity.getStatus() == StatusTitulo.PAGO
+                || (entity.getValorPago() != null && entity.getValorPago().signum() > 0)
+                || (entity.getRecebimentos() != null && !entity.getRecebimentos().isEmpty())) {
+            throw new IllegalStateException("Uma conta com recebimento registrado não pode ser alterada; estorne o recebimento primeiro.");
         }
         if (request.status() == StatusTitulo.PAGO) {
             fechamentoCaixaService.validarCaixaAberto(empresaId, request.dataRecebimento() != null ? request.dataRecebimento() : LocalDate.now());
@@ -231,6 +231,12 @@ public class ContasReceberService {
         ContasReceber saved = repository.save(entity);
         syncFluxoCaixa(saved);
         return mapper.toResponse(saved);
+    }
+
+    private void validarValorOriginal(java.math.BigDecimal valor) {
+        if (valor == null || valor.compareTo(new java.math.BigDecimal("0.01")) < 0) {
+            throw new IllegalArgumentException("O valor original deve ser maior que zero.");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -446,12 +452,10 @@ public class ContasReceberService {
         ContasReceber entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Conta a receber não encontrada"));
 
-        if (entity.getStatus() == StatusTitulo.PAGO) {
-            java.time.LocalDate dataRec = null;
-            if (entity.getRecebimentos() != null && !entity.getRecebimentos().isEmpty()) {
-                dataRec = entity.getRecebimentos().get(entity.getRecebimentos().size() - 1).getDataRecebimento();
-            }
-            fechamentoCaixaService.validarCaixaAberto(empresaId, dataRec != null ? dataRec : LocalDate.now());
+        boolean possuiValorRecebido = entity.getValorPago() != null && entity.getValorPago().signum() > 0;
+        boolean possuiHistoricoRecebimento = entity.getRecebimentos() != null && !entity.getRecebimentos().isEmpty();
+        if (entity.getStatus() == StatusTitulo.PAGO || possuiValorRecebido || possuiHistoricoRecebimento) {
+            throw new IllegalStateException("Uma conta com recebimento registrado não pode ser excluída; estorne o recebimento primeiro.");
         }
         
         fluxoCaixaRepository.findByEmpresaIdAndDocumentoIdAndTipoMovimentacao(

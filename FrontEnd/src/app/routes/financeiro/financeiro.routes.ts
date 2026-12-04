@@ -64,6 +64,16 @@ export const routes: Routes = [
   },
   {
     path: 'contas',
+    canActivate: [permissionGuard],
+    data: {
+      title: 'Contas',
+      requiredPermissions: [
+        'ADMIN',
+        'perm_contas_pagar_visualizar_contas_pagar',
+        'perm_contas_receber_visualizar_contas_receber'
+      ],
+      permissionMode: 'any'
+    },
     loadComponent: () => import('./contas/contas').then(m => m.ContasComponent),
   },
   {

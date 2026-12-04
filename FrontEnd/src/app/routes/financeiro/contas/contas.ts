@@ -1,12 +1,9 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { PanelModule } from 'primeng/panel';
 import { ButtonModule } from 'primeng/button';
-import { SplitButtonModule } from 'primeng/splitbutton';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
-import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -16,16 +13,31 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TextareaModule } from 'primeng/textarea';
 import { AutoCompleteModule } from 'primeng/autocomplete';
-import { HotToastService } from '@ngxpert/hot-toast';
-import { forkJoin } from 'rxjs';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { NgxPermissionsService } from 'ngx-permissions';
+import { Observable, catchError, finalize, forkJoin, map, of, switchMap, take } from 'rxjs';
 
 import { FinanceiroService } from '../financeiro.service';
 import { ClientesService } from '../../cliente/cliente/cliente.service';
 import { FornecedorService } from '../../fornecedor/fornecedor.service';
 import { DepartamentoService } from '../../configuracoes/departamentos/departamento.service';
-import { StatusTitulo, TipoTitulo, ContasPagarResponse, ContasReceberResponse } from '../models/financeiro.models';
+import { ConfirmationService as ConfirmacaoGlobal } from '../../../shared/services/confirmation.service';
+import {
+  ContasPagarRequest,
+  ContasPagarResponse,
+  ContasReceberRequest,
+  ContasReceberResponse,
+  StatusTitulo,
+  TipoTitulo
+} from '../models/financeiro.models';
+
+interface Pagina<T> {
+  content: T[];
+  totalPages: number;
+}
 
 interface UnifiedRow {
+  chave: string;
   id: number;
   tipo: 'Receita' | 'Despesa';
   numero: string;
@@ -34,8 +46,8 @@ interface UnifiedRow {
   venc: string;
   pagamento?: string;
   valor: number;
-  valorPg?: number;
-  pago: boolean;
+  valorPg: number;
+  valorPendente: number;
   status: StatusTitulo;
   contaBancariaId?: number;
   centroCustoId?: number;
@@ -50,12 +62,9 @@ interface UnifiedRow {
   imports: [
     CommonModule,
     FormsModule,
-    PanelModule,
     ButtonModule,
-    SplitButtonModule,
     SelectModule,
     InputTextModule,
-    CheckboxModule,
     DialogModule,
     TableModule,
     TagModule,
@@ -70,35 +79,37 @@ interface UnifiedRow {
   styleUrls: ['./contas.scss'],
 })
 export class ContasComponent implements OnInit {
-  private service = inject(FinanceiroService);
-  private clientesService = inject(ClientesService);
-  private fornecedorService = inject(FornecedorService);
-  private departamentoService = inject(DepartamentoService);
-  private toast = inject(HotToastService);
+  private readonly service = inject(FinanceiroService);
+  private readonly clientesService = inject(ClientesService);
+  private readonly fornecedorService = inject(FornecedorService);
+  private readonly departamentoService = inject(DepartamentoService);
+  private readonly mensagens = inject(MessageService);
+  private readonly confirmacao = inject(ConfirmacaoGlobal);
+  private readonly permissoes = inject(NgxPermissionsService);
 
   loading = false;
+  salvando = false;
+  processandoQuitacao = false;
   rows: UnifiedRow[] = [];
   selectedRows: UnifiedRow[] = [];
 
-  // Filtros
-  pageTab: 'contas' | 'config' = 'contas';
   filtroTipo = 'Todas';
   tiposFiltro = [
     { label: 'Todas', value: 'Todas' },
-    { label: 'Todas Quitado', value: 'Todas Quitado' },
-    { label: 'Todas Aberto', value: 'Todas Aberto' },
-    { label: 'Todas Receita', value: 'Todas Receita' },
-    { label: 'Todas Despesa', value: 'Todas Despesa' },
-    { label: 'Despesa Quitado', value: 'Despesa Quitado' },
-    { label: 'Despesa Aberto', value: 'Despesa Aberto' },
-    { label: 'Receita Quitado', value: 'Receita Quitado' },
-    { label: 'Receita Aberto', value: 'Receita Aberto' },
-    { label: 'Transferencias', value: 'Transferencias' }
+    { label: 'Todas quitadas', value: 'Todas Quitado' },
+    { label: 'Todas em aberto', value: 'Todas Aberto' },
+    { label: 'Todas receitas', value: 'Todas Receita' },
+    { label: 'Todas despesas', value: 'Todas Despesa' },
+    { label: 'Despesas quitadas', value: 'Despesa Quitado' },
+    { label: 'Despesas em aberto', value: 'Despesa Aberto' },
+    { label: 'Receitas recebidas', value: 'Receita Quitado' },
+    { label: 'Receitas em aberto', value: 'Receita Aberto' }
   ];
+
   vencInicio: Date | null = null;
   vencFim: Date | null = null;
   buscarPor = 'conta';
-  filtroValor: any = 'TODOS';
+  filtroValor: number | string = 'TODOS';
 
   buscarPorOptions = [
     { label: 'Caixa/Conta', value: 'conta' },
@@ -107,423 +118,598 @@ export class ContasComponent implements OnInit {
     { label: 'Forma de Pagamento', value: 'formaPagamento' }
   ];
 
-  get filtroValorOptions() {
-      const defaultOption = [{ label: 'TODOS', value: 'TODOS' }];
-      switch (this.buscarPor) {
-          case 'conta':
-              return [...defaultOption, ...this.contasBancarias];
-          case 'centroCusto':
-              return [...defaultOption, ...this.departamentos];
-          case 'planoContas':
-              return [...defaultOption, ...this.planosConta];
-          case 'formaPagamento':
-              return [...defaultOption, ...this.formasPagamento];
-          default:
-              return defaultOption;
-      }
-  }
-
-  onBuscarPorChange() {
-      this.filtroValor = 'TODOS';
-  }
-
-  // Dialogs
   incluirDialogVisible = false;
   quitarConfirmVisible = false;
+  editingRow: UnifiedRow | null = null;
 
-  // Totais
   totalReceber = 0;
   totalPagar = 0;
   totalRecebido = 0;
   totalPago = 0;
 
-  // Listas Auxiliares
   departamentos: any[] = [];
   planosConta: any[] = [];
   contasBancarias: any[] = [];
   formasPagamento: any[] = [];
-
-  // Autocomplete
   suggestionsClientes: any[] = [];
   suggestionsFornecedores: any[] = [];
 
-  // Form
   novaConta: any = this.getEmptyConta();
-  entidadeSelecionada: any = null; // Objeto selecionado no Autocomplete
+  entidadeSelecionada: any = null;
 
-  ngOnInit() {
-      const hoje = new Date();
-      this.vencInicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-      this.vencFim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-      this.carregarDados();
-      this.carregarAuxiliares();
+  get podeVerPagar(): boolean {
+    return this.temPermissao('perm_contas_pagar_visualizar_contas_pagar');
   }
 
-  carregarAuxiliares() {
-      forkJoin({
-          cc: this.departamentoService.list({ size: 1000 }),
-          pc: this.service.listPlanosConta(),
-          cb: this.service.listContasBancarias(),
-          fp: this.service.listFormasPagamento()
-      }).subscribe({
-          next: (res: any) => {
-              const ccs = res.cc?.content || res.cc || [];
-              this.departamentos = ccs.map((i: any) => ({ label: i.descricao, value: i.id }));
-
-              const pcs = res.pc?.content || res.pc || [];
-              this.planosConta = pcs.map((i: any) => ({ label: i.nome || i.descricao, value: i.id }));
-
-              const cbs = res.cb?.content || res.cb || [];
-              this.contasBancarias = cbs.map((i: any) => ({ 
-                  label: i.nome || `${i.bancoNome} • ${i.agencia}/${i.conta}`, 
-                  value: i.id 
-              }));
-
-              const fps = res.fp?.content || res.fp || [];
-              this.formasPagamento = fps.map((i: any) => ({ label: i.nome, value: i.id }));
-          },
-          error: (err) => console.error('Erro ao carregar auxiliares', err)
-      });
+  get podeVerReceber(): boolean {
+    return this.temPermissao('perm_contas_receber_visualizar_contas_receber');
   }
 
-  searchEntidade(event: any) {
-    let query = event.query || '';
-    if (typeof query === 'object') query = ''; // Segurança extra
-    if (this.novaConta.tipo === 'Receita') {
-        this.clientesService.list({ nome: query, page: 0, size: 10 }).subscribe({
-            next: (res) => {
-                console.log('Resposta completa clientes:', res);
-                this.suggestionsClientes = res?.content || [];
-                if (this.suggestionsClientes.length > 0) {
-                    console.log('Primeiro cliente - campos disponíveis:', Object.keys(this.suggestionsClientes[0]));
-                    console.log('Primeiro cliente - dados completos:', this.suggestionsClientes[0]);
-                } else {
-                    console.warn('Nenhum cliente encontrado para:', query);
-                }
-            },
-            error: (err) => {
-                console.error('Erro ao buscar clientes:', err);
-                this.suggestionsClientes = [];
-                this.toast.error('Erro ao buscar clientes');
-            }
-        });
-    } else {
-        this.fornecedorService.list({ nome: query, page: 0, size: 10 }).subscribe({
-            next: (res) => {
-                console.log('Resposta completa fornecedores:', res);
-                this.suggestionsFornecedores = res?.content || [];
-                if (this.suggestionsFornecedores.length > 0) {
-                    console.log('Primeiro fornecedor - campos disponíveis:', Object.keys(this.suggestionsFornecedores[0]));
-                    console.log('Primeiro fornecedor - dados completos:', this.suggestionsFornecedores[0]);
-                } else {
-                    console.warn('Nenhum fornecedor encontrado para:', query);
-                }
-            },
-            error: (err) => {
-                console.error('Erro ao buscar fornecedores:', err);
-                this.suggestionsFornecedores = [];
-                this.toast.error('Erro ao buscar fornecedores');
-            }
-        });
+  get tiposNovaConta(): Array<{ label: string; value: 'Despesa' | 'Receita' }> {
+    if (this.editingRow) return [{ label: this.editingRow.tipo === 'Despesa' ? 'A Pagar (Despesa)' : 'A Receber (Receita)', value: this.editingRow.tipo }];
+    const tipos: Array<{ label: string; value: 'Despesa' | 'Receita' }> = [];
+    if (this.temPermissao('perm_contas_pagar_adicionar_contas_pagar')) tipos.push({ label: 'A Pagar (Despesa)', value: 'Despesa' });
+    if (this.temPermissao('perm_contas_receber_adicionar_conta_receber')) tipos.push({ label: 'A Receber (Receita)', value: 'Receita' });
+    return tipos;
+  }
+
+  get filtroValorOptions(): Array<{ label: string; value: number | string }> {
+    const defaultOption = [{ label: 'TODOS', value: 'TODOS' }];
+    switch (this.buscarPor) {
+      case 'conta': return [...defaultOption, ...this.contasBancarias];
+      case 'centroCusto': return [...defaultOption, ...this.departamentos];
+      case 'planoContas': return [...defaultOption, ...this.planosConta];
+      case 'formaPagamento': return [...defaultOption, ...this.formasPagamento];
+      default: return defaultOption;
     }
   }
 
-  getEmptyConta() {
-      return {
-          tipo: 'Despesa',
-          descricao: '',
-          valor: 0,
-          vencimento: new Date(),
-          dataEmissao: new Date(),
-          centroCustoId: null,
-          planoContaId: null,
-          contaBancariaId: null,
-          formaPagamentoId: null,
-          observacoes: ''
-      };
+  ngOnInit(): void {
+    const hoje = new Date();
+    this.vencInicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    this.vencFim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+    this.carregarDados();
+    this.carregarAuxiliares();
   }
 
-  incluirConta() {
-      this.novaConta = this.getEmptyConta();
-      this.entidadeSelecionada = null;
-      this.incluirDialogVisible = true;
+  private temPermissao(permissao: string): boolean {
+    return !!this.permissoes.getPermission('ADMIN') || !!this.permissoes.getPermission(permissao);
   }
 
-  salvarConta() {
-      if (!this.novaConta.descricao || !this.novaConta.valor) {
-          this.toast.warning('Preencha os campos obrigatórios.');
-          return;
+  onBuscarPorChange(): void {
+    this.filtroValor = 'TODOS';
+  }
+
+  onTipoContaChange(): void {
+    this.entidadeSelecionada = null;
+    this.suggestionsClientes = [];
+    this.suggestionsFornecedores = [];
+  }
+
+  carregarAuxiliares(): void {
+    forkJoin({
+      cc: this.departamentoService.list({ size: 1000 }),
+      pc: this.service.listPlanosConta(),
+      cb: this.service.listContasBancarias(),
+      fp: this.service.listFormasPagamento()
+    }).subscribe({
+      next: (res: any) => {
+        const ccs = res.cc?.content || res.cc || [];
+        this.departamentos = ccs.map((i: any) => ({ label: i.descricao, value: i.id }));
+        const pcs = res.pc?.content || res.pc || [];
+        this.planosConta = pcs.map((i: any) => ({ label: i.nome || i.descricao, value: i.id }));
+        const cbs = res.cb?.content || res.cb || [];
+        this.contasBancarias = cbs.map((i: any) => ({
+          label: i.nome || [i.bancoNome, i.agencia && i.conta ? i.agencia + '/' + i.conta : i.conta].filter(Boolean).join(' • '),
+          value: i.id
+        }));
+        const fps = res.fp?.content || res.fp || [];
+        this.formasPagamento = fps.map((i: any) => ({ label: i.nome, value: i.id }));
+      },
+      error: () => this.mensagens.add({
+        severity: 'error',
+        summary: 'Filtros indisponíveis',
+        detail: 'Não foi possível carregar as classificações financeiras.'
+      })
+    });
+  }
+
+  searchEntidade(event: any): void {
+    let query = event.query || '';
+    if (typeof query !== 'string') query = '';
+    if (this.novaConta.tipo === 'Receita') {
+      this.clientesService.list({ nome: query, page: 0, size: 10 }).subscribe({
+        next: res => this.suggestionsClientes = res?.content || [],
+        error: () => {
+          this.suggestionsClientes = [];
+          this.mensagens.add({ severity: 'error', summary: 'Clientes indisponíveis', detail: 'Não foi possível pesquisar clientes.' });
+        }
+      });
+      return;
+    }
+
+    this.fornecedorService.list({ nome: query, page: 0, size: 10 }).subscribe({
+      next: res => this.suggestionsFornecedores = res?.content || [],
+      error: () => {
+        this.suggestionsFornecedores = [];
+        this.mensagens.add({ severity: 'error', summary: 'Fornecedores indisponíveis', detail: 'Não foi possível pesquisar fornecedores.' });
       }
+    });
+  }
 
-      const commonPayload = {
-          descricao: this.novaConta.descricao,
-          valorOriginal: this.novaConta.valor,
-          dataVencimento: this.novaConta.vencimento.toISOString().split('T')[0],
-          dataEmissao: this.novaConta.dataEmissao.toISOString().split('T')[0],
-          centroCustoId: this.novaConta.centroCustoId,
-          planoContasId: this.novaConta.planoContaId,
-          contaBancariaId: this.novaConta.contaBancariaId,
-          formaPagamentoId: this.novaConta.formaPagamentoId,
-          observacoes: this.novaConta.observacoes,
-          status: StatusTitulo.ABERTO,
-          tipoTitulo: TipoTitulo.OUTROS,
-          numeroTitulo: `REC-${Date.now()}`
+  private getEmptyConta(): any {
+    return {
+      tipo: 'Despesa',
+      descricao: '',
+      valor: null,
+      vencimento: new Date(),
+      dataEmissao: new Date(),
+      centroCustoId: null,
+      planoContaId: null,
+      contaBancariaId: null,
+      formaPagamentoId: null,
+      observacoes: ''
+    };
+  }
+
+  incluirConta(): void {
+    if (!this.tiposNovaConta.length) {
+      this.mensagens.add({ severity: 'warn', summary: 'Sem permissão', detail: 'Seu perfil não pode incluir contas a pagar ou a receber.' });
+      return;
+    }
+    this.editingRow = null;
+    this.novaConta = this.getEmptyConta();
+    this.novaConta.tipo = this.tiposNovaConta[0].value;
+    this.entidadeSelecionada = null;
+    this.incluirDialogVisible = true;
+  }
+
+  editarConta(row: UnifiedRow): void {
+    if (!this.podeEditar(row)) {
+      this.mensagens.add({ severity: 'warn', summary: 'Edição indisponível', detail: 'A conta não está aberta ou seu perfil não tem permissão para editá-la.' });
+      return;
+    }
+
+    const original = row.__original;
+    this.editingRow = row;
+    this.novaConta = {
+      tipo: row.tipo,
+      descricao: row.descricao,
+      valor: row.valor,
+      vencimento: this.paraDataPicker(row.venc),
+      dataEmissao: this.paraDataPicker(original.dataEmissao),
+      centroCustoId: row.centroCustoId ?? null,
+      planoContaId: row.planoContasId ?? null,
+      contaBancariaId: row.contaBancariaId ?? null,
+      formaPagamentoId: row.formaPagamentoId ?? null,
+      observacoes: original.observacoes || ''
+    };
+    const entidadeId = row.tipo === 'Despesa'
+      ? (original as ContasPagarResponse).fornecedorId ?? (original as ContasPagarResponse).funcionarioId
+      : (original as ContasReceberResponse).clienteId;
+    this.entidadeSelecionada = entidadeId ? { id: entidadeId, nome: row.ref } : null;
+    this.incluirDialogVisible = true;
+  }
+
+  salvarConta(): void {
+    const descricao = String(this.novaConta.descricao ?? '').trim();
+    const valor = Number(this.novaConta.valor);
+    const dataEmissao = this.dataLocal(this.novaConta.dataEmissao);
+    const dataVencimento = this.dataLocal(this.novaConta.vencimento);
+
+    if (!descricao || descricao.length > 255 || !Number.isFinite(valor) || valor <= 0 || Math.round(valor * 100) !== valor * 100 || !dataEmissao || !dataVencimento) {
+      this.mensagens.add({
+        severity: 'warn',
+        summary: 'Dados inválidos',
+        detail: 'Informe descrição, valor positivo com até duas casas decimais e datas válidas.'
+      });
+      return;
+    }
+    if (this.editingRow && !this.podeEditar(this.editingRow)) {
+      this.mensagens.add({ severity: 'error', summary: 'Sem permissão', detail: 'Seu perfil não pode editar esta conta.' });
+      return;
+    }
+    if (!this.editingRow && this.novaConta.tipo === 'Despesa' && !this.temPermissao('perm_contas_pagar_adicionar_contas_pagar')) return;
+    if (!this.editingRow && this.novaConta.tipo === 'Receita' && !this.temPermissao('perm_contas_receber_adicionar_conta_receber')) return;
+    const entidadeId = this.entidadeSelecionada?.id ? Number(this.entidadeSelecionada.id) : null;
+    if (!this.editingRow && this.novaConta.tipo === 'Receita' && !entidadeId) {
+      this.mensagens.add({ severity: 'warn', summary: 'Cliente obrigatório', detail: 'Selecione um cliente válido para a conta a receber.' });
+      return;
+    }
+    if (this.editingRow?.tipo === 'Receita' &&
+        Number((this.editingRow.__original as ContasReceberResponse).valorOriginal) !== valor &&
+        !this.temPermissao('perm_contas_receber_permitir_alterar_valor')) {
+      this.mensagens.add({ severity: 'error', summary: 'Valor protegido', detail: 'Seu perfil não pode alterar o valor deste título.' });
+      return;
+    }
+
+    const original = this.editingRow?.__original;
+    const common = {
+      descricao,
+      dataEmissao,
+      dataVencimento,
+      valorOriginal: valor,
+      status: original?.status ?? StatusTitulo.ABERTO,
+      tipoTitulo: original?.tipoTitulo ?? TipoTitulo.OUTROS,
+      centroCustoId: this.novaConta.centroCustoId ?? undefined,
+      planoContasId: this.novaConta.planoContaId ?? undefined,
+      contaBancariaId: this.novaConta.contaBancariaId ?? undefined,
+      formaPagamentoId: this.novaConta.formaPagamentoId ?? undefined,
+      observacoes: String(this.novaConta.observacoes ?? '').trim() || undefined,
+    };
+
+    let requisicao: Observable<unknown>;
+    if (this.novaConta.tipo === 'Despesa') {
+      const atual = original as ContasPagarResponse | undefined;
+      const dados: ContasPagarRequest = {
+        ...common,
+        fornecedorId: atual?.fornecedorId ?? entidadeId ?? undefined,
+        funcionarioId: atual?.funcionarioId,
+        tipoFavorecido: atual?.funcionarioId && !atual.fornecedorId
+          ? 'FUNCIONARIO'
+          : (atual?.fornecedorId || entidadeId ? 'FORNECEDOR' : undefined),
+        tipoDocumentoId: atual?.tipoDocumentoId,
+        valorAcrescimoDesconto: atual?.valorAcrescimoDesconto,
+        grupoId: atual?.grupoId,
+        etiquetaId: atual?.etiquetaId,
+        numeroDocumento: atual?.numeroDocumento,
+        valorPago: atual?.valorPago,
+        dataPagamento: atual?.dataPagamento,
+        numeroTitulo: atual?.numeroTitulo || ('CP-' + Date.now()),
+        codigoBarras: atual?.codigoBarras
       };
+      requisicao = this.editingRow
+        ? this.service.updatePagar(this.editingRow.id, dados)
+        : this.service.createPagar(dados);
+    } else {
+      const atual = original as ContasReceberResponse | undefined;
+      const dados: ContasReceberRequest = {
+        ...common,
+        clienteId: atual?.clienteId ?? entidadeId ?? 0,
+        faturaId: atual?.faturaId,
+        valorRecebido: atual?.valorRecebido,
+        valorJuros: atual?.valorJuros,
+        valorMulta: atual?.valorMulta,
+        valorDesconto: atual?.valorDesconto,
+        saldoDevedor: atual?.saldoDevedor,
+        dataRecebimento: atual?.dataRecebimento,
+        numeroTitulo: atual?.numeroTitulo || ('CR-' + Date.now()),
+        numeroDocumento: atual?.numeroDocumento,
+        tipoFavorecido: atual?.tipoFavorecido || 'CLIENTE',
+        seguradoraId: atual?.seguradoraId,
+        valorAcrescimoDesconto: atual?.valorAcrescimoDesconto,
+        valorTarifa: atual?.valorTarifa,
+        etiquetaId: atual?.etiquetaId,
+        tipoDocumentoId: atual?.tipoDocumentoId
+      };
+      requisicao = this.editingRow
+        ? this.service.updateReceber(this.editingRow.id, dados)
+        : this.service.createReceber(dados);
+    }
 
-      let req$: import('rxjs').Observable<any>;
-      const entId = this.entidadeSelecionada ? this.entidadeSelecionada.id : null;
-      if (this.novaConta.tipo === 'Despesa') {
-          const payload = { ...commonPayload, fornecedorId: entId };
-          req$ = this.service.createPagar(payload as any);
+    this.salvando = true;
+    requisicao.pipe(finalize(() => this.salvando = false)).subscribe({
+      next: () => {
+        this.mensagens.add({ severity: 'success', summary: 'Conta salva', detail: 'O lançamento foi persistido com sucesso.' });
+        this.incluirDialogVisible = false;
+        this.editingRow = null;
+        this.entidadeSelecionada = null;
+        this.carregarDados();
+      },
+      error: (err: any) => this.mensagens.add({
+        severity: 'error',
+        summary: 'Falha ao salvar',
+        detail: err?.error?.message || 'Não foi possível salvar o lançamento. Confira os campos e tente novamente.'
+      })
+    });
+  }
+
+  private carregarPaginas<T>(consultar: (pagina: number) => Observable<Pagina<T>>): Observable<T[]> {
+    return consultar(0).pipe(switchMap(primeira => {
+      const demais = Array.from({ length: Math.max(0, primeira.totalPages - 1) }, (_, indice) => consultar(indice + 1));
+      if (!demais.length) return of(primeira.content || []);
+      return forkJoin([of(primeira), ...demais]).pipe(map(paginas => paginas.flatMap(pagina => pagina.content || [])));
+    }));
+  }
+
+  carregarDados(): void {
+    if (this.vencInicio && this.vencFim && this.vencInicio > this.vencFim) {
+      this.mensagens.add({ severity: 'warn', summary: 'Intervalo inválido', detail: 'O início do vencimento deve ser anterior ou igual ao fim.' });
+      return;
+    }
+    this.loading = true;
+    this.selectedRows = [];
+    const dataInicio = this.vencInicio ? this.dataLocal(this.vencInicio) : undefined;
+    const dataFim = this.vencFim ? this.dataLocal(this.vencFim) : undefined;
+    const tamanhoPagina = 100;
+
+    forkJoin({
+      pagar: this.podeVerPagar
+        ? this.carregarPaginas(pagina => this.service.listPagar({ page: pagina, size: tamanhoPagina, dataInicio, dataFim }))
+        : of([] as ContasPagarResponse[]),
+      receber: this.podeVerReceber
+        ? this.carregarPaginas(pagina => this.service.listReceber({ page: pagina, size: tamanhoPagina, dataInicio, dataFim }))
+        : of([] as ContasReceberResponse[])
+    }).subscribe({
+      next: ({ pagar, receber }) => {
+        const listaPagar: UnifiedRow[] = pagar.map((conta: ContasPagarResponse) => {
+          const valorPago = Number(conta.valorPago || 0);
+          const valorPendente = Number(conta.saldoDevedor ?? Math.max(0, Number(conta.valorOriginal) - valorPago));
+          return {
+            chave: 'pagar:' + conta.id,
+            id: conta.id,
+            tipo: 'Despesa',
+            numero: conta.numeroDocumento || conta.numeroTitulo || '-',
+            descricao: conta.descricao,
+            ref: conta.fornecedorId ? 'Fornecedor #' + conta.fornecedorId : 'Funcionário #' + (conta.funcionarioId || '-'),
+            venc: conta.dataVencimento,
+            pagamento: conta.dataPagamento,
+            valor: Number(conta.valorOriginal || 0),
+            valorPg: valorPago,
+            valorPendente,
+            status: conta.status,
+            contaBancariaId: conta.contaBancariaId,
+            centroCustoId: conta.centroCustoId,
+            planoContasId: conta.planoContasId,
+            formaPagamentoId: conta.formaPagamentoId,
+            __original: conta
+          };
+        });
+        const listaReceber: UnifiedRow[] = receber.map((conta: ContasReceberResponse) => {
+          const valorPago = Number(conta.valorRecebido || 0);
+          const valorPendente = Number(conta.saldoDevedor ?? Math.max(0, Number(conta.valorOriginal) - valorPago));
+          return {
+            chave: 'receber:' + conta.id,
+            id: conta.id,
+            tipo: 'Receita',
+            numero: conta.faturaNumero || conta.numeroTitulo || '-',
+            descricao: conta.descricao,
+            ref: conta.faturaId ? 'Fatura #' + conta.faturaId : 'Cliente #' + conta.clienteId,
+            venc: conta.dataVencimento,
+            pagamento: conta.dataRecebimento,
+            valor: Number(conta.valorOriginal || 0),
+            valorPg: valorPago,
+            valorPendente,
+            status: conta.status,
+            contaBancariaId: conta.contaBancariaId,
+            centroCustoId: conta.centroCustoId,
+            planoContasId: conta.planoContasId,
+            formaPagamentoId: conta.formaPagamentoId,
+            __original: conta
+          };
+        });
+        this.rows = [...listaReceber, ...listaPagar].sort((a, b) =>
+          a.venc.localeCompare(b.venc) || a.tipo.localeCompare(b.tipo) || a.id - b.id
+        );
+        this.calcularTotais();
+        this.loading = false;
+      },
+      error: (err: any) => {
+        this.loading = false;
+        this.mensagens.add({
+          severity: 'error',
+          summary: 'Falha ao carregar contas',
+          detail: err?.error?.message || 'Não foi possível carregar os lançamentos do período selecionado.'
+        });
+      }
+    });
+  }
+
+  private somaValores(valores: number[]): number {
+    return Math.round(valores.reduce((total, valor) => total + valor, 0) * 100) / 100;
+  }
+
+  calcularTotais(): void {
+    this.totalReceber = this.somaValores(this.rows.filter(row => row.tipo === 'Receita' && this.emAberto(row)).map(row => row.valorPendente));
+    this.totalPagar = this.somaValores(this.rows.filter(row => row.tipo === 'Despesa' && this.emAberto(row)).map(row => row.valorPendente));
+    this.totalRecebido = this.somaValores(this.rows.filter(row => row.tipo === 'Receita').map(row => row.valorPg));
+    this.totalPago = this.somaValores(this.rows.filter(row => row.tipo === 'Despesa').map(row => row.valorPg));
+  }
+
+  private emAberto(row: UnifiedRow): boolean {
+    return row.status === StatusTitulo.ABERTO || row.status === StatusTitulo.VENCIDO || row.status === StatusTitulo.PROTESTADO;
+  }
+
+  get filteredRows(): UnifiedRow[] {
+    let result = [...this.rows];
+    if (this.filtroTipo !== 'Todas') {
+      switch (this.filtroTipo) {
+        case 'Todas Quitado': result = result.filter(row => row.status === StatusTitulo.PAGO); break;
+        case 'Todas Aberto': result = result.filter(row => this.emAberto(row)); break;
+        case 'Todas Receita': result = result.filter(row => row.tipo === 'Receita'); break;
+        case 'Todas Despesa': result = result.filter(row => row.tipo === 'Despesa'); break;
+        case 'Despesa Quitado': result = result.filter(row => row.tipo === 'Despesa' && row.status === StatusTitulo.PAGO); break;
+        case 'Despesa Aberto': result = result.filter(row => row.tipo === 'Despesa' && this.emAberto(row)); break;
+        case 'Receita Quitado': result = result.filter(row => row.tipo === 'Receita' && row.status === StatusTitulo.PAGO); break;
+        case 'Receita Aberto': result = result.filter(row => row.tipo === 'Receita' && this.emAberto(row)); break;
+      }
+    }
+
+    if (this.vencInicio) {
+      const inicio = this.dataLocal(this.vencInicio);
+      result = result.filter(row => row.venc >= inicio);
+    }
+    if (this.vencFim) {
+      const fim = this.dataLocal(this.vencFim);
+      result = result.filter(row => row.venc <= fim);
+    }
+    if (this.filtroValor !== 'TODOS') {
+      const id = Number(this.filtroValor);
+      switch (this.buscarPor) {
+        case 'conta': result = result.filter(row => row.contaBancariaId === id); break;
+        case 'centroCusto': result = result.filter(row => row.centroCustoId === id); break;
+        case 'planoContas': result = result.filter(row => row.planoContasId === id); break;
+        case 'formaPagamento': result = result.filter(row => row.formaPagamentoId === id); break;
+      }
+    }
+    return result;
+  }
+
+  podeLiquidar(row: UnifiedRow): boolean {
+    return this.emAberto(row) && this.temPermissao(row.tipo === 'Despesa'
+      ? 'perm_contas_pagar_liquidar_parcela_contas_pagar'
+      : 'perm_contas_receber_liquidar_parcela_receber');
+  }
+
+  podeEditar(row: UnifiedRow): boolean {
+    if (!this.emAberto(row)) return false;
+    if (row.tipo === 'Receita' && row.valorPg > 0) return false;
+    return this.temPermissao(row.tipo === 'Despesa'
+      ? 'perm_contas_pagar_editar_contas_pagar'
+      : 'perm_contas_receber_editar_conta_receber');
+  }
+
+  podeExcluir(row: UnifiedRow): boolean {
+    if (!this.emAberto(row) || row.valorPg > 0) return false;
+    return this.temPermissao(row.tipo === 'Despesa'
+      ? 'perm_contas_pagar_excluir_parcela_pagar'
+      : 'perm_contas_receber_excluir_parcela_conta_receber');
+  }
+
+  quitarContas(): void {
+    const selecionadas = this.selectedRows.filter(row => this.podeLiquidar(row));
+    if (!selecionadas.length) {
+      this.mensagens.add({ severity: 'warn', summary: 'Quitação indisponível', detail: 'Selecione uma conta aberta que seu perfil possa liquidar.' });
+      return;
+    }
+    this.selectedRows = selecionadas;
+    this.quitarConfirmVisible = true;
+  }
+
+  private requestRecebimento(row: UnifiedRow): Observable<ContasReceberResponse> {
+    const original = row.__original as ContasReceberResponse;
+    const pagamento: ContasReceberRequest = {
+      descricao: original.descricao,
+      clienteId: original.clienteId,
+      faturaId: original.faturaId,
+      dataEmissao: original.dataEmissao,
+      dataVencimento: original.dataVencimento,
+      dataRecebimento: this.dataLocal(new Date()),
+      valorOriginal: original.valorOriginal,
+      valorRecebido: row.valorPendente,
+      valorJuros: 0,
+      valorMulta: 0,
+      valorDesconto: 0,
+      saldoDevedor: row.valorPendente,
+      status: original.status,
+      tipoTitulo: original.tipoTitulo,
+      formaPagamentoId: original.formaPagamentoId,
+      contaBancariaId: original.contaBancariaId,
+      centroCustoId: original.centroCustoId,
+      planoContasId: original.planoContasId,
+      observacoes: original.observacoes,
+      numeroTitulo: original.numeroTitulo,
+      numeroDocumento: original.numeroDocumento,
+      tipoFavorecido: original.tipoFavorecido,
+      seguradoraId: original.seguradoraId,
+      valorAcrescimoDesconto: original.valorAcrescimoDesconto,
+      valorTarifa: original.valorTarifa,
+      etiquetaId: original.etiquetaId,
+      tipoDocumentoId: original.tipoDocumentoId
+    };
+    return this.service.receberTitulo(row.id, pagamento);
+  }
+
+  confirmarQuitar(): void {
+    if (this.processandoQuitacao || !this.selectedRows.length) return;
+    this.processandoQuitacao = true;
+    const resultados = this.selectedRows.map(row => {
+      const requisicao: Observable<unknown> = row.tipo === 'Despesa'
+        ? this.service.quitarPagar(row.id)
+        : this.requestRecebimento(row);
+      return requisicao.pipe(map(() => true), catchError(() => of(false)));
+    });
+    forkJoin(resultados).pipe(finalize(() => this.processandoQuitacao = false)).subscribe(concluidos => {
+      const totalConcluido = concluidos.filter(Boolean).length;
+      const totalFalhou = concluidos.length - totalConcluido;
+      if (totalConcluido && !totalFalhou) {
+        this.mensagens.add({ severity: 'success', summary: 'Contas quitadas', detail: totalConcluido + ' lançamento(s) liquidado(s).' });
+      } else if (totalConcluido) {
+        this.mensagens.add({ severity: 'warn', summary: 'Quitação parcial', detail: totalConcluido + ' de ' + concluidos.length + ' lançamentos foram liquidados; recarregue e confira os demais.' });
       } else {
-          const payload = { ...commonPayload, clienteId: entId };
-          req$ = this.service.createReceber(payload as any);
+        this.mensagens.add({ severity: 'error', summary: 'Falha na quitação', detail: 'Nenhum lançamento foi liquidado. Confira o caixa e as permissões.' });
       }
-
-      req$.subscribe({
-          next: () => {
-              this.toast.success('Lançamento salvo!');
-              this.incluirDialogVisible = false;
-              this.carregarDados();
-          },
-          error: (err: any) => {
-              console.error(err);
-              this.toast.error('Erro ao salvar lançamento.');
-          }
-      });
-  }
-
-  carregarDados() {
-      this.loading = true;
-      const empresaId = this.service['getTenantId']() || 1;
-      forkJoin({
-          pagar: this.service.listPagar({ empresaId, page: 0, size: 100 }),
-          receber: this.service.listReceber({ empresaId, page: 0, size: 100 })
-      }).subscribe({
-          next: ({ pagar, receber }) => {
-              const listaPagar: UnifiedRow[] = pagar.content.map((p: ContasPagarResponse) => ({
-                  id: p.id,
-                  tipo: 'Despesa',
-                  numero: p.numeroDocumento || '-',
-                  descricao: p.descricao,
-                  ref: `Fornecedor #${p.fornecedorId}`,
-                  venc: p.dataVencimento,
-                  pagamento: p.dataPagamento,
-                  valor: p.valorOriginal,
-                  valorPg: p.valorPago,
-                  pago: p.status === StatusTitulo.PAGO,
-                  status: p.status,
-                  contaBancariaId: p.contaBancariaId,
-                  centroCustoId: p.centroCustoId,
-                  planoContasId: p.planoContasId,
-                  formaPagamentoId: p.formaPagamentoId,
-                  __original: p
-              }));
-
-              const listaReceber: UnifiedRow[] = receber.content.map((r: ContasReceberResponse) => ({
-                  id: r.id,
-                  tipo: 'Receita',
-                  numero: r.faturaNumero || '-',
-                  descricao: r.descricao,
-                  ref: r.faturaId ? `Fatura #${r.faturaId}` : `Cliente #${r.clienteId}`,
-                  venc: r.dataVencimento,
-                  pagamento: r.dataRecebimento,
-                  valor: r.valorOriginal,
-                  valorPg: r.valorRecebido,
-                  pago: r.status === StatusTitulo.PAGO,
-                  status: r.status,
-                  contaBancariaId: r.contaBancariaId,
-                  centroCustoId: r.centroCustoId,
-                  planoContasId: r.planoContasId,
-                  formaPagamentoId: r.formaPagamentoId,
-                  __original: r
-              }));
-
-              this.rows = [...listaReceber, ...listaPagar].sort((a,b) => new Date(a.venc).getTime() - new Date(b.venc).getTime());
-              this.calcularTotais();
-              this.loading = false;
-          },
-          error: (err: any) => {
-              console.error(err);
-              this.toast.error('Erro ao carregar financeiro');
-              this.loading = false;
-          }
-      });
-  }
-
-  calcularTotais() {
-      this.totalReceber = this.rows.filter(r => r.tipo === 'Receita' && !r.pago).reduce((acc, r) => acc + r.valor, 0);
-      this.totalPagar = this.rows.filter(r => r.tipo === 'Despesa' && !r.pago).reduce((acc, r) => acc + r.valor, 0);
-      this.totalRecebido = this.rows.filter(r => r.tipo === 'Receita' && r.pago).reduce((acc, r) => acc + (r.valorPg || 0), 0);
-      this.totalPago = this.rows.filter(r => r.tipo === 'Despesa' && r.pago).reduce((acc, r) => acc + (r.valorPg || 0), 0);
-  }
-
-  get filteredRows() {
-      let result = this.rows;
-
-      // 1. Filtro de Tipo
-      if (this.filtroTipo !== 'Todas') {
-          switch (this.filtroTipo) {
-              case 'Todas Quitado':
-                  result = result.filter(r => r.pago);
-                  break;
-              case 'Todas Aberto':
-                  result = result.filter(r => !r.pago);
-                  break;
-              case 'Todas Receita':
-                  result = result.filter(r => r.tipo === 'Receita');
-                  break;
-              case 'Todas Despesa':
-                  result = result.filter(r => r.tipo === 'Despesa');
-                  break;
-              case 'Despesa Quitado':
-                  result = result.filter(r => r.tipo === 'Despesa' && r.pago);
-                  break;
-              case 'Despesa Aberto':
-                  result = result.filter(r => r.tipo === 'Despesa' && !r.pago);
-                  break;
-              case 'Receita Quitado':
-                  result = result.filter(r => r.tipo === 'Receita' && r.pago);
-                  break;
-              case 'Receita Aberto':
-                  result = result.filter(r => r.tipo === 'Receita' && !r.pago);
-                  break;
-              case 'Transferencias':
-                  result = result.filter(r => 
-                      r.descricao?.toLowerCase().includes('transferência') ||
-                      r.ref?.toLowerCase().includes('transferência')
-                  );
-                  break;
-          }
-      }
-
-      // 2. Filtros Avançados (Vencimento & Buscar Por / Filtro)
-      // Filtro por data
-      if (this.vencInicio) {
-          const start = new Date(this.vencInicio);
-          start.setHours(0, 0, 0, 0);
-          result = result.filter(r => {
-              if (!r.venc) return false;
-              const d = new Date(r.venc + 'T00:00');
-              return d >= start;
-          });
-      }
-      if (this.vencFim) {
-          const end = new Date(this.vencFim);
-          end.setHours(23, 59, 59, 999);
-          result = result.filter(r => {
-              if (!r.venc) return false;
-              const d = new Date(r.venc + 'T00:00');
-              return d <= end;
-          });
-      }
-
-      // Filtro por Caixa, Centro de Custo, Plano de Contas, Forma de Pagamento
-      if (this.buscarPor && this.filtroValor && this.filtroValor !== 'TODOS') {
-          const filterId = Number(this.filtroValor);
-          switch (this.buscarPor) {
-              case 'conta':
-                  result = result.filter(r => r.contaBancariaId === filterId);
-                  break;
-              case 'centroCusto':
-                  result = result.filter(r => r.centroCustoId === filterId);
-                  break;
-              case 'planoContas':
-                  result = result.filter(r => r.planoContasId === filterId);
-                  break;
-              case 'formaPagamento':
-                  result = result.filter(r => r.formaPagamentoId === filterId);
-                  break;
-          }
-      }
-
-      return result;
-  }
-
-  quitarContas() {
-      if (!this.selectedRows.length) {
-          this.toast.warning('Selecione ao menos um item.');
-          return;
-      }
-      this.quitarConfirmVisible = true;
-  }
-
-  confirmarQuitar() {
-      const requests = this.selectedRows.map(row => {
-          if (row.tipo === 'Despesa') {
-              const original = row.__original as ContasPagarResponse;
-              const payload = { ...original, status: StatusTitulo.PAGO, dataPagamento: new Date().toISOString().split('T')[0], valorPago: original.valorOriginal };
-              return this.service.updatePagar(row.id, payload as any);
-          } else {
-              const original = row.__original as ContasReceberResponse;
-               const payload = { ...original, status: StatusTitulo.PAGO, dataRecebimento: new Date().toISOString().split('T')[0], valorRecebido: original.valorOriginal };
-              return this.service.updateReceber(row.id, payload as any);
-          }
-      });
-
-      forkJoin(requests).subscribe({
-          next: () => {
-              this.toast.success(`${this.selectedRows.length} contas quitadas!`);
-              this.quitarConfirmVisible = false;
-              this.selectedRows = [];
-              this.carregarDados();
-          },
-          error: () => this.toast.error('Erro ao quitar contas.')
-      });
+      this.quitarConfirmVisible = false;
+      this.selectedRows = [];
+      this.carregarDados();
+    });
   }
 
   getStatusSeverity(status: StatusTitulo): 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | undefined {
-      switch(status) {
-          case StatusTitulo.PAGO: return 'success';
-          case StatusTitulo.ABERTO: return 'warn';
-          case StatusTitulo.VENCIDO: return 'danger';
-          default: return 'info';
-      }
+    switch (status) {
+      case StatusTitulo.PAGO: return 'success';
+      case StatusTitulo.ABERTO: return 'warn';
+      case StatusTitulo.VENCIDO:
+      case StatusTitulo.PROTESTADO: return 'danger';
+      case StatusTitulo.CANCELADO: return 'secondary';
+      default: return 'info';
+    }
   }
 
   isVencido(row: UnifiedRow): boolean {
-      if (row.pago) return false;
-      const venc = new Date(row.venc);
-      const hoje = new Date();
-      hoje.setHours(0, 0, 0, 0);
-      return venc < hoje;
+    if (row.status === StatusTitulo.PAGO || row.status === StatusTitulo.CANCELADO || !row.venc) return false;
+    const vencimento = this.paraDataPicker(row.venc);
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    return !!vencimento && vencimento < hoje;
   }
 
-  formatDate(dateStr: string): string {
-      if (!dateStr) return '-';
-      try {
-          const date = new Date(dateStr);
-          return date.toLocaleDateString('pt-BR');
-      } catch {
-          return dateStr;
-      }
+  formatDate(dateStr?: string): string {
+    if (!dateStr) return '-';
+    const date = this.paraDataPicker(dateStr);
+    return date ? date.toLocaleDateString('pt-BR') : '-';
   }
 
   getDisplayName(item: any): string {
     if (!item) return '';
-    return item.nome || item.nomeFantasia || item.razaoSocial || item.nomeCompleto || item.pessoaNome || `ID: ${item.id}`;
+    return item.nome || item.nomeFantasia || item.razaoSocial || item.nomeCompleto || item.pessoaNome || ('ID: ' + item.id);
   }
 
-  excluirConta(row: UnifiedRow) {
-      if (!confirm(`Deseja realmente excluir a conta "${row.descricao}"?`)) return;
-
-      const req$ = row.tipo === 'Despesa'
-          ? this.service.deletePagar(row.id)
-          : this.service.deleteReceber(row.id);
-
-      req$.subscribe({
-          next: () => {
-              this.toast.success('Conta excluída com sucesso!');
-              this.carregarDados();
-          },
-          error: (err: any) => {
-              console.error(err);
-              this.toast.error('Erro ao excluir conta.');
-          }
+  excluirConta(row: UnifiedRow): void {
+    if (!this.podeExcluir(row)) {
+      this.mensagens.add({ severity: 'warn', summary: 'Exclusão indisponível', detail: 'Somente contas abertas e autorizadas podem ser excluídas.' });
+      return;
+    }
+    this.confirmacao.confirm({
+      title: 'Excluir lançamento financeiro?',
+      message: 'A conta "' + row.descricao + '" será removida da empresa. A operação é permitida somente enquanto não houver pagamento ou recebimento.',
+      confirmText: 'Excluir conta',
+      cancelText: 'Cancelar',
+      type: 'danger'
+    }).pipe(take(1)).subscribe(confirmado => {
+      if (!confirmado) return;
+      const requisicao = row.tipo === 'Despesa'
+        ? this.service.deletePagar(row.id)
+        : this.service.deleteReceber(row.id);
+      requisicao.subscribe({
+        next: () => {
+          this.mensagens.add({ severity: 'success', summary: 'Conta excluída', detail: 'O lançamento foi removido.' });
+          this.carregarDados();
+        },
+        error: (err: any) => this.mensagens.add({
+          severity: 'error',
+          summary: 'Falha ao excluir',
+          detail: err?.error?.message || 'Não foi possível excluir o lançamento.'
+        })
       });
+    });
   }
 
-  print(mode: string) {
-      this.toast.info('Impressão não implementada');
+  private dataLocal(data: Date | string | null | undefined): string {
+    if (!data) return '';
+    if (typeof data === 'string') return data.slice(0, 10);
+    if (Number.isNaN(data.getTime())) return '';
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, '0');
+    const dia = String(data.getDate()).padStart(2, '0');
+    return ano + '-' + mes + '-' + dia;
+  }
+
+  private paraDataPicker(data?: string | null): Date | null {
+    if (!data) return null;
+    const texto = data.slice(0, 10);
+    const partes = texto.split('-').map(Number);
+    if (partes.length !== 3 || partes.some(parte => !Number.isFinite(parte))) return null;
+    return new Date(partes[0], partes[1] - 1, partes[2]);
   }
 }

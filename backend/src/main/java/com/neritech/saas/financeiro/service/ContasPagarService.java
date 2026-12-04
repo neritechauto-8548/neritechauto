@@ -47,6 +47,22 @@ public class ContasPagarService {
     }
 
     @Transactional(readOnly = true)
+    public Page<ContasPagarResponse> findAll(Long empresaId, LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
+        Page<ContasPagar> contas;
+        if (dataInicio == null && dataFim == null) {
+            contas = repository.findByEmpresaId(empresaId, pageable);
+        } else if (dataInicio == null) {
+            contas = repository.findByEmpresaIdAndDataVencimentoLessThanEqual(empresaId, dataFim, pageable);
+        } else if (dataFim == null) {
+            contas = repository.findByEmpresaIdAndDataVencimentoGreaterThanEqual(empresaId, dataInicio, pageable);
+        } else {
+            contas = repository.findByEmpresaIdAndDataVencimentoBetween(empresaId, dataInicio, dataFim, pageable);
+        }
+        return contas
+                .map(mapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public ContasPagarResponse findById(Long id, Long empresaId) {
         return repository.findByIdAndEmpresaId(id, empresaId)
                 .map(mapper::toResponse)
@@ -107,6 +123,7 @@ public class ContasPagarService {
     }
 
     private ContasPagarResponse criarConta(Long empresaId, ContasPagarRequest request, Long grupoId) {
+        validarValorOriginal(request.valorOriginal());
         if (request.status() == StatusTitulo.PAGO) {
             fechamentoCaixaService.validarCaixaAberto(empresaId, request.dataPagamento() != null ? request.dataPagamento() : LocalDate.now());
         }
@@ -131,6 +148,7 @@ public class ContasPagarService {
 
     @Transactional
     public ContasPagarResponse update(Long id, Long empresaId, ContasPagarRequest request) {
+        validarValorOriginal(request.valorOriginal());
         ContasPagar entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Conta a pagar não encontrada"));
 
@@ -149,13 +167,49 @@ public class ContasPagarService {
         return mapper.toResponse(saved);
     }
 
+    private void validarValorOriginal(java.math.BigDecimal valor) {
+        if (valor == null || valor.compareTo(new java.math.BigDecimal("0.01")) < 0) {
+            throw new IllegalArgumentException("O valor original deve ser maior que zero.");
+        }
+    }
+
+    @Transactional
+    public ContasPagarResponse quitar(Long id, Long empresaId) {
+        ContasPagar entity = repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Conta a pagar não encontrada"));
+        if (entity.getStatus() == StatusTitulo.PAGO || entity.getStatus() == StatusTitulo.CANCELADO) {
+            throw new IllegalStateException("A conta não está aberta para quitação.");
+        }
+
+        LocalDate dataPagamento = LocalDate.now();
+        fechamentoCaixaService.validarCaixaAberto(empresaId, dataPagamento);
+        java.math.BigDecimal valorPago = entity.getValorPago() == null
+                ? java.math.BigDecimal.ZERO
+                : entity.getValorPago();
+        java.math.BigDecimal valorPendente = entity.getValorPendente() == null
+                ? entity.getValorNominal().subtract(valorPago)
+                : entity.getValorPendente();
+        if (valorPendente.signum() <= 0) {
+            throw new IllegalStateException("A conta não possui saldo pendente para quitação.");
+        }
+
+        entity.setValorPago(valorPago.add(valorPendente));
+        entity.setValorPendente(java.math.BigDecimal.ZERO);
+        entity.setDataPagamento(dataPagamento);
+        entity.setStatus(StatusTitulo.PAGO);
+        ContasPagar salva = repository.save(entity);
+        syncFluxoCaixa(salva);
+        return mapper.toResponse(salva);
+    }
+
     @Transactional
     public void delete(Long id, Long empresaId) {
         ContasPagar entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Conta a pagar não encontrada"));
 
-        if (entity.getStatus() == StatusTitulo.PAGO) {
-            fechamentoCaixaService.validarCaixaAberto(empresaId, entity.getDataPagamento() != null ? entity.getDataPagamento() : LocalDate.now());
+        if (entity.getStatus() == StatusTitulo.PAGO
+                || (entity.getValorPago() != null && entity.getValorPago().signum() > 0)) {
+            throw new IllegalStateException("Uma conta com pagamento registrado não pode ser excluída; estorne o pagamento primeiro.");
         }
 
         fluxoCaixaRepository.findByEmpresaIdAndDocumentoIdAndTipoMovimentacao(
@@ -242,16 +296,16 @@ public class ContasPagarService {
 
         if (request.centroCustoId() != null) {
             com.neritech.saas.empresa.domain.DepartamentoContabio depto = departamentoContabioRepository
-                    .findById(request.centroCustoId())
-                    .orElseThrow(() -> new EntityNotFoundException("Departamento não encontrado"));
+                    .findByIdAndEmpresaId(request.centroCustoId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Departamento não encontrado na empresa"));
             entity.setCentroCusto(depto);
         } else {
             entity.setCentroCusto(null);
         }
 
         if (request.planoContasId() != null) {
-            PlanoConta plano = planoContaRepository.findById(request.planoContasId())
-                    .orElseThrow(() -> new EntityNotFoundException("Plano de contas nÃ£o encontrado"));
+            PlanoConta plano = planoContaRepository.findByIdAndEmpresaId(request.planoContasId(), empresaId)
+                    .orElseThrow(() -> new EntityNotFoundException("Plano de contas não encontrado na empresa"));
             entity.setPlanoContas(plano);
         } else {
             entity.setPlanoContas(null);

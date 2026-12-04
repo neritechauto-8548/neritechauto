@@ -50,57 +50,61 @@ public class ContasReceberController {
             @RequestParam(required = false) Long planoContasId,
             @RequestParam(required = false) Long formaPagamentoId,
             Pageable pageable) {
-        Long empresaSessao = usuarioService.getCurrentUser().getEmpresaId();
-        if (empresaId != null && !empresaId.equals(empresaSessao)) {
-            throw new AccessDeniedException("A empresa solicitada não corresponde à empresa da sessão.");
+        if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "O início do vencimento deve ser anterior ou igual ao fim.");
         }
-        Long empresa = empresaSessao;
+        Long empresa = empresaDaSessao(empresaId);
         return ResponseEntity.ok(service.findAll(empresa, termo, dataInicio, dataFim, status, contaBancariaId, centroCustoId, planoContasId, formaPagamentoId, pageable));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_contas_receber_visualizar_contas_receber')")
     @Operation(summary = "Buscar conta a receber por ID")
     public ResponseEntity<ContasReceberResponse> findById(
             @PathVariable Long id,
             @RequestParam(required = false) Long empresaId) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresa = empresaDaSessao(empresaId);
         return ResponseEntity.ok(service.findById(id, empresa));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_contas_receber_adicionar_conta_receber')")
     @Operation(summary = "Criar conta a receber")
     public ResponseEntity<ContasReceberResponse> create(
             @RequestParam(required = false) Long empresaId,
             @Valid @RequestBody ContasReceberRequest request) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresa = empresaDaSessao(empresaId);
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(empresa, request));
     }
 
     @PostMapping("/parcelas")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_contas_receber_adicionar_conta_receber')")
     @Operation(summary = "Criar parcelas de uma conta a receber")
     public ResponseEntity<java.util.List<ContasReceberResponse>> createParcelas(
             @RequestParam(required = false) Long empresaId,
             @RequestBody java.util.List<@Valid ContasReceberRequest> requests) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresa = empresaDaSessao(empresaId);
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createParcelas(empresa, requests));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_contas_receber_editar_conta_receber')")
     @Operation(summary = "Atualizar conta a receber")
     public ResponseEntity<ContasReceberResponse> update(
             @PathVariable Long id,
             @RequestParam(required = false) Long empresaId,
             @Valid @RequestBody ContasReceberRequest request) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresa = empresaDaSessao(empresaId);
         return ResponseEntity.ok(service.update(id, empresa, request));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_contas_receber_excluir_parcela_conta_receber')")
     @Operation(summary = "Excluir conta a receber")
     public ResponseEntity<Void> delete(
             @PathVariable Long id,
             @RequestParam(required = false) Long empresaId) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresa = empresaDaSessao(empresaId);
         service.delete(id, empresa);
         return ResponseEntity.noContent().build();
     }
@@ -114,12 +118,13 @@ public class ContasReceberController {
     }
 
     @PostMapping("/{id}/recebimentos")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_contas_receber_liquidar_parcela_receber')")
     @Operation(summary = "Registrar recebimento parcial/total")
     public ResponseEntity<ContasReceberResponse> receberTitulo(
             @PathVariable Long id,
             @RequestParam(required = false) Long empresaId,
             @RequestBody ContasReceberRequest request) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresa = empresaDaSessao(empresaId);
         return ResponseEntity.ok(service.registrarRecebimento(id, empresa, request));
     }
 
@@ -157,7 +162,7 @@ public class ContasReceberController {
     public ResponseEntity<ContasReceberResponse> desfazerQuitacao(
             @PathVariable Long id,
             @RequestParam(required = false) Long empresaId) {
-        Long empresa = empresaId != null ? empresaId : usuarioService.getCurrentUser().getEmpresaId();
+        Long empresa = empresaDaSessao(empresaId);
         return ResponseEntity.ok(service.desfazerQuitacao(id, empresa));
     }
 
@@ -198,5 +203,13 @@ public class ContasReceberController {
         Resource arquivo = anexoService.obter(empresa, id, anexoId);
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + arquivo.getFilename() + "\"")
                 .body(arquivo);
+    }
+
+    private Long empresaDaSessao(Long empresaIdSolicitada) {
+        Long empresaDaSessao = usuarioService.getCurrentUser().getEmpresaId();
+        if (empresaIdSolicitada != null && !empresaIdSolicitada.equals(empresaDaSessao)) {
+            throw new AccessDeniedException("A empresa solicitada não corresponde à empresa da sessão.");
+        }
+        return empresaDaSessao;
     }
 }

@@ -169,7 +169,7 @@ export class StartupService {
         { route: 'correcoes-estoque', name: 'Ajustes de estoque', type: 'link', icon: 'estoque', permissions: { only: ['ADMIN', 'perm_correcao_estoque_correcao_estoque'] } },
       ] },
       { route: 'financeiro', name: 'Financeiro', type: 'sub', icon: 'financeiro', children: [
-        { route: 'contas', name: 'Contas', type: 'link', icon: 'financeiro' },
+        { route: 'contas', name: 'Contas', type: 'link', icon: 'financeiro', permissions: { only: ['ADMIN', 'perm_contas_pagar_visualizar_contas_pagar', 'perm_contas_receber_visualizar_contas_receber'] } },
         { route: 'receber', name: 'Pagar & Receber', type: 'link', icon: 'financeiro' },
         { route: 'movimentacao-financeira', name: 'Movimentação financeira', type: 'link', icon: 'financeiro', permissions: { only: ['FIN_VIS_CAIXA', 'ADMIN'] } },
         { route: 'boletos', name: 'Boletos bancários', type: 'link', icon: 'document', permissions: { only: ['perm_conta_visualizar_historico_boletos', 'ADMIN'] } },
