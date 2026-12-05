@@ -381,7 +381,7 @@ Arquivos de produto: `FrontEnd/src/app/routes/relatorios/relatorio-venda-direta/
 
 ## Grupo 13 — VD x Financeiro
 
-**Status: PARCIAL — 8/9 controles aplicáveis aprovados (88,9%); 1 bloqueado. Não declarar homologação integral.** A pendência é a referência por data própria de venda, que exige fonte e regra de negócio persistidas. Trabalho desta retomada está local, na branch `neritech/master`.
+**Status: PARCIAL — 8/9 controles aplicáveis aprovados (88,9%); 1 bloqueado. Não declarar homologação integral.** A pendência é a referência por data própria de venda, que exige fonte e regra de negócio persistidas. Implementação, testes e evidências estão versionados na branch `neritech/master` pelo commit `bfe6a87a`.
 
 ### 1. Analisar
 
@@ -432,7 +432,7 @@ Aplicabilidade das 42 seções do catálogo para este alvo:
 | 39 | Aplicável | Uma falha transitória de seleção foi retestada; controles independentes continuaram. |
 | 40 | Aplicável | CSV, PDF, captura de tela e relatórios de execução foram guardados. |
 | 41 | Aplicável | Matriz e checkpoint refletem aprovação parcial e bloqueio real. |
-| 42 | Aplicável | Alterações são revisadas e serão commitadas nesta branch após validação. |
+| 42 | Aplicável | Alterações revisadas e commitadas na branch `neritech/master` (`bfe6a87a`). |
 
 ### 2. Implementar e corrigir
 
