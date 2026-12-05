@@ -816,7 +816,7 @@ A matriz contém nove controles independentes: `REL-18-PERIODO`, `REL-18-CRITERI
 | 39 Correção/reteste | Aplicável: data, Jasper, contraste, landmark e seletores corrigidos e retestados. |
 | 40 Evidências | Aplicável: screenshots, CSV/PDF, contagens, Surefire e runner preservados. |
 | 41 Checkpoint | Aplicável: próximo grupo indicado abaixo. |
-| 42 Resultado/commit | Código, testes e checkpoint do Grupo 18 preparados; commit/publicação pendentes. |
+| 42 Resultado/commit | Implementação e testes no commit `80c0e66bef7fd40c528a52d44a4cb6ba6564a725`; checkpoint registra 7/9 aprovados. Publicação pendente. |
 
 Próximo grupo: **19 — Funcionários**. Manter somente DEV, consultar as referências disponíveis, reutilizar serviços saudáveis e avançar pelos controles independentes.
 
