@@ -340,15 +340,43 @@ Durante a execução, o Playwright encontrou e motivou a correção da precedên
 
 ## Grupo 12 — Venda direta
 
-**Status: IMPLEMENTADO_NAO_VALIDADO, com regras específicas pendentes.**
+**Status: PARCIAL — 13/18 controles aprovados (72,2%); 2 pendentes e 3 bloqueados.** Não declarar homologação integral.
 
-Referências examinadas: 12 - Venda direta.png e 12.1 - Venda direta.png abertas. PDF 12 - Venda direta.pdf identificado pelo inventário e metadados (“Relatório Total por Venda”, A4 retrato, uma página); sem renderização nesta fase.
+### Escopo e implementação
 
-Implementação: tela com escopo/período, empresa da sessão, data de referência, modelos Resumo/Total por venda/Vendedor, situações aberta/autorizada/cancelada, filtros vendedor/cliente/etiquetas, resultado, CSV e PDF. Controller usa somente `VENDA_PRODUTO`, `situacao_venda`, `consultor_responsavel_id`, cliente e itens reais com isolamento por empresa; Jasper gera A4 retrato com campos, total, paginação e estado vazio. Não houve migration.
+A tela consulta ordens `VENDA_PRODUTO` da empresa autenticada e oferece três modelos, situações, vendedor/cliente, CSV e PDF. O período aceita até 12 meses e tem cinco atalhos. As referências sem campo/regra persistidos (data de venda, cancelamento e etiqueta vinculada) ficam desabilitadas na interface e são recusadas pela API. O controller usa `TenantContext`; PDF Jasper A4 retrato exibe empresa, linhas, valores e estado vazio. Sem migrations.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioVendaDiretaController.java`; `backend/src/main/resources/reports/venda_direta_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-venda-direta/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/`. Inventário e matriz atualizados.
+Correções implementadas: agrupamento por vendedor e localidade `pt-BR` no PDF; limites e validações de período/status; escapes de fórmulas CSV; revogação tardia de URL PDF; desabilitação justificada de filtros sem suporte persistido; layout responsivo; Escape do multiselect fecha o painel interno sem fechar o diálogo; exportações só habilitam após resultado. A auditoria Axe encontrou três contrastes abaixo de AA e semântica duplicada (`main`/`banner`); as cores de texto auxiliar passaram a `#667085` e os wrappers duplicados foram trocados por contêineres comuns.
 
-Pendências de negócio registradas: o domínio não possui data própria de venda nem de cancelamento para escolher as referências do filtro; há definições de etiquetas de venda direta, mas não vínculo persistido entre elas e vendas; NFS-e do Grupo 11 ainda não possui fonte persistida. Não foram executados builds, testes, serviços, banco/Flyway ou QA visual. Próximo grupo: 13.
+### Validação mais recente
+
+- Ambiente: PostgreSQL DEV `127.0.0.1:5434/nerisys`, PostgreSQL 16.16; `SELECT 1`; Flyway 31 migrations, versão 386, sem pendências; backend e Angular responderam health checks. Nenhuma alteração de schema.
+- `bash scripts/dev/test-relatorio-venda-direta.sh --start`: Playwright 3/3 (setup de autenticação real, fluxo funcional e isolamento QA entre duas empresas), 32,5 s de testes, 113 s totais incluindo inicialização/health. Após correção de acessibilidade, o resultado final foi 3/3; o scan Axe retornou zero violações.
+- Uma execução intermediária sem `--start` parou no health check porque o backend já não estava ativo; fixture foi limpa. Reexecução com `--start` validou serviços e passou. Limpeza final do teste: cinco ordens, cliente QA secundário e funcionário sintético removidos; bloco `DO` confirmou ausência de resíduos.
+- Os cinco testes unitários `RelatorioVendaDiretaControllerTest` foram executados anteriormente e passaram; backend permaneceu sem alteração desde então, portanto a evidência é reutilizada.
+- Um reteste de acessibilidade reprovou somente o marco banner duplicado após corrigir contraste e main; a correção subsequente foi validada na rodada final aprovada.
+
+### Matriz
+
+17 controles existentes: 12 aprovados, 1 pendente, 3 bloqueados; foram acrescentados controles independentes para acessibilidade (aprovado) e desempenho (pendente). Total atual: 18; aprovados 13, pendentes 2, bloqueados 3; nenhum reprovado ou não aplicável.
+
+- Pendente `REL-12-FILTRO-CLIENTE`: evidência de cliente único existe, mas alternância/combinação entre clientes distintos não foi comprovada. Três tentativas de interação já foram usadas; não repetir sem uma estratégia diferente.
+- Pendente `REL-12-PERFORMANCE`: faltam orçamento P95 do produto e benchmarking com volumes representativos. Os 16,1 s e 6,7 s medidos são duração de cenários E2E completos, não latência isolada.
+- Bloqueado `REL-12-DATAS-INDISPONIVEIS`: domínio não persiste datas próprias de venda/cancelamento.
+- Bloqueado `REL-12-ETIQUETAS`: não existe associação persistida entre etiqueta e venda.
+- Bloqueado `REL-12-PERMISSOES`: não há usuário QA autenticado sem privilégio; não modificar permissões de contas existentes.
+
+### Aplicabilidade do catálogo de 42 seções
+
+Aplicáveis: **01–09, 12–15, 18–33, 35–42** — total de 37, cobrindo ambiente, análise, regras, filtros, status, vínculos consultados, integridade, API/DB, arquitetura, segurança, permissões, tenant, privacidade, interface, formulários, feedback, responsividade, acessibilidade, desempenho, relatório/exportação, Playwright, cenários negativos, correção, evidências, checkpoint e parecer.
+
+Não aplicáveis, com justificativa: **10** (a tela não recebe documentos brasileiros nem campos sujeitos a máscaras); **11** (relatório somente leitura, sem CRUD); **16** (não cria nem finaliza venda, apenas consulta o ciclo já persistido); **17** (não grava nem dispara efeitos em módulos dependentes); **34** (sem integração externa). O uso de dados de clientes em relatórios/exportações continua coberto por segurança e LGPD (23 e 26).
+
+### Evidências
+
+Fixtures SQL e runner: `qa-referencias/relatorio/fixtures/grupo12-criar.sql`, `grupo12-limpar.sql`, `scripts/dev/test-relatorio-venda-direta.sh`. E2E: `FrontEnd/tests/10-relatorios/central-relatorios/venda-direta.spec.ts`. PDFs/CSV locais: `FrontEnd/playwright/artifacts/venda-direta-12.pdf` (4.855 bytes), `venda-direta-12-vazio.pdf` (1.953 bytes), `venda-direta-12-empresa-b.pdf` (3.826 bytes), CSVs de ambas empresas. PDFs A4 retrato, uma página; conteúdo e isolamento conferidos por extração textual. Capturas responsivas 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px. Os artefatos contêm dados sintéticos QA e ficam fora do commit.
+
+Arquivos de produto: `FrontEnd/src/app/routes/relatorios/relatorio-venda-direta/`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/`; `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioVendaDiretaController.java`; `backend/src/main/resources/reports/venda_direta_relatorio.jrxml`. Nenhuma conclusão integral enquanto houver pendências/bloqueios aplicáveis.
 
 
 ## Grupo 13 — VD x Financeiro

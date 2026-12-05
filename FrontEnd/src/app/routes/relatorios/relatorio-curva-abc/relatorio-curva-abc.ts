@@ -79,6 +79,7 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
   private readonly router = inject(Router);
   private overlayRef?: OverlayRef;
   telaCheia = false;
+  navegacaoMobileAberta = false;
   isFaturamento = false;
   isAuditoria = false;
   isCusto = false;
@@ -331,11 +332,21 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
     });
     this.overlayRef.attach(new TemplatePortal(this.reportPortal, this.viewContainer));
     this.overlayRef.backdropClick().subscribe(() => this.fecharRelatorios());
-    this.overlayRef.keydownEvents().subscribe(event => { if (event.key === 'Escape') this.fecharRelatorios(); });
+    this.overlayRef.keydownEvents().subscribe(event => {
+      if (event.key !== 'Escape' || this.temMultiselectAberto()) return;
+      this.fecharRelatorios();
+    });
   }
   ngOnDestroy(): void { this.fecharPreview(); this.overlayRef?.dispose(); }
+  private temMultiselectAberto(): boolean {
+    return Array.from(document.querySelectorAll<HTMLElement>('.p-multiselect-overlay')).some(painel => {
+      const estilo = window.getComputedStyle(painel);
+      return estilo.display !== 'none' && estilo.visibility !== 'hidden' && painel.getClientRects().length > 0;
+    });
+  }
   fecharRelatorios(): void { this.overlayRef?.dispose(); this.overlayRef=undefined; void this.router.navigateByUrl('/home'); }
   abrirRelatorio(item:string): void {
+    this.navegacaoMobileAberta = false;
     this.isFornecedores=this.isServicos=this.isCompras=this.isComprasDevolvidas=this.isCotacoes=this.isCurvaAbcCompras=this.isCurvaAbcEstoque=this.isEntregaMateriais=this.isEstoqueConsolidado=this.isEstoqueMinimo=this.isPecas=this.isInsumos=this.isFabricantesPecas=this.isRelatorioGruposPecas=this.isRelatorioKits=this.isRelatorioContasPagar=this.isRelatorioContasReceber=this.isRelatorioBalancete=this.isRelatorioFluxoCaixa=this.isRelatorioMovimentoCaixa=this.isRelatorioDre=this.isRelatorioDrePlanos=this.isRelatorioBoletos=this.isRelatorioPlanoContas=this.isRelatorioTiposDocumento=this.isRelatorioNotaFiscal=this.isRelatorioVendasCst=this.isRelatorioNcm=false;
     if(item==='Seguradoras'){this.isSeguradoras=true;this.isAreas=this.isCustoHora=this.isHorasVendidas=this.isComissaoFuncionario=this.isComissaoFinanceiro=this.isComissaoMovimentacao=this.isRelatorioFuncionarios=this.isVeiculosSemMovimentacao=this.isHistoricoVeiculos=this.isRelatorioVeiculos=this.isClientesSemMovimentacao=this.isClientesCadastro=this.isOsNota=this.isOsFinanceiro=this.isOrdensServico=this.isMovimentoDiario=this.isFaturamento=this.isAuditoria=this.isCusto=this.isPatio=this.isServicosFuturos=this.isProximasRevisoes=this.isVendaDireta=this.isVdFinanceiro=false;this.categoriaExpandida='Gestão de recursos';void this.router.navigateByUrl('/relatorios/seguradoras');return;}
     if(item==='Fornecedores'){this.isFornecedores=true;this.isSeguradoras=this.isAreas=this.isCustoHora=this.isHorasVendidas=this.isComissaoFuncionario=this.isComissaoFinanceiro=this.isComissaoMovimentacao=this.isRelatorioFuncionarios=this.isVeiculosSemMovimentacao=this.isHistoricoVeiculos=this.isRelatorioVeiculos=this.isClientesSemMovimentacao=this.isClientesCadastro=this.isOsNota=this.isOsFinanceiro=this.isOrdensServico=this.isMovimentoDiario=this.isFaturamento=this.isAuditoria=this.isCusto=this.isPatio=this.isServicosFuturos=this.isProximasRevisoes=this.isVendaDireta=this.isVdFinanceiro=false;this.categoriaExpandida='Gestão de recursos';void this.router.navigateByUrl('/relatorios/fornecedores');return;}
@@ -410,6 +421,7 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
     this.overlayRef?.updatePositionStrategy(this.overlay.position().global().top(this.telaCheia?'0':'6px').left(this.telaCheia?'0':'6px'));
   }
   alternarCategoria(nome: string): void { this.categoriaExpandida = this.categoriaExpandida===nome ? '' : nome; }
+  alternarNavegacaoMobile(): void { this.navegacaoMobileAberta = !this.navegacaoMobileAberta; }
   itensVisiveis(itens: string[]): string[] {
     const busca=this.buscaRelatorio.trim().toLocaleLowerCase('pt-BR');
     return busca ? itens.filter(item=>item.toLocaleLowerCase('pt-BR').includes(busca)) : itens;
