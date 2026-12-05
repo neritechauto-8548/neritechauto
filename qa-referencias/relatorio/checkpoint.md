@@ -1048,7 +1048,7 @@ Checkpoint seguinte: **Grupo 20 — Comissão por movimentação**. Reutilizar D
 | 39 | Aplicável | Defeitos encontrados foram corrigidos e retestados dentro do limite por causa raiz. |
 | 40 | Aplicável | Capturas, CSV, PDFs, contagens e relatórios de teste foram preservados localmente. |
 | 41 | Aplicável | Matriz e checkpoint permitem retomar diretamente os bloqueios/pendências. |
-| 42 | Aplicável | Lote incremental, checkpoint e matriz versionados juntos em `neritech/master`; confirmar SHA e remoto no histórico Git. |
+| 42 | Aplicável | Lote incremental publicado em `neritech/master`, commit `33a4b514f5734052922211b34cd7d788d44486a3`; SHA remoto confirmado. |
 
 ### 2. Implementar e corrigir
 
@@ -1078,7 +1078,7 @@ Checkpoint seguinte: **Grupo 20 — Comissão por movimentação**. Reutilizar D
 
 - Parecer: **PARCIAL em DEV**, não HML/PRD. Não há aprovações inventadas: os bloqueios e pendências permanecem explícitos apesar dos testes aprovados.
 - Grupo 21 foi concluído neste lote e a próxima etapa contínua é **Grupo 22 — Comissão por funcionário**. Reutilizar serviços, matriz e fixtures, analisar os controles ainda pendentes sem repetir Grupo 21.
-- Conferência de continuidade: o Grupo 21 está versionado como lote incremental na branch `neritech/master`; consultar `git log` e remoto antes de retomar para confirmar o SHA publicado.
+- Alterações do Grupo 21 publicadas em `origin/neritech/master`, commit `33a4b514f5734052922211b34cd7d788d44486a3`; `git ls-remote` confirmou o mesmo SHA. Próximo controle independente: Grupo 22 — Comissão por funcionário.
 
 ## Grupo 22 — Comissão por funcionário
 
