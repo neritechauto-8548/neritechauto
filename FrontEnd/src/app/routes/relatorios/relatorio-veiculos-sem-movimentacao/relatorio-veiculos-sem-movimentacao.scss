@@ -1,1 +1,6 @@
 @import '../relatorio-clientes-sem-movimentacao/relatorio-clientes-sem-movimentacao.scss';.sort button span{color:#98a2b3}.sort button.selected span{color:#1d3e9b}.sort{margin-top:8px}
+
+.clientes-page .body > small,
+.clientes-page .inactive small {
+  color: #667085;
+}

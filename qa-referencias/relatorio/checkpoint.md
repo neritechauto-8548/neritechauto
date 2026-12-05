@@ -742,15 +742,83 @@ Próximo grupo: **18 — Veículos sem movimentação**. Reutilizar ambiente e s
 
 ## Grupo 18 — Veículos sem movimentação
 
-**Status: PENDENTE, com semântica da data do movimento em BLOQUEADO.**
+**Parecer DEV: PARCIAL — 7 de 9 controles aprovados; 1 pendente de perfil QA e 1 bloqueado pela indisponibilidade das referências originais.** O Grupo 18 não está homologado integralmente.
 
-Referências examinadas individualmente: 18 - Veiculos sem movimentação.png e 18.1 - Veiculos sem movimentação.png. O PDF não foi renderizado nesta etapa.
+**Escopo:** rota `/relatorios/veiculos-sem-movimentacao`, API `/api/v1/relatorios/veiculos-sem-movimentacao` e `/pdf`. Relatório somente leitura de veículos que não tiveram O.S. com situação/tipo selecionados dentro do período, com filtro de cliente inativo, cinco ordenações, tabela, CSV e PDF Jasper. Nenhum HML/PRD ou módulo externo foi alterado.
 
-Implementados atalhos e intervalo, estados da O.S., tipos de `TipoOS` incluindo Cortesia e Perda total, ordenação por cliente/marca/modelo/última entrada/placa, inclusão de veículos ligados a clientes INATIVO, resultado, CSV e Jasper PDF. A ausência de movimento é calculada por `ordens_servico.data_cadastro` no período e pelo estado/tipo selecionados; confirmar qual marco temporal de O.S. deve definir movimento.
+### 1. Analisar
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioVeiculosSemMovimentacaoController.java`; `backend/src/main/resources/reports/veiculos_sem_movimentacao.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-veiculos-sem-movimentacao/`; `relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+Retomada do checkpoint/matriz existentes. As referências estão catalogadas, mas as duas PNGs e o PDF original não existem no workspace atual. A semântica foi comparada com o domínio: `ConsultaOrdemServicoService.DataReferencia.ENTRADA` define entrada como `coalesce(os.data_abertura, os.data_cadastro)`. O controller do relatório usava só `data_cadastro`, que é auditoria de criação; essa divergência não representava a data de entrada da O.S.
 
-Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo grupo: 19.
+### 2. Implementar e corrigir
+
+Alinhado filtro do período e coluna “Última entrada” a `coalesce(data_abertura,data_cadastro)`, preservando fallback para O.S. legadas sem `data_abertura`. Removido limite silencioso de 20.000 veículos que truncava a listagem sem aviso. Critérios editados agora invalidam resultado anterior e desabilitam CSV/PDF até nova consulta. CSV neutraliza valores que começam com caracteres de fórmula; PDF só habilita após consulta. Corrigidos ordem XML inválida dos bands Jasper, ausência da empresa no PDF e vazio, nested `<main>`, contraste dos textos auxiliares, região da tabela nomeada/focável e seletores Playwright ambíguos. Sem migration.
+
+### 3. Testar e retestar
+
+- PostgreSQL DEV `127.0.0.1:5434/nerisys`: `SELECT 1` e autenticação aprovados; Flyway com 31 migrations até V386, sem migration pendente ou checksum divergente.
+- JUnit Jasper direcionado: 2/2, sem falha/erro/skip, 2,031 s de testes (runner 7 s); verifica PDF com linhas e vazio, empresa/período, conteúdo e data de última entrada.
+- Playwright direcionado final: 4/4, sem falha/skip/flaky, 33,5 s; inclui setup com login real, critérios/data, estado vazio/erro, validação local, CSV, PDF, sessão QA 02, acessibilidade, foco da tabela e larguras 320–1920. Após o reforço de foco da tabela, o spec principal e setup passaram novamente 2/2 em 27,2 s.
+- Startup/health DEV na última rodada: backend 29 s, Angular 56 s, health 1 s, total 85 s. A suíte usou PostgreSQL, backend e Angular DEV; nenhuma migration foi aplicada.
+- Fixture QA isolada: os seis marcadores esperados da empresa QA 01 (`Q18A01`, `Q18A02`, `Q18A04`, `Q18A06`, `Q18A07`, `Q18A08`) e um marcador QA 02 (`Q18B02`) coincidem com o PostgreSQL. O PDF QA 01 possui oito linhas no total porque inclui dois veículos de QA preexistentes sem marcador REL-18; o runner compara separadamente os marcadores da fixture e não os confunde com dados sintéticos desta execução.
+- O teste de fronteira distingue criação e entrada: O.S. criada no período, mas com `data_abertura` de 30 dias antes, não elimina o veículo; O.S. com entrada recente o elimina; `data_abertura` nula usa a data de cadastro como fallback. Situações aberta/autorizada/fechada, tipo, inativos e ordenações foram exercitados.
+- PDF real A4 retrato, uma página; conteúdo, data e tenant validados. CSV UTF-8 com BOM; fórmula iniciada por `=` neutralizada. Cleanup do runner removeu a fixture e confirmou zero resíduos.
+- Regressão global não executada: o marco atual foi o teste direcionado da tela e regressão ampla fica para o encerramento do módulo de relatórios.
+
+### 4. Validar
+
+Evidências locais não versionadas: `FrontEnd/playwright/artifacts/relatorio-veiculos-sem-movimentacao-18.png`, `-mobile.png`, `-pdf-render.png`, `-counts.json`, `-empresa-b.pdf`, `-pdf` e `-csv`; `FrontEnd/tests/10-relatorios/central-relatorios/veiculos-sem-movimentacao.spec.ts`; `backend/target/surefire-reports/com.neritech.saas.relatorios.RelatorioVeiculosSemMovimentacaoJasperTemplateTest.txt`. Runner: `scripts/dev/test-relatorio-veiculos-sem-movimentacao.sh`. Um run intermediário encontrou contraste baixo e seletor de menu ambíguo; ambos foram corrigidos e o teste final passou.
+
+### 5. Homologar
+
+A matriz contém nove controles independentes: `REL-18-PERIODO`, `REL-18-CRITERIOS`, `REL-18-EXPORTACAO`, `REL-18-TENANT`, `REL-18-SEGURANCA`, `REL-18-INTERFACE` e `REL-18-ACESSIBILIDADE` **APROVADOS**; `REL-18-PERMISSAO` **PENDENTE** (seed DEV disponível só fornece atores ADMIN, sem usuário para provar permissão explícita e negação 403); `REL-18-FIDELIDADE` **BLOQUEADO** (referências PNG/PDF catalogadas por hash/caminho, mas ausentes do workspace). Não declarar homologação integral.
+
+| Seção do catálogo (42) | Aplicabilidade/evidência neste relatório |
+|---|---|
+| 01 Identificação | Aplicável: Grupo 18 — Veículos sem movimentação. |
+| 02 Perfil profissional | Não aplicável: papel do executor não constitui critério de produto. |
+| 03 Execução | Aplicável: ciclo de cinco etapas e tempos registrados. |
+| 04 Ambiente | Aplicável: DEV, PG16, Spring, Angular e Playwright validados. |
+| 05 Engenharia reversa | Aplicável: referência catalogada e semântica do domínio consultada. |
+| 06 Inventário funcional | Aplicável: período, filtros, ordenação, inativos, tabela, CSV e PDF. |
+| 07 Matriz | Aplicável: nove controles independentes com status/evidência. |
+| 08 Regras de negócio | Aplicável: ausência de movimento, entrada e estado/tipo exercitados. |
+| 09 Campos | Aplicável: período, empresa, situação, tipo, cliente e colunas testados. |
+| 10 Máscaras | Não aplicável: sem campo de documento ou máscara. |
+| 11 CRUD | Não aplicável: relatório somente leitura. |
+| 12 Ações | Aplicável: visualizar, resetar, CSV e PDF. |
+| 13 Busca/filtros/tabelas | Aplicável: filtros e cinco ordenações verificados. |
+| 14 Ciclo de vida | Aplicável: estados aberta, autorizada e fechada comparados. |
+| 15 Fluxos relacionados | Aplicável: O.S., veículo e cliente são lidos; não há mutação. |
+| 16 Jornadas ponta a ponta | Não aplicável: criar/fechar O.S. é fluxo de outro módulo. |
+| 17 Impactos dependentes | Aplicável: regra compartilhada de data ENTRADA consultada. |
+| 18 Integridade transacional | Não aplicável à tela: sem escrita de negócio; fixture DEV transacional foi limpa. |
+| 19 Validação backend | Aplicável: período, situações e tipos validados na API. |
+| 20 APIs | Aplicável: consulta JSON e PDF exercitados com autenticação. |
+| 21 PostgreSQL/Flyway | Aplicável: resultado confrontado com PG; sem migration. |
+| 22 Arquitetura | Aplicável: controller SQL, Angular e Jasper revisados. |
+| 23 Segurança | Aplicável: acesso anônimo negado; CSV protegido contra fórmula. |
+| 24 Papéis/permissões | Aplicável, pendente: falta ator QA não ADMIN. |
+| 25 Multi-tenant | Aplicável: sessão QA 01 e QA 02 isoladas em API/PDF. |
+| 26 LGPD/auditoria | Aplicável: dados limitados à sessão; saída CSV neutraliza fórmulas. |
+| 27 UI/design | Aplicável: estados e tabela capturados no DEV. |
+| 28 Tipografia | Aplicável: Jasper renderizado; comparação com original bloqueada. |
+| 29 Formulários/modais | Não aplicável: sem formulário/modal; filtros são controles inline. |
+| 30 Estados/feedback | Aplicável: vazio, falha 503 e validação local testados. |
+| 31 Responsividade | Aplicável: viewport móvel e sweep 320–1920, sem overflow de página. |
+| 32 Acessibilidade | Aplicável: Axe sem violações, região de tabela nomeada e focável. |
+| 33 Performance | Não aplicável: sem SLA/volume definidos para benchmark. |
+| 34 Integrações externas | Não aplicável: nenhuma integração externa. |
+| 35 Relatórios/exportação/impressão | Aplicável: CSV e PDFs real preenchido/vazio validados. |
+| 36 Playwright/autenticação real | Aplicável: login QA real; chamada anônima negada. |
+| 37 Seleção de testes | Aplicável: JUnit Jasper e Playwright direcionados; sem regressão global. |
+| 38 Dados sintéticos/casos negativos | Aplicável: fronteiras de data, estados, vazio/erro, tenants e CSV fórmula. |
+| 39 Correção/reteste | Aplicável: data, Jasper, contraste, landmark e seletores corrigidos e retestados. |
+| 40 Evidências | Aplicável: screenshots, CSV/PDF, contagens, Surefire e runner preservados. |
+| 41 Checkpoint | Aplicável: próximo grupo indicado abaixo. |
+| 42 Resultado/commit | Código, testes e checkpoint do Grupo 18 preparados; commit/publicação pendentes. |
+
+Próximo grupo: **19 — Funcionários**. Manter somente DEV, consultar as referências disponíveis, reutilizar serviços saudáveis e avançar pelos controles independentes.
 
 ## Grupo 19 — Funcionários
 
