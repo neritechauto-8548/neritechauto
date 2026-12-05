@@ -83,6 +83,7 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
   isFaturamento = false;
   isAuditoria = false;
   isCusto = false;
+  isRelatorioCurvaAbc = false;
   isPatio = false;
   isServicosFuturos = false;
   isProximasRevisoes = false;
@@ -223,6 +224,7 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
   previewSafeUrl: SafeResourceUrl | null = null;
 
   ngAfterViewInit(): void {
+    this.isRelatorioCurvaAbc = this.router.url.endsWith('/relatorios/curva-abc');
     this.isFaturamento = this.router.url.includes('/faturamento');
     this.isAuditoria = this.router.url.includes('/auditoria');
     this.isCusto = this.router.url.includes('/custo');
@@ -313,6 +315,7 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
     if(this.isRelatorioNotaFiscal)this.categoriaExpandida='Fiscal';
     if(this.isRelatorioFuncionarios)this.categoriaExpandida='Gestão de pessoas';
     if(this.isClientesCadastro) this.categoriaExpandida='Clientes';
+    if(this.isClientesSemMovimentacao || this.isRelatorioVeiculos || this.isHistoricoVeiculos || this.isVeiculosSemMovimentacao) this.categoriaExpandida='Clientes';
     if(this.isMovimentoDiario) this.categoriaExpandida='Orçamentos & Serv.';
     if (this.isPatio) this.categoriaExpandida = '';
     if (this.isServicosFuturos) this.categoriaExpandida = 'Agendamentos';
@@ -347,6 +350,7 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
   fecharRelatorios(): void { this.overlayRef?.dispose(); this.overlayRef=undefined; void this.router.navigateByUrl('/home'); }
   abrirRelatorio(item:string): void {
     this.navegacaoMobileAberta = false;
+    this.isRelatorioCurvaAbc = false;
     this.isFornecedores=this.isServicos=this.isCompras=this.isComprasDevolvidas=this.isCotacoes=this.isCurvaAbcCompras=this.isCurvaAbcEstoque=this.isEntregaMateriais=this.isEstoqueConsolidado=this.isEstoqueMinimo=this.isPecas=this.isInsumos=this.isFabricantesPecas=this.isRelatorioGruposPecas=this.isRelatorioKits=this.isRelatorioContasPagar=this.isRelatorioContasReceber=this.isRelatorioBalancete=this.isRelatorioFluxoCaixa=this.isRelatorioMovimentoCaixa=this.isRelatorioDre=this.isRelatorioDrePlanos=this.isRelatorioBoletos=this.isRelatorioPlanoContas=this.isRelatorioTiposDocumento=this.isRelatorioNotaFiscal=this.isRelatorioVendasCst=this.isRelatorioNcm=false;
     if(item==='Seguradoras'){this.isSeguradoras=true;this.isAreas=this.isCustoHora=this.isHorasVendidas=this.isComissaoFuncionario=this.isComissaoFinanceiro=this.isComissaoMovimentacao=this.isRelatorioFuncionarios=this.isVeiculosSemMovimentacao=this.isHistoricoVeiculos=this.isRelatorioVeiculos=this.isClientesSemMovimentacao=this.isClientesCadastro=this.isOsNota=this.isOsFinanceiro=this.isOrdensServico=this.isMovimentoDiario=this.isFaturamento=this.isAuditoria=this.isCusto=this.isPatio=this.isServicosFuturos=this.isProximasRevisoes=this.isVendaDireta=this.isVdFinanceiro=false;this.categoriaExpandida='Gestão de recursos';void this.router.navigateByUrl('/relatorios/seguradoras');return;}
     if(item==='Fornecedores'){this.isFornecedores=true;this.isSeguradoras=this.isAreas=this.isCustoHora=this.isHorasVendidas=this.isComissaoFuncionario=this.isComissaoFinanceiro=this.isComissaoMovimentacao=this.isRelatorioFuncionarios=this.isVeiculosSemMovimentacao=this.isHistoricoVeiculos=this.isRelatorioVeiculos=this.isClientesSemMovimentacao=this.isClientesCadastro=this.isOsNota=this.isOsFinanceiro=this.isOrdensServico=this.isMovimentoDiario=this.isFaturamento=this.isAuditoria=this.isCusto=this.isPatio=this.isServicosFuturos=this.isProximasRevisoes=this.isVendaDireta=this.isVdFinanceiro=false;this.categoriaExpandida='Gestão de recursos';void this.router.navigateByUrl('/relatorios/fornecedores');return;}
@@ -403,7 +407,7 @@ export class RelatorioCurvaAbc implements AfterViewInit, OnDestroy {
     this.isRelatorioFuncionarios=false;
     this.isComissaoMovimentacao=false;
     this.isFaturamento=false;this.isAuditoria=false;this.isCusto=false;this.isPatio=false;this.isServicosFuturos=false;this.isProximasRevisoes=false;this.isOrdensServico=false;this.isOsFinanceiro=false;this.isOsNota=false;this.isVendaDireta=false;this.isVdFinanceiro=false;
-    if(item==='Curva ABC'){this.isFaturamento=false;this.isAuditoria=false;this.isCusto=false;this.isPatio=false;this.isServicosFuturos=false;void this.router.navigateByUrl('/relatorios/curva-abc');}
+    if(item==='Curva ABC'){this.isRelatorioCurvaAbc=true;this.isFaturamento=false;this.isAuditoria=false;this.isCusto=false;this.isPatio=false;this.isServicosFuturos=false;void this.router.navigateByUrl('/relatorios/curva-abc');}
     else if(item==='Faturamento'){this.isFaturamento=true;this.isAuditoria=false;this.isCusto=false;this.isPatio=false;this.isServicosFuturos=false;void this.router.navigateByUrl('/relatorios/faturamento');}
     else if(item==='Auditoria'){this.isFaturamento=false;this.isAuditoria=true;this.isCusto=false;this.isPatio=false;this.isServicosFuturos=false;void this.router.navigateByUrl('/relatorios/auditoria');}
     else if(item==='Custo'){this.isFaturamento=false;this.isAuditoria=false;this.isCusto=true;this.isPatio=false;this.isServicosFuturos=false;void this.router.navigateByUrl('/relatorios/custo');}

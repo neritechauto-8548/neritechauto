@@ -579,15 +579,88 @@ Matriz atualizada: `REL-15-LIMITE`, `REL-15-CRITERIOS`, `REL-15-INATIVOS`, `REL-
 
 ## Grupo 16 — Veículos
 
-**Status: PENDENTE.**
+**Parecer DEV: PARCIAL — 7 de 9 controles aprovados; 1 pendente de perfil QA e 1 bloqueado pela indisponibilidade das referências originais.** O sistema continua no Grupo 17; este parecer não declara homologação integral do conjunto de relatórios.
 
-Referência examinada: 16 - Veiculos.png. O PDF não foi renderizado nesta etapa.
+### 1. Analisar
 
-Implementada listagem completa da empresa autenticada, sem filtros, com relações de cliente, marca, modelo e ano; resultado, CSV e Jasper PDF. Sem alteração de schema.
+Escopo: relatório read-only de todos os veículos da empresa autenticada, campos apresentados, navegação, estado vazio, CSV, PDF Jasper, autenticação e isolamento. O inventário cataloga `16 - Veiculos.png` e `16 - veiculos.pdf`, mas os arquivos originais não estão no workspace atual. O checkpoint histórico registra exame da imagem; nesta retomada, sem o ativo original, não é possível reproduzir comparação visual ou validar fidelidade ao PDF de referência. O layout foi verificado funcionalmente em captura real.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioVeiculosController.java`; `backend/src/main/resources/reports/relatorio_veiculos.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-veiculos/`; `relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+A consulta original referenciava `veiculos.valor_estimado`, coluna ausente no schema. A correção removeu esse valor não suportado; nenhum preço ou estimativa foi inferido. A consulta passou a devolver todos os veículos, sem limite arbitrário, com joins tenant-scoped para cliente e catálogos. O ano vem do catálogo quando ligado e dos anos informados no veículo como fallback; relacionamentos de catálogo ausentes não ocultam a linha.
 
-Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo grupo implementado: 17.
+### 2. Implementar e corrigir
+
+- Controller alinhado ao schema e aos dados existentes; tenant aplicado na entidade e nas relações.
+- Tela lista os campos de veículo e representa campos/catálogos ausentes com `—`; resultados antigos não substituem consultas novas.
+- CSV com BOM, 11 colunas, escape de aspas e neutralização de valores que possam ser interpretados como fórmula.
+- PDF Jasper paisagem com dados, total e template compatível com linhas e fonte vazia.
+- O contêiner horizontal da tabela tornou-se região nomeada e focável (`role=region`, `aria-label`, `tabindex=0`) após Axe apontar falha séria de teclado no estado com dados.
+- Sem migration e sem alteração em HML/PRD.
+
+### 3. Testar e retestar
+
+- Maven `RelatorioVeiculosJasperTemplateTest`: **1/1 aprovado**, 2,058 s; template com dados e vazio.
+- Playwright final via `bash scripts/dev/test-relatorio-veiculos.sh --start`: **3/3 aprovados**, 0 falhos/ignorados/instáveis; 29,3 s de suíte. Inclui autenticação real QA, consulta/exports/isolation e estado vazio. `test.sh`: 113 s; startup DEV: 83 s (backend 26 s, Angular 56 s).
+- A suíte conferiu Axe no estado inicial e após consulta, menu expandido/selecionado, scroll horizontal em 390 × 844, lista QA 01 contra banco (4/4), lista QA 02 (1/1), anos fallback, CSV com BOM/fórmula neutralizada, PDF real e acesso anônimo negado.
+- Um reteste reforçado encontrou `scrollable-region-focusable`; a correção foi validada pela execução integrada 2/2 e pela suíte final 3/3.
+- Durante uma execução anterior, Playwright registrou `ERR_CONNECTION_REFUSED` no download PDF e o processo backend não respondeu ao health subsequente. O cgroup estava no limite observado (pico 8.590.176.256 bytes para teto de 8.589.934.592) e mostrava contador acumulado de 10 `oom_kill`, sem amostra anterior que prove aumento naquele instante. A rodada final usou `JAVA_TOOL_OPTIONS=-Xms256m -Xmx1536m` e `NODE_OPTIONS=--max-old-space-size=2048`; passou integralmente. Um intento posterior de regressão interrompeu no health antes de executar testes, após processo backend encerrar; a execução conjunta final foi aprovada.
+- Fixtures sintéticas QA16 foram removidas em `trap`; cleanup excluiu 3 veículos, 2 clientes, 2 modelos, 2 anos e 2 marcas. O runner confirmou ausência de resíduos.
+
+### 4. Validar
+
+PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`, schema `public`; `SELECT 1`, integridade e Flyway aprovados, 31 migrations aplicadas até V386 sem pendências. API e Angular DEV saudáveis antes da suíte final.
+
+Banco e API concordaram em 4 veículos QA 01 e 1 QA 02. O PDF QA 01 é válido, A4 paisagem, 1 página, total 4; PDF QA 02 tem somente seu veículo e total 1. Extração Poppler confirmou placa, marca, modelo, ano, cor, Renavam, chassi, cliente, status e km para os marcadores sintéticos. CSV QA 02 e PDF QA 02 não contêm sentinelas QA 01. Artefatos locais: `FrontEnd/playwright/artifacts/relatorio-veiculos-16.png`, `-mobile.png`, `.csv`, `.pdf`, `-pdf-render.png`, `-empresa-b.csv`, `-empresa-b.pdf`, `-counts.json` e extrações `.txt`; não versionar resultados, sessões ou credenciais.
+
+### 5. Homologar e continuar
+
+Matriz Grupo 16: `REL-16-VEICULOS`, `REL-16-EXPORTACAO` (CSV), `REL-16-PDF`, `REL-16-TENANT`, `REL-16-SEGURANCA`, `REL-16-INTERFACE` e `REL-16-ACESSIBILIDADE` **APROVADOS**; `REL-16-PERMISSAO` **PENDENTE** (seed QA disponível contém somente administradores; não se presume o ramo sem ADMIN); `REL-16-FIDELIDADE` **BLOQUEADO** (PNG/PDF originais catalogados não estão disponíveis no workspace para comparação). Próximo controle: Grupo 17 — Histórico de veículos, já implementado e ainda sem QA nesta trilha.
+
+### Aplicabilidade das 42 seções
+
+| Seção | Decisão | Justificativa |
+|---|---|---|
+| 01 | Aplicável | Identifica rota, relatório e tenant testado. |
+| 02 | Aplicável | Perfil real ADMIN QA validado; ramificação por permissão segue pendente. |
+| 03 | Aplicável | Continuidade DEV, preservação de alterações e testes direcionados. |
+| 04 | Aplicável | PostgreSQL, Spring e Angular DEV foram iniciados/reutilizados e verificados. |
+| 05 | Aplicável | Referências catalogadas; indisponibilidade atual impede comparação reproduzível. |
+| 06 | Aplicável | Lista, estado vazio, CSV, PDF e menu inventariados. |
+| 07 | Aplicável | Controles e resultados independentes atualizados na matriz. |
+| 08 | Aplicável | Regra de lista completa e proibição de estimar valor sem fonte. |
+| 09 | Aplicável | Campos exibidos são dados diretos de veículos e relações, sem entrada do usuário. |
+| 10 | Não aplicável | Tela read-only; não recebe documentos ou campos com máscara. |
+| 11 | Não aplicável | Relatório não cria, altera ou remove veículos. |
+| 12 | Aplicável | Visualizar, exportar CSV e baixar PDF executados. |
+| 13 | Aplicável | Tabela completa e rolagem horizontal móvel verificadas. |
+| 14 | Aplicável | Status ativo/inativo dos veículos aparece no resultado. |
+| 15 | Aplicável | Cliente, marca, modelo e ano são dependências diretas dos dados exibidos. |
+| 16 | Não aplicável | Não há jornada operacional de O.S., check-in ou entrega nesta tela. |
+| 17 | Aplicável | Validada navegação da tela e relações de cadastro efetivamente consultadas. |
+| 18 | Aplicável | Fixture transacional foi isolada e removida com verificação de resíduos. |
+| 19 | Aplicável | Controller Spring e Jasper alterados e validados. |
+| 20 | Aplicável | Consulta e download autenticados e anonimamente protegidos. |
+| 21 | Aplicável | PostgreSQL DEV e Flyway V386 validados; nenhuma migration nova. |
+| 22 | Aplicável | Revisão concentrada no componente, serviço/controlador e Jasper tocados. |
+| 23 | Aplicável | Autenticação, query parametrizada e saída CSV contra fórmulas verificados. |
+| 24 | Aplicável | ADMIN validado; perfil sem ADMIN precisa de usuário QA provisionado. |
+| 25 | Aplicável | QA 01/02 confirmaram isolamento de lista, CSV e PDF. |
+| 26 | Aplicável | Renavam/chassi e dados de cliente só foram testados com fixtures sintéticas. |
+| 27 | Aplicável | Hierarquia, navegação, estados e ações visuais conferidos por captura. |
+| 28 | Aplicável | Campos e legibilidade do PDF extraído/renderizado avaliados; fidelidade à referência bloqueada. |
+| 29 | Não aplicável | Sem formulários ou modal/drawer próprio; a tela usa apenas o shell compartilhado. |
+| 30 | Aplicável | Estado vazio, loading/erro e downloads exercitados. |
+| 31 | Aplicável | Desktop e viewport 390 × 844; tabela rolável no móvel. |
+| 32 | Aplicável | Axe sem violações antes/depois e scroll focável por teclado. |
+| 33 | Não aplicável | Não há SLO ou volume de referência aprovado para benchmark desta consulta. |
+| 34 | Não aplicável | Nenhuma integração externa pertence ao relatório. |
+| 35 | Aplicável | CSV e Jasper PDF reais foram validados quanto a conteúdo e tenant. |
+| 36 | Aplicável | Playwright usou login real dos usuários QA DEV. |
+| 37 | Aplicável | Cobertura direcionada e uma regressão final específica de 3 testes. |
+| 38 | Aplicável | Dados sintéticos cobrem ano fallback, relações ausentes, fórmulas, vazio e dois tenants. |
+| 39 | Aplicável | Defeito Axe foi corrigido e retestado; limites de execução registrados. |
+| 40 | Aplicável | Screenshots, exports, PDF, contagens, Playwright e Surefire guardados localmente. |
+| 41 | Aplicável | Matriz e checkpoint atualizados para retomar sem repetir o Grupo 16. |
+| 42 | Aplicável | Diff será revisado, commitado e publicado em `neritech/master`. |
 
 ## Grupo 17 — Histórico de veículos
 
