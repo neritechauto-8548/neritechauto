@@ -892,9 +892,11 @@ Matriz independente com 12 controles: nove **APROVADOS** (`REL-19-FUNCIONARIO`, 
 | 39 Correção/reteste | Aplicável: área, parâmetros, estado de resultado, CSV, layout, contraste e locale corrigidos e retestados. |
 | 40 Evidências | Aplicável: screenshots, CSV/PDF, contagens, relatório Surefire e runner preservados. |
 | 41 Checkpoint | Aplicável: próximo controle é Grupo 20. |
-| 42 Resultado/commit | Em andamento: matriz e inventário atualizados; revisar diff, gerar commit incremental e confirmar publicação. |
+| 42 Resultado/commit | Implementação e testes commitados em `b6060e9c`; publicar `neritech/master` e confirmar SHA remoto. |
 
 ### 5. Homologar
+
+Commit incremental: `b6060e9c` (`test(relatorios): homologar funcionarios`). Publicação remota pendente de confirmação.
 
 Checkpoint seguinte: **Grupo 20 — Comissão por movimentação**. Reutilizar DEV e as evidências de outros grupos sem alterar dados de produção. Arquivos implementados: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioFuncionariosController.java`, `backend/src/main/resources/reports/relatorio_funcionarios.jrxml`, `FrontEnd/src/app/routes/relatorios/relatorio-funcionarios/`, `FrontEnd/tests/10-relatorios/central-relatorios/funcionarios.spec.ts`, `qa-referencias/relatorio/fixtures/grupo19-{criar,limpar}.sql` e `scripts/dev/test-relatorio-funcionarios.sh`.
 
