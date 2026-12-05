@@ -613,7 +613,7 @@ Banco e API concordaram em 4 veículos QA 01 e 1 QA 02. O PDF QA 01 é válido, 
 
 ### 5. Homologar e continuar
 
-Matriz Grupo 16: `REL-16-VEICULOS`, `REL-16-EXPORTACAO` (CSV), `REL-16-PDF`, `REL-16-TENANT`, `REL-16-SEGURANCA`, `REL-16-INTERFACE` e `REL-16-ACESSIBILIDADE` **APROVADOS**; `REL-16-PERMISSAO` **PENDENTE** (seed QA disponível contém somente administradores; não se presume o ramo sem ADMIN); `REL-16-FIDELIDADE` **BLOQUEADO** (PNG/PDF originais catalogados não estão disponíveis no workspace para comparação). Próximo controle: Grupo 17 — Histórico de veículos, já implementado e ainda sem QA nesta trilha.
+Matriz Grupo 16: `REL-16-VEICULOS`, `REL-16-EXPORTACAO` (CSV), `REL-16-PDF`, `REL-16-TENANT`, `REL-16-SEGURANCA`, `REL-16-INTERFACE` e `REL-16-ACESSIBILIDADE` **APROVADOS**; `REL-16-PERMISSAO` **PENDENTE** (seed QA disponível contém somente administradores; não se presume o ramo sem ADMIN); `REL-16-FIDELIDADE` **BLOQUEADO** (PNG/PDF originais catalogados não estão disponíveis no workspace para comparação). Alterações publicadas em `neritech/master`, commit `a7d679cd8e27fa062882bb94c547ec8021a28888`; SHA remoto confirmado. Próximo controle: Grupo 17 — Histórico de veículos, já implementado e ainda sem QA nesta trilha.
 
 ### Aplicabilidade das 42 seções
 
@@ -660,7 +660,7 @@ Matriz Grupo 16: `REL-16-VEICULOS`, `REL-16-EXPORTACAO` (CSV), `REL-16-PDF`, `RE
 | 39 | Aplicável | Defeito Axe foi corrigido e retestado; limites de execução registrados. |
 | 40 | Aplicável | Screenshots, exports, PDF, contagens, Playwright e Surefire guardados localmente. |
 | 41 | Aplicável | Matriz e checkpoint atualizados para retomar sem repetir o Grupo 16. |
-| 42 | Aplicável | Diff será revisado, commitado e publicado em `neritech/master`. |
+| 42 | Aplicável | Commit `a7d679cd8e27fa062882bb94c547ec8021a28888` publicado em `neritech/master`; SHA remoto confirmado. |
 
 ## Grupo 17 — Histórico de veículos
 
