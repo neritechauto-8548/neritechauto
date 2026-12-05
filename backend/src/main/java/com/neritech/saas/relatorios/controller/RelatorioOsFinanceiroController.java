@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -74,6 +75,7 @@ public class RelatorioOsFinanceiroController {
         parametros.put("DATA_REFERENCIA", switch(resultado.dataReferencia()){case "ENTREGA"->"Entrega";case "AUTORIZACAO"->"Autorização";default->"Fechamento";});
         parametros.put("VALOR_COMPARADO", resultado.valorComparado().equals("BRUTO")?"Valor bruto":"Valor líquido");
         parametros.put("TOTAL_OS", resultado.linhas().size());
+        parametros.put("REPORT_LOCALE", Locale.forLanguageTag("pt-BR"));
         byte[] pdf=jasper.gerarRelatorioPdf("os_financeiro", parametros, resultado.linhas().stream().map(Linha::paraMapa).toList());
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=relatorio-os-financeiro.pdf").contentType(MediaType.APPLICATION_PDF).body(pdf);
     }

@@ -1,0 +1,3 @@
+﻿"O.S.";"Cliente";"Placa";"Funcionário";"Data de referência";"Situação da O.S.";"Lançamentos financeiros";"Valor da O.S.";"Valor bruto";"Valor líquido";"Tipos de documento";"Conciliação"
+"TESTE_MVP_OS10_SEM";"Cliente Veículos QA 1796240897254";"";"";"03/12/2026";"Teste QA - Finalizada";"0";"200";"0";"0";"";"SEM FINANCEIRO"
+"TESTE_MVP_OS10_FIN";"Cliente Veículos QA 1796240897254";"";"Administrador QA 01";"05/12/2026";"Teste QA - Finalizada";"1";"100";"100";"95";"TESTE_MVP_OS10_DOCUMENTO";"CONCILIADO"

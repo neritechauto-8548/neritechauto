@@ -304,15 +304,21 @@ Maven68232 passou4/4. E2E69398 passou1/1 em50.9s cobrindo rodapé y>700, agrupam
 
 ## Grupo 10 — OS x Financeiro
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.**
+**Status: APROVADO — 6/6 controles da matriz validados em DEV.**
 
-Referências examinadas: 10 - OS x Financeiro.png e 10.1 - OS x Financeiro.png abertas individualmente. Os PDFs 10 e 10.1 foram identificados pelo inventário e seus metadados indicam uma página A4 paisagem cada; não havia camada textual extraível. A comparação visual/renderização fica para a etapa de validação solicitada pelo usuário.
+Referências identificadas: 10/10.1 PNG e PDFs A4 paisagem. A tela Angular e o controller Spring usam a empresa da sessão e os campos/relacionamentos existentes; nenhuma migration foi necessária. Esta validação cobre os seis critérios independentes da matriz REL-10. Os grupos 11–54 seguem pendentes e não foram homologados nesta etapa.
 
-Implementação: tela Angular com atalhos/período, empresa da sessão, modelos “Sem financeiro ou valor divergente” e “Visão geral”, datas Entrega/Autorização/Fechamento, comparação Bruto/Líquido, somente O.S. sem financeiro, filtros por funcionário e tipo de documento, listagem, CSV e PDF. Backend autenticado usa TenantContext, opções tenant-scoped, O.S., responsável da última revisão do orçamento, faturas vinculadas à O.S. e tipos documentais dos títulos a receber. O PDF é gerado por JasperReports com template A4 paisagem, cabeçalho, campos de comparação, totais, paginação e estado vazio. Não houve migration porque foram usados campos e relacionamentos existentes; nenhuma migration foi executada.
+- **Escopo/período:** Playwright autenticado passou pelos atalhos Hoje, Ontem, Últimos 7 dias, Últimos 30 dias e Este mês, verificou datas personalizadas e recebeu empresa 1 da sessão em `/opcoes` e no relatório.
+- **Modelo:** dados QA persistidos produziram 2 linhas em Visão geral; o modo sem financeiro/valor divergente excluiu a linha conciliada pelo bruto e incluiu a ordem sem financeiro. O filtro “Somente O.S. sem financeiro” retornou apenas quantidade zero.
+- **Referência temporal:** Entrega, Autorização e Fechamento foram consultados individualmente nas datas 03, 05 e 06/12/2026, com as datas esperadas na resposta.
+- **Valores:** fixture sem título: O.S. 200, bruto/líquido 0, “SEM FINANCEIRO”; fixture conciliada: O.S. 100, bruto 100, líquido 95; classificação “CONCILIADO” em bruto e “VALOR DIVERGENTE” em líquido.
+- **Filtros:** seleções por orçamentista/funcionário e tipo documental retornaram somente a ordem financeira esperada. A API manteve `empresa_id` do TenantContext.
+- **Exportações:** CSV contém ambas as ordens e os valores do relatório. PDF Jasper da API (`application/pdf`, 5.044 bytes, uma página) foi renderizado com Poppler e verificado: identificação, período, valores `R$ 100,00`/`R$ 95,00`, totais, estados, número integral da O.S. e paginação. O template tem estado vazio coberto pelo teste Java.
+- **Testes:** `scripts/dev/test-relatorio-os-financeiro.sh` passou (2/2 Playwright, incluindo autenticação real; relatório 13,2 s); `RelatorioOsFinanceiroJasperTemplateTest` passou (1/1); a regressão Jasper de Clientes já executada passou (2/2). Uma tentativa intermediária expirou ao tentar fechar o último multiselect; o teste foi reorganizado para isolar estados, sem mudanças de regra de produto, e a repetição final passou.
+- **Banco:** PostgreSQL DEV `127.0.0.1:5434/nerisys`, schema `public`, PostgreSQL 16.16; 31 migrations Flyway, versão mais recente 386, nenhuma pendente. Fixtures foram inseridas numa transação e removidas pelo trap do runner; seis consultas de resíduo retornaram zero.
+- **Evidências:** `FrontEnd/playwright/artifacts/os-financeiro-10.csv`, `os-financeiro-10.pdf`, `os-financeiro-10.png`; teste Playwright `FrontEnd/tests/10-relatorios/central-relatorios/os-financeiro.spec.ts`; teste Jasper `backend/src/test/java/com/neritech/saas/relatorios/RelatorioOsFinanceiroJasperTemplateTest.java`.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioOsFinanceiroController.java`; `backend/src/main/resources/reports/os_financeiro.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-os-financeiro/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/`. Inventário e matriz atualizados com quatro referências e seis requisitos.
-
-Não executados nesta etapa: testes/build, serviços, banco/Flyway, autenticação, renderização/abertura do PDF e comparação visual. O próximo grupo é o 11.
+Próximo controle do inventário: Grupo 11 — OS x Nota fiscal. A fonte de NFS-e continua uma pendência de negócio específica daquele grupo.
 
 
 ## Grupo 11 — OS x Nota fiscal
