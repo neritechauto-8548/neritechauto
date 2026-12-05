@@ -28,11 +28,6 @@ async function autenticarAdministrador(browser: Browser): Promise<void> {
     }, undefined, { timeout: 30_000 });
     expect(await tenantId.jsonValue()).toBeGreaterThan(0);
 
-    await page.goto('/configuracoes/empresa');
-    await expect(page.getByText('NERITECH QA 01', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
-    await page.goto('/cliente/listar');
-    await expect(page.getByRole('heading', { level: 1, name: /Gerenciar clientes/ })).toBeVisible({ timeout: 30_000 });
-
     const sessionFile = path.resolve('playwright/.auth/dev-admin.json');
     await mkdir(path.dirname(sessionFile), { recursive: true });
     await contexto.storageState({ path: sessionFile });

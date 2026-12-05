@@ -1,1 +1,89 @@
-<main class="historico-page"><header class="historico-title"><h1>Histórico de veículos</h1><p>Histórico de veículos das ordens de serviço</p></header><section class="historico-card"><header><span>♧</span><div><h2>Conteúdo do relatório</h2><p>Escolha o que deve aparecer no histórico dos veículos</p></div></header><div class="options"><label><input type="checkbox" [(ngModel)]="soAutorizadas"><span><b>Somente O.S. autorizadas</b><small>Considera apenas ordens de serviço autorizadas.</small></span></label><label><input type="checkbox" [(ngModel)]="mostrarComissionado"><span><b>Exibir produtivo comissionado</b><small>Funcionário responsável por cada item.</small></span></label><label><input type="checkbox" [(ngModel)]="mostrarValores"><span><b>Exibir valores</b><small>Preço unitário, desconto e total de cada item.</small></span></label></div></section>@if(erro){<p class="error" role="alert">{{erro}}</p>}@if(consultado){<section class="historico-card result"><header><div><h2>Resultado</h2><p>{{linhas.length}} item(ns) no histórico</p></div></header>@if(linhas.length){<div class="table-wrap"><table><thead><tr><th>Veículo / OS</th><th>Cliente</th><th>Data</th><th>Situação</th><th>Tipo / item</th><th>Quantidade</th>@if(mostrarComissionado){<th>Produtivo</th>}@if(mostrarValores){<th>Unitário</th><th>Desconto</th><th>Total</th>}</tr></thead><tbody>@for(l of linhas;track l.ordemId+'-'+l.tipo+'-'+l.descricao){<tr><td>{{l.placa}} · {{l.marca}} {{l.modelo}} · OS {{l.numeroOS}}</td><td>{{l.cliente}}</td><td>{{l.dataOS}}</td><td>{{l.statusOS}}</td><td>{{l.tipo}} · {{l.descricao}}</td><td>{{l.quantidade}}</td>@if(mostrarComissionado){<td>{{l.comissionado||'—'}}</td>}@if(mostrarValores){<td>{{l.valorUnitario|currency:'BRL'}}</td><td>{{l.desconto|currency:'BRL'}}</td><td>{{l.valorFinal|currency:'BRL'}}</td>}</tr>}</tbody></table></div>}@else{<p class="empty">Nenhuma O.S. fechada ou autorizada encontrada.</p>}</section>}</main>
+<div class="historico-page">
+  <div class="historico-title">
+    <h1>Histórico de veículos</h1>
+    <p>Histórico de veículos das ordens de serviço</p>
+  </div>
+
+  <section class="historico-card" aria-labelledby="historico-opcoes-titulo">
+    <header>
+      <span aria-hidden="true">♧</span>
+      <div>
+        <h2 id="historico-opcoes-titulo">Conteúdo do relatório</h2>
+        <p>Escolha o que deve aparecer no histórico dos veículos</p>
+      </div>
+    </header>
+
+    <div class="options">
+      <label>
+        <input type="checkbox" [(ngModel)]="soAutorizadas" (ngModelChange)="invalidarConsulta()" [disabled]="carregando">
+        <span><b>Somente O.S. autorizadas</b><small>Considera apenas ordens de serviço autorizadas.</small></span>
+      </label>
+      <label>
+        <input type="checkbox" [(ngModel)]="mostrarComissionado" (ngModelChange)="invalidarConsulta()" [disabled]="carregando">
+        <span><b>Exibir produtivo comissionado</b><small>Funcionário responsável por cada item com comissão positiva.</small></span>
+      </label>
+      <label>
+        <input type="checkbox" [(ngModel)]="mostrarValores" (ngModelChange)="invalidarConsulta()" [disabled]="carregando">
+        <span><b>Exibir valores</b><small>Preço unitário, desconto e total de cada item.</small></span>
+      </label>
+    </div>
+  </section>
+
+  @if (erro) {
+    <p class="error" role="alert">{{ erro }}</p>
+  }
+
+  @if (consultado) {
+    <section class="historico-card result" aria-labelledby="historico-resultado-titulo">
+      <header>
+        <div>
+          <h2 id="historico-resultado-titulo">Resultado</h2>
+          <p>{{ linhas.length }} item(ns) no histórico</p>
+        </div>
+      </header>
+
+      @if (linhas.length) {
+        <div class="table-wrap" role="region" aria-label="Tabela do histórico de veículos" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Veículo / OS</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Data</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Tipo / item</th>
+                <th scope="col">Quantidade</th>
+                @if (mostrarComissionado) { <th scope="col">Produtivo</th> }
+                @if (mostrarValores) {
+                  <th scope="col">Unitário</th>
+                  <th scope="col">Desconto</th>
+                  <th scope="col">Total</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (linha of linhas; track linha.ordemId + '-' + linha.tipo + '-' + linha.itemId) {
+                <tr>
+                  <td>{{ linha.placa }} · {{ linha.marca }} {{ linha.modelo }} · OS {{ linha.numeroOS }}</td>
+                  <td>{{ linha.cliente }}</td>
+                  <td>{{ linha.dataOS || '—' }}</td>
+                  <td>{{ linha.statusOS || '—' }}</td>
+                  <td>{{ linha.tipo || '—' }} · {{ linha.descricao || 'Sem itens cadastrados' }}</td>
+                  <td>{{ linha.quantidade ?? '—' }}</td>
+                  @if (mostrarComissionado) { <td>{{ linha.comissionado || '—' }}</td> }
+                  @if (mostrarValores) {
+                    <td>{{ linha.valorUnitario | currency:'BRL' }}</td>
+                    <td>{{ linha.desconto | currency:'BRL' }}</td>
+                    <td>{{ linha.valorFinal | currency:'BRL' }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">Nenhuma O.S. fechada ou autorizada encontrada.</p>
+      }
+    </section>
+  }
+</div>

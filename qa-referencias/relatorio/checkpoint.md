@@ -664,15 +664,81 @@ Matriz Grupo 16: `REL-16-VEICULOS`, `REL-16-EXPORTACAO` (CSV), `REL-16-PDF`, `RE
 
 ## Grupo 17 — Histórico de veículos
 
-**Status: PENDENTE.**
+**Parecer DEV: PARCIAL — 7 de 9 controles aprovados; 1 pendente de perfil QA e 1 bloqueado pela indisponibilidade da referência original.** Não declarar homologação integral do Grupo 17 nem do conjunto de relatórios.
 
-Referência examinada: 17 - Historico Veiculos.png.
+**Escopo:** rota `/relatorios/historico-veiculos-relatorio`, API `/api/v1/relatorios/historico-veiculos` e `/pdf`. Relatório somente leitura, com filtro de O.S. autorizadas, opção de valores e produtivo, itens de serviço/peça e PDF Jasper. O CSV não faz parte desta tela. Não foram iniciados fluxos de criação/edição de O.S.; registros sintéticos foram inseridos diretamente no banco DEV pela fixture para isolar o comportamento do relatório.
 
-Implementados filtro “Somente O.S. autorizadas”, exibição opcional do produtivo com comissão positiva e valores unitários/desconto/final, relação das ordens e itens de serviço/produto, tabela e PDF Jasper. Consulta limita-se à empresa da sessão. Nenhum schema novo.
+### 1. Analisar
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioHistoricoVeiculosController.java`; `backend/src/main/resources/reports/historico_veiculos_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-historico-veiculos/`; `relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+Retomada no checkpoint do Grupo 17; revisão da referência catalogada, rota, controller, query tenant-scoped, Jasper, componente, serviço e matriz. Critérios individuais limitados a regras, opções, PDF, tenant, autenticação, interface, acessibilidade, permissão e fidelidade visual.
 
-Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo grupo implementado: 18.
+### 2. Implementar e corrigir
+
+Corrigida a consulta de veículos/clientes/marca/modelo/status para respeitar tenant; itens de O.S. legados sem `empresa_id` só são aceitos quando associados à O.S. do tenant. Considera O.S. finalizadas ou aprovadas pelo cliente e exclui canceladas; “Somente autorizadas” restringe às aprovadas. Valores e funcionário produtivo só são incluídos quando solicitados; produtivo exige comissão positiva. A UI invalida resultado anterior após mudança de opção e desabilita PDF sem consulta atual. Corrigidas chave de linha duplicada, acessibilidade/foco da tabela rolável e campo de empresa cortado no Jasper. Nenhuma migration ou alteração HML/PRD.
+
+### 3. Testar e retestar
+
+- PostgreSQL DEV `127.0.0.1:5434/nerisys`: `SELECT 1` aprovado; Flyway V1–V386 aplicado, sem migration pendente ou divergência de checksum.
+- Backend e Angular iniciados pelo runner do relatório após health checks: 27 s e 58 s (85 s combinados); suite Playwright direcionada 4/4, sem falhas, skips ou flakiness, 31,6 s; runner completo 118 s.
+- Playwright usou login real. Confirmou consulta e regras de O.S., opções de privacidade, estado vazio, erro 503 controlado, PDF e isolamento QA 01/QA 02. PDF QA 01 contém O.S. finalizada/aprovada e total 95; exclui aberta/cancelada. QA 02 contém somente seus marcadores. PDF A4 paisagem, uma página.
+- JUnit Jasper: 3/3, sem falhas/erros/skips, 2,218 s. Uma execução anterior detectou texto de empresa recortado; o JRXML foi ajustado e o reteste passou.
+- Fixture sintética: PostgreSQL confirmou QA 01=4 linhas elegíveis e QA 02=1, iguais a `counts.json`. Cleanup removeu os dados e confirmou zero resíduos.
+- Regressão completa do sistema não executada: alterações e dependências desta etapa estão no relatório; regressão ampla fica para o marco final do módulo.
+
+### 4. Validar
+
+Evidências locais: `FrontEnd/playwright/artifacts/relatorio-historico-veiculos-17.png`, `-mobile.png`, `-pdf-render.png`, `-counts.json`, `-empresa-b.pdf` e `-pdf`; `FrontEnd/tests/10-relatorios/central-relatorios/historico-veiculos.spec.ts`; `backend/target/surefire-reports/com.neritech.saas.relatorios.RelatorioHistoricoVeiculosJasperTemplateTest.txt`. Artefatos gerados são locais e não versionados. Testes identificaram e corrigiram seletores ambíguos e uma dependência desnecessária de setup com a tela Clientes; o setup comum agora valida login/token/tenant, sem acoplar esta suite à homologação de Clientes.
+
+### 5. Homologar
+
+A matriz do Grupo 17 contém nove controles independentes: `REL-17-HISTORICO`, `REL-17-OPCOES`, `REL-17-PDF`, `REL-17-TENANT`, `REL-17-SEGURANCA`, `REL-17-INTERFACE` e `REL-17-ACESSIBILIDADE` **APROVADOS**; `REL-17-PERMISSAO` **PENDENTE** porque o seed disponível só tem usuários ADMIN e não exercita a autorização explícita nem a negação de perfil sem autoridade; `REL-17-FIDELIDADE` **BLOQUEADO** porque a referência PNG original consta no inventário por nome/hash/caminho externo, mas não está disponível no workspace para comparação. Screenshot/PDF produzido não substitui a referência ausente.
+
+| Seção do catálogo (42) | Aplicabilidade/evidência neste relatório |
+|---|---|
+| 01 Identificação | Aplicável: Grupo 17, Histórico de veículos. |
+| 02 Perfil profissional | Não aplicável: orientação do executor, sem critério de produto independente. |
+| 03 Execução | Aplicável: execução DEV registrada. |
+| 04 Ambiente | Aplicável: PostgreSQL, Flyway, Spring, Angular e Playwright DEV verificados. |
+| 05 Engenharia reversa | Aplicável: regra, rota, controller e Jasper revisados. |
+| 06 Inventário funcional | Aplicável: consulta, opções e PDF mapeados. |
+| 07 Matriz | Aplicável: nove controles independentes e status registrados. |
+| 08 Regras de negócio | Aplicável: elegibilidade de O.S., autorização, comissão e valores exercitados. |
+| 09 Campos | Aplicável: veículo, cliente, O.S., itens e valores cobertos. |
+| 10 Máscaras | Não aplicável: sem campo de documento/máscara editável na consulta. |
+| 11 CRUD | Não aplicável: relatório somente leitura. |
+| 12 Ações | Aplicável: visualizar e baixar PDF após consulta. |
+| 13 Busca/filtros/tabelas | Aplicável: opções e linhas verificadas. |
+| 14 Ciclo de vida | Aplicável: estados finalizada, aprovada, aberta e cancelada verificados. |
+| 15 Fluxos relacionados | Aplicável: leitura de O.S., veículos, clientes e itens; sem mutação nesses módulos. |
+| 16 Jornadas ponta a ponta | Não aplicável: criar/fechar O.S. é fluxo de outro módulo, fora do relatório. |
+| 17 Impactos dependentes | Aplicável: regra tenant e setup Playwright compartilhado revisados. |
+| 18 Integridade transacional | Não aplicável: sem gravação de negócio; fixture isolada e limpa. |
+| 19 Validação backend | Aplicável: autenticação e respostas da API verificadas. |
+| 20 APIs | Aplicável: endpoint JSON e PDF testados. |
+| 21 PostgreSQL/Flyway | Aplicável: consulta e cleanup confirmados; sem migration. |
+| 22 Arquitetura | Aplicável: controller, Angular e Jasper revisados. |
+| 23 Segurança | Aplicável: anônimo negado e dados condicionais omitidos. |
+| 24 Papéis/permissões | Aplicável, pendente: falta usuário QA não ADMIN. |
+| 25 Multi-tenant | Aplicável: QA 01 e QA 02 isolados em API/PDF. |
+| 26 LGPD/auditoria | Aplicável: dados opcionais sensíveis ocultos por padrão e quando desativados. |
+| 27 UI/design | Aplicável: consulta, tabela, vazio e erro capturados. |
+| 28 Tipografia | Aplicável parcialmente: PDF renderizado; comparação formal bloqueada sem referência. |
+| 29 Formulários/modais | Não aplicável: sem formulário ou modal no componente. |
+| 30 Estados/feedback | Aplicável: vazio, carregamento e falha controlada exercitados. |
+| 31 Responsividade | Aplicável: viewport móvel 390px e varredura 320–1920px. |
+| 32 Acessibilidade | Aplicável: Axe antes/depois, headings e scroll focável verificados. |
+| 33 Performance | Não aplicável: sem SLA/volume definido para benchmark. |
+| 34 Integrações externas | Não aplicável: sem integração externa. |
+| 35 Relatórios/exportação/impressão | Aplicável: PDF Jasper real e conteúdo verificados; CSV não previsto. |
+| 36 Playwright/autenticação real | Aplicável: login real e sessão autenticada exercitados. |
+| 37 Seleção de testes | Aplicável: testes direcionados; regressão ampla no marco final. |
+| 38 Dados sintéticos/casos negativos | Aplicável: fixtures isoladas, vazio, erro, estados e dois tenants. |
+| 39 Correção/reteste | Aplicável: recorte Jasper e seletores/setup corrigidos e retestados. |
+| 40 Evidências | Aplicável: imagens, PDF, contagens, Playwright e Surefire registrados localmente. |
+| 41 Checkpoint | Aplicável: próximo grupo definido abaixo. |
+| 42 Resultado/commit | Em andamento: checkpoint/matriz atualizados; commit/publicação após revisão isolada. |
+
+Próximo grupo: **18 — Veículos sem movimentação**. Reutilizar ambiente e serviços DEV saudáveis, revisar referências/código existentes e analisar primeiro a semântica bloqueada da data, sem expandir para outros módulos.
 
 ## Grupo 18 — Veículos sem movimentação
 
