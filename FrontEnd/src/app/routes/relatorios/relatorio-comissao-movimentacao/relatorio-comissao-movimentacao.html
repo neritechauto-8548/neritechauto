@@ -1,1 +1,295 @@
-<main class="cm-page"><header class="cm-title"><h1>Comissão por movimentação</h1><p>Comissões por período, modelo, itens e responsáveis pelas ordens de serviço.</p></header><section class="cm-card"><header><span>▣</span><div><h2>Escopo</h2><p>Defina o período, as empresas e as ordens de serviço consideradas</p></div></header><div class="body"><label>Filtrar período</label><div class="presets"><button type="button" [class.active]="atalho==='Hoje'" (click)="aplicarAtalho('Hoje')">Hoje</button><button type="button" [class.active]="atalho==='Ontem'" (click)="aplicarAtalho('Ontem')">Ontem</button><button type="button" [class.active]="atalho==='Últimos 7 dias'" (click)="aplicarAtalho('Últimos 7 dias')">Últimos 7 dias</button><button type="button" [class.active]="atalho==='Últimos 30 dias'" (click)="aplicarAtalho('Últimos 30 dias')">Últimos 30 dias</button><button type="button" [class.active]="atalho==='Este mês'" (click)="aplicarAtalho('Este mês')">Este mês</button><button type="button" [class.active]="atalho==='Personalizado'" (click)="aplicarAtalho('Personalizado')">Personalizado</button></div><label>Período</label><div class="dates"><input type="date" [(ngModel)]="dataInicio"><i>—</i><input type="date" [(ngModel)]="dataFim"></div><label>Empresas <b>*</b></label><div class="company">▦ &nbsp; {{opcoes.empresaNome||('Empresa '+empresaId)}}</div><label>Data de referência <b>*</b></label><div class="choices">@for(r of referencias;track r.v){<label [class.selected]="dataReferencia===r.v"><input type="radio" name="dataReferencia" [value]="r.v" [(ngModel)]="dataReferencia"><span><b>{{r.n}}</b><small>Filtrar pela data da O.S.</small></span></label>}</div><label>Situações <b>*</b></label><div class="chips">@for(s of [{v:'ABERTOS',n:'Abertas'},{v:'AUTORIZADOS',n:'Autorizadas'},{v:'FECHADOS',n:'Fechadas'}];track s.v){<button type="button" [class.selected]="situacoes.includes(s.v)" (click)="toggleSituacao(s.v)">{{situacoes.includes(s.v)?'✓ ':''}}{{s.n}}</button>}</div></div></section><section class="cm-card"><header><span class="purple">▤</span><div><h2>Conteúdo do relatório</h2><p>Escolha o modelo, os itens e o nível de detalhamento</p></div></header><div class="body"><label>Modelo <b>*</b></label><div class="choices">@for(m of modelos;track m.v){<label [class.selected]="modelo===m.v"><input type="radio" name="modelo" [value]="m.v" [(ngModel)]="modelo">{{m.n}}</label>}</div><label>Itens considerados</label><div class="choices two">@for(i of itemOp;track i.v){<label [class.selected]="itens.includes(i.v)" (click)="toggleItem(i.v)"><input type="checkbox" [checked]="itens.includes(i.v)"><span><b>{{i.n}}</b><small>Incluir no cálculo da comissão.</small></span></label>}</div><label>Opções de exibição</label><div class="choices two"><label><input type="checkbox" [(ngModel)]="detalharItens"><span><b>Detalhar itens vendidos</b><small>Exibe os itens considerados na apuração.</small></span></label><label><input type="checkbox" [(ngModel)]="somenteParticular"><span><b>Somente particular</b><small>Restringe os resultados às ordens particulares.</small></span></label></div></div></section><section class="cm-card advanced"><header><button type="button" (click)="filtrosAvancados=!filtrosAvancados">⚙ &nbsp; Filtros avançados <span>{{filtrosAvancados?'⌃':'⌄'}}</span></button><p>Restrinja por tipo de ordem, funcionário ou grupo</p></header>@if(filtrosAvancados){<div class="body"><label>Tipos de ordem de serviço</label><div class="chips">@for(t of tipos;track t.v){<button type="button" [class.selected]="tiposOS.includes(t.v)" (click)="toggleTipo(t.v)">{{tiposOS.includes(t.v)?'✓ ':''}}{{t.n}}</button>}</div><div class="grid two"><label>Funcionários<select multiple [(ngModel)]="funcionarioIds">@for(f of opcoes.funcionarios;track f.id){<option [ngValue]="f.id">{{f.nome}}</option>}</select></label><label>Grupos<select disabled><option>Selecione os grupos</option></select><small>Associação de grupos não disponível neste relatório.</small></label></div></div>}</section>@if(erro){<p class="error" role="alert">{{erro}}</p>}@if(consultado){<section class="cm-card"><header><div><h2>Resultado</h2><p>{{linhas.length}} item(ns)</p></div></header>@if(linhas.length){<div class="table-wrap"><table><thead><tr><th>O.S.</th><th>Data</th><th>Funcionário</th><th>Cliente</th><th>Item</th><th>Base</th><th>%</th><th>Comissão</th></tr></thead><tbody>@for(l of linhas;track l.ordemId+'-'+l.descricao){<tr><td>{{l.numeroOS}}</td><td>{{l.dataReferencia}}</td><td>{{l.funcionario}}</td><td>{{l.cliente}}</td><td>{{l.descricao}}</td><td>{{l.valorBase|currency:'BRL'}}</td><td>{{l.percentual}}%</td><td>{{l.comissao|currency:'BRL'}}</td></tr>}</tbody></table></div>}@else{<p class="empty">Nenhuma comissão registrada para os filtros.</p>}</section>}</main>
+<section class="cm-page" aria-labelledby="cm-title">
+  <header class="cm-title">
+    <h1 id="cm-title">Comissão por movimentação</h1>
+    <p>
+      Consulte valores de comissão persistidos nos itens de serviço por período e ordem de serviço.
+    </p>
+  </header>
+
+  <section class="cm-card" aria-labelledby="cm-scope-title">
+    <header>
+      <span aria-hidden="true">▣</span>
+      <div>
+        <h2 id="cm-scope-title">Escopo</h2>
+        <p>Defina o período e as ordens de serviço consideradas.</p>
+      </div>
+    </header>
+    <div class="body">
+      <label>Períodos rápidos</label>
+      <div class="presets" role="group" aria-label="Períodos rápidos">
+        @for(p of ['Hoje', 'Ontem', 'Últimos 7 dias', 'Últimos 30 dias', 'Este mês',
+        'Personalizado']; track p){
+        <button
+          type="button"
+          [class.active]="atalho===p"
+          [attr.aria-pressed]="atalho===p"
+          (click)="aplicarAtalho(p)"
+        >
+          {{p}}
+        </button>
+        }
+      </div>
+
+      <label>Período</label>
+      <div class="dates">
+        <p-datepicker
+          inputId="cm-data-inicio"
+          ariaLabel="Data inicial"
+          dateFormat="dd/mm/yy"
+          [readonlyInput]="false"
+          [showIcon]="true"
+          styleClass="cm-date-picker"
+          appendTo="body"
+          [(ngModel)]="dataInicio"
+          (ngModelChange)="atalho='Personalizado'; invalidarConsulta()"
+        />
+        <span aria-hidden="true">—</span>
+        <p-datepicker
+          inputId="cm-data-fim"
+          ariaLabel="Data final"
+          dateFormat="dd/mm/yy"
+          [readonlyInput]="false"
+          [showIcon]="true"
+          styleClass="cm-date-picker"
+          appendTo="body"
+          [(ngModel)]="dataFim"
+          (ngModelChange)="atalho='Personalizado'; invalidarConsulta()"
+        />
+      </div>
+
+      <label>Empresa da sessão</label>
+      <div class="company" aria-label="Empresa autenticada">
+        ▦ &nbsp; {{opcoes.empresaNome||('Empresa '+empresaId)}}
+      </div>
+      <p class="hint">O relatório consulta somente a empresa vinculada à sessão autenticada.</p>
+
+      <label>
+        Data de referência
+        <b>*</b>
+      </label>
+      <div class="choices">
+        @for(r of referencias; track r.valor){
+        <label [class.selected]="dataReferencia===r.valor">
+          <input
+            type="radio"
+            name="dataReferencia"
+            [value]="r.valor"
+            [ngModel]="dataReferencia"
+            (ngModelChange)="dataReferencia=$event; invalidarConsulta()"
+          />
+          <span>
+            <b>{{r.nome}}</b>
+            <small>Filtrar pela data da O.S.</small>
+          </span>
+        </label>
+        }
+      </div>
+
+      <label>
+        Situações
+        <b>*</b>
+      </label>
+      <div class="chips" role="group" aria-label="Situações da ordem de serviço">
+        @for(s of situacoesDisponiveis; track s.valor){
+        <button
+          type="button"
+          [class.selected]="situacoes.includes(s.valor)"
+          [attr.aria-pressed]="situacoes.includes(s.valor)"
+          (click)="toggleSituacao(s.valor)"
+        >
+          {{situacoes.includes(s.valor)?'✓ ':''}}{{s.nome}}
+        </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="cm-card" aria-labelledby="cm-content-title">
+    <header>
+      <span class="purple" aria-hidden="true">▤</span>
+      <div>
+        <h2 id="cm-content-title">Conteúdo do relatório</h2>
+        <p>Selecione a fonte de comissão e o nível de detalhamento.</p>
+      </div>
+    </header>
+    <div class="body">
+      <label>
+        Modelo
+        <b>*</b>
+      </label>
+      <div class="choices">
+        @for(m of modelos; track m.valor){
+        <label [class.selected]="modelo===m.valor" [class.unavailable]="!m.disponivel">
+          <input
+            type="radio"
+            name="modelo"
+            [value]="m.valor"
+            [disabled]="!m.disponivel"
+            [ngModel]="modelo"
+            (ngModelChange)="modelo=$event; invalidarConsulta()"
+          />
+          <span>
+            <b>{{m.nome}}</b>
+            @if(!m.disponivel){
+            <small>Indisponível: não há vínculo/cálculo persistido confirmado.</small>
+            }
+          </span>
+        </label>
+        }
+      </div>
+
+      <label>Itens considerados</label>
+      <div class="choices two">
+        @for(i of itensDisponiveis; track i.valor){
+        <label [class.selected]="itens.includes(i.valor)" [class.unavailable]="!i.disponivel">
+          <input
+            type="checkbox"
+            [checked]="itens.includes(i.valor)"
+            [disabled]="!i.disponivel"
+            (change)="toggleItem(i.valor)"
+          />
+          <span>
+            <b>{{i.nome}}</b>
+            @if(!i.disponivel){
+            <small>Indisponível: não há comissão persistida confirmada para este tipo.</small>
+            }
+          </span>
+        </label>
+        }
+      </div>
+
+      <label>Opções de exibição</label>
+      <div class="choices two">
+        <label [class.selected]="detalharItens">
+          <input
+            type="checkbox"
+            [ngModel]="detalharItens"
+            (ngModelChange)="detalharItens=$event; invalidarConsulta()"
+          />
+          <span>
+            <b>Detalhar itens vendidos</b>
+            <small>
+              Desmarcado, os serviços são agrupados por O.S. e funcionário sem alterar os totais.
+            </small>
+          </span>
+        </label>
+        <label class="unavailable">
+          <input type="checkbox" [checked]="false" disabled />
+          <span>
+            <b>Somente particular</b>
+            <small>
+              Indisponível: a O.S. não possui indicador persistido de atendimento particular.
+            </small>
+          </span>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section class="cm-card advanced" aria-labelledby="cm-filters-title">
+    <header>
+      <button
+        type="button"
+        [attr.aria-expanded]="filtrosAvancados"
+        aria-controls="cm-advanced-filters"
+        (click)="filtrosAvancados=!filtrosAvancados"
+      >
+        ⚙ &nbsp; Filtros avançados
+        <span aria-hidden="true">{{filtrosAvancados?'⌃':'⌄'}}</span>
+      </button>
+      <p id="cm-filters-title">Restrinja por tipo de ordem, funcionário ou grupo.</p>
+    </header>
+    @if(filtrosAvancados){
+    <div class="body" id="cm-advanced-filters">
+      <label>Tipos de ordem de serviço</label>
+      <div class="chips" role="group" aria-label="Tipos de ordem de serviço">
+        @for(t of tipos; track t.valor){
+        <button
+          type="button"
+          [class.selected]="tiposOS.includes(t.valor)"
+          [attr.aria-pressed]="tiposOS.includes(t.valor)"
+          (click)="toggleTipo(t.valor)"
+        >
+          {{tiposOS.includes(t.valor)?'✓ ':''}}{{t.nome}}
+        </button>
+        }
+      </div>
+      <div class="grid two">
+        <label>
+          Funcionários
+          <select
+            multiple
+            [ngModel]="funcionarioIds"
+            (ngModelChange)="funcionarioIds=$event; invalidarConsulta()"
+          >
+            @for(f of opcoes.funcionarios; track f.id){
+            <option [ngValue]="f.id">{{f.nome}}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Grupos
+          <select disabled aria-describedby="cm-groups-note">
+            <option>Selecione os grupos</option>
+          </select>
+          <small id="cm-groups-note">
+            Associação de grupos ainda não está disponível neste relatório.
+          </small>
+        </label>
+      </div>
+    </div>
+    }
+  </section>
+
+  @if(erro){
+  <p class="error" role="alert" aria-live="assertive">{{erro}}</p>
+  } @if(consultado){
+  <section class="cm-card" aria-labelledby="cm-results-title" aria-live="polite">
+    <header>
+      <div>
+        <h2 id="cm-results-title">Resultado</h2>
+        <p>{{linhas.length}} item(ns) · {{opcoes.empresaNome}}</p>
+      </div>
+    </header>
+    @if(linhas.length){
+    <div
+      class="table-wrap"
+      role="region"
+      aria-label="Resultados de comissão. Use as setas para rolar a tabela."
+      tabindex="0"
+    >
+      <table>
+        <thead>
+          <tr>
+            <th>O.S.</th>
+            <th>Data</th>
+            <th>Funcionário</th>
+            <th>Cliente</th>
+            <th>Item</th>
+            <th>Base</th>
+            <th>%</th>
+            <th>Comissão</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for(l of linhas; track l.ordemId+'-'+l.descricao){
+          <tr>
+            <td>{{l.numeroOS}}</td>
+            <td>{{l.dataReferencia}}</td>
+            <td>{{l.funcionario}}</td>
+            <td>{{l.cliente}}</td>
+            <td>{{l.descricao}}</td>
+            <td>{{l.valorBase|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</td>
+            <td>{{l.percentual|number:'1.2-4':'pt-BR'}}%</td>
+            <td>{{l.comissao|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    } @else {
+    <p class="empty">Nenhuma comissão persistida encontrada para os filtros.</p>
+    }
+  </section>
+  }
+</section>

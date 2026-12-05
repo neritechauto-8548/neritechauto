@@ -902,18 +902,95 @@ Checkpoint seguinte: **Grupo 20 — Comissão por movimentação**. Reutilizar D
 
 ## Grupo 20 — Comissão por movimentação
 
-**Status: PARCIAL; modelos e tipos sem vínculo/cálculo comprovado em BLOQUEADO.**
+**Parecer DEV: parcial, 8 de 14 controles aprovados; 4 bloqueados e 2 pendentes.** Os controles executáveis foram testados. A tela não está integralmente homologada enquanto faltarem regras/fonte para os modelos e itens bloqueados, um usuário QA não ADMIN, comparação visual às referências originais e um SLO/volume representativo para desempenho.
 
-Referências examinadas individualmente: 20 - Comissão por movimentação.png, 20.1 - Comissão por movimentação.png e 20.2 - Comissão por movimentação.png. O PDF não foi renderizado conforme a etapa sem validação.
+### 1. Analisar
 
-Implementados período, data de referência (entrada/autorização/fechamento), estados da O.S., filtro por tipos de ordem e funcionário, consulta de itens de serviço com `comissao_valor` e `comissao_percentual` persistidos, tabela, CSV e template Jasper. O endpoint aplica isolamento da empresa da sessão.
+- Escopo: rota `relatorios/comissao-movimentacao`; consulta de comissão de O.S., filtros, exportação CSV/PDF e isolamento/autorização. Sem CRUD, integrações remotas ou gravações de negócio.
+- Branch: `neritech/master`. Checkpoint anterior: `c84e22c8` (Grupo 19). Não reiniciar grupos 1–19.
+- DEV reutilizado: PostgreSQL `127.0.0.1:5434/nerisys`; Spring Boot `:8080`; Angular `:4200`; Flyway com 31 migrations até V386. Health checks responderam; nenhuma migration nova.
+- Arquivos originais catalogados para 20/20.1/20.2 e PDF referenciam caminho Windows fora do workspace. Não foi possível comparação de fidelidade.
+- Fonte confirmada: `itens_os_servicos.comissao_valor` e `comissao_percentual`. Modelos vendedor/orçamentista, peça pintada, peças, peças fornecidas, terceiros, venda direta, O.S. particular e grupos sem fonte/regra comprovada. A API/UI bloqueia as opções sem inferir cálculo.
 
-Pendências sem inferência: cálculo vendedor/orçamentista, peça pintada, comissão para produtos/peças fornecidas/terceiros/venda direta, distinção O.S. particular e agrupamento por grupos. O endpoint recusa esses modos/tipos explicando a fonte de comissão não comprovada; relatório de funcionário por item só aceita serviços cujo valor de comissão já está salvo.
+### Aplicabilidade das 42 seções do catálogo
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioComissaoMovimentacaoController.java`; `backend/src/main/resources/reports/comissao_movimentacao.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-comissao-movimentacao/`; `relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+| Seção | Status | Justificativa deste alvo |
+|---|---|---|
+| 01 | Aplicável | Identificar a rota e retomar o checkpoint do relatório. |
+| 02 | Não aplicável | Composição de papéis profissionais não define critério de aceitação da tela. |
+| 03 | Aplicável | Escopo, autonomia, limite de tentativas e continuidade. |
+| 04 | Aplicável | Reutilizar/validar DEV e health checks. |
+| 05 | Aplicável | Inspecionar referência, tela, API, controller e schema. |
+| 06 | Aplicável | Inventariar controles e dados exibidos/exportados. |
+| 07 | Aplicável | Atualizar controles individuais na matriz. |
+| 08 | Aplicável | Confirmar origem e regra dos valores de comissão automotiva. |
+| 09 | Aplicável | Datas, seleções, estados e validações dos filtros da tela. |
+| 10 | Não aplicável | Não há CPF/CNPJ, telefone ou máscara documental no formulário deste relatório. |
+| 11 | Não aplicável | A tela é de consulta e exportação, sem operações CRUD. |
+| 12 | Aplicável | Visualizar, resetar, CSV e PDF. |
+| 13 | Aplicável | Filtros e resultado da consulta. |
+| 14 | Aplicável | Situações da O.S. e exclusão de canceladas. |
+| 15 | Não aplicável | Não há fluxo que crie/atualize registros de módulos relacionados; O.S. é apenas fonte consultada. |
+| 16 | Aplicável | Jornada autenticada de filtros, consulta, detalhamento e exportação. |
+| 17 | Não aplicável | Consulta somente leitura, sem efeitos downstream. |
+| 18 | Aplicável | Fixture controlada, comparação com persistência e limpeza sem resíduos. |
+| 19 | Aplicável | Controller, validação e agregação Java. |
+| 20 | Aplicável | Rotas de opções, consulta, CSV/PDF, validação e acesso real. |
+| 21 | Aplicável | Conferência PostgreSQL e Flyway; sem alteração de schema. |
+| 22 | Aplicável | Revisão de segurança de consulta, escopo tenant e limite sem truncamento. |
+| 23 | Aplicável | Autenticação, permissão e proteção contra exportação de fórmula. |
+| 24 | Aplicável | Acesso ADMIN/authority; teste do ramo não ADMIN permanece pendente. |
+| 25 | Aplicável | TenantContext e teste multiempresa A/B. |
+| 26 | Aplicável | Relatório expõe somente nome do cliente/funcionário e placa necessários; acesso e empresa testados; sem persistência nova. |
+| 27 | Aplicável | Estados, hierarquia e uso do Design System. |
+| 28 | Aplicável | Formatação visível pt-BR para data e valores. |
+| 29 | Não aplicável | A rota não usa modal, drawer ou formulário de gravação. |
+| 30 | Aplicável | Estados sem consulta, carregando, erro e vazio; ações condicionadas a resultado. |
+| 31 | Aplicável | Layout avaliado em desktop e viewport de 390 px. |
+| 32 | Aplicável | Axe, labels e operação de situação por teclado. |
+| 33 | Aplicável | Existe limite de 20 mil; benchmark representativo/SLO ainda pendente. |
+| 34 | Não aplicável | Não há integração externa no fluxo do relatório. |
+| 35 | Aplicável | Jasper PDF e CSV, conteúdo, neutralização e renderização. |
+| 36 | Aplicável | Playwright com autenticação real DEV. |
+| 37 | Aplicável | Testes direcionados; nenhuma regressão global desnecessária nesta etapa. |
+| 38 | Aplicável | Fixtures QA, valores limítrofes, tenant B e fórmula CSV. |
+| 39 | Aplicável | Defeitos corrigidos e retestados; execução limitada ao escopo. |
+| 40 | Aplicável | Screenshots, contagens, CSV/PDF, relatório Playwright e Surefire. |
+| 41 | Aplicável | Matriz e checkpoint independentes, status retomável. |
+| 42 | Aplicável | Commit e publicação incremental pendentes deste checkpoint. |
 
-Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo grupo: 21.
+### 2. Implementar e corrigir
 
+- Controller reescrito com TenantContext, permissão ADMIN/authority, validação de período máximo de 12 meses, filtros de referência/situação/tipo/funcionário e fonte limitada a comissão persistida de serviço.
+- Junções de O.S. e funcionário tenant-scoped; canceladas excluídas; agregação decimal por O.S./funcionário; retorno explícito acima de 20 mil linhas, sem truncamento silencioso.
+- Jasper corrigido para a ordem de elementos aceita pelo schema, branch vazio com empresa/período, descrição e identificadores legíveis, locale pt-BR e valores monetários/percentuais consistentes.
+- UI desabilita opções sem regra confirmada, invalida resultado ao mudar filtro, protege CSV contra fórmula e agora usa PrimeNG DatePicker `dd/mm/yy` com digitação acessível e conversão de datas locais.
+- Ajustado contraste de ajuda em seleção após Axe. Sem migrations.
+
+### 3. Testar e retestar
+
+- JUnit Jasper direcionado: 2/2; Surefire 2,451 s. Cobriu relatório preenchido e vazio. Código Java/Jasper permaneceu inalterado após essa execução.
+- Angular DEV compilou as alterações do datepicker em 9,681 s incrementalmente; bundle watch completou sem erro. Não foi repetida build global.
+- Playwright direcionado completo: 3/3 em 34 s (inclui setup de autenticação). Abrange estados/filtros/datas, entrada pt-BR, erro de intervalo, agrupamento, CSV/PDF, Axe inicial/resultado/vazio, teclado, viewport mobile, modo/item/particular recusados e isolamento A/B com parâmetro adulterado.
+- PostgreSQL DEV: fixture 5 status, 5 O.S. e 6 itens criada/verificada; resultado esperado de empresa A comparado: 2 itens, quantidade 3, base 250, comissão 30, percentual 12%. Fixture removida pelo trap; marcador residual = 0.
+- PDF: `pdftotext`, `pdfinfo` e Poppler render confirmaram empresa, O.S., fórmula como texto neutralizado, veículo, quantidades/percentuais pt-BR, valores R$ e ramo vazio. Evidências renderizadas foram examinadas visualmente.
+- Flyway: 31 migrations até V386; nenhuma pendente. Health PostgreSQL/API/Angular verde.
+- Diagnóstico de retestes: primeira tentativa após datepicker serviu bundle antigo durante rebuild; aguardada compilação incremental. Em seguida Playwright `fill()` não disparava o caminho de teclado do PrimeNG; teste alterado para digitação real e validado isoladamente 2/2, depois suíte completa 3/3. Não houve alteração nos critérios.
+
+### 4. Validar
+
+- Integridade DEV/API/PostgreSQL conciliada e fixtures removidas.
+- Axe sem violações nas três condições testadas; teclado e screenshot 390 px revisados.
+- Evidências atualizadas em `FrontEnd/playwright/artifacts/relatorio-comissao-movimentacao-20*`; Surefire em `backend/target/surefire-reports/` (artefato local gerado, não versionar).
+- Resultados independentes em `matriz-requisitos.csv`: 8 APROVADOS; 4 BLOQUEADOS (modelos, origens de comissão, particular/grupo, fidelidade sem origem visual); 2 PENDENTES (perfil não ADMIN e benchmark/SLO). Nenhum NÃO APLICÁVEL no denominador.
+
+### 5. Homologar
+
+- Parecer do Grupo 20: **PARCIAL em DEV**; não declarar homologação integral.
+- Arquivos próprios: controller, JRXML, componente Angular/SCSS/HTML, spec Playwright, JUnit Jasper, fixtures SQL e runner DEV; toolbar compartilhada `relatorio-curva-abc.html` deve ser stageada apenas no trecho do Grupo 20, preservando diffs alheios.
+- Evidências de resultado: `relatorio-comissao-movimentacao-20.png`, `-mobile.png`, `-counts.json`, `.csv`, `.pdf`, `-vazio.pdf`, `-pdf-render.png`, `-vazio-pdf-render.png`.
+- Duração observada nesta rodada: health/DEV <2 s; fixture 1 s; Playwright 34 s; compilação incremental Angular 9,681 s; JUnit Jasper 2,451 s da execução direcionada prévia. O backend compilado foi reutilizado, sem rebuild redundante.
+- Próximo controle: **Grupo 21 — Comissão por financeiro**, implementação existente mas ainda sem teste dirigido nesta trilha. Reutilizar DEV e schema existentes; não repetir Grupo 20. Manter para retomada os bloqueios/pendências acima.
 ## Grupo 21 — Comissão por financeiro
 
 **Status: PARCIAL — PENDENTE; associação da comissão aos títulos/pagamentos e cálculo do percentual de dedução em BLOQUEADO.**
