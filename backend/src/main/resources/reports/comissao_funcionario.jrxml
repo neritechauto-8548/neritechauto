@@ -1,11 +1,148 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="comissao_funcionario" pageWidth="842" pageHeight="595" orientation="Landscape" columnWidth="802" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" whenNoDataType="NoDataSection">
-  <parameter name="EMPRESA" class="java.lang.String"/><parameter name="PERIODO" class="java.lang.String"/><parameter name="TOTAL" class="java.lang.Integer"/><parameter name="TOTAL_COMISSAO" class="java.math.BigDecimal"/><parameter name="AGRUPAR_FUNCIONARIO" class="java.lang.Boolean"/><parameter name="EXIBIR_EMPRESA" class="java.lang.Boolean"/>
-  <field name="funcionario" class="java.lang.String"/><field name="numeroOS" class="java.lang.String"/><field name="placa" class="java.lang.String"/><field name="cliente" class="java.lang.String"/><field name="dataPagamento" class="java.lang.String"/><field name="tipoComissao" class="java.lang.String"/><field name="baseCalculo" class="java.math.BigDecimal"/><field name="percentual" class="java.math.BigDecimal"/><field name="comissao" class="java.math.BigDecimal"/><field name="desconto" class="java.math.BigDecimal"/><field name="valorPago" class="java.math.BigDecimal"/>
-  <variable name="SUBTOTAL_FUNCIONARIO" class="java.math.BigDecimal" resetType="Group" resetGroup="FUNCIONARIO" calculation="Sum"><variableExpression><![CDATA[$F{valorPago}]]></variableExpression></variable>
-  <group name="FUNCIONARIO"><groupExpression><![CDATA[$F{funcionario}]]></groupExpression><groupHeader><band height="23"><textField><reportElement x="0" y="2" width="802" height="19"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{AGRUPAR_FUNCIONARIO})]]></printWhenExpression></reportElement><textElement><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA["Funcionário: " + $F{funcionario}]]></textFieldExpression></textField></band></groupHeader><groupFooter><band height="22"><textField pattern="¤ #,##0.00"><reportElement x="600" y="1" width="198" height="19"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{AGRUPAR_FUNCIONARIO})]]></printWhenExpression></reportElement><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA["Subtotal pago: " + $V{SUBTOTAL_FUNCIONARIO}]]></textFieldExpression></textField></band></groupFooter></group>
-  <title><band height="64"><textField><reportElement x="0" y="0" width="700" height="21"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{EXIBIR_EMPRESA})]]></printWhenExpression></reportElement><textElement><font size="15" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{EMPRESA}]]></textFieldExpression></textField><staticText><reportElement x="0" y="22" width="700" height="20"/><textElement><font size="12" isBold="true"/></textElement><text><![CDATA[Comissão por funcionário]]></text></staticText><textField><reportElement x="0" y="43" width="700" height="16"/><textFieldExpression><![CDATA["Comissões pagas no período: " + $P{PERIODO}]]></textFieldExpression></textField></band></title>
-  <columnHeader><band height="26"><rectangle><reportElement x="0" y="0" width="802" height="25" mode="Opaque" backcolor="#EAF0F8"/></rectangle><staticText><reportElement x="2" y="0" width="52" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[O.S.]]></text></staticText><staticText><reportElement x="56" y="0" width="60" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Placa]]></text></staticText><staticText><reportElement x="118" y="0" width="160" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Cliente]]></text></staticText><staticText><reportElement x="280" y="0" width="60" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Pagamento]]></text></staticText><staticText><reportElement x="342" y="0" width="110" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Tipo comissão]]></text></staticText><staticText><reportElement x="454" y="0" width="82" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Base]]></text></staticText><staticText><reportElement x="538" y="0" width="44" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[%]]></text></staticText><staticText><reportElement x="584" y="0" width="76" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Comissão]]></text></staticText><staticText><reportElement x="662" y="0" width="68" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Desconto]]></text></staticText><staticText><reportElement x="732" y="0" width="68" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Valor pago]]></text></staticText></band></columnHeader>
-  <detail><band height="23"><line><reportElement x="0" y="0" width="802" height="1" forecolor="#D7DDE5"/></line><textField><reportElement x="2" y="2" width="52" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{numeroOS}]]></textFieldExpression></textField><textField><reportElement x="56" y="2" width="60" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{placa}]]></textFieldExpression></textField><textField isStretchWithOverflow="true"><reportElement x="118" y="2" width="160" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{cliente}]]></textFieldExpression></textField><textField><reportElement x="280" y="2" width="60" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{dataPagamento}]]></textFieldExpression></textField><textField><reportElement x="342" y="2" width="110" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{tipoComissao}]]></textFieldExpression></textField><textField pattern="¤ #,##0.00"><reportElement x="454" y="2" width="82" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{baseCalculo}]]></textFieldExpression></textField><textField><reportElement x="538" y="2" width="44" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{percentual}]]></textFieldExpression></textField><textField pattern="¤ #,##0.00"><reportElement x="584" y="2" width="76" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{comissao}]]></textFieldExpression></textField><textField pattern="¤ #,##0.00"><reportElement x="662" y="2" width="68" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{desconto}]]></textFieldExpression></textField><textField pattern="¤ #,##0.00"><reportElement x="732" y="2" width="68" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{valorPago}]]></textFieldExpression></textField></band></detail>
-  <summary><band height="24"><textField pattern="¤ #,##0.00"><reportElement x="560" y="2" width="240" height="20"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA["Total pago: " + $P{TOTAL_COMISSAO}]]></textFieldExpression></textField></band></summary><pageFooter><band height="18"><textField><reportElement x="702" y="0" width="100" height="16"/><textElement textAlignment="Right"><font size="7"/></textElement><textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression></textField></band></pageFooter><noData><band height="70"><staticText><reportElement x="0" y="0" width="600" height="24"/><textElement><font size="12"/></textElement><text><![CDATA[Nenhuma comissão paga encontrada para o período.]]></text></staticText></band></noData>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="comissao_funcionario" pageWidth="842" pageHeight="595" orientation="Landscape"
+              columnWidth="802" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20"
+              whenNoDataType="NoDataSection">
+    <parameter name="EMPRESA" class="java.lang.String"/>
+    <parameter name="PERIODO" class="java.lang.String"/>
+    <parameter name="TOTAL" class="java.lang.Integer"/>
+    <parameter name="TOTAL_PAGO" class="java.math.BigDecimal"/>
+    <parameter name="AGRUPAR_FUNCIONARIO" class="java.lang.Boolean"/>
+    <parameter name="EXIBIR_EMPRESA" class="java.lang.Boolean"/>
+
+    <field name="funcionarioChave" class="java.lang.String"/>
+    <field name="funcionario" class="java.lang.String"/>
+    <field name="numeroOS" class="java.lang.String"/>
+    <field name="placa" class="java.lang.String"/>
+    <field name="cliente" class="java.lang.String"/>
+    <field name="dataPagamento" class="java.lang.String"/>
+    <field name="tipoComissao" class="java.lang.String"/>
+    <field name="baseCalculo" class="java.math.BigDecimal"/>
+    <field name="percentual" class="java.math.BigDecimal"/>
+    <field name="comissao" class="java.math.BigDecimal"/>
+    <field name="desconto" class="java.math.BigDecimal"/>
+    <field name="valorPago" class="java.math.BigDecimal"/>
+
+    <variable name="SUBTOTAL_FUNCIONARIO" class="java.math.BigDecimal" resetType="Group"
+              resetGroup="FUNCIONARIO" calculation="Sum">
+        <variableExpression><![CDATA[$F{valorPago}]]></variableExpression>
+    </variable>
+
+    <group name="FUNCIONARIO">
+        <groupExpression><![CDATA[$F{funcionarioChave}]]></groupExpression>
+        <groupHeader>
+            <band height="23">
+                <textField>
+                    <reportElement x="0" y="2" width="802" height="19">
+                        <printWhenExpression><![CDATA[Boolean.TRUE.equals($P{AGRUPAR_FUNCIONARIO})]]></printWhenExpression>
+                    </reportElement>
+                    <textElement><font size="9" isBold="true"/></textElement>
+                    <textFieldExpression><![CDATA["Funcionário: " + $F{funcionario}]]></textFieldExpression>
+                </textField>
+            </band>
+        </groupHeader>
+        <groupFooter>
+            <band height="22">
+                <staticText>
+                    <reportElement x="560" y="1" width="115" height="19">
+                        <printWhenExpression><![CDATA[Boolean.TRUE.equals($P{AGRUPAR_FUNCIONARIO})]]></printWhenExpression>
+                    </reportElement>
+                    <textElement textAlignment="Right"><font size="8" isBold="true"/></textElement>
+                    <text><![CDATA[Subtotal pago:]]></text>
+                </staticText>
+                <textField pattern="¤ #,##0.00">
+                    <reportElement x="677" y="1" width="125" height="19">
+                        <printWhenExpression><![CDATA[Boolean.TRUE.equals($P{AGRUPAR_FUNCIONARIO})]]></printWhenExpression>
+                    </reportElement>
+                    <textElement textAlignment="Right"><font size="8" isBold="true"/></textElement>
+                    <textFieldExpression><![CDATA[$V{SUBTOTAL_FUNCIONARIO}]]></textFieldExpression>
+                </textField>
+            </band>
+        </groupFooter>
+    </group>
+
+    <title>
+        <band height="64">
+            <textField>
+                <reportElement x="0" y="0" width="700" height="21">
+                    <printWhenExpression><![CDATA[Boolean.TRUE.equals($P{EXIBIR_EMPRESA})]]></printWhenExpression>
+                </reportElement>
+                <textElement><font size="15" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Empresa: " + $P{EMPRESA}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement x="0" y="22" width="700" height="20"/>
+                <textElement><font size="12" isBold="true"/></textElement>
+                <text><![CDATA[Comissão por funcionário]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="0" y="43" width="700" height="16"/>
+                <textFieldExpression><![CDATA["Período: " + $P{PERIODO}]]></textFieldExpression>
+            </textField>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="26">
+            <rectangle>
+                <reportElement x="0" y="0" width="802" height="25" mode="Opaque" backcolor="#EAF0F8"/>
+            </rectangle>
+            <staticText><reportElement x="2" y="0" width="90" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[O.S.]]></text></staticText>
+            <staticText><reportElement x="94" y="0" width="55" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Placa]]></text></staticText>
+            <staticText><reportElement x="151" y="0" width="135" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Cliente]]></text></staticText>
+            <staticText><reportElement x="288" y="0" width="65" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Pagamento]]></text></staticText>
+            <staticText><reportElement x="355" y="0" width="90" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Tipo comissão]]></text></staticText>
+            <staticText><reportElement x="447" y="0" width="78" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Base]]></text></staticText>
+            <staticText><reportElement x="527" y="0" width="44" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[%]]></text></staticText>
+            <staticText><reportElement x="573" y="0" width="75" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Comissão]]></text></staticText>
+            <staticText><reportElement x="650" y="0" width="70" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Desconto]]></text></staticText>
+            <staticText><reportElement x="722" y="0" width="80" height="24"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement><text><![CDATA[Valor pago]]></text></staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="23">
+            <line><reportElement x="0" y="0" width="802" height="1" forecolor="#D7DDE5"/></line>
+            <textField textAdjust="ScaleFont"><reportElement x="2" y="2" width="90" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{numeroOS}]]></textFieldExpression></textField>
+            <textField><reportElement x="94" y="2" width="55" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{placa}]]></textFieldExpression></textField>
+            <textField textAdjust="StretchHeight"><reportElement x="151" y="2" width="135" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{cliente}]]></textFieldExpression></textField>
+            <textField><reportElement x="288" y="2" width="65" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{dataPagamento}]]></textFieldExpression></textField>
+            <textField textAdjust="StretchHeight"><reportElement x="355" y="2" width="90" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{tipoComissao}]]></textFieldExpression></textField>
+            <textField pattern="¤ #,##0.00"><reportElement x="447" y="2" width="78" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{baseCalculo}]]></textFieldExpression></textField>
+            <textField pattern="#,##0.00'%'"><reportElement x="527" y="2" width="44" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{percentual}]]></textFieldExpression></textField>
+            <textField pattern="¤ #,##0.00"><reportElement x="573" y="2" width="75" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{comissao}]]></textFieldExpression></textField>
+            <textField pattern="¤ #,##0.00"><reportElement x="650" y="2" width="70" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{desconto}]]></textFieldExpression></textField>
+            <textField pattern="¤ #,##0.00"><reportElement x="722" y="2" width="80" height="19"/><textElement verticalAlignment="Middle"><font size="6"/></textElement><textFieldExpression><![CDATA[$F{valorPago}]]></textFieldExpression></textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="18">
+            <textField><reportElement x="702" y="0" width="100" height="16"/><textElement textAlignment="Right"><font size="7"/></textElement><textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression></textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="26">
+            <staticText><reportElement x="560" y="2" width="120" height="20"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><text><![CDATA[Total pago:]]></text></staticText>
+            <textField pattern="¤ #,##0.00"><reportElement x="682" y="2" width="120" height="20"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{TOTAL_PAGO}]]></textFieldExpression></textField>
+        </band>
+    </summary>
+
+    <noData>
+        <band height="86">
+            <textField>
+                <reportElement x="0" y="0" width="700" height="21">
+                    <printWhenExpression><![CDATA[Boolean.TRUE.equals($P{EXIBIR_EMPRESA})]]></printWhenExpression>
+                </reportElement>
+                <textElement><font size="15" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Empresa: " + $P{EMPRESA}]]></textFieldExpression>
+            </textField>
+            <staticText><reportElement x="0" y="22" width="700" height="20"/><textElement><font size="12" isBold="true"/></textElement><text><![CDATA[Comissão por funcionário]]></text></staticText>
+            <textField><reportElement x="0" y="43" width="700" height="16"/><textFieldExpression><![CDATA["Período: " + $P{PERIODO}]]></textFieldExpression></textField>
+            <staticText><reportElement x="0" y="62" width="700" height="20"/><textElement><font size="10"/></textElement><text><![CDATA[Nenhuma comissão paga encontrada para o período e filtros.]]></text></staticText>
+        </band>
+    </noData>
 </jasperReport>
