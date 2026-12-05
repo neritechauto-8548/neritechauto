@@ -1,6 +1,198 @@
-<main class="clientes-page"><header class="clientes-title"><h1>Clientes</h1><p>Clientes cadastrados por perfil, localidade, veículo, cadastro e aniversário.</p></header>
-  <section class="clientes-card"><header><span class="icon">♙</span><div><h2>Perfil do cliente</h2><p>Filtre por tipo de pessoa, situação e gênero</p></div></header><div class="grid three"><label>Tipo de pessoa<select [(ngModel)]="tipoPessoa"><option value="">Selecione um tipo de pessoa</option>@for(t of tipos;track t.v){<option [value]="t.v">{{t.t}}</option>}</select></label><label>Situação<select [(ngModel)]="situacao"><option value="">Selecionar situação</option>@for(s of situacoes;track s){<option [value]="s">{{s}}</option>}</select></label><label>Gênero<select [(ngModel)]="genero"><option value="">Selecione um gênero</option>@for(g of generos;track g.v){<option [value]="g.v">{{g.t}}</option>}</select></label></div></section>
-  <section class="clientes-card"><header><span class="icon purple">◎</span><div><h2>Localização</h2><p>Selecione o estado para liberar a lista de cidades</p></div></header><div class="grid two"><label>Estado<select [(ngModel)]="estado" (ngModelChange)="alterarEstado()"><option value="">Selecionar estado</option>@for(e of opcoes.estados;track e){<option [value]="e">{{e}}</option>}</select></label><label>Cidade<select [(ngModel)]="cidade" [disabled]="!estado"><option value="">Selecionar cidade</option>@for(c of cidades;track c){<option [value]="c">{{c}}</option>}</select>@if(!estado){<small>Selecione um estado primeiro.</small>}</label></div></section>
-  <section class="clientes-card"><header><span class="icon green">♧</span><div><h2>Veículo</h2><p>Traga apenas clientes com veículos da marca e do modelo escolhidos</p></div></header><div class="grid two"><label>Marca<select [(ngModel)]="marcaId" (ngModelChange)="alterarMarca()"><option [ngValue]="null">Selecione a marca</option>@for(m of opcoes.marcas;track m.id){<option [ngValue]="m.id">{{m.nome}}</option>}</select></label><label>Modelo<select [(ngModel)]="modeloId" [disabled]="!marcaId"><option [ngValue]="null">Selecione o modelo</option>@for(m of modelos;track m.id){<option [ngValue]="m.id">{{m.nome}}</option>}</select>@if(!marcaId){<small>Selecione uma marca primeiro.</small>}</label></div></section>
-  <section class="clientes-card advanced"><header><button type="button" (click)="filtrosAvancados=!filtrosAvancados">⚙ &nbsp; Filtros avançados <span>{{filtrosAvancados?'⌃':'⌄'}}</span></button><p>Use apenas quando precisar restringir os resultados</p></header>@if(filtrosAvancados){<div class="grid two"><label>Data de cadastro<div class="range"><input type="date" aria-label="Cadastro inicial" [(ngModel)]="cadastroInicio"><i>—</i><input type="date" aria-label="Cadastro final" [(ngModel)]="cadastroFim"></div></label><label>Aniversário<small>Apenas dia e mês são considerados.</small><div class="range"><input placeholder="DD/MM" maxlength="5" [(ngModel)]="aniversarioInicio"><i>—</i><input placeholder="DD/MM" maxlength="5" [(ngModel)]="aniversarioFim"></div></label><label class="check"><input type="checkbox" [(ngModel)]="considerarAno"> Considerar o ano no filtro de aniversário</label><label>Recomendações<select multiple [(ngModel)]="recomendacaoIds">@for(r of opcoes.recomendacoes;track r.id){<option [ngValue]="r.id">{{r.nome}}</option>}</select>@if(opcoes.recomendacoes.length){<small>O vínculo entre recomendações e clientes ainda não está definido no domínio.</small>}</label></div>}</section>
-  @if(erro){<p class="error" role="alert">{{erro}}</p>}@if(consultado){<section class="clientes-card results"><header><div><h2>Resultado</h2><p>{{linhas.length}} cliente(s) · {{opcoes.empresaNome||('Empresa '+empresaId)}}</p></div></header>@if(linhas.length){<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Cliente</th><th>CPF/CNPJ</th><th>Situação</th><th>Gênero</th><th>Aniversário</th><th>Cadastro</th><th>Estado</th><th>Cidade</th><th>Marca / modelo</th></tr></thead><tbody>@for(l of linhas;track l.id){<tr><td>{{l.tipoPessoa}}</td><td>{{l.nome}}</td><td>{{l.documento||'—'}}</td><td>{{l.situacao}}</td><td>{{l.genero||'—'}}</td><td>{{l.aniversario||'—'}}</td><td>{{l.cadastro}}</td><td>{{l.estado||'—'}}</td><td>{{l.cidade||'—'}}</td><td>{{l.marca}} {{l.modelo}}</td></tr>}</tbody></table></div>}@else{<p class="empty">Nenhum cliente encontrado para os filtros selecionados.</p>}</section>}</main>
+<div class="clientes-page">
+  <div class="clientes-title">
+      <h1 id="clientes-page-title">Clientes</h1>
+    <p>Clientes cadastrados por perfil, localidade, veículo, cadastro e aniversário.</p>
+  </div>
+
+  <section class="clientes-card">
+    <header>
+      <span class="icon">♙</span>
+      <div>
+        <h2>Perfil do cliente</h2>
+        <p>Filtre por tipo de pessoa, situação e gênero</p>
+      </div>
+    </header>
+    <div class="grid three">
+      <label>Tipo de pessoa
+        <select [(ngModel)]="tipoPessoa" (ngModelChange)="invalidarConsulta()">
+          <option value="">Selecione um tipo de pessoa</option>
+          @for (tipo of tipos; track tipo.v) {
+            <option [value]="tipo.v">{{ tipo.t }}</option>
+          }
+        </select>
+      </label>
+      <label>Situação
+        <select [(ngModel)]="situacao" (ngModelChange)="invalidarConsulta()">
+          <option value="">Selecionar situação</option>
+          @for (status of situacoes; track status) {
+            <option [value]="status">{{ status }}</option>
+          }
+        </select>
+      </label>
+      <label>Gênero
+        <select [(ngModel)]="genero" (ngModelChange)="invalidarConsulta()">
+          <option value="">Selecione um gênero</option>
+          @for (item of generos; track item.v) {
+            <option [value]="item.v">{{ item.t }}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="clientes-card">
+    <header>
+      <span class="icon purple">◎</span>
+      <div>
+        <h2>Localização</h2>
+        <p>Selecione o estado para liberar a lista de cidades</p>
+      </div>
+    </header>
+    <div class="grid two">
+      <label>Estado
+        <select [(ngModel)]="estado" (ngModelChange)="alterarEstado()">
+          <option value="">Selecionar estado</option>
+          @for (uf of opcoes.estados; track uf) {
+            <option [value]="uf">{{ uf }}</option>
+          }
+        </select>
+      </label>
+      <label>Cidade
+        <select [(ngModel)]="cidade" (ngModelChange)="invalidarConsulta()" [disabled]="!estado">
+          <option value="">Selecionar cidade</option>
+          @for (nomeCidade of cidades; track nomeCidade) {
+            <option [value]="nomeCidade">{{ nomeCidade }}</option>
+          }
+        </select>
+        @if (!estado) {
+          <small>Selecione um estado primeiro.</small>
+        }
+      </label>
+    </div>
+  </section>
+
+  <section class="clientes-card">
+    <header>
+      <span class="icon green">♧</span>
+      <div>
+        <h2>Veículo</h2>
+        <p>Traga apenas clientes com veículos da marca e do modelo escolhidos</p>
+      </div>
+    </header>
+    <div class="grid two">
+      <label>Marca
+        <select [(ngModel)]="marcaId" (ngModelChange)="alterarMarca()">
+          <option [ngValue]="null">Selecione a marca</option>
+          @for (marca of opcoes.marcas; track marca.id) {
+            <option [ngValue]="marca.id">{{ marca.nome }}</option>
+          }
+        </select>
+      </label>
+      <label>Modelo
+        <select [(ngModel)]="modeloId" (ngModelChange)="invalidarConsulta()" [disabled]="!marcaId">
+          <option [ngValue]="null">Selecione o modelo</option>
+          @for (modelo of modelos; track modelo.id) {
+            <option [ngValue]="modelo.id">{{ modelo.nome }}</option>
+          }
+        </select>
+        @if (!marcaId) {
+          <small>Selecione uma marca primeiro.</small>
+        }
+      </label>
+    </div>
+  </section>
+
+  <section class="clientes-card advanced">
+    <header>
+      <button type="button" (click)="filtrosAvancados = !filtrosAvancados">
+        ⚙ &nbsp; Filtros avançados <span>{{ filtrosAvancados ? '⌃' : '⌄' }}</span>
+      </button>
+      <p>Use apenas quando precisar restringir os resultados</p>
+    </header>
+    @if (filtrosAvancados) {
+      <div class="grid two">
+        <label>Data de cadastro
+          <div class="range">
+            <input type="date" aria-label="Cadastro inicial" [(ngModel)]="cadastroInicio" (ngModelChange)="invalidarConsulta()">
+            <i>—</i>
+            <input type="date" aria-label="Cadastro final" [(ngModel)]="cadastroFim" (ngModelChange)="invalidarConsulta()">
+          </div>
+        </label>
+        <label>Aniversário
+          <small>Apenas dia e mês são considerados.</small>
+          <div class="range">
+            <input type="text" inputmode="numeric" autocomplete="off" placeholder="DD/MM" maxlength="5" aria-label="Aniversário inicial" [(ngModel)]="aniversarioInicio" (ngModelChange)="invalidarConsulta()">
+            <i>—</i>
+            <input type="text" inputmode="numeric" autocomplete="off" placeholder="DD/MM" maxlength="5" aria-label="Aniversário final" [(ngModel)]="aniversarioFim" (ngModelChange)="invalidarConsulta()">
+          </div>
+        </label>
+        <label class="check">
+          <input type="checkbox" [(ngModel)]="considerarAno" (ngModelChange)="invalidarConsulta()">
+          Considerar o ano no filtro de aniversário
+        </label>
+        <label>Recomendações
+          <select multiple [(ngModel)]="recomendacaoIds" (ngModelChange)="invalidarConsulta()">
+            @for (recomendacao of opcoes.recomendacoes; track recomendacao.id) {
+              <option [ngValue]="recomendacao.id">{{ recomendacao.nome }}</option>
+            }
+          </select>
+          @if (opcoes.recomendacoes.length) {
+            <small>O vínculo entre recomendações e clientes ainda não está definido no domínio.</small>
+          }
+        </label>
+      </div>
+    }
+  </section>
+
+  @if (erro) {
+    <p class="error" role="alert">{{ erro }}</p>
+  }
+  @if (consultado) {
+    <section class="clientes-card results">
+      <header>
+        <div>
+          <h2>Resultado</h2>
+          <p>{{ linhas.length }} cliente(s) · {{ opcoes.empresaNome || ('Empresa ' + empresaId) }}</p>
+        </div>
+      </header>
+      @if (linhas.length) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Cliente</th>
+                <th>CPF/CNPJ</th>
+                <th>Situação</th>
+                <th>Gênero</th>
+                <th>Aniversário</th>
+                <th>Cadastro</th>
+                <th>Estado</th>
+                <th>Cidade</th>
+                <th>Marca / modelo</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (linha of linhas; track linha.id) {
+                <tr>
+                  <td>{{ linha.tipoPessoa }}</td>
+                  <td>{{ linha.nome }}</td>
+                  <td>{{ linha.documento || '—' }}</td>
+                  <td>{{ linha.situacao }}</td>
+                  <td>{{ linha.genero || '—' }}</td>
+                  <td>{{ linha.aniversario || '—' }}</td>
+                  <td>{{ linha.cadastro }}</td>
+                  <td>{{ linha.estado || '—' }}</td>
+                  <td>{{ linha.cidade || '—' }}</td>
+                  <td>{{ linha.marca }} {{ linha.modelo }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">Nenhum cliente encontrado para os filtros selecionados.</p>
+      }
+    </section>
+  }
+</div>

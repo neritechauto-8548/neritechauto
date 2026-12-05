@@ -460,17 +460,35 @@ Matriz Grupo 13: 8 `APROVADO` de 9 controles aplicáveis e 1 `BLOQUEADO` (`REL-1
 
 ## Grupo 14 — Clientes
 
-**Status: IMPLEMENTADO_NAO_VALIDADO; associação de recomendações em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — 3 controles APROVADOS e 2 BLOQUEADOS.** A tela está funcional para os controles independentes já verificáveis; não declarar homologação integral enquanto persistirem os bloqueios abaixo.
 
-Referências examinadas individualmente: 14 - Cliente.png e 14.1 - Cliente.png. PDF 14 consultado anteriormente por metadados (duas páginas), sem renderização nesta fase.
+### 1. Analisar
 
-Implementados filtros de tipo de pessoa, situação, gênero, estado/cidade dependentes, marca/modelo dependentes, período de cadastro e aniversário dia/mês com opção de ano; listagem, CSV e Jasper PDF. Consultas são autenticadas e tenant-scoped. Endereço, veículo e cadastro usam relações existentes. Não foi criada migration.
+- Escopo aplicável: filtros de perfil, endereço, veículo, cadastro/aniversário, recomendações, consulta e exportações desta tela. Critérios fiscais, financeiros e de escrita não se aplicam: o relatório é somente leitura e não exige migration.
+- Dados relevantes: `cliente`, `enderecos_clientes`, `veiculos`, `marcas_veiculos` e `modelos_veiculos`, todos filtrados pela empresa do `TenantContext`. A análise detectou que marcas/modelos não têm coluna `ativo` e que filtrar cidade e veículo por linhas independentes permitiria falsos positivos; a consulta foi corrigida para usar relações existentes e predicados correlacionados.
+- Bloqueios de domínio: `recomendacoes_cliente` não persiste a associação a cliente; a referência não fornece ano-alvo para o checkbox “Considerar o ano”. A implementação atual usa o ano-calendário corrente, mas a regra do produto precisa confirmar se esse é o significado pretendido.
 
-Regra pendente: `recomendacoes_cliente` não possui vínculo persistido com `cliente`; a tela apresenta as opções cadastradas e o endpoint informa que o filtro não pode ser aplicado até definição da associação.
+### 2. Implementar e corrigir
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioClientesController.java`; `backend/src/main/resources/reports/clientes_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-clientes-cadastro/`; `relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+- Corrigidos o carregamento tenant-scoped de marcas/modelos, filtros de cidade e marca/modelo aplicados à mesma linha de endereço/veículo, conversão `DD/MM` para `MMDD` e intervalos de aniversário que atravessam dezembro/janeiro.
+- Corrigidos parâmetros opcionais que chegavam como texto `undefined`, estado obsoleto de resultados ao alterar filtro, mensagens de erro, neutralização de fórmulas no CSV e liberação do Blob após download. Ajustados contraste e landmarks/títulos acessíveis.
+- Recomendações selecionadas são recusadas com HTTP 422 e mensagem explícita, em vez de associar clientes por suposição. Não houve alteração de schema.
 
-Nenhum teste, build, servidor, banco/Flyway ou renderização/comparação foi executado. Próximo grupo implementado: 15.
+### 3. Testar e retestar
+
+- Executado `bash scripts/dev/test-relatorio-clientes-cadastro.sh` com autenticação real no DEV, PostgreSQL DEV, backend e frontend existentes; Playwright focado passou 2/2 (setup de autenticação e cenário de produto), sem falhas ou testes ignorados. A rodada levou aproximadamente 24 s no Playwright; health check do backend aproximadamente 1 s. Não houve nova regressão completa.
+- O cenário cobriu filtros PF/PJ, situação e gênero; dependência estado/cidade e marca/modelo; período inclusivo de cadastro; aniversário normal, atravessando o ano e checkbox de ano corrente; data inválida; bloqueio de recomendações; CSV com BOM e neutralização de fórmula; PDF, alteração de filtro sem export obsoleto; axe sem violações; login real da Empresa B e isolamento dos marcadores entre empresas.
+- PDF real foi extraído: contém o registro sintético e total 1; Poppler confirmou uma página e o render foi inspecionado. Capturas desktop e viewport 390 × 844 foram inspecionadas. Fixture de tenants 1 e 2 foi limpa pelo runner com trap; nenhuma credencial foi incluída nas evidências.
+
+### 4. Validar
+
+- PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`, schema `public`, saudável; Flyway sem pendências na versão do ambiente (31 migrations, v386). Backend `/api/actuator/health/readiness` respondeu 200/UP; frontend respondeu 200. A execução usou exclusivamente DEV. Sem migration nova.
+- Evidências: `FrontEnd/tests/10-relatorios/central-relatorios/clientes-cadastro.spec.ts`; `scripts/dev/test-relatorio-clientes-cadastro.sh`; `qa-referencias/relatorio/fixtures/grupo14-criar.sql` e `grupo14-limpar.sql`; `FrontEnd/playwright/artifacts/clientes-cadastro-14.png`, `clientes-cadastro-14-mobile.png`, `.csv`, `.pdf` e `-pdf-render.png`.
+- A referência PDF não está disponível como arquivo nesta rodada; o PDF gerado foi validado por conteúdo, número de páginas e renderização, mas não foi declarado visualmente equivalente ao documento de referência.
+
+### 5. Homologar e continuar
+
+Matriz atualizada em `matriz-requisitos.csv`: `REL-14-PERFIL`, `REL-14-LOCALIZACAO-VEICULO` e `REL-14-PDF` APROVADOS; `REL-14-DATAS` BLOQUEADO até confirmação do significado do ano; `REL-14-RECOMENDACOES` BLOQUEADO até existir vínculo persistido cliente–recomendação. A tela não está integralmente homologada. O próximo controle independente é Grupo 15 — Clientes sem movimentação; retomar os dois bloqueios quando houver regra/fonte de dados.
 
 ## Grupo 15 — Clientes sem movimentação
 
