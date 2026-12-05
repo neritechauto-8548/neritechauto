@@ -381,15 +381,82 @@ Arquivos de produto: `FrontEnd/src/app/routes/relatorios/relatorio-venda-direta/
 
 ## Grupo 13 — VD x Financeiro
 
-**Status: IMPLEMENTADO_NAO_VALIDADO, com a referência “Venda” pendente de regra.**
+**Status: PARCIAL — 8/9 controles aplicáveis aprovados (88,9%); 1 bloqueado. Não declarar homologação integral.** A pendência é a referência por data própria de venda, que exige fonte e regra de negócio persistidas. Trabalho desta retomada está local, na branch `neritech/master`.
 
-Referências examinadas: 13 - VD x Financeiro.png, 13.1 - VD x Financeiro.png e 13.2 - VD x Financeiro.png abertas. PDFs 13 e 13.1 consultados por metadados: uma página A4 retrato cada; não foram renderizados nesta fase.
+### 1. Analisar
 
-Implementação: escopo, dois modelos (sem financeiro/divergência e visão geral), referências de período Venda direta/Financeiro, data de autorização, ordenação por número/vendedor, situações, checkbox sem financeiro, filtros por funcionário e tipo documental, resultado, CSV e PDF Jasper. Backend usa somente O.S. `VENDA_PRODUTO` e associa financeiro ao título pelo número da venda, relação comprovada pelo fluxo `criarTituloVendaDireta`; filtra por `fin_contas_receber.tipo_documento_id` e empresa. Sem migration.
+Referências: `13 - VD x Financeiro.png`, `13.1 - VD x Financeiro.png`, `13.2 - VD x Financeiro.png` e PDFs 13/13.1. Backend consulta apenas O.S. `VENDA_PRODUTO` e relaciona o título pelo número da venda e empresa. `criarTituloVendaDireta` confirma a associação; a unicidade do título por empresa e número exige títulos QA próprios. Nenhuma migration necessária.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioVendaDiretaFinanceiroController.java`; `backend/src/main/resources/reports/vd_financeiro.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-vd-financeiro/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/`. Inventário e matriz atualizados.
+Aplicabilidade das 42 seções do catálogo para este alvo:
 
-Pendência: não há `data_venda` dedicada; não mapeei a opção Venda a data de criação. O endpoint explica a lacuna e permite Autorização. Não foram executados builds, testes, serviços, banco/Flyway ou QA visual. Próximo grupo: 14.
+| Seção | Decisão | Motivo |
+|---:|---|---|
+| 01 | Aplicável | Identificar rota, Grupo 13 e checkpoint existente. |
+| 02 | Não aplicável | Perfil profissional não cria critério funcional de produto. |
+| 03 | Aplicável | Diretrizes governam escopo, DEV e continuidade. |
+| 04 | Aplicável | PostgreSQL, Flyway, backend, Angular e Playwright são dependências diretas. |
+| 05 | Aplicável | Rastrear tela, API, controller, query, Jasper e tabelas relacionadas. |
+| 06 | Aplicável | Inventariar filtros, modelos, ações, resultado e exports. |
+| 07 | Aplicável | Critérios independentes registrados na matriz. |
+| 08 | Aplicável | Comparação venda/título, estados e datas são regras do relatório. |
+| 09 | Aplicável | Período, seleção de situações, modelos e filtros têm validação observável. |
+| 10 | Não aplicável | Tela somente leitura; não recebe CPF, CNPJ ou outros documentos mascarados. |
+| 11 | Não aplicável | Relatório não executa CRUD de negócio; fixture tem cleanup separado. |
+| 12 | Aplicável | Visualizar, Resetar filtros e exportações são ações da tela. |
+| 13 | Aplicável | Períodos, consultor, tipo documental e ordenação filtram a consulta. |
+| 14 | Aplicável | Abertas, autorizadas e canceladas alteram o resultado. |
+| 15 | Aplicável | Dependência direta entre venda direta e título a receber foi confirmada. |
+| 16 | Aplicável | Login, filtro, consulta e download são uma jornada integrada. |
+| 17 | Não aplicável | Nenhuma tela consumidora ou módulo externo foi alterado; leitura não tem efeito colateral. |
+| 18 | Aplicável | Fixture PostgreSQL é removida e validada sem resíduos ao final. |
+| 19 | Aplicável | Controller Spring valida regras e aplica TenantContext. |
+| 20 | Aplicável | Endpoints de opções, consulta e PDF são chamados pela tela. |
+| 21 | Aplicável | PostgreSQL DEV, integridade e estado Flyway foram conferidos; sem migration. |
+| 22 | Aplicável | Revisão focada na implementação Angular, Spring e Jasper tocada. |
+| 23 | Aplicável | Acesso anônimo é negado e endpoints exigem autorização. |
+| 24 | Aplicável | Administrador QA real autenticou e consultou; regra `@PreAuthorize` conferida. |
+| 25 | Aplicável | QA 01 e QA 02 foram autenticados para verificar isolamento. |
+| 26 | Aplicável | Massa e artefatos usam somente dados sintéticos; credenciais não entram no Git. |
+| 27 | Aplicável | Estados, rótulos, contraste e ações da interface foram revisados. |
+| 28 | Aplicável | Hierarquia e textos do relatório na tela e PDF foram inspecionados. |
+| 29 | Aplicável | Campos de filtro são formulário; não há modal/drawer próprio nesta tela. |
+| 30 | Aplicável | Erros, loading, vazio, stale result e gates de exportação têm estado verificável. |
+| 31 | Aplicável | Reflow e overflow conferidos em 320, 768 e 1280 px. |
+| 32 | Aplicável | Axe sem violações; controles por rótulo e estado ARIA testados. |
+| 33 | Não aplicável | Não há SLO ou limite de desempenho de produto definido; consulta já tem limite de 5.000 linhas e a execução funcional foi medida. |
+| 34 | Não aplicável | Não há integração externa neste relatório. |
+| 35 | Aplicável | CSV e PDF Jasper são saídas centrais do alvo. |
+| 36 | Aplicável | Playwright usa o formulário de login DEV real e sessão QA. |
+| 37 | Aplicável | Suíte direcionada executa os controles afetados; não houve regressão completa sem justificativa. |
+| 38 | Aplicável | Fixture cobre ausência, conciliação, divergência e estados negativos. |
+| 39 | Aplicável | Uma falha transitória de seleção foi retestada; controles independentes continuaram. |
+| 40 | Aplicável | CSV, PDF, captura de tela e relatórios de execução foram guardados. |
+| 41 | Aplicável | Matriz e checkpoint refletem aprovação parcial e bloqueio real. |
+| 42 | Aplicável | Alterações são revisadas e serão commitadas nesta branch após validação. |
+
+### 2. Implementar e corrigir
+
+Mantidas as correções da retomada: referência “Venda” desabilitada com explicação do campo ausente; actions dependentes de consulta; filtros invalidam resultado anterior; CSV neutraliza fórmulas e revoga Blob URL; PDF Jasper usa pt-BR, linhas com altura ajustada e valores legíveis. Axe não apontou violações. A rota é protegida por `ADMIN` ou `perm_relatorio_visualizar_relatorios`.
+
+### 3. Testar e retestar
+
+Fixture `grupo13-criar.sql`: seis O.S., cinco títulos, dois tipos documentais e dois vendedores sintéticos na empresa QA 01. A limpeza removeu `DELETE 5` títulos, `DELETE 6` O.S., `DELETE 2` tipos e `DELETE 2` funcionários; bloco `DO` final confirmou zero marcadores residuais.
+
+Reteste final direcionado executado com `bash scripts/dev/test-relatorio-vd-financeiro.sh --start`: 3/3 (setup de login + E2E principal + isolamento QA02), zero instáveis/falhas; suíte 32,4 s e `test.sh` 116 s. Startup/health DEV 83 s (backend 27 s, Angular 56 s); PostgreSQL `127.0.0.1:5434/nerisys`, versão 16.16, `SELECT 1`, 31 migrations, v386, nenhuma pendente. Nenhuma migration foi aplicada. Antes do ciclo, a fixture residual foi conferida (6 O.S., 5 títulos, 2 funcionários e 2 documentos, todos criados pela conta QA da fixture) e limpa; o ciclo final recriou e removeu os registros com verificação zero.
+
+O E2E cobriu autenticação admin, negação anônima, Axe, atalhos e datas, modelos, vendedor B isolado e combinação A+B, situações, consultor/documento, Autorização vs Financeiro, seleção sem títulos, ordenação, vazios, limites de período, reset, CSV com BOM/proteção de fórmulas, PDF, QA02 isolada e reflow 320/768/1280. O multiselect foi exercitado pela busca acessível e teclado (seta para baixo/Enter). Um teste anterior falhou porque o locator do botão Reset usava nome exato; foi ajustado para o rótulo real e aprovado. A tentativa subsequente encontrou fixture QA13 residual de uma execução interrompida; os registros foram confirmados como pertencentes à fixture e limpos antes do reteste final.
+
+Teste Java `RelatorioVdFinanceiroJasperTemplateTest`: 1/1 aprovado após o último ajuste JRXML; PDF com e sem linhas, campos longos, totais, moeda pt-BR, A4 595×842 e uma página. PDF real do E2E: `FrontEnd/playwright/artifacts/vd-financeiro-13.pdf`; Poppler confirmou A4, uma página, valores/status e totais. CSV real preserva BOM, linhas selecionadas e prefixa com apóstrofo o texto de QA iniciado por `=`. Capturas salvas; sem sessão ou token em evidências.
+
+### 4. Validar
+
+Sem alterações no schema. O relatório só consulta dados; fixture sintética foi limpa. A data “Venda” continua desativada na interface e recusada pelo controller; data de cadastro não foi usada como substituta. QA02 autenticou pelo formulário e recebeu empresa/opções/resultados próprios, sem qualquer marcador QA13 da empresa 1. O teste comprovou admin permitido e anônimo negado; não afirma ter testado cargos não administradores.
+
+Arquivos de evidência: `FrontEnd/playwright/artifacts/vd-financeiro-13.csv`, `vd-financeiro-13.pdf`, `vd-financeiro-13.png`, `vd-financeiro-13-pdf.png`, `FrontEnd/test-results/results.json`, `results.xml` e relatório Java Surefire. CSV confirmado com BOM UTF-8, dez colunas, duas linhas e neutralização do valor iniciado por `=`. PDF real renderizado e inspecionado: A4, uma página, duas linhas, estados e totais coerentes. A conferência PostgreSQL após o cleanup confirmou zero títulos, O.S., funcionários e documentos QA13. Arquivos temporários de trace de tentativas anteriores permanecem sob `FrontEnd/test-results/` e não devem ser commitados.
+
+### 5. Homologar e continuidade
+
+Matriz Grupo 13: 8 `APROVADO` de 9 controles aplicáveis e 1 `BLOQUEADO` (`REL-13-DATA-VENDA`); portanto não há homologação integral. Próximo passo dependente de negócio: definir e persistir a data oficial da venda direta. Os controles tecnicamente executáveis estão cobertos; retomar no controle bloqueado quando a fonte de data existir. Próxima tela catalogada é Grupo 14, sem escopo nesta retomada.
 
 ## Grupo 14 — Clientes
 
