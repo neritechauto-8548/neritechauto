@@ -1,0 +1,11 @@
+begin;
+delete from ordens_servico where empresa_id = 1 and numero_os like 'QA23_OS_%' or numero_os like 'QA23_LIMIT_%';
+delete from veiculos where placa like 'Q23HV%';
+delete from anos_modelo where modelo_id in (select id from modelos_veiculos where nome like 'QA23_%');
+delete from modelos_veiculos where nome like 'QA23_%';
+delete from marcas_veiculos where nome like 'QA23_%';
+delete from servicos where nome like 'QA23_%';
+delete from departamentos_contabio where codigo like 'QA23_%';
+delete from status_os where codigo like 'QA23_%';
+delete from funcionarios where matricula like 'QA23_%';
+commit;

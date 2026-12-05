@@ -1183,20 +1183,82 @@ Checkpoint seguinte: **Grupo 20 — Comissão por movimentação**. Reutilizar D
 
 ### 5. Homologar e continuar
 
-- Próxima etapa independente: **Grupo 23 — Horas vendidas**. Reutilizar DEV, checkpoint e matriz. O cabeçalho Jasper do Grupo 22 segue reprovado e requer investigação separada limitada a novo ciclo; não repetir os três caminhos já tentados.
-- Após atualizar matriz/checkpoint/inventário, criar commit incremental em `neritech/master` e publicar se o remoto aceitar. Homologação geral de relatórios continua PARCIAL.
+- Retomada do Grupo 23 registrada na seção seguinte. O cabeçalho Jasper do Grupo 22 segue reprovado e requer investigação separada limitada a novo ciclo; não repetir os três caminhos já tentados.
+- O Grupo 22 permanece parcial; os resultados do Grupo 23 não alteram sua reprovação. Homologação geral de relatórios continua PARCIAL.
 
 ## Grupo 23 — Horas vendidas
 
-**Status: PARCIAL — PENDENTE; fórmula de capacidade/média por área em BLOQUEADO.**
+**Parecer DEV: PARCIALMENTE HOMOLOGADO — 11/14 controles aplicáveis aprovados (78,6%); 3 bloqueados, 0 pendentes e 0 reprovados.** Não declarar homologação integral: faltam a regra da média por área, ator QA não ADMIN para o ramo de permissão, e o PDF de referência para comparação direta.
 
-Referências de tela examinadas individualmente: `23 - Horas vendidas.png`, `23.1 - Horas vendidas.png` e `23.2 - Horas vendidas.png`. O PDF foi localizado, sem extração textual ou renderização nesta etapa. Implementados período e data de referência (entrada, autorização, fechamento e saída), situações, tipos da enum `TipoOS`, agrupamento por funcionário/área de serviço, filtros de funcionário/área, exibição opcional de modelo/ano, tabela, CSV e Jasper PDF. Horas vendidas/reais vêm dos minutos previstos/reais persistidos em `itens_os_servicos`; junções restringem a empresa da sessão. Sem migration.
+- Branch `neritech/master`; base publicada `ee44abfa7df4a2922be91afe5e572c942ea2b8c1`. Escopo: rota/relatório `relatorios/horas-vendidas`, consulta somente leitura, filtros, CSV e PDF; sem migration ou escrita de negócio.
+- DEV reutilizado: PostgreSQL 16.16 `127.0.0.1:5434/nerisys`, Flyway 31 migrations até V386, Spring Boot `:8080` readiness `UP`, Angular `:4200`. Runner confirmou PostgreSQL, backend, Angular, autenticação real e Playwright; fixtures QA23 foram removidas e contagem final foi zero. HML/PRD não usados.
+- Fontes: `itens_os_servicos` + `ordens_servico`, estados, funcionários, serviços/áreas e veículo/modelo/ano. Consulta usa `TenantContext`, joins incluem empresa e identificadores de grupo preservam funcionários homônimos. Sem migration.
+- Regras comprovadas: quatro datas de referência; quatro situações; enum `TipoOS`; agrupamento por funcionário/área; soma de minutos previstos/reais; filtros funcionário/área; opção de modelo/ano; dias úteis inteiros de 1–31; horas >0 e ≤24; período máximo de 12 meses; limite declarado de 5.000 grupos.
+- Segurança: autenticação real A/B; anônimo negado; empresa B com `empresaId=1` adulterado não recebeu linhas A. A regra do controller permite ADMIN ou `perm_relatorio_visualizar_relatorios`; não havia ator não ADMIN no provisionamento QA para testar os ramos restantes.
 
-`Dias úteis` e `Horas trabalhadas` são capturados, validados e exibidos como parâmetros do relatório. A média por área fica desabilitada porque não há fórmula persistida/documentada que defina divisor, agregação ou tratamento de capacidade. A função de média continua pendente. Nenhum build, teste, servidor, banco/Flyway ou QA visual foi executado.
+### Aplicabilidade das 42 seções
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioHorasVendidasController.java`; `backend/src/main/resources/reports/horas_vendidas.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-horas-vendidas/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+As seções são catálogo técnico. `A` = aplicável; `N/A` = critério fora do escopo desta consulta somente leitura, com justificativa.
 
-Próximo grupo: 24 — Custo da hora.
+| Seção | Decisão e motivo |
+|---|---|
+| 01 | A — alvo/rota, branch e checkpoint identificados. |
+| 02 | N/A — composição de papéis profissionais não é critério do produto. |
+| 03 | A — continuidade e preservação do workspace. |
+| 04 | A — serviços DEV e checks reutilizados. |
+| 05 | A — fluxo Angular/API/PostgreSQL/Jasper analisado. |
+| 06 | A — campos, opções, filtros, ações e estados inventariados. |
+| 07 | A — 14 controles independentes na matriz. |
+| 08 | A — horas e estados de ordens de oficina são regra do relatório. |
+| 09 | A — período, agrupamento, IDs e parâmetros de jornada validados. |
+| 10 | N/A — não há documentos brasileiros ou campos mascarados. |
+| 11 | N/A — a tela não cria, altera ou exclui registros de negócio. |
+| 12 | A — consultar, resetar, CSV e PDF foram verificados. |
+| 13 | A — situações, tipos, agrupamentos e filtros foram testados. |
+| 14 | N/A — a tela filtra estados da O.S., mas não altera ciclo/transições; filtro está em REL-23-SITUACOES. |
+| 15 | A — dependências diretas de O.S., serviço, funcionário e veículo foram conferidas. |
+| 16 | N/A — não inicia nem conclui jornada operacional; a jornada de consulta/exportação está coberta em 12/35. |
+| 17 | N/A — consulta somente leitura não produz impacto downstream nos módulos de origem. |
+| 18 | N/A — a funcionalidade não executa escrita/transação de negócio; fixture é infraestrutura de teste. |
+| 19 | A — autorização, validações e SQL tenant-scoped revisados/testados. |
+| 20 | A — API real e parâmetros inválidos testados diretamente. |
+| 21 | A — schema, PostgreSQL e Flyway DEV verificados; sem migration. |
+| 22 | A — camadas atuais e saída limitada revisadas. |
+| 23 | A — autenticação, TenantContext e manipulação de empresa testados. |
+| 24 | A — `@PreAuthorize` inspecionado; ramo não ADMIN bloqueado por ausência de ator QA. |
+| 25 | A — sessões reais A/B e tentativa `empresaId` adulterado. |
+| 26 | A — minimização de exportação revisada; sem documento/contato de cliente. |
+| 27 | A — hierarquia, estados e ações da interface exercitados. |
+| 28 | A — rótulos, datas pt-BR e legibilidade do PDF extraído conferidos. |
+| 29 | N/A — não há modal, drawer ou formulário CRUD. |
+| 30 | A — inicial, resultado, erro de parâmetros, desabilitado e vazio cobertos. |
+| 31 | A — 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px. |
+| 32 | A — axe nos três estados e foco por teclado. |
+| 33 | N/A — não há SLO nem volume representativo aprovado para um critério de latência; cap de 5.000 grupos é validado no código, sem alegação de benchmark. |
+| 34 | N/A — nenhuma integração externa é dependência do relatório. |
+| 35 | A — CSV/PDF preenchido e vazio gerados e verificados. |
+| 36 | A — Playwright autenticou pela tela real de login. |
+| 37 | A — suíte direcionada escolhida pelo risco; regressão global reservada ao marco final. |
+| 38 | A — fixtures fictícias, homônimos, estados, tipos, empty e empresa B. |
+| 39 | A — defeitos de resultado/exportação corrigidos e retestados; sem repetir a causa bloqueada. |
+| 40 | A — JSON, CSV, PDFs e capturas persistidos; sessões e traces não versionados. |
+| 41 | A — matriz e checkpoint atualizados com status objetivos. |
+| 42 | A — entrega incremental e confirmação de Git/remote neste marco. |
+
+### Controles e evidências
+
+- **11 APROVADOS:** `REL-23-ESCOPO`, `REL-23-SITUACOES`, `REL-23-AGRUPAMENTO`, `REL-23-CAPACIDADE`, `REL-23-FILTROS`, `REL-23-PDF`, `REL-23-CSV`, `REL-23-VALIDACAO`, `REL-23-SEGURANCA-TENANT`, `REL-23-LGPD` e `REL-23-A11Y-RESPONSIVO`.
+- **3 BLOQUEADOS:** `REL-23-MEDIA-AREA` (sem fórmula de negócio), `REL-23-PDF-FIDELIDADE` (PDF original inventariado em caminho externo ao workspace) e `REL-23-PERMISSAO` (ator QA não ADMIN não provisionado). Nenhum controle ficou pendente/reprovado.
+- Playwright direcionado: **2/2 testes passaram** (setup real de autenticação + 1 spec de relatório), 0 falhas/ignorados/flaky; execução do alvo ~24 s. Cobriu consulta/UI, filtros, 13 parâmetros inválidos (HTTP 400), CSV com BOM e neutralização de fórmula, PDF cheio/vazio, Axe (0 violações nos três estados), foco e oito viewports; sessão B confirmou isolamento.
+- Build incremental backend ~5 s; Angular já saudável, recompilação hot 0 s; criação/limpeza de fixture <1 s. `pdfinfo` validou ambos PDFs (1 página, A4 paisagem); `pdftotext` confirmou empresa/período/dados/totais no preenchido e cabeçalho/mensagem sem linhas técnicas no vazio. PostgreSQL/Flyway/readiness passaram.
+- Evidências: `relatorio-horas-vendidas-23-counts.json`, `.csv`, `.pdf`, `-vazio.pdf`, `-mobile.png`, `-pdf-render.png`, `-vazio-pdf-render.png`; spec `horas-vendidas.spec.ts`; runner `scripts/dev/test-relatorio-horas-vendidas.sh`; fixtures `grupo23-criar.sql`/`grupo23-limpar.sql`. Inventário das quatro referências atualizado para `VALIDACAO_PARCIAL`; PDF original permanece inacessível.
+- A média por área segue deliberadamente desabilitada até definição de divisor, agregação e relação com capacidade informada. Não foram feitas novas tentativas de inferir a regra.
+
+### Continuidade
+
+- Próximo grupo: **24 — Custo da hora**. Reutilizar DEV e evidências; não refazer a suíte do Grupo 23 sem alteração que a afete.
+- Homologação de Relatórios permanece **PARCIAL** por bloqueios do Grupo 22, do Grupo 23 e demais controles ainda não avaliados. Não é aprovação para HML/PRD.
+- Os arquivos de implementação e QA deste grupo serão publicados em commit incremental após revisão do diff e preservação das alterações alheias.
 
 ## Grupo 24 — Custo da hora
 
