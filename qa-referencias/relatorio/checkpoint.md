@@ -1305,7 +1305,7 @@ As seções são catálogo técnico. `A` = aplicável; `N/A` = critério fora do
 - Durações da execução final: build Maven incremental 8 s; início/health backend DEV 29 s; Angular reutilizado (0 s); Playwright 31 s no runner; criação/limpeza fixture <1 s; render e conferência dos PDFs concluídos. Nenhuma suíte geral executada, pois a alteração é localizada e a regressão completa fica reservada ao marco final.
 - Evidências: `FrontEnd/playwright/artifacts/relatorio-areas-25-counts.json`, `.csv`, `.pdf`, `-vazio.pdf`, `-pdf-render.png`, `-vazio-pdf-render.png`, `-mobile.png`, `relatorio-areas-25.png`; spec `FrontEnd/tests/10-relatorios/central-relatorios/areas.spec.ts`; runner `scripts/dev/test-relatorio-areas.sh`; fixtures `qa-referencias/relatorio/fixtures/grupo25-criar.sql` e `grupo25-limpar.sql`.
 
-**Próximo grupo:** 26 — Seguradoras. Preservar este checkpoint e seguir com os mesmos serviços DEV; não repetir REL-25 enquanto o código relacionado não mudar.
+**Próximo grupo:** 26 — Seguradoras. Commit do Grupo 25 publicado: `2e444dec6dd5715bb40bffb05701b267d5d18a2b`. Preservar este checkpoint e não repetir REL-25 enquanto o código relacionado não mudar.
 
 **Status: PENDENTE.**
 
@@ -1317,13 +1317,27 @@ Nenhum build, teste, servidor, banco/Flyway, renderização de PDF ou QA visual 
 
 ## Grupo 26 — Seguradoras
 
-**Status: PENDENTE.**
+**Status: PARCIAL — 8/9 controles aplicáveis aprovados (88,9%); 1 bloqueado; 1 não aplicável.** O único bloqueio é a comparação visual direta: `26 - seguradoras.png` consta em caminho Windows externo e não está disponível neste workspace. Não há PDF original do grupo; fidelidade PDF é NÃO APLICÁVEL, enquanto exportação funcional ficou aprovada.
 
-Referência examinada: `26 - seguradoras.png`. Implementados filtros por nome, situação, estado e cidade dependente de um único estado, tabela, CSV e Jasper PDF. Consulta restrita ao `TenantContext` e baseada em `seguradoras`. O cadastro da seguradora também ganhou campos opcionais UF/cidade para que os filtros disponham de dados persistidos. Criada a migration aditiva `V370__seguradoras_localidade_relatorio.sql` com estado, cidade, validação UF e índice; não foi aplicada nesta etapa. Dados existentes não têm endereço estruturado e permanecem vazios até serem preenchidos pelo cadastro. A referência não tem PDF listado.
+**Escopo e causa raiz:** filtro por nome fantasia/razão social, situação, estado e cidade dependente, resultado, CSV/PDF, acesso, tenant, acessibilidade, responsividade e desempenho. A consulta usa `seguradoras` e TenantAccess. `estado` e `cidade` já existem no schema inicial V1; a checagem de banco confirmou Flyway DEV 31/31 até V386. Não há migration V370 neste checkout nem necessidade de criar/aplicar migration. A tela de relatório só lê o cadastro; nenhum outro módulo foi alterado.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioSeguradorasController.java`; `backend/src/main/resources/reports/seguradoras_relatorio.jrxml`; `backend/src/main/java/com/neritech/saas/empresa/domain/Seguradora.java`; `backend/src/main/java/com/neritech/saas/empresa/dto/SeguradoraRequest.java`; `SeguradoraResponse.java`; `SeguradoraService.java`; `backend/src/main/resources/db/migration/V370__seguradoras_localidade_relatorio.sql`; `FrontEnd/src/app/routes/relatorio-seguradoras/`; `FrontEnd/src/app/routes/configuracoes/seguradoras/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+**Implementações e correções:** filtros vazios não enviam parâmetros indefinidos; backend normaliza situação e responde HTTP 400 para valor malformado; mudanças de filtro limpam resultado anterior e respostas obsoletas de consulta/cidades são ignoradas. Tela tem labels/result region e cabeçalhos acessíveis; contraste ajustado. CSV neutraliza conteúdo textual iniciado por fórmula. Jasper imprime empresa/total e estado vazio sem mostrar linha técnica. PDF foi conferido após extração/render; os nomes e total antes não apareciam e o template foi corrigido.
 
-Nenhum build, teste, servidor, banco/Flyway, renderização de PDF ou QA visual foi executado. Próximo grupo: 27.
+### Aplicabilidade das 42 seções
+
+O catálogo completo está em `.agents/skills/neritech-auto/references/metodologia-42-secoes.md`; avaliação individual e justificativa: `qa-referencias/relatorio/evidencias/grupo26-aplicabilidade-42-secoes.csv` (**36 aplicáveis; 6 não aplicáveis**). Não aplicáveis: 02 (perfil profissional não é critério funcional da tela), 10 (não há campo documental editável ou máscara; CNPJ é dado exibido), 11 (relatório somente leitura; CRUD pertence ao cadastro), 17 (sem escrita/efeito cruzado em outro módulo), 18 (consulta não executa transação de escrita; fixture tem seu próprio cleanup), 34 (nenhuma integração externa).
+
+### Controles e evidências
+
+- **8 APROVADOS:** `REL-26-NOME`, `REL-26-SITUACAO`, `REL-26-LOCALIDADE`, `REL-26-RESULTADO`, `REL-26-EXPORTACAO`, `REL-26-ACESSO-TENANT`, `REL-26-A11Y-RESPONSIVO` e `REL-26-PERFORMANCE`.
+- **1 BLOQUEADO:** `REL-26-FIDELIDADE-VISUAL`; PNG original externo ausente. **1 NÃO APLICÁVEL:** `REL-26-FIDELIDADE-PDF`; não há PDF de referência no inventário.
+- Playwright DEV direcionado: **2/2 passaram**, 0 falhos/ignorados/instáveis. Login real, nome parcial/vazio, situação, UF/cidade, resposta fora de ordem, invalidação de resultado, CSV/PDF preenchido e vazio, anonimato/permissões/tenant A-B, Axe nos três estados, foco e oito larguras.
+- Desempenho: consultas com 10/100/1.000 linhas em 61/48/46 ms; 1.000 linhas renderizadas em 537 ms. Limites de aceitação do runner: <2 s por consulta e <5 s para renderização nessa amostra DEV.
+- PostgreSQL DEV `127.0.0.1:5434/nerisys`: `SELECT 1`, role autenticada e Flyway 31 migrations até V386; schema base contém estado/cidade. Backend/Angular reutilizados com health checks, sem rebuild/restart. Execução Playwright final 34 s; criação/limpeza fixture <1 s; PDFs renderizados em um página cada. Fixtures QA/performance removidas; zero resíduos.
+- Evidências: `FrontEnd/playwright/artifacts/relatorio-seguradoras-26-counts.json`, `.csv`, `.pdf`, `-vazio.pdf`, `-pdf-render.png`, `-vazio-pdf-render.png`, `-mobile.png`, `.png`; `FrontEnd/tests/10-relatorios/central-relatorios/seguradoras.spec.ts`; `scripts/dev/test-relatorio-seguradoras.sh`; fixtures `qa-referencias/relatorio/fixtures/grupo26-criar.sql` e `grupo26-limpar.sql`.
+- Commit publicado de Grupo 25: `2e444dec6dd5715bb40bffb05701b267d5d18a2b`. Sem regressão geral: mudança localizada; regressão completa permanece para o marco de encerramento do conjunto de relatórios.
+
+**Próximo grupo:** 27 — Fornecedores. Reusar ambiente DEV e manter bloqueio visual de Grupo 26 até o PNG original ser disponibilizado; não repetir testes REL-26 sem alteração que afete seu resultado.
 
 ## Grupo 27 — Fornecedores
 

@@ -1,0 +1,74 @@
+{
+  "allRows": 5,
+  "activeRows": 4,
+  "inactiveRows": 1,
+  "partialSearchRows": 1,
+  "invalidStatus": 400,
+  "states": [
+    "PR",
+    "RJ",
+    "SP"
+  ],
+  "citiesSP": [
+    "Campinas",
+    "São Paulo"
+  ],
+  "filters": {
+    "stateSpRows": 2,
+    "citySpRows": 1
+  },
+  "cityRace": {
+    "newerStateKept": true,
+    "staleSpResponseIgnored": true
+  },
+  "tenantBRows": [
+    "QA26 Seguradora Empresa B"
+  ],
+  "accessibility": {
+    "initial": 0,
+    "results": 0,
+    "empty": 0
+  },
+  "keyboardFocusOrder": [
+    "Nome",
+    "Situação",
+    "Visualizar",
+    "Exportar CSV"
+  ],
+  "viewports": [
+    320,
+    375,
+    390,
+    768,
+    1024,
+    1280,
+    1440,
+    1920
+  ],
+  "permissions": {
+    "anonymous": 403,
+    "admin": 200,
+    "explicit": 200,
+    "noAccess": 403
+  },
+  "csvFormulaNeutralized": true,
+  "staleResultClearedWhenFiltersChange": true,
+  "emptyRows": 0,
+  "performance": {
+    "queries": [
+      {
+        "volume": 10,
+        "responseMs": 61
+      },
+      {
+        "volume": 100,
+        "responseMs": 48
+      },
+      {
+        "volume": 1000,
+        "responseMs": 46
+      }
+    ],
+    "render1000Ms": 537
+  }
+}

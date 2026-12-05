@@ -1,0 +1,6 @@
+﻿"Nome";"Razão social";"CNPJ";"Situação";"Estado";"Cidade"
+"'=1+1 QA26 Seguradora fórmula";"QA26_RAZAO_FORMULA";"";"Ativa";"PR";"Curitiba"
+"QA26 Seguradora Alfa";"QA26_RAZAO_ALFA";"";"Ativa";"SP";"São Paulo"
+"QA26 Seguradora Beta";"QA26_RAZAO_BETA";"";"Inativa";"SP";"Campinas"
+"QA26 Seguradora Rio";"QA26_RAZAO_RIO";"";"Ativa";"RJ";"Rio de Janeiro"
+"QA26 Seguradora sem localidade";"QA26_RAZAO_SEM_LOCALIDADE";"";"Ativa";"";""
