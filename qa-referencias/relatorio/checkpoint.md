@@ -736,7 +736,7 @@ A matriz do Grupo 17 contém nove controles independentes: `REL-17-HISTORICO`, `
 | 39 Correção/reteste | Aplicável: recorte Jasper e seletores/setup corrigidos e retestados. |
 | 40 Evidências | Aplicável: imagens, PDF, contagens, Playwright e Surefire registrados localmente. |
 | 41 Checkpoint | Aplicável: próximo grupo definido abaixo. |
-| 42 Resultado/commit | Em andamento: checkpoint/matriz atualizados; commit/publicação após revisão isolada. |
+| 42 Resultado/commit | Commit `93f099454eca8b4aaee35fc8b2eae8d1565688f0` criado em `neritech/master`; aguardando publicação. |
 
 Próximo grupo: **18 — Veículos sem movimentação**. Reutilizar ambiente e serviços DEV saudáveis, revisar referências/código existentes e analisar primeiro a semântica bloqueada da data, sem expandir para outros módulos.
 
