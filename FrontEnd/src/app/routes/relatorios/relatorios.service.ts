@@ -113,6 +113,7 @@ export class RelatoriosService {
   clientesCadastro(params:Record<string,unknown>) { return this.http.get<any>('/v1/relatorios/clientes',{params:params as any}); }
   clientesCadastroPdf(params:Record<string,unknown>) { return this.http.get('/v1/relatorios/clientes/pdf',{params:params as any,responseType:'blob'}); }
   clientesSemMovimentacao(params:Record<string,unknown>) { return this.http.get<any>('/v1/relatorios/clientes-sem-movimentacao',{params:params as any}); }
+  clientesSemMovimentacaoOpcoes() { return this.http.get<any>('/v1/relatorios/clientes-sem-movimentacao/opcoes'); }
   clientesSemMovimentacaoPdf(params:Record<string,unknown>) { return this.http.get('/v1/relatorios/clientes-sem-movimentacao/pdf',{params:params as any,responseType:'blob'}); }
   relatorioVeiculos() { return this.http.get<any>('/v1/relatorios/veiculos'); }
   relatorioVeiculosPdf() { return this.http.get('/v1/relatorios/veiculos/pdf',{responseType:'blob'}); }

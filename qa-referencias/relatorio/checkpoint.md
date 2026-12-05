@@ -102,7 +102,7 @@
 - Regra pendente: confirmar se o relatório lista revisões do veículo com vencimento persistido (e como filtrar “Peça/Serviço”), ou se deve derivar linhas por intervalos de produtos/serviços a partir da última O.S. Sem essa definição, não criar cálculo/atribuição inventados.
 - Nesta sessão, Spring `prod` conectou a `localhost:5434/nerisys`, schema `public`; Flyway validou 349 migrations, schema na V369, sem migration pendente. Playwright autenticado usou o login protegido do Prompt V4, conferiu a empresa da sessão com a empresa retornada em `/opcoes`, recebeu listas do PostgreSQL, exibiu todos os filtros e não teve erros de página (1/1). Teste Maven de escopo tenant passou (1/1). Nenhuma gravação/fixture foi necessária.
 - Capturas `revisoes-07-filtros.png` e `revisoes-07-filtros-inferiores.png` foram comparadas visualmente a 07/07.1: estrutura de escopo, filtros, rádio, contatos e ações presentes; screenshots registados no inventário. A captura usa a empresa real da sessão (`NERITECH AUTO`), diferente do rótulo de exemplo `Comercial Ultracar` da referência. Não houve comparação de PDF, pois a geração está bloqueada pela regra de linhas.
-- `matriz-requisitos.csv` e inventário registram análise/comparação parcial; REL-07 permanece `PENDENTE_REGRA_NEGOCIO`. Requisito pendente: definir se as linhas se baseiam em vencimento de veículo ou intervalos de itens e qual a semântica do rádio Peça/Serviço; não há regra existente segura para inferir associação.
+- `matriz-requisitos.csv` e inventário registram análise/comparação parcial; REL-07 permanece `BLOQUEADO`. Requisito pendente: definir se as linhas se baseiam em vencimento de veículo ou intervalos de itens e qual a semântica do rádio Peça/Serviço; não há regra existente segura para inferir associação.
 
 **Próximo passo exato:** aguardar a definição de negócio do Grupo 07 e avançar enquanto isso ao Grupo 08 — Ordens de serviço; não marcar o Grupo 07 VALIDADO.
 
@@ -254,7 +254,7 @@ Próxima ação: conferir62738/99392, corrigir erros; carregar backend atualizad
 
 Regressão62738 passou2/2. Frontend99392 operacional; E2E14653 em execução, verificar resultado e limpeza. Implementadas chaveGrupo separada do rótulo (evita agrupar homônimos) e exibição Angular de grupos/subtotais. Últimas alterações pendem compilação/runtime/visual.
 
-Schema: produtos só apresenta categoria_id; grupos_pecas/subgrupos_pecas existem mas vínculo com produtos não foi comprovado. Itens não apresentam identificação explícita PF/terceiro. Permanecem PENDENTE_REGRA_NEGOCIO os requisitos de peças fornecidas, terceiros e grupo/subgrupo. Continuar demais funcionalidades independentes. Próximo passo: concluir14653 e limpeza; compilar mudanças recentes, validar agrupamentos/chaves e comparar telas/PDF.
+Schema: produtos só apresenta categoria_id; grupos_pecas/subgrupos_pecas existem mas vínculo com produtos não foi comprovado. Itens não apresentam identificação explícita PF/terceiro. Permanecem BLOQUEADO os requisitos de peças fornecidas, terceiros e grupo/subgrupo. Continuar demais funcionalidades independentes. Próximo passo: concluir14653 e limpeza; compilar mudanças recentes, validar agrupamentos/chaves e comparar telas/PDF.
 
 
 ## Ciclo Grupo 09 — falha de seletor e datas brasileiras
@@ -273,7 +273,7 @@ Spring anterior32095 encerrado para carregar versão atual; novo Spring sessão4
 
 ## Grupo 09 — sintético, CSV e teste de conteúdo
 
-CSV alinhado às11 colunas da tabela, com diferença apenas quando custo conhecido. Implementada opção sintetico no Angular/PDF/Jasper; suprime linhas detalhadas e preserva grupos/subtotais. Ainda sem validação E2E/visual. Matriz registra REL-09-PF/T/GR como PENDENTE_REGRA_NEGOCIO; enviada questão de tratamento de registros antigos, resposta pendente, continuar independentes.
+CSV alinhado às11 colunas da tabela, com diferença apenas quando custo conhecido. Implementada opção sintetico no Angular/PDF/Jasper; suprime linhas detalhadas e preserva grupos/subtotais. Ainda sem validação E2E/visual. Matriz registra REL-09-PF/T/GR como BLOQUEADO; enviada questão de tratamento de registros antigos, resposta pendente, continuar independentes.
 
 Teste35545:3 executados,1 erro no novo teste de conteúdo (Jasper modifica Map.of imutável). Corrigido para HashMap mutável, mantendo assertions de separação de grupos e totais; exigir rerun. Spring4335 inicializa versão atual, frontend99392 em recompilação. Próximo ciclo: rerun3testes, verificar runtime, fixture e agrupamentos/PDF, E2E com fonte atual e limpeza. Objetivo ativo, grupo parcial.
 
@@ -492,19 +492,94 @@ Matriz atualizada em `matriz-requisitos.csv`: `REL-14-PERFIL`, `REL-14-LOCALIZAC
 
 ## Grupo 15 — Clientes sem movimentação
 
-**Status: IMPLEMENTADO_NAO_VALIDADO, com semântica da data do movimento em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — 8/10 controles aplicáveis APROVADOS, 1 PENDENTE e 1 BLOQUEADO (80%).** Checkout base `6d51694a`, branch `neritech/master`. A tela não está integralmente homologada.
 
-Referências examinadas individualmente: 15 - Cliente sem movimentação.png e 15.1 - Cliente sem movimentação.png. O PDF não foi renderizado conforme escopo desta fase.
+### Aplicabilidade do catálogo de 42 seções
 
-Implementados período e atalhos, empresa da sessão, seleção de estados ABERTOS/AUTORIZADOS/FECHADOS derivada de `aprovado_cliente` e flags `status_os`, tipos próprios de `TipoOS`, inclusão opcional de clientes INATIVO, resultado, CSV e Jasper PDF. O critério temporal usa `ordens_servico.data_cadastro`, campo persistido; confirmar se a área de negócio considera abertura, autorização ou fechamento como a data de movimentação.
+| Seção | Aplicabilidade | Justificativa para este relatório |
+|---:|---|---|
+| 01 | Aplicável | Retomada do checkpoint e identificação da rota Clientes sem movimentação. |
+| 02 | Não aplicável | Perfil profissional da metodologia não cria critério funcional verificável. |
+| 03 | Aplicável | Define branch, escopo DEV, preservação de alterações e continuidade. |
+| 04 | Aplicável | PostgreSQL, backend, Angular e Playwright são dependências diretas. |
+| 05 | Aplicável | Cadeia direta: rota, wrapper de relatórios, componente, service, controller, Jasper e tabelas. |
+| 06 | Aplicável | Filtros, ações, tabela, CSV e PDF inventariados. |
+| 07 | Aplicável | Controles e estados independentes registrados na matriz. |
+| 08 | Aplicável | Regra de “movimentação” depende da data atribuída à O.S.; definição ausente foi bloqueada. |
+| 09 | Aplicável | Datas, seleção de situações/tipos e inclusão de inativos foram exercitados. |
+| 10 | Não aplicável | Não há entrada ou edição de documentos; CPF/CNPJ é saída somente de leitura. |
+| 11 | Não aplicável | O relatório não cria, altera ou exclui dados de negócio. |
+| 12 | Aplicável | Visualizar, resetar, atalhos, filtros e downloads têm comportamento testado. |
+| 13 | Aplicável | Intervalo, situação, tipo e conjunto retornado são filtros centrais. |
+| 14 | Aplicável | A classificação da O.S. usa aprovação e flags de finalização/cancelamento. |
+| 15 | Aplicável | O relatório consulta diretamente clientes, ordens de serviço e seus tipos/status. |
+| 16 | Não aplicável | Não executa jornada de atendimento ou alteração operacional; é relatório somente leitura. |
+| 17 | Aplicável | Isolamento e consulta das relações diretas cliente–O.S. foram verificados; não houve expansão para outros módulos. |
+| 18 | Aplicável | Fixture transacional foi criada e removida; cleanup confirmou zero marcadores. |
+| 19 | Aplicável | Controller valida datas, filtros e tenant e executa a consulta persistida. |
+| 20 | Aplicável | Opções, consulta e PDF usam endpoints próprios autenticados. |
+| 21 | Aplicável | PostgreSQL DEV, integridade e estado Flyway foram validados; sem migration nova. |
+| 22 | Aplicável | Revisão focada no Angular, controller e template Jasper tocados. |
+| 23 | Aplicável | Acesso anônimo, validação de parâmetros e consulta parametrizada foram verificados. |
+| 24 | Aplicável | Política admite ADMIN ou autoridade explícita; ramo de autoridade sem ADMIN ainda aguarda usuário QA próprio. |
+| 25 | Aplicável | Empresas QA 01 e QA 02 foram autenticadas; lista, CSV e PDF da QA 02 não contêm marcadores da QA 01. |
+| 26 | Aplicável | Fixtures usam marcadores sintéticos; documentos exportados não contêm dados reais nem credenciais. |
+| 27 | Aplicável | Capturas desktop e 390 × 844 foram inspecionadas para hierarquia, navegação e ações. |
+| 28 | Aplicável | Título, campos e legibilidade do PDF renderizado foram inspecionados; equivalência visual com PDF de referência não é alegada. |
+| 29 | Aplicável | Formulário contém intervalo, chips e checkbox; não há modal ou drawer próprio. |
+| 30 | Aplicável | Estado obsoleto, faixa de validação, gate de exportação e resultado vazio foram exercitados. |
+| 31 | Aplicável | Capturas e revisão visual em desktop e viewport móvel; sem alegação de sweep de todas as larguras. |
+| 32 | Aplicável | Axe não encontrou violações no conteúdo da tela. |
+| 33 | Não aplicável | Não existe SLA de produto definido; consulta tem limite superior de registros e a rodada foi cronometrada. |
+| 34 | Não aplicável | Não há integração externa neste relatório. |
+| 35 | Aplicável | CSV e PDF Jasper são saídas diretas e foram validados por conteúdo e integridade. |
+| 36 | Aplicável | Playwright autenticou pelo formulário real com usuários QA. |
+| 37 | Aplicável | Foram usados E2E direcionado, teste UI complementar e evidência JUnit já existente; sem regressão geral. |
+| 38 | Aplicável | Fixture cobre ausência de O.S., status, todos os tipos, limites do período, cancelamento, inatividade e dois tenants. |
+| 39 | Aplicável | Uma pré-checagem interrompeu antes dos testes por backend parado; startup gerenciado restabeleceu o serviço sem repetir etapas aprovadas. |
+| 40 | Aplicável | Resultados Playwright, CSV, PDF, capturas e render estão em evidências locais; artefatos não sensíveis foram mantidos fora do commit. |
+| 41 | Aplicável | Matriz e checkpoint atualizados com status verificável e próximo controle. |
+| 42 | Aplicável | Lote será revisado, commitado e publicado em `neritech/master`, sem incluir alterações alheias. |
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioClientesSemMovimentacaoController.java`; `backend/src/main/resources/reports/clientes_sem_movimentacao.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-clientes-sem-movimentacao/`; `relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+### 1. Analisar
 
-Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo grupo implementado: 16.
+Referências examinadas: `15 - Cliente sem movimentação.png` e `15.1 - Cliente sem movimentação.png`. O escopo foi limitado ao relatório e às suas dependências diretas: clientes, O.S., status, tipo, empresa da sessão e exports. Dados relevantes permanecem em `cliente`, `ordens_servico` e `status_os`.
+
+O controller consulta O.S. por `data_cadastro`. A referência informa período, mas não determina se “movimentação” significa abertura, autorização ou fechamento. Essa escolha não pode ser inferida da implementação; `REL-15-PERIODO` permanece BLOQUEADO até decisão do produto. Separadamente, limites inclusivos e validação de faixa têm evidência e controle aprovável.
+
+### 2. Implementar e corrigir
+
+- Tornada independente a carga de opções da empresa autenticada, por endpoint `/opcoes` desta tela; deixou de depender do endpoint de cadastro de clientes.
+- Alinhados os dez tipos da interface com `TipoOS`, incluindo `VENDA_PRODUTO`, e corrigido o rótulo “Reparo”.
+- Alterar qualquer filtro invalida resultados e exports anteriores; revisão da consulta impede que resposta/download antigo substitua estado atual.
+- Período limitado a 12 meses, com ajuste de aniversário para anos bissextos; CSV usa BOM e neutraliza conteúdo que inicia fórmula.
+- Corrigidos contraste de campos de data e estrutura semântica da tela. Nenhuma migration foi criada.
+
+### 3. Testar e retestar
+
+Última execução direcionada: `bash scripts/dev/test-relatorio-clientes-sem-movimentacao.sh --start`. Playwright: **3/3 aprovados**, 0 falhos, 0 ignorados e 0 instáveis; 34,7 s de suíte (setup de autenticação 8,8 s, E2E integrado 19,7 s, estado vazio UI 3,5 s). `test.sh` levou 64 s incluindo validação e startup. O backend foi iniciado em 28 s; PostgreSQL e Angular foram reutilizados.
+
+O E2E integrado utilizou login real e PostgreSQL DEV. Cobriu os três estados, os dez tipos de O.S., abertura/aprovação/finalização/cancelamento, clientes sem O.S., O.S. fora do intervalo, os dois dias-limite, rejeição de período acima de 12 meses, checkbox de inativos, bloqueio de export obsoleto, CSV com BOM e neutralização de fórmula, PDF real e acesso anônimo negado. QA 02 autenticou independentemente; lista, CSV e PDF trouxeram seu marcador e nenhum marcador QA 01.
+
+O segundo teste Playwright é somente de UI: intercepta a resposta da consulta para confirmar a mensagem quando `linhas` está vazio. Não substitui o E2E integrado. O teste JUnit existente `ClientesJasperTemplateTest` é parametrizado para `clientes_sem_movimentacao`, com e sem linhas: evidência Surefire de 05/12/2026, 2/2 aprovados em 2,13 s; template e teste não mudaram desde o SHA `155d304a`, por isso essa evidência foi reutilizada.
+
+Uma tentativa anterior sem `--start` encerrou antes de iniciar Playwright porque o backend já estava parado; o trap removeu a fixture. A rodada final iniciou somente o backend gerenciado, reutilizou DB/Angular e passou. Fixture final: 4 status, 19 clientes e 16 O.S. sintéticos; cleanup removeu 16 O.S., 19 clientes e 4 status, com bloco final confirmando zero resíduos.
+
+### 4. Validar
+
+PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`, `public`, `SELECT 1` aprovado. Flyway: 31 migrations, versão V386, nenhuma pendente. Backend readiness e frontend responderam 200. Nenhuma migration ou alteração em HML/PRD.
+
+Poppler confirmou o PDF QA 01 válido, A4, uma página, contendo fixture, período e total; CSV validou BOM/fórmula. CSV e PDF QA 02 foram extraídos pelo runner e validados quanto a marcador próprio e ausência de marcador QA 01. Render do PDF foi inspecionado; não havia PDF de referência disponível para declarar equivalência visual.
+
+Evidências locais: `FrontEnd/playwright/artifacts/clientes-sem-movimentacao-15.png`, `-15-mobile.png`, `-15.csv`, `-15.pdf`, `-15-pdf-render.png`, `-15-empresa-b.csv` e `-15-empresa-b.pdf`; `FrontEnd/test-results/results.json`; Surefire `ClientesJasperTemplateTest`. Os arquivos gerados permanecem fora do commit. Não foi executada regressão completa porque só os controles deste alvo mudaram.
+
+### 5. Homologar e continuar
+
+Matriz atualizada: `REL-15-LIMITE`, `REL-15-CRITERIOS`, `REL-15-INATIVOS`, `REL-15-RESULTADO`, `REL-15-SEGURANCA`, `REL-15-TENANT`, `REL-15-EXPORTACAO` (CSV) e `REL-15-PDF` APROVADOS; `REL-15-PERMISSAO` PENDENTE porque o seed DEV contém grupos QA administradores, sem usuário não administrador para validar a autoridade explícita; `REL-15-PERIODO` BLOQUEADO pela decisão de domínio sobre a data de movimento. O próximo grupo independente é Grupo 16 — Veículos. Retomar os dois controles pendentes do Grupo 15 quando a regra temporal e um perfil QA de permissão estiverem disponíveis.
 
 ## Grupo 16 — Veículos
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.**
+**Status: PENDENTE.**
 
 Referência examinada: 16 - Veiculos.png. O PDF não foi renderizado nesta etapa.
 
@@ -516,7 +591,7 @@ Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo
 
 ## Grupo 17 — Histórico de veículos
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.**
+**Status: PENDENTE.**
 
 Referência examinada: 17 - Historico Veiculos.png.
 
@@ -528,7 +603,7 @@ Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo
 
 ## Grupo 18 — Veículos sem movimentação
 
-**Status: IMPLEMENTADO_NAO_VALIDADO, com semântica da data do movimento em PENDENTE_REGRA_NEGOCIO.**
+**Status: PENDENTE, com semântica da data do movimento em BLOQUEADO.**
 
 Referências examinadas individualmente: 18 - Veiculos sem movimentação.png e 18.1 - Veiculos sem movimentação.png. O PDF não foi renderizado nesta etapa.
 
@@ -540,7 +615,7 @@ Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo
 
 ## Grupo 19 — Funcionários
 
-**Status: IMPLEMENTADO_NAO_VALIDADO; seleção de múltiplas empresas em PENDENTE_REGRA_NEGOCIO.**
+**Status: PENDENTE; seleção de múltiplas empresas em BLOQUEADO.**
 
 Referências examinadas individualmente: 19 - Funcionarios.png e 19.1 - Funcionarios.png. O PDF não foi renderizado nesta etapa.
 
@@ -552,7 +627,7 @@ Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo
 
 ## Grupo 20 — Comissão por movimentação
 
-**Status: PARCIAL; modelos e tipos sem vínculo/cálculo comprovado em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL; modelos e tipos sem vínculo/cálculo comprovado em BLOQUEADO.**
 
 Referências examinadas individualmente: 20 - Comissão por movimentação.png, 20.1 - Comissão por movimentação.png e 20.2 - Comissão por movimentação.png. O PDF não foi renderizado conforme a etapa sem validação.
 
@@ -566,7 +641,7 @@ Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo
 
 ## Grupo 21 — Comissão por financeiro
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; associação da comissão aos títulos/pagamentos e cálculo do percentual de dedução em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; associação da comissão aos títulos/pagamentos e cálculo do percentual de dedução em BLOQUEADO.**
 
 Referências examinadas individualmente: `21 - Comissão por financeiro.png`, `21.1 - Comissão por financeiro.png` e `21 - Comissão por financeiro.pdf` (não renderizado nesta etapa). Implementados filtro por período, data financeira (emissão/vencimento/recebimento), funcionário, tipo de documento, situação persistida da comissão, resultado, CSV e Jasper PDF. A consulta usa `fin_comissoes_funcionarios` e limita-se ao TenantContext. Não houve migração.
 
@@ -578,7 +653,7 @@ Próximo grupo: 22 — Comissão por funcionário.
 
 ## Grupo 22 — Comissão por funcionário
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; seleção de várias empresas em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; seleção de várias empresas em BLOQUEADO.**
 
 Referências de interface examinadas: `22 - Comissão por funcionário.png` e `22.1 - Comissão por funcionário.png`. O PDF de referência foi localizado, mas não foi extraído nem renderizado nesta etapa. Implementados período pela data persistida de pagamento, empresa da sessão, agrupamento/subtotal opcional no Jasper, cabeçalho de empresa, filtros por funcionário/O.S./placa/cliente, tabela, CSV e PDF. Os valores vêm de `fin_comissoes_funcionarios` (`paga`, `data_pagamento`, `valor_pago`, comissão/base/desconto), com junções tenant-scoped. Sem alteração de schema.
 
@@ -590,7 +665,7 @@ Próximo grupo: 23 — Horas vendidas.
 
 ## Grupo 23 — Horas vendidas
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; fórmula de capacidade/média por área em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; fórmula de capacidade/média por área em BLOQUEADO.**
 
 Referências de tela examinadas individualmente: `23 - Horas vendidas.png`, `23.1 - Horas vendidas.png` e `23.2 - Horas vendidas.png`. O PDF foi localizado, sem extração textual ou renderização nesta etapa. Implementados período e data de referência (entrada, autorização, fechamento e saída), situações, tipos da enum `TipoOS`, agrupamento por funcionário/área de serviço, filtros de funcionário/área, exibição opcional de modelo/ano, tabela, CSV e Jasper PDF. Horas vendidas/reais vêm dos minutos previstos/reais persistidos em `itens_os_servicos`; junções restringem a empresa da sessão. Sem migration.
 
@@ -602,7 +677,7 @@ Próximo grupo: 24 — Custo da hora.
 
 ## Grupo 24 — Custo da hora
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; fórmula do custo por funcionário e vínculo a subárea em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; fórmula do custo por funcionário e vínculo a subárea em BLOQUEADO.**
 
 Referências de tela examinadas individualmente: `24 - custo hora.png` e `24.1 - custo hora.png`. O PDF foi localizado, sem extração textual/renderização nesta etapa. Implementados período e quatro datas de referência da O.S., valor informado de custo por funcionário, situações, tipos `TipoOS`, seleção de funcionário, resultado de horas previstas/reais, CSV e Jasper PDF. A consulta usa tempos persistidos dos itens de serviço e restringe a empresa pelo TenantContext; sem migration.
 
@@ -614,7 +689,7 @@ Próximo grupo: 25.
 
 ## Grupo 25 — Áreas
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.**
+**Status: PENDENTE.**
 
 Referência de tela examinada: `25 - Areas.png`. O PDF foi localizado, sem extração textual ou renderização nesta fase. Implementados busca parcial por descrição, filtro independente de situação para áreas e subáreas, listagem hierárquica, CSV e PDF Jasper. Fonte existente: `departamentos_contabio` e `subareas_oficina` (vínculo `area_id`); leitura limitada pela empresa do TenantContext. Sem alteração de schema.
 
@@ -624,7 +699,7 @@ Nenhum build, teste, servidor, banco/Flyway, renderização de PDF ou QA visual 
 
 ## Grupo 26 — Seguradoras
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.**
+**Status: PENDENTE.**
 
 Referência examinada: `26 - seguradoras.png`. Implementados filtros por nome, situação, estado e cidade dependente de um único estado, tabela, CSV e Jasper PDF. Consulta restrita ao `TenantContext` e baseada em `seguradoras`. O cadastro da seguradora também ganhou campos opcionais UF/cidade para que os filtros disponham de dados persistidos. Criada a migration aditiva `V370__seguradoras_localidade_relatorio.sql` com estado, cidade, validação UF e índice; não foi aplicada nesta etapa. Dados existentes não têm endereço estruturado e permanecem vazios até serem preenchidos pelo cadastro. A referência não tem PDF listado.
 
@@ -634,7 +709,7 @@ Nenhum build, teste, servidor, banco/Flyway, renderização de PDF ou QA visual 
 
 ## Grupo 27 — Fornecedores
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.**
+**Status: PENDENTE.**
 
 Referência de tela `27 - Fornecedores.png` examinada. A consulta usa `fornecedores` e seus vínculos persistidos em `produtos_fornecedores`/`produtos`, com isolamento da empresa autenticada. Implementados filtros PF/PJ, ativo/inativo, produto/peça, UF e cidade dependente; tabela, CSV e endpoint Jasper PDF. Nenhuma migration necessária. O PDF de referência não foi extraído nesta fase.
 
@@ -644,7 +719,7 @@ Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi ex
 
 ## Grupo 28 — Serviços
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; seleção multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; seleção multiempresa em BLOQUEADO.**
 
 A referência `28 - Serviços.png` mostra descrição, área, empresas e faixa de tempo de execução; tela analisada. Implementados filtros de descrição/área/faixa de tempo, dados do cadastro real (`servicos`, `departamentos_contabio`), resultado, CSV e Jasper PDF. A consulta permanece restrita ao TenantContext. A referência requer seleção de empresas, mas não foi comprovada a origem de autorização para acesso multiempresa; a UI mostra a empresa autenticada e a API rejeita IDs externos. Nenhuma migration criada. O PDF de referência não foi extraído nesta fase.
 
@@ -654,7 +729,7 @@ Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi ex
 
 ## Grupo 29 — Compras
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; autorização multiempresa e classificação de itens “Serviços” em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; autorização multiempresa e classificação de itens “Serviços” em BLOQUEADO.**
 
 Referências `29 - Compras.png`, `29.1 - Compras.png` e `29.2 - Compras.png` analisadas. Implementados período com atalhos, data de referência lançamento/emissão, situação, agrupamento por data/fornecedor/O.S./CFOP/documento, identificadores da compra/nota/chave, filtros por fornecedor, tipo de documento, CFOP e O.S., resultado tabular, CSV e endpoint Jasper. Fontes persistidas: `lancamentos_compra`, `itens_lancamento_compra`, `produtos` e `fornecedores`; acesso limitado ao TenantContext. Peças/insumos derivam de `produtos.tipo_produto`; nota de frete usa o indicador persistido `nota_fiscal_frete`.
 
@@ -666,7 +741,7 @@ Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi ex
 
 ## Grupo 30 — Compras devolvidas
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; data de emissão, classificação “descontado” e saldo/uso de crédito em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; data de emissão, classificação “descontado” e saldo/uso de crédito em BLOQUEADO.**
 
 Referências `30 - Compras devolvidas.png` e `30.1 - Compras devolvidas.png` analisadas; PDF de referência não extraído. Implementada consulta tenant-scoped às tabelas existentes `itens_devolvidos_fornecedor`, `pedidos_fornecedor`, `fornecedores`, `produtos` e `creditos_fornecedor`, período pela data de cadastro/lançamento, seleção da empresa da sessão, detalhamento de itens, resultado tabular, CSV e Jasper PDF. Créditos são somados no nível de pedido associado e identificados como “crédito registrado”, sem assumir abatimento/uso/saldo.
 
@@ -678,7 +753,7 @@ Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi ex
 
 ## Grupo 31 — Cotação
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; propostas/preços, vencedores, estados de resposta, menor preço e acesso multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; propostas/preços, vencedores, estados de resposta, menor preço e acesso multiempresa em BLOQUEADO.**
 
 Referências `31 - Cotação.png` e `31.1 - Cotação.png` analisadas; PDF localizado, sem extração nesta fase. O código e a migration V337 mostram que o módulo vigente mantém cotações, itens, vínculos de fornecedor, O.S. e status `CONFIGURANDO/ENVIADA/FINALIZADA/CANCELADA`, sem resposta/oferta ou preços por fornecedor. Implementados período por `data_criacao`, filtro nos status realmente persistidos, modelos de apresentação com itens/fornecedores/veículos/O.S., fornecedores/veículos, tabela, CSV e Jasper PDF, tudo restrito ao TenantContext. Ordenação por preço é explicitamente recusada; não há equivalência inventada entre status do screenshot e status armazenado.
 
@@ -690,7 +765,7 @@ Próximo grupo: 32.
 
 ## Grupo 32 — Curva ABC de compras
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; seleção multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; seleção multiempresa em BLOQUEADO.**
 
 Referência `32 - Curva abc de compras.png` analisada; PDF localizado sem extração/renderização. Implementados período, data de referência de lançamento ou emissão, classificação por quantidade/valor e opção analítica. A Curva agrupa registros reais de `itens_lancamento_compra` por produto persistido ou descrição não vinculada; acumula quantidades/valores, calcula percentuais e classes A/B/C com os mesmos cortes 85%/95% do relatório Curva ABC existente. O analítico inclui linhas de compra, fornecedor e documento. Consulta tenant-scoped, resultado Angular e PDF Jasper. Sem migration. A captura pede empresas; acesso continua limitado ao TenantContext até confirmar autorização multiempresa.
 
@@ -700,7 +775,7 @@ Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi ex
 
 ## Grupo 33 — Curva ABC de estoque
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; autorização multiempresa e vínculo produto/grupo em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; autorização multiempresa e vínculo produto/grupo em BLOQUEADO.**
 
 As imagens `33 - Curva ABC de estoque.png` e `33.1 - Curva ABC de estoque.png` foram analisadas individualmente. O PDF de referência não foi extraído: `pdftotext` não está disponível nesta sessão, e a fase atual não permite renderizar ou comparar PDFs. Implementados tela Angular com período, Peça/Serviço/Cliente, importância por quantidade/valor, grade, CSV e PDF; rota e menu em Peças & Estoque; API JSON/PDF Jasper com dados de `movimentacoes_estoque`, `itens_os_servicos`, `itens_os_produtos`, ordens e clientes, restrita à empresa autenticada. Não foi necessária migration. A Curva ABC mantém os limites de 85%/95% existentes.
 
@@ -712,7 +787,7 @@ Próximo grupo: 34 — Entrega de materiais.
 
 ## Grupo 34 — Entrega de materiais
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; seleção multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; seleção multiempresa em BLOQUEADO.**
 
 As imagens `34 - Entrega de materias.png` e `34.1 - Entrega de materias.png` foram analisadas individualmente. O PDF de referência está localizado, mas não foi extraído nesta sessão (não há `pdftotext` disponível e a fase não permite renderização/comparação). Implementados período, seleção da empresa autenticada, modelos Entrega/Devolução/Funcionário x insumos, agrupamento por funcionário ou data, checkbox de funcionário, filtros de O.S. e responsáveis, tabela, CSV e endpoint Jasper. Os dados vêm do fluxo persistido existente: `entregas_materiais`, `itens_entregas_materiais`, `entregue_por`, `recebido_por`, `numero_os` e `tipo_produto`. O consumo de insumos soma entregas e subtrai devoluções no intervalo selecionado. Sem migration.
 
@@ -724,7 +799,7 @@ Nenhum teste, build, servidor, conexão PostgreSQL/Flyway, PDF gerado/renderizad
 
 ## Grupo 35 — Estoque consolidado
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; interpretação histórica do saldo e autorização multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; interpretação histórica do saldo e autorização multiempresa em BLOQUEADO.**
 
 As imagens `35 - Estoque consolidado.png` e `35.1 - Estoque consolidado.png` foram analisadas individualmente. O PDF de referência não foi extraído nesta sessão: `pdftotext` não está instalado e a etapa não permite renderização/comparação. Implementada tela Analítico/Sintético, filtro por peça/insumo, estoque zero, inativos e movimentos de inventário/ajuste, intervalo por descrição/código, tabela, CSV e Jasper. Consulta tenant-scoped em `produtos`, `estoques` e `movimentacoes_estoque`; sem migration.
 
@@ -736,7 +811,7 @@ Nenhum teste, build, servidor, conexão PostgreSQL/Flyway, PDF gerado/renderizad
 
 ## Grupo 36 — Estoque mínimo
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; autorização multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; autorização multiempresa em BLOQUEADO.**
 
 As imagens `36 - Estoque mínimo.png` e `36.1 - Estoque mínimo.png` foram analisadas individualmente. Implementados controles para peças/insumos, itens no mínimo ou abaixo, ativos/inativos, mínimo maior/igual a zero, filtro textual por descrição/código, tabela, CSV e Jasper. O saldo atual é agregado por produto na empresa autenticada, comparado com `produtos.estoque_minimo`; sem migration. Não há PDF de referência listado no inventário.
 
@@ -748,7 +823,7 @@ Próximo grupo: 37 — Peças.
 
 ## Grupo 37 — Peças
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; relação de subgrupos e autorização multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; relação de subgrupos e autorização multiempresa em BLOQUEADO.**
 
 As imagens `37 - peças.png` e `37.1 - peças.png` foram analisadas individualmente. Implementados consulta de peças da empresa da sessão, descrição, fabricantes (valores `produtos.marca`), ordenação por descrição/código interno/localização, ocultação de saldo zero, opções de detalhamento, localização inicial/final, resultado tabular, CSV e Jasper. Dados vêm de `produtos`, `estoques` e `produtos_fiscais`; aplicação usa o texto persistido em `produtos.aplicacao`, sem inferir vínculo a veículos. CFOP usa `produtos_fiscais.cfop`; custo real usa `estoques.custo_real`. Sem migration.
 
@@ -760,7 +835,7 @@ Próximo grupo: 38 — Insumos.
 
 ## Grupo 38 — Insumos
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; relação subgrupo/insumo e autorização multiempresa em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; relação subgrupo/insumo e autorização multiempresa em BLOQUEADO.**
 
 As imagens `38 - insumos.png` e `38.1 - insumos.png` foram analisadas individualmente. O PDF existe no inventário, mas não foi extraído: `pdftotext` e execução do Python do ambiente estão indisponíveis; sem renderização nesta fase. Implementados filtros por marca/fabricante, ordenação por descrição/código, intervalo de descrição e localização, tabela, CSV e Jasper sobre `produtos` tipo `INSUMO` e `estoques`. A seleção de empresa permanece tenant-scoped. Não há migration.
 
@@ -772,7 +847,7 @@ Próximo grupo: 39 — Fabricantes.
 
 ## Grupo 39 — Fabricantes
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.**
+**Status: PENDENTE.**
 
 A imagem `39 - Fabricantes.png` foi analisada. O PDF está no inventário, mas não foi extraído nesta fase: `pdftotext` não está instalado e renderização não está autorizada. Implementado filtro sobre `fabricantes_pecas` (descrição, situação ativo/inativo e faixa alfabética, com prefixo quando “Até” está vazio), resultado, CSV e Jasper. O indicador `bloqueado` permanece independente do status `ativo`; o relatório respeita somente a situação mostrada. Consulta tenant-scoped. Sem migration.
 
@@ -782,7 +857,7 @@ Nenhum teste, build, servidor, PostgreSQL/Flyway, PDF gerado/renderizado ou comp
 
 ## Grupo 40 — Grupos
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; situação própria de subgrupo em PENDENTE_REGRA_NEGOCIO.**
+**Status: PARCIAL — PENDENTE; situação própria de subgrupo em BLOQUEADO.**
 
 A imagem `40 - Grupos.png` foi analisada; o PDF está listado e não foi extraído (sem `pdftotext`, sem render nesta fase). Implementados filtro por descrição, situação do grupo pai e área, resultado hierárquico, CSV e Jasper usando `grupos_pecas`, `subgrupos_pecas` e `departamentos_contabio`. A situação nos grupos usa `grupos_pecas.ativo`; a linha de subgrupo não inventa status individual e mostra traço, pois o schema não tem flag de situação em `subgrupos_pecas`. Filtros ativo/inativo sobre subgrupos correspondem ao estado do grupo pai. Sem migration.
 
@@ -792,7 +867,7 @@ Nenhum teste, build, servidor, conexão PostgreSQL/Flyway, PDF gerado/renderizad
 
 ## Grupo 41 — Kits
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.** A referência PNG foi analisada: relatório sem filtros, com instrução para visualizar antes de baixar PDF. A estrutura existente `kits_produtos_servicos` e `itens_kits_produtos_servicos` foi reutilizada; o endpoint lista todos os kits do tenant, seus itens peça/serviço, quantidades e acréscimos, mantendo kits sem itens. A composição acessa produtos e serviços dentro da mesma empresa. A tela apresenta pré-visualização e botão de PDF Jasper, sem exportação CSV conforme a imagem. Sem migration.
+**Status: PENDENTE.** A referência PNG foi analisada: relatório sem filtros, com instrução para visualizar antes de baixar PDF. A estrutura existente `kits_produtos_servicos` e `itens_kits_produtos_servicos` foi reutilizada; o endpoint lista todos os kits do tenant, seus itens peça/serviço, quantidades e acréscimos, mantendo kits sem itens. A composição acessa produtos e serviços dentro da mesma empresa. A tela apresenta pré-visualização e botão de PDF Jasper, sem exportação CSV conforme a imagem. Sem migration.
 
 O PDF de referência consta no inventário, mas não teve conteúdo extraído nesta fase. Nenhum build, teste, servidor, banco/Flyway, PDF gerado/renderizado ou comparação visual foi executado.
 
@@ -802,7 +877,7 @@ Próximo grupo: 42 — Contas a pagar.
 
 ## Grupo 42 — Contas a pagar
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; seleção multiempresa em PENDENTE_REGRA_NEGOCIO.** As três imagens de referência foram analisadas individualmente: escopo com período, data de referência (emissão/vencimento/pagamento), conteúdo (em aberto/liquidado), cinco modelos de organização, orientação paisagem e filtros avançados por plano de despesas, documento, centro de custo, conta bancária, fornecedor e funcionário. Implementados endpoints tenant-scoped de opções/consulta/PDF, tabela com totais, CSV, filtros, layout Jasper retrato e versão paisagem. A consulta reutiliza `fin_contas_pagar` e cadastros financeiros existentes, sem migration. Títulos cancelados são omitidos; null de status é tratado como aberto.
+**Status: PARCIAL — PENDENTE; seleção multiempresa em BLOQUEADO.** As três imagens de referência foram analisadas individualmente: escopo com período, data de referência (emissão/vencimento/pagamento), conteúdo (em aberto/liquidado), cinco modelos de organização, orientação paisagem e filtros avançados por plano de despesas, documento, centro de custo, conta bancária, fornecedor e funcionário. Implementados endpoints tenant-scoped de opções/consulta/PDF, tabela com totais, CSV, filtros, layout Jasper retrato e versão paisagem. A consulta reutiliza `fin_contas_pagar` e cadastros financeiros existentes, sem migration. Títulos cancelados são omitidos; null de status é tratado como aberto.
 
 O seletor multiempresa mostrado na imagem não foi habilitado sem comprovação de acesso entre empresas; o endpoint restringe consulta à empresa da sessão. Os três PDFs constam no inventário, mas não foram extraídos nesta fase. Nenhum build, teste, servidor, PostgreSQL/Flyway, PDF gerado/renderizado ou comparação visual foi executado.
 
@@ -812,7 +887,7 @@ Próximo grupo: 43 — Contas a receber.
 
 ## Grupo 43 — Contas a receber
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; regra para recebimentos múltiplos e autorização multiempresa em PENDENTE_REGRA_NEGOCIO.** As três imagens foram analisadas. Implementados filtros por período/data de emissão, vencimento e recebimento; status em aberto/liquidado; agrupamento por emissão, vencimento, recebimento ou plano de receitas; ordenação por data, descrição, devedor, código, plano e tipo de documento; analítico/consolidado; orientação retrato/paisagem; representatividade por tipo de documento; filtros avançados por seguradora, tipo de documento, centro de custo, conta bancária, plano de receita e cliente, com opção de excluir os tipos selecionados. Consulta tenant-scoped sobre `fin_contas_receber`, relações financeiras e `fin_recebimentos_titulos`; inclui prévia, CSV e Jasper. Sem migration.
+**Status: PARCIAL — PENDENTE; regra para recebimentos múltiplos e autorização multiempresa em BLOQUEADO.** As três imagens foram analisadas. Implementados filtros por período/data de emissão, vencimento e recebimento; status em aberto/liquidado; agrupamento por emissão, vencimento, recebimento ou plano de receitas; ordenação por data, descrição, devedor, código, plano e tipo de documento; analítico/consolidado; orientação retrato/paisagem; representatividade por tipo de documento; filtros avançados por seguradora, tipo de documento, centro de custo, conta bancária, plano de receita e cliente, com opção de excluir os tipos selecionados. Consulta tenant-scoped sobre `fin_contas_receber`, relações financeiras e `fin_recebimentos_titulos`; inclui prévia, CSV e Jasper. Sem migration.
 
 O seletor de empresa da imagem permanece restrito à empresa autenticada, sem regra verificada para acesso multiempresa. Para data de recebimento, o relatório usa a última data vinculada no histórico de recebimentos; a referência não esclarece como tratar títulos com vários eventos parciais. Nenhum build, teste, servidor, PostgreSQL/Flyway, PDF gerado/renderizado ou comparação foi executado.
 
@@ -822,7 +897,7 @@ Próximo grupo: 44 — Balancete.
 
 ## Grupo 44 — Balancete
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; classificação de reembolso, data de referência para fluxos e autorização multiempresa em PENDENTE_REGRA_NEGOCIO.** As duas imagens de referência foram analisadas: período/empresa/data de referência, status aberto/liquidado, caixas de seleção Pagar/Receber, Tarifas, Reembolsos e Lançamentos bancários, além de tipo de despesa fixa/variável e plano de contas. Implementadas opções e consulta tenant-scoped sobre títulos a pagar/receber e movimentos de caixa, saldo por natureza do plano, débitos/créditos, totais, CSV e Jasper. Nenhuma migration.
+**Status: PARCIAL — PENDENTE; classificação de reembolso, data de referência para fluxos e autorização multiempresa em BLOQUEADO.** As duas imagens de referência foram analisadas: período/empresa/data de referência, status aberto/liquidado, caixas de seleção Pagar/Receber, Tarifas, Reembolsos e Lançamentos bancários, além de tipo de despesa fixa/variável e plano de contas. Implementadas opções e consulta tenant-scoped sobre títulos a pagar/receber e movimentos de caixa, saldo por natureza do plano, débitos/créditos, totais, CSV e Jasper. Nenhuma migration.
 
 Os lançamentos de caixa têm apenas data de movimentação; quando movimentos avulsos, tarifas ou reembolsos são selecionados, o endpoint requer referência Pagamento, sem inferir vencimento ou emissão. Reembolso só é reconhecido quando categoria ou tipo de documento contém “REEMBOLSO”; a convenção precisa de confirmação do domínio. Multiempresa continua restrito à sessão. O PDF está no inventário, mas não foi extraído. Nenhum build, teste, servidor, PostgreSQL/Flyway, PDF gerado/renderizado ou comparação foi executado.
 
@@ -832,7 +907,7 @@ Grupo 45 concluído nesta etapa como implementação parcial; próximo grupo: 46
 
 ## Grupo 45 — Fluxo de caixa
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; seleção multiempresa e referência de data para lançamentos bancários/tarifas em PENDENTE_REGRA_NEGOCIO.** As três capturas do Grupo 45 foram analisadas no trabalho anterior desta etapa. Implementados filtro de período e data de referência, status aberto/liquidado, agrupamentos semanal/período/diário, modo sintético, contas bancárias, títulos a pagar/receber, tarifas e movimentos bancários. Os dados vêm de `fin_contas_pagar`, `fin_contas_receber`, `fin_recebimentos_titulos` e `fin_fluxo_caixa`, sob TenantContext. Incluídos consulta, CSV limitado a 12 meses, PDF Jasper, prévia incorporada e opções de contas. Sem migration.
+**Status: PARCIAL — PENDENTE; seleção multiempresa e referência de data para lançamentos bancários/tarifas em BLOQUEADO.** As três capturas do Grupo 45 foram analisadas no trabalho anterior desta etapa. Implementados filtro de período e data de referência, status aberto/liquidado, agrupamentos semanal/período/diário, modo sintético, contas bancárias, títulos a pagar/receber, tarifas e movimentos bancários. Os dados vêm de `fin_contas_pagar`, `fin_contas_receber`, `fin_recebimentos_titulos` e `fin_fluxo_caixa`, sob TenantContext. Incluídos consulta, CSV limitado a 12 meses, PDF Jasper, prévia incorporada e opções de contas. Sem migration.
 
 O schema dos movimentos de caixa tem data_movimentacao, sem datas de emissão/vencimento; para tarifas e movimentos avulsos a consulta exige referência Pagamento e registra o restante como decisão de regra. A seleção de empresas fica limitada à empresa autenticada até que o acesso multiempresa seja definido. O PDF REF-45 consta no inventário, mas não foi extraído/renderizado. Nenhum teste, build, servidor, conexão ao banco, migration, Playwright, renderização ou comparação visual executado nesta fase.
 
@@ -842,7 +917,7 @@ Grupo 46 implementado parcialmente nesta etapa; próximo grupo: 47 — Demonstra
 
 ## Grupo 46 — Movimento de caixa
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; acesso multiempresa e saldo inicial histórico em PENDENTE_REGRA_NEGOCIO.** As duas capturas PNG foram analisadas individualmente. Implementados período, empresa da sessão, seleção de contas, referência por lançamento ou conciliação, modos geral/plano de contas, geral/tarifas, filtros por tipo de documento e plano, opções de saldo anterior e estorno, consulta, CSV, prévia e PDF Jasper. A consulta usa `fin_fluxo_caixa`, `contas_bancarias`, `fin_tipos_documento` e `fin_plano_contas`, com TenantContext. Sem migration.
+**Status: PARCIAL — PENDENTE; acesso multiempresa e saldo inicial histórico em BLOQUEADO.** As duas capturas PNG foram analisadas individualmente. Implementados período, empresa da sessão, seleção de contas, referência por lançamento ou conciliação, modos geral/plano de contas, geral/tarifas, filtros por tipo de documento e plano, opções de saldo anterior e estorno, consulta, CSV, prévia e PDF Jasper. A consulta usa `fin_fluxo_caixa`, `contas_bancarias`, `fin_tipos_documento` e `fin_plano_contas`, com TenantContext. Sem migration.
 
 O domínio tem `data_conciliacao` e campos de snapshot, mas `FluxoCaixaService` não grava `saldo_anterior` nem `saldo_atual`; sem valor histórico anterior, a tela/PDF deixam o saldo como indisponível em vez de inferir pelo saldo atual. O filtro multiempresa mostrado na referência não foi implementado sem política de autorização comprovada. O PDF de referência permanece no inventário, sem extração/renderização. Nenhum teste, build, servidor, conexão ao banco, Flyway, PDF gerado/renderizado ou comparação visual foi executado nesta fase.
 
@@ -852,7 +927,7 @@ Próximo grupo: 47 — Demonstrativo de resultado.
 
 ## Grupo 47 — Demonstrativo de resultado
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; regras de data contábil de competência, seleção multiempresa e tipo de OS Retorno em PENDENTE_REGRA_NEGOCIO.** As três capturas PNG foram analisadas individualmente. Implementados período e empresa da sessão, apuração padrão caixa/competência, modo competência, agrupamento por plano raiz, seleção de planos, tipos OS disponíveis, consulta, CSV e PDF Jasper. A matriz de planos desconsiderados é salva por empresa e usada nos relatórios; linhas continuam visíveis enquanto seus valores ficam fora dos totais. A tabela `fin_dre_planos_desconsiderados` foi criada pela migration aditiva V371 (não aplicada nesta fase).
+**Status: PARCIAL — PENDENTE; regras de data contábil de competência, seleção multiempresa e tipo de OS Retorno em BLOQUEADO.** As três capturas PNG foram analisadas individualmente. Implementados período e empresa da sessão, apuração padrão caixa/competência, modo competência, agrupamento por plano raiz, seleção de planos, tipos OS disponíveis, consulta, CSV e PDF Jasper. A matriz de planos desconsiderados é salva por empresa e usada nos relatórios; linhas continuam visíveis enquanto seus valores ficam fora dos totais. A tabela `fin_dre_planos_desconsiderados` foi criada pela migration aditiva V371 (não aplicada nesta fase).
 
 O domínio não persiste uma data de competência nos títulos; até definir a regra contábil, a apuração de competência usa `data_emissao`, explicitado na tela e registrado como pendente. `TipoOS` não contém `RETORNO`; o filtro da referência permanece visível e desabilitado, sem mapeamento inventado. A seleção multiempresa ainda não possui regra de acesso comprovada. O PDF da referência está no inventário e não foi extraído/renderizado. Nenhum teste, build, servidor, PostgreSQL/Flyway, PDF gerado ou comparação visual executado nesta fase.
 
@@ -862,13 +937,13 @@ Próximo grupo: 48 — DRE por planos de contas.
 
 ## Grupo 48 — DRE por planos de contas
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO.** As duas capturas PNG foram analisadas individualmente. A tela oferece período até 12 meses, empresa da sessão, referência emissão/pagamento, situação aberta/liquidada e planos opcionais. O backend consulta títulos a receber/pagar por emissão e pagamentos/recebimentos por data registrada, consolida totais de receita, despesa e resultado, com CSV e Jasper. No pagamento, recebimentos parciais usam fin_recebimentos_titulos; contas a pagar só armazenam data_pagamento e valor_pago no próprio título, então não há histórico de pagamentos parciais para reconstruir.
+**Status: PARCIAL — PENDENTE.** As duas capturas PNG foram analisadas individualmente. A tela oferece período até 12 meses, empresa da sessão, referência emissão/pagamento, situação aberta/liquidada e planos opcionais. O backend consulta títulos a receber/pagar por emissão e pagamentos/recebimentos por data registrada, consolida totais de receita, despesa e resultado, com CSV e Jasper. No pagamento, recebimentos parciais usam fin_recebimentos_titulos; contas a pagar só armazenam data_pagamento e valor_pago no próprio título, então não há histórico de pagamentos parciais para reconstruir.
 
 Arquivos: backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioDrePlanosController.java; backend/src/main/resources/reports/dre_planos_relatorio.jrxml; FrontEnd/src/app/routes/relatorios/relatorio-dre-planos/; FrontEnd/src/app/routes/relatorios/relatorios.service.ts; FrontEnd/src/app/routes/relatorios/relatorios.routes.ts; FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts/html. O PDF de referência não foi extraído. Sem migration. Nenhum teste, build, servidor, conexão PostgreSQL, Flyway, geração/renderização de PDF ou comparação executado nesta fase.
 
 ## Grupo 49 — Boletos bancários
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; status bancários adicionais e seleção multiempresa em PENDENTE_REGRA_NEGOCIO.** As duas capturas foram analisadas. Consulta e opções usam fin_boletos_bancarios, títulos a receber, cliente/seguradora, conta bancária, fatura e NF-e, sempre no tenant da sessão. Período por emissão/vencimento, filtros por situação do boleto e situação fiscal, cliente/seguradora, tabela de resultados e PDF Jasper foram conectados ao menu.
+**Status: PARCIAL — PENDENTE; status bancários adicionais e seleção multiempresa em BLOQUEADO.** As duas capturas foram analisadas. Consulta e opções usam fin_boletos_bancarios, títulos a receber, cliente/seguradora, conta bancária, fatura e NF-e, sempre no tenant da sessão. Período por emissão/vencimento, filtros por situação do boleto e situação fiscal, cliente/seguradora, tabela de resultados e PDF Jasper foram conectados ao menu.
 
 O serviço atual persiste EMITIDO, REMESSA_GERADA, estados de retorno/baixa/rejeição; os estados de referência “Falha”, “Salvo” e “Registrado” não possuem equivalentes inequívocos e não foram simulados. O status de nota segue os valores reais da NF-e, convertendo apenas cancelamento, denegação e ausência de status para os rótulos de domínio documentados. O PDF de referência não foi extraído. Sem migration e sem validações nesta fase.
 
@@ -876,20 +951,20 @@ Arquivos: backend/src/main/java/com/neritech/saas/relatorios/controller/Relatori
 
 ## Grupo 50 — Plano de contas
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.** A captura PNG foi analisada. Consulta de plano por descrição/código, natureza contábil, nível hierárquico e situação usa a tabela existente fin_plano_contas, pai, saldo normal, indicador de lançamento e tipo de despesa. A tela inclui filtros, tabela, CSV e Jasper PDF sob a rota financeira. Sem migration.
+**Status: PENDENTE.** A captura PNG foi analisada. Consulta de plano por descrição/código, natureza contábil, nível hierárquico e situação usa a tabela existente fin_plano_contas, pai, saldo normal, indicador de lançamento e tipo de despesa. A tela inclui filtros, tabela, CSV e Jasper PDF sob a rota financeira. Sem migration.
 
 Arquivos: backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioPlanoContasController.java; backend/src/main/resources/reports/plano_contas_relatorio.jrxml; FrontEnd/src/app/routes/relatorios/relatorio-plano-contas/; FrontEnd/src/app/routes/relatorios/relatorios.service.ts; FrontEnd/src/app/routes/relatorios/relatorios.routes.ts; FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts/html. O PDF de referência não foi extraído/renderizado. Nenhum teste ou build executado nesta fase.
 
 ## Grupo 51 — Tipos de documento
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.** A captura PNG foi analisada. Busca por descrições múltiplas (Enter), filtro de documento fiscal e ativo/inativo consulta fin_tipos_documento da empresa da sessão e apresenta sigla, descrição, flags fiscais/financeiras, credenciamento e situação, com exportações CSV e PDF Jasper. Sem migration.
+**Status: PENDENTE.** A captura PNG foi analisada. Busca por descrições múltiplas (Enter), filtro de documento fiscal e ativo/inativo consulta fin_tipos_documento da empresa da sessão e apresenta sigla, descrição, flags fiscais/financeiras, credenciamento e situação, com exportações CSV e PDF Jasper. Sem migration.
 
 Arquivos: backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioTiposDocumentoController.java; backend/src/main/resources/reports/tipos_documento_relatorio.jrxml; FrontEnd/src/app/routes/relatorios/relatorio-tipos-documento/; FrontEnd/src/app/routes/relatorios/relatorios.service.ts; FrontEnd/src/app/routes/relatorios/relatorios.routes.ts; FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts/html. O PDF de referência não foi extraído. Nenhuma validação foi executada nesta fase.
 
 
 ## Grupo 52 — Nota fiscal
 
-**Status: PARCIAL — IMPLEMENTADO_NAO_VALIDADO; decisão de negócio pendente.** As duas capturas PNG foram analisadas individualmente. A consulta usa NF-e reais de saída, faturas, itens, CST/CFOP, cliente e seguradora da empresa autenticada, com filtros por período/modelo/tipo, CSV e Jasper PDF. A tela permite selecionar tipo de nota, status, clientes/seguradoras, CFOP e CST; fornecedor fica indisponível porque não há relação comprovada entre fornecedor e NF-e de saída.
+**Status: PARCIAL — PENDENTE; decisão de negócio pendente.** As duas capturas PNG foram analisadas individualmente. A consulta usa NF-e reais de saída, faturas, itens, CST/CFOP, cliente e seguradora da empresa autenticada, com filtros por período/modelo/tipo, CSV e Jasper PDF. A tela permite selecionar tipo de nota, status, clientes/seguradoras, CFOP e CST; fornecedor fica indisponível porque não há relação comprovada entre fornecedor e NF-e de saída.
 
 Pendências: a imagem oferece NFS-e/nota de serviços, mas não foi encontrada entidade NFS-e independente; serviço é reconhecido apenas por item SERVICO dentro da fatura/NF-e. `VALIDADA` não existe no enum fiscal persistido. A referência pede excluir ISS retido, mas o modelo não armazena valor de ISS retido; a opção é mantida indisponível e o backend rejeita o parâmetro. O PDF de referência não foi extraído. Nenhum teste/build/conexão/Flyway/PDF ou comparação foi executado nesta fase.
 
@@ -897,7 +972,7 @@ Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/Relator
 
 ## Grupo 53 — Vendas por CST
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.** As duas capturas PNG foram analisadas. O relatório consulta itens de faturas ligadas a NF-e autorizadas de saída, filtra período, CST PIS/Cofins e CFOPs excluídos, e agrupa nos modos analítico, sintético, por peça e por nota. A tela, rota, menu, endpoint, CSV e Jasper PDF estão integrados; os agrupamentos por peça/NF preservam o conjunto de CSTs encontrados.
+**Status: PENDENTE.** As duas capturas PNG foram analisadas. O relatório consulta itens de faturas ligadas a NF-e autorizadas de saída, filtra período, CST PIS/Cofins e CFOPs excluídos, e agrupa nos modos analítico, sintético, por peça e por nota. A tela, rota, menu, endpoint, CSV e Jasper PDF estão integrados; os agrupamentos por peça/NF preservam o conjunto de CSTs encontrados.
 
 O PDF de referência não foi extraído/renderizado; nenhum teste, build, runtime, banco ou Flyway foi executado nesta fase. Sem migration.
 
@@ -905,7 +980,7 @@ Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/Relator
 
 ## Grupo 54 — NCM
 
-**Status: IMPLEMENTADO_NAO_VALIDADO.** A captura PNG foi analisada. A tela filtra código e descrição no catálogo global `ncm_produtos`, coerente com o cadastro NCM sem `empresa_id`; controller protegido pela permissão de relatório NCM e exportações CSV/Jasper PDF. Não foi criada migration nem cópia de catálogo.
+**Status: PENDENTE.** A captura PNG foi analisada. A tela filtra código e descrição no catálogo global `ncm_produtos`, coerente com o cadastro NCM sem `empresa_id`; controller protegido pela permissão de relatório NCM e exportações CSV/Jasper PDF. Não foi criada migration nem cópia de catálogo.
 
 O PDF de referência não foi extraído/renderizado; nenhum teste, build, runtime, conexão ou validação foi executado nesta fase. O Grupo 54 é o último grupo numerado no inventário; todo o inventário 00–54 recebeu implementação, mas requer a etapa de validação prevista.
 
