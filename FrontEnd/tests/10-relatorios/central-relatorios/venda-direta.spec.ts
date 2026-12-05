@@ -345,6 +345,83 @@ test('Relatório Venda direta valida filtros, modelos, exportações e isolament
 });
 
 
+test('Relatório Venda direta registra latências com 50 e 500 vendas no período máximo', {
+  tag: ['@relatorios', '@performance', '@integration'],
+}, async ({ page }) => {
+  test.setTimeout(90_000);
+  page.setDefaultTimeout(12_000);
+  const opcoesPendentes = page.waitForResponse(resposta =>
+    new URL(resposta.url()).pathname.endsWith('/v1/relatorios/venda-direta/opcoes'));
+  await page.goto('/relatorios/venda-direta', { waitUntil: 'domcontentloaded' });
+  const opcoesResposta = await opcoesPendentes;
+  expect(opcoesResposta.status()).toBe(200);
+  const opcoesBrutas = await opcoesResposta.json();
+  const opcoes = (opcoesBrutas?.data ?? opcoesBrutas) as { vendedores: Opcao[] };
+  await expect(page.getByRole('heading', { level: 1, name: 'Venda direta', exact: true })).toBeVisible();
+  const vendedorBenchmark = opcoes.vendedores.find(vendedor => vendedor.nome === 'REL12 Vendedor QA 02');
+  expect(vendedorBenchmark).toBeDefined();
+  const filtroVendedor = page.locator('.vd-filters p-multiselect').nth(0);
+  await filtroVendedor.locator('.p-multiselect-dropdown').click();
+  await page.getByRole('option', { name: vendedorBenchmark!.nome, exact: true }).click();
+  await page.getByRole('heading', { level: 1, name: 'Venda direta', exact: true }).click();
+  await page.getByRole('radio', { name: 'Criação', exact: true }).check();
+  await page.getByRole('radio', { name: 'Total por venda', exact: true }).check();
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  await page.getByLabel('Data inicial').fill(iso(deslocar(hoje, -364)));
+  await page.getByLabel('Data final').fill(iso(hoje));
+
+  const amostras: Array<{ volume: number; situacao: string; duracoesMs: number[] }> = [];
+  for (const conjunto of [
+    { volume: 50, situacao: 'Autorizadas' },
+    { volume: 500, situacao: 'Canceladas' },
+  ]) {
+    for (const situacao of SITUACOES) {
+      const checkbox = page.getByRole('checkbox', { name: situacao, exact: true });
+      const selecionada = situacao === conjunto.situacao;
+      if (selecionada && !(await checkbox.isChecked())) await checkbox.check();
+      if (!selecionada && await checkbox.isChecked()) await checkbox.uncheck();
+    }
+
+    const duracoesMs: number[] = [];
+    for (let repeticao = 0; repeticao < 5; repeticao++) {
+      const respostaPendente = page.waitForResponse(resposta => {
+        const url = new URL(resposta.url());
+        return url.pathname.endsWith('/v1/relatorios/venda-direta') && resposta.request().method() === 'GET';
+      });
+      const inicio = performance.now();
+      await page.getByRole('button', { name: /Visualizar/ }).click();
+      const resposta = await respostaPendente;
+      duracoesMs.push(Math.round(performance.now() - inicio));
+      expect(resposta.status()).toBe(200);
+      const bruto = await resposta.json();
+      const resultado = (bruto?.data ?? bruto) as Resultado;
+      expect(resultado.linhas).toHaveLength(conjunto.volume);
+      expect(resultado.total).toBe(conjunto.volume * 10);
+    }
+    amostras.push({ volume: conjunto.volume, situacao: conjunto.situacao, duracoesMs });
+  }
+
+  const artefatos = path.resolve(process.cwd(), 'playwright/artifacts');
+  fs.mkdirSync(artefatos, { recursive: true });
+  const evidencia = {
+    medidoEm: new Date().toISOString(),
+    referencia: 'PostgreSQL DEV, venda direta, intervalo de 364 dias, cinco consultas por volume',
+    amostras: amostras.map(amostra => {
+      const ordenadas = [...amostra.duracoesMs].sort((a, b) => a - b);
+      return {
+        ...amostra,
+        p50Ms: ordenadas[Math.floor((ordenadas.length - 1) * 0.5)],
+        p95AproximadoMs: ordenadas[Math.ceil(ordenadas.length * 0.95) - 1],
+      };
+    }),
+  };
+  fs.writeFileSync(path.join(artefatos, 'venda-direta-12-performance.json'), `${JSON.stringify(evidencia, null, 2)}\n`);
+  console.log(`REL12_PERFORMANCE ${JSON.stringify(evidencia)}`);
+});
+
+
 test('Relatório Venda direta mantém dados e exportações isolados por empresa QA', {
   tag: ['@relatorios', '@integration', '@security', '@tenant-isolation'],
 }, async ({ browser }) => {

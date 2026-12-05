@@ -76,6 +76,10 @@ BEGIN
                  AND cliente_id = cliente_b_id) THEN
         RAISE EXCEPTION 'O cliente QA da empresa 02 já possui venda direta; escolha dados isolados para não contaminar a evidência.';
     END IF;
+    IF EXISTS (SELECT 1 FROM ordens_servico
+               WHERE empresa_id = qa_empresa_id AND numero_os LIKE 'QA_VD12_P%') THEN
+        RAISE EXCEPTION 'Massa de desempenho REL-12 já existe; nada foi sobrescrito.';
+    END IF;
 
     FOR teste IN
         SELECT * FROM (VALUES
@@ -134,6 +138,37 @@ BEGIN
         ordem_id, qa_empresa_b_id, 'Produto de teste REL-12 Empresa B',
         2.00, 450.00, 900.00, 900.00, TRUE, qa_usuario_b_id
     );
+
+    INSERT INTO ordens_servico (
+        empresa_id, numero_os, cliente_id, tipo_os, situacao_venda, consultor_responsavel_id,
+        data_cadastro, data_abertura, aprovado_cliente, valor_total, criado_por
+    )
+    SELECT qa_empresa_id, 'QA_VD12_P50_' || serie, cliente_autorizada_id,
+           'VENDA_PRODUTO', 'AUTORIZADA', vendedor_extra_id,
+           current_date - (30 + serie % 120) + TIME '10:00',
+           current_date - (30 + serie % 120) + TIME '10:00',
+           TRUE, 10.00, qa_usuario_id
+      FROM generate_series(1, 50) AS serie;
+
+    INSERT INTO ordens_servico (
+        empresa_id, numero_os, cliente_id, tipo_os, situacao_venda, consultor_responsavel_id,
+        data_cadastro, data_abertura, aprovado_cliente, valor_total, criado_por
+    )
+    SELECT qa_empresa_id, 'QA_VD12_P500_' || serie, cliente_autorizada_id,
+           'VENDA_PRODUTO', 'CANCELADA', vendedor_extra_id,
+           current_date - (30 + serie % 300) + TIME '10:00',
+           current_date - (30 + serie % 300) + TIME '10:00',
+           FALSE, 10.00, qa_usuario_id
+      FROM generate_series(1, 500) AS serie;
+
+    INSERT INTO itens_os_produtos (
+        ordem_servico_id, empresa_id, descricao, quantidade, valor_unitario,
+        valor_total, valor_final, aprovado_cliente, criado_por
+    )
+    SELECT os.id, os.empresa_id, 'Produto de teste REL-12 desempenho',
+           1.00, 10.00, 10.00, 10.00, TRUE, qa_usuario_id
+      FROM ordens_servico os
+     WHERE os.empresa_id = qa_empresa_id AND os.numero_os LIKE 'QA_VD12_P%';
 END $$;
 
 COMMIT;
