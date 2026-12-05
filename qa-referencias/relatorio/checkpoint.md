@@ -1258,7 +1258,7 @@ As seções são catálogo técnico. `A` = aplicável; `N/A` = critério fora do
 
 - Próximo grupo: **24 — Custo da hora**. Reutilizar DEV e evidências; não refazer a suíte do Grupo 23 sem alteração que a afete.
 - Homologação de Relatórios permanece **PARCIAL** por bloqueios do Grupo 22, do Grupo 23 e demais controles ainda não avaliados. Não é aprovação para HML/PRD.
-- Os arquivos de implementação e QA deste grupo serão publicados em commit incremental após revisão do diff e preservação das alterações alheias.
+- Implementação, testes, fixtures, matriz, inventário e evidências do Grupo 23 publicados em `0282dd4272e18a9432af563227566c56eae498bc`; `git ls-remote origin refs/heads/neritech/master` confirmou o mesmo SHA remoto. Alterações alheias permaneceram fora do commit.
 
 ## Grupo 24 — Custo da hora
 
