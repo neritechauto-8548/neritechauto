@@ -1,17 +1,105 @@
-<main class="cf-page">
-  <header class="cf-title"><h1>Comissão por financeiro</h1><p>Consulte comissões vinculadas aos documentos financeiros do período.</p></header>
-  <section class="cf-card"><header><span class="icon">▣</span><div><h2>Escopo do relatório</h2><p>Defina período, empresa e data financeira de referência.</p></div></header>
-    <div class="body"><label>Filtrar período</label><div class="presets">@for(p of ['Hoje','Ontem','Últimos 7 dias','Últimos 30 dias','Este mês','Personalizado'];track p){<button type="button" [class.active]="atalho===p" (click)="aplicarAtalho(p)">{{p}}</button>}</div>
-      <label>Período</label><div class="dates"><input aria-label="Data inicial" type="date" [(ngModel)]="dataInicio"><span>até</span><input aria-label="Data final" type="date" [(ngModel)]="dataFim"></div>
-      <label>Empresas</label><div class="company">▦ &nbsp; {{opcoes.empresaNome || ('Empresa ' + empresaId)}} <span>Empresa da sessão</span></div>
-      <label>Data de referência</label><div class="choices">@for(r of referencias;track r.valor){<label [class.selected]="dataReferencia===r.valor"><input type="radio" name="dataReferenciaFinanceiro" [value]="r.valor" [(ngModel)]="dataReferencia"><span>{{r.rotulo}}</span></label>}</div>
-      <label>Situação financeira</label><div class="chips"><button type="button" [class.selected]="situacoes.includes('ABERTO')" (click)="alternarSituacao('ABERTO')">Em aberto</button><button type="button" [class.selected]="situacoes.includes('LIQUIDADO')" (click)="alternarSituacao('LIQUIDADO')">Liquidado</button></div>
+<section class="cf-page" aria-labelledby="cf-title">
+  <header class="cf-title">
+    <h1 id="cf-title">Comissão por financeiro</h1>
+    <p>Consulte comissões persistidas vinculadas aos documentos financeiros do período.</p>
+  </header>
+
+  <section class="cf-card" aria-labelledby="cf-scope-title">
+    <header>
+      <span class="icon" aria-hidden="true">▣</span>
+      <div>
+        <h2 id="cf-scope-title">Escopo do relatório</h2>
+        <p>Defina o período, a empresa da sessão e a data financeira de referência.</p>
+      </div>
+    </header>
+    <div class="body">
+      <label>Períodos rápidos</label>
+      <div class="presets" role="group" aria-label="Períodos rápidos">
+        @for(p of ['Hoje','Ontem','Últimos 7 dias','Últimos 30 dias','Este mês','Personalizado']; track p){
+          <button type="button" [class.active]="atalho===p" [attr.aria-pressed]="atalho===p" (click)="aplicarAtalho(p)">{{p}}</button>
+        }
+      </div>
+
+      <label>Período</label>
+      <div class="dates">
+        <p-datepicker inputId="cf-data-inicio" ariaLabel="Data inicial" dateFormat="dd/mm/yy" [readonlyInput]="false" [showIcon]="true" styleClass="cf-date-picker" appendTo="body" [(ngModel)]="dataInicio" (ngModelChange)="atalho='Personalizado'; invalidarConsulta()" />
+        <span aria-hidden="true">até</span>
+        <p-datepicker inputId="cf-data-fim" ariaLabel="Data final" dateFormat="dd/mm/yy" [readonlyInput]="false" [showIcon]="true" styleClass="cf-date-picker" appendTo="body" [(ngModel)]="dataFim" (ngModelChange)="atalho='Personalizado'; invalidarConsulta()" />
+      </div>
+
+      <label>Empresa da sessão</label>
+      <div class="company" aria-label="Empresa autenticada">▦ &nbsp; {{opcoes.empresaNome || ('Empresa ' + empresaId)}}</div>
+      <p class="hint">A consulta usa somente a empresa vinculada à sessão autenticada.</p>
+
+      <label>Data de referência</label>
+      <div class="choices" role="group" aria-label="Data de referência">
+        @for(r of referencias; track r.valor){
+          <label [class.selected]="dataReferencia===r.valor" [class.unavailable]="!r.disponivel">
+            <input type="radio" name="dataReferenciaFinanceiro" [value]="r.valor" [checked]="dataReferencia===r.valor" [disabled]="!r.disponivel" (change)="alterarReferencia(r.valor)" />
+            <span>{{r.rotulo}}@if(!r.disponivel){<small>Indisponível: falta associar cada comissão ao pagamento correspondente.</small>}</span>
+          </label>
+        }
+      </div>
+
+      <label>Situação da comissão</label>
+      <div class="chips" role="group" aria-label="Situação da comissão">
+        <button type="button" [class.selected]="situacoes.includes('ABERTO')" [attr.aria-pressed]="situacoes.includes('ABERTO')" (click)="alternarSituacao('ABERTO')">Em aberto</button>
+        <button type="button" [class.selected]="situacoes.includes('LIQUIDADO')" [attr.aria-pressed]="situacoes.includes('LIQUIDADO')" (click)="alternarSituacao('LIQUIDADO')">Liquidado</button>
+      </div>
     </div>
   </section>
-  <section class="cf-card advanced"><header><button type="button" (click)="filtrosAvancados=!filtrosAvancados">⚙ &nbsp; Filtros avançados <span>{{filtrosAvancados?'⌃':'⌄'}}</span></button><p>Restrinja por funcionário, documento ou percentual de dedução.</p></header>
-    @if(filtrosAvancados){<div class="grid"><label>Funcionário<select multiple [(ngModel)]="funcionarioIds">@for(o of opcoes.funcionarios;track o.id){<option [ngValue]="o.id">{{o.nome}}</option>}</select></label><label>Tipo de documento<select multiple [(ngModel)]="tipoDocumentoIds">@for(o of opcoes.tiposDocumento;track o.id){<option [ngValue]="o.id">{{o.nome}}</option>}</select></label><label>Percentual de dedução<input type="number" min="0" max="100" step="0.01" placeholder="Todos" [(ngModel)]="deducaoPercentual"><small>Filtra pelo desconto persistido na comissão.</small></label></div>}
+
+  <section class="cf-card advanced" aria-labelledby="cf-advanced-title">
+    <header>
+      <button type="button" [attr.aria-expanded]="filtrosAvancados" (click)="filtrosAvancados=!filtrosAvancados; invalidarConsulta()">
+        <span id="cf-advanced-title">Filtros avançados</span><span aria-hidden="true">{{filtrosAvancados?'⌃':'⌄'}}</span>
+      </button>
+      <p>Restrinja por funcionário e tipo de documento financeiro.</p>
+    </header>
+    @if(filtrosAvancados){
+      <div class="grid">
+        <label>Funcionário
+          <select multiple aria-label="Funcionário" [(ngModel)]="funcionarioIds" (ngModelChange)="invalidarConsulta()">
+            @for(o of opcoes.funcionarios; track o.id){<option [ngValue]="o.id">{{o.nome}}</option>}
+          </select>
+        </label>
+        <label>Tipo de documento
+          <select multiple aria-label="Tipo de documento" [(ngModel)]="tipoDocumentoIds" (ngModelChange)="invalidarConsulta()">
+            @for(o of opcoes.tiposDocumento; track o.id){<option [ngValue]="o.id">{{o.nome}}</option>}
+          </select>
+        </label>
+        <label>Percentual de dedução
+          <input type="number" min="0" max="100" step="0.01" placeholder="Indisponível" disabled [ngModel]="deducaoPercentual" aria-label="Percentual de dedução" />
+          <small>Indisponível até existir campo persistido e fórmula de cálculo confirmada.</small>
+        </label>
+      </div>
+    }
   </section>
+
   @if(erro){<p class="error" role="alert">{{erro}}</p>}
-  <div class="actions"><button type="button" class="secondary" (click)="consultar()" [disabled]="carregando">{{carregando?'Carregando…':'Visualizar'}}</button><button type="button" class="secondary" (click)="exportarCsv()" [disabled]="!consultado">Exportar CSV</button><button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado || carregando">Gerar PDF</button></div>
-  @if(consultado){<section class="cf-card result"><header><div><h2>Resultado</h2><p>{{linhas.length}} comissão(ões) · {{opcoes.empresaNome}}</p></div></header>@if(linhas.length){<div class="table-wrap"><table><thead><tr><th>Funcionário</th><th>O.S.</th><th>Documento</th><th>Data</th><th>Tipo</th><th>Base</th><th>%</th><th>Desconto</th><th>Comissão</th><th>Situação</th></tr></thead><tbody>@for(l of linhas;track l.id){<tr><td>{{l.funcionario}}</td><td>{{l.numeroOS}}</td><td>{{l.documentos}}</td><td>{{l.dataReferencia}}</td><td>{{l.tipoComissao}}</td><td>{{l.baseCalculo|currency:'BRL'}}</td><td>{{l.percentual}}%</td><td>{{l.desconto|currency:'BRL'}}</td><td>{{l.comissao|currency:'BRL'}}</td><td>{{l.situacao}}</td></tr>}</tbody></table></div>}@else{<p class="empty">Nenhuma comissão financeira encontrada para os filtros.</p>}</section>}
-</main>
+  <div class="actions">
+    <button type="button" class="reset" (click)="resetar()">Resetar filtros</button>
+    <span></span>
+    <button type="button" class="secondary" (click)="consultar()" [disabled]="carregando">{{carregando?'Consultando…':'Visualizar'}}</button>
+    <button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado || carregando">Exportar CSV</button>
+    <button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado || carregando">Gerar PDF</button>
+  </div>
+
+  @if(consultado){
+    <section class="cf-card result" aria-labelledby="cf-result-title">
+      <header><div><h2 id="cf-result-title">Resultado</h2><p>{{linhas.length}} comissão(ões) · {{opcoes.empresaNome}}</p></div></header>
+      @if(linhas.length){
+        <div class="table-wrap" role="region" aria-label="Resultados das comissões financeiras" tabindex="0">
+          <table>
+            <thead><tr><th>Funcionário</th><th>O.S.</th><th>Documento</th><th>Data</th><th>Tipo</th><th>Base</th><th>%</th><th>Desconto</th><th>Comissão</th><th>Situação</th></tr></thead>
+            <tbody>
+              @for(l of linhas; track l.id){
+                <tr><td>{{l.funcionario}}</td><td>{{l.numeroOS}}</td><td>{{l.documentos}}</td><td>{{l.dataReferencia}}</td><td>{{l.tipoComissao}}</td><td>{{l.baseCalculo|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</td><td>{{l.percentual|number:'1.2-2':'pt-BR'}}%</td><td>{{l.desconto|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</td><td>{{l.comissao|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</td><td>{{l.situacao}}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }@else{<p class="empty">Nenhuma comissão financeira encontrada para os filtros.</p>}
+    </section>
+  }
+</section>

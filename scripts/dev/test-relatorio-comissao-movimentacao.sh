@@ -118,6 +118,11 @@ if ! bash "$SCRIPT_DIR/health.sh" --codex-cloud --saas-only --postgres-ready; th
   dev_log "Health DEV identificou serviço indisponível; recuperando apenas os serviços DEV necessários."
   bash "$SCRIPT_DIR/start.sh" --codex-cloud --saas-only
 fi
+dev_wait_angular_sources \
+  "$DEV_ROOT/FrontEnd/src/app/routes/relatorios/relatorio-comissao-movimentacao/relatorio-comissao-movimentacao.ts" \
+  "$DEV_ROOT/FrontEnd/src/app/routes/relatorios/relatorio-comissao-movimentacao/relatorio-comissao-movimentacao.html" \
+  "$DEV_ROOT/FrontEnd/src/app/routes/relatorios/relatorio-comissao-movimentacao/relatorio-comissao-movimentacao.scss" \
+  "$DEV_ROOT/FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.html"
 
 before="$(marker_count)"
 [[ "$before" == 0 ]] || {

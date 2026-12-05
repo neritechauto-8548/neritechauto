@@ -366,3 +366,34 @@ dev_wait_for_url() {
     sleep 2
   done
 }
+
+dev_wait_angular_sources() {
+  local log="$DEV_RUNTIME_DIR/angular.log" newest=0 modified success_line success_time success_epoch failure_line
+  local source start="$SECONDS" attempt
+  for source in "$@"; do
+    [[ -f "$source" ]] || { dev_error "Fonte Angular esperada não existe: $source"; return 1; }
+    modified="$(stat -c '%Y' "$source")"
+    (( modified > newest )) && newest="$modified"
+  done
+  [[ -f "$log" ]] || { dev_error "Log do Angular DEV ausente: $log"; return 1; }
+
+  for attempt in $(seq 1 180); do
+    success_line="$(grep -n 'Application bundle generation complete\.' "$log" | tail -1 | cut -d: -f1 || true)"
+    success_time="$(grep 'Application bundle generation complete\.' "$log" | tail -1 | sed -nE 's/.* - ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z).*/\1/p')"
+    if [[ -n "$success_time" ]]; then
+      success_epoch="$(date -d "$success_time" +%s 2>/dev/null || true)"
+      if [[ "$success_epoch" =~ ^[0-9]+$ ]] && (( success_epoch >= newest )); then
+        dev_log_duration "compilação Angular DEV após alterações" "$start"
+        return 0
+      fi
+    fi
+    failure_line="$(grep -n 'Application bundle generation failed\.' "$log" | tail -1 | cut -d: -f1 || true)"
+    if [[ -n "$failure_line" && -n "$success_line" ]] && (( failure_line > success_line )); then
+      dev_error "Angular DEV reportou falha de compilação após as alterações; consulte o log privado $log."
+      return 1
+    fi
+    sleep 1
+  done
+  dev_error "Angular DEV não concluiu a compilação das fontes alteradas em 180 segundos; consulte o log privado $log."
+  return 1
+}

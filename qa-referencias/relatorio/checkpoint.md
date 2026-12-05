@@ -990,18 +990,95 @@ Checkpoint seguinte: **Grupo 20 — Comissão por movimentação**. Reutilizar D
 - Arquivos próprios: controller, JRXML, componente Angular/SCSS/HTML, spec Playwright, JUnit Jasper, fixtures SQL e runner DEV; toolbar compartilhada `relatorio-curva-abc.html` deve ser stageada apenas no trecho do Grupo 20, preservando diffs alheios.
 - Evidências de resultado: `relatorio-comissao-movimentacao-20.png`, `-mobile.png`, `-counts.json`, `.csv`, `.pdf`, `-vazio.pdf`, `-pdf-render.png`, `-vazio-pdf-render.png`.
 - Duração observada nesta rodada: health/DEV <2 s; fixture 1 s; Playwright 34 s; compilação incremental Angular 9,681 s; JUnit Jasper 2,451 s da execução direcionada prévia. O backend compilado foi reutilizado, sem rebuild redundante.
-- Próximo controle: **Grupo 21 — Comissão por financeiro**, implementação existente mas ainda sem teste dirigido nesta trilha. Reutilizar DEV e schema existentes; não repetir Grupo 20. Manter para retomada os bloqueios/pendências acima.
+- Grupo 21 — Comissão por financeiro foi retomado, testado e registrado abaixo. Próximo controle: **Grupo 22 — Comissão por funcionário**; reutilizar DEV e não repetir grupos concluídos.
 ## Grupo 21 — Comissão por financeiro
 
-**Status: PARCIAL — PENDENTE; associação da comissão aos títulos/pagamentos e cálculo do percentual de dedução em BLOQUEADO.**
+**Parecer DEV: PARCIAL — 13/19 controles aprovados; 4 bloqueados e 2 pendentes.** Todos os controles independentes executáveis foram avaliados. Não declarar homologação integral até decisão sobre ambiguidade de múltiplos títulos, vínculo de recebimento, fórmula de dedução, perfil não ADMIN, SLO de desempenho e acesso às referências originais.
 
-Referências examinadas individualmente: `21 - Comissão por financeiro.png`, `21.1 - Comissão por financeiro.png` e `21 - Comissão por financeiro.pdf` (não renderizado nesta etapa). Implementados filtro por período, data financeira (emissão/vencimento/recebimento), funcionário, tipo de documento, situação persistida da comissão, resultado, CSV e Jasper PDF. A consulta usa `fin_comissoes_funcionarios` e limita-se ao TenantContext. Não houve migração.
+### 1. Analisar
 
-Sem inferência: `RECEBIMENTO` é recusado porque a comissão não está distribuída por pagamento; o vínculo de uma comissão com múltiplos títulos não define qual data de emissão/vencimento atribuir; percentual de dedução não tem coluna/regra confirmada. A tela deixa configurar os filtros, e a API explica as opções ainda não determinadas. Nenhum build, teste, banco/Flyway, servidor ou QA visual foi executado.
+- Escopo: rota `relatorios/comissao-financeiro`, opções, filtros, consulta, CSV, PDF Jasper, regras financeiras, autenticação e isolamento. Relatório read-only; sem migration, CRUD, integrações externas ou mutação de dados de negócio.
+- Branch `neritech/master`; base publicada antes deste lote: `0eb9149f69f10a15bced447efd46ef343fb82589` (Grupo 20). Grupo 21 foi retomado sem repetir a homologação do Grupo 20.
+- DEV reutilizado: PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, Spring Boot `:8080`, Angular `:4200`, Flyway com 31 migrations até V386; health checks verdes. Nenhum schema ou dado preexistente foi recriado.
+- As referências PNG/PDF constam do inventário, mas os originais apontam para caminho Windows indisponível neste workspace. As capturas e o PDF atuais foram revisados; não são substitutos de comparação direta com a referência.
+- A fonte de comissão é `fin_comissoes_funcionarios`; faturas e títulos vêm de `fin_faturas` e `fin_contas_receber`. Não há vínculo inequívoco comissão→pagamento, nem uma regra para escolher datas quando há mais de um título com datas distintas, nem campo/fórmula de dedução confirmados.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioComissaoFinanceiroController.java`; `backend/src/main/resources/reports/comissao_financeiro.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-comissao-financeiro/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+### Aplicabilidade do catálogo de 42 seções
 
-Próximo grupo: 22 — Comissão por funcionário.
+| Seção | Decisão | Justificativa para este relatório |
+|---|---|---|
+| 01 | Aplicável | Identifica rota, alvo, tenant e checkpoint do Grupo 21. |
+| 02 | Não aplicável | Composição de papéis do executor não é critério independente do produto. |
+| 03 | Aplicável | Continuidade, preservação das alterações e escopo delimitado. |
+| 04 | Aplicável | PostgreSQL, Spring, Angular e health checks DEV foram reutilizados e verificados. |
+| 05 | Aplicável | Controller, componente, Jasper, referências catalogadas e schema foram examinados. |
+| 06 | Aplicável | Filtros, dados exibidos, CSV, PDF, estados e opções foram inventariados. |
+| 07 | Aplicável | Dezenove controles independentes foram atualizados na matriz. |
+| 08 | Aplicável | Datas financeiras, situação e comissão persistida foram verificadas; regras ausentes ficaram bloqueadas. |
+| 09 | Aplicável | Datas, identificadores, situação, percentual e mensagens de validação testados. |
+| 10 | Não aplicável | Não há campos de documento pessoal com máscara; o filtro é tipo de documento financeiro. |
+| 11 | Não aplicável | Tela somente consulta e exporta; não cria/edita/exclui registros. |
+| 12 | Aplicável | Consulta, reset, CSV e PDF verificados. |
+| 13 | Aplicável | Filtros por período, funcionário, tipo de documento e situação exercitados. |
+| 14 | Aplicável | Situações EM ABERTO/LIQUIDADO são derivadas da coluna persistida `paga`. |
+| 15 | Aplicável | A leitura depende diretamente de faturas, títulos, documentos e O.S. relacionados. |
+| 16 | Aplicável | Jornada autenticada de filtrar, consultar e exportar foi percorrida no Playwright. |
+| 17 | Não aplicável | A tela não altera nem dispara efeitos downstream em outros módulos. |
+| 18 | Aplicável | Fixtures PostgreSQL foram reconciliadas e limpas; resíduo QA21 igual a zero. |
+| 19 | Aplicável | Controller e validações Spring foram corrigidos e exercitados. |
+| 20 | Aplicável | API de opções, consulta, PDF, autenticação e erros HTTP foram testados. |
+| 21 | Aplicável | PostgreSQL DEV e Flyway V386 validados; sem mudança de schema. |
+| 22 | Aplicável | Segurança da consulta, limite de 20.000, joins e tenant foram revisados. |
+| 23 | Aplicável | Login real, negação anônima e neutralização de fórmula no CSV foram verificados. |
+| 24 | Aplicável | ADMIN foi testado; o perfil não ADMIN permanece pendente por falta de ator QA. |
+| 25 | Aplicável | Isolamento entre empresa A/B, inclusive `empresaId` adulterado, foi testado. |
+| 26 | Aplicável | Dados pessoais, dados financeiros e minimização das colunas exportadas foram avaliados. |
+| 27 | Aplicável | Hierarquia, rótulos, estados e interação do formulário/resultado foram avaliados. |
+| 28 | Aplicável | Datas, moeda, percentual, cabeçalho e valores do PDF em pt-BR foram conferidos. |
+| 29 | Não aplicável | Não há modal, drawer ou formulário de gravação nesta rota. |
+| 30 | Aplicável | Estados inicial, erro de validação, vazio e resultado foram exercitados. |
+| 31 | Aplicável | Oito larguras de 320 a 1920 px foram testadas sem overflow horizontal da página. |
+| 32 | Aplicável | Axe e foco/teclado na região rolável foram verificados. |
+| 33 | Aplicável | O limite e a recusa de 20.001 linhas foram medidos; SLO oficial segue pendente. |
+| 34 | Não aplicável | Nenhuma integração externa é dependência do relatório. |
+| 35 | Aplicável | CSV e PDFs preenchido/vazio foram gerados, extraídos e renderizados. |
+| 36 | Aplicável | Playwright usou autenticação real dos usuários QA no DEV. |
+| 37 | Aplicável | Testes direcionados de frontend/API/Jasper foram executados; sem regressão global sem justificativa. |
+| 38 | Aplicável | Fixtures cobrem estados, tipos de documento, múltiplos títulos, fórmula e limite. |
+| 39 | Aplicável | Defeitos encontrados foram corrigidos e retestados dentro do limite por causa raiz. |
+| 40 | Aplicável | Capturas, CSV, PDFs, contagens e relatórios de teste foram preservados localmente. |
+| 41 | Aplicável | Matriz e checkpoint permitem retomar diretamente os bloqueios/pendências. |
+| 42 | Aplicável | Lote incremental, checkpoint e matriz versionados juntos em `neritech/master`; confirmar SHA e remoto no histórico Git. |
+
+### 2. Implementar e corrigir
+
+- Backend: corrigido alias de datas na query; O.S. agora resolve por comissão ou fatura; tenant scope e autorização ADMIN/authority mantidos. Datas/IDs inválidos viram HTTP 400; valida limite de período de 12 meses, situação, referência e identificadores; acima de 20.000 linhas retorna 400 explícito.
+- Regras sem fonte não são inferidas: datas conflitantes de múltiplos títulos recebem mensagem explícita; RECEBIMENTO e dedução são recusados pela API e explicados/desabilitados na UI. Permanecem bloqueados até definição funcional.
+- Angular: DatePicker pt-BR, resultados invalidados quando filtros mudam, situação obrigatória, CSV com BOM e neutralização de fórmulas, links de blob revogados após uso e área de tabela acessível por teclado. A dedução nula não é enviada como texto.
+- Jasper: template A4 paisagem com cabeçalho de empresa/período, dados, moeda/percentual pt-BR e estado vazio; período explicitamente renderizado e elemento atualizado para `textAdjust="StretchHeight"`.
+- Adicionados testes JUnit Jasper, spec Playwright, fixtures SQL DEV e runner. Helper `dev_wait_angular_sources` compartilhado evita executar Playwright com bundle Angular anterior às fontes alteradas; também foi aplicado ao runner do Grupo 20.
+
+### 3. Testar e retestar
+
+- PostgreSQL DEV 16.16, `SELECT 1`, integridade e Flyway V386: aprovados; sem migration nova. Backend e Angular saudáveis; serviços DEV reutilizados. Inicialização persistente do backend após a compilação: 27 s.
+- JUnit `RelatorioComissaoFinanceiroJasperTemplateTest`: **2/2 aprovados**, 2,145 s; PDF preenchido e vazio. O runner reutilizou jar e evidência JUnit válidos, sem recompilar/repetir essa etapa.
+- Playwright direcionado: **3/3 aprovados**, 0 falhas, 41,2 s. Login real, anônimo, filtros/atalhos, datas pt-BR, situação, funcionário/documento, regras inválidas, CSV, PDFs, Axe inicial/preenchido/vazio, teclado, oito larguras, tenant A/B e parâmetro de empresa adulterado.
+- Fixtures DEV: 2 tipos de documento, 4 faturas, 5 títulos e 20.004 comissões QA criados; API/PostgreSQL reconciliados. O caso de volume isolado comprovou a recusa de 20.001 linhas em **449 ms**. Fixture apagada e conferência final confirmou zero resíduos QA21.
+- PDF via `pdfinfo`, `pdftotext` e render Poppler: empresa, período, valores/linhas, O.S. e mensagem de estado vazio conferidos. CSV conferido quanto a BOM, cabeçalhos, conteúdo e neutralização.
+- Angular: compilação das fontes alteradas concluída anteriormente; no runner final o bundle já estava atual e não houve recompilação (0 s). O runner aguardou compilação somente se fontes mais novas fossem detectadas.
+- Nenhuma suíte total do sistema foi executada: as alterações estão restritas ao relatório e cobertura dirigida passou; a regressão do módulo fica reservada ao marco final.
+
+### 4. Validar
+
+- Matriz `matriz-requisitos.csv`: **13 APROVADOS**, **4 BLOQUEADOS**, **2 PENDENTES**, 19 controles aplicáveis e nenhum `REPROVADO`/`NÃO APLICÁVEL` artificialmente introduzido. Os 4 bloqueios são múltiplos títulos ambíguos, recebimento sem vínculo, dedução sem campo/fórmula e referência original indisponível. Pendências: perfil não ADMIN e SLO aprovado.
+- Evidências DEV locais: `FrontEnd/playwright/artifacts/relatorio-comissao-financeiro-21.png`, `-21-mobile.png`, `-21-counts.json`, `.csv`, `.pdf`, `-21-vazio.pdf`, `-21-pdf-render.png`, `-21-vazio-pdf-render.png`; spec `FrontEnd/tests/10-relatorios/central-relatorios/comissao-financeiro.spec.ts`; fixture `qa-referencias/relatorio/fixtures/grupo21-{criar,limpar}.sql`; Surefire em `backend/target/surefire-reports/`. Capturas/PDFs são evidências locais, sem sessão ou segredo.
+- A referência visual direta permanece bloqueada pelo arquivo original ausente do workspace; as evidências atuais não foram usadas para declarar fidelidade.
+
+### 5. Homologar e continuar
+
+- Parecer: **PARCIAL em DEV**, não HML/PRD. Não há aprovações inventadas: os bloqueios e pendências permanecem explícitos apesar dos testes aprovados.
+- Grupo 21 foi concluído neste lote e a próxima etapa contínua é **Grupo 22 — Comissão por funcionário**. Reutilizar serviços, matriz e fixtures, analisar os controles ainda pendentes sem repetir Grupo 21.
+- Conferência de continuidade: o Grupo 21 está versionado como lote incremental na branch `neritech/master`; consultar `git log` e remoto antes de retomar para confirmar o SHA publicado.
 
 ## Grupo 22 — Comissão por funcionário
 
