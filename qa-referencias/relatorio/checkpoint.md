@@ -822,15 +822,81 @@ Próximo grupo: **19 — Funcionários**. Manter somente DEV, consultar as refer
 
 ## Grupo 19 — Funcionários
 
-**Status: PENDENTE; seleção de múltiplas empresas em BLOQUEADO.**
+**Parecer DEV: PARCIAL — 9 de 12 controles aprovados; 1 pendente de perfil QA e 2 bloqueados por regra multiempresa não identificada e referência original indisponível. Não homologado integralmente.**
 
-Referências examinadas individualmente: 19 - Funcionarios.png e 19.1 - Funcionarios.png. O PDF não foi renderizado nesta etapa.
+**Escopo:** `/relatorios/funcionarios`, `/api/v1/relatorios/funcionarios`, `/opcoes`, `/cidades` e `/pdf`. Somente DEV. Sem migration e sem alteração em HML/PRD.
 
-Implementados filtros de situação, gênero, área/cargo, estado/cidade dependentes, faixa salarial e aniversário por dia/mês ou data completa (considerando ano), listagem, CSV e Jasper PDF. Os campos são persistidos em funcionários, cargos e departamentos contábeis. As consultas permanecem na empresa do TenantContext; a referência mostra seleção de empresas, mas a fonte de empresas autorizadas ao usuário não foi identificada no contexto disponível, então não ampliei o escopo entre empresas.
+### 1. Analisar
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioFuncionariosController.java`; `backend/src/main/resources/reports/relatorio_funcionarios.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-funcionarios/`; `relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+Reaproveitado o inventário/matriz do Grupo 19. As referências PNG/PDF estão registradas por nome/hash/caminho em `inventario.csv`, mas não estão no workspace para comparação direta. O cadastro mestre confirma `funcionarios.departamento_id` como departamento do colaborador e `cargos.area_id` como área do cargo; são relações diferentes. O filtro visual “Área” e o campo de resultado foram alinhados ao departamento do funcionário. A referência indica seleção de várias empresas, mas o TenantContext fornece uma empresa por sessão e não foi encontrada uma fonte de empresas autorizadas por usuário; esse controle continua bloqueado, sem ampliar permissões por inferência.
 
-Nenhum teste, build, servidor, banco/Flyway ou QA visual foi executado. Próximo grupo: 20.
+### 2. Implementar e corrigir
+
+Corrigido filtro/coluna de área para usar `funcionarios.departamento_id`; opções de departamentos e cargos exibem somente registros ativos. Consultas deixam de enviar `areaId=undefined`/`cargoId=undefined`, que causavam HTTP 500, e removem o limite silencioso de 10.000 funcionários. API rejeita situação/gênero inválidos, IDs não positivos, salário negativo/faixa invertida e datas incompletas; salário nulo não é tratado como zero. Resultado antigo é invalidado ao alterar filtro. CSV neutraliza fórmulas; moeda da tabela e PDF usa `pt-BR`. Corrigidos landmark `<main>` aninhado, foco/rolagem por teclado, contraste auxiliar e rótulo de escopo para “Empresa da sessão”. PDF Jasper agora mostra empresa em conteúdo e vazio e aplica locale brasileiro.
+
+### 3. Testar e retestar
+
+- PostgreSQL DEV `127.0.0.1:5434/nerisys`, PostgreSQL 16.16, `SELECT 1`; Flyway 31 migrations até V386, sem pendências/checksum divergente. Nenhuma migration foi aplicada.
+- JUnit Jasper direcionado: 2/2, sem falhas/erros/skips; cobre PDF preenchido e sem resultados, empresa, colunas, gênero e moeda.
+- Playwright direcionado final: login QA real + integração 2/2; cenário principal 21,5 s, setup de autenticação 3,7 s e suíte 29 s. Sem falhas ou flakiness. Cobriu os cinco status (`ATIVO`, `INATIVO`, `AFASTADO`, `DEMITIDO`, `APOSENTADO`), os três gêneros, duas áreas, dois cargos, SP/RJ/PR com cidade dependente, salário zero/nulo/negativo/faixa invertida, aniversário anual e data completa, CSV/PDF, usuário anônimo negado, erro HTTP 400, tenant A/B, Axe e teclado.
+- O runner reutilizou PostgreSQL, backend e Angular já saudáveis nesta rodada. Em execuções intermediárias houve um cenário com filtros combinados por engano e encerramento externo do backend; após isolar filtros e manter a sessão supervisora DEV viva, o mesmo fluxo concluiu sem reiniciar os serviços. A causa do SIGKILL não foi atribuída ao produto.
+- Sweep responsivo 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px; sem overflow de página. Playwright sem violações Axe nos estados inicial e com resultado.
+- Fixture QA DEV: seis funcionários marcados na empresa 1 e um na empresa 2; cobre todos os status/gêneros e locais testados. A área do colaborador diverge deliberadamente da área do cargo. Playwright e PostgreSQL concordaram: `Q19_A_AFASTADO,Q19_A_APOSENTADO,Q19_A_DEZ,Q19_A_FORMULA,Q19_A_JAN,Q19_A_SEM_SALARIO` e `Q19_B_UNICO`. PDFs A/B confirmam dados do próprio tenant e exclusão do outro; CSV tem BOM UTF-8 e neutraliza `=1+1`; PDF A4 paisagem de uma página. O `trap` limpou 7 funcionários, 3 cargos e 4 departamentos; nenhum marcador Q19 residual.
+- Fixture limpa no `trap`; runner confirmou zero funcionários, cargos e departamentos com marcadores Q19. Artefatos não versionados: `FrontEnd/playwright/artifacts/relatorio-funcionarios-19.png`, `-mobile.png`, `-pdf-render.png`, `-counts.json`, `-pdf`, `-empresa-b.pdf` e `-csv`.
+- Regressão global do módulo não executada; fica para o marco de encerramento dos relatórios. O runner recebe `--skip-jasper` para retestes exclusivamente de UI quando o backend/template não mudou.
+
+### 4. Validar
+
+Matriz independente com 12 controles: nove **APROVADOS** (`REL-19-FUNCIONARIO`, `REL-19-LOCALIZACAO`, `REL-19-REMUNERACAO`, `REL-19-ANIVERSARIO`, `REL-19-EXPORTACAO`, `REL-19-TENANT`, `REL-19-SEGURANCA`, `REL-19-INTERFACE`, `REL-19-ACESSIBILIDADE`); `REL-19-PERMISSAO` **PENDENTE** (seed disponível só oferece ator ADMIN; falta perfil QA não ADMIN); `REL-19-EMPRESAS` **BLOQUEADO** (não há fonte confirmada de empresas autorizadas para seleção multiempresa); `REL-19-FIDELIDADE` **BLOQUEADO** (PNG/PDF original ausente). Aprovação por tela permanece parcial.
+
+| Seção do catálogo (42) | Aplicabilidade/evidência do Grupo 19 |
+|---|---|
+| 01 Identificação | Aplicável: relatório Funcionários. |
+| 02 Perfil profissional | Não aplicável: perfil do executor não é critério do produto. |
+| 03 Execução | Aplicável: ciclo em cinco etapas e duração registrada. |
+| 04 Ambiente | Aplicável: PostgreSQL DEV, Spring, Angular e Playwright validados. |
+| 05 Engenharia reversa | Aplicável: entidades de RH comparadas; fontes visuais ausentes. |
+| 06 Inventário funcional | Aplicável: filtros pessoais, área/cargo, cidade, salário, aniversário e exportação. |
+| 07 Matriz | Aplicável: 12 controles com status e critérios independentes. |
+| 08 Regras de negócio | Aplicável: status, gênero, departamento, cargo, faixa salarial e aniversário testados. |
+| 09 Campos | Aplicável: todos os filtros e colunas de resultado exercitados. |
+| 10 Máscaras | Não aplicável: tela não tem campo com máscara. |
+| 11 CRUD | Não aplicável: relatório somente leitura. |
+| 12 Ações | Aplicável: visualizar, resetar, CSV e PDF. |
+| 13 Busca/filtros/tabelas | Aplicável: combinações de filtros e tabela conferidas. |
+| 14 Ciclo de vida | Aplicável: filtros das cinco situações de funcionário verificados com registros DEV persistidos. |
+| 15 Fluxos relacionados | Aplicável: dados lidos de funcionário, cargo, departamento e localização. |
+| 16 Jornadas ponta a ponta | Não aplicável: cadastro/alteração de funcionário pertence a outra tela. |
+| 17 Impactos dependentes | Aplicável: diferença entre departamento do funcionário e área do cargo exercitada. |
+| 18 Integridade transacional | Não aplicável ao produto sem escrita; fixture QA transacional foi limpa. |
+| 19 Validação backend | Aplicável: enumeração inválida, salário, intervalo e IDs validados. |
+| 20 APIs | Aplicável: opções, cidades, consulta e PDF testados. |
+| 21 PostgreSQL/Flyway | Aplicável: API comparada ao DEV; histórico e versão Flyway conferidos. |
+| 22 Arquitetura | Aplicável: controller tenant-scoped, Angular e Jasper revisados. |
+| 23 Segurança | Aplicável: anônimo negado e CSV com fórmula neutralizada. |
+| 24 Papéis/permissões | Aplicável, pendente: falta ator não ADMIN. |
+| 25 Multi-tenant | Aplicável: sessões A/B, consulta e PDF isolados; seletor multiempresa bloqueado. |
+| 26 LGPD/auditoria | Aplicável: dados pessoais ficam no tenant autenticado; acesso explícito segue pendente. |
+| 27 UI/design | Aplicável: screenshots DEV e moeda pt-BR. |
+| 28 Tipografia | Aplicável: PDF renderizado; fidelidade comparativa bloqueada por fonte ausente. |
+| 29 Formulários/modais | Não aplicável: sem modal ou formulário de gravação. |
+| 30 Estados/feedback | Aplicável: vazio, erro, validação e consulta carregada cobertos. |
+| 31 Responsividade | Aplicável: oito larguras entre 320 e 1920 px. |
+| 32 Acessibilidade | Aplicável: Axe sem violações e tabela focável por teclado. |
+| 33 Performance | Não aplicável: sem SLA/volume definido para benchmark. |
+| 34 Integrações externas | Não aplicável: nenhuma integração externa. |
+| 35 Relatórios/exportação/impressão | Aplicável: CSV e PDF reais, vazio e dois tenants conferidos. |
+| 36 Playwright/autenticação real | Aplicável: login real QA ADMIN e acesso anônimo negado. |
+| 37 Seleção de testes | Aplicável: Jasper e Playwright direcionados; regressão global fica para o marco final. |
+| 38 Dados sintéticos/casos negativos | Aplicável: tenant cruzado, salário nulo/zero, aniversários, fórmula e opção inválida. |
+| 39 Correção/reteste | Aplicável: área, parâmetros, estado de resultado, CSV, layout, contraste e locale corrigidos e retestados. |
+| 40 Evidências | Aplicável: screenshots, CSV/PDF, contagens, relatório Surefire e runner preservados. |
+| 41 Checkpoint | Aplicável: próximo controle é Grupo 20. |
+| 42 Resultado/commit | Em andamento: matriz e inventário atualizados; revisar diff, gerar commit incremental e confirmar publicação. |
+
+### 5. Homologar
+
+Checkpoint seguinte: **Grupo 20 — Comissão por movimentação**. Reutilizar DEV e as evidências de outros grupos sem alterar dados de produção. Arquivos implementados: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioFuncionariosController.java`, `backend/src/main/resources/reports/relatorio_funcionarios.jrxml`, `FrontEnd/src/app/routes/relatorios/relatorio-funcionarios/`, `FrontEnd/tests/10-relatorios/central-relatorios/funcionarios.spec.ts`, `qa-referencias/relatorio/fixtures/grupo19-{criar,limpar}.sql` e `scripts/dev/test-relatorio-funcionarios.sh`.
 
 ## Grupo 20 — Comissão por movimentação
 

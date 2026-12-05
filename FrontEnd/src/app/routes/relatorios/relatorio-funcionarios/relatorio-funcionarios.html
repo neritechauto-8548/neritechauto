@@ -1,1 +1,147 @@
-<main class="func-page"><header class="func-title"><h1>Funcionários</h1><p>Lista os funcionários cadastrados com filtros de situação, área e remuneração.</p></header><section class="func-card"><header><span>▦</span><div><h2>Escopo</h2><p>Defina as empresas consideradas no relatório</p></div></header><div class="body"><label>Empresas</label><div class="company">▦ &nbsp; {{opcoes.empresaNome||('Empresa '+empresaId)}}</div></div></section><section class="func-card"><header><span class="purple">♙</span><div><h2>Dados do funcionário</h2><p>Filtre por situação, gênero, área e cargo</p></div></header><div class="grid two"><label>Situação<select [(ngModel)]="situacao"><option value="">Selecionar situação</option>@for(s of situacoes;track s){<option [value]="s">{{s}}</option>}</select></label><label>Gênero<select [(ngModel)]="genero"><option value="">Selecione um gênero</option>@for(g of generos;track g.v){<option [value]="g.v">{{g.n}}</option>}</select></label><label>Área<select [(ngModel)]="areaId"><option [ngValue]="null">Selecione a área</option>@for(a of opcoes.areas;track a.id){<option [ngValue]="a.id">{{a.nome}}</option>}</select></label><label>Cargo<select [(ngModel)]="cargoId"><option [ngValue]="null">Selecione o cargo</option>@for(c of opcoes.cargos;track c.id){<option [ngValue]="c.id">{{c.nome}}</option>}</select></label></div></section><section class="func-card"><header><span class="green">◎</span><div><h2>Localização</h2><p>Restrinja por estado e cidade</p></div></header><div class="grid two"><label>Estado<select [(ngModel)]="estado" (ngModelChange)="alterarEstado()"><option value="">Selecionar estado</option>@for(e of opcoes.estados;track e){<option [value]="e">{{e}}</option>}</select></label><label>Cidade<select [(ngModel)]="cidade" [disabled]="!estado"><option value="">Selecionar cidade</option>@for(c of cidades;track c){<option [value]="c">{{c}}</option>}</select></label></div></section><section class="func-card"><header><span class="gold">＄</span><div><h2>Remuneração</h2><p>Filtre por faixa salarial</p></div></header><div class="grid two"><label>Salário de<input type="number" min="0" step="0.01" placeholder="0,00" [(ngModel)]="salarioDe"></label><label>Salário até<input type="number" min="0" step="0.01" placeholder="0,00" [(ngModel)]="salarioAte"></label></div></section><section class="func-card"><header><span class="pink">♧</span><div><h2>Aniversário</h2><p>Filtre por período de aniversário</p></div></header><div class="body"><label>Período de aniversário</label><div class="dates"><input type="date" aria-label="Aniversário inicial" [(ngModel)]="aniversarioInicio"><i>—</i><input type="date" aria-label="Aniversário final" [(ngModel)]="aniversarioFim"></div><label class="check"><input type="checkbox" [(ngModel)]="dataEspecifica"><span><b>Data específica de aniversário</b><small>Ative para considerar o ano no intervalo. Desativado, filtra apenas por dia e mês, independente do ano.</small></span></label></div></section>@if(erro){<p class="error" role="alert">{{erro}}</p>}@if(consultado){<section class="func-card"><header><div><h2>Resultado</h2><p>{{linhas.length}} funcionário(s) · {{opcoes.empresaNome}}</p></div></header>@if(linhas.length){<div class="table-wrap"><table><thead><tr><th>Funcionário</th><th>Matrícula</th><th>CPF</th><th>Situação</th><th>Gênero</th><th>Área</th><th>Cargo</th><th>Estado</th><th>Cidade</th><th>Salário</th><th>Aniversário</th><th>Admissão</th></tr></thead><tbody>@for(f of linhas;track f.id){<tr><td>{{f.nome}}</td><td>{{f.matricula}}</td><td>{{f.cpf}}</td><td>{{f.situacao}}</td><td>{{f.genero}}</td><td>{{f.area}}</td><td>{{f.cargo}}</td><td>{{f.estado}}</td><td>{{f.cidade}}</td><td>{{f.salario|currency:'BRL'}}</td><td>{{f.aniversario}}</td><td>{{f.admissao}}</td></tr>}</tbody></table></div>}@else{<p class="empty">Nenhum funcionário encontrado.</p>}</section>}</main>
+<section class="func-page" aria-labelledby="func-title">
+  <header class="func-title">
+    <h1 id="func-title">Funcionários</h1>
+    <p>Lista os funcionários cadastrados com filtros de situação, área e remuneração.</p>
+  </header>
+
+  <section class="func-card" aria-labelledby="func-scope-title">
+    <header>
+      <span aria-hidden="true">▦</span>
+      <div>
+        <h2 id="func-scope-title">Escopo</h2>
+        <p>Empresa considerada na consulta</p>
+      </div>
+    </header>
+    <div class="body">
+      <span class="field-label">Empresa</span>
+      <div class="company">▦ &nbsp; {{opcoes.empresaNome||('Empresa '+empresaId)}}</div>
+    </div>
+  </section>
+
+  <section class="func-card" aria-labelledby="func-data-title">
+    <header>
+      <span class="purple" aria-hidden="true">♙</span>
+      <div>
+        <h2 id="func-data-title">Dados do funcionário</h2>
+        <p>Filtre por situação, gênero, área e cargo</p>
+      </div>
+    </header>
+    <div class="grid two">
+      <label>Situação
+        <select [ngModel]="situacao" (ngModelChange)="situacao=$event; invalidarConsulta()">
+          <option value="">Selecionar situação</option>
+          @for(s of situacoes;track s){<option [value]="s">{{s}}</option>}
+        </select>
+      </label>
+      <label>Gênero
+        <select [ngModel]="genero" (ngModelChange)="genero=$event; invalidarConsulta()">
+          <option value="">Selecione um gênero</option>
+          @for(g of generos;track g.v){<option [value]="g.v">{{g.n}}</option>}
+        </select>
+      </label>
+      <label>Área
+        <select [ngModel]="areaId" (ngModelChange)="areaId=$event; invalidarConsulta()">
+          <option [ngValue]="null">Selecione a área</option>
+          @for(a of opcoes.areas;track a.id){<option [ngValue]="a.id">{{a.nome}}</option>}
+        </select>
+      </label>
+      <label>Cargo
+        <select [ngModel]="cargoId" (ngModelChange)="cargoId=$event; invalidarConsulta()">
+          <option [ngValue]="null">Selecione o cargo</option>
+          @for(c of opcoes.cargos;track c.id){<option [ngValue]="c.id">{{c.nome}}</option>}
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="func-card" aria-labelledby="func-location-title">
+    <header>
+      <span class="green" aria-hidden="true">◎</span>
+      <div>
+        <h2 id="func-location-title">Localização</h2>
+        <p>Restrinja por estado e cidade</p>
+      </div>
+    </header>
+    <div class="grid two">
+      <label>Estado
+        <select [ngModel]="estado" (ngModelChange)="estado=$event; alterarEstado()">
+          <option value="">Selecionar estado</option>
+          @for(e of opcoes.estados;track e){<option [value]="e">{{e}}</option>}
+        </select>
+      </label>
+      <label>Cidade
+        <select [ngModel]="cidade" (ngModelChange)="cidade=$event; invalidarConsulta()" [disabled]="!estado">
+          <option value="">Selecionar cidade</option>
+          @for(c of cidades;track c){<option [value]="c">{{c}}</option>}
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="func-card" aria-labelledby="func-salary-title">
+    <header>
+      <span class="gold" aria-hidden="true">＄</span>
+      <div>
+        <h2 id="func-salary-title">Remuneração</h2>
+        <p>Filtre por faixa salarial</p>
+      </div>
+    </header>
+    <div class="grid two">
+      <label>Salário de
+        <input type="number" min="0" step="0.01" placeholder="0,00" [ngModel]="salarioDe" (ngModelChange)="salarioDe=$event; invalidarConsulta()">
+      </label>
+      <label>Salário até
+        <input type="number" min="0" step="0.01" placeholder="0,00" [ngModel]="salarioAte" (ngModelChange)="salarioAte=$event; invalidarConsulta()">
+      </label>
+    </div>
+  </section>
+
+  <section class="func-card" aria-labelledby="func-birthday-title">
+    <header>
+      <span class="pink" aria-hidden="true">♧</span>
+      <div>
+        <h2 id="func-birthday-title">Aniversário</h2>
+        <p>Filtre por período de aniversário</p>
+      </div>
+    </header>
+    <div class="body">
+      <label>Período de aniversário</label>
+      <div class="dates">
+        <input type="date" aria-label="Aniversário inicial" [ngModel]="aniversarioInicio" (ngModelChange)="aniversarioInicio=$event; invalidarConsulta()">
+        <i aria-hidden="true">—</i>
+        <input type="date" aria-label="Aniversário final" [ngModel]="aniversarioFim" (ngModelChange)="aniversarioFim=$event; invalidarConsulta()">
+      </div>
+      <label class="check">
+        <input type="checkbox" [ngModel]="dataEspecifica" (ngModelChange)="dataEspecifica=$event; invalidarConsulta()">
+        <span>
+          <b>Data específica de aniversário</b>
+          <small>Ative para considerar o ano no intervalo. Desativado, filtra apenas por dia e mês, independente do ano.</small>
+        </span>
+      </label>
+    </div>
+  </section>
+
+  @if(erro){<p class="error" role="alert">{{erro}}</p>}
+  @if(consultado){
+    <section class="func-card" aria-labelledby="func-results-title" aria-live="polite">
+      <header>
+        <div>
+          <h2 id="func-results-title">Resultado</h2>
+          <p>{{linhas.length}} funcionário(s) · {{opcoes.empresaNome}}</p>
+        </div>
+      </header>
+      @if(linhas.length){
+        <div class="table-wrap" role="region" aria-label="Resultados dos funcionários. Use as setas para rolar a tabela." tabindex="0">
+          <table>
+            <thead><tr><th>Funcionário</th><th>Matrícula</th><th>CPF</th><th>Situação</th><th>Gênero</th><th>Área</th><th>Cargo</th><th>Estado</th><th>Cidade</th><th>Salário</th><th>Aniversário</th><th>Admissão</th></tr></thead>
+            <tbody>
+              @for(f of linhas;track f.id){
+                <tr><td>{{f.nome}}</td><td>{{f.matricula}}</td><td>{{f.cpf}}</td><td>{{f.situacao}}</td><td>{{f.genero}}</td><td>{{f.area}}</td><td>{{f.cargo}}</td><td>{{f.estado}}</td><td>{{f.cidade}}</td><td>{{f.salario|currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</td><td>{{f.aniversario}}</td><td>{{f.admissao}}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }@else{<p class="empty">Nenhum funcionário encontrado.</p>}
+    </section>
+  }
+</section>
