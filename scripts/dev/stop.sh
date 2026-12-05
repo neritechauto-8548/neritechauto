@@ -35,7 +35,7 @@ for service in \
   "frontend-backoffice|Backoffice/node_modules/next/dist/bin/next" \
   "frontend-portal|PortalCliente/node_modules/next/dist/bin/next" \
   "frontend-landing|landpage/node_modules/next/dist/bin/next" \
-  "frontend-angular|@angular/cli/bin/ng.js"; do
+  "frontend-angular|serve --configuration=development"; do
   IFS='|' read -r name marker <<< "$service"
   stop_service "$name" "$marker"
 done

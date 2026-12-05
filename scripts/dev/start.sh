@@ -165,7 +165,7 @@ if (( codex_cloud )); then
 fi
 start_service backend 8080 "$jar" http://127.0.0.1:8080/api/actuator/health/readiness "$DEV_RUNTIME_DIR/backend.log" "$DEV_ROOT" \
   "${backend_runtime_args[@]}"
-start_service frontend-angular 4200 "@angular/cli/bin/ng.js" http://127.0.0.1:4200/auth/login "$DEV_RUNTIME_DIR/angular.log" "$DEV_ROOT/FrontEnd" \
+start_service frontend-angular 4200 "serve --configuration=development" http://127.0.0.1:4200/auth/login "$DEV_RUNTIME_DIR/angular.log" "$DEV_ROOT/FrontEnd" \
   NERITECH_LOCAL_API_URL=http://127.0.0.1:8080 node "$DEV_ROOT/FrontEnd/node_modules/@angular/cli/bin/ng.js" \
   serve --configuration=development --host 0.0.0.0 --port 4200
 if (( ! saas_only )); then

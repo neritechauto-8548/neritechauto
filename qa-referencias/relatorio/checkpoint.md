@@ -323,15 +323,19 @@ Próximo controle do inventário: Grupo 11 — OS x Nota fiscal. A fonte de NFS-
 
 ## Grupo 11 — OS x Nota fiscal
 
-**Status: IMPLEMENTADO_NAO_VALIDADO, com NFS-e pendente de regra/fonte fiscal.**
+**Status: PARCIAL — 5/6 controles aprovados; 1 bloqueado pela ausência de fonte fiscal persistida para NFS-e.**
 
-Referências examinadas: 11 - OS x Nota.png e 11.1 - OS x Nota.png abertas separadamente. PDF 11 - OS vs Nota.pdf consultado por metadados: “Relatório de orçamento por nota fiscal”, uma página A4 com rotação paisagem. Não foi renderizado nesta etapa, conforme solicitado.
+As referências 11 e 11.1 foram analisadas no checkpoint anterior. A matriz/inventário referenciam arquivos em um caminho Windows que não está presente no checkout atual; a tela DEV e os PDFs gerados foram inspecionados, sem alegar comparação visual direta com os originais. O PDF de referência tem metadados A4 paisagem.
 
-Implementação: filtro de período, empresa da sessão, Entrada/Autorização/Fechamento, situações da O.S., O.S. sem nota, situação e tipo fiscal, exigência de título financeiro, listagem e PDF. Backend tenant-scoped percorre O.S. → fatura → `fin_nfe`; “com registro financeiro” exige título `fin_contas_receber` ligado à mesma fatura. Modelos 55/65 disponíveis no domínio suportam NF-e/NFC-e; tipos/estados da referência ainda não representados têm requisito individual pendente. JasperReports possui template A4 paisagem com tabela, valores, totais, paginação e estado vazio. Sem migration.
+**Correções confirmadas:** a filtragem agora aplica precedência CANCELADA antes de AUTORIZADA, inclusive quando `fin_nfe.cancelada=true`; `DENEGADA` aparece como `NEGADA`; “O.S. sem nota” inclui somente O.S. finalizada ou aprovada, conforme o texto da tela; o período acima de 12 meses é recusado no formulário e no servidor. O JRXML teve a ordem de bandas corrigida e os campos da empresa ajustados para aparecer no cabeçalho preenchido e vazio. O PDF usa `pt-BR`. O reconhecimento do processo Angular nos scripts DEV foi alinhado ao nome real `ng serve --configuration=development`, permitindo identificar configuração/health para reutilização segura.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioOsNotaController.java`; `backend/src/main/resources/reports/os_nota_fiscal.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-os-nota/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/`. Inventário e matriz atualizados.
+**Controles:** `REL-11-ESCOPO`, `REL-11-OS`, `REL-11-NFSTATUS`, `REL-11-FINANCEIRO` e `REL-11-PDF` estão `APROVADO`. `REL-11-NFTIPOS` está `BLOQUEADO`: NF-e (modelo 55) e NFC-e (65) passaram; NFS-e não possui entidade/tabela de origem fiscal no domínio consultado, então a opção fica desabilitada e o controller recusa a seleção direta.
 
-Pendência de negócio: o modelo do repositório consultado só contém `fin_nfe` (modelos 55/65); não foi localizada fonte persistida de NFS-e. A regra de associação/fonte para NFS-e segue `PENDENTE_REGRA_NEGOCIO`. Não foram executados builds/testes/serviços/banco/Flyway ou QA visual. Próximo grupo: 12.
+**Execução DEV:** PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, schema `public`; Flyway 31 migrations, versão 386, sem pendências; sessão real QA identificou empresa 1. Fixtures transacionais incluíram 12 O.S., oito documentos fiscais e um título a receber. Ao final, a verificação pós-limpeza retornou zero O.S., faturas, NFe, títulos e status QA residuais. Nenhuma migration foi necessária.
+
+**Testes e evidências:** `bash scripts/dev/test-backend.sh -Dtest=RelatorioOsNotaControllerTest,RelatorioOsNotaJasperTemplateTest` passou 5/5 em 6,7 s. `bash scripts/dev/test-relatorio-os-nota.sh` passou 2/2 Playwright (setup de autenticação real e E2E da tela; teste funcional 13,7 s). Cobriu cinco atalhos, três datas de referência, período personalizado/limite, quatro situações de O.S., sete estados fiscais, dois modelos NF, filtro financeiro, ausência de nota, tabela renderizada e PDF. Os PDFs preenchido/vazio têm 3.996/1.969 bytes; extração e renderização confirmam empresa, O.S., `R$ 1.234,56`, total, página e mensagem sem dados, sem `null`. Evidências: `FrontEnd/playwright/artifacts/os-nota-11.png`, `os-nota-11.pdf`, `os-nota-11-vazio.pdf`, `os-nota-11-pdf.png`, `os-nota-11-pdf-vazio.png`.
+
+Durante a execução, o Playwright encontrou e motivou a correção da precedência de cancelamento e da validação local de período; antes da execução E2E, o startup identificou o marcador Angular incompatível e os scripts foram corrigidos. A suíte final passou e a limpeza foi comprovada. O startup DEV levou 87 s nesta execução, com 57 s de compilação/health do Angular; a suíte Playwright levou 25 s. Próximo grupo: **12 — Venda direta**.
 
 
 ## Grupo 12 — Venda direta
