@@ -1,9 +1,82 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="areas_relatorio" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" whenNoDataType="NoDataSection">
-  <parameter name="EMPRESA" class="java.lang.String"/><parameter name="TOTAL_AREAS" class="java.lang.Long"/><parameter name="TOTAL_SUBAREAS" class="java.lang.Long"/>
-  <field name="area" class="java.lang.String"/><field name="situacaoArea" class="java.lang.String"/><field name="subarea" class="java.lang.String"/><field name="situacaoSubarea" class="java.lang.String"/>
-  <title><band height="72"><textField><reportElement x="0" y="0" width="550" height="22"/><textElement><font size="15" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{EMPRESA}]]></textFieldExpression></textField><staticText><reportElement x="0" y="24" width="550" height="20"/><textElement><font size="12" isBold="true"/></textElement><text><![CDATA[Áreas e subáreas]]></text></staticText><textField><reportElement x="0" y="47" width="550" height="17"/><textFieldExpression><![CDATA["Áreas: " + $P{TOTAL_AREAS} + " | Subáreas: " + $P{TOTAL_SUBAREAS}]]></textFieldExpression></textField></band></title>
-  <columnHeader><band height="28"><rectangle><reportElement x="0" y="0" width="555" height="27" mode="Opaque" backcolor="#EAF0F8"/></rectangle><staticText><reportElement x="4" y="1" width="220" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Área]]></text></staticText><staticText><reportElement x="226" y="1" width="100" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Situação]]></text></staticText><staticText><reportElement x="330" y="1" width="145" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Subárea]]></text></staticText><staticText><reportElement x="477" y="1" width="74" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Situação]]></text></staticText></band></columnHeader>
-  <detail><band height="24"><line><reportElement x="0" y="0" width="555" height="1" forecolor="#D7DDE5"/></line><textField isStretchWithOverflow="true"><reportElement x="4" y="2" width="220" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{area}]]></textFieldExpression></textField><textField><reportElement x="226" y="2" width="100" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{situacaoArea}]]></textFieldExpression></textField><textField isStretchWithOverflow="true"><reportElement x="330" y="2" width="145" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{subarea}]]></textFieldExpression></textField><textField><reportElement x="477" y="2" width="74" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{situacaoSubarea}]]></textFieldExpression></textField></band></detail>
-  <pageFooter><band height="18"><textField><reportElement x="450" y="0" width="100" height="16"/><textElement textAlignment="Right"><font size="7"/></textElement><textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression></textField></band></pageFooter><noData><band height="56"><staticText><reportElement x="0" y="0" width="555" height="22"/><textElement><font size="12"/></textElement><text><![CDATA[Nenhuma área encontrada para os filtros.]]></text></staticText></band></noData>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="areas_relatorio" pageWidth="595" pageHeight="842" columnWidth="555"
+              leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20"
+              whenNoDataType="NoDataSection">
+  <parameter name="EMPRESA" class="java.lang.String"/>
+  <parameter name="TOTAL_AREAS" class="java.lang.Long"/>
+  <parameter name="TOTAL_SUBAREAS" class="java.lang.Long"/>
+  <parameter name="SEM_DADOS" class="java.lang.Boolean"/>
+  <field name="area" class="java.lang.String"/>
+  <field name="situacaoArea" class="java.lang.String"/>
+  <field name="subarea" class="java.lang.String"/>
+  <field name="situacaoSubarea" class="java.lang.String"/>
+  <title>
+    <band height="72">
+      <textField>
+        <reportElement x="0" y="0" width="550" height="22"/>
+        <textElement><font size="15" isBold="true"/></textElement>
+        <textFieldExpression><![CDATA[$P{EMPRESA}]]></textFieldExpression>
+      </textField>
+      <staticText>
+        <reportElement x="0" y="24" width="550" height="20"/>
+        <textElement><font size="12" isBold="true"/></textElement>
+        <text><![CDATA[Áreas e subáreas]]></text>
+      </staticText>
+      <textField>
+        <reportElement x="0" y="47" width="550" height="17"/>
+        <textFieldExpression><![CDATA["Áreas: " + $P{TOTAL_AREAS} + " | Subáreas: " + $P{TOTAL_SUBAREAS}]]></textFieldExpression>
+      </textField>
+    </band>
+  </title>
+  <columnHeader>
+    <band height="28">
+      <printWhenExpression><![CDATA[!Boolean.TRUE.equals($P{SEM_DADOS})]]></printWhenExpression>
+      <rectangle>
+        <reportElement x="0" y="0" width="555" height="27" mode="Opaque" backcolor="#EAF0F8"/>
+      </rectangle>
+      <staticText><reportElement x="4" y="1" width="220" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Área]]></text></staticText>
+      <staticText><reportElement x="226" y="1" width="100" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Situação]]></text></staticText>
+      <staticText><reportElement x="330" y="1" width="145" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Subárea]]></text></staticText>
+      <staticText><reportElement x="477" y="1" width="74" height="24"/><textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement><text><![CDATA[Situação]]></text></staticText>
+    </band>
+  </columnHeader>
+  <detail>
+    <band height="24">
+      <printWhenExpression><![CDATA[!Boolean.TRUE.equals($P{SEM_DADOS})]]></printWhenExpression>
+      <line><reportElement x="0" y="0" width="555" height="1" forecolor="#D7DDE5"/></line>
+      <textField isStretchWithOverflow="true"><reportElement x="4" y="2" width="220" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{area}]]></textFieldExpression></textField>
+      <textField><reportElement x="226" y="2" width="100" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{situacaoArea}]]></textFieldExpression></textField>
+      <textField isStretchWithOverflow="true"><reportElement x="330" y="2" width="145" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{subarea}]]></textFieldExpression></textField>
+      <textField><reportElement x="477" y="2" width="74" height="20"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$F{situacaoSubarea}]]></textFieldExpression></textField>
+    </band>
+    <band height="56">
+      <printWhenExpression><![CDATA[Boolean.TRUE.equals($P{SEM_DADOS})]]></printWhenExpression>
+      <staticText>
+        <reportElement x="0" y="8" width="555" height="28"/>
+        <textElement><font size="12"/></textElement>
+        <text><![CDATA[Nenhuma área encontrada para os filtros.]]></text>
+      </staticText>
+    </band>
+  </detail>
+  <pageFooter>
+    <band height="18">
+      <textField>
+        <reportElement x="450" y="0" width="100" height="16"/>
+        <textElement textAlignment="Right"><font size="7"/></textElement>
+        <textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression>
+      </textField>
+    </band>
+  </pageFooter>
+  <noData>
+    <band height="56">
+      <staticText>
+        <reportElement x="0" y="0" width="555" height="22"/>
+        <textElement><font size="12"/></textElement>
+        <text><![CDATA[Nenhuma área encontrada para os filtros.]]></text>
+      </staticText>
+    </band>
+  </noData>
 </jasperReport>

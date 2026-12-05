@@ -1,0 +1,54 @@
+{
+  "all": {
+    "areas": 4,
+    "subareas": 4,
+    "qaRows": 5
+  },
+  "partialSearchRows": 2,
+  "inactiveAreas": {
+    "areas": 1,
+    "rows": 1
+  },
+  "activeSubareas": {
+    "areas": 4,
+    "subareas": 2
+  },
+  "inactiveSubareas": {
+    "areas": 4,
+    "subareas": 2
+  },
+  "invalidSituationStatus": 400,
+  "emptyRows": 0,
+  "tenantBRows": [
+    "QA25 Área Empresa B"
+  ],
+  "accessibility": {
+    "initial": 0,
+    "results": 0,
+    "empty": 0
+  },
+  "viewports": [
+    320,
+    375,
+    390,
+    768,
+    1024,
+    1280,
+    1440,
+    1920
+  ],
+  "permissions": {
+    "anonymous": 403,
+    "admin": 200,
+    "explicit": 200,
+    "noAccess": 403
+  },
+  "csvFormulaNeutralized": true,
+  "staleResultClearedWhenFiltersChange": true,
+  "keyboardFocusOrder": [
+    "Descrição",
+    "Situação das áreas",
+    "Visualizar",
+    "Exportar CSV"
+  ]
+}

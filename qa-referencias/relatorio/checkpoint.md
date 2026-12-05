@@ -1264,7 +1264,7 @@ As seções são catálogo técnico. `A` = aplicável; `N/A` = critério fora do
 
 **Status: PARCIALMENTE HOMOLOGADO — 12/16 controles aplicáveis APROVADOS (75%); 4 BLOQUEADOS, nenhum PENDENTE/REPROVADO. Parecer: NO-GO para HML até resolver os bloqueios aplicáveis.**
 
-**Alvo e base:** rota `/relatorios/custo-hora`; API `/v1/relatorios/custo-hora`; branch `neritech/master`; base publicada `1a3b25d4ee53474422657db2333c09eef84c0e44`. Ambiente DEV Codex Cloud: PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, backend `:8080`, Angular `:4200`; 31 migrations Flyway aplicadas até V386, sem pendências. Nenhuma migration criada e nenhum uso de HML/PRD.
+**Alvo e base:** rota `/relatorios/custo-hora`; API `/v1/relatorios/custo-hora`; branch `neritech/master`; base publicada `1a3b25d4ee53474422657db2333c09eef84c0e44`; commit do grupo `4915fa2ebcdae6cb3ac08e5dc90b96f1747866b8` publicado e confirmado em `origin/neritech/master`. Ambiente DEV Codex Cloud: PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, backend `:8080`, Angular `:4200`; 31 migrations Flyway aplicadas até V386, sem pendências. Nenhuma migration criada e nenhum uso de HML/PRD.
 
 **Aplicabilidade do catálogo de 42 seções:** aplicáveis — `01, 03, 04, 05, 06, 07, 08, 09, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 35, 36, 37, 38, 39, 40, 41, 42` (a tela é um relatório de leitura com filtros, APIs, dados multiempresa, exportações e critérios próprios de interface). Não aplicáveis — `02` (perfil profissional não é critério de aceite), `10` (não há campos/documentos brasileiros), `11` (não há CRUD), `14` (relatório não altera ciclo de vida), `16` (não executa jornada operacional transacional), `17` (leitura sem efeitos em módulos dependentes; fonte da O.S. foi analisada em 15/21), `18` (não há gravações/transação multi-tabela), `29` (sem modal/drawer), `33` (nenhum SLO/volume de referência foi definido; não inventar benchmark) e `34` (sem integração externa).
 
@@ -1285,6 +1285,27 @@ As seções são catálogo técnico. `A` = aplicável; `N/A` = critério fora do
 **Próximo grupo:** 25 — Áreas. Reutilizar os serviços DEV e os controles/evidências do Grupo 24; não repetir sua suíte sem alteração relacionada.
 
 ## Grupo 25 — Áreas
+
+**Status: PARCIALMENTE HOMOLOGADO — 7/9 controles aplicáveis APROVADOS (77,8%); 2 BLOQUEADOS, nenhum PENDENTE/REPROVADO. Parecer: NO-GO para HML até obter e comparar as referências originais.**
+
+**Alvo e base:** rota `/relatorios/areas`; API `/v1/relatorios/areas`; branch `neritech/master`; base com grupo 24 publicado em `4915fa2ebcdae6cb3ac08e5dc90b96f1747866b8`. Codex Cloud DEV: PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, backend `:8080`, Angular `:4200`; 31 migrations Flyway até V386, sem pendências. Sem alteração de schema ou migration.
+
+**Aplicabilidade do catálogo de 42 seções:** aplicáveis — `01, 03, 04, 05, 06, 07, 08, 09, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 35, 36, 37, 38, 39, 40, 41, 42` (consulta de leitura, regras de filtro, dados multiempresa, exportações, segurança e interface). Não aplicáveis — `02` (perfil profissional não é requisito), `10` (sem campos/documentos brasileiros), `11` (sem gravação/CRUD), `14` (sem transição operacional), `16` (sem jornada transacional), `17` (consulta não dispara efeitos em outros módulos), `18` (nenhuma transação de escrita multi-tabela), `29` (sem modal/drawer), `33` (não há SLO/volume de referência aprovado para inventar benchmark) e `34` (sem integração externa).
+
+**Escopo examinado:** busca parcial e vazia por descrição; estado de área e estado de subárea independentes; lista pai/filho e preservação de área sem subárea; totais; exportações CSV/PDF preenchida e vazia; autenticação/permissão e tenant; acessibilidade por teclado e oito larguras responsivas. Dados limitados por `TenantContext`.
+
+**Implementações/correções:** CSV com BOM e neutralização de fórmulas nas descrições de área/subárea; alterações de filtro agora removem resultados/exportações obsoletos e respostas antigas não sobrescrevem novos filtros; PDF vazio preserva nome e cabeçalho do relatório sem imprimir a linha sintética; removidos landmarks duplicados (`main`, `header` de banner e `footer` de contentinfo) e corrigido contraste dos textos secundários. O PDF vazio foi revisado após extração de texto e renderização.
+
+### Controles e evidências
+
+- **7 APROVADOS:** `REL-25-DESCRICAO`, `REL-25-SITUACAO-AREA`, `REL-25-SITUACAO-SUBAREA`, `REL-25-RESULTADO`, `REL-25-EXPORTACAO`, `REL-25-ACESSO-TENANT` e `REL-25-A11Y-RESPONSIVO`.
+- **2 BLOQUEADOS:** `REL-25-FIDELIDADE-PDF` (PDF original só consta por caminho Windows externo ao workspace) e `REL-25-FIDELIDADE-VISUAL` (PNG de referência também não está montado no workspace). A tela e PDFs atuais foram avaliados, mas isso não substitui a comparação direta com os originais.
+- Teste Playwright DEV direcionado: **2/2 passaram** (setup de autenticação e spec; 0 falhos, ignorados ou instáveis; spec 22,6 s na execução anterior e 22,6 s na finalização com navegação por teclado). Cobertura: busca parcial/vazia; situações de áreas e subáreas e preservação de pais; saída vazia; filtro inválido HTTP 400; login real ADMIN, ator com permissão (200), ator sem permissão (403) e anônimo (403); empresa A isolada da empresa B; CSV BOM e neutralização `=`, `+`; PDFs preenchido/vazio; Axe 0 violações no estado inicial, resultado e vazio; sequência de foco por Tab; larguras 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px sem overflow.
+- PostgreSQL DEV respondeu `SELECT 1`; Flyway 31/31 até V386; fixture de quatro áreas e quatro subáreas na empresa A e um conjunto na B foi criada e removida pelo runner; verificação confirmou zero resíduos. Sem dados QA permanentes ou credenciais novas.
+- Durações da execução final: build Maven incremental 8 s; início/health backend DEV 29 s; Angular reutilizado (0 s); Playwright 31 s no runner; criação/limpeza fixture <1 s; render e conferência dos PDFs concluídos. Nenhuma suíte geral executada, pois a alteração é localizada e a regressão completa fica reservada ao marco final.
+- Evidências: `FrontEnd/playwright/artifacts/relatorio-areas-25-counts.json`, `.csv`, `.pdf`, `-vazio.pdf`, `-pdf-render.png`, `-vazio-pdf-render.png`, `-mobile.png`, `relatorio-areas-25.png`; spec `FrontEnd/tests/10-relatorios/central-relatorios/areas.spec.ts`; runner `scripts/dev/test-relatorio-areas.sh`; fixtures `qa-referencias/relatorio/fixtures/grupo25-criar.sql` e `grupo25-limpar.sql`.
+
+**Próximo grupo:** 26 — Seguradoras. Preservar este checkpoint e seguir com os mesmos serviços DEV; não repetir REL-25 enquanto o código relacionado não mudar.
 
 **Status: PENDENTE.**
 

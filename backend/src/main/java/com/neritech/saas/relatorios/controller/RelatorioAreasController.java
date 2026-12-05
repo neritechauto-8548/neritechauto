@@ -36,7 +36,11 @@ public class RelatorioAreasController {
             @RequestParam(defaultValue="TODAS") String situacaoAreas, @RequestParam(defaultValue="TODAS") String situacaoSubareas) {
         Resultado r=consultarInterno(descricao,situacaoAreas,situacaoSubareas);
         Map<String,Object> p=new HashMap<>();p.put("EMPRESA",r.empresa());p.put("TOTAL_AREAS",r.totalAreas());p.put("TOTAL_SUBAREAS",r.totalSubareas());
-        byte[] arquivo=jasper.gerarRelatorioPdf("areas_relatorio",p,r.linhas().stream().map(Linha::paraMapa).toList());
+        boolean semDados=r.linhas().isEmpty();
+        p.put("SEM_DADOS",semDados);
+        List<Map<String,Object>> linhas=r.linhas().stream().map(Linha::paraMapa).toList();
+        if(semDados)linhas=List.of(Map.of("area","","situacaoArea","","subarea","","situacaoSubarea",""));
+        byte[] arquivo=jasper.gerarRelatorioPdf("areas_relatorio",p,linhas);
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=areas.pdf").contentType(MediaType.APPLICATION_PDF).body(arquivo);
     }
 

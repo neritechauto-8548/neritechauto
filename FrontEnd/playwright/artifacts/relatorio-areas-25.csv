@@ -1,0 +1,6 @@
+﻿"Área";"Situação da área";"Subárea";"Situação da subárea"
+"'=1+1 QA25 Área fórmula";"Ativa";"'+1 QA25 Subárea fórmula";"Inativa"
+"QA25 Área Alfa";"Ativa";"QA25 Subárea Alfa ativa";"Ativa"
+"QA25 Área Alfa";"Ativa";"QA25 Subárea Alfa inativa";"Inativa"
+"QA25 Área Beta";"Inativa";"QA25 Subárea Beta ativa";"Ativa"
+"QA25 Área sem subárea";"Ativa";"";""
