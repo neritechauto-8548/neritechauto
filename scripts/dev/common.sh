@@ -227,8 +227,13 @@ PY
 dev_ensure_qa_credentials() {
   local credentials_file="$DEV_RUNTIME_DIR/qa-credentials"
   local password_file="$DEV_RUNTIME_DIR/qa-admin-password"
+  local report_password_file="$DEV_RUNTIME_DIR/qa-report-actor-password"
+  local report_credentials_file="$DEV_RUNTIME_DIR/qa-report-actor-credentials"
   [[ ! -L "$credentials_file" && ! -L "$password_file" ]] || {
     dev_error "Os caminhos privados das credenciais QA não podem ser links simbólicos."; return 1;
+  }
+  [[ ! -L "$report_password_file" && ! -L "$report_credentials_file" ]] || {
+    dev_error "Os caminhos privados dos atores QA de relatórios não podem ser links simbólicos."; return 1;
   }
   if [[ ! -s "$password_file" ]]; then
     umask 077
@@ -253,6 +258,31 @@ PY
     } > "$credentials_file"
   fi
   chmod 600 "$credentials_file"
+  if [[ ! -s "$report_password_file" ]]; then
+    umask 077
+    python3 - "$report_password_file" <<'PY'
+import secrets
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+path.write_text(secrets.token_urlsafe(24) + "\n", encoding="ascii")
+path.chmod(0o600)
+PY
+  fi
+  chmod 600 "$report_password_file"
+  local report_password
+  report_password="$(<"$report_password_file")"
+  [[ "${#report_password}" -ge 16 && "${#report_password}" -le 72 ]] || {
+    dev_error "A senha privada dos atores QA de relatórios tem formato inválido."; return 1;
+  }
+  if [[ ! -s "$report_credentials_file" ]]; then
+    umask 077
+    {
+      printf 'Usuário QA autorizado para relatórios\nLogin: qa.rel24.viewer\nE-mail: qa.rel24.viewer@neritech.test\nSenha: %s\n\n' "$report_password"
+      printf 'Usuário QA sem permissão de relatórios\nLogin: qa.rel24.noaccess\nE-mail: qa.rel24.noaccess@neritech.test\nSenha: %s\n' "$report_password"
+    } > "$report_credentials_file"
+  fi
+  chmod 600 "$report_credentials_file"
   export NERITECH_QA_ADMIN_EMAIL=qa.admin@neritech.test
   export NERITECH_QA_ADMIN_PASSWORD="$password"
   export PLAYWRIGHT_DEV_ADMIN_USER=qa.admin@neritech.test
@@ -261,6 +291,7 @@ PY
   export PLAYWRIGHT_DEV_EMPRESA_A_PASSWORD="$password"
   export PLAYWRIGHT_DEV_EMPRESA_B_USER=qa.admin02@neritech.test
   export PLAYWRIGHT_DEV_EMPRESA_B_PASSWORD="$password"
+  export PLAYWRIGHT_DEV_REPORT_ACTOR_PASSWORD="$report_password"
   dev_log "Credenciais sintéticas de QA armazenadas com permissão privada em .dev/qa-credentials."
 }
 

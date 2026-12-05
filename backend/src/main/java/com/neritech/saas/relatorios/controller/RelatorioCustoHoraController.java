@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -60,7 +61,15 @@ public class RelatorioCustoHoraController {
         Resultado r = consultarInterno(dataInicio, dataFim, dataReferencia, custoPorFuncionario, situacoes, tiposOS, funcionarioIds, subareaIds);
         Map<String, Object> p = new HashMap<>(); p.put("EMPRESA", r.empresa()); p.put("PERIODO", r.periodo());
         p.put("CUSTO_INFORMADO", r.custoPorFuncionario()); p.put("TOTAL_REGISTROS", r.linhas().size());
-        byte[] pdf = jasper.gerarRelatorioPdf("custo_hora", p, r.linhas().stream().map(Linha::paraMapa).toList());
+        p.put("REPORT_LOCALE", Locale.forLanguageTag("pt-BR"));
+        boolean semDados = r.linhas().isEmpty();
+        p.put("SEM_DADOS", semDados);
+        List<Map<String, Object>> dados = r.linhas().stream().map(Linha::paraMapa).toList();
+        if (semDados) {
+            dados = List.of(Map.of("funcionario", "", "area", "", "horasReais", BigDecimal.ZERO,
+                    "horasPrevistas", BigDecimal.ZERO, "ordens", 0L, "itens", 0L));
+        }
+        byte[] pdf = jasper.gerarRelatorioPdf("custo_hora", p, dados);
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=custo-hora.pdf").contentType(MediaType.APPLICATION_PDF).body(pdf);
     }
 
@@ -78,7 +87,13 @@ public class RelatorioCustoHoraController {
         StringBuilder condicao = new StringBuilder("(");
         for (int i = 0; i < estados.size(); i++) {
             if (i > 0) condicao.append(" or ");
-            condicao.append(switch (estados.get(i)) { case "ABERTOS" -> "(coalesce(os.aprovado_cliente,false)=false and coalesce(st.finaliza_os,false)=false and coalesce(st.cancela_os,false)=false)"; case "AUTORIZADOS" -> "coalesce(os.aprovado_cliente,false)=true"; case "FECHADOS" -> "coalesce(st.finaliza_os,false)=true"; case "CANCELADOS" -> "coalesce(st.cancela_os,false)=true"; default -> "false"; });
+            condicao.append(switch (estados.get(i)) {
+                case "ABERTOS" -> "(coalesce(os.aprovado_cliente,false)=false and coalesce(st.finaliza_os,false)=false and coalesce(st.cancela_os,false)=false)";
+                case "AUTORIZADOS" -> "(coalesce(os.aprovado_cliente,false)=true and coalesce(st.finaliza_os,false)=false and coalesce(st.cancela_os,false)=false)";
+                case "FECHADOS" -> "(coalesce(st.finaliza_os,false)=true and coalesce(st.cancela_os,false)=false)";
+                case "CANCELADOS" -> "coalesce(st.cancela_os,false)=true";
+                default -> "false";
+            });
         }
         condicao.append(')');
         long empresa = TenantContext.getCurrentTenant();

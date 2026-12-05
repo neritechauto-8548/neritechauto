@@ -1,0 +1,11 @@
+begin;
+delete from ordens_servico where empresa_id = 1 and numero_os like 'QA24_OS_%';
+delete from veiculos where empresa_id = 1 and placa = 'Q24HV24';
+delete from anos_modelo where modelo_id in (select id from modelos_veiculos where empresa_id = 1 and nome = 'QA24 Modelo');
+delete from modelos_veiculos where empresa_id = 1 and nome = 'QA24 Modelo';
+delete from marcas_veiculos where empresa_id = 1 and nome = 'QA24 Marca';
+delete from servicos where empresa_id = 1 and nome = 'QA24 Serviço';
+delete from departamentos_contabio where empresa_id = 1 and codigo = 'QA24_AREA';
+delete from status_os where empresa_id = 1 and codigo like 'QA24_%';
+delete from funcionarios where empresa_id = 1 and matricula = 'QA24_CUSTO';
+commit;

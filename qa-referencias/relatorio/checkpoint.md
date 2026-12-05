@@ -1256,21 +1256,33 @@ As seções são catálogo técnico. `A` = aplicável; `N/A` = critério fora do
 
 ### Continuidade
 
-- Próximo grupo: **24 — Custo da hora**. Reutilizar DEV e evidências; não refazer a suíte do Grupo 23 sem alteração que a afete.
+- Grupo 24 — Custo da hora foi avaliado no checkpoint abaixo; próximo grupo: **25 — Áreas**. Não refazer a suíte do Grupo 23 sem alteração que a afete.
 - Homologação de Relatórios permanece **PARCIAL** por bloqueios do Grupo 22, do Grupo 23 e demais controles ainda não avaliados. Não é aprovação para HML/PRD.
 - Implementação, testes, fixtures, matriz, inventário e evidências do Grupo 23 publicados em `0282dd4272e18a9432af563227566c56eae498bc`; `git ls-remote origin refs/heads/neritech/master` confirmou o mesmo SHA remoto. Alterações alheias permaneceram fora do commit.
 
 ## Grupo 24 — Custo da hora
 
-**Status: PARCIAL — PENDENTE; fórmula do custo por funcionário e vínculo a subárea em BLOQUEADO.**
+**Status: PARCIALMENTE HOMOLOGADO — 12/16 controles aplicáveis APROVADOS (75%); 4 BLOQUEADOS, nenhum PENDENTE/REPROVADO. Parecer: NO-GO para HML até resolver os bloqueios aplicáveis.**
 
-Referências de tela examinadas individualmente: `24 - custo hora.png` e `24.1 - custo hora.png`. O PDF foi localizado, sem extração textual/renderização nesta etapa. Implementados período e quatro datas de referência da O.S., valor informado de custo por funcionário, situações, tipos `TipoOS`, seleção de funcionário, resultado de horas previstas/reais, CSV e Jasper PDF. A consulta usa tempos persistidos dos itens de serviço e restringe a empresa pelo TenantContext; sem migration.
+**Alvo e base:** rota `/relatorios/custo-hora`; API `/v1/relatorios/custo-hora`; branch `neritech/master`; base publicada `1a3b25d4ee53474422657db2333c09eef84c0e44`. Ambiente DEV Codex Cloud: PostgreSQL 16.16 em `127.0.0.1:5434/nerisys`, backend `:8080`, Angular `:4200`; 31 migrations Flyway aplicadas até V386, sem pendências. Nenhuma migration criada e nenhum uso de HML/PRD.
 
-A fórmula para aplicar o custo informado às horas não está documentada, portanto o valor é mostrado como parâmetro e não há custo consolidado calculado. O filtro de subáreas é exibido como indisponível: `subareas_oficina` existe, porém `servicos` não tem vínculo persistido para filtrá-la. Nenhum build, teste, servidor, banco/Flyway ou QA visual foi executado.
+**Aplicabilidade do catálogo de 42 seções:** aplicáveis — `01, 03, 04, 05, 06, 07, 08, 09, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 35, 36, 37, 38, 39, 40, 41, 42` (a tela é um relatório de leitura com filtros, APIs, dados multiempresa, exportações e critérios próprios de interface). Não aplicáveis — `02` (perfil profissional não é critério de aceite), `10` (não há campos/documentos brasileiros), `11` (não há CRUD), `14` (relatório não altera ciclo de vida), `16` (não executa jornada operacional transacional), `17` (leitura sem efeitos em módulos dependentes; fonte da O.S. foi analisada em 15/21), `18` (não há gravações/transação multi-tabela), `29` (sem modal/drawer), `33` (nenhum SLO/volume de referência foi definido; não inventar benchmark) e `34` (sem integração externa).
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioCustoHoraController.java`; `backend/src/main/resources/reports/custo_hora.jrxml`; `FrontEnd/src/app/routes/relatorio-custo-hora/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc/`.
+**Inventário funcional avaliado:** período personalizado e cinco atalhos; empresa da sessão; quatro datas de referência da O.S.; custo por funcionário; quatro situações; seis tipos disponíveis; filtros por funcionário e subárea; abrir/fechar filtros avançados; reset; visualizar; resultado com funcionário/área/horas previstas/reais/ordens/serviços/custo informado; CSV; PDF; estados inicial, carregando, erro e vazio. Não foi inventado o cálculo financeiro que não possui fórmula definida; a seleção de subárea permanece explicitamente desabilitada porque não há vínculo serviço–subárea persistido.
 
-Próximo grupo: 25.
+**Implementações e correções deste lote:** consulta tenant-scoped e exclusividade das situações; invalidação de resultado e descarte de respostas antigas quando filtros mudam; neutralização de conteúdo CSV iniciado por fórmula; PDF Jasper com título, empresa, período, custo em pt-BR e estado vazio sem linha técnica visível; correções de landmarks/labels/contraste e data inputs claros; controles QA não ADMIN idempotentes para testar permissão real. Revisão não encontrou dados de cliente no DTO/CSV/PDF. Sem alteração de schema.
+
+### Controles e evidências
+
+- **12 APROVADOS:** `REL-24-ESCOPO`, `REL-24-CUSTO-INFORMADO`, `REL-24-SITUACOES`, `REL-24-FILTROS`, `REL-24-ATALHOS-RESET`, `REL-24-PDF`, `REL-24-CSV`, `REL-24-VALIDACAO`, `REL-24-SEGURANCA-TENANT`, `REL-24-PERMISSAO`, `REL-24-A11Y-RESPONSIVO` e `REL-24-LGPD`.
+- **4 BLOQUEADOS:** `REL-24-CUSTO` (definir unidade, base de horas e agregação para aplicar o custo); `REL-24-SUBAREAS` (definir/criar vínculo persistido do serviço com subárea); `REL-24-PDF-FIDELIDADE` (PDF original existe apenas no caminho Windows registrado no inventário); `REL-24-FIDELIDADE-VISUAL` (screenshots originais não estão neste workspace para comparação lado a lado). Nenhum controle ficou pendente/reprovado.
+- Playwright integrado DEV: **2/2 testes passaram**, 0 falhos/ignorados/flaky (setup de login real + spec do relatório). Cobriu cinco atalhos e Resetar, alternância dos filtros avançados, consulta, situações/tipos, quatro datas de referência, filtro funcionário, 7 combinações inválidas (HTTP 400), CSV UTF-8 BOM com 7 cabeçalhos e neutralização de fórmula, PDF preenchido/vazio, Axe (0 violações nos três estados), foco e oito larguras de 320 a 1920 px. Login real ADMIN e ator com `perm_relatorio_visualizar_relatorios` retornaram 200; usuário autenticado sem a permissão recebeu 403; anônimo negado. Empresa B autenticada não recebeu registros/opções QA24 de A mesmo com `empresaId=1` adulterado.
+- PDFs validados com `pdfinfo`, `pdftotext` e renders PNG: preenchido e vazio, uma página A4 paisagem; título, empresa, período, custo `R$ 125,50`, linha/horas e mensagem vazia confirmados; sem registro técnico exposto. CSV real conferido: BOM, colunas esperadas e valor `=1+1...` neutralizado.
+- PostgreSQL DEV real e Flyway passaram; fixtures QA24 foram removidas e o runner confirmou zero resíduos. Dois atores e dois grupos sintéticos de QA DEV foram criados/reutilizados por endpoints reais; senha aleatória em arquivos privados `.dev/qa-report-actor-*` (modo 600, ignorados pelo Git) e sessões dos atores encerradas. Esses registros permanecem no tenant QA para reuso. Nenhuma credencial foi versionada.
+- Durações observadas no lote: build Maven incremental 4–7 s quando controller/template mudaram; backend DEV ~29 s para inicialização, Angular reutilizado (0 s); Playwright final 34 s (33,87 s medidos); fixtures e limpeza <1 s; health, `SELECT 1` e Flyway sem pendência. O runner agora pula Maven quando `pom.xml` e `backend/src/main` não mudaram em relação ao jar.
+- Evidências: `FrontEnd/playwright/artifacts/relatorio-custo-hora-24-counts.json`, `.csv`, `.pdf`, `-vazio.pdf`, `-mobile.png`, `-pdf-render.png` e `-vazio-pdf-render.png`; spec `FrontEnd/tests/10-relatorios/central-relatorios/custo-hora.spec.ts`; runner `scripts/dev/test-relatorio-custo-hora.sh`; fixtures `qa-referencias/relatorio/fixtures/grupo24-criar.sql`/`grupo24-limpar.sql`. Inventário das três referências marcado `VALIDACAO_PARCIAL`; comparação visual/PDF segue bloqueada por arquivos originais indisponíveis.
+
+**Próximo grupo:** 25 — Áreas. Reutilizar os serviços DEV e os controles/evidências do Grupo 24; não repetir sua suíte sem alteração relacionada.
 
 ## Grupo 25 — Áreas
 
