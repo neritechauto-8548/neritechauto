@@ -40,4 +40,4 @@ Não há controle aplicável pendente para a tela com o código e as evidências
 
 ## Git
 
-As mudanças de Diagnósticos, auditoria necessária ao diagnóstico, evidências e a linha correspondente da matriz de cobertura serão registradas seletivamente. Arquivos `.env`, credenciais, sessões e artefatos de outros módulos ficam fora. SHA do commit e publicação serão preenchidos após a revisão final do diff.
+O commit de implementação, testes e evidências é `850d95df` (`feat(diagnostico): validate rules and audit persistence`). Ele contém somente os arquivos desta tela, a correção compartilhada de auditoria necessária ao controle DIA-06 e a linha 03-oficina da matriz de cobertura. Os demais arquivos sujos do checkout foram preservados fora do commit. Este checkpoint e o estado remoto serão finalizados no commit documental subsequente após a publicação.
