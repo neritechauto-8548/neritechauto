@@ -1,0 +1,43 @@
+Seção,Tema,Aplicável,Justificativa
+01,Identificação da atividade,SIM,"Escopo: relatório Estoque mínimo, Grupo 36, controles REL-36 e evidências deste checkpoint."
+02,Perfil profissional,NÃO APLICÁVEL,"O perfil do executor não altera regras, dados ou critérios de aceitação do relatório."
+03,Diretrizes de execução,SIM,"Checkpoint, escopo limitado, tentativas por causa e atualização incremental guiaram a continuidade."
+04,Verificação e inicialização do ambiente DEV,SIM,"PostgreSQL DEV, Spring Boot, Angular, Flyway e Playwright passaram nos health checks e foram reutilizados."
+05,Engenharia reversa da tela,SIM,"Controller/SQL, componente Angular, schema produtos/estoques e Jasper foram examinados; fontes PNG originais não estão montadas."
+06,Inventário de funcionalidades,SIM,"Foram mapeados tipos de item, no/abaixo do mínimo, status ativo, mínimo zero/positivo, filtros, tabela, CSV e PDF."
+07,Matriz de rastreabilidade,SIM,"21 controles REL-36 têm critérios verificáveis, evidência e status independente."
+08,Regras de negócio,SIM,"Saldo agregado, igualdade/abaixo do mínimo, produto sem estoque, mínimos zero e estados dos produtos foram comparados à fixture DEV."
+09,Validação individual de campos,SIM,"Tipos, situação no/abaixo, ativos/inativos, mínimo zero/positivo e busca por código/descrição foram testados; valores inválidos retornaram 400."
+10,Máscaras e documentos brasileiros,NÃO APLICÁVEL,A tela não recebe documentos brasileiros nem exige máscaras de CPF/CNPJ.
+11,CRUD de dados de negócio,NÃO APLICÁVEL,Relatório de consulta somente leitura; criar/editar produto ou estoque pertence aos fluxos operacionais.
+12,Botões e ações da tela,SIM,"Visualizar, Resetar filtros, exportar CSV e baixar PDF foram acionados pelo navegador autenticado."
+13,"Pesquisa, filtros e tabelas",SIM,"Filtros por situação, tipo, mínimo, situação do cadastro e busca; tabela com dados e vazio foram exercitados."
+14,Ciclo de vida dos registros,NÃO APLICÁVEL,A tela não administra o ciclo de vida de produtos nem de saldos.
+15,Fluxos relacionados,SIM,Resultados foram comparados aos cadastros e saldos persistidos em produtos/estoques no PostgreSQL DEV.
+16,Jornada operacional ponta a ponta,SIM,"Login real, consulta, tabela, CSV, PDF, vazio, erro HTTP 500 e reset foram percorridos em DEV."
+17,Efeitos em outros módulos,NÃO APLICÁVEL,"A consulta não modifica produtos, estoques, compras ou outros módulos."
+18,Integridade transacional,SIM,"Fixture sintética foi criada, contagens conferidas e limpeza final verificada em cada runner."
+19,Validação do backend,SIM,"SQL parametrizado, agregação, validações, tenant e serviço Jasper foram executados; defeitos de UI/PDF foram retestados."
+20,Validação das APIs,SIM,"Playwright real validou regras de estoque, parâmetros, tenant, autorização, CSV, PDF e volume."
+21,PostgreSQL e Flyway,SIM,PostgreSQL DEV 16.16 respondeu SELECT 1; Flyway validou 31 migrations até 386; nenhum script de teste aplicou migration.
+22,Arquitetura e qualidade do código,SIM,"Consulta tenant-scoped revisada; alterações limitadas à tela, exportação, JRXML, teste e fixture do Grupo 36."
+23,Segurança da informação,SIM,"Login DEV, segregação A/B, negação sem permissão e neutralização de fórmulas CSV foram verificados."
+24,"Usuários, papéis e permissões",SIM,Admin DEV autenticado consultou; usuário anônimo e ator sem permissão receberam 403.
+25,Isolamento multiempresa,SIM,Tenant A/B foi testado; empresa adicional permanece bloqueada sem regra explícita de autorização multiempresa.
+26,LGPD e minimização,SIM,"Fixture usa dados sintéticos; credenciais, tokens e arquivos de sessão ficaram fora do commit."
+27,UX/UI e Design System,SIM,"Rótulos, controles, estados e layout foram conferidos; comparação com PNG originais indisponíveis segue bloqueada."
+28,Tipografia e contraste,SIM,Axe passou nos estados com dados e vazio após ajustar contraste e cores de controles.
+29,"Formulários, modais e drawers",SIM,"Checkboxes, seleção de tipo e filtro de descrição/código foram testados; a tela não possui modal/drawer."
+30,Feedback e estados da interface,SIM,"Resultado, estado vazio, erro HTTP 500, reset e habilitação dos downloads foram verificados."
+31,Responsividade,SIM,"Playwright comprovou ausência de overflow em 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px."
+32,Acessibilidade,SIM,Axe sem violações nos estados verificados; região de resultados focalizável e ações operáveis por teclado.
+33,Performance,SIM,"1.000 itens; API 1.717 ms e renderização 877 ms, dentro dos limites de 2.000/5.000 ms."
+34,Integrações externas,NÃO APLICÁVEL,"A tela usa somente PostgreSQL, Spring Boot, Angular e Jasper internos."
+35,"Relatórios, impressão e exportação",SIM,"CSV e PDF reais foram baixados; segurança CSV, dados, coluna Situação e estado vazio passaram; cabeçalho PDF reprovou."
+36,Playwright: autenticação,SIM,Setup Playwright autenticou pelo formulário real; usuários/tenants de teste usaram credenciais privadas DEV.
+37,Seleção de testes automatizados,SIM,"Foram executados testes dirigidos API, interface, CSV, PDF e volume, sem repetir suíte geral sem motivo técnico."
+38,Fixtures e cenários negativos,SIM,"Fixture cobre igual/abaixo, mínimo nulo/zero, saldo ausente, ativo/inativo, peças/insumos, empresa B, quatro fórmulas, volume, inválidos e cleanup."
+39,Correção e reteste,SIM,"Corrigidos input Angular requerido pelo template hospedeiro, seletor estrito, filtro de fixture, fórmula CSV, coluna de situação, vazio e espaçamento PDF; retestes focados passaram."
+40,Evidências e relatório,SIM,"Matriz, aplicabilidade, relatório, Playwright, texto/PDF/CSV, screenshots, performance e fixture documentam execução; fontes originais não montadas."
+41,Critérios de homologação,SIM,"21 controles: 18 aprovados, 1 reprovado, 2 bloqueados, 0 pendentes; resultado parcial."
+42,Parecer e commit incremental,SIM,Checkpoint/evidências Grupo 36 serão commitados em etapa incremental sem artefatos binários ou segredos.

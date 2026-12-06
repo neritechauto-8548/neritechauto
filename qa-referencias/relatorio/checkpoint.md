@@ -1529,15 +1529,40 @@ Correções e retestes desta etapa: `GROUP BY` de `FUNCIONARIO_INSUMOS`; omissã
 
 ## Grupo 36 — Estoque mínimo
 
-**Status: PARCIAL — PENDENTE; autorização multiempresa em BLOQUEADO.**
+**Resultado parcial: 18/21 controles APROVADOS (86%), 1 REPROVADO, 2 BLOQUEADOS e 0 PENDENTES.** Não há homologação integral.
 
-As imagens `36 - Estoque mínimo.png` e `36.1 - Estoque mínimo.png` foram analisadas individualmente. Implementados controles para peças/insumos, itens no mínimo ou abaixo, ativos/inativos, mínimo maior/igual a zero, filtro textual por descrição/código, tabela, CSV e Jasper. O saldo atual é agregado por produto na empresa autenticada, comparado com `produtos.estoque_minimo`; sem migration. Não há PDF de referência listado no inventário.
+### Ambiente e execução
 
-A seleção de empresas da imagem permanece limitada à sessão até confirmar a autorização multiempresa. Nenhum teste, build, servidor, conexão PostgreSQL/Flyway, PDF gerado/renderizado ou comparação foi executado nesta fase.
+- PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`; backend Spring Boot em `:8080`; Angular em `:4200`. Playwright autentica pelo formulário real DEV.
+- Banco respondeu `SELECT 1`; Flyway validou 31 migrations até versão 386. Nenhuma migration foi aplicada.
+- Fixture começou em `0|0|0`, criou 1.012 produtos, 1.011 saldos e nenhum movimento; cada runner confirmou cleanup `0|0|0`.
+- Todos os dados/testes foram executados em DEV. Não foi repetida regressão geral do catálogo.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioEstoqueMinimoController.java`; `backend/src/main/resources/reports/estoque_minimo_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-estoque-minimo/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts/html`.
+### Controles verificados
 
-Próximo grupo: 37 — Peças.
+- **Regras API:** saldo igual a mínimo, abaixo, mínimo zero, mínimo nulo/produto sem linha de estoque, estoque zero positivo, ativo/inativo, peças/insumos e busca por código/descrição. QA36_Peca abaixo: saldo 2, mínimo 5, diferença 3. Busca SQL maliciosa permaneceu parametrizada; combinações inválidas foram rejeitadas com HTTP 400.
+- **Segurança:** tenant A/B ficou isolado; ID externo foi rejeitado. Admin autenticou por tela; ator anônimo e ator sem permissão receberam 403. Seleção multiempresa segue bloqueada pela falta de política.
+- **Interface:** resultado, vazio, erro HTTP 500 e reset passaram; Visualizar aguarda o carregamento da empresa. Axe passou nos estados com linhas/vazio. A região de tabela recebeu foco por teclado; oito viewports (320–1920 px) não transbordaram.
+- **CSV:** download com BOM/cabeçalhos passou; textos começando com `=`, `+`, `-`, `@` são escapados como texto. Foi corrigida uma vulnerabilidade de fórmula.
+- **PDF:** download e assinatura, linhas, diferença e coluna Situação passaram; o espaçamento foi corrigido para separar situação/valor. A extração não contém `null`. PDF vazio imprime `Nenhum item corresponde aos filtros selecionados.`.
+- **Performance:** 1.000 produtos exatos; API 1.717 ms e renderização 877 ms, ambos abaixo de 2.000/5.000 ms. Evidência em `FrontEnd/playwright/artifacts/relatorio-estoque-minimo-36-performance.json`.
+
+### Falha e bloqueios
+
+- **REPROVADO — cabeçalho Jasper:** o texto final do PDF começa pelas colunas tabulares e não inclui o título “Estoque mínimo”, empresa ou totais (`Itens`/`Saldo total`). As linhas e a coluna Situação aparecem. O defeito de banda/metadados Jasper já atingiu três tentativas nos grupos anteriores; não repetimos a mesma causa sem hipótese técnica nova.
+- **BLOQUEADO — multiempresa:** falta regra explícita para autorizar acesso a empresas adicionais; API restringe ao TenantContext.
+- **BLOQUEADO — fidelidade visual:** os dois PNG originais no inventário apontam para OneDrive/Windows e não estão no workspace. Capturas DEV não substituem a comparação direta.
+
+### Correções, evidências e retomada
+
+- O CSV agora neutraliza fórmulas. JRXML inclui a coluna Situação, espaço entre valores e seção vazia explícita. Contrastes, semântica de página/região e espera das opções foram corrigidos.
+- Um teste inicial expôs erro de compilação `empresaId` no componente hospedeiro; o input foi restaurado. Um locator estrito foi refinado e as execuções seguintes passaram. A fixture foi isolada pelo prefixo QA36 após observar produto QA persistente do próprio DEV; nada foi alterado nesse registro.
+- Matriz: `matriz-requisitos.csv` — 21 controles independentes. Aplicabilidade: `evidencias/grupo36-aplicabilidade-42-secoes.csv` — 42 seções avaliadas, 36 aplicáveis e 6 justificadas como não aplicáveis.
+- Testes finais dirigidos (incluindo setup autenticado): API 2/2 em 17,4 s; UI/CSV 2/2 em 15,6 s; PDF (após ajuste JRXML) 2/2 em 16,9 s; performance 2/2 em 14,0 s. Todos os runners terminaram com cleanup `0|0|0`.
+- Spec/runner: `FrontEnd/tests/10-relatorios/central-relatorios/estoque-minimo.spec.ts`; `scripts/dev/test-relatorio-estoque-minimo.sh`; fixtures `grupo36-criar.sql` e `grupo36-limpar.sql`.
+- PDFs/textos, CSV, métricas e screenshots DEV ficam em `FrontEnd/playwright/artifacts/relatorio-estoque-minimo-36-*`, fora do commit.
+
+**Próximo grupo independente:** 37 — Peças. Os bloqueios e a reprovação do Grupo 36 seguem abertos; não repetir controles aprovados sem alteração pertinente.
 
 ## Grupo 37 — Peças
 
