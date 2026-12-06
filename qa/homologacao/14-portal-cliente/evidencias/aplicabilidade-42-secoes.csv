@@ -1,0 +1,43 @@
+Seção;Tema;Aplicabilidade;Justificativa
+01;Identificação da atividade;APLICÁVEL;Portal APP-003, branch neritech/master e checkpoint identificados.
+02;Perfil profissional;APLICÁVEL;Frontend Next.js, backend Spring, PostgreSQL, UX, segurança e QA são dependências diretas.
+03;Diretrizes de execução;APLICÁVEL;Retomada incremental por gates L0–L10, preservando decisões e alterações locais.
+04;Ambiente DEV;APLICÁVEL;Cloud DEV PostgreSQL, backend, Next.js e Playwright precisam ser validados.
+05;Engenharia reversa;APLICÁVEL;As rotas atuais diferem das sete telas aprovadas.
+06;Inventário de funcionalidades;APLICÁVEL;Sete telas e fluxos transversais compõem o escopo autorizado.
+07;Rastreabilidade;APLICÁVEL;Preservar os 170 CT canônicos, relacionando requisitos, código e evidência.
+08;Regras de negócio automotivas;APLICÁVEL PARCIALMENTE;Aplicar regras de veículo, OS, pátio, orçamento e agendamento expostas ao cliente; excluir rotinas administrativas sem dependência.
+09;Campos e validações;APLICÁVEL;Login, perfil, agendamento e decisões possuem entradas e limites.
+10;Máscaras e documentos brasileiros;APLICÁVEL PARCIALMENTE;Validar telefone/WhatsApp quando editável e documentos baixados; CPF/CNPJ não integra o perfil externo aprovado.
+11;CRUD;APLICÁVEL PARCIALMENTE;Perfil, solicitações, convites, decisões e preferências usam operações próprias; não oferecer exclusão de registros comerciais pelo portal.
+12;Botões e ações;APLICÁVEL;Toda ação visível deve executar comportamento autorizado, com loading, sucesso ou erro.
+13;Pesquisa, filtros e tabelas;APLICÁVEL PARCIALMENTE;Documentos, histórico e agendamentos requerem filtros/listas; não há grade administrativa.
+14;Status e ciclo de vida;APLICÁVEL;Convite, sessão, vínculo, agenda, serviço, orçamento, documento e conta possuem estados.
+15;Fluxos relacionados;APLICÁVEL;Portal integra fluxos do SaaS de oficina diretamente aprovados.
+16;Jornadas operacionais ponta a ponta;APLICÁVEL PARCIALMENTE;Cobrir jornadas externas aprovadas; não homologar processos internos fora da dependência do Portal.
+17;Impactos em módulos dependentes;APLICÁVEL;Backend compartilhado e dados de clientes/OS/agenda exigem compatibilidade.
+18;Integridade transacional;APLICÁVEL;Convite, aprovação, conversão e agenda exigem atomicidade/idempotência.
+19;Backend;APLICÁVEL;Endpoints externos próprios, segregados dos endpoints de funcionário.
+20;APIs;APLICÁVEL;Contratos OpenAPI/BFF e autorização por operação são parte do produto.
+21;PostgreSQL e Flyway;APLICÁVEL;Modelo de identidade externa e relações exigem inspeção, migração aditiva e persistência.
+22;Arquitetura e qualidade;APLICÁVEL;Preservar Next.js BFF, Spring Boot e domínio compartilhado.
+23;Segurança;APLICÁVEL;Autenticação, autorização, IDOR/BOLA, sessão, CSRF, logs e dados privados.
+24;Usuários, cargos e permissões;APLICÁVEL;Convidar com permissão interna e manter identidade externa sem privilégios internos.
+25;Isolamento multiempresa;APLICÁVEL;Conta multi-vínculo, troca de oficina e escopo por recurso.
+26;LGPD e auditoria;APLICÁVEL;Minimização, perfil, vínculo, decisões, privacidade e trilhas de auditoria.
+27;UX/UI e Design System;APLICÁVEL;Adoção do shadcn/ui aprovada; consistência visual e interação nas sete telas.
+28;Tipografia e negrito;APLICÁVEL;Interface responsiva e legível do Portal.
+29;Formulários, modais e drawers;APLICÁVEL;Login, ativação, recuperação, perfil, agenda e decisão de orçamento.
+30;Feedback e estados;APLICÁVEL;Loading, vazio, erro, indisponível, autorização e estado da operação.
+31;Responsividade;APLICÁVEL;Prioridade mobile e viewports 320/768/1440.
+32;Acessibilidade;APLICÁVEL;WCAG 2.2 AA, teclado, leitores de tela, foco, zoom e contraste.
+33;Performance;APLICÁVEL;Métricas e eficiência em dados, BFF, bundle e consultas.
+34;Integrações externas;APLICÁVEL PARCIALMENTE;E-mail de convite/recuperação precisa de canal controlado em DEV; não enviar mensagens reais nem acionar terceiros.
+35;Relatórios, impressão e exportação;APLICÁVEL PARCIALMENTE;PDFs e originais autorizados na tela Documentos e Orçamentos; relatórios administrativos fora de escopo.
+36;Playwright e autenticação;APLICÁVEL;E2E com login externo real e fluxo DEV.
+37;Testes automatizados;APLICÁVEL;Testes unitários, integração, contrato, E2E, segurança, visual e acessibilidade por lote.
+38;Massa de dados e cenários negativos;APLICÁVEL;Duas oficinas, múltiplos clientes, vínculo revogado e dados sintéticos.
+39;Correção e regressão;APLICÁVEL;Mudanças em segurança/domínio compartilhado exigem regressão dirigida.
+40;Evidências;APLICÁVEL;Cada CT requer SHA, ambiente, execução e evidência sanitizada.
+41;Checkpoint e status;APLICÁVEL;Continuidade L0–L10 sem repetir casos válidos.
+42;Relatório e entrega Git;APLICÁVEL;Parecer real DEV/NO-GO HML e commits rastreáveis.
