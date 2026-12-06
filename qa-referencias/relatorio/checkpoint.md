@@ -1417,13 +1417,17 @@ A aplicabilidade das 42 seções e os resultados por critério estão em `eviden
 
 ## Grupo 32 — Curva ABC de compras
 
-**Status: PARCIAL — PENDENTE; seleção multiempresa em BLOQUEADO.**
+**Status: PARCIAL — 16/19 APROVADOS; 2 BLOQUEADOS; 1 REPROVADO.** Não há controles aplicáveis pendentes.
 
-Referência `32 - Curva abc de compras.png` analisada; PDF localizado sem extração/renderização. Implementados período, data de referência de lançamento ou emissão, classificação por quantidade/valor e opção analítica. A Curva agrupa registros reais de `itens_lancamento_compra` por produto persistido ou descrição não vinculada; acumula quantidades/valores, calcula percentuais e classes A/B/C com os mesmos cortes 85%/95% do relatório Curva ABC existente. O analítico inclui linhas de compra, fornecedor e documento. Consulta tenant-scoped, resultado Angular e PDF Jasper. Sem migration. A captura pede empresas; acesso continua limitado ao TenantContext até confirmar autorização multiempresa.
+O relatório consulta `lancamentos_compra` e `itens_lancamento_compra` no tenant da sessão. Filtra por lançamento ou emissão, classifica por quantidade ou valor com cortes acumulados de 85%/95%, agrega produto persistido ou descrição não vinculada e oferece linhas analíticas. O acesso multiempresa segue bloqueado até existir uma política de autorização comprovada. Não foi necessária migration.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioCurvaAbcComprasController.java`; `backend/src/main/resources/reports/curva_abc_compras.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc-compras/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc.ts/html`.
+A autenticação DEV real, API, interface, isolamento entre tenants A/B, ator autenticado sem permissão, estados da tela, teclado, Axe e oito larguras foram testados. Em 1.000 itens, API levou 306 ms e consulta/renderização 590 ms. A fixture de 8 compras e 1.007 itens foi removida; verificação final encontrou zero resíduo. O PostgreSQL DEV respondeu em 16.16; Flyway validou 31 migrations até a versão 386, sem execução de migrations pelo runner.
 
-Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi executado. Próximo grupo: 33.
+O PDF com dados contém os grupos A/B/C, valores, fornecedores e detalhes analíticos; valores nulos não aparecem como texto `null`. O PDF vazio contém a mensagem sem dados. O cabeçalho PDF continua REPROVADO: título, empresa, período e total de produtos não aparecem na saída extraída. Não foi repetido o ciclo de correção Jasper já tentado três vezes em Grupo 31 sem nova hipótese. A comparação visual está BLOQUEADA: os originais do inventário apontam para caminhos Windows fora do workspace. A política multiempresa também está BLOQUEADA; consulta e opções retornam apenas o tenant autenticado.
+
+Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioCurvaAbcComprasController.java`; `backend/src/main/resources/reports/curva_abc_compras.jrxml`; `backend/src/test/java/com/neritech/saas/relatorios/CurvaAbcComprasJasperTemplateTest.java`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc-compras/`; `FrontEnd/tests/10-relatorios/central-relatorios/curva-abc-compras.spec.ts`; `scripts/dev/test-relatorio-curva-abc-compras.sh`; fixtures `grupo32-criar.sql` e `grupo32-limpar.sql`.
+
+Evidências: `evidencias/grupo32-validacao.md`; `evidencias/grupo32-aplicabilidade-42-secoes.csv`; artefatos locais `FrontEnd/playwright/artifacts/relatorio-curva-abc-compras-32-*`. Próximo grupo: 33 — Curva ABC de estoque; não reexecutar os controles aprovados sem alteração relacionada.
 
 ## Grupo 33 — Curva ABC de estoque
 
