@@ -18,9 +18,10 @@
 
 ### Matriz e progresso
 - Mantidos os 12 controles originais, sem fragmentação para aumentar percentual.
-- Status atual: 0 APROVADO, 10 PENDENTE, 0 REPROVADO, 2 BLOQUEADO, 0 NÃO APLICÁVEL.
-- Progresso por controle aplicável: 0/12 aprovados (0%); 2/12 controles bloqueados pela falta das referências originais e 10/12 pendentes por fluxos funcionais ainda executáveis.
+- Status atual: 0 APROVADO, 9 PENDENTE, 0 REPROVADO, 3 BLOQUEADO, 0 NÃO APLICÁVEL.
+- Progresso por controle aplicável: 0/12 aprovados (0%); 3/12 controles bloqueados por referências/regras de aceite ausentes e 9/12 pendentes por fluxos funcionais ainda executáveis.
 - OS-01 teve busca, filtro, ordenação, paginação, colunas e ação de linha exercitados; OS-02 teve CRUD, status inicial, leitura persistida, PDF e remoção validados. Ambos estão BLOQUEADO somente para comparação visual com referências ausentes no checkout.
+- OS-03 teve associação cliente/veículo pela UI, recuperação via API e rejeição backend de referências cruzadas validadas. BLOQUEADO apenas até esclarecer o critério de consentimento nas referências originais ausentes e validar a apresentação referenciada.
 - Os demais controles permanecem pendentes porque ainda possuem critérios funcionais sem teste; evidências parciais estão em EvidenciaAtual.
 - Matriz: `matriz-requisitos.csv`. Cada controle tem objetivo, critério verificável, resultado esperado, evidência atual e status permitido. Evidências e status de 2026-11-13 foram preservados em `HistoricoAnterior`.
 
@@ -38,16 +39,19 @@
 4. Empacotamento direcionado do backend: BUILD SUCCESS em 4,5 s. Angular recompilado no servidor DEV; inicializações/health dos lotes Playwright duraram 81 s, 79 s, 83 s, 89 s, 87 s e 82 s. A execução final de OS-01 passou em 2/2 (login + cenário) em 13,8 s.
 5. Quatro execuções direcionadas do teste OS-01: primeiro erro no nome acessível do link; segundo tentou reabrir o menu checkbox que permanece aberto; terceiro usou valor serializado incorreto em select com ngValue. Cada causa foi corrigida; na quarta passaram filtro, ordenação, paginação, colunas e limpeza autenticada. As duas execuções que excederam 120 s criaram 16 OS sintéticas e o finally não conseguiu terminar o DELETE; IDs/prefixos foram conferidos e as fixtures removidas em transação PostgreSQL somente após confirmar zero dependências. A execução final removeu via API.
 6. Consulta final ao PostgreSQL DEV: nove status em cada tenant QA; zero clientes sintéticos Cliente QA Ordem Serviço%, zero ordens OS-QA-% e zero OS LST%. SELECT 1 e Flyway V386 foram confirmados.
+7. OS-03: o cenário `associa o veículo do cliente selecionado à ordem de serviço e recupera o vínculo` passou em 2/2 com autenticação real (setup + UI), 17,1 s no Playwright e 9,4 s no cenário. Criou cliente/veículo fictícios, conferiu a lista por cliente, selecionou ambos no formulário, abriu a OS e recuperou `clienteId`/`veiculoId` iguais pela API. Teste backend `jwtDaEmpresaAIsolaLeituraEdicaoExclusaoEReferencias` passou 1/1 em 45,6 s: rejeitou veículo de outra empresa e veículo do mesmo tenant associado a outro cliente, sem persistir a OS inválida. Consulta PostgreSQL após o teste: zero cliente, veículo ou OS da fixture. Duas falhas de fixture foram corrigidas antes do passe: placa sintética fora do formato brasileiro e leitura da resposta de lista encapsulada em `data`.
 
 ### Evidências e limitações
 - Evidência de execuções e causas: evidencias/execucoes-ui-2026-12-06.md. Relatórios ignorados pelo Git: FrontEnd/test-results/results.json, results.xml, screenshots em FrontEnd/test-results/03-oficina-ordens-servico-* e PDF sintético.
 - Inventário histórico registra 83 referências, mas os arquivos de imagem/PDF não estão neste checkout; só `inventario.csv`, matriz e checkpoints estão disponíveis. Comparação visual 1:1 das telas e 17 PDFs não pôde ser feita.
-- Capturas atuais comprovam abertura, responsividade e listagem funcional filtrada/ordenada; não comprovam cálculos dos indicadores ou todos os documentos.
+- Capturas atuais comprovam abertura, responsividade e listagem funcional filtrada/ordenada; não comprovam cálculos dos indicadores ou todos os documentos. A captura específica de OS-03 está no diretório de resultados Playwright, ignorado pelo Git.
 - A evidência anterior de CRUD de 2026-11-13 foi preservada como histórica. Ela usava PostgreSQL 15/tenant 12 e não substitui a validação DEV atual.
 
 ### Próxima etapa retomável
 - OS-01: comportamento funcional exercitado; comparação visual bloqueada até as imagens de referência estarem acessíveis.
-- OS-02: CRUD exercitado; comparação visual bloqueada pelas imagens 01.1/01.2 ausentes. Próximo controle executável: OS-03 (vínculo real de veículo e consentimento LGPD), depois OS-04 e OS-06. Não repetir cenários aprovados se código, dados, configuração e ambiente não mudaram.
+- OS-02: CRUD exercitado; comparação visual bloqueada pelas imagens 01.1/01.2 ausentes.
+- OS-03: associação e isolamento funcionais validados; BLOQUEADO pela falta das referências 01.3/01.6/01.7 e definição verificável de consentimento LGPD para esse fluxo. Não criar consentimento presumido.
+- Próximo controle executável: OS-04 (itens de serviço/produto, cálculo, persistência e bloqueios), sem repetir cenários aprovados se código, dados, configuração e ambiente não mudaram. Depois OS-05/06 e demais controles pendentes.
 - Depois cobrir checklists/observações/financeiro/documentos, filtros e cálculos de calendário/indicadores, origens de importação e orçamentos migrados. Manter as limitações externas registradas e retestar apenas critérios afetados.
 
 ### Commit do lote

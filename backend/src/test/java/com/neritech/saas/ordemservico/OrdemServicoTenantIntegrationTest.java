@@ -756,7 +756,9 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
         long a = company("A");
         long b = company("B");
         long clienteA = cliente(a);
+        long outroClienteA = cliente(a);
         long clienteB = cliente(b);
+        long veiculoA = veiculo(a, clienteA);
         long veiculoB = veiculo(b, clienteB);
         long osB = os(b, clienteB, veiculoB);
         long osA = os(a, clienteA, null);
@@ -796,6 +798,11 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(post("/v1/ordens-servico").header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(payload(a, clienteA, veiculoB, "BAD-VEHICLE")))
                 .andExpect(status().isNotFound());
+        mvc.perform(post("/v1/ordens-servico").header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content(payload(a, outroClienteA, veiculoA, "BAD-VEHICLE-CLIENT")))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("select count(*) from ordens_servico where empresa_id=? and numero_os=?", Integer.class,
+                a, "BAD-VEHICLE-CLIENT")).isZero();
         mvc.perform(put("/v1/ordens-servico/{id}", osA).header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content(payload(a, clienteB, veiculoB, "BAD-UPDATE")))
                 .andExpect(status().isNotFound());

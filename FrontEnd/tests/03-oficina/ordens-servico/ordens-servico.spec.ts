@@ -228,6 +228,72 @@ test('cadastra, consulta, edita e exclui uma ordem aberta pelo navegador', { tag
   }
 });
 
+test('associa o veículo do cliente selecionado à ordem de serviço e recupera o vínculo', { tag: ["@regression","@write","@oficina","@integration","@tenant"] }, async ({ page, baseURL, apiURL, ambiente }) => {
+  test.setTimeout(120_000);
+  test.skip(ambiente !== 'dev' || !baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname),
+    'Este fluxo grava dados e só pode usar a oficina QA local de DEV.');
+  await abrirLista(page);
+  const headers = await validarLoja(page);
+  const nomeCliente = `${clienteQA} Veículo ${Date.now()}`;
+  const placa = `QAZ1A${Date.now().toString().slice(-2)}`;
+  let clienteId: number | undefined;
+  let veiculoId: number | undefined;
+  let ordemId: number | undefined;
+  try {
+    clienteId = await criarClienteQA(page, apiURL, headers, nomeCliente);
+    const respostaVeiculo = await page.request.post(`${apiURL}/v1/veiculos`, {
+      headers,
+      data: { clienteId, placa },
+    });
+    expect(respostaVeiculo.status()).toBe(201);
+    const payloadVeiculo = await respostaVeiculo.json();
+    const veiculo = payloadVeiculo?.data ?? payloadVeiculo;
+    veiculoId = Number(veiculo.id);
+    expect(veiculo.clienteId).toBe(clienteId);
+    const veiculosDoCliente = await page.request.get(`${apiURL}/v1/veiculos?clienteId=${clienteId}`, { headers });
+    expect(veiculosDoCliente.status()).toBe(200);
+    const payloadVeiculos = await veiculosDoCliente.json();
+    const listaVeiculos = payloadVeiculos?.data ?? payloadVeiculos;
+    expect(Array.isArray(listaVeiculos)).toBe(true);
+    expect(listaVeiculos.some((item: { id: number }) => item.id === veiculoId)).toBe(true);
+
+    await page.getByRole('button', { name: 'Abrir OS', exact: true }).click();
+    await page.locator('#abertura-os-cliente').fill(nomeCliente);
+    await page.getByRole('option', { name: new RegExp(nomeCliente, 'i') }).click();
+    const selecaoVeiculo = page.locator('#abertura-os-veiculo');
+    await expect(selecaoVeiculo.locator('option', { hasText: placa })).toHaveCount(1);
+    await selecaoVeiculo.selectOption({ label: `Veículo - ${placa}` });
+    await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await page.locator('#abertura-os-tipo').click();
+    await page.getByRole('option', { name: 'Manutenção', exact: true }).click();
+    await page.locator('#abertura-os-orcamentista').click();
+    await page.getByRole('option', { name: 'Administrador QA 01', exact: true }).click();
+    await expect(page.locator('#abertura-os-status')).toContainText('Aberta');
+
+    const respostaAbertura = page.waitForResponse(response => response.url().endsWith('/v1/ordens-servico/abertura') && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Salvar ordem de serviço', exact: true }).click();
+    const resultadoAbertura = await respostaAbertura;
+    expect(resultadoAbertura.status()).toBe(201);
+    const payloadOrdem = await resultadoAbertura.json();
+    const ordem = payloadOrdem?.data ?? payloadOrdem;
+    ordemId = Number(ordem.id);
+    expect(ordem.clienteId).toBe(clienteId);
+    expect(ordem.veiculoId).toBe(veiculoId);
+    await page.waitForURL('**/os/visualizar-os/' + ordemId);
+
+    const consultaPersistida = await page.request.get(`${apiURL}/v1/ordens-servico/${ordemId}`, { headers });
+    expect(consultaPersistida.status()).toBe(200);
+    const payloadPersistido = await consultaPersistida.json();
+    const persistida = payloadPersistido?.data ?? payloadPersistido;
+    expect(persistida.clienteId).toBe(clienteId);
+    expect(persistida.veiculoId).toBe(veiculoId);
+  } finally {
+    if (ordemId) await removerRegistroQA(page, apiURL, headers, 'ordens-servico', ordemId);
+    if (veiculoId) await removerRegistroQA(page, apiURL, headers, 'veiculos', veiculoId);
+    if (clienteId) await removerRegistroQA(page, apiURL, headers, 'clientes', clienteId);
+  }
+});
+
 test('importa um JSON real e exibe a ordem no calendário e nos indicadores', { tag: ["@regression","@write","@oficina","@smoke"] }, async ({ page, baseURL, apiURL, ambiente }, info) => {
   test.setTimeout(120_000);
   test.skip(ambiente !== 'dev' || !baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname),
