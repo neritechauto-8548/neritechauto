@@ -5,7 +5,16 @@ import com.neritech.saas.empresa.repository.EmpresaRepository;
 import com.neritech.saas.relatorios.service.JasperRelatorioService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.*;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import net.sf.jasperreports.engine.JRParameter;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -13,19 +22,278 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/v1/relatorios/compras-devolvidas")
 @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_relatorio_visualizar_relatorios') or hasAuthority('perm_relatorio_visualizar_relatorios_compras')")
 public class RelatorioComprasDevolvidasController {
-    private final NamedParameterJdbcTemplate jdbc;private final EmpresaRepository empresas;private final JasperRelatorioService jasper;
-    public RelatorioComprasDevolvidasController(NamedParameterJdbcTemplate jdbc,EmpresaRepository empresas,JasperRelatorioService jasper){this.jdbc=jdbc;this.empresas=empresas;this.jasper=jasper;}
-    @GetMapping("/opcoes") public Opcoes opcoes(){long e=TenantContext.getCurrentTenant();String nome=empresas.findById(e).map(x->x.getNomeFantasia()==null||x.getNomeFantasia().isBlank()?x.getRazaoSocial():x.getNomeFantasia()).orElseThrow();return new Opcoes(e,nome);}
-    @GetMapping public Resultado consultar(@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate dataInicio,@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate dataFim,@RequestParam(defaultValue="LANCAMENTO")String dataReferencia,@RequestParam List<String>situacoes,@RequestParam(defaultValue="false")boolean detalharItens,@RequestParam(defaultValue="false")boolean detalharCreditoUtilizado,@RequestParam(defaultValue="false")boolean detalharCreditoDisponivel,@RequestParam(required=false)List<Long>empresaIds){return consultarInterno(dataInicio,dataFim,dataReferencia,situacoes,detalharItens,detalharCreditoUtilizado,detalharCreditoDisponivel,empresaIds);}
-    @GetMapping(value="/pdf",produces=MediaType.APPLICATION_PDF_VALUE)public ResponseEntity<byte[]>pdf(@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate dataInicio,@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate dataFim,@RequestParam(defaultValue="LANCAMENTO")String dataReferencia,@RequestParam List<String>situacoes,@RequestParam(defaultValue="false")boolean detalharItens,@RequestParam(defaultValue="false")boolean detalharCreditoUtilizado,@RequestParam(defaultValue="false")boolean detalharCreditoDisponivel,@RequestParam(required=false)List<Long>empresaIds){Resultado r=consultarInterno(dataInicio,dataFim,dataReferencia,situacoes,detalharItens,detalharCreditoUtilizado,detalharCreditoDisponivel,empresaIds);Map<String,Object>p=new HashMap<>();p.put("EMPRESA",r.empresa());p.put("TOTAL",r.linhas().size());p.put("PERIODO",dataInicio+" a "+dataFim);byte[]b=jasper.gerarRelatorioPdf("compras_devolvidas_relatorio",p,r.linhas().stream().map(Linha::paraMapa).toList());return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=compras-devolvidas.pdf").contentType(MediaType.APPLICATION_PDF).body(b);}
-    private Resultado consultarInterno(LocalDate inicio,LocalDate fim,String referencia,List<String>situacoes,boolean detalharItens,boolean detalharUtilizado,boolean detalharDisponivel,List<Long>empresaIds){long e=TenantContext.getCurrentTenant();if(inicio==null||fim==null||fim.isBefore(inicio))throw new IllegalArgumentException("Informe um período válido.");if(empresaIds!=null&&!empresaIds.isEmpty()&&(empresaIds.size()!=1||empresaIds.getFirst()!=e))throw new IllegalArgumentException("A consulta está limitada à empresa autenticada; seleção multiempresa depende de autorização explícita.");if(!"LANCAMENTO".equalsIgnoreCase(referencia))throw new IllegalArgumentException("O cadastro de devoluções não contém uma data de emissão própria; use a data do lançamento.");Set<String>st=Set.copyOf(situacoes==null?List.of():situacoes.stream().map(x->x.toUpperCase(Locale.ROOT)).toList());if(st.isEmpty()||!Set.of("CREDITADO","DESCONTADO").containsAll(st))throw new IllegalArgumentException("Selecione uma situação válida.");if(st.contains("DESCONTADO"))throw new IllegalArgumentException("O modelo financeiro não registra crédito descontado/aplicado à conta a pagar; essa regra permanece pendente.");if(detalharUtilizado||detalharDisponivel)throw new IllegalArgumentException("O saldo utilizado/disponível não pode ser calculado sem um vínculo financeiro explícito; essa regra permanece pendente.");
-        var p=new MapSqlParameterSource().addValue("empresa",e).addValue("inicio",inicio).addValue("fim",fim).addValue("creditado",st.contains("CREDITADO"));String sql="with devolucoes as (select d.id,d.fornecedor_id,d.pedido_id,d.produto_id,d.chave_nfe,d.quantidade,d.valor,d.data_cadastro::date data_lancamento,coalesce(f.nome_fantasia,f.razao_social,'Fornecedor') fornecedor,coalesce(p.numero_pedido::text,'') compra,coalesce(pr.nome,'') produto from itens_devolvidos_fornecedor d join pedidos_fornecedor p on p.id=d.pedido_id and p.empresa_id=d.empresa_id and p.fornecedor_id=d.fornecedor_id join fornecedores f on f.id=d.fornecedor_id and f.empresa_id=d.empresa_id join produtos pr on pr.id=d.produto_id and pr.empresa_id=d.empresa_id where d.empresa_id=:empresa and d.data_cadastro::date between :inicio and :fim),creditos as (select c.fornecedor_id,c.pedido_id,sum(c.valor) valor_creditado from creditos_fornecedor c where c.empresa_id=:empresa and c.pedido_id is not null group by c.fornecedor_id,c.pedido_id) select d.id,d.fornecedor_id,d.pedido_id,d.produto_id,d.chave_nfe,d.quantidade,d.valor,d.data_lancamento,d.fornecedor,d.compra,d.produto,coalesce(cr.valor_creditado,0) valor_creditado from devolucoes d left join creditos cr on cr.fornecedor_id=d.fornecedor_id and cr.pedido_id=d.pedido_id where (:creditado=false or coalesce(cr.valor_creditado,0)>0) order by d.data_lancamento desc,d.fornecedor,d.compra,d.id";List<Linha>linhas=jdbc.query(sql,p,(r,i)->new Linha(r.getLong("id"),r.getString("fornecedor"),r.getString("compra"),r.getString("produto"),r.getString("chave_nfe"),r.getBigDecimal("quantidade"),r.getBigDecimal("valor"),r.getBigDecimal("valor_creditado"),r.getDate("data_lancamento").toLocalDate()));if(!detalharItens){Map<String,Linha>agrupadas=new LinkedHashMap<>();for(Linha l:linhas){String k=l.fornecedor()+"|"+l.compra();Linha prev=agrupadas.get(k);if(prev==null)agrupadas.put(k,l.comResumo(l.quantidade(),l.valorDevolvido(),l.valorCreditado(),1));else agrupadas.put(k,prev.comResumo(prev.quantidade().add(l.quantidade()),prev.valorDevolvido().add(l.valorDevolvido()),prev.valorCreditado(),prev.quantidadeItens()+1));}linhas=new ArrayList<>(agrupadas.values());}String nome=empresas.findById(e).map(x->x.getNomeFantasia()==null||x.getNomeFantasia().isBlank()?x.getRazaoSocial():x.getNomeFantasia()).orElseThrow();return new Resultado(nome,linhas);}
-    public record Opcoes(Long empresaId,String empresaNome){}public record Resultado(String empresa,List<Linha>linhas){}
-    public record Linha(Long id,String fornecedor,String compra,String produto,String chaveNfe,BigDecimal quantidade,BigDecimal valorDevolvido,BigDecimal valorCreditado,LocalDate dataLancamento,Integer quantidadeItens){Linha(Long id,String fornecedor,String compra,String produto,String chaveNfe,BigDecimal quantidade,BigDecimal valorDevolvido,BigDecimal valorCreditado,LocalDate data){this(id,fornecedor,compra,produto,chaveNfe,quantidade,valorDevolvido,valorCreditado,data,1);}Linha comResumo(BigDecimal quantidadeTotal,BigDecimal valor,BigDecimal credito,Integer itens){return new Linha(id,fornecedor,compra,detalheResumo(itens),chaveNfe,quantidadeTotal,valor,credito,dataLancamento,itens);}private static String detalheResumo(Integer itens){return itens+" item(ns) devolvido(s)";}Map<String,Object>paraMapa(){Map<String,Object>m=new HashMap<>();m.put("fornecedor",fornecedor);m.put("compra",compra);m.put("produto",produto);m.put("chaveNfe",Objects.toString(chaveNfe,""));m.put("quantidade",quantidade);m.put("valorDevolvido",valorDevolvido);m.put("valorCreditado",valorCreditado);m.put("dataLancamento",dataLancamento.toString());m.put("quantidadeItens",quantidadeItens);return m;}}
+    private static final DateTimeFormatter DATA_PDF = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final EmpresaRepository empresas;
+    private final JasperRelatorioService jasper;
+
+    public RelatorioComprasDevolvidasController(
+            NamedParameterJdbcTemplate jdbc,
+            EmpresaRepository empresas,
+            JasperRelatorioService jasper) {
+        this.jdbc = jdbc;
+        this.empresas = empresas;
+        this.jasper = jasper;
+    }
+
+    @GetMapping("/opcoes")
+    public Opcoes opcoes() {
+        long empresaId = TenantContext.getCurrentTenant();
+        return new Opcoes(empresaId, nomeEmpresa(empresaId));
+    }
+
+    @GetMapping
+    public Resultado consultar(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(defaultValue = "LANCAMENTO") String dataReferencia,
+            @RequestParam List<String> situacoes,
+            @RequestParam(defaultValue = "false") boolean detalharItens,
+            @RequestParam(defaultValue = "false") boolean detalharCreditoUtilizado,
+            @RequestParam(defaultValue = "false") boolean detalharCreditoDisponivel,
+            @RequestParam(required = false) List<Long> empresaIds) {
+        return consultarInterno(
+                dataInicio, dataFim, dataReferencia, situacoes, detalharItens,
+                detalharCreditoUtilizado, detalharCreditoDisponivel, empresaIds);
+    }
+
+    @GetMapping(value = "/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> pdf(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(defaultValue = "LANCAMENTO") String dataReferencia,
+            @RequestParam List<String> situacoes,
+            @RequestParam(defaultValue = "false") boolean detalharItens,
+            @RequestParam(defaultValue = "false") boolean detalharCreditoUtilizado,
+            @RequestParam(defaultValue = "false") boolean detalharCreditoDisponivel,
+            @RequestParam(required = false) List<Long> empresaIds) {
+        Resultado resultado = consultarInterno(
+                dataInicio, dataFim, dataReferencia, situacoes, detalharItens,
+                detalharCreditoUtilizado, detalharCreditoDisponivel, empresaIds);
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("EMPRESA", resultado.empresa());
+        parametros.put("TOTAL", resultado.linhas().size());
+        parametros.put("PERIODO", DATA_PDF.format(dataInicio) + " a " + DATA_PDF.format(dataFim));
+        parametros.put(JRParameter.REPORT_LOCALE, Locale.forLanguageTag("pt-BR"));
+        byte[] arquivo = jasper.gerarRelatorioPdf(
+                "compras_devolvidas_relatorio",
+                parametros,
+                resultado.linhas().stream().map(Linha::paraMapa).toList());
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=compras-devolvidas.pdf")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(arquivo);
+    }
+
+    private Resultado consultarInterno(
+            LocalDate inicio,
+            LocalDate fim,
+            String referencia,
+            List<String> situacoes,
+            boolean detalharItens,
+            boolean detalharUtilizado,
+            boolean detalharDisponivel,
+            List<Long> empresaIds) {
+        long empresaId = TenantContext.getCurrentTenant();
+        validarEscopo(inicio, fim, referencia, situacoes, detalharUtilizado, detalharDisponivel, empresaIds, empresaId);
+
+        Set<String> estados = situacoes.stream()
+                .map(estado -> estado.trim().toUpperCase(Locale.ROOT))
+                .collect(java.util.stream.Collectors.toSet());
+        MapSqlParameterSource parametros = new MapSqlParameterSource()
+                .addValue("empresa", empresaId)
+                .addValue("inicio", inicio)
+                .addValue("fim", fim)
+                .addValue("creditado", estados.contains("CREDITADO"))
+                .addValue("detalharItens", detalharItens);
+
+        String sql = """
+                with devolucoes as (
+                    select d.empresa_id, d.id, d.fornecedor_id, d.pedido_id, d.produto_id,
+                           d.chave_nfe, d.quantidade, d.valor,
+                           d.data_cadastro::date as data_lancamento,
+                           coalesce(f.nome_fantasia, f.razao_social, 'Fornecedor') as fornecedor,
+                           coalesce(p.numero_pedido::text, '') as compra,
+                           coalesce(pr.nome, '') as produto
+                    from itens_devolvidos_fornecedor d
+                    join pedidos_fornecedor p
+                      on p.id = d.pedido_id
+                     and p.empresa_id = d.empresa_id
+                     and p.fornecedor_id = d.fornecedor_id
+                    join fornecedores f
+                      on f.id = d.fornecedor_id
+                     and f.empresa_id = d.empresa_id
+                    join produtos pr
+                      on pr.id = d.produto_id
+                     and pr.empresa_id = d.empresa_id
+                    where d.empresa_id = :empresa
+                      and d.data_cadastro >= cast(:inicio as date)
+                      and d.data_cadastro < cast(:fim as date) + interval '1 day'
+                ), creditos as (
+                    select c.empresa_id, c.fornecedor_id, c.pedido_id, sum(c.valor) as valor_creditado
+                    from creditos_fornecedor c
+                    where c.empresa_id = :empresa
+                      and c.pedido_id is not null
+                    group by c.empresa_id, c.fornecedor_id, c.pedido_id
+                ), detalhadas as (
+                    select d.*,
+                           coalesce(c.valor_creditado, 0) as credito_do_pedido,
+                           row_number() over (
+                               partition by d.empresa_id, d.fornecedor_id, d.pedido_id
+                               order by d.data_lancamento desc, d.id
+                           ) as ordem_credito
+                    from devolucoes d
+                    left join creditos c
+                      on c.empresa_id = d.empresa_id
+                     and c.fornecedor_id = d.fornecedor_id
+                     and c.pedido_id = d.pedido_id
+                )
+                select id, fornecedor_id, pedido_id, produto_id, chave_nfe, quantidade, valor,
+                       data_lancamento, fornecedor, compra, produto,
+                       case when :detalharItens and ordem_credito > 1 then 0
+                            else credito_do_pedido end as valor_creditado
+                from detalhadas
+                where (:creditado = false or credito_do_pedido > 0)
+                order by data_lancamento desc, fornecedor, compra, id
+                """;
+
+        List<Linha> linhas = jdbc.query(sql, parametros, (rs, row) -> new Linha(
+                rs.getLong("id"),
+                rs.getString("fornecedor"),
+                rs.getString("compra"),
+                rs.getString("produto"),
+                rs.getString("chave_nfe"),
+                rs.getBigDecimal("quantidade"),
+                rs.getBigDecimal("valor"),
+                rs.getBigDecimal("valor_creditado"),
+                rs.getDate("data_lancamento").toLocalDate()));
+
+        if (!detalharItens) {
+            Map<String, Linha> agrupadas = new LinkedHashMap<>();
+            for (Linha linha : linhas) {
+                String chave = linha.fornecedor() + "|" + linha.compra();
+                Linha anterior = agrupadas.get(chave);
+                if (anterior == null) {
+                    agrupadas.put(chave, linha.comResumo(
+                            linha.quantidade(), linha.valorDevolvido(), linha.valorCreditado(), 1));
+                } else {
+                    agrupadas.put(chave, anterior.comResumo(
+                            anterior.quantidade().add(linha.quantidade()),
+                            anterior.valorDevolvido().add(linha.valorDevolvido()),
+                            anterior.valorCreditado(),
+                            anterior.quantidadeItens() + 1));
+                }
+            }
+            linhas = new ArrayList<>(agrupadas.values());
+        }
+
+        return new Resultado(nomeEmpresa(empresaId), linhas);
+    }
+
+    private void validarEscopo(
+            LocalDate inicio,
+            LocalDate fim,
+            String referencia,
+            List<String> situacoes,
+            boolean detalharUtilizado,
+            boolean detalharDisponivel,
+            List<Long> empresaIds,
+            long empresaId) {
+        if (inicio == null || fim == null || fim.isBefore(inicio)) {
+            throw new IllegalArgumentException("Informe um período válido.");
+        }
+        if (empresaIds != null && !empresaIds.isEmpty()) {
+            List<Long> ids = empresaIds.stream().filter(Objects::nonNull).distinct().toList();
+            if (ids.size() != 1 || ids.getFirst() != empresaId) {
+                throw new IllegalArgumentException(
+                        "A consulta está limitada à empresa autenticada; seleção multiempresa depende de autorização explícita.");
+            }
+        }
+        if (!"LANCAMENTO".equalsIgnoreCase(Objects.toString(referencia, "").trim())) {
+            throw new IllegalArgumentException(
+                    "O cadastro de devoluções não contém uma data de emissão própria; use a data do lançamento.");
+        }
+        Set<String> estados = situacoes == null ? Set.of() : situacoes.stream()
+                .map(estado -> estado.trim().toUpperCase(Locale.ROOT))
+                .collect(java.util.stream.Collectors.toSet());
+        if (estados.isEmpty() || !Set.of("CREDITADO", "DESCONTADO").containsAll(estados)) {
+            throw new IllegalArgumentException("Selecione uma situação válida.");
+        }
+        if (estados.contains("DESCONTADO")) {
+            throw new IllegalArgumentException(
+                    "O modelo financeiro não registra crédito descontado/aplicado à conta a pagar; essa regra permanece pendente.");
+        }
+        if (detalharUtilizado || detalharDisponivel) {
+            throw new IllegalArgumentException(
+                    "O saldo utilizado/disponível não pode ser calculado sem um vínculo financeiro explícito; essa regra permanece pendente.");
+        }
+    }
+
+    private String nomeEmpresa(long empresaId) {
+        return empresas.findById(empresaId)
+                .map(empresa -> empresa.getNomeFantasia() == null || empresa.getNomeFantasia().isBlank()
+                        ? empresa.getRazaoSocial()
+                        : empresa.getNomeFantasia())
+                .orElseThrow();
+    }
+
+    public record Opcoes(Long empresaId, String empresaNome) {}
+
+    public record Resultado(String empresa, List<Linha> linhas) {}
+
+    public record Linha(
+            Long id,
+            String fornecedor,
+            String compra,
+            String produto,
+            String chaveNfe,
+            BigDecimal quantidade,
+            BigDecimal valorDevolvido,
+            BigDecimal valorCreditado,
+            LocalDate dataLancamento,
+            Integer quantidadeItens) {
+        Linha(
+                Long id,
+                String fornecedor,
+                String compra,
+                String produto,
+                String chaveNfe,
+                BigDecimal quantidade,
+                BigDecimal valorDevolvido,
+                BigDecimal valorCreditado,
+                LocalDate dataLancamento) {
+            this(id, fornecedor, compra, produto, chaveNfe, quantidade, valorDevolvido,
+                    valorCreditado, dataLancamento, 1);
+        }
+
+        Linha comResumo(BigDecimal quantidadeTotal, BigDecimal valor, BigDecimal credito, Integer itens) {
+            return new Linha(id, fornecedor, compra, itens + " item(ns) devolvido(s)", chaveNfe,
+                    quantidadeTotal, valor, credito, dataLancamento, itens);
+        }
+
+        Map<String, Object> paraMapa() {
+            Map<String, Object> mapa = new HashMap<>();
+            mapa.put("fornecedor", fornecedor);
+            mapa.put("compra", compra);
+            mapa.put("produto", produto);
+            mapa.put("chaveNfe", Objects.toString(chaveNfe, ""));
+            mapa.put("quantidade", quantidade);
+            mapa.put("valorDevolvido", valorDevolvido);
+            mapa.put("valorCreditado", valorCreditado);
+            mapa.put("dataLancamento", DATA_PDF.format(dataLancamento));
+            mapa.put("quantidadeItens", quantidadeItens);
+            return mapa;
+        }
+    }
 }

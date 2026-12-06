@@ -1383,15 +1383,19 @@ Evidências detalhadas, resultados de teste, tempos e limitações: `qa-referenc
 
 ## Grupo 30 — Compras devolvidas
 
-**Status: PARCIAL — PENDENTE; data de emissão, classificação “descontado” e saldo/uso de crédito em BLOQUEADO.**
+**Status: PARCIAL — 14/22 aprovados, 7 bloqueados, 1 reprovado, 0 pendentes.** Não declarar homologação integral.
 
-Referências `30 - Compras devolvidas.png` e `30.1 - Compras devolvidas.png` analisadas; PDF de referência não extraído. Implementada consulta tenant-scoped às tabelas existentes `itens_devolvidos_fornecedor`, `pedidos_fornecedor`, `fornecedores`, `produtos` e `creditos_fornecedor`, período pela data de cadastro/lançamento, seleção da empresa da sessão, detalhamento de itens, resultado tabular, CSV e Jasper PDF. Créditos são somados no nível de pedido associado e identificados como “crédito registrado”, sem assumir abatimento/uso/saldo.
+A aplicabilidade das 42 seções e os resultados por critério estão em `evidencias/grupo30-aplicabilidade-42-secoes.csv`, `matriz-requisitos.csv` e `evidencias/grupo30-validacao.md`. A matriz preserva os quatro IDs iniciais e separa objetivos independentes de tenant, autenticação, RBAC, multiempresa, emissão, situação, crédito, CSV, conteúdo/cabeçalho PDF, UI, acessibilidade, responsividade, performance e fidelidade visual.
 
-O modelo não contém data de emissão própria da devolução, nem vínculo entre crédito e pagamento/aplicação. A API recusa os filtros de emissão, valor descontado e detalhes de saldo utilizado/disponível. Sem migration.
+**Implementação e dados:** controller parametrizado e tenant-scoped; filtro temporal inclusivo por data de lançamento; créditos agregados por pedido, apresentados como registro informativo; CSV pt-BR seguro; indisponibilidades de emissão/desconto/uso/saldo explicitadas e recusadas pela API. Nenhuma migration foi necessária. Alterações nesta retomada limitaram-se à cobertura Playwright, fixture sem crédito, métricas e documentação; preservadas as alterações pré-existentes dos grupos 27/28.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioComprasDevolvidasController.java`; `backend/src/main/resources/reports/compras_devolvidas_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-compras-devolvidas/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc.ts/html`.
+**Ambiente:** PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`; `SELECT 1`; 31 migrations válidas até 386; backend e Angular saudáveis; runner limpou todas as fixtures QA após cada execução.
 
-Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi executado. Próximo grupo: 31.
+**Regressão final do grupo:** Playwright 4 aprovados/1 reprovado em 30,8 s (runner 32 s). Setup de autenticação real, API, UI e performance passaram. CSV contém BOM, fórmula protegida, data e moeda pt-BR; Axe zero violações; Tab, oito resoluções, período inválido, vazio e erro 500 da UI verificados. API verificou período, crédito e exclusão sem crédito, A/B e recusa anônima HTTP 403. Performance: 1.000 itens; consulta 179 ms, renderização 668 ms, PDF 801 ms. Limpeza terminou sem resíduos.
+
+**Bloqueios/reprovação:** não há fonte persistida para emissão, desconto, crédito aplicado/utilizado ou saldo disponível; multiempresa precisa de regra de autorização explícita; cenário negativo de RBAC precisa de usuário QA restrito; originais visuais referenciados não estão acessíveis. PDF é válido, os dados/valores e estado vazio passaram, mas seu cabeçalho omite título, empresa, período e total de linhas. A causa compartilhada recebeu três tentativas nos Grupos 27–29; respeitado o limite, sem nova tentativa aqui.
+
+**Próximo passo:** iniciar o Grupo 31 — Cotação, mantendo o Grupo 30 parcial até resolver os bloqueios/reprovação.
 
 ## Grupo 31 — Cotação
 

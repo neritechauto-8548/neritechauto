@@ -1,1 +1,161 @@
-<main class="cd-page"><header class="cd-title"><h1>Compras devolvidas</h1><p>Devoluções de compras por período, empresa, situação e uso dos créditos.</p></header><section class="cd-card"><header><span>▣</span><div><h2>Escopo</h2><p>Defina o período e a empresa considerada.</p></div></header><div class="inner"><b>Filtrar período</b><div class="grid"><label>De<input type="date" [(ngModel)]="dataInicio"></label><label>Até<input type="date" [(ngModel)]="dataFim"></label><label class="full">Empresas<select disabled><option>{{opcoes.empresaNome||'Empresa da sessão'}}</option></select><small>Consulta restrita à empresa autenticada; seleção multiempresa depende de autorização explícita.</small></label><fieldset class="full"><legend>Data de referência</legend><label><input type="radio" name="ref" value="LANCAMENTO" [(ngModel)]="dataReferencia"> Lançamento</label><label><input type="radio" name="ref" value="EMISSAO" [(ngModel)]="dataReferencia"> Emissão</label><small>A devolução não possui data de emissão própria no modelo atual.</small></fieldset></div></div></section><section class="cd-card"><header><span class="purple">▤</span><div><h2>Situação da devolução</h2><p>Escolha quais valores devem compor o relatório.</p></div></header><div class="inner"><b>Situações <em>*</em></b><div class="chips"><label><input type="checkbox" [checked]="situacoes.includes('CREDITADO')" (change)="alternarSituacao('CREDITADO')"> Valor creditado</label><label><input type="checkbox" [checked]="situacoes.includes('DESCONTADO')" (change)="alternarSituacao('DESCONTADO')"> Valor descontado</label></div><p class="note">Créditos são exibidos pelo valor registrado no pedido; o sistema não comprova aplicação, saldo ou desconto em contas a pagar.</p></div></section><section class="cd-card"><header><span class="mint">☷</span><div><h2>Detalhamento</h2><p>Defina as informações adicionais exibidas no resultado</p></div></header><div class="detail-grid"><label><input type="checkbox" [(ngModel)]="detalharItens"> <span><b>Detalhar itens devolvidos</b><small>Exibe os itens que compõem cada devolução.</small></span></label><label class="disabled"><input type="checkbox" disabled> <span><b>Detalhar crédito utilizado</b><small>Sem vínculo explícito com pagamento.</small></span></label><label class="disabled"><input type="checkbox" disabled> <span><b>Detalhar crédito disponível</b><small>Saldo não é persistido no modelo relacionado.</small></span></label></div></section>@if(erro){<p class="error" role="alert">{{erro}}</p>}@if(consultado){<section class="cd-card result"><header><div><h2>Resultado</h2><p>{{linhas.length}} linha(s) · {{opcoes.empresaNome}}</p></div></header>@if(linhas.length){<div class="table-wrap"><table><thead><tr><th>Data</th><th>Fornecedor</th><th>Compra</th><th>Itens devolvidos</th><th>Chave NF-e</th><th>Valor devolvido</th><th>Crédito registrado*</th></tr></thead><tbody>@for(l of linhas;track l.id){<tr><td>{{l.dataLancamento}}</td><td>{{l.fornecedor}}</td><td>{{l.compra}}</td><td>{{l.produto}}</td><td>{{l.chaveNfe||'—'}}</td><td>{{l.valorDevolvido|currency:'BRL'}}</td><td>{{l.valorCreditado|currency:'BRL'}}</td></tr>}</tbody></table></div>}@else{<p class="empty">Nenhuma devolução encontrada para o período.</p>}<small class="footnote">* Crédito total registrado para o pedido associado; não indica saldo nem aplicação financeira.</small></section>}<footer class="actions"><button type="button" class="reset" (click)="resetar()">⌁ &nbsp; Resetar filtros</button><span></span><button type="button" (click)="visualizar()" [disabled]="carregando||!situacoes.length">◉ &nbsp; {{carregando?'Consultando…':'Visualizar'}}</button><button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado">▣ &nbsp; Exportar CSV</button><button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado||carregando">▧ &nbsp; Baixar PDF</button></footer></main>
+<section class="cd-page" aria-labelledby="cd-title">
+  <header class="cd-title">
+    <h1 id="cd-title">Compras devolvidas</h1>
+    <p>Devoluções de compras registradas no período e na empresa da sessão.</p>
+  </header>
+
+  <section class="cd-card" aria-labelledby="cd-scope-title">
+    <header>
+      <span aria-hidden="true">▣</span>
+      <div>
+        <h2 id="cd-scope-title">Escopo</h2>
+        <p>Defina o período e a empresa considerada.</p>
+      </div>
+    </header>
+    <div class="inner">
+      <b>Filtrar período</b>
+      <div class="grid">
+        <label for="cd-date-start">
+          De
+          <input id="cd-date-start" type="date" [(ngModel)]="dataInicio"
+            [disabled]="carregando" (ngModelChange)="invalidarResultado()">
+        </label>
+        <label for="cd-date-end">
+          Até
+          <input id="cd-date-end" type="date" [(ngModel)]="dataFim"
+            [disabled]="carregando" (ngModelChange)="invalidarResultado()">
+        </label>
+        <label class="full" for="cd-company">
+          Empresa
+          <select id="cd-company" disabled>
+            <option>{{opcoes.empresaNome || 'Empresa da sessão'}}</option>
+          </select>
+          <small>Consulta restrita à empresa autenticada; seleção multiempresa depende de autorização explícita.</small>
+        </label>
+        <fieldset class="full">
+          <legend>Data de referência</legend>
+          <label>
+            <input type="radio" name="cd-reference" value="LANCAMENTO" [(ngModel)]="dataReferencia"
+              [disabled]="carregando" (ngModelChange)="invalidarResultado()">
+            Lançamento
+          </label>
+          <label>
+            <input type="radio" name="cd-reference" value="EMISSAO" disabled>
+            Emissão
+          </label>
+          <small>Emissão indisponível: a devolução não possui uma data de emissão própria no modelo atual.</small>
+        </fieldset>
+      </div>
+    </div>
+  </section>
+
+  <section class="cd-card" aria-labelledby="cd-status-title">
+    <header>
+      <span class="purple" aria-hidden="true">▤</span>
+      <div>
+        <h2 id="cd-status-title">Situação da devolução</h2>
+        <p>Escolha quais valores devem compor o relatório.</p>
+      </div>
+    </header>
+    <div class="inner">
+      <b>Situações <em>*</em></b>
+      <div class="chips">
+        <label>
+          <input type="checkbox" [checked]="situacoes.includes('CREDITADO')" [disabled]="carregando"
+            (change)="alternarSituacao('CREDITADO')">
+          Valor creditado
+        </label>
+        <label class="disabled">
+          <input type="checkbox" disabled>
+          Valor descontado
+        </label>
+      </div>
+      <p class="note">O sistema não registra a aplicação do crédito em uma conta a pagar. O valor descontado permanece indisponível.</p>
+    </div>
+  </section>
+
+  <section class="cd-card" aria-labelledby="cd-detail-title">
+    <header>
+      <span class="mint" aria-hidden="true">☷</span>
+      <div>
+        <h2 id="cd-detail-title">Detalhamento</h2>
+        <p>Defina as informações adicionais exibidas no resultado.</p>
+      </div>
+    </header>
+    <div class="detail-grid">
+      <label>
+        <input type="checkbox" [(ngModel)]="detalharItens" [disabled]="carregando"
+          (ngModelChange)="invalidarResultado()">
+        <span><b>Detalhar itens devolvidos</b><small>Exibe cada item e apresenta o crédito do pedido uma única vez.</small></span>
+      </label>
+      <label class="disabled">
+        <input type="checkbox" disabled>
+        <span><b>Detalhar crédito utilizado</b><small>Indisponível sem vínculo explícito entre crédito e pagamento.</small></span>
+      </label>
+      <label class="disabled">
+        <input type="checkbox" disabled>
+        <span><b>Detalhar crédito disponível</b><small>O saldo disponível não é persistido no modelo relacionado.</small></span>
+      </label>
+    </div>
+  </section>
+
+  @if (erro) {
+    <p class="error" role="alert">{{erro}}</p>
+  }
+
+  @if (consultado) {
+    <section class="cd-card result" aria-labelledby="cd-result-title" aria-live="polite">
+      <header>
+        <div>
+          <h2 id="cd-result-title">Resultado</h2>
+          <p>{{linhas.length}} linha(s) · {{opcoes.empresaNome}}</p>
+        </div>
+      </header>
+      @if (linhas.length) {
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Devoluções de compras no período consultado</caption>
+            <thead>
+              <tr>
+                <th scope="col">Data</th>
+                <th scope="col">Fornecedor</th>
+                <th scope="col">Compra</th>
+                <th scope="col">Itens devolvidos</th>
+                <th scope="col">Chave NF-e</th>
+                <th scope="col">Valor devolvido</th>
+                <th scope="col">Crédito registrado*</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (linha of linhas; track linha.id) {
+                <tr>
+                  <td>{{linha.dataLancamento | date:'dd/MM/yyyy':'UTC'}}</td>
+                  <td>{{linha.fornecedor}}</td>
+                  <td>{{linha.compra}}</td>
+                  <td>{{linha.produto}}</td>
+                  <td>{{linha.chaveNfe || '—'}}</td>
+                  <td>{{linha.valorDevolvido | currency:'BRL'}}</td>
+                  <td>{{linha.valorCreditado | currency:'BRL'}}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">Nenhuma devolução encontrada para o período.</p>
+      }
+      <small class="footnote">* Crédito total registrado para o pedido associado; não indica saldo nem aplicação financeira.</small>
+    </section>
+  }
+
+  <footer class="actions">
+    <button type="button" class="reset" (click)="resetar()" [disabled]="carregando">⌁ &nbsp; Resetar filtros</button>
+    <span></span>
+    <button type="button" (click)="visualizar()"
+      [disabled]="carregando || carregandoOpcoes || !opcoes.empresaId || !situacoes.length || !periodoValido">
+      ◉ &nbsp; {{carregando ? 'Consultando…' : 'Visualizar'}}
+    </button>
+    <button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado || carregando">▣ &nbsp; Exportar CSV</button>
+    <button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado || carregando">▧ &nbsp; Baixar PDF</button>
+  </footer>
+</section>
