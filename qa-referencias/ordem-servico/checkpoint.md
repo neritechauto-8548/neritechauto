@@ -51,7 +51,7 @@
 - Depois cobrir checklists/observações/financeiro/documentos, filtros e cálculos de calendário/indicadores, origens de importação e orçamentos migrados. Manter as limitações externas registradas e retestar apenas critérios afetados.
 
 ### Commit do lote
-- Alterações próprias deste lote ainda serão revisadas e commitadas separadamente; demais alterações locais de Relatórios, Compras e outros módulos foram preservadas e não serão incluídas.
+- Commit do lote: b49411dcb41b2fe46077b024e465ac229103dc51 (fix(ordem-servico): provision default status and validate flows), branch neritech/master. Demais alterações locais de Relatórios, Compras e outros módulos foram preservadas e não foram incluídas.
 
 ---
 
