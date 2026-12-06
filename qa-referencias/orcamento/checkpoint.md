@@ -1,6 +1,6 @@
 # Orçamentos — checkpoint de continuidade
 
-Atualizado em 2026-12-06 UTC. Branch `neritech/master`; HEAD inicial deste trabalho `ae2343b1`. Alterações desta tela ainda não commitadas. O checkout já continha alterações legítimas de Relatórios e Compras; devem continuar fora do stage/commit deste escopo.
+Atualizado em 2026-12-06 UTC. Branch `neritech/master`; HEAD inicial deste trabalho `ae2343b1`. Implementação, testes e evidências desta etapa foram commitados em `48a7f2f1` (`feat(orcamento): harden proposal workflow`). O checkout já continha alterações legítimas de Relatórios e Compras; permaneceram fora do commit deste escopo.
 
 ## Escopo preservado
 
