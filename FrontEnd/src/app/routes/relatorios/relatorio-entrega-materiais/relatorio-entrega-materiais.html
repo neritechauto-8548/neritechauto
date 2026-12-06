@@ -1,5 +1,5 @@
-<main class="em-page">
-  <header class="em-title"><h1>Entrega de materiais</h1><p>Entregas, devoluções e consumo de materiais por funcionário no período.</p></header>
+<div class="em-page">
+  <div class="em-title"><h1>Entrega de materiais</h1><p>Entregas, devoluções e consumo de materiais por funcionário no período.</p></div>
 
   <section class="em-card">
     <header><span class="icon">▣</span><div><h2>Escopo</h2><p>Defina o período e as empresas consideradas</p></div></header>
@@ -40,7 +40,7 @@
 
   @if(erro){<p class="em-error" role="alert">{{erro}}</p>}
   @if(consultado){<section class="em-card em-result"><header><div><h2>Resultado</h2><p>{{linhas.length}} item(ns) · {{opcoes.empresaNome}} · {{modelo}}</p></div></header>
-    @if(linhas.length){<div class="em-table"><table><thead><tr><th>Data</th><th>Operação</th><th>Funcionário</th><th>Estoquista</th><th>O.S.</th><th>Tipo</th><th>Código</th><th>Material</th><th>Qtd.</th><th>Valor unit.</th><th>Total</th></tr></thead><tbody>@for(l of linhas;track l.operacaoId+'-'+l.codigo+'-'+l.descricao){<tr><td>{{l.data|date:'dd/MM/yyyy'}}</td><td>{{l.operacao}}</td><td>{{l.funcionario||'—'}}</td><td>{{l.estoquista}}</td><td>{{l.numeroOs||'—'}}</td><td>{{l.tipoProduto}}</td><td>{{l.codigo||'—'}}</td><td>{{l.descricao}}</td><td>{{l.quantidade|number:'1.2-2'}}</td><td>{{l.valorUnitario|currency:'BRL'}}</td><td>{{l.valorTotal|currency:'BRL'}}</td></tr>}</tbody></table></div>}@else{<p class="em-empty">Nenhum registro no período informado.</p>}
+    @if(linhas.length){<div class="em-table" tabindex="0" role="region" aria-label="Tabela de resultados"><table><thead><tr><th>Data</th><th>Operação</th><th>Funcionário</th><th>Estoquista</th><th>O.S.</th><th>Tipo</th><th>Código</th><th>Material</th><th>Qtd.</th><th>Valor unit.</th><th>Total</th></tr></thead><tbody>@for(l of linhas;track l.operacaoId+'-'+l.codigo+'-'+l.descricao){<tr><td>{{l.data|date:'dd/MM/yyyy'}}</td><td>{{l.operacao}}</td><td>{{l.funcionario||'—'}}</td><td>{{l.estoquista}}</td><td>{{l.numeroOs||'—'}}</td><td>{{l.tipoProduto}}</td><td>{{l.codigo||'—'}}</td><td>{{l.descricao}}</td><td>{{l.quantidade|number:'1.2-2'}}</td><td>{{l.valorUnitario|currency:'BRL'}}</td><td>{{l.valorTotal|currency:'BRL'}}</td></tr>}</tbody></table></div>}@else{<p class="em-empty">Nenhum registro no período informado.</p>}
   </section>}
-  <footer class="em-actions"><button type="button" class="reset" (click)="resetar()">♧ &nbsp; Resetar filtros</button><span></span><button type="button" class="secondary" (click)="visualizar()" [disabled]="carregando">◉ &nbsp; {{carregando?'Consultando…':'Visualizar'}}</button><button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado">▣ &nbsp; Exportar CSV</button><button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado||carregando">▧ &nbsp; Baixar PDF</button></footer>
-</main>
+  <div class="em-actions"><button type="button" class="reset" (click)="resetar()">♧ &nbsp; Resetar filtros</button><span></span><button type="button" class="secondary" (click)="visualizar()" [disabled]="carregando">◉ &nbsp; {{carregando?'Consultando…':'Visualizar'}}</button><button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado">▣ &nbsp; Exportar CSV</button><button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado||carregando">▧ &nbsp; Baixar PDF</button></div>
+</div>

@@ -40,13 +40,20 @@ export class RelatorioEntregaMateriais implements OnInit {
   get responsaveisSelecionados(): string[] { return this.tipoResponsavel === 'FUNCIONARIO' ? this.funcionariosSelecionados : this.estoquistasSelecionados; }
   set responsaveisSelecionados(value: string[]) { if (this.tipoResponsavel === 'FUNCIONARIO') this.funcionariosSelecionados = value ?? []; else this.estoquistasSelecionados = value ?? []; }
   parametros(): Record<string, unknown> {
-    return {
+    const parametros: Record<string, unknown> = {
       dataInicio: this.dataInicio, dataFim: this.dataFim, modelo: this.modelo,
       tipoResponsavel: this.tipoResponsavel, agrupamento: this.agrupamento,
-      exibirFuncionario: this.exibirFuncionario, numeroOs: this.numeroOs.trim() || undefined,
-      funcionarios: this.tipoResponsavel === 'FUNCIONARIO' && this.funcionariosSelecionados.length ? this.funcionariosSelecionados : undefined,
-      estoquistas: this.tipoResponsavel === 'ESTOQUISTA' && this.estoquistasSelecionados.length ? this.estoquistasSelecionados : undefined,
+      exibirFuncionario: this.exibirFuncionario,
     };
+    const numeroOs = this.numeroOs.trim();
+    if (numeroOs) parametros['numeroOs'] = numeroOs;
+    if (this.tipoResponsavel === 'FUNCIONARIO' && this.funcionariosSelecionados.length) {
+      parametros['funcionarios'] = this.funcionariosSelecionados;
+    }
+    if (this.tipoResponsavel === 'ESTOQUISTA' && this.estoquistasSelecionados.length) {
+      parametros['estoquistas'] = this.estoquistasSelecionados;
+    }
+    return parametros;
   }
 
   selecionarModelo(modelo: 'ENTREGA' | 'DEVOLUCAO' | 'FUNCIONARIO_INSUMOS'): void {
@@ -68,7 +75,7 @@ export class RelatorioEntregaMateriais implements OnInit {
     if (!this.consultado) return;
     const cab = ['Data', 'Operação', 'Funcionário', 'Estoquista', 'O.S.', 'Tipo', 'Código', 'Material', 'Quantidade', 'Valor unitário', 'Valor total'];
     const rows = this.linhas.map(x => [x.data, x.operacao, x.funcionario, x.estoquista, x.numeroOs, x.tipoProduto, x.codigo, x.descricao, x.quantidade, x.valorUnitario, x.valorTotal]);
-    const csv = [cab, ...rows].map(row => row.map(v => `"${String(v ?? '').replaceAll('"', '""')}"`).join(';')).join('\r\n');
+    const csv = [cab, ...rows].map(row => row.map(v => this.csvCell(v)).join(';')).join('\r\n');
     this.baixar(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }), 'entrega-materiais.csv');
   }
 
@@ -88,5 +95,11 @@ export class RelatorioEntregaMateriais implements OnInit {
   hoje(): string { return this.formatar(new Date()); }
   private inicioMes(): string { const d = new Date(); return this.formatar(new Date(d.getFullYear(), d.getMonth(), 1)); }
   private formatar(d: Date): string { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  private csvCell(value: unknown): string {
+    const text = String(value ?? '');
+    const formula = typeof value === 'string' && /^[\s\u0000-\u001f]*[=+\-@]/.test(text);
+    const safe = formula ? `'${text}` : text;
+    return `"${safe.replaceAll('"', '""')}"`;
+  }
   private baixar(blob: Blob, nome: string): void { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); URL.revokeObjectURL(url); }
 }

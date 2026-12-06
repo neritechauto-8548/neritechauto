@@ -134,7 +134,7 @@ public class RelatorioEntregaMateriaisController {
                   from itens_entregas_materiais i join entregas_materiais e on e.id=i.entrega_id
                  where e.empresa_id=:empresa and e.data_operacao between :inicio and :fim
                    and (%s) and (:os='' or coalesce(i.numero_os,'') ilike '%%'||:os||'%%')%s
-                 group by %s e.recebido_por,e.entregue_por,i.tipo_produto,i.codigo_interno,i.descricao,i.valor_unitario
+                 group by %s,e.entregue_por,i.tipo_produto,i.codigo_interno,i.descricao,i.valor_unitario
                  order by data, agrupado_por, i.descricao
                 """.formatted(dataAgrupada, expressaoAgrupamento, modeloSql, filtroNomes, dimensaoData + responsavelFiltro);
         } else {

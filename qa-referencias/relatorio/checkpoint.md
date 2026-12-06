@@ -1468,15 +1468,28 @@ A reprovação do cabeçalho reproduz a causa Jasper documentada nos Grupos 27�
 
 ## Grupo 34 — Entrega de materiais
 
-**Status: PARCIAL — PENDENTE; seleção multiempresa em BLOQUEADO.**
+**Status: PARCIAL — 12/15 controles aprovados (80%); cabeçalho do PDF REPROVADO; autorização multiempresa e comparação com originais BLOQUEADAS; nenhum controle executável PENDENTE.**
 
-As imagens `34 - Entrega de materias.png` e `34.1 - Entrega de materias.png` foram analisadas individualmente. O PDF de referência está localizado, mas não foi extraído nesta sessão (não há `pdftotext` disponível e a fase não permite renderização/comparação). Implementados período, seleção da empresa autenticada, modelos Entrega/Devolução/Funcionário x insumos, agrupamento por funcionário ou data, checkbox de funcionário, filtros de O.S. e responsáveis, tabela, CSV e endpoint Jasper. Os dados vêm do fluxo persistido existente: `entregas_materiais`, `itens_entregas_materiais`, `entregue_por`, `recebido_por`, `numero_os` e `tipo_produto`. O consumo de insumos soma entregas e subtrai devoluções no intervalo selecionado. Sem migration.
+A validação foi retomada do checkpoint em `neritech/master`. PostgreSQL DEV 16.16 (`nerisys`), backend Spring Boot, Angular e Flyway estavam saudáveis; 31 migrations até a versão 386 foram validadas, sem aplicar migration. Playwright usou autenticação real. Fixtures foram removidas, com contagem final `0 produtos | 0 operações | 0 itens`.
 
-A referência mostra seleção de empresas; não existe autorização multiempresa comprovada para esse relatório, então a consulta fica limitada ao TenantContext. O relatório não altera o fluxo de entrega/devolução.
+**Aprovado:** regras de entrega/devolução/consumo líquido; filtros e parâmetros; API tenant-scoped e permissões; CSV com neutralização de fórmulas; download e dados tabulares de PDF; PDF vazio; Axe/teclado; responsividade; performance de 1.000 linhas (API 303 ms, renderização 722 ms); integridade/cleanup. O reteste dirigido de interface e performance passou 3/3 incluindo autenticação em 18,1 s. A API passou em 11,3 s no ciclo anterior. O teste Jasper direcionado para dados/vazio passou com 2 testes.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioEntregaMateriaisController.java`; `backend/src/main/resources/reports/entrega_materiais_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-entrega-materiais/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts/html`.
+**Reprovado — cabeçalho Jasper:** título, empresa, período, agrupamento, total de itens e quantidade não aparecem na extração real do PDF; dados de linha e PDF vazio são válidos. Três tentativas na mesma causa (bandas `title`/`pageHeader`, `evaluationTime` e classe das expressões) não exibiram os parâmetros. O limite de tentativas foi atingido; não iniciar outro ciclo sem hipótese técnica nova.
 
-Nenhum teste, build, servidor, conexão PostgreSQL/Flyway, PDF gerado/renderizado ou comparação visual foi executado. Próximo grupo: 35 — Estoque consolidado.
+**Bloqueios:** (1) a referência mostra seletor multiempresa, mas não existe política de autorização comprovada; a tela permanece restrita ao tenant autenticado e a API isolou A/B. (2) os arquivos de referência originais apontam para caminhos Windows/OneDrive não montados, portanto não houve comparação visual direta.
+
+Correções e retestes desta etapa: `GROUP BY` de `FUNCIONARIO_INSUMOS`; omissão dos parâmetros opcionais `undefined`; neutralização de fórmulas CSV; contraste de inputs de data; seletor exato do rádio na medição de performance; fechamento XML e mensagem Jasper para resultado vazio. Nenhuma migration foi necessária.
+
+### Evidências e arquivos
+
+- Matriz: `matriz-requisitos.csv` — 15 controles REL-34 independentes e atualizados.
+- Aplicabilidade: `evidencias/grupo34-aplicabilidade-42-secoes.csv`.
+- Resultado detalhado: `evidencias/grupo34-validacao.md`.
+- Runner e fixtures: `scripts/dev/test-relatorio-entrega-materiais.sh`; `fixtures/grupo34-criar.sql`; `fixtures/grupo34-limpar.sql`.
+- Testes: `FrontEnd/tests/10-relatorios/central-relatorios/entrega-materiais.spec.ts`; `backend/src/test/java/com/neritech/saas/relatorios/RelatorioEntregaMateriaisJasperTemplateTest.java`.
+- Artefatos brutos Playwright foram mantidos localmente em `FrontEnd/playwright/artifacts/relatorio-entrega-materiais-34-*`; fora do commit.
+
+**Próximo grupo:** 35 — Estoque consolidado. Não reexecutar controles aprovados REL-34 sem alteração que possa afetá-los.
 
 ## Grupo 35 — Estoque consolidado
 

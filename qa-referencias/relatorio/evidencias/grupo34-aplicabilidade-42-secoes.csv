@@ -1,0 +1,43 @@
+Seção,Tema,Aplicável,Justificativa
+01,Identificação da atividade,SIM,"Escopo: tela Entrega de materiais, Grupo 34, controles REL-34 e evidências deste checkpoint."
+02,Perfil profissional,NÃO APLICÁVEL,"Perfil do executor não altera regra, dado nem critério de aceitação da tela."
+03,Diretrizes de execução,SIM,"Checkpoint, escopo, limite de tentativas e atualização incremental orientaram a execução."
+04,Verificação e inicialização do ambiente DEV,SIM,"PostgreSQL DEV, backend Spring Boot, Angular, Flyway e Playwright foram verificados e reutilizados após health checks."
+05,Engenharia reversa da tela,SIM,"Foram inspecionados controller, SQL, serviço persistente, componentes, template Jasper, esquema e PDFs gerados; as fontes originais não estão montadas."
+06,Inventário de funcionalidades,SIM,"Foram mapeados período, operação, responsável, agrupamento, O.S., funcionário, tabela, estados vazios, CSV e PDF."
+07,Matriz de rastreabilidade,SIM,"15 controles REL-34 têm objetivos, critérios verificáveis, resultado, evidência e status independente."
+08,Regras de negócio,SIM,"Entrega, devolução e consumo líquido (entrega menos devolução) foram comparados aos registros QA no banco DEV."
+09,Validação individual de campos,SIM,"Período, tipo de operação, funcionário, estoquista, agrupamento e O.S. foram exercitados; enumerações e datas inválidas retornam 400."
+10,Máscaras e documentos brasileiros,NÃO APLICÁVEL,A tela não recebe CPF/CNPJ nem aplica máscaras de documentos brasileiros.
+11,CRUD de dados de negócio,NÃO APLICÁVEL,O relatório é somente leitura; criar/editar entregas pertence ao fluxo operacional já existente.
+12,Botões e ações da tela,SIM,"Visualizar, resetar, exportar CSV e baixar PDF pela interface autenticada foram acionados."
+13,"Pesquisa, filtros e tabelas",SIM,"Filtros de período, tipo de responsável, pessoas, O.S., agrupamentos e tabelas com dados/vazio foram verificados."
+14,Ciclo de vida dos registros,NÃO APLICÁVEL,O relatório não altera nem administra o ciclo de vida de entregas ou devoluções.
+15,Fluxos relacionados,SIM,"A consulta lê entregas e itens persistidos pelo fluxo operacional, incluindo vínculo de devolução ao item original."
+16,Jornada operacional ponta a ponta,SIM,"Login real, consulta, tabela, CSV, download PDF, filtros, vazio e mensagens de erro foram percorridos em DEV."
+17,Efeitos em outros módulos,NÃO APLICÁVEL,"A consulta não grava nem modifica estoque, funcionários, O.S. ou operações de entrega."
+18,Integridade transacional,SIM,"Fixtures isoladas foram removidas; runner confirmou zero produtos, operações e itens QA após cada execução."
+19,Validação do backend,SIM,"Controller, filtros SQL, agrupamento, tenant, validação e serviço Jasper foram exercitados; correções retestadas."
+20,Validação das APIs,SIM,"Playwright autenticado verificou operações, devolução, consumo líquido, filtros, parâmetros inválidos, tenant, 403 e PDF."
+21,PostgreSQL e Flyway,SIM,PostgreSQL DEV 16.16 e Flyway 31 migrations até versão 386; runner verificou estado e não aplicou migration.
+22,Arquitetura e qualidade do código,SIM,"Consulta parametrizada e tenant-scoped revisada; correções ficaram limitadas à tela, SQL e template correspondentes."
+23,Segurança da informação,SIM,"Login real, isolamento tenant A/B, negação anônima/sem permissão e prevenção de fórmula no CSV foram testados."
+24,"Usuários, papéis e permissões",SIM,Admin DEV autorizado; usuário sem permissão e chamada anônima receberam 403.
+25,Isolamento multiempresa,SIM,Tenant A/B foram exercitados. A opção de acesso a empresas adicionais permanece bloqueada até existir regra autorizativa explícita.
+26,LGPD e minimização,SIM,"Dados exibidos ficam limitados à empresa autenticada; nenhum token, senha ou arquivo de sessão foi versionado."
+27,UX/UI e Design System,SIM,"Hierarquia, rótulos, contraste, tabela, feedback e controles foram conferidos; comparação com a fonte visual está bloqueada."
+28,Tipografia e contraste,SIM,Axe passou sem violações após corrigir o esquema de cores dos campos de data.
+29,"Formulários, modais e drawers",SIM,Filtros de data e seleções foram exercitados; a tela não possui modal ou drawer.
+30,Feedback e estados da interface,SIM,"Resultados, reset, ausência de dados e erro HTTP 500 foram verificados."
+31,Responsividade,SIM,"Sem overflow em 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px."
+32,Acessibilidade,SIM,Axe sem violações e foco/navegação por teclado foram verificados.
+33,Performance,SIM,"Para 1.000 linhas, API 303 ms e renderização 722 ms, abaixo de 2.000 ms e 5.000 ms."
+34,Integrações externas,NÃO APLICÁVEL,A funcionalidade usa serviços internos PostgreSQL/Spring/Angular e não chama integração externa.
+35,"Relatórios, impressão e exportação",SIM,"Downloads CSV e PDF, extração de linhas, PDF vazio e cabeçalho Jasper foram verificados; o cabeçalho reprovou."
+36,Playwright: autenticação,SIM,Setup Playwright autenticou pelo formulário real; tenant B e usuário sem acesso também foram usados.
+37,Seleção de testes automatizados,SIM,"Testes dirigidos API, UI, PDF, performance e teste Jasper unitário; sem repetição da regressão de todo o catálogo."
+38,Fixtures e cenários negativos,SIM,"Fixture abrange entrega, devolução, tenant B, entrada ignorada, fórmula CSV, 1.000 linhas, parâmetros inválidos e cleanup."
+39,Correção e reteste,SIM,"Defeito SQL, parâmetros opcionais, contraste e seletor estrito do teste foram corrigidos e retestados; três tentativas do cabeçalho encerradas."
+40,Evidências e relatório,SIM,"CSV, PDFs, screenshots, métricas, teste, matrix e relatório documentam resultados; arquivos originais não estão montados."
+41,Critérios de homologação,SIM,"15 controles independentes: 12 aprovados, 1 reprovado, 2 bloqueados e 0 pendentes; resultado parcial, sem declarar homologação."
+42,Parecer e commit incremental,SIM,Checkpoint e evidências serão publicados em commit incremental apenas com arquivos do Grupo 34.
