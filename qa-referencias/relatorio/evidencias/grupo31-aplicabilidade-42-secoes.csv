@@ -1,0 +1,43 @@
+Seção,Tema,Aplicável,Justificativa
+01,Identificação da atividade,SIM,"Escopo desta execução: Relatório de Cotações (Grupo 31), controles REL-31 registrados na matriz e evidências deste checkpoint."
+02,Perfil profissional,NÃO APLICÁVEL,Perfil do executor não altera o comportamento nem os critérios de aceitação da tela.
+03,Diretrizes de execução,SIM,"Continuidade DEV, preservação de alterações, limite de tentativas e registro de bloqueios orientaram esta etapa."
+04,Verificação e inicialização do ambiente DEV,SIM,"API Spring, PostgreSQL DEV, Flyway, Angular e Playwright são dependências diretas da execução."
+05,Engenharia reversa completa da tela,SIM,"Foram inspecionados componente, template, controller, SQL, schema e saídas reais CSV/PDF; referências visuais não estão montadas no workspace."
+06,Inventário de funcionalidades,SIM,"Foram inventariados período, tenant, quatro modelos, estados, filtros, tabela, CSV, PDF e feedback da tela."
+07,Matriz de rastreabilidade,SIM,Cada critério aplicável está separado em REL-31 na matriz e possui status/evidência próprios.
+08,Regras de negócio de oficinas mecânicas,SIM,"A tela usa somente vínculos e estados persistidos; propostas, preços e vencedores ausentes foram bloqueados sem inferência."
+09,Validação individual de todos os campos,SIM,"Datas, modelos, estados, fornecedor/veículo, intervalo inválido, opções incompatíveis e reset foram exercitados."
+10,Máscaras e documentos brasileiros,NÃO APLICÁVEL,A tela não recebe CPF/CNPJ ou outro documento digitado nem aplica máscaras.
+11,Validação completa do CRUD,NÃO APLICÁVEL,"É relatório de consulta/exportação; criação, edição e exclusão de cotações pertencem a outros fluxos."
+12,Validação de todos os botões e ações,SIM,"Visualizar, resetar, exportar CSV e baixar PDF foram exercitados; cabeçalho do PDF foi reprovado em controle próprio."
+13,"Pesquisa, filtros e tabelas",SIM,"Filtros de período, estado, modelo, fornecedor e veículo e as linhas retornadas foram testados."
+14,Status e ciclo de vida dos registros,SIM,Estado da cotação é filtro de leitura; a tela não altera o ciclo de vida do registro.
+15,Fluxos relacionados entre módulos,SIM,"Vínculos com fornecedores, veículos e O.S. são dependências de leitura diretamente exibidas pelo relatório."
+16,Jornadas operacionais de ponta a ponta,SIM,"Jornada autenticada de consulta, filtros e downloads foi executada contra serviços DEV reais."
+17,Impactos em módulos dependentes,NÃO APLICÁVEL,"A tela é somente leitura e não dispara efeitos em cadastros, estoque, compras ou O.S."
+18,Integridade transacional,NÃO APLICÁVEL,A consulta não grava dados de negócio; o runner remove fixtures sintéticas e confirmou zero resíduos.
+19,Validação do backend,SIM,"Controller, validações, tenant, consultas e Jasper foram avaliados com o backend real."
+20,Validação das APIs,SIM,"API testou período, modelos, status, filtros, validações, PDF e separação de tenant."
+21,PostgreSQL e Flyway,SIM,"PostgreSQL 16.16 DEV, schema, integridade e Flyway versão 386 foram validados; runner não executou migrations."
+22,Arquitetura e qualidade de código,SIM,"SQL parametrizado, filtros de tenant, validação de entrada e saída CSV/PDF foram revisados."
+23,Segurança da informação,SIM,"Autenticação real, recusa anônima, isolamento A/B e neutralização de fórmulas CSV foram testados."
+24,"Usuários, cargos e permissões",SIM,Controle aplicável: Admin e anônimo foram exercitados; teste autenticado sem permissão segue pendente por ausência de usuário QA restrito.
+25,Isolamento multiempresa,SIM,Playwright comparou usuários DEV dos tenants A e B e confirmou que cada consulta retorna somente os próprios dados.
+26,LGPD e auditoria,SIM,"Tenant foi isolado; CSV/PDF contêm somente campos do relatório (descrição, placa, O.S. e fornecedor), sem nome/contato de cliente."
+27,UX/UI e Design System,SIM,"Axe, teclado, estados, contraste e layout foram testados; comparação com referência está bloqueada por indisponibilidade dos originais."
+28,Tipografia e utilização de negrito,SIM,"Hierarquia visual, títulos e textos auxiliares foram revisados; contraste insuficiente foi corrigido e retestado."
+29,"Formulários, modais e drawers",SIM,Filtros de formulário existem e foram testados; não há modal ou drawer nesta tela.
+30,Feedback e estados da interface,SIM,"Resultado com dados/vazio, erro HTTP, invalidação e reset foram verificados."
+31,Responsividade,SIM,"Viewports 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px foram testados sem overflow da página."
+32,Acessibilidade,SIM,Playwright Axe terminou sem violações; foco do teclado e tabela rolável acessível foram verificados.
+33,Performance,SIM,Fixture com 1.000 itens mediu API em 555 ms e renderização em 758 ms dentro dos limites definidos.
+34,Integrações externas,NÃO APLICÁVEL,A tela não chama provedores ou serviços externos; usa somente backend e banco internos.
+35,"Relatórios, impressão e exportação",SIM,"CSV e dados/vazio do PDF foram aprovados; título, empresa, período e total no cabeçalho PDF foram reprovados."
+36,Playwright — autenticação e organização,SIM,Playwright usou o login real de Admin DEV e contextos autenticados dos tenants A/B; nenhum segredo foi versionado.
+37,Seleção de testes automatizados,SIM,Executados testes dirigidos de API/UI/performance e teste unitário Jasper; regressão de catálogo externo não é dependência deste grupo.
+38,Massa de dados e cenários negativos,SIM,"Fixture cobriu tenant A/B, status, vínculo ausente, datas inválidas, retorno vazio e 1.000 itens; cleanup terminou zerado."
+39,Ciclo de correção e regressão,SIM,Defeitos independentes foram corrigidos com testes dirigidos; cabeçalho Jasper respeitou o limite de três tentativas sem sucesso.
+40,Evidências e relatórios,SIM,"Artefatos de saída, métricas, resultados Playwright, matriz e checkpoint registram as evidências e falhas observadas."
+41,Critérios de homologação e checkpoint,SIM,"Controles possuem critérios verificáveis e status independente; Grupo 31 segue parcial por bloqueios, pendência e reprovação."
+42,"Relatório final, parecer técnico e commit",SIM,"O parecer, o checkpoint e o commit incremental registrarão o resultado parcial; publicação será verificada no remoto."

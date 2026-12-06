@@ -1399,15 +1399,21 @@ A aplicabilidade das 42 seções e os resultados por critério estão em `eviden
 
 ## Grupo 31 — Cotação
 
-**Status: PARCIAL — PENDENTE; propostas/preços, vencedores, estados de resposta, menor preço e acesso multiempresa em BLOQUEADO.**
+**Status: PARCIAL — 12 de 17 controles APROVADOS; 3 BLOQUEADOS, 1 REPROVADO e 1 PENDENTE. Não homologado integralmente.** A matriz contém cada controle verificável e seu resultado independente.
 
-Referências `31 - Cotação.png` e `31.1 - Cotação.png` analisadas; PDF localizado, sem extração nesta fase. O código e a migration V337 mostram que o módulo vigente mantém cotações, itens, vínculos de fornecedor, O.S. e status `CONFIGURANDO/ENVIADA/FINALIZADA/CANCELADA`, sem resposta/oferta ou preços por fornecedor. Implementados período por `data_criacao`, filtro nos status realmente persistidos, modelos de apresentação com itens/fornecedores/veículos/O.S., fornecedores/veículos, tabela, CSV e Jasper PDF, tudo restrito ao TenantContext. Ordenação por preço é explicitamente recusada; não há equivalência inventada entre status do screenshot e status armazenado.
+**Concluído:** PostgreSQL DEV `127.0.0.1:5434/nerisys` saudável (PostgreSQL 16.16, Flyway 31 migrations, versão 386); backend e Angular DEV saudáveis. Sem migration. API autenticada verificou período, quatro modelos, estados persistidos, filtros fornecedor/veículo, tenant A/B e recusa anônima. Playwright UI final passou 2/2 (login real + fluxo da tela): consulta, vazio, erro HTTP 500, invalidação, reset, CSV com BOM/data pt-BR/neutralização de fórmula, PDF `%PDF`, Axe sem violações, teclado e viewports 320/375/390/768/1024/1280/1440/1920 sem overflow. Performance com 1.000 linhas: API 555 ms e renderização 758 ms (limites 2 s/5 s). `RelatorioCotacoesJasperTemplateTest` passou 2/2 para PDF com linhas e vazio.
 
-Sem migration. Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi executado.
+**Reprovado:** o PDF gerado contém grupos, fornecedor, estado e itens, e o PDF vazio apresenta mensagem, mas faltam título, empresa, período e total de linhas no cabeçalho. O Playwright extraiu a saída real (`relatorio-cotacoes-31.txt`). Três tentativas da mesma causa Jasper não resolveram; foram encerradas conforme o limite da metodologia. O controle `REL-31-PDF-CABECALHO` permanece REPROVADO. Não se repetiu o ciclo.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioCotacoesController.java`; `backend/src/main/resources/reports/cotacoes_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-cotacoes/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc.ts/html`.
+**Bloqueios de domínio/acesso:** schema atual não persiste ofertas, preço por fornecedor, vencedor ou estados de resposta; a ordenação por menor preço é recusada (HTTP 400). Não se habilitou seleção de outras empresas, pois não existe política de autorização multiempresa confirmada. Teste visual lado a lado depende das referências que o inventário localiza em caminho Windows não montado. A permissão para usuário autenticado sem privilégio segue PENDENTE porque não há identidade QA restrita provisionada; o acesso anônimo foi testado e negado (403).
 
-Próximo grupo: 32.
+**Correção de acessibilidade:** Axe identificou inicialmente contraste insuficiente e tabela rolável sem foco. Os textos auxiliares receberam contraste AA, campos de data passaram a fundo claro com texto escuro, e a tabela tornou-se grupo focável com indicador de foco. Reexecução final confirmou zero violações. O teste também agora informa seletores/resumos detalhados quando Axe falhar.
+
+**Fixture DEV:** antes da criação, `0|0|0|0`; fixture: 2 fornecedores, 6 cotações, 1006 itens e 2 vínculos; após o runner, cleanup confirmou `0|0|0|0`. Nenhum dado de HML/PRD foi usado.
+
+**Evidências:** `evidencias/grupo31-validacao.md`; `evidencias/grupo31-aplicabilidade-42-secoes.csv`; `matriz-requisitos.csv`; `FrontEnd/tests/10-relatorios/central-relatorios/cotacoes.spec.ts`; `scripts/dev/test-relatorio-cotacoes.sh`; artefatos locais `FrontEnd/playwright/artifacts/relatorio-cotacoes-31.csv`, `relatorio-cotacoes-31.pdf`, `relatorio-cotacoes-31.txt`, `relatorio-cotacoes-31-performance.json`, `relatorio-cotacoes-31-ui.pdf` e capturas 390/1440.
+
+**Próximo controle:** manter o Grupo 31 parcial; retomar a correção do cabeçalho PDF somente em ciclo futuro com nova hipótese/causa, provisionar identidade QA restrita e disponibilizar as referências originais no workspace. Seguir com o Grupo 32 após registrar/publicar este checkpoint; não reexecutar controles já aprovados sem alteração relacionada.
 
 ## Grupo 32 — Curva ABC de compras
 

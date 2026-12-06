@@ -1,1 +1,177 @@
-<main class="ct-page"><header class="ct-title"><h1>Cotação</h1><p>Cotações por período, empresa, modelo, situação e critérios avançados.</p></header><section class="ct-card"><header><span>▣</span><div><h2>Escopo</h2><p>Defina o período e a empresa considerada</p></div></header><div class="inner"><strong>Filtrar período</strong><div class="grid"><label>De<input type="date" [(ngModel)]="dataInicio"></label><label>Até<input type="date" [(ngModel)]="dataFim"></label><label class="full">Empresas<select disabled><option>{{opcoes.empresaNome||'Empresa da sessão'}}</option></select><small>A consulta fica na empresa autenticada enquanto não houver permissão multiempresa comprovada.</small></label></div></div></section><section class="ct-card"><header><span class="purple">▤</span><div><h2>Conteúdo do relatório</h2><p>Escolha o modelo, as situações e a ordenação</p></div></header><div class="inner"><strong>Modelo</strong><div class="models">@for(m of [{v:'ITENS_POR_FORNECEDOR',l:'Itens por fornecedores',d:'Lista itens e fornecedores vinculados.'},{v:'FORNECEDORES_POR_ITEM',l:'Fornecedores por itens',d:'Agrupa itens pelo fornecedor atribuído.'},{v:'VEICULO_POR_COTACAO',l:'Veículo por cotação',d:'Organiza por veículo da O.S. vinculada.'},{v:'OS_POR_COTACAO',l:'O.S. por cotação',d:'Organiza pelas ordens de serviço vinculadas.'}];track m.v){<label><input type="radio" name="modelo" [value]="m.v" [(ngModel)]="modelo"><span><b>{{m.l}}</b><small>{{m.d}}</small></span></label>}</div><label class="order"><input type="checkbox" disabled> <span><b>Ordenar por menor preço</b><small>Propostas/preços por fornecedor não são persistidos no modelo atual.</small></span></label><strong>Situações persistidas no sistema</strong><p class="note">Os estados do fluxo mostrados na imagem (aguardando ofertas, respondido e vencedor) não existem na tabela cotacoes atual. Estes filtros usam apenas os estados realmente gravados.</p><div class="chips">@for(s of opcoes.situacoesPersistidas;track s){<label><input type="checkbox" [checked]="situacoes.includes(s)" (change)="alternar(s)">{{s}}</label>}</div></div></section><details class="ct-card advanced" open><summary><b>Filtros avançados</b><small>Selecione fornecedores e veículos vinculados</small></summary><div class="grid"><label>Fornecedores<select multiple [(ngModel)]="fornecedorIds">@for(f of opcoes.fornecedores;track f.id){<option [ngValue]="f.id">{{f.nome}}</option>}</select></label><label>Veículos<select multiple [(ngModel)]="veiculoIds">@for(v of opcoes.veiculos;track v.id){<option [ngValue]="v.id">{{v.nome}}</option>}</select></label></div></details>@if(erro){<p class="error" role="alert">{{erro}}</p>}@if(consultado){<section class="ct-card result"><header><div><h2>Resultado</h2><p>{{linhas.length}} linha(s) · {{opcoes.empresaNome}}</p></div></header>@if(linhas.length){<div class="table-wrap"><table><thead><tr><th>Grupo</th><th>Cotação</th><th>Data</th><th>Situação</th><th>Item</th><th>Fornecedor atribuído</th><th>O.S.</th><th>Veículo</th><th>Qtd.</th></tr></thead><tbody>@for(l of linhas;track $index){<tr><td>{{l.grupo}}</td><td>{{l.cotacaoId}}</td><td>{{l.dataCriacao}}</td><td>{{l.situacao}}</td><td>{{l.tipoItem}} · {{l.descricao}}</td><td>{{l.fornecedor||'—'}}</td><td>{{l.ordemServico||'—'}}</td><td>{{l.placa||'—'}}</td><td>{{l.quantidade}}</td></tr>}</tbody></table></div>}@else{<p class="empty">Nenhuma cotação corresponde aos filtros.</p>}</section>}<footer class="actions"><button type="button" class="reset" (click)="resetar()">⌁ &nbsp; Resetar filtros</button><span></span><button type="button" (click)="visualizar()" [disabled]="carregando||!situacoes.length">◉ &nbsp; {{carregando?'Consultando…':'Visualizar'}}</button><button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado">▣ &nbsp; Exportar CSV</button><button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado||carregando">▧ &nbsp; Baixar PDF</button></footer></main>
+<section class="ct-page" aria-labelledby="ct-title">
+  <header class="ct-title">
+    <h1 id="ct-title">Cotação</h1>
+    <p>Cotações por período, empresa, modelo, situação e critérios avançados.</p>
+  </header>
+
+  <section class="ct-card" aria-labelledby="ct-scope-title">
+    <header>
+      <span aria-hidden="true">▣</span>
+      <div>
+        <h2 id="ct-scope-title">Escopo</h2>
+        <p>Defina o período e a empresa considerada.</p>
+      </div>
+    </header>
+    <div class="inner">
+      <strong>Filtrar período</strong>
+      <div class="grid">
+        <label for="ct-date-start">
+          De
+          <input id="ct-date-start" type="date" [(ngModel)]="dataInicio"
+            [disabled]="carregando" (ngModelChange)="invalidarResultado()">
+        </label>
+        <label for="ct-date-end">
+          Até
+          <input id="ct-date-end" type="date" [(ngModel)]="dataFim"
+            [disabled]="carregando" (ngModelChange)="invalidarResultado()">
+        </label>
+        <label class="full" for="ct-company">
+          Empresa
+          <select id="ct-company" disabled aria-label="Empresa da sessão">
+            <option>{{opcoes.empresaNome || 'Empresa da sessão'}}</option>
+          </select>
+          <small>A consulta fica na empresa autenticada enquanto não houver permissão multiempresa comprovada.</small>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section class="ct-card" aria-labelledby="ct-content-title">
+    <header>
+      <span class="purple" aria-hidden="true">▤</span>
+      <div>
+        <h2 id="ct-content-title">Conteúdo do relatório</h2>
+        <p>Escolha o modelo e as situações persistidas.</p>
+      </div>
+    </header>
+    <div class="inner">
+      <strong>Modelo de organização</strong>
+      <div class="models">
+        <label>
+          <input type="radio" name="ct-model" value="ITENS_POR_FORNECEDOR"
+            [ngModel]="modelo" (ngModelChange)="definirModelo($event)" [disabled]="carregando">
+          <span><b>Itens por fornecedor</b><small>Lista itens e fornecedores vinculados.</small></span>
+        </label>
+        <label>
+          <input type="radio" name="ct-model" value="FORNECEDORES_POR_ITEM"
+            [ngModel]="modelo" (ngModelChange)="definirModelo($event)" [disabled]="carregando">
+          <span><b>Fornecedores por item</b><small>Agrupa cada item pelo fornecedor atribuído.</small></span>
+        </label>
+        <label>
+          <input type="radio" name="ct-model" value="VEICULO_POR_COTACAO"
+            [ngModel]="modelo" (ngModelChange)="definirModelo($event)" [disabled]="carregando">
+          <span><b>Veículo por cotação</b><small>Organiza pelo veículo da O.S. vinculada.</small></span>
+        </label>
+        <label>
+          <input type="radio" name="ct-model" value="OS_POR_COTACAO"
+            [ngModel]="modelo" (ngModelChange)="definirModelo($event)" [disabled]="carregando">
+          <span><b>O.S. por cotação</b><small>Organiza pelas ordens de serviço vinculadas.</small></span>
+        </label>
+      </div>
+
+      <label class="order">
+        <input type="checkbox" disabled>
+        <span><b>Ordenar por menor preço</b><small>Propostas e preços por fornecedor não são persistidos no modelo atual.</small></span>
+      </label>
+
+      <strong>Situações persistidas no sistema</strong>
+      <p class="note">Os estados da referência (aguardando ofertas, respondido e vencedor) não existem na tabela atual. Os filtros usam somente os estados gravados.</p>
+      <div class="chips" aria-label="Situações da cotação">
+        @for (situacao of opcoes.situacoesPersistidas; track situacao) {
+          <label>
+            <input type="checkbox" [checked]="situacoes.includes(situacao)"
+              [disabled]="carregando" (change)="alternarSituacao(situacao)">
+            {{situacao}}
+          </label>
+        }
+      </div>
+    </div>
+  </section>
+
+  <details class="ct-card advanced" open>
+    <summary><b>Filtros avançados</b><small>Selecione fornecedores e veículos vinculados.</small></summary>
+    <div class="grid">
+      <label for="ct-suppliers">
+        Fornecedores
+        <select id="ct-suppliers" multiple [(ngModel)]="fornecedorIds"
+          [disabled]="carregando || carregandoOpcoes" (ngModelChange)="invalidarResultado()">
+          @for (fornecedor of opcoes.fornecedores; track fornecedor.id) {
+            <option [ngValue]="fornecedor.id">{{fornecedor.nome}}</option>
+          }
+        </select>
+      </label>
+      <label for="ct-vehicles">
+        Veículos
+        <select id="ct-vehicles" multiple [(ngModel)]="veiculoIds"
+          [disabled]="carregando || carregandoOpcoes" (ngModelChange)="invalidarResultado()">
+          @for (veiculo of opcoes.veiculos; track veiculo.id) {
+            <option [ngValue]="veiculo.id">{{veiculo.nome}}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </details>
+
+  @if (erro) {
+    <p class="error" role="alert">{{erro}}</p>
+  }
+
+  @if (consultado) {
+    <section class="ct-card result" aria-labelledby="ct-result-title" aria-live="polite">
+      <header>
+        <div>
+          <h2 id="ct-result-title">Resultado</h2>
+          <p>{{linhas.length}} linha(s) · {{opcoes.empresaNome}}</p>
+        </div>
+      </header>
+      @if (linhas.length) {
+        <div class="table-wrap" role="group" aria-label="Tabela de resultados de cotações" tabindex="0">
+          <table>
+            <caption class="sr-only">Cotações e itens vinculados no período consultado</caption>
+            <thead>
+              <tr>
+                <th scope="col">Grupo</th>
+                <th scope="col">Cotação</th>
+                <th scope="col">Data</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Item</th>
+                <th scope="col">Fornecedor atribuído</th>
+                <th scope="col">O.S.</th>
+                <th scope="col">Veículo</th>
+                <th scope="col">Quantidade</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (linha of linhas; track linha.cotacaoId + ':' + linha.itemId + ':' + linha.fornecedor) {
+                <tr>
+                  <td>{{linha.grupo}}</td>
+                  <td>{{linha.cotacaoId}}</td>
+                  <td>{{linha.dataCriacao | date:'dd/MM/yyyy':'UTC'}}</td>
+                  <td>{{linha.situacao}}</td>
+                  <td>{{linha.tipoItem}} · {{linha.descricao}}</td>
+                  <td>{{linha.fornecedor || '—'}}</td>
+                  <td>{{linha.ordemServico || '—'}}</td>
+                  <td>{{linha.placa || '—'}}</td>
+                  <td>{{linha.quantidade}}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">Nenhuma cotação corresponde aos filtros.</p>
+      }
+    </section>
+  }
+
+  <footer class="actions">
+    <button type="button" class="reset" (click)="resetar()" [disabled]="carregando">⌁ &nbsp; Resetar filtros</button>
+    <span></span>
+    <button type="button" (click)="visualizar()"
+      [disabled]="carregando || carregandoOpcoes || !opcoes.empresaId || !situacoes.length || !periodoValido">
+      ◉ &nbsp; {{carregando ? 'Consultando…' : 'Visualizar'}}
+    </button>
+    <button type="button" class="export" (click)="exportarCsv()" [disabled]="!consultado || carregando">▣ &nbsp; Exportar CSV</button>
+    <button type="button" class="primary" (click)="baixarPdf()" [disabled]="!consultado || carregando">▧ &nbsp; Baixar PDF</button>
+  </footer>
+</section>
