@@ -1,0 +1,9 @@
+# Engenharia e UX/UI
+## Frontend
+Preservar Next.js, React, TypeScript, Tailwind e shadcn/ui; confirmar versões e arquitetura efetivas. Reutilizar componentes, tokens, rotas, serviços e padrões existentes. Separar servidor/cliente conforme necessidade, não enviar segredos ao bundle, validar entradas no servidor, tratar erros e estados de loading, vazio, offline, sessão expirada e acesso negado. Evitar fetch duplicado, cache compartilhado de dados pessoais, hidratação inconsistente, `any` sem justificativa e lógica de negócio duplicada. Validar lint, tipos, build e contratos.
+## Design e acessibilidade
+Consultar design system canônico, usar componentes shadcn reais, hierarquia visual, espaçamento consistente, ações claras e linguagem pt-BR. Validar viewport 320/768/1440, zoom 200%, teclado, foco visível, leitura por tecnologia assistiva, labels e mensagens associadas aos campos, contraste WCAG 2.2 AA, reflow e alvos de interação. Não usar cor como único sinal. Testar estados de carregamento, vazio, erro, sucesso, confirmação e navegação. Revisão visual por screenshots reais; automação não substitui verificação manual.
+## Backend e dados
+Preservar Spring Boot/PostgreSQL compartilhados e Flyway. Usar DTOs, validação, contratos REST, serviços transacionais, autorização por recurso, constraints e índices justificados. Verificar N+1, paginação, concorrência, integridade referencial, idempotência, auditoria e compatibilidade com o SaaS. Nunca editar migration aplicada para resolver divergência; criar migration incremental aprovada e testar em PostgreSQL isolado. Não alterar schema ou arquitetura por conveniência.
+## Revisão
+Conferir impacto em rotas, componentes, APIs, JPA, SQL, permissões, logs, acessibilidade e desempenho. Usar métricas reais antes de declarar melhoria; registrar baseline e resultado. Não inventar metas de performance aprovadas.
