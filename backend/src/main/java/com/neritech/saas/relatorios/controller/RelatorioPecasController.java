@@ -65,15 +65,15 @@ public class RelatorioPecasController {
         String ordenar=ordenarInformado.toUpperCase(Locale.ROOT);String ordem=switch(ordenar){case "CODIGO","CODIGO_INTERNO"->"p.codigo_interno, p.nome";case "LOCALIZACAO"->"coalesce(es.localizacao,''),p.nome";case "DESCRICAO"->"p.nome,p.id";default->throw new IllegalArgumentException("Ordenação inválida.");};
         var p=new MapSqlParameterSource().addValue("empresa",e).addValue("descricao",descricao==null?"":descricao.trim()).addValue("fabricantes",fabricantes==null?List.of():fabricantes)
                 .addValue("ocultarZero",ocultarZero).addValue("localDe",localDe==null?"":localDe.trim()).addValue("localAte",localAte==null?"":localAte.trim());
-        String filtroMarca=fabricantes==null||fabricantes.isEmpty()?"":"and coalesce(p.marca,'') in (:fabricantes)";
+        String filtroMarca=fabricantes==null||fabricantes.isEmpty()?"":"and coalesce(trim(p.marca),'') in (:fabricantes)";
         String sql="""
-            select p.id as produto_id,p.nome as descricao,p.codigo_interno as codigo,p.codigo_fabricante as codigo_fabricante,coalesce(p.marca,'') as fabricante,
+            select p.id as produto_id,p.nome as descricao,p.codigo_interno as codigo,p.codigo_fabricante as codigo_fabricante,coalesce(trim(p.marca),'') as fabricante,
                    coalesce(es.localizacao,'') as localizacao,coalesce(es.quantidade_atual,0) as saldo,coalesce(p.preco_custo,0) as preco_custo,
                    coalesce(es.custo_real,0) as custo_real,coalesce(p.preco_venda,0) as preco_venda,coalesce(p.aplicacao,'') as aplicacao,
                    coalesce(pf.cfop,'') as cfop,coalesce(p.ativo,false) as ativo
               from produtos p left join estoques es on es.empresa_id=p.empresa_id and es.produto_id=p.id
               left join produtos_fiscais pf on pf.empresa_id=p.empresa_id and pf.produto_id=p.id
-             where p.empresa_id=:empresa and coalesce(p.tipo_produto,'PECA')='PECA' and p.nome ilike '%'||:descricao||'%'
+             where p.empresa_id=:empresa and coalesce(p.tipo_produto,'PECA')='PECA' and p.nome ilike '%%'||:descricao||'%%'
                and (not :ocultarZero or coalesce(es.quantidade_atual,0)<>0)
                and (:localDe='' or coalesce(es.localizacao,'')>=:localDe) and (:localAte='' or coalesce(es.localizacao,'')<=:localAte)
                %s

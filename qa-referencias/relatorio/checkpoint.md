@@ -1566,15 +1566,30 @@ Correções e retestes desta etapa: `GROUP BY` de `FUNCIONARIO_INSUMOS`; omissã
 
 ## Grupo 37 — Peças
 
-**Status: PARCIAL — PENDENTE; relação de subgrupos e autorização multiempresa em BLOQUEADO.**
+**Status: PARCIAL — 11 controles APROVADOS, 1 REPROVADO e 3 BLOQUEADOS; 0 PENDENTES.** O cabeçalho/metadados do PDF estão reprovados. Fidelidade visual, seleção multiempresa e filtro de subgrupo permanecem bloqueados. Não declarar homologação integral.
 
-As imagens `37 - peças.png` e `37.1 - peças.png` foram analisadas individualmente. Implementados consulta de peças da empresa da sessão, descrição, fabricantes (valores `produtos.marca`), ordenação por descrição/código interno/localização, ocultação de saldo zero, opções de detalhamento, localização inicial/final, resultado tabular, CSV e Jasper. Dados vêm de `produtos`, `estoques` e `produtos_fiscais`; aplicação usa o texto persistido em `produtos.aplicacao`, sem inferir vínculo a veículos. CFOP usa `produtos_fiscais.cfop`; custo real usa `estoques.custo_real`. Sem migration.
+### Implementação e validação
 
-A seleção de empresas da referência não foi habilitada sem autorização multiempresa comprovada. O cadastro de grupos/subgrupos não possui FK para produto; opções são apresentadas inativas e a API recusa IDs. Nenhum teste, build, servidor, PostgreSQL/Flyway, PDF renderizado ou comparação foi executado.
+- Consulta de leitura tenant-scoped sobre `produtos`, `estoques` e `produtos_fiscais`; descrição, fabricante, ordenação, saldo zero, localização, aplicação, custo real e CFOP validados com fixture QA37.
+- Corrigidos `%` do SQL interpretados por `String.formatted()`, parâmetros indefinidos serializados pelo Angular, fabricante com espaços periféricos, landmarks duplicados e contraste dos campos. JRXML corrigido para ordem de bandas e campos/opções condicionais.
+- PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`; Flyway 31 migrations até V386, sem migration nova. Health checks do backend e Angular passaram antes dos testes.
+- Playwright API e autenticação real passaram; validou filtros, detalhes, injeção SQL sem ampliação, empresa A/B, recusa de tenant externo, anônimo e ator sem permissão.
+- Playwright UI executou resultado, Axe/foco, oito larguras, CSV, PDF preenchido/resumido/vazio, erro 500 e reset. Os demais assertions passaram; a única soft failure foi a ausência de `Peças - detalhado` no PDF. A extração também não contém empresa/total.
+- PDF detalhado contém linhas, fabricante, código fabricante, saldo, custos, preço, CFOP e aplicação; o PDF resumido omite opcionais, e o vazio contém “Nenhuma peça encontrada.”. CSV tem BOM e neutraliza `=`, `+`, `-`, `@`.
+- Playwright de volume passou: 1.000 linhas; API 484 ms, renderização Angular 585 ms (limites 2.000/5.000 ms). Fixture criada/removida em cada execução; cleanup final confirmou zero linhas QA em produtos, estoques e dados fiscais.
+- A retomada confirmou a branch `neritech/master` e validou a integridade do DEV. Os serviços foram inicializados junto da suíte, porque processos de sessão separados terminavam ao fechar o comando; nenhum serviço de HML/PRD foi usado.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioPecasController.java`; `backend/src/main/resources/reports/pecas_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-pecas/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts/html`.
+### Controles independentes
 
-Próximo grupo: 38 — Insumos.
+- `REL-37-TENANT`, `REL-37-FILTROS`, `REL-37-VALIDACAO`, `REL-37-DETALHES`, `REL-37-UI-ESTADOS`, `REL-37-ACESSIBILIDADE`, `REL-37-RESPONSIVIDADE`, `REL-37-CSV`, `REL-37-PDF-DADOS`, `REL-37-INTEGRIDADE` e `REL-37-PERFORMANCE`: APROVADOS.
+- `REL-37-PDF-CABECALHO`: REPROVADO; título, empresa e total não aparecem no PDF Jasper extraído. A ausência do cabeçalho já foi registrada em outros relatórios; não foi repetida a mesma sequência de alterações sem hipótese técnica nova.
+- `REL-37-MULTIEMPRESA`: BLOQUEADO, sem política documentada de autorização cross-tenant.
+- `REL-37-SUBGRUPOS`: BLOQUEADO, sem relação persistida entre produto e `subgrupos_pecas`.
+- `REL-37-FIDELIDADE-VISUAL`: BLOQUEADO, pois os PNGs originais constam em caminho Windows externo e não estão montados no workspace.
+
+Aplicabilidade das 42 seções: 36 aplicáveis e 6 não aplicáveis, justificadas em `evidencias/grupo37-aplicabilidade-42-secoes.csv`. Evidência detalhada: `evidencias/grupo37-validacao.md`; spec e runner: `FrontEnd/tests/10-relatorios/central-relatorios/pecas.spec.ts` e `scripts/dev/test-relatorio-pecas.sh`. Artefatos binários permanecem locais em `FrontEnd/playwright/artifacts/relatorio-pecas-37*`.
+
+**Próxima retomada:** investigar o cabeçalho Jasper somente com hipótese nova; os bloqueios restantes dependem da política de acesso multiempresa, da relação de domínio de subgrupos e das imagens de referência.
 
 ## Grupo 38 — Insumos
 
