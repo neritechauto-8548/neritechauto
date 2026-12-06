@@ -1,12 +1,12 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { NivelCombustivel } from '../../os/models/os.models';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
-export interface VeiculoInspecaoOpcao { id: number; placa: string; modelo: string; cliente: string; }
+export interface VeiculoInspecaoOpcao { id: number; placa: string; modelo: string; tipoVeiculo: string; cliente: string; }
 export interface InspecaoResumo {
-  id: number; veiculoId: number; veiculoPlaca: string; veiculoModelo: string; cliente: string;
+  id: number; veiculoId: number; veiculoPlaca: string; veiculoModelo: string; tipoVeiculo: string; cliente: string;
   checklistId: number; checklist: string; origem: string; status: string; prioridade: string;
   inspetor: string; revisor?: string; prazo?: string; visibilidade: string; observacoes?: string;
   ordemServicoId?: number; dataCadastro: string; dataAtualizacao: string;
@@ -33,40 +33,41 @@ export interface InspecaoPublica { inspecao: InspecaoResumo; itens: InspecaoItem
 export class ChecklistInspecaoService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.baseUrl}/v1/checklists/inspecoes`;
+  private readonly errorHeaders = new HttpHeaders({ 'X-Skip-Toast': 'true' });
 
   veiculos(busca = ''): Observable<VeiculoInspecaoOpcao[]> {
-    return this.http.get<VeiculoInspecaoOpcao[]>(`${this.base}/veiculos`, { params: { busca } });
+    return this.http.get<VeiculoInspecaoOpcao[]>(`${this.base}/veiculos`, { params: { busca }, headers: this.errorHeaders });
   }
 
-  listar(filters: { status?: string; busca?: string; origem?: string; prioridade?: string; somenteComEvidencia?: boolean; page?: number; size?: number }): Observable<PaginaInspecoes> {
+  listar(filters: { status?: string; busca?: string; tipoVeiculo?: string; origem?: string; prioridade?: string; somenteComEvidencia?: boolean; page?: number; size?: number }): Observable<PaginaInspecoes> {
     let params = new HttpParams();
     Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value)); });
-    return this.http.get<PaginaInspecoes>(this.base, { params });
+    return this.http.get<PaginaInspecoes>(this.base, { params, headers: this.errorHeaders });
   }
 
-  obter(id: number): Observable<InspecaoDetalhe> { return this.http.get<InspecaoDetalhe>(`${this.base}/${id}`); }
-  criar(request: CriarInspecaoRequest): Observable<InspecaoDetalhe> { return this.http.post<InspecaoDetalhe>(this.base, request); }
+  obter(id: number): Observable<InspecaoDetalhe> { return this.http.get<InspecaoDetalhe>(`${this.base}/${id}`, { headers: this.errorHeaders }); }
+  criar(request: CriarInspecaoRequest): Observable<InspecaoDetalhe> { return this.http.post<InspecaoDetalhe>(this.base, request, { headers: this.errorHeaders }); }
   atualizarItem(id: number, itemId: number, request: { resultado: string; observacao?: string }): Observable<InspecaoItem> {
-    return this.http.put<InspecaoItem>(`${this.base}/${id}/itens/${itemId}`, request);
+    return this.http.put<InspecaoItem>(`${this.base}/${id}/itens/${itemId}`, request, { headers: this.errorHeaders });
   }
   adicionarItem(id: number, request: { descricao: string; prioridade: string; produtoId?: number; servicoId?: number }): Observable<InspecaoItem> {
-    return this.http.post<InspecaoItem>(`${this.base}/${id}/itens`, request);
+    return this.http.post<InspecaoItem>(`${this.base}/${id}/itens`, request, { headers: this.errorHeaders });
   }
-  removerItem(id: number, itemId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}/itens/${itemId}`); }
+  removerItem(id: number, itemId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}/itens/${itemId}`, { headers: this.errorHeaders }); }
   adicionarEvidencia(id: number, itemId: number, file: File): Observable<Evidencia> {
     const body = new FormData(); body.append('arquivo', file, file.name);
-    return this.http.post<Evidencia>(`${this.base}/${id}/itens/${itemId}/evidencias`, body);
+    return this.http.post<Evidencia>(`${this.base}/${id}/itens/${itemId}/evidencias`, body, { headers: this.errorHeaders });
   }
-  compartilhar(id: number): Observable<Compartilhamento> { return this.http.post<Compartilhamento>(`${this.base}/${id}/compartilhar`, {}); }
+  compartilhar(id: number): Observable<Compartilhamento> { return this.http.post<Compartilhamento>(`${this.base}/${id}/compartilhar`, {}, { headers: this.errorHeaders }); }
   fechar(id: number, modo: 'SEM_REGISTRO' | 'ORDEM_SERVICO', dadosOs?: {
     quilometragemEntrada: number | null;
     nivelCombustivelEntrada: NivelCombustivel | null;
   }): Observable<Fechamento> {
-    return this.http.post<Fechamento>(`${this.base}/${id}/fechar`, { modo, ...dadosOs });
+    return this.http.post<Fechamento>(`${this.base}/${id}/fechar`, { modo, ...dadosOs }, { headers: this.errorHeaders });
   }
-  publico(token: string): Observable<InspecaoPublica> { return this.http.get<InspecaoPublica>(`${this.base}/publico/${encodeURIComponent(token)}`); }
-  checklistEmBranco(): Observable<Blob> { return this.http.get(`${environment.baseUrl}/v1/relatorios/checklist-em-branco`, { responseType: 'blob' }); }
+  publico(token: string): Observable<InspecaoPublica> { return this.http.get<InspecaoPublica>(`${this.base}/publico/${encodeURIComponent(token)}`, { headers: this.errorHeaders }); }
+  checklistEmBranco(): Observable<Blob> { return this.http.get(`${environment.baseUrl}/v1/relatorios/checklist-em-branco`, { responseType: 'blob', headers: this.errorHeaders }); }
   responder(token: string, resposta: 'APROVADO'|'RECUSADO', assinatura?: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/publico/${encodeURIComponent(token)}/resposta`, { resposta, assinatura });
+    return this.http.post<void>(`${this.base}/publico/${encodeURIComponent(token)}/resposta`, { resposta, assinatura }, { headers: this.errorHeaders });
   }
 }

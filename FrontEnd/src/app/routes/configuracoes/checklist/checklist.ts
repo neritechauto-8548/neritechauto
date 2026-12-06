@@ -21,6 +21,7 @@ import { ChecklistService, ChecklistRequest } from './checklist.service';
 import { ItChecklistOsService, ItChecklistOsRequest, ItChecklistOsResponse } from './it-checklist-os.service';
 import { ChecklistInspecaoService, InspecaoResumo } from './checklist-inspecao.service';
 import { InspecaoDialog } from './inspecao-dialog';
+import { CHECKLIST_TIPOS_VEICULO } from './checklist-types';
 
 @Component({
   selector: 'app-checklist',
@@ -64,6 +65,7 @@ export class Checklist implements OnInit {
   exibirSituacao = true;
   exibirCliente = true;
   itensAbertos = new Set<number>();
+  readonly tiposVeiculo = CHECKLIST_TIPOS_VEICULO;
 
   alternarItens(id: number): void {
     const next = new Set(this.itensAbertos);
@@ -90,21 +92,21 @@ export class Checklist implements OnInit {
   selecionarAba(aba: 'Veículos' | 'Personalizado'): void {
     this.abaAtiva = aba;
     this.busca = '';
+    this.tipoVeiculoFiltro = '';
     if (aba === 'Veículos') this.carregarInspecoes();
   }
 
   get inspecoesFiltradas(): InspecaoResumo[] {
     const termo = this.busca.trim().toLocaleLowerCase('pt-BR');
-    return this.inspecoes.filter(i => (!termo || `${i.id} ${i.veiculoPlaca} ${i.veiculoModelo} ${i.cliente} ${i.checklist}`.toLocaleLowerCase('pt-BR').includes(termo))
-      && (!this.tipoVeiculoFiltro || i.veiculoModelo.toLocaleLowerCase('pt-BR').includes(this.tipoVeiculoFiltro.toLocaleLowerCase('pt-BR'))));
+    return this.inspecoes.filter(i => !termo || `${i.id} ${i.veiculoPlaca} ${i.veiculoModelo} ${i.cliente} ${i.checklist}`.toLocaleLowerCase('pt-BR').includes(termo));
   }
 
   carregarInspecoes(): void {
     this.carregandoInspecoes = true;
     const status = this.statusInspecao || undefined;
-    this.inspecaoService.listar({ status, busca: this.busca, page: 0, size: 100 }).subscribe({
+    this.inspecaoService.listar({ status, busca: this.busca, tipoVeiculo: this.tipoVeiculoFiltro || undefined, page: 0, size: 100 }).subscribe({
       next: page => { this.inspecoes = page.content || []; this.carregandoInspecoes = false; },
-      error: err => { this.carregandoInspecoes = false; this.messageService.add({ severity: 'error', summary: 'Falha ao carregar inspeções', detail: err?.error?.message || 'Verifique sua permissão e tente novamente.' }); },
+      error: err => { this.carregandoInspecoes = false; this.messageService.add({ severity: 'error', summary: 'Falha ao carregar inspeções', detail: this.mensagemErro(err, 'Não foi possível carregar as inspeções.') }); },
     });
   }
 
@@ -129,10 +131,10 @@ export class Checklist implements OnInit {
   }
 
   tipoVeiculoTexto(tipo: string): string {
-    return ({ CARRO: 'Carro', HATCH: 'Hatch', SEDAN: 'Sedan', SUV: 'SUV', PICKUP: 'Pickup', MOTO: 'Moto', MOTO_NAKED: 'Moto Naked', MOTO_SCOOTER: 'Moto Scooter', MOTO_ESPORTIVA: 'Moto Esportiva', MOTO_OFF_ROAD: 'Moto Off-Road', CAMINHAO: 'Caminhão', CAMINHAO_BAU: 'Caminhão Baú', UTILITARIO: 'Utilitário', OUTRO: 'Outro' } as Record<string, string>)[tipo] || tipo;
+    return this.tiposVeiculo.find(opcao => opcao.value === tipo)?.label || tipo;
   }
 
-  statusTexto(status: string): string { return ({ PENDENTE: 'Rascunho', EM_EXECUCAO: 'Em execução', EM_REVISAO: 'Em revisão', CONCLUIDA: 'Autorizado', RECUSADA: 'Recusado' } as Record<string, string>)[status] || status; }
+  statusTexto(status: string): string { return ({ PENDENTE: 'Rascunho', EM_EXECUCAO: 'Em execução', EM_REVISAO: 'Em revisão', CONCLUIDA: 'Concluída', RECUSADA: 'Recusado' } as Record<string, string>)[status] || status; }
 
   contar(id: number, tipo: 'servico'|'produto'): number {
     const inspe = this.inspecoes.find(item => item.id === id);
@@ -152,9 +154,8 @@ export class Checklist implements OnInit {
         setTimeout(() => URL.revokeObjectURL(url), 0);
         this.messageService.add({ severity: 'success', summary: 'Checklist pronto', detail: 'O PDF foi gerado pelo JasperReports.' });
       },
-      error: async err => {
-        const detail = err?.error instanceof Blob ? await err.error.text() : '';
-        this.messageService.add({ severity: 'error', summary: 'Falha ao gerar checklist', detail: detail || 'Verifique sua permissão e tente novamente.' });
+      error: err => {
+        this.messageService.add({ severity: 'error', summary: 'Falha ao gerar checklist', detail: this.mensagemErro(err, 'Não foi possível gerar o checklist em branco.') });
       },
     });
   }
@@ -189,18 +190,18 @@ export class Checklist implements OnInit {
               modelo.loaded = true;
               this.modelos = [...this.modelos];
             },
-            error: err => {
-              console.error(`Erro ao carregar itens para o checklist ${modelo.id}:`, err);
+            error: () => {
               modelo.loading = false;
-              modelo.loaded = true;
+              modelo.loaded = false;
               this.modelos = [...this.modelos];
+              this.messageService.add({ severity: 'error', summary: 'Falha ao carregar itens', detail: 'Não foi possível carregar os itens de um checklist. Tente novamente.' });
             }
           });
         });
       },
       error: (err) => {
-        console.error('Erro ao listar checklists', err);
         this.loading = false;
+        this.messageService.add({ severity: 'error', summary: 'Falha ao carregar checklists', detail: this.mensagemErro(err, 'Não foi possível carregar os checklists.') });
       }
     });
   }
@@ -224,7 +225,7 @@ export class Checklist implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Checklist criado com sucesso' });
           },
           error: (err) => {
-            console.error('Erro ao criar checklist', err);
+        this.messageService.add({ severity: 'error', summary: 'Falha ao criar checklist', detail: this.mensagemErro(err, 'Não foi possível criar o checklist.') });
           }
         });
       }
@@ -253,7 +254,7 @@ export class Checklist implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Checklist atualizado com sucesso' });
           },
           error: (err) => {
-            console.error('Erro ao atualizar checklist', err);
+            this.messageService.add({ severity: 'error', summary: 'Falha ao atualizar checklist', detail: this.mensagemErro(err, 'Não foi possível atualizar o checklist.') });
           }
         });
       }
@@ -277,7 +278,7 @@ export class Checklist implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Checklist removido com sucesso' });
           },
           error: (err) => {
-            console.error('Erro ao excluir checklist', err);
+            this.messageService.add({ severity: 'error', summary: 'Falha ao excluir checklist', detail: this.mensagemErro(err, 'Não foi possível excluir o checklist. A inspeção pode ter histórico vinculado.') });
           }
         });
       }
@@ -304,7 +305,7 @@ export class Checklist implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Item adicionado com sucesso' });
           },
           error: (err) => {
-            console.error('Erro ao adicionar item', err);
+            this.messageService.add({ severity: 'error', summary: 'Falha ao adicionar item', detail: this.mensagemErro(err, 'Não foi possível adicionar o item.') });
           }
         });
       }
@@ -333,7 +334,7 @@ export class Checklist implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Item atualizado com sucesso' });
           },
           error: (err) => {
-            console.error('Erro ao atualizar item', err);
+            this.messageService.add({ severity: 'error', summary: 'Falha ao atualizar item', detail: this.mensagemErro(err, 'Não foi possível atualizar o item.') });
           }
         });
       }
@@ -359,7 +360,7 @@ export class Checklist implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Item removido com sucesso' });
           },
           error: (err) => {
-            console.error('Erro ao excluir item', err);
+            this.messageService.add({ severity: 'error', summary: 'Falha ao excluir item', detail: this.mensagemErro(err, 'Não foi possível excluir o item.') });
           }
         });
       }
@@ -382,8 +383,19 @@ export class Checklist implements OnInit {
       },
       error: () => {
         modelo.loading = false;
+        this.messageService.add({ severity: 'error', summary: 'Falha ao carregar itens', detail: 'Não foi possível carregar os itens do checklist. Tente novamente.' });
       }
     });
+  }
+
+  private mensagemErro(err: any, fallback: string): string {
+    if (err?.status === 0) return 'Sem conexão com o servidor. Verifique sua rede e tente novamente.';
+    if (err?.status === 401) return 'Sua sessão expirou. Entre novamente para continuar.';
+    if (err?.status === 403) return 'Seu usuário não tem permissão para executar esta ação.';
+    if (err?.status === 404) return 'O registro não foi encontrado ou não está mais disponível.';
+    const detail = err?.error?.message;
+    if ((err?.status === 400 || err?.status === 409) && typeof detail === 'string' && detail.trim()) return detail.slice(0, 240);
+    return fallback;
   }
 
   getItemText(item: ItChecklistOsResponse): string {

@@ -29,7 +29,7 @@ import java.util.UUID;
 @Transactional
 public class InspecaoVeiculoService {
     private static final String INSPECAO_SELECT = """
-        select i.id, i.empresa_id, i.veiculo_id, v.placa,
+        select i.id, i.empresa_id, i.veiculo_id, v.placa, coalesce(v.tipo_veiculo, '') as tipo_veiculo,
                coalesce(m.nome, '') as modelo, coalesce(c.nome_completo, c.nome_fantasia, c.razao_social, '') as cliente,
                i.checklist_id, i.nome_checklist_snapshot, i.origem, i.status, i.prioridade,
                i.inspetor, i.revisor, i.prazo, i.visibilidade, i.observacoes,
@@ -68,19 +68,19 @@ public class InspecaoVeiculoService {
         Long empresa = TenantAccess.requireCurrent();
         String termo = busca == null ? "" : busca.trim();
         return jdbc.query("""
-            select v.id, v.placa, coalesce(m.nome,''),
+            select v.id, v.placa, coalesce(m.nome,''), coalesce(v.tipo_veiculo,''),
                    coalesce(c.nome_completo,c.nome_fantasia,c.razao_social,'')
               from veiculos v join cliente c on c.id=v.cliente_id
               left join modelos_veiculos m on m.id=v.modelo_id
              where v.empresa_id=? and (?='' or v.placa ilike ? or coalesce(v.chassi,'') ilike ?
                     or coalesce(m.nome,'') ilike ? or coalesce(c.nome_completo,c.nome_fantasia,c.razao_social,'') ilike ?)
              order by v.placa limit 30
-            """, (rs, n) -> new VeiculoOpcao(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)),
+            """, (rs, n) -> new VeiculoOpcao(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)),
             empresa, termo, "%" + termo + "%", "%" + termo + "%", "%" + termo + "%", "%" + termo + "%");
     }
 
     @Transactional(readOnly = true)
-    public Pagina<InspecaoResumo> listar(String status, String busca, String origem, String prioridade,
+    public Pagina<InspecaoResumo> listar(String status, String busca, String tipoVeiculo, String origem, String prioridade,
                                         boolean somenteComEvidencia, int pagina, int tamanho) {
         Long empresa = TenantAccess.requireCurrent();
         int page = Math.max(0, pagina);
@@ -90,6 +90,9 @@ public class InspecaoVeiculoService {
         args.add(empresa);
         if (status != null && !status.isBlank() && !"TODAS".equals(status)) {
             where.append(" and i.status=? "); args.add(status);
+        }
+        if (tipoVeiculo != null && !tipoVeiculo.isBlank()) {
+            where.append(" and upper(btrim(coalesce(v.tipo_veiculo, ''))) = upper(?) "); args.add(tipoVeiculo.trim());
         }
         if (origem != null && !origem.isBlank()) { where.append(" and i.origem=? "); args.add(origem); }
         if (prioridade != null && !prioridade.isBlank()) { where.append(" and i.prioridade=? "); args.add(prioridade); }
@@ -168,7 +171,7 @@ public class InspecaoVeiculoService {
         exigirAberta(inspecaoId, empresa);
         if (request == null || request.resultado() == null) throw new IllegalArgumentException("Informe a situação do item.");
         validarEnum(request.resultado(), "PENDENTE", "OK", "NAO_OK");
-        int changed = jdbc.update("update inspecao_itens it set resultado=?, observacao=?, data_atualizacao=now(), versao=versao+1 from inspecoes_veiculos i where it.id=? and it.inspecao_id=i.id and i.id=? and i.empresa_id=?",
+        int changed = jdbc.update("update inspecao_itens it set resultado=?, observacao=?, data_atualizacao=now(), versao=it.versao+1 from inspecoes_veiculos i where it.id=? and it.inspecao_id=i.id and i.id=? and i.empresa_id=?",
             request.resultado(), request.observacao(), itemId, inspecaoId, empresa);
         if (changed != 1) throw new IllegalArgumentException("Item de inspeção não encontrado.");
         jdbc.update("update inspecoes_veiculos set status='EM_EXECUCAO', data_atualizacao=now(), versao=versao+1 where id=? and empresa_id=?", inspecaoId, empresa);
@@ -236,7 +239,7 @@ public class InspecaoVeiculoService {
         List<InspecaoItem> itens = jdbc.query("select it.id,it.descricao,it.prioridade,it.resultado,it.observacao,it.produto_id,it.servico_id,it.quantidade_produto,it.valor_produto,it.quantidade_servico,it.valor_servico,it.ordem,(select count(*) from inspecao_evidencias e where e.inspecao_item_id=it.id) evidencias from inspecao_itens it join inspecoes_veiculos i on i.id=it.inspecao_id where i.id=? order by it.ordem", ITEM, resumo.id());
         boolean mostrarValores = Boolean.TRUE.equals(jdbc.queryForObject("select c.exibir_valores_compartilhamento from inspecoes_veiculos i join checklist c on c.id=i.checklist_id where i.id=?", Boolean.class, resumo.id()));
         String empresaNome = jdbc.queryForObject("select coalesce(nullif(e.nome_fantasia,''),e.razao_social) from inspecoes_veiculos i join empresa e on e.id=i.empresa_id where i.id=?", String.class, resumo.id());
-        InspecaoResumo resumoPublico = new InspecaoResumo(resumo.id(), resumo.veiculoId(), resumo.veiculoPlaca(), resumo.veiculoModelo(), "", resumo.checklistId(), resumo.checklist(), resumo.origem(), resumo.status(), resumo.prioridade(), "", null, resumo.prazo(), resumo.visibilidade(), null, null, resumo.dataCadastro(), resumo.dataAtualizacao(), resumo.totalItens(), resumo.achados(), resumo.totalServicos(), resumo.totalPecas(), resumo.evidencias());
+        InspecaoResumo resumoPublico = new InspecaoResumo(resumo.id(), resumo.veiculoId(), resumo.veiculoPlaca(), resumo.veiculoModelo(), resumo.tipoVeiculo(), "", resumo.checklistId(), resumo.checklist(), resumo.origem(), resumo.status(), resumo.prioridade(), "", null, resumo.prazo(), resumo.visibilidade(), null, null, resumo.dataCadastro(), resumo.dataAtualizacao(), resumo.totalItens(), resumo.achados(), resumo.totalServicos(), resumo.totalPecas(), resumo.evidencias());
         if (!mostrarValores) itens = itens.stream().map(item -> new InspecaoItem(item.id(), item.descricao(), item.prioridade(), item.resultado(), item.observacao(), null, null, null, null, null, null, item.ordem(), item.evidencias())).toList();
         return new PublicoInspecao(resumoPublico, itens, mostrarValores, empresaNome);
     }
@@ -303,10 +306,10 @@ public class InspecaoVeiculoService {
     private static String vazioNulo(String value) { return value == null || value.isBlank() ? null : value.trim(); }
     private static void validarEnum(String value, String... allowed) { if (java.util.Arrays.stream(allowed).noneMatch(value::equals)) throw new IllegalArgumentException("Valor de checklist inválido: " + value); }
 
-    private static final RowMapper<InspecaoResumo> RESUMO = (rs, n) -> new InspecaoResumo(rs.getLong("id"), rs.getLong("veiculo_id"), rs.getString("placa"), rs.getString("modelo"), rs.getString("cliente"), rs.getLong("checklist_id"), rs.getString("nome_checklist_snapshot"), rs.getString("origem"), rs.getString("status"), rs.getString("prioridade"), rs.getString("inspetor"), rs.getString("revisor"), rs.getObject("prazo", OffsetDateTime.class), rs.getString("visibilidade"), rs.getString("observacoes"), (Long) rs.getObject("ordem_servico_id"), rs.getTimestamp("data_cadastro").toInstant(), rs.getTimestamp("data_atualizacao").toInstant(), rs.getInt("total_itens"), rs.getInt("achados"), rs.getInt("total_servicos"), rs.getInt("total_pecas"), rs.getInt("evidencias"));
+    private static final RowMapper<InspecaoResumo> RESUMO = (rs, n) -> new InspecaoResumo(rs.getLong("id"), rs.getLong("veiculo_id"), rs.getString("placa"), rs.getString("modelo"), rs.getString("tipo_veiculo"), rs.getString("cliente"), rs.getLong("checklist_id"), rs.getString("nome_checklist_snapshot"), rs.getString("origem"), rs.getString("status"), rs.getString("prioridade"), rs.getString("inspetor"), rs.getString("revisor"), rs.getObject("prazo", OffsetDateTime.class), rs.getString("visibilidade"), rs.getString("observacoes"), (Long) rs.getObject("ordem_servico_id"), rs.getTimestamp("data_cadastro").toInstant(), rs.getTimestamp("data_atualizacao").toInstant(), rs.getInt("total_itens"), rs.getInt("achados"), rs.getInt("total_servicos"), rs.getInt("total_pecas"), rs.getInt("evidencias"));
     private static final RowMapper<InspecaoItem> ITEM = (rs, n) -> new InspecaoItem(rs.getLong("id"), rs.getString("descricao"), rs.getString("prioridade"), rs.getString("resultado"), rs.getString("observacao"), (Long) rs.getObject("produto_id"), (Long) rs.getObject("servico_id"), rs.getBigDecimal("quantidade_produto"), rs.getBigDecimal("valor_produto"), rs.getBigDecimal("quantidade_servico"), rs.getBigDecimal("valor_servico"), rs.getInt("ordem"), rs.getInt("evidencias"));
 
-    public record VeiculoOpcao(Long id, String placa, String modelo, String cliente) {}
+    public record VeiculoOpcao(Long id, String placa, String modelo, String tipoVeiculo, String cliente) {}
     public record TemplateSnapshot(String nome, int versao) {}
     public record CriarInspecaoRequest(Long veiculoId, Long checklistId, String origem, String prioridade, String inspetor, String revisor, OffsetDateTime prazo, String visibilidade, String observacoes) {}
     public record AtualizarItemRequest(String resultado, String observacao) {}
@@ -316,7 +319,7 @@ public class InspecaoVeiculoService {
             NivelCombustivel nivelCombustivelEntrada) {}
     public record Compartilhamento(String token, String url, OffsetDateTime expiraEm) {}
     public record Pagina<T>(List<T> content, int page, int size, long totalElements, int totalPages) {}
-    public record InspecaoResumo(Long id, Long veiculoId, String veiculoPlaca, String veiculoModelo, String cliente, Long checklistId, String checklist, String origem, String status, String prioridade, String inspetor, String revisor, OffsetDateTime prazo, String visibilidade, String observacoes, Long ordemServicoId, java.time.Instant dataCadastro, java.time.Instant dataAtualizacao, int totalItens, int achados, int totalServicos, int totalPecas, int evidencias) {}
+    public record InspecaoResumo(Long id, Long veiculoId, String veiculoPlaca, String veiculoModelo, String tipoVeiculo, String cliente, Long checklistId, String checklist, String origem, String status, String prioridade, String inspetor, String revisor, OffsetDateTime prazo, String visibilidade, String observacoes, Long ordemServicoId, java.time.Instant dataCadastro, java.time.Instant dataAtualizacao, int totalItens, int achados, int totalServicos, int totalPecas, int evidencias) {}
     public record InspecaoItem(Long id, String descricao, String prioridade, String resultado, String observacao, Long produtoId, Long servicoId, BigDecimal quantidadeProduto, BigDecimal valorProduto, BigDecimal quantidadeServico, BigDecimal valorServico, int ordem, int evidencias) {}
     public record InspecaoDetalhe(InspecaoResumo inspecao, List<InspecaoItem> itens) {}
     public record PublicoInspecao(InspecaoResumo inspecao, List<InspecaoItem> itens, boolean exibirValores, String empresa) {}

@@ -16,7 +16,7 @@
         <div class="vehicle-options">
           @for (veiculo of veiculos; track veiculo.id) {
             <button type="button" class="vehicle-option" [class.selected]="selecionado?.id === veiculo.id" (click)="selecionado=veiculo">
-              <strong>{{ veiculo.placa }} <span>·</span> {{ veiculo.modelo || 'Modelo não informado' }}</strong><small>{{ veiculo.cliente }}</small>
+              <strong>{{ veiculo.placa }} <span>·</span> {{ veiculo.modelo || 'Modelo não informado' }}</strong><small>{{ textoTipo(veiculo.tipoVeiculo) }} · {{ veiculo.cliente }}</small>
             </button>
           } @empty { @if (!loading) { <p class="empty-state">Nenhum veículo encontrado para esta busca.</p> } }
         </div>
@@ -53,17 +53,17 @@
         <header><div><h3>Verifique os itens para manutenção</h3><p>{{ detalhe.itens.length }} itens · {{ detalhe.inspecao.achados }} com atenção · {{ detalhe.inspecao.evidencias }} evidências</p></div></header>
         <article class="inspection-item" *ngFor="let item of detalhe.itens">
           <div class="item-heading"><div><strong>{{ item.descricao }}</strong><small>Prioridade: {{ item.prioridade === 'MEDIA' ? 'Média' : (item.prioridade === 'BAIXA' ? 'Baixa' : 'Alta') }}</small></div>
-            <div class="item-actions"><button type="button" [class.good-active]="item.resultado === 'OK'" (click)="item.resultado='OK'">✓ OK</button><button type="button" [class.bad-active]="item.resultado === 'NAO_OK'" (click)="item.resultado='NAO_OK'">× Não OK</button><button type="button" class="icon-button danger" title="Remover item" [disabled]="detalhe.inspecao.status === 'CONCLUIDA'" (click)="removerItem(item)">⌫</button></div>
+            <div class="item-actions"><button type="button" [class.good-active]="item.resultado === 'OK'" [disabled]="finalizada" (click)="item.resultado='OK'">✓ OK</button><button type="button" [class.bad-active]="item.resultado === 'NAO_OK'" [disabled]="finalizada" (click)="item.resultado='NAO_OK'">× Não OK</button><button type="button" class="icon-button danger" title="Remover item" [disabled]="finalizada" (click)="removerItem(item)">⌫</button></div>
           </div>
-          <label class="field"><span>Observação</span><textarea [(ngModel)]="item.observacao" rows="2" maxlength="2000" placeholder="Adicione uma observação sobre o item…"></textarea></label>
-          <div class="item-footer"><span>{{ item.evidencias }} anexos</span><div><label class="outline-button upload-button">Anexar foto<input type="file" accept="image/png,image/jpeg,image/webp" (change)="anexar(item,$event)" [disabled]="detalhe.inspecao.status === 'CONCLUIDA'" /></label><button type="button" class="save-button" [disabled]="itemEditando === item.id || detalhe.inspecao.status === 'CONCLUIDA'" (click)="salvarItem(item)">{{ itemEditando === item.id ? 'Salvando…' : 'Salvar' }}</button></div></div>
+          <label class="field"><span>Observação</span><textarea [(ngModel)]="item.observacao" rows="2" maxlength="2000" placeholder="Adicione uma observação sobre o item…" [disabled]="finalizada"></textarea></label>
+          <div class="item-footer"><span>{{ item.evidencias }} {{ item.evidencias === 1 ? 'anexo' : 'anexos' }}</span><div><label class="outline-button upload-button">Anexar foto<input type="file" accept="image/png,image/jpeg,image/webp" (change)="anexar(item,$event)" [disabled]="finalizada" /></label><button type="button" class="save-button" [disabled]="itemEditando === item.id || finalizada" (click)="salvarItem(item)">{{ itemEditando === item.id ? 'Salvando…' : 'Salvar' }}</button></div></div>
         </article>
         @if (!detalhe.itens.length) { <p class="empty-state">O template não possui itens de verificação.</p> }
-        <div class="add-item-row"><input [(ngModel)]="novoItem" maxlength="255" placeholder="Descrição do item extra" /><select [(ngModel)]="prioridadeNovoItem"><option value="ALTA">Alta</option><option value="MEDIA">Média</option><option value="BAIXA">Baixa</option></select><button type="button" class="outline-button" [disabled]="!novoItem.trim() || detalhe.inspecao.status === 'CONCLUIDA'" (click)="adicionarItem()">+ Adicionar</button></div>
+        <div class="add-item-row"><input [(ngModel)]="novoItem" maxlength="255" placeholder="Descrição do item extra" [disabled]="finalizada" /><select [(ngModel)]="prioridadeNovoItem" [disabled]="finalizada"><option value="ALTA">Alta</option><option value="MEDIA">Média</option><option value="BAIXA">Baixa</option></select><button type="button" class="outline-button" [disabled]="!novoItem.trim() || finalizada" (click)="adicionarItem()">+ Adicionar</button></div>
       </section>
       @if (compartilharUrl) { <section class="share-card"><strong>Link de compartilhamento</strong><p>{{ compartilharUrl }}</p><small>Link válido por 24 horas.</small><button type="button" class="outline-button" (click)="copiarLink()">Copiar link</button></section> }
     </div>
-    @if (detalhe.inspecao.status !== 'CONCLUIDA') {
+    @if (!finalizada) {
       <div class="grid gap-3 px-4 py-3 sm:grid-cols-2" role="group" aria-label="Dados de entrada para a ordem de serviço">
         <label>Quilometragem de entrada<input type="number" [(ngModel)]="quilometragemEntrada" min="0" step="1" /></label>
         <label>Nível de combustível na entrada
@@ -76,6 +76,6 @@
         </label>
       </div>
     }
-    <footer class="drawer-footer drawer-footer--spread"><button type="button" class="outline-button" [disabled]="detalhe.inspecao.status === 'CONCLUIDA'" (click)="compartilhar()">↗ Compartilhar</button><div><button type="button" class="outline-button" (click)="fecharInspecao('SEM_REGISTRO')">Fechar sem gerar</button><button type="button" class="primary-button" (click)="fecharInspecao('ORDEM_SERVICO')">Gerar O.S. e fechar</button></div></footer>
+    <footer class="drawer-footer drawer-footer--spread"><button type="button" class="outline-button" [disabled]="finalizada" (click)="compartilhar()">↗ Compartilhar</button><div><button type="button" class="outline-button" [disabled]="finalizada" (click)="fecharInspecao('SEM_REGISTRO')">Fechar sem gerar</button><button type="button" class="primary-button" [disabled]="finalizada" (click)="fecharInspecao('ORDEM_SERVICO')">Gerar O.S. e fechar</button></div></footer>
   }
 </section>

@@ -34,12 +34,13 @@ public class InspecaoVeiculoController {
     public InspecaoVeiculoService.Pagina<InspecaoVeiculoService.InspecaoResumo> listar(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String busca,
+            @RequestParam(required = false) String tipoVeiculo,
             @RequestParam(required = false) String origem,
             @RequestParam(required = false) String prioridade,
             @RequestParam(defaultValue = "false") boolean somenteComEvidencia,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return service.listar(status, busca, origem, prioridade, somenteComEvidencia, page, size);
+        return service.listar(status, busca, tipoVeiculo, origem, prioridade, somenteComEvidencia, page, size);
     }
 
     @GetMapping("/{id}")

@@ -12,7 +12,7 @@
   <section *ngIf="abaAtiva === 'Veículos'" class="list-card" aria-label="Checklists de veículos">
     <div class="filters">
       <label class="search"><mat-icon>search</mat-icon><input [(ngModel)]="busca" (ngModelChange)="carregarInspecoes()" aria-label="Pesquisar checklist" placeholder="Pesquisar checklist" /></label>
-      <label class="type-filter"><select [(ngModel)]="tipoVeiculoFiltro" aria-label="Tipo do veículo"><option value="">Selecione o tipo do veículo</option><option value="HATCH">Hatch</option><option value="SEDAN">Sedan</option><option value="SUV">SUV</option><option value="PICKUP">Pickup</option><option value="MOTO">Moto</option><option value="CAMINHAO">Caminhão</option><option value="UTILITARIO">Utilitário</option></select></label>
+      <label class="type-filter"><select [(ngModel)]="tipoVeiculoFiltro" (ngModelChange)="carregarInspecoes()" aria-label="Tipo do veículo"><option value="">Selecione o tipo do veículo</option>@for (tipo of tiposVeiculo; track tipo.value) { <option [value]="tipo.value">{{ tipo.label }}</option> }</select></label>
     </div>
     <div class="table-toolbar"><span>Listagem de checklist de veículos</span><div><button type="button" class="columns-button" (click)="baixarChecklistEmBranco()"><mat-icon>description</mat-icon>Checklist em branco</button><button type="button" class="columns-button" (click)="colunasVisiveis = !colunasVisiveis"><mat-icon>view_column</mat-icon>Colunas</button></div></div>
     <div *ngIf="colunasVisiveis" class="columns-menu"><label><input type="checkbox" [(ngModel)]="exibirSituacao"/>Situação</label><label><input type="checkbox" [(ngModel)]="exibirCliente"/>Cliente</label></div>
@@ -32,7 +32,7 @@
   <section *ngIf="abaAtiva === 'Personalizado'" class="list-card" aria-label="Modelos personalizados de checklist">
     <div class="filters">
       <label class="search"><mat-icon>search</mat-icon><input [(ngModel)]="busca" aria-label="Buscar checklist" placeholder="Pesquisar checklist" /></label>
-      <label class="type-filter"><select [(ngModel)]="tipoVeiculoFiltro"><option value="">Selecione o tipo de veículo</option><option value="HATCH">Hatch</option><option value="SEDAN">Sedan</option><option value="SUV">SUV</option><option value="PICKUP">Pickup</option><option value="MOTO_NAKED">Moto Naked</option><option value="MOTO_SCOOTER">Moto Scooter</option><option value="CAMINHAO_BAU">Caminhão Baú</option><option value="OUTRO">Outro</option></select></label>
+      <label class="type-filter"><select [(ngModel)]="tipoVeiculoFiltro" aria-label="Tipo do veículo"><option value="">Selecione o tipo de veículo</option>@for (tipo of tiposVeiculo; track tipo.value) { <option [value]="tipo.value">{{ tipo.label }}</option> }</select></label>
     </div>
     <div class="table-toolbar"><span>Listagem de checklist personalizado</span><div><button type="button" class="columns-button" (click)="baixarChecklistEmBranco()"><mat-icon>description</mat-icon>Checklist em branco</button><button type="button" class="columns-button" (click)="colunasVisiveis = !colunasVisiveis"><mat-icon>view_column</mat-icon>Colunas</button></div></div>
     <div *ngIf="loading" class="loading"><i class="pi pi-spin pi-spinner"></i>Carregando checklists…</div>

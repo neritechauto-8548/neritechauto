@@ -6,6 +6,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MessageService } from 'primeng/api';
+import { CHECKLIST_TIPOS_VEICULO } from './checklist-types';
 
 @Component({
   selector: 'app-checklist-modelo-dialog',
@@ -18,6 +19,7 @@ export class ChecklistModeloDialog implements OnInit {
   tipoVeiculo = 'CARRO';
   exibirValoresCompartilhamento = false;
   isEdit = false;
+  readonly tiposVeiculo = CHECKLIST_TIPOS_VEICULO;
 
   constructor(
     private ref: DynamicDialogRef, 

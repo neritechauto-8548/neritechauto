@@ -41,6 +41,7 @@ export class ItChecklistOsService {
       'X-Tenant-Id': this.getTenantId(),
       'Accept': 'application/json',
       'Content-Type': 'application/json',
+      'X-Skip-Toast': 'true',
     });
   }
 

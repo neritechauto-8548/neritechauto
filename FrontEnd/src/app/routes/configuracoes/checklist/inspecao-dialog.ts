@@ -8,6 +8,7 @@ import { catchError, of } from 'rxjs';
 import { ChecklistService, ChecklistResponse } from './checklist.service';
 import { ChecklistInspecaoService, CriarInspecaoRequest, InspecaoDetalhe, InspecaoItem, VeiculoInspecaoOpcao } from './checklist-inspecao.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
+import { checklistCompativelComVeiculo } from './checklist-types';
 
 export interface InspecaoDialogData { mode: 'create' | 'detail'; id?: number; origem?: string; }
 
@@ -48,6 +49,10 @@ export class InspecaoDialog implements OnInit {
   compartilharUrl = '';
   itemEditando?: number;
 
+  get finalizada(): boolean {
+    return ['CONCLUIDA', 'RECUSADA'].includes(this.detalhe?.inspecao.status || '');
+  }
+
   constructor(@Inject(MAT_DIALOG_DATA) readonly data: InspecaoDialogData, private readonly ref: MatDialogRef<InspecaoDialog>) {}
 
   ngOnInit(): void {
@@ -59,11 +64,11 @@ export class InspecaoDialog implements OnInit {
     this.loading = true; this.erro = '';
     this.api.veiculos(this.buscaVeiculo).subscribe({
       next: rows => { this.veiculos = rows; this.loading = false; },
-      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível carregar os veículos.'); this.loading = false; },
+      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível carregar os veículos.'); this.message.add({ severity: 'error', summary: 'Falha ao carregar veículos', detail: this.erro }); this.loading = false; },
     });
     this.templatesApi.list({ page: 0, size: 500, sort: 'dsChecklist,asc' }).subscribe({
       next: page => this.templates = page.content || [],
-      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível carregar os templates.'); },
+      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível carregar os templates.'); this.message.add({ severity: 'error', summary: 'Falha ao carregar templates', detail: this.erro }); },
     });
   }
 
@@ -72,7 +77,7 @@ export class InspecaoDialog implements OnInit {
     this.loading = true; this.erro = '';
     this.api.obter(this.data.id).subscribe({
       next: detail => { this.detalhe = detail; this.loading = false; },
-      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível abrir a inspeção.'); this.loading = false; },
+      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível abrir a inspeção.'); this.message.add({ severity: 'error', summary: 'Falha ao abrir inspeção', detail: this.erro }); this.loading = false; },
     });
   }
 
@@ -80,11 +85,10 @@ export class InspecaoDialog implements OnInit {
 
   modelosCompativeis(): ChecklistResponse[] {
     if (!this.selecionado) return this.templates;
-    const tipo = this.selecionado.modelo?.toLocaleLowerCase('pt-BR') || '';
-    return this.templates.filter(item => item.tipoVeiculo === 'OUTRO' || item.tipoVeiculo === 'CARRO' || item.tipoVeiculo === 'HATCH' || item.tipoVeiculo === 'SEDAN' || item.tipoVeiculo === 'SUV' || item.tipoVeiculo === 'PICKUP' || tipo.includes(item.tipoVeiculo.toLocaleLowerCase('pt-BR')));
+    return this.templates.filter(item => checklistCompativelComVeiculo(item.tipoVeiculo, this.selecionado?.tipoVeiculo || ''));
   }
 
-  statusTexto(status: string): string { return ({ PENDENTE: 'Rascunho', EM_EXECUCAO: 'Em execução', EM_REVISAO: 'Em revisão', CONCLUIDA: 'Autorizado', RECUSADA: 'Recusado' } as Record<string, string>)[status] || status; }
+  statusTexto(status: string): string { return ({ PENDENTE: 'Rascunho', EM_EXECUCAO: 'Em execução', EM_REVISAO: 'Em revisão', CONCLUIDA: 'Concluída', RECUSADA: 'Recusado' } as Record<string, string>)[status] || status; }
 
   criar(): void {
     if (!this.selecionado || !this.templateId || !this.inspetor.trim()) {
@@ -99,7 +103,7 @@ export class InspecaoDialog implements OnInit {
     this.saving = true; this.erro = '';
     this.api.criar(request).subscribe({
       next: detail => { this.message.add({ severity: 'success', summary: 'Inspeção criada', detail: `Inspeção #${detail.inspecao.id} criada com os itens do template.` }); this.ref.close({ changed: true, id: detail.inspecao.id }); },
-      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível criar a inspeção.'); this.saving = false; },
+      error: err => { this.erro = this.mensagemErro(err, 'Não foi possível criar a inspeção.'); this.message.add({ severity: 'error', summary: 'Falha ao criar inspeção', detail: this.erro }); this.saving = false; },
     });
   }
 
@@ -166,6 +170,14 @@ export class InspecaoDialog implements OnInit {
 
   textoTipo(tipo: string): string { return ({ CARRO:'Carro', HATCH:'Hatch', SEDAN:'Sedan', SUV:'SUV', PICKUP:'Pickup', MOTO:'Moto', MOTO_NAKED:'Moto Naked', MOTO_SCOOTER:'Moto Scooter', MOTO_ESPORTIVA:'Moto Esportiva', MOTO_OFF_ROAD:'Moto Off-Road', CAMINHAO:'Caminhão', CAMINHAO_BAU:'Caminhão Baú', UTILITARIO:'Utilitário', OUTRO:'Outro' } as Record<string,string>)[tipo] || tipo; }
   fechar(): void { this.ref.close(); }
-  private mensagemErro(err: any, fallback: string): string { return err?.error?.message || err?.error?.detail || err?.message || fallback; }
+  private mensagemErro(err: any, fallback: string): string {
+    if (err?.status === 0) return 'Sem conexão com o servidor. Verifique sua rede e tente novamente.';
+    if (err?.status === 401) return 'Sua sessão expirou. Entre novamente para continuar.';
+    if (err?.status === 403) return 'Seu usuário não tem permissão para executar esta ação.';
+    if (err?.status === 404) return 'A inspeção ou o registro solicitado não foi encontrado.';
+    const detail = err?.error?.message || err?.error?.detail;
+    if ([400, 409, 422].includes(err?.status) && typeof detail === 'string' && detail.trim()) return detail.slice(0, 240);
+    return fallback;
+  }
   private escapar(value: string): string { return value.replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char] as string)); }
 }
