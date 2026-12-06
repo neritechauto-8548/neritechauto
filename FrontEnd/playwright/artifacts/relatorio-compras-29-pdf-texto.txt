@@ -1,0 +1,15 @@
+Compra        Data         Fornecedor             Situação   Documento         O.S.         CFOP   Item                     Tipo         Valor item
+
+
+ 2026-12-06
+
+65            2026-12-06   QA29 Fornecedor Alfa   ABERTA     QA29_DOC_ABERTA   QA29-OS-01   5102   =1+1 QA29 Peça fórmula   PECA                       ¤ 10.00
+
+
+65            2026-12-06   QA29 Fornecedor Alfa   ABERTA     QA29_DOC_ABERTA                       Nota de frete            NOTA_FRETE                  ¤ 2.00
+
+
+
+
+                                                                                                                                                      Página 1
+

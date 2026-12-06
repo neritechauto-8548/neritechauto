@@ -1361,15 +1361,25 @@ Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi ex
 
 ## Grupo 29 — Compras
 
-**Status: PARCIAL — PENDENTE; autorização multiempresa e classificação de itens “Serviços” em BLOQUEADO.**
+**Status: PARCIAL — 14 controles: 10 APROVADOS, 3 BLOQUEADOS, 1 REPROVADO e nenhum PENDENTE.** Não declarar homologação integral.
 
-Referências `29 - Compras.png`, `29.1 - Compras.png` e `29.2 - Compras.png` analisadas. Implementados período com atalhos, data de referência lançamento/emissão, situação, agrupamento por data/fornecedor/O.S./CFOP/documento, identificadores da compra/nota/chave, filtros por fornecedor, tipo de documento, CFOP e O.S., resultado tabular, CSV e endpoint Jasper. Fontes persistidas: `lancamentos_compra`, `itens_lancamento_compra`, `produtos` e `fornecedores`; acesso limitado ao TenantContext. Peças/insumos derivam de `produtos.tipo_produto`; nota de frete usa o indicador persistido `nota_fiscal_frete`.
+As referências `29 - Compras.png`, `29.1 - Compras.png` e `29.2 - Compras.png` foram analisadas anteriormente. Os arquivos originais, inventariados por caminhos Windows, não estão disponíveis no checkout; a comparação visual direta permanece bloqueada. Das 42 seções da skill, 36 são aplicáveis e 6 não aplicáveis, justificadas em `qa-referencias/relatorio/evidencias/grupo29-aplicabilidade-42-secoes.csv`.
 
-A referência solicita várias empresas, mas a autorização não foi comprovada e a consulta fica na empresa autenticada. A categoria “Serviços” não é persistida nos itens de compra existentes; API a recusa até definição de regra. Sem migration.
+**Aprovados:** período/data de referência; autenticação, autorização e isolamento tenant; situações; agrupamentos; identificadores e filtros avançados; tabela/estado vazio; CSV preenchido e vazio; acessibilidade/teclado; responsividade em oito larguras; desempenho em 10/100/1.000 linhas. **Bloqueados:** seleção multiempresa sem autorização confirmada; categoria Serviços sem classificação persistida; comparação visual sem os PNGs-fonte. **Reprovado:** Jasper PDF sem empresa, título, período e total.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioComprasController.java`; `backend/src/main/resources/reports/compras_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-compras/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `relatorios.routes.ts`; `relatorio-curva-abc.ts/html`.
+DEV validado em PostgreSQL 16.16 `127.0.0.1:5434/nerisys`, com 31 migrations Flyway bem-sucedidas até 386; nenhuma migration foi aplicada. Backend e Angular DEV responderam nos health checks. Build final do backend/JRXML: `BUILD SUCCESS` em 4,24 s. Compilação/rebuild Angular anterior ao checkpoint: build limpo 48,059 s e rebuild incremental 8,442 s.
 
-Nenhum build, teste, servidor, banco/Flyway, PDF renderizado ou QA visual foi executado. Próximo grupo: 30.
+Playwright dirigido cobriu seis jornadas: consulta e regras de negócio; UI, teclado e responsividade; exportação CSV/PDF preenchida; exportação no estado vazio; desempenho em massas de 10/100/1.000; autenticação/permissões/isolation. Cinco jornadas passaram; a exportação preenchida ficou REPROVADA por conteúdo ausente no PDF. Consulta/renderização mediram 197/231 ms para 10 linhas, 117/163 ms para 100 e 142/858 ms para 1.000; contagens exatas e limpeza verificada. O PDF tem assinatura válida e linhas/identificadores completos; CSV e estado vazio foram validados. Login foi real no DEV. Cada fixture `QA29_` foi limpa e o runner confirmou zero resíduos.
+
+O PDF continuou sem os metadados depois de três abordagens à disposição Jasper (`title`/ordem, `pageHeader`, conteúdo em `columnHeader`/`noData`); a última alteração de disposição foi revertida, e não haverá outra tentativa desta causa nesta rodada. Uma correção independente ampliou a coluna Documento e reduziu Item, preservando os 802 pontos da tabela; o teste passou a localizar `QA29_DOC_ABERTA` integralmente.
+
+Um grep global de “estado vazio” selecionou indevidamente três outros módulos junto com Compras; seus resultados foram excluídos. `scripts/dev/test-relatorio-compras.sh` agora passa explicitamente o arquivo `compras.spec.ts`, para restringir execuções futuras ao escopo desta tela.
+
+Referências de implementação: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioComprasController.java`; `backend/src/main/resources/reports/compras_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-compras/`; `FrontEnd/tests/10-relatorios/central-relatorios/compras.spec.ts`; `scripts/dev/test-relatorio-compras.sh`.
+
+Evidências detalhadas, resultados de teste, tempos e limitações: `qa-referencias/relatorio/evidencias/grupo29-validacao.md`. Matriz individual: `qa-referencias/relatorio/matriz-requisitos.csv` (`REL-29-*`). Artefatos de saída: `FrontEnd/playwright/artifacts/relatorio-compras-29*`.
+
+**Próximo passo:** retomar a homologação a partir dos controles pendentes/bloqueados de Compras. A próxima tela independente continua sendo Grupo 30 — Compras devolvidas.
 
 ## Grupo 30 — Compras devolvidas
 

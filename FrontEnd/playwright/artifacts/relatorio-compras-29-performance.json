@@ -1,0 +1,17 @@
+[
+  {
+    "rows": 10,
+    "queryMilliseconds": 197,
+    "renderedMilliseconds": 231
+  },
+  {
+    "rows": 100,
+    "queryMilliseconds": 117,
+    "renderedMilliseconds": 163
+  },
+  {
+    "rows": 1000,
+    "queryMilliseconds": 142,
+    "renderedMilliseconds": 858
+  }
+]
