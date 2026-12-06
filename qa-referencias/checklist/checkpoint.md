@@ -41,4 +41,4 @@ Próximo controle independente: `CHK-11`, depois `CHK-12`; os bloqueios `CHK-06`
 
 ## Git
 
-Alterações de Checklist, a linha do módulo 03 em `FrontEnd/tests/MATRIZ-COBERTURA.md` e este diretório são o escopo do commit. Não incluir mudanças de Relatórios/Backoffice/Landing/Portal, artefatos gerados, `.env`, credenciais ou arquivos de sessão. Commit e publicação ainda pendentes.
+O commit `0f36174b` (`fix(checklist): validate inspection lifecycle in DEV`) contém as alterações de Checklist, a linha do módulo 03 e as evidências desta homologação; foi publicado por fast-forward em `origin/neritech/master`. Este checkpoint atualizado será registrado em um commit documental subsequente. Mudanças de Relatórios/Backoffice/Landing/Portal, artefatos gerados, `.env`, credenciais e arquivos de sessão ficaram fora do commit.
