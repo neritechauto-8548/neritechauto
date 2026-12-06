@@ -104,6 +104,9 @@
                     (click)="configure(option.id)">
                     <span class="cp-item-icon"><nt-dashboard-icon [name]="option.icone" [size]="18"/></span>
                     <span class="cp-item-text"><strong>{{option.nome}}</strong><small>{{option.descricao}}</small></span>
+                    <span class="cp-availability" [class.cp-unavailable-status]="!option.dadosDisponiveis">
+                      {{option.dadosDisponiveis ? 'Disponível' : 'Indisponível'}}
+                    </span>
                     @if(isSelected(option.id)){<span class="cp-added">Adicionado</span>}
                   </button>
                 }

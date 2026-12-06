@@ -1,42 +1,51 @@
-# Checkpoint — Visão Geral
+# Checkpoint — Início / Visão Geral
 
-**Status:** PARCIAL — NÃO VALIDADO. Não declarar 100% enquanto pendentes os gates visuais e funcionais descritos abaixo.
+**Status:** PARCIAL — NÃO HOMOLOGADO. 13 de 15 controles aplicáveis aprovados (86,7%); 1 reprovado e 1 bloqueado. 1 controle não aplicável, excluído do denominador. Não declarar 100% enquanto R09 e R12 permanecerem abertos.
 
-## Referências
-- Pasta: `C:\Users\alexa\OneDrive\Documentos\sistemas telas\Ultracar NeriTech\ultra new\04 - Visao geral`.
-- Inventariadas: 43 imagens PNG, com caminhos e SHA-256 em `inventario.csv`; PDFs: 0.
-- Análise visual de referência registrada na sessão: 43/43; não foi feita comparação 1:1 de todas.
-- Estados exercitados/capturados: dashboard autenticado, drawer de componentes, configuração do componente, modelos prontos e confirmação.
-- Captura equivalente a 1272x425: `evidencias/10-dashboard-ref-1272x425.png`. Foram corrigidas ordem dos KPIs, moldura duplicada, espaçamentos do cabeçalho e cores das linhas financeiras. Permanecem diferenças de dados dinâmicos e elementos do shell.
-- Matriz contém 12 requisitos (R01–R12) e linhas individuais para as 43 imagens. Cada requisito permanece com status explícito.
+**Data:** 06/12/2026 UTC
+**Rota:** SaaS `/home` (breadcrumb Visão geral; menu Início)
+**Branch:** `neritech/master`
+**Skill:** `$neritech-auto` 1.3.1; cinco etapas, critérios aplicáveis do catálogo de 42 seções.
 
-## Banco e Flyway
-- Perfil local autorizado: `prod`.
-- Datasource efetivo confirmado nos logs do processo Spring: `jdbc:postgresql://localhost:5434/nerisys`, PostgreSQL 15.4, schema `public`.
-- Flyway validou 347 migrações; versão atual 367, sem pendências. Nenhuma migration era necessária para esta alteração da Visão Geral.
-- Escopo autenticado confirmado antes das escritas: usuário 14, empresa 12.
-- A configuração pessoal usa `dashboard_componentes_usuario` e o endpoint deriva usuário/empresa da sessão/tenant.
-- Consulta direta, read-only, por `psql`: uma linha em `dashboard_componentes_usuario` para (12,14), configuração com 813 bytes, sem marcador `TESTE_MVP_` após a restauração.
+## Estado confirmado e ambiente
 
-## Implementação e correções
-- O serviço Angular agora preserva todas as propriedades presentes da configuração e clona arrays sem serializar propriedades `undefined`.
-- Indicadores são renderizados na ordem selecionada, com cartões próprios e estrutura visual ajustada.
-- Drawer usa overlay global/CDK; remoção de componente usa confirmação global.
-- Métricas não homologadas continuam marcadas como indisponíveis; filtros de domínio que não estão ligados a consultas reais não podem ser considerados concluídos.
+- Checkout na branch solicitada. As alterações pré-existentes de Relatórios e outros módulos foram preservadas e não integram esta entrega.
+- Cloud conectado; somente DEV foi usado. PostgreSQL 16.16 local em `127.0.0.1:5434/nerisys`, schema `public`, `SELECT 1` aprovado.
+- Flyway validou 31 migrations, versão 386, sem pendências. Não foi criada migration.
+- Backend Spring Boot e Angular foram iniciados/reutilizados pelo script DEV oficial. Na rodada final: backend/health 29 s, Angular/health 66 s, preparação e testes direcionados 128 s; a suíte Playwright durou 30,3 s. A inicialização reutilizou PostgreSQL e não recriou o banco.
+- A configuração persistida da conta QA foi verificada por leitura no PostgreSQL após o cleanup: 1 configuração da conta e 0 ocorrência de `TESTE_MVP_Inicio_`.
 
-## Testes e evidências
-- Maven direcionado: `DashboardServiceTest` + `DashboardConfiguracaoControllerTest`, 6/6 aprovados.
-- Angular direcionado: `dashboard.spec.ts` + `dashboard-preferences.service.spec.ts`, 10/10 aprovados após correção da ordem dos indicadores.
-- Build Angular após ajustes finais de template/SCSS: aprovado; avisos de orçamento SCSS em outras telas (cliente e profile) permanecem.
-- Playwright autenticado real, resultado mais recente: PASS. CREATE/READ/UPDATE/DELETE da preferência, leitura após reload, restauração do layout original, sem erros JavaScript; largura 320/768/1440 sem overflow.
-- Evidências em `evidencias/`; teste reproduzível em `playwright-autenticado.mjs`.
-- Dados sintéticos `TESTE_MVP_` foram criados pela interface na configuração pessoal, alterados, consultados e removidos/restaurados; nenhuma massa de domínio financeiro foi criada.
+## Trabalho desta retomada
 
-## Pendências concretas
-1. Comparar visualmente cada uma das 43 referências com estado equivalente do navegador e registrar diferenças/resultado por imagem.
-2. Integrar ou justificar formalmente os filtros de domínio (empresa, situação/tipo OS, seguradora, conta bancária etc.); opções armazenadas não comprovam filtragem operacional.
-3. Validar com massa de domínio financeira sintética a consulta dos cinco indicadores do widget financeiro e os valores de OS.
-4. Inspecionar teclado/foco e demais estados de validação no drawer/editor.
-5. O build pós-ajustes está aprovado; permanecem as pendências visuais e de filtros/massa de domínio.
+- Recuperado o checkpoint antigo da Visão Geral, em vez de reiniciar a homologação. As 46 linhas repetiam 12 IDs e misturavam critérios. A matriz foi normalizada para 16 controles independentes (R01–R16) com critérios observáveis e os cinco status oficiais.
+- O catálogo agora informa “Disponível” ou “Indisponível” para cada widget antes da configuração, usando `dadosDisponiveis`.
+- Incluído Playwright integrado com autenticação real e PostgreSQL DEV: conteúdo/API, catálogo, teclado e foco, larguras 320/768/1440, criar/ler/editar/reordenar/remover configuração, validar período de sete dias e restaurar o layout original.
+- Evidência visual pós-restauração: `evidencias/11-inicio-dev-autenticado-restaurado.png` (SHA-256 `f1fce8cce5bfa2f98179ced946e3800f4af55b44a21dd63c1f3d9b2e616f486e`).
 
-**Próximo passo:** comparar individualmente as referências pendentes e completar a integração dos filtros/indicadores com massa de domínio de teste.
+## Testes executados
+
+- Backend direcionado: `DashboardServiceTest` + `DashboardConfiguracaoControllerTest`, 6/6 aprovados, 0 falhas, 0 skips; Maven 19,8 s. Usou Testcontainers isolado.
+- Angular direcionado: `dashboard.spec.ts` + `dashboard-preferences.service.spec.ts`, 10/10 aprovados, 0 falhas. Karma usou `/usr/bin/chromium` já instalado. A alteração final do badge foi de template/SCSS; o Angular DEV a compilou e o Playwright final a exercitou.
+- Playwright DEV pelo `scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health --start --grep @inicio`: setup de autenticação real + 2 cenários da tela, 3/3 aprovados, 0 falhas/skips/flaky. Validou envelope HTTP `{data: ...}`, leitura API, operação UI/DB e cleanup.
+- As primeiras execuções direcionadas encontraram seletores/asserções inadequados no teste; foram corrigidos e retestados. O resultado final acima é a rodada aprovada. Nenhuma regressão completa do sistema foi executada porque a mudança ficou restrita ao catálogo do dashboard e o gate final segue bloqueado/reprovado.
+- Não houve acesso a HML/PRD, consultas externas, alteração de credenciais ou operações destrutivas.
+
+## Resultado da matriz
+
+- **APROVADO:** R01–R08, R10–R11 e R13–R15 (13 controles).
+- **REPROVADO:** R09. Os filtros de domínio são armazenados, mas o componente envia apenas datas ao endpoint. `DashboardController`/`DashboardService` não recebem tipo/situação/seguradora/conta. Além disso, `ContasReceber` não tem vínculo direto a OS; é preciso definir como tratar títulos sem OS antes de filtrar a agregação financeira. Não ampliar o modelo nem presumir semântica.
+- **BLOQUEADO:** R12. O inventário contém os caminhos de 43 arquivos em `C:\Users\alexa\OneDrive\...`, ausentes neste workspace. As capturas antigas não substituem comparação 1:1 das fontes.
+- **NÃO APLICÁVEL:** R16. Selecionar outra empresa não pertence ao dashboard isolado por tenant e contradiria o escopo da sessão.
+- **Controles PENDENTE:** nenhum após a revisão objetiva; os dois gates acima estão classificados conforme a evidência disponível.
+
+## Aplicabilidade das 42 seções
+
+**Aplicáveis (36):** 01 atividade/escopo; 03 execução; 04 ambiente DEV; 05 engenharia reversa; 06 inventário; 07 matriz; 08 regras de métricas; 09 campos do editor; 11 CRUD de preferências; 12 ações; 13 períodos/filtros; 15 dependências de dados; 17 impactos nas consultas; 18 persistência/restauração; 19 backend; 20 APIs; 21 PostgreSQL/Flyway; 22 arquitetura; 23 segurança; 24 autenticação/permissões; 25 isolamento; 26 privacidade/auditoria; 27 UX/UI; 28 tipografia; 29 drawer/editor; 30 estados/feedback; 31 responsividade; 32 acessibilidade; 33 duração/performance; 36 autenticação Playwright; 37 seleção direcionada; 38 massa sintética/cleanup; 39 correção/reteste; 40 evidências; 41 checkpoint/homologação; 42 relatório/commit.
+
+**Não aplicáveis (6):** 02 perfil profissional (a tela não administra cargos/perfis; autorização coberta pela seção 24); 10 máscaras/documentos brasileiros (não há documento editável); 14 ciclo de vida de registros (a tela exibe agregados e não altera OS/títulos); 16 jornada operacional ponta a ponta (recepção, execução e entrega não são ações desta tela); 34 integrações externas (não há chamada externa no fluxo); 35 relatórios/impressão/exportação (a tela não gera artefatos de relatório).
+
+## Próxima retomada
+
+1. Resolver R09 após definir o comportamento para itens financeiros não associados a OS e quais widgets suportam cada dimensão; então adicionar consulta/backend direcionado e teste com massa DEV.
+2. Obter as 43 imagens fonte para desbloquear a comparação visual de R12, sem alegar fidelidade a partir das capturas históricas.
+3. Reexecutar os testes direcionados desses gates e, se a mudança transversal justificar, executar regressão final do SaaS. Atualizar a matriz e checkpoint antes de publicar.

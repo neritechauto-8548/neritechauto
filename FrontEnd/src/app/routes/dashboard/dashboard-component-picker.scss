@@ -29,6 +29,8 @@ button:focus-visible,select:focus-visible{outline:2px solid #153ba2;outline-offs
 .cp-item-text{display:grid;gap:3px;flex:1;min-width:0}
 .cp-item-text strong{font-size:11px;font-weight:650;line-height:15px}
 .cp-item-text small{font-size:10px;color:#8797aa;line-height:15px;overflow:hidden;text-overflow:ellipsis}
+.cp-availability{flex:0 0 auto;border-radius:10px;padding:3px 7px;background:#e9f7ef;color:#18794e;font-size:9px;font-weight:650;white-space:nowrap}
+.cp-availability.cp-unavailable-status{background:#fff4e5;color:#9a5b00}
 .cp-added{font-size:9px;color:#1a478f;background:#eff4ff;border-radius:12px;padding:3px 6px}
 .cp-modal-shade{position:absolute;inset:0;background:#10182785;display:grid;place-items:center;padding:12px;z-index:2}
 .cp-modal{background:white;border-radius:9px;box-shadow:0 10px 35px #0003;max-height:calc(100dvh - 26px);overflow:auto}
