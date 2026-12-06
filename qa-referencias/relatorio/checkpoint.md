@@ -1493,15 +1493,39 @@ Correções e retestes desta etapa: `GROUP BY` de `FUNCIONARIO_INSUMOS`; omissã
 
 ## Grupo 35 — Estoque consolidado
 
-**Status: PARCIAL — PENDENTE; interpretação histórica do saldo e autorização multiempresa em BLOQUEADO.**
+**Resultado parcial: 17/21 controles APROVADOS (81%), 1 REPROVADO, 3 BLOQUEADOS e 0 PENDENTES.** Não há homologação integral.
 
-As imagens `35 - Estoque consolidado.png` e `35.1 - Estoque consolidado.png` foram analisadas individualmente. O PDF de referência não foi extraído nesta sessão: `pdftotext` não está instalado e a etapa não permite renderização/comparação. Implementada tela Analítico/Sintético, filtro por peça/insumo, estoque zero, inativos e movimentos de inventário/ajuste, intervalo por descrição/código, tabela, CSV e Jasper. Consulta tenant-scoped em `produtos`, `estoques` e `movimentacoes_estoque`; sem migration.
+### Ambiente e execução
 
-O valor `estoques.quantidade_atual` é o saldo atual, enquanto as movimentações são filtradas pelo período. O modelo não permite reconstruir com segurança o saldo histórico na data final para todos os produtos. A captura também mostra seleção de empresas, que permanece limitada ao TenantContext sem autorização multiempresa comprovada. Essas restrições ficam registradas; o status é parcial.
+- Branch `neritech/master`; PostgreSQL DEV 16.16 em `127.0.0.1:5434/nerisys`, backend Spring Boot em `:8080` e Angular em `:4200`. Login Playwright feito pelo formulário real DEV.
+- O banco respondeu `SELECT 1`; Flyway validou 31 migrations até versão 386. Nenhuma migration foi aplicada. Todas as fixtures e consultas ficaram no DEV.
+- Cada runner confirmou marcadores iniciais vazios, criou fixture sintética com 1.008 produtos, 1.008 saldos e 1.006 movimentos, e limpou até `0|0|0`.
+- A UI/API/PDF foram compiladas/atualizadas somente para mudanças pertinentes. Playwright executou cenários dirigidos; não houve regressão geral do catálogo.
 
-Arquivos: `backend/src/main/java/com/neritech/saas/relatorios/controller/RelatorioEstoqueConsolidadoController.java`; `backend/src/main/resources/reports/estoque_consolidado_relatorio.jrxml`; `FrontEnd/src/app/routes/relatorios/relatorio-estoque-consolidado/`; `FrontEnd/src/app/routes/relatorios/relatorios.service.ts`; `FrontEnd/src/app/routes/relatorios/relatorios.routes.ts`; `FrontEnd/src/app/routes/relatorios/relatorio-curva-abc/relatorio-curva-abc.ts/html`.
+### Controles verificados
 
-Nenhum teste, build, servidor, conexão PostgreSQL/Flyway, PDF gerado/renderizado ou comparação visual foi executado. Próximo grupo: 36 — Estoque mínimo.
+- **API e regra:** API validou saldo atual 7, saída 3 e valor 36 para QA35_PECA_A; níveis analítico/sintético, faixa por código e descrição, peças/insumos independentes, estoque zero, inativos, inventário/ajuste e limites por período. Empresa B retornou somente seu marcador; chamadas anônimas e usuário sem permissão receberam 403; dados de outra empresa foram recusados.
+- **UI e acessibilidade:** login, filtros, reset, resultado, vazio, erro HTTP 500, navegação/foco e Axe passaram. O teste verificou oito viewports (320–1920 px) sem overflow.
+- **CSV:** UTF-8 BOM, cabeçalhos e proteção contra fórmula passaram no CSV baixado para texto começando com `=`, `+`, `-` ou `@`.
+- **PDF:** download, MIME `application/pdf`, assinatura `%PDF`, linha de dados e estado vazio passaram. Após corrigir largura/alinhamento do JRXML, a extração contém códigos completos `QA35_CSV_FORMULA` e `QA35_PECA_A`, valores esperados e nenhum literal `null`. Estado vazio contém `Nenhum produto ou movimento encontrado.`
+- **Performance:** 1.000 produtos exatos; API em 369 ms e renderização em 695 ms, abaixo de 2.000 ms e 5.000 ms. Evidência em `FrontEnd/playwright/artifacts/relatorio-estoque-consolidado-35-performance.json`. As 3 linhas extra de fórmulas não correspondem ao prefixo de performance QA35_PERF e não alteram essa medição.
+
+### Falhas e bloqueios
+
+- **REPROVADO — metadados do cabeçalho PDF.** O texto extraído de `relatorio-estoque-consolidado-35.txt` inicia com as colunas; não contém título “Estoque consolidado”, empresa, período nem resumo dos totais. As linhas do relatório são impressas corretamente. O defeito é recorrente nas bandas/metadados Jasper e já chegou ao limite de três tentativas da mesma causa nos grupos precedentes; não foi aberto outro ciclo sem hipótese técnica nova.
+- **BLOQUEADO — saldo histórico.** `estoques.quantidade_atual` é o snapshot atual. O schema não possui snapshot/histórico uniforme para reconstruir saldo exato na data final para todo produto; o valor atual e as movimentações do intervalo permanecem explicitados na tela.
+- **BLOQUEADO — multiempresa.** A referência mostra empresas adicionais, mas falta política de autorização cross-tenant comprovada. O filtro continua restrito à empresa autenticada.
+- **BLOQUEADO — comparação visual.** Os 2 PNG e o PDF originais do inventário apontam para OneDrive/Windows e não estão montados no workspace. Capturas e PDFs DEV permanecem evidência funcional, não substitutos para comparação direta.
+
+### Evidências e retomada
+
+- Matriz objetiva: `matriz-requisitos.csv` — 21 controles independentes com os seis status definidos.
+- Aplicabilidade do catálogo: `evidencias/grupo35-aplicabilidade-42-secoes.csv` — todas as 42 seções avaliadas; 36 aplicáveis e 6 justificadamente não aplicáveis.
+- Implementação/testes: `FrontEnd/tests/10-relatorios/central-relatorios/estoque-consolidado.spec.ts`; `scripts/dev/test-relatorio-estoque-consolidado.sh`; `fixtures/grupo35-criar.sql`; `fixtures/grupo35-limpar.sql`.
+- Playwright dirigido final: API + setup 2/2 em 19,5 s; UI + setup 2/2 em 23,3 s; PDF + setup 2/2 em 9,4 s. Os três runners confirmaram cleanup `0|0|0`.
+- PDFs, CSV, texto extraído e capturas DEV estão em `FrontEnd/playwright/artifacts/relatorio-estoque-consolidado-35-*` localmente e não contêm credenciais. Não foram adicionados ao commit.
+
+**Próximo grupo independente:** 36 — Estoque mínimo. Não repetir controles aprovados do Grupo 35 sem mudança que possa afetá-los. Os três bloqueios e a reprovação continuam abertos.
 
 ## Grupo 36 — Estoque mínimo
 
