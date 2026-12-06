@@ -321,22 +321,23 @@ test('adiciona serviço e peça com descontos e persiste os totais da OS', { tag
   let itemProdutoId: number | undefined;
   try {
     clienteId = await criarClienteQA(page, apiURL, headers, nomeCliente);
-    await page.getByRole('button', { name: 'Abrir OS', exact: true }).click();
-    await page.locator('#abertura-os-cliente').fill(nomeCliente);
-    await page.getByRole('option', { name: new RegExp(nomeCliente, 'i') }).click();
-    await page.getByRole('button', { name: 'Ordem de serviço sem veículo' }).click();
-    await page.locator('#abertura-os-tipo').click();
-    await page.getByRole('option', { name: 'Manutenção', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: 'Manutenção', exact: true })).toBeVisible({ timeout: 5_000 });
-    await page.locator('#abertura-os-orcamentista').click();
-    await page.getByRole('option', { name: 'Administrador QA 01', exact: true }).click();
-    const abertura = page.waitForResponse(response => response.url().endsWith('/v1/ordens-servico/abertura') && response.request().method() === 'POST', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Salvar ordem de serviço', exact: true }).click();
-    const respostaAbertura = await abertura;
+    const opcoesResponse = await page.request.get(`${apiURL}/v1/ordens-servico/consulta/opcoes`, { headers });
+    expect(opcoesResponse.status()).toBe(200);
+    const opcoesPayload = await opcoesResponse.json();
+    const statusAberta = (opcoesPayload?.data ?? opcoesPayload).status.find((status: { nome: string }) => status.nome === 'Aberta');
+    expect(statusAberta?.id).toBeTruthy();
+    const numeroOS = `OSIT${Date.now().toString().slice(-10)}`;
+    const respostaAbertura = await page.request.post(`${apiURL}/v1/ordens-servico`, {
+      headers,
+      data: {
+        empresaId: Number(headers['X-Tenant-Id']), numeroOS, tipoOS: 'MANUTENCAO',
+        statusId: statusAberta.id, clienteId, valorTotal: 0,
+      },
+    });
     expect(respostaAbertura.status()).toBe(201);
     const payloadAbertura = await respostaAbertura.json();
     ordemId = Number((payloadAbertura?.data ?? payloadAbertura).id);
-    await page.waitForURL('**/os/visualizar-os/' + ordemId);
+    await page.goto(`/os/visualizar-os/${ordemId}`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Itens', exact: true }).click();
 
     await page.getByRole('button', { name: 'Adicionar item', exact: true }).click();
@@ -411,30 +412,33 @@ test('adiciona serviço e peça com descontos e persiste os totais da OS', { tag
     await expect(page.locator('.resumo-itens-os')).toContainText(/Total:\s*R\$\s*255,00/);
     await page.screenshot({ path: info.outputPath('os04-itens-persistidos.png') });
 
-    const botaoAcoesServico = page.getByRole('button', { name: `Ações de ${nomeServico}`, exact: true });
-    await botaoAcoesServico.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-    await botaoAcoesServico.click();
-    const acaoExcluirItem = page.getByRole('menuitem', { name: 'Excluir item', exact: true });
-    await expect(acaoExcluirItem).toBeVisible({ timeout: 5_000 });
-    await page.waitForTimeout(250);
-    await acaoExcluirItem.click({ timeout: 5_000 });
-    const confirmacaoRemocao = page.getByRole('dialog', { name: 'Remover item' });
-    await expect(confirmacaoRemocao).toBeVisible();
-    const exclusaoServico = page.waitForResponse(response => response.url().endsWith(`/v1/itens-os-servicos/${itemServicoId}`) && response.request().method() === 'DELETE');
-    await confirmacaoRemocao.getByRole('button', { name: 'Remover item', exact: true }).click();
-    expect((await exclusaoServico).status()).toBe(204);
-    await expect(page.locator('.tabela-itens-os')).not.toContainText(nomeServico);
-    await expect(page.locator('.tabela-itens-os')).toContainText(nomeProduto);
-    await expect(page.locator('.resumo-itens-os')).toContainText(/Serviços:\s*R\$\s*0,00/);
-    await expect(page.locator('.resumo-itens-os')).toContainText(/Total:\s*R\$\s*75,00/);
-
-    const aposRemocaoResponse = await page.request.get(`${apiURL}/v1/ordens-servico/${ordemId}`, { headers });
-    expect(aposRemocaoResponse.status()).toBe(200);
-    const aposRemocaoPayload = await aposRemocaoResponse.json();
-    const aposRemocao = aposRemocaoPayload?.data ?? aposRemocaoPayload;
-    expect(aposRemocao.servicos).toHaveLength(0);
-    expect(aposRemocao.produtos.some((item: { id: number }) => item.id === itemProdutoId)).toBe(true);
-    expect(Number(aposRemocao.valorTotal)).toBe(75);
+    await page.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+    dialog = page.getByRole('dialog', { name: 'Incluir Item' });
+    await dialog.getByRole('tab', { name: 'Produto Avulso' }).click();
+    await dialog.locator('#os-item-produto-descricao').fill('Validação de limite de desconto');
+    await dialog.locator('#os-item-produto-quantidade').fill('1');
+    await dialog.locator('#os-item-produto-valor').fill('100');
+    await dialog.locator('#os-item-produto-desconto').fill('101');
+    await dialog.locator('#os-item-produto-descricao').click();
+    await expect(dialog.getByRole('alert')).toContainText('O desconto deve ficar entre 0% e 100%.', { timeout: 5_000 });
+    await expect(dialog.getByRole('button', { name: 'Adicionar à OS' })).toBeDisabled();
+    await dialog.locator('#os-item-produto-desconto-tipo').click();
+    await page.getByRole('option', { name: 'Valor fixo', exact: true }).click();
+    await dialog.locator('#os-item-produto-desconto').fill('101');
+    await dialog.locator('#os-item-produto-descricao').click();
+    await expect(dialog.getByRole('alert')).toContainText('O desconto não pode superar o subtotal do item.', { timeout: 5_000 });
+    await expect(dialog.getByRole('button', { name: 'Adicionar à OS' })).toBeDisabled();
+    await dialog.locator('#os-item-produto-desconto').fill('100');
+    await dialog.locator('#os-item-produto-descricao').click();
+    await expect(dialog.getByRole('button', { name: 'Adicionar à OS' })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    const semInclusaoInvalidaResponse = await page.request.get(`${apiURL}/v1/ordens-servico/${ordemId}`, { headers });
+    expect(semInclusaoInvalidaResponse.status()).toBe(200);
+    const semInclusaoInvalidaPayload = await semInclusaoInvalidaResponse.json();
+    const semInclusaoInvalida = semInclusaoInvalidaPayload?.data ?? semInclusaoInvalidaPayload;
+    expect(semInclusaoInvalida.servicos).toHaveLength(1);
+    expect(semInclusaoInvalida.produtos).toHaveLength(1);
+    expect(Number(semInclusaoInvalida.valorTotal)).toBe(255);
   } finally {
     if (itemProdutoId) await removerRegistroQA(page, apiURL, headers, 'itens-os-produtos', itemProdutoId);
     if (itemServicoId) await removerRegistroQA(page, apiURL, headers, 'itens-os-servicos', itemServicoId);

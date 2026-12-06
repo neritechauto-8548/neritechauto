@@ -791,8 +791,8 @@
             </div>
             <div>
               <label for="os-item-servico-desconto" class="block text-xs font-bold text-slate-700 mb-1.5">Desconto</label>
-              <p-inputnumber inputId="os-item-servico-desconto" [(ngModel)]="incluir.descontoEntrada" (ngModelChange)="calcularTotal()" [mode]="incluir.descontoTipo === 'VALOR' ? 'currency' : 'decimal'" [currency]="incluir.descontoTipo === 'VALOR' ? 'BRL' : undefined" [suffix]="incluir.descontoTipo === 'PERCENTUAL' ? '%' : undefined" locale="pt-BR" [min]="0" [max]="incluir.descontoTipo === 'VALOR' ? subtotalItem : 100" [maxFractionDigits]="2" styleClass="w-full" inputStyleClass="w-full modern-input" />
-              <small *ngIf="!descontoValido" role="alert" class="text-red-700">O desconto não pode superar o subtotal do item.</small>
+              <p-inputnumber inputId="os-item-servico-desconto" [(ngModel)]="incluir.descontoEntrada" (ngModelChange)="calcularTotal()" [mode]="incluir.descontoTipo === 'VALOR' ? 'currency' : 'decimal'" [currency]="incluir.descontoTipo === 'VALOR' ? 'BRL' : undefined" [suffix]="incluir.descontoTipo === 'PERCENTUAL' ? '%' : undefined" locale="pt-BR" [min]="0" [maxFractionDigits]="2" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <small *ngIf="!descontoValido" role="alert" class="text-red-700">{{ incluir.descontoTipo === 'PERCENTUAL' ? 'O desconto deve ficar entre 0% e 100%.' : 'O desconto não pode superar o subtotal do item.' }}</small>
             </div>
             <div>
               <label for="os-item-servico-total" class="block text-xs font-bold text-slate-700 mb-1.5">Total com desconto</label>
@@ -858,8 +858,8 @@
             </div>
             <div>
               <label for="os-item-produto-desconto" class="block text-xs font-bold text-slate-700 mb-1.5">Desconto</label>
-              <p-inputnumber inputId="os-item-produto-desconto" [(ngModel)]="incluir.descontoEntrada" (ngModelChange)="calcularTotal()" [mode]="incluir.descontoTipo === 'VALOR' ? 'currency' : 'decimal'" [currency]="incluir.descontoTipo === 'VALOR' ? 'BRL' : undefined" [suffix]="incluir.descontoTipo === 'PERCENTUAL' ? '%' : undefined" locale="pt-BR" [min]="0" [max]="incluir.descontoTipo === 'VALOR' ? subtotalItem : 100" [maxFractionDigits]="2" styleClass="w-full" inputStyleClass="w-full modern-input" />
-              <small *ngIf="!descontoValido" role="alert" class="text-red-700">O desconto não pode superar o subtotal do item.</small>
+              <p-inputnumber inputId="os-item-produto-desconto" [(ngModel)]="incluir.descontoEntrada" (ngModelChange)="calcularTotal()" [mode]="incluir.descontoTipo === 'VALOR' ? 'currency' : 'decimal'" [currency]="incluir.descontoTipo === 'VALOR' ? 'BRL' : undefined" [suffix]="incluir.descontoTipo === 'PERCENTUAL' ? '%' : undefined" locale="pt-BR" [min]="0" [maxFractionDigits]="2" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <small *ngIf="!descontoValido" role="alert" class="text-red-700">{{ incluir.descontoTipo === 'PERCENTUAL' ? 'O desconto deve ficar entre 0% e 100%.' : 'O desconto não pode superar o subtotal do item.' }}</small>
             </div>
             <div>
               <label for="os-item-produto-total" class="block text-xs font-bold text-slate-700 mb-1.5">Total com desconto</label>
