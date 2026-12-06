@@ -247,7 +247,11 @@ export class VisualizarOS implements OnInit, OnDestroy {
   }
   secaoAtual: 'gerais' | 'itens' | 'observacoes' | 'financeiro' = 'gerais';
   readonly itensSelecionadosVisuais = new Set<string>();
-  acoesItemVisual: MenuItem[] = [];
+  private itemVisualEmAcao: ViewItem | null = null;
+  readonly acoesItemVisual: MenuItem[] = [
+    { label: 'Editar item', icon: 'pi pi-pencil', command: () => { if (this.itemVisualEmAcao) this.editarItem(this.itemVisualEmAcao); } },
+    { label: 'Excluir item', icon: 'pi pi-trash', command: () => { if (this.itemVisualEmAcao) this.removerItem(this.itemVisualEmAcao); } },
+  ];
   readonly opcoesAdicionarItens: MenuItem[] = [
     { label: 'Adicionar peças', icon: 'pi pi-box', command: () => { this.abrirIncluirDialog(); this.incluirTabIndex = 3; } },
     { label: 'Adicionar serviços', icon: 'pi pi-wrench', command: () => { this.abrirIncluirDialog(); this.incluirTabIndex = 1; } },
@@ -267,10 +271,7 @@ export class VisualizarOS implements OnInit, OnDestroy {
     this.filteredItens.forEach(item => limpar ? this.itensSelecionadosVisuais.delete(this.chaveItemVisual(item)) : this.itensSelecionadosVisuais.add(this.chaveItemVisual(item)));
   }
   prepararAcoesItemVisual(item: ViewItem): void {
-    this.acoesItemVisual = [
-      { label: 'Editar item', icon: 'pi pi-pencil', command: () => this.editarItem(item) },
-      { label: 'Excluir item', icon: 'pi pi-trash', command: () => this.removerItem(item) },
-    ];
+    this.itemVisualEmAcao = item;
   }
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -984,12 +985,19 @@ export class VisualizarOS implements OnInit, OnDestroy {
     valor: 0,
     valorCusto: 0,
     total: 0,
+    descontoTipo: 'PERCENTUAL' as 'PERCENTUAL' | 'VALOR',
+    descontoEntrada: 0,
     fornecedor: '',
     buscaTipo: 'BUSCA GERAL',
     buscaTexto: '',
     produtoId: undefined as number | undefined,
     servicoId: undefined as number | undefined,
   };
+
+  readonly opcoesTipoDesconto = [
+    { label: 'Percentual', value: 'PERCENTUAL' },
+    { label: 'Valor fixo', value: 'VALOR' },
+  ];
 
   listaProdutos: any[] = [];
   listaServicos: any[] = [];
@@ -1007,6 +1015,8 @@ export class VisualizarOS implements OnInit, OnDestroy {
     this.incluir.valor = 0;
     this.incluir.valorCusto = 0;
     this.incluir.total = 0;
+    this.incluir.descontoTipo = 'PERCENTUAL';
+    this.incluir.descontoEntrada = 0;
     this.incluir.produtoId = undefined;
     this.incluir.servicoId = undefined;
     this.editandoItem = null;
@@ -1015,10 +1025,29 @@ export class VisualizarOS implements OnInit, OnDestroy {
   }
   fecharIncluirDialog() { this.incluirDialogVisible = false; }
 
+  get subtotalItem(): number {
+    return this.arredondarCentavos((Number(this.incluir.quantidade) || 0) * (Number(this.incluir.valor) || 0));
+  }
+
+  get descontoItem(): number {
+    const entrada = Number(this.incluir.descontoEntrada) || 0;
+    return this.incluir.descontoTipo === 'PERCENTUAL'
+      ? this.arredondarCentavos(this.subtotalItem * entrada / 100)
+      : this.arredondarCentavos(entrada);
+  }
+
+  get descontoValido(): boolean {
+    const entrada = Number(this.incluir.descontoEntrada);
+    return Number.isFinite(entrada) && entrada >= 0
+      && (this.incluir.descontoTipo === 'PERCENTUAL' ? entrada <= 100 : entrada <= this.subtotalItem);
+  }
+
   calcularTotal() {
-    const q = Number(this.incluir.quantidade) || 0;
-    const v = Number(this.incluir.valor) || 0;
-    this.incluir.total = q * v;
+    this.incluir.total = this.arredondarCentavos(Math.max(0, this.subtotalItem - this.descontoItem));
+  }
+
+  private arredondarCentavos(valor: number): number {
+    return Math.round((valor + Number.EPSILON) * 100) / 100;
   }
 
   onSearchInput(event: any) {
@@ -1064,7 +1093,7 @@ export class VisualizarOS implements OnInit, OnDestroy {
   editandoItem: { id: number; tipo: 'produto' | 'servico' } | null = null;
 
   incluirItem() {
-    if (!this.orcamentoNumero) return;
+    if (!this.orcamentoNumero || !this.descontoValido) return;
 
     if (this.incluirTabIndex === 0 || this.incluirTabIndex === 1) {
       // Serviço
@@ -1074,7 +1103,9 @@ export class VisualizarOS implements OnInit, OnDestroy {
         descricao: this.incluir.descricao,
         quantidade: Number(this.incluir.quantidade),
         valorUnitario: Number(this.incluir.valor),
-        valorTotal: Number(this.incluir.total),
+        valorTotal: this.subtotalItem,
+        descontoPercentual: this.incluir.descontoTipo === 'PERCENTUAL' ? Number(this.incluir.descontoEntrada) : undefined,
+        descontoValor: this.incluir.descontoTipo === 'VALOR' ? Number(this.incluir.descontoEntrada) : undefined,
         valorFinal: Number(this.incluir.total)
       };
       if (this.editandoItem?.tipo === 'servico') {
@@ -1105,7 +1136,9 @@ export class VisualizarOS implements OnInit, OnDestroy {
         descricao: this.incluir.descricao,
         quantidade: Number(this.incluir.quantidade),
         valorUnitario: Number(this.incluir.valor),
-        valorTotal: Number(this.incluir.total),
+        valorTotal: this.subtotalItem,
+        descontoPercentual: this.incluir.descontoTipo === 'PERCENTUAL' ? Number(this.incluir.descontoEntrada) : undefined,
+        descontoValor: this.incluir.descontoTipo === 'VALOR' ? Number(this.incluir.descontoEntrada) : undefined,
         valorFinal: Number(this.incluir.total),
         precoCusto: Number(this.incluir.valorCusto)
       };
@@ -1156,6 +1189,10 @@ export class VisualizarOS implements OnInit, OnDestroy {
     this.incluir.quantidade = Number(item.qtd || 1);
     this.incluir.valor = Number(item.preco || 0);
     this.incluir.valorCusto = Number(item.original?.precoCusto || item.original?.custo || 0);
+    const descontoPercentual = Number(item.original?.descontoPercentual || 0);
+    const descontoValor = Number(item.original?.descontoValor || 0);
+    this.incluir.descontoTipo = descontoPercentual > 0 ? 'PERCENTUAL' : 'VALOR';
+    this.incluir.descontoEntrada = descontoPercentual > 0 ? descontoPercentual : descontoValor;
     this.calcularTotal();
     if (item.tipo === 'produto') {
       this.incluirTabIndex = 2;

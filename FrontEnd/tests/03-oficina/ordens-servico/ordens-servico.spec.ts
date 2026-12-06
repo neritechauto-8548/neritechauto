@@ -294,6 +294,155 @@ test('associa o veículo do cliente selecionado à ordem de serviço e recupera 
   }
 });
 
+test('adiciona serviço e peça com descontos e persiste os totais da OS', { tag: ["@regression","@write","@oficina","@integration","@crud"] }, async ({ page, baseURL, apiURL, ambiente }, info) => {
+  test.setTimeout(120_000);
+  test.skip(ambiente !== 'dev' || !baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname),
+    'Este fluxo grava dados e só pode usar a oficina QA local de DEV.');
+  await abrirLista(page);
+  const headers = await validarLoja(page);
+  const nomeCliente = `${clienteQA} Itens ${Date.now()}`;
+  const paginaServicosResponse = await page.request.get(`${apiURL}/v1/servicos?empresaId=${headers['X-Tenant-Id']}&ativo=true&size=100&sort=nome,asc`, { headers });
+  expect(paginaServicosResponse.status()).toBe(200);
+  const paginaServicosPayload = await paginaServicosResponse.json();
+  const paginaServicos = paginaServicosPayload?.data ?? paginaServicosPayload;
+  const servicoCatalogo = paginaServicos.content.find((servico: { ativo: boolean; precoBase: number }) => servico.ativo && Number(servico.precoBase) >= 0);
+  expect(servicoCatalogo).toBeTruthy();
+  const paginaProdutosResponse = await page.request.get(`${apiURL}/v1/produtos?empresaId=${headers['X-Tenant-Id']}&ativo=true&size=100&sort=nome,asc`, { headers });
+  expect(paginaProdutosResponse.status()).toBe(200);
+  const paginaProdutosPayload = await paginaProdutosResponse.json();
+  const paginaProdutos = paginaProdutosPayload?.data ?? paginaProdutosPayload;
+  const produtoCatalogo = paginaProdutos.content.find((produto: { ativo: boolean; precoVenda: number }) => produto.ativo && Number(produto.precoVenda) >= 0);
+  expect(produtoCatalogo).toBeTruthy();
+  const nomeServico = String(servicoCatalogo.nome);
+  const nomeProduto = String(produtoCatalogo.nome);
+  let clienteId: number | undefined;
+  let ordemId: number | undefined;
+  let itemServicoId: number | undefined;
+  let itemProdutoId: number | undefined;
+  try {
+    clienteId = await criarClienteQA(page, apiURL, headers, nomeCliente);
+    await page.getByRole('button', { name: 'Abrir OS', exact: true }).click();
+    await page.locator('#abertura-os-cliente').fill(nomeCliente);
+    await page.getByRole('option', { name: new RegExp(nomeCliente, 'i') }).click();
+    await page.getByRole('button', { name: 'Ordem de serviço sem veículo' }).click();
+    await page.locator('#abertura-os-tipo').click();
+    await page.getByRole('option', { name: 'Manutenção', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Manutenção', exact: true })).toBeVisible({ timeout: 5_000 });
+    await page.locator('#abertura-os-orcamentista').click();
+    await page.getByRole('option', { name: 'Administrador QA 01', exact: true }).click();
+    const abertura = page.waitForResponse(response => response.url().endsWith('/v1/ordens-servico/abertura') && response.request().method() === 'POST', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Salvar ordem de serviço', exact: true }).click();
+    const respostaAbertura = await abertura;
+    expect(respostaAbertura.status()).toBe(201);
+    const payloadAbertura = await respostaAbertura.json();
+    ordemId = Number((payloadAbertura?.data ?? payloadAbertura).id);
+    await page.waitForURL('**/os/visualizar-os/' + ordemId);
+    await page.getByRole('button', { name: 'Itens', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+    let dialog = page.getByRole('dialog', { name: 'Incluir Item' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Catálogo' }).click();
+    await dialog.getByPlaceholder('Pesquisar no catálogo de serviços...').fill(nomeServico);
+    const linhaServico = dialog.locator('tr').filter({ hasText: nomeServico });
+    await expect(linhaServico).toBeVisible();
+    await linhaServico.getByRole('button').click();
+    await dialog.locator('#os-item-servico-quantidade').fill('2');
+    await dialog.locator('#os-item-servico-valor').fill('100');
+    await dialog.locator('#os-item-servico-desconto').fill('10');
+    await expect(dialog.getByRole('button', { name: 'Adicionar à OS' })).toBeEnabled();
+    const adicionarServico = page.waitForResponse(response => response.url().endsWith('/v1/itens-os-servicos') && response.request().method() === 'POST');
+    await dialog.getByRole('button', { name: 'Adicionar à OS' }).click();
+    const respostaServico = await adicionarServico;
+    expect(respostaServico.status()).toBe(201);
+    const payloadServico = await respostaServico.json();
+    const itemServico = payloadServico?.data ?? payloadServico;
+    itemServicoId = Number(itemServico.id);
+    expect(itemServico.servicoId).toBe(servicoCatalogo.id);
+    expect(Number(itemServico.valorTotal)).toBe(200);
+    expect(Number(itemServico.descontoValor)).toBe(20);
+    expect(Number(itemServico.valorFinal)).toBe(180);
+    await expect(page.locator('.tabela-itens-os')).toContainText(nomeServico);
+
+    await page.getByRole('button', { name: 'Adicionar item', exact: true }).click();
+    dialog = page.getByRole('dialog', { name: 'Incluir Item' });
+    await dialog.getByRole('tab', { name: 'Estoque' }).click();
+    await dialog.getByPlaceholder('Pesquisar produtos no estoque...').fill(nomeProduto);
+    const linhaProduto = dialog.locator('tr').filter({ hasText: nomeProduto });
+    await expect(linhaProduto).toBeVisible();
+    await linhaProduto.getByRole('button').click();
+    await dialog.locator('#os-item-produto-quantidade').fill('2');
+    await dialog.locator('#os-item-produto-valor').fill('50');
+    await dialog.locator('#os-item-produto-desconto-tipo').click();
+    await page.getByRole('option', { name: 'Valor fixo', exact: true }).click();
+    await dialog.locator('#os-item-produto-desconto').fill('25');
+    await expect(dialog.getByRole('button', { name: 'Adicionar à OS' })).toBeEnabled();
+    const adicionarProduto = page.waitForResponse(response => response.url().endsWith('/v1/itens-os-produtos') && response.request().method() === 'POST');
+    await dialog.getByRole('button', { name: 'Adicionar à OS' }).click();
+    const respostaProduto = await adicionarProduto;
+    expect(respostaProduto.status()).toBe(201);
+    const payloadProduto = await respostaProduto.json();
+    const itemProduto = payloadProduto?.data ?? payloadProduto;
+    itemProdutoId = Number(itemProduto.id);
+    expect(itemProduto.produtoId).toBe(produtoCatalogo.id);
+    expect(Number(itemProduto.valorTotal)).toBe(100);
+    expect(Number(itemProduto.descontoValor)).toBe(25);
+    expect(Number(itemProduto.valorFinal)).toBe(75);
+    await expect(page.locator('.tabela-itens-os')).toContainText(nomeProduto);
+    await expect(page.locator('.resumo-itens-os')).toContainText(/Serviços:\s*R\$\s*180,00/);
+    await expect(page.locator('.resumo-itens-os')).toContainText(/Produtos:\s*R\$\s*75,00/);
+    await expect(page.locator('.resumo-itens-os')).toContainText(/Total:\s*R\$\s*255,00/);
+
+    const consulta = await page.request.get(`${apiURL}/v1/ordens-servico/${ordemId}`, { headers });
+    expect(consulta.status()).toBe(200);
+    const payloadConsulta = await consulta.json();
+    const persistida = payloadConsulta?.data ?? payloadConsulta;
+    expect(Number(persistida.valorServicos)).toBe(180);
+    expect(Number(persistida.valorProdutos)).toBe(75);
+    expect(Number(persistida.valorTotal)).toBe(255);
+    expect(persistida.servicos.some((item: { id: number }) => item.id === itemServicoId)).toBe(true);
+    expect(persistida.produtos.some((item: { id: number }) => item.id === itemProdutoId)).toBe(true);
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: persistida.numeroOS, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Itens', exact: true }).click();
+    await expect(page.locator('.tabela-itens-os')).toContainText(nomeServico);
+    await expect(page.locator('.tabela-itens-os')).toContainText(nomeProduto);
+    await expect(page.locator('.resumo-itens-os')).toContainText(/Total:\s*R\$\s*255,00/);
+    await page.screenshot({ path: info.outputPath('os04-itens-persistidos.png') });
+
+    const botaoAcoesServico = page.getByRole('button', { name: `Ações de ${nomeServico}`, exact: true });
+    await botaoAcoesServico.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await botaoAcoesServico.click();
+    const acaoExcluirItem = page.getByRole('menuitem', { name: 'Excluir item', exact: true });
+    await expect(acaoExcluirItem).toBeVisible({ timeout: 5_000 });
+    await page.waitForTimeout(250);
+    await acaoExcluirItem.click({ timeout: 5_000 });
+    const confirmacaoRemocao = page.getByRole('dialog', { name: 'Remover item' });
+    await expect(confirmacaoRemocao).toBeVisible();
+    const exclusaoServico = page.waitForResponse(response => response.url().endsWith(`/v1/itens-os-servicos/${itemServicoId}`) && response.request().method() === 'DELETE');
+    await confirmacaoRemocao.getByRole('button', { name: 'Remover item', exact: true }).click();
+    expect((await exclusaoServico).status()).toBe(204);
+    await expect(page.locator('.tabela-itens-os')).not.toContainText(nomeServico);
+    await expect(page.locator('.tabela-itens-os')).toContainText(nomeProduto);
+    await expect(page.locator('.resumo-itens-os')).toContainText(/Serviços:\s*R\$\s*0,00/);
+    await expect(page.locator('.resumo-itens-os')).toContainText(/Total:\s*R\$\s*75,00/);
+
+    const aposRemocaoResponse = await page.request.get(`${apiURL}/v1/ordens-servico/${ordemId}`, { headers });
+    expect(aposRemocaoResponse.status()).toBe(200);
+    const aposRemocaoPayload = await aposRemocaoResponse.json();
+    const aposRemocao = aposRemocaoPayload?.data ?? aposRemocaoPayload;
+    expect(aposRemocao.servicos).toHaveLength(0);
+    expect(aposRemocao.produtos.some((item: { id: number }) => item.id === itemProdutoId)).toBe(true);
+    expect(Number(aposRemocao.valorTotal)).toBe(75);
+  } finally {
+    if (itemProdutoId) await removerRegistroQA(page, apiURL, headers, 'itens-os-produtos', itemProdutoId);
+    if (itemServicoId) await removerRegistroQA(page, apiURL, headers, 'itens-os-servicos', itemServicoId);
+    if (ordemId) await removerRegistroQA(page, apiURL, headers, 'ordens-servico', ordemId);
+    if (clienteId) await removerRegistroQA(page, apiURL, headers, 'clientes', clienteId);
+  }
+});
+
 test('importa um JSON real e exibe a ordem no calendário e nos indicadores', { tag: ["@regression","@write","@oficina","@smoke"] }, async ({ page, baseURL, apiURL, ambiente }, info) => {
   test.setTimeout(120_000);
   test.skip(ambiente !== 'dev' || !baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname),

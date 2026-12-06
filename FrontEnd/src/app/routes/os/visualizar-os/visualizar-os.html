@@ -767,25 +767,36 @@
             </div>
           </div>
           <div class="mb-4">
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Descrição do Serviço</label>
-            <input pInputText [(ngModel)]="incluir.descricao" class="w-full modern-input" placeholder="Ex: Troca de óleo..." />
+            <label for="os-item-servico-descricao" class="block text-xs font-bold text-slate-700 mb-1.5">Descrição do Serviço</label>
+            <input pInputText id="os-item-servico-descricao" [(ngModel)]="incluir.descricao" class="w-full modern-input" placeholder="Ex: Troca de óleo..." />
           </div>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Quantidade</label>
-              <input pInputText type="number" [(ngModel)]="incluir.quantidade" (ngModelChange)="calcularTotal()" class="w-full modern-input" />
+              <label for="os-item-servico-quantidade" class="block text-xs font-bold text-slate-700 mb-1.5">Quantidade</label>
+              <input pInputText id="os-item-servico-quantidade" type="number" min="0.01" step="0.01" [(ngModel)]="incluir.quantidade" (ngModelChange)="calcularTotal()" class="w-full modern-input" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Valor Unitário</label>
-              <p-inputnumber [(ngModel)]="incluir.valor" (ngModelChange)="calcularTotal()" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <label for="os-item-servico-valor" class="block text-xs font-bold text-slate-700 mb-1.5">Valor Unitário</label>
+              <p-inputnumber inputId="os-item-servico-valor" [(ngModel)]="incluir.valor" (ngModelChange)="calcularTotal()" mode="currency" currency="BRL" locale="pt-BR" [min]="0" styleClass="w-full" inputStyleClass="w-full modern-input" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Valor de Custo</label>
-              <p-inputnumber [(ngModel)]="incluir.valorCusto" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <label for="os-item-servico-custo" class="block text-xs font-bold text-slate-700 mb-1.5">Valor de Custo</label>
+              <p-inputnumber inputId="os-item-servico-custo" [(ngModel)]="incluir.valorCusto" mode="currency" currency="BRL" locale="pt-BR" [min]="0" styleClass="w-full" inputStyleClass="w-full modern-input" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+            <div>
+              <label for="os-item-servico-desconto-tipo" class="block text-xs font-bold text-slate-700 mb-1.5">Desconto por</label>
+              <p-select inputId="os-item-servico-desconto-tipo" [(ngModel)]="incluir.descontoTipo" [options]="opcoesTipoDesconto" optionLabel="label" optionValue="value" (ngModelChange)="calcularTotal()" styleClass="w-full" appendTo="body" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Total</label>
-              <p-inputnumber [(ngModel)]="incluir.total" [disabled]="true" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input bg-slate-100 font-bold text-slate-900 cursor-not-allowed" />
+              <label for="os-item-servico-desconto" class="block text-xs font-bold text-slate-700 mb-1.5">Desconto</label>
+              <p-inputnumber inputId="os-item-servico-desconto" [(ngModel)]="incluir.descontoEntrada" (ngModelChange)="calcularTotal()" [mode]="incluir.descontoTipo === 'VALOR' ? 'currency' : 'decimal'" [currency]="incluir.descontoTipo === 'VALOR' ? 'BRL' : undefined" [suffix]="incluir.descontoTipo === 'PERCENTUAL' ? '%' : undefined" locale="pt-BR" [min]="0" [max]="incluir.descontoTipo === 'VALOR' ? subtotalItem : 100" [maxFractionDigits]="2" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <small *ngIf="!descontoValido" role="alert" class="text-red-700">O desconto não pode superar o subtotal do item.</small>
+            </div>
+            <div>
+              <label for="os-item-servico-total" class="block text-xs font-bold text-slate-700 mb-1.5">Total com desconto</label>
+              <p-inputnumber inputId="os-item-servico-total" [ngModel]="incluir.total" [disabled]="true" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input bg-slate-100 font-bold text-slate-900 cursor-not-allowed" />
             </div>
           </div>
         </p-tabpanel>
@@ -823,25 +834,36 @@
         <!-- Aba 2: Produto Avulso -->
         <p-tabpanel [value]="2">
           <div class="mb-4">
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Descrição do Produto</label>
-            <input pInputText [(ngModel)]="incluir.descricao" class="w-full modern-input" placeholder="Ex: Óleo 5W30, Filtro..." />
+            <label for="os-item-produto-descricao" class="block text-xs font-bold text-slate-700 mb-1.5">Descrição do Produto</label>
+            <input pInputText id="os-item-produto-descricao" [(ngModel)]="incluir.descricao" class="w-full modern-input" placeholder="Ex: Óleo 5W30, Filtro..." />
           </div>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Quantidade</label>
-              <input pInputText type="number" [(ngModel)]="incluir.quantidade" (ngModelChange)="calcularTotal()" class="w-full modern-input" />
+              <label for="os-item-produto-quantidade" class="block text-xs font-bold text-slate-700 mb-1.5">Quantidade</label>
+              <input pInputText id="os-item-produto-quantidade" type="number" min="0.01" step="0.01" [(ngModel)]="incluir.quantidade" (ngModelChange)="calcularTotal()" class="w-full modern-input" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Valor Unitário</label>
-              <p-inputnumber [(ngModel)]="incluir.valor" (ngModelChange)="calcularTotal()" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <label for="os-item-produto-valor" class="block text-xs font-bold text-slate-700 mb-1.5">Valor Unitário</label>
+              <p-inputnumber inputId="os-item-produto-valor" [(ngModel)]="incluir.valor" (ngModelChange)="calcularTotal()" mode="currency" currency="BRL" locale="pt-BR" [min]="0" styleClass="w-full" inputStyleClass="w-full modern-input" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Valor de Custo</label>
-              <p-inputnumber [(ngModel)]="incluir.valorCusto" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <label for="os-item-produto-custo" class="block text-xs font-bold text-slate-700 mb-1.5">Valor de Custo</label>
+              <p-inputnumber inputId="os-item-produto-custo" [(ngModel)]="incluir.valorCusto" mode="currency" currency="BRL" locale="pt-BR" [min]="0" styleClass="w-full" inputStyleClass="w-full modern-input" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+            <div>
+              <label for="os-item-produto-desconto-tipo" class="block text-xs font-bold text-slate-700 mb-1.5">Desconto por</label>
+              <p-select inputId="os-item-produto-desconto-tipo" [(ngModel)]="incluir.descontoTipo" [options]="opcoesTipoDesconto" optionLabel="label" optionValue="value" (ngModelChange)="calcularTotal()" styleClass="w-full" appendTo="body" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1.5">Total</label>
-              <p-inputnumber [(ngModel)]="incluir.total" [disabled]="true" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input bg-slate-100 font-bold text-slate-900 cursor-not-allowed" />
+              <label for="os-item-produto-desconto" class="block text-xs font-bold text-slate-700 mb-1.5">Desconto</label>
+              <p-inputnumber inputId="os-item-produto-desconto" [(ngModel)]="incluir.descontoEntrada" (ngModelChange)="calcularTotal()" [mode]="incluir.descontoTipo === 'VALOR' ? 'currency' : 'decimal'" [currency]="incluir.descontoTipo === 'VALOR' ? 'BRL' : undefined" [suffix]="incluir.descontoTipo === 'PERCENTUAL' ? '%' : undefined" locale="pt-BR" [min]="0" [max]="incluir.descontoTipo === 'VALOR' ? subtotalItem : 100" [maxFractionDigits]="2" styleClass="w-full" inputStyleClass="w-full modern-input" />
+              <small *ngIf="!descontoValido" role="alert" class="text-red-700">O desconto não pode superar o subtotal do item.</small>
+            </div>
+            <div>
+              <label for="os-item-produto-total" class="block text-xs font-bold text-slate-700 mb-1.5">Total com desconto</label>
+              <p-inputnumber inputId="os-item-produto-total" [ngModel]="incluir.total" [disabled]="true" mode="currency" currency="BRL" locale="pt-BR" styleClass="w-full" inputStyleClass="w-full modern-input bg-slate-100 font-bold text-slate-900 cursor-not-allowed" />
             </div>
           </div>
         </p-tabpanel>
@@ -881,7 +903,7 @@
   <ng-template pTemplate="footer">
     <div class="flex justify-end gap-3 w-full mt-4">
       <button pButton label="Cancelar" class="px-4 py-2 rounded-lg text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold transition-colors text-sm" (click)="fecharIncluirDialog()"></button>
-      <button pButton label="Adicionar à OS" icon="pi pi-check" class="p-button-info px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="incluirItem()" [disabled]="!incluir.descricao || incluir.quantidade <= 0 || incluir.valor <= 0"></button>
+      <button pButton label="Adicionar à OS" icon="pi pi-check" class="p-button-info px-4 py-2 rounded-lg font-bold shadow-sm transition-all text-sm" (click)="incluirItem()" [disabled]="!incluir.descricao || incluir.quantidade <= 0 || incluir.valor <= 0 || !descontoValido"></button>
     </div>
   </ng-template>
 </p-dialog>

@@ -5,7 +5,7 @@
 ### Alvo e estado
 - Alvo: Ordens de serviço, acompanhamento/calendário, indicadores e importações diretamente ligados à OS.
 - Branch: `neritech/master`.
-- HEAD base desta retomada: `fe90dfb59dc4bf172cf56ca4c8e9541f6fe6435a`.
+- HEAD base desta etapa: `064318092d3d3428505a72c20166773b6c9e0361` (OS-03 publicado em `neritech/master`).
 - Ambiente: Codex Cloud DEV, Angular `127.0.0.1:4200`, Spring Boot DEV `127.0.0.1:8080`, PostgreSQL interno `127.0.0.1:5434/nerisys`, schema `public`.
 - PostgreSQL 16.16 respondeu `SELECT 1`; Flyway validou 31 migrations até V386, sem migrations pendentes.
 - Login Playwright real e APIs autenticadas do tenant QA 1; dados fictícios apenas.
@@ -22,6 +22,7 @@
 - Progresso por controle aplicável: 0/12 aprovados (0%); 3/12 controles bloqueados por referências/regras de aceite ausentes e 9/12 pendentes por fluxos funcionais ainda executáveis.
 - OS-01 teve busca, filtro, ordenação, paginação, colunas e ação de linha exercitados; OS-02 teve CRUD, status inicial, leitura persistida, PDF e remoção validados. Ambos estão BLOQUEADO somente para comparação visual com referências ausentes no checkout.
 - OS-03 teve associação cliente/veículo pela UI, recuperação via API e rejeição backend de referências cruzadas validadas. BLOQUEADO apenas até esclarecer o critério de consentimento nas referências originais ausentes e validar a apresentação referenciada.
+- OS-04: inclusão pelo catálogo/estoque, preços, quantidades, desconto percentual/fixo, total servidor, leitura autenticada após gravação, persistência após recarga e exclusão unitária confirmados no Playwright. Continua PENDENTE para edição, desconto inválido, remoção múltipla, compras/cotações e comparação visual. A cesta de cotações permanece desabilitada por falta de mapeamento da integração.
 - Os demais controles permanecem pendentes porque ainda possuem critérios funcionais sem teste; evidências parciais estão em EvidenciaAtual.
 - Matriz: `matriz-requisitos.csv`. Cada controle tem objetivo, critério verificável, resultado esperado, evidência atual e status permitido. Evidências e status de 2026-11-13 foram preservados em `HistoricoAnterior`.
 
@@ -40,6 +41,7 @@
 5. Quatro execuções direcionadas do teste OS-01: primeiro erro no nome acessível do link; segundo tentou reabrir o menu checkbox que permanece aberto; terceiro usou valor serializado incorreto em select com ngValue. Cada causa foi corrigida; na quarta passaram filtro, ordenação, paginação, colunas e limpeza autenticada. As duas execuções que excederam 120 s criaram 16 OS sintéticas e o finally não conseguiu terminar o DELETE; IDs/prefixos foram conferidos e as fixtures removidas em transação PostgreSQL somente após confirmar zero dependências. A execução final removeu via API.
 6. Consulta final ao PostgreSQL DEV: nove status em cada tenant QA; zero clientes sintéticos Cliente QA Ordem Serviço%, zero ordens OS-QA-% e zero OS LST%. SELECT 1 e Flyway V386 foram confirmados.
 7. OS-03: o cenário `associa o veículo do cliente selecionado à ordem de serviço e recupera o vínculo` passou em 2/2 com autenticação real (setup + UI), 17,1 s no Playwright e 9,4 s no cenário. Criou cliente/veículo fictícios, conferiu a lista por cliente, selecionou ambos no formulário, abriu a OS e recuperou `clienteId`/`veiculoId` iguais pela API. Teste backend `jwtDaEmpresaAIsolaLeituraEdicaoExclusaoEReferencias` passou 1/1 em 45,6 s: rejeitou veículo de outra empresa e veículo do mesmo tenant associado a outro cliente, sem persistir a OS inválida. Consulta PostgreSQL após o teste: zero cliente, veículo ou OS da fixture. Duas falhas de fixture foram corrigidas antes do passe: placa sintética fora do formato brasileiro e leitura da resposta de lista encapsulada em `data`.
+8. OS-04: teste Playwright `adiciona serviço e peça com descontos e persiste os totais da OS` passou em 2/2 (login real + cenário), 28,8 s total; cenário 20,9 s. Validou seleção por catálogo e estoque; quantidade 2, preços 100/50; serviço com 10% de desconto (200 → 180); produto com desconto fixo de 25 (100 → 75); total OS 255 pela tela e GET autenticado. Reload preservou itens e totais. Exclusão de serviço pela UI com confirmação retornou 204 e recalculou total para 75; GET confirmou a permanência do produto e remoção do serviço. PostgreSQL DEV confirmou zero clientes/OS/itens sintéticos após o finally; Flyway permaneceu em 31 migrations/V386. Evidência detalhada e falhas corrigidas estão em `evidencias/execucoes-ui-2026-12-06.md`. O fluxo completo segue pendente para edição, desconto inválido, remoção múltipla, compras/cotações e referências visuais ausentes; a cesta de cotação está desabilitada e sem mapeamento.
 
 ### Evidências e limitações
 - Evidência de execuções e causas: evidencias/execucoes-ui-2026-12-06.md. Relatórios ignorados pelo Git: FrontEnd/test-results/results.json, results.xml, screenshots em FrontEnd/test-results/03-oficina-ordens-servico-* e PDF sintético.
@@ -51,11 +53,11 @@
 - OS-01: comportamento funcional exercitado; comparação visual bloqueada até as imagens de referência estarem acessíveis.
 - OS-02: CRUD exercitado; comparação visual bloqueada pelas imagens 01.1/01.2 ausentes.
 - OS-03: associação e isolamento funcionais validados; BLOQUEADO pela falta das referências 01.3/01.6/01.7 e definição verificável de consentimento LGPD para esse fluxo. Não criar consentimento presumido.
-- Próximo controle executável: OS-04 (itens de serviço/produto, cálculo, persistência e bloqueios), sem repetir cenários aprovados se código, dados, configuração e ambiente não mudaram. Depois OS-05/06 e demais controles pendentes.
+- Próxima etapa: concluir os critérios restantes de OS-04 (edição, descontos inválidos, remoção múltipla, compras/cotações) se houver regra e fluxo executáveis; registrar a cesta de cotação bloqueada pelo mapeamento ausente. Depois avançar para OS-05/06 e os demais controles, sem repetir os cenários OS-04 aprovados se código, dados, configuração e ambiente não mudarem.
 - Depois cobrir checklists/observações/financeiro/documentos, filtros e cálculos de calendário/indicadores, origens de importação e orçamentos migrados. Manter as limitações externas registradas e retestar apenas critérios afetados.
 
 ### Commit do lote
-- Commit do lote: b49411dcb41b2fe46077b024e465ac229103dc51 (fix(ordem-servico): provision default status and validate flows), branch neritech/master. Demais alterações locais de Relatórios, Compras e outros módulos foram preservadas e não foram incluídas.
+- Histórico publicado antes desta etapa: `b49411d` (provisionamento de status) e `2c103784` (teste de vínculo cliente/veículo); o merge sincronizado com `origin/neritech/master` era `06431809`. Alterações locais de Relatórios, Compras e demais módulos permanecem fora do lote OS-04.
 
 ---
 
