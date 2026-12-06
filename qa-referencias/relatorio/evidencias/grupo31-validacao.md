@@ -20,7 +20,7 @@
 | UI/auth real, estados, CSV, PDF baixado, reset e invalidação | APROVADO | execução dirigida final: 2/2 (setup de autenticação + cenário UI), Playwright 12,1 s |
 | Axe, teclado e responsividade | APROVADO | mesmo cenário UI; zero violações e 8 larguras sem overflow |
 | CSV | APROVADO | `relatorio-cotacoes-31.csv`: BOM UTF-8, datas pt-BR, fórmula iniciada em `=` neutralizada e nenhuma linha do tenant B |
-| Performance | APROVADO | `relatorio-cotacoes-31-performance.json`: 1.000 itens, API 555 ms, renderização 758 ms (limites 2.000/5.000 ms) |
+| Performance | APROVADO | `relatorio-cotacoes-31-performance.json`: 1.000 itens, API 401 ms, renderização 740 ms (limites 2.000/5.000 ms) |
 | Jasper: conteúdo com dados/vazio | APROVADO | `RelatorioCotacoesJasperTemplateTest` 2/2; `relatorio-cotacoes-31.txt` contém grupos e linhas reais da fixture |
 | Jasper: cabeçalho (título/empresa/período/total) | REPROVADO | `relatorio-cotacoes-31.txt` não contém esses campos; Playwright falha ao procurar título |
 | Propostas, preço e vencedor | BLOQUEADO | schema do módulo não persiste ofertas/preços por fornecedor; menor preço responde 400 |

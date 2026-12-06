@@ -31,7 +31,7 @@ Seção,Tema,Aplicável,Justificativa
 30,Feedback e estados da interface,SIM,"Resultado com dados/vazio, erro HTTP, invalidação e reset foram verificados."
 31,Responsividade,SIM,"Viewports 320, 375, 390, 768, 1024, 1280, 1440 e 1920 px foram testados sem overflow da página."
 32,Acessibilidade,SIM,Playwright Axe terminou sem violações; foco do teclado e tabela rolável acessível foram verificados.
-33,Performance,SIM,Fixture com 1.000 itens mediu API em 555 ms e renderização em 758 ms dentro dos limites definidos.
+33,Performance,SIM,Fixture com 1.000 itens mediu API em 401 ms e renderização em 740 ms dentro dos limites definidos.
 34,Integrações externas,NÃO APLICÁVEL,A tela não chama provedores ou serviços externos; usa somente backend e banco internos.
 35,"Relatórios, impressão e exportação",SIM,"CSV e dados/vazio do PDF foram aprovados; título, empresa, período e total no cabeçalho PDF foram reprovados."
 36,Playwright — autenticação e organização,SIM,Playwright usou o login real de Admin DEV e contextos autenticados dos tenants A/B; nenhum segredo foi versionado.
