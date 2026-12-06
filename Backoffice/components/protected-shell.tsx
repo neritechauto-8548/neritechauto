@@ -34,7 +34,16 @@ const navigation = [
   ] },
 ];
 
-export function ProtectedShell({ children }: { children: ReactNode }) {
+const environmentLabels = {
+  dev: 'DEV',
+  hml: 'Homologação',
+  prd: 'Produção',
+  unknown: 'Ambiente não informado',
+};
+
+export type BackofficeEnvironment = keyof typeof environmentLabels;
+
+export function ProtectedShell({ children, environment }: { children: ReactNode; environment: BackofficeEnvironment }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
@@ -69,7 +78,8 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
               if (!item.active) return <div className="nav-item disabled" key={item.href} title="Módulo previsto para uma próxima fase" aria-disabled="true">
                 <Icon size={18} stroke={1.7} /><span>{item.label}</span>{!collapsed && <small>Fase futura</small>}
               </div>;
-              return <Link className={`nav-item${selected ? ' selected' : ''}`} href={item.href} key={item.href} title={collapsed ? item.label : undefined}>
+              return <Link className={`nav-item${selected ? ' selected' : ''}`} href={item.href} key={item.href}
+                aria-label={item.label} aria-current={selected ? 'page' : undefined} title={collapsed ? item.label : undefined}>
                 <Icon size={18} stroke={1.7} /><span>{item.label}</span>
               </Link>;
             })}
@@ -82,8 +92,19 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="workspace">
-        <header className="topbar"><div className="crumb"><IconShieldLock size={17} /><span>Administração global</span><b>/</b><strong>{pathname === '/' ? 'Visão geral' : routeName(pathname)}</strong></div>
-          <div className="top-actions"><span className="environment-tag"><i /> Ambiente administrativo</span><button className="icon-button" onClick={() => logout.mutate()} disabled={logout.isPending} aria-label="Sair" title="Sair"><IconLogout size={18} /></button></div>
+        <header className="topbar">
+          <div className="crumb">
+            <IconShieldLock size={18} aria-hidden="true" />
+            <span>Administração global</span><b aria-hidden="true">/</b>
+            <strong>{pathname === '/' ? 'Visão geral' : routeName(pathname)}</strong>
+          </div>
+          <div className="top-actions">
+            <span className="environment-tag" data-environment={environment}>
+              <i aria-hidden="true" />
+              <span>{environmentLabels[environment]}</span>
+            </span>
+            <button className="icon-button" onClick={() => logout.mutate()} disabled={logout.isPending} aria-label="Sair" title="Sair"><IconLogout size={18} /></button>
+          </div>
         </header>
         <main className="page-content">{children}</main>
       </div>

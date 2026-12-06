@@ -65,7 +65,7 @@ describe('Expansão da barra lateral ao clicar no menu', () => {
       providers: [
         provideRouter([
           { path: 'home', component: MenuTestPage },
-          { path: 'agendamento/calendario', component: MenuTestPage },
+          { path: 'cliente/agendamento', component: MenuTestPage },
           { path: 'empresa', component: MenuTestPage },
         ]),
         { provide: SettingsService, useValue: {} },
@@ -73,7 +73,7 @@ describe('Expansão da barra lateral ao clicar no menu', () => {
     });
     TestBed.inject(MenuService).set([
       { name: 'Início', route: 'home', type: 'link', icon: 'home' },
-      { name: 'Agenda', route: 'agendamento/calendario', type: 'link', icon: 'calendar' },
+      { name: 'Agendamento', route: 'cliente/agendamento', type: 'link', icon: 'calendar' },
       { name: 'Boletos bancários', route: 'boletos', type: 'link', icon: 'document', disabled: true,
         label: { color: 'em-breve', value: 'Em breve' } },
       { name: 'Conciliação bancária', route: 'conciliacao', type: 'link', icon: 'financeiro', disabled: true,
@@ -99,14 +99,14 @@ describe('Expansão da barra lateral ao clicar no menu', () => {
     expect(router.url).toBe('/home');
   });
 
-  it('mantém a Agenda navegável e deixa opções bancárias futuras desabilitadas', async () => {
-    const agenda = fixture.nativeElement.querySelector('a[aria-label="Agenda"]') as HTMLAnchorElement;
-    expect(agenda).not.toBeNull();
-    expect(agenda.getAttribute('aria-disabled')).toBeNull();
-    expect(agenda.querySelector('.menu-label')).toBeNull();
-    agenda.click();
+  it('mantém Agendamento navegável e deixa opções bancárias futuras desabilitadas', async () => {
+    const agendamento = fixture.nativeElement.querySelector('a[aria-label="Agendamento"]') as HTMLAnchorElement;
+    expect(agendamento).not.toBeNull();
+    expect(agendamento.getAttribute('aria-disabled')).toBeNull();
+    expect(agendamento.querySelector('.menu-label')).toBeNull();
+    agendamento.click();
     await fixture.whenStable();
-    expect(router.url).toBe('/agendamento/calendario');
+    expect(router.url).toBe('/cliente/agendamento');
 
     const placeholders = Array.from(fixture.nativeElement.querySelectorAll('span.nt-menu-disabled')) as HTMLElement[];
     expect(placeholders.map(item => item.querySelector('.menu-name')?.textContent?.trim()))

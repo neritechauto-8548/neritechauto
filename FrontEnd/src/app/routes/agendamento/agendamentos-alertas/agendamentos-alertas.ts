@@ -276,7 +276,7 @@ export class AgendamentosAlertas implements OnInit {
   }
 
   abrirCalendario(): void {
-    this.router.navigate(['/agendamento/calendario']);
+    this.router.navigate(['/cliente/agendamento']);
   }
 
   editar(agendamento: AgendamentoResponse): void {

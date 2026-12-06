@@ -7,38 +7,6 @@
       "icon": "home"
     },
     {
-      "name": "Atendimento",
-      "route": "",
-      "type": "sub",
-      "icon": "calendar",
-      "children": [
-        {
-          "name": "Agenda",
-          "route": "agendamento/calendario",
-          "type": "link",
-          "icon": "calendar",
-          "permissions": {
-            "only": [
-              "GERAL_AGENDAMENTO_VISUALIZAR",
-              "ADMIN"
-            ]
-          }
-        },
-        {
-          "name": "Solicitações dos clientes",
-          "route": "cliente/solicitacoes",
-          "type": "link",
-          "icon": "calendar",
-          "permissions": {
-            "only": [
-              "GERAL_AGENDAMENTO_VISUALIZAR",
-              "ADMIN"
-            ]
-          }
-        }
-      ]
-    },
-    {
       "name": "Oficina",
       "route": "",
       "type": "sub",
@@ -99,6 +67,18 @@
           "route": "cliente/historico-veiculos",
           "type": "link",
           "icon": "car"
+        },
+        {
+          "name": "Agendamento",
+          "route": "cliente/agendamento",
+          "type": "link",
+          "icon": "calendar",
+          "permissions": {
+            "only": [
+              "GERAL_AGENDAMENTO_VISUALIZAR",
+              "ADMIN"
+            ]
+          }
         }
       ]
     },

@@ -132,7 +132,7 @@ public final class EnvironmentConfigurationGuard implements EnvironmentPostProce
         }
     }
 
-    private static boolean isLocalDevDatabase(String databaseUrl) {
+    public static boolean isLocalDevDatabase(String databaseUrl) {
         try {
             URI jdbc = URI.create(databaseUrl.replaceFirst("^jdbc:", ""));
             return "postgresql".equalsIgnoreCase(jdbc.getScheme())

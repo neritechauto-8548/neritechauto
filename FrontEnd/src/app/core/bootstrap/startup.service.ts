@@ -138,10 +138,6 @@ export class StartupService {
       { route: 'home', name: 'Visão geral', type: 'link', icon: 'dashboard' },
       { route: 'patio', name: 'Gestão de pátio', type: 'link', icon: 'patio', permissions: { only: ['GERAL_USUARIO', 'ADMIN'] } },
       { route: 'recepcao/fila', name: 'Recepção', type: 'link', icon: 'oficina', permissions: { only: ['GERAL_USUARIO', 'ADMIN'] } },
-      { route: 'agendamento/calendario', name: 'Agenda', type: 'link', icon: 'calendar', permissions: { only: ['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN'] } },
-      { route: '', name: 'Área do cliente', type: 'sub', icon: 'clientes', children: [
-        { route: 'cliente/solicitacoes', name: 'Solicitações', type: 'link', icon: 'calendar', permissions: { only: ['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN'] } },
-      ] },
       { route: '', name: 'Orçamentos & Serviços', type: 'sub', icon: 'oficina', children: [
         { route: 'configuracoes/checklist', name: 'Checklist', type: 'link', icon: 'clipboard' },
         { route: 'diagnostico', name: 'Diagnósticos', type: 'link', icon: 'pulse' },
@@ -151,6 +147,7 @@ export class StartupService {
       { route: '', name: 'Clientes', type: 'sub', icon: 'clientes', children: [
         { route: 'cliente/listar', name: 'Gerenciar clientes', type: 'link', icon: 'clientes' },
         { route: 'cliente/historico-veiculos', name: 'Histórico de veículos', type: 'link', icon: 'car' },
+        { route: 'cliente/agendamento', name: 'Agendamento', type: 'link', icon: 'calendar', permissions: { only: ['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN'] } },
       ] },
       { route: '', name: 'Gestão de recursos', type: 'sub', icon: 'settings', children: [
         { route: 'produtos-servicos/recursos', name: 'Cadastros', type: 'link', icon: 'clipboard' },
@@ -191,8 +188,8 @@ export class StartupService {
     // A árvore oficial continua visível; funcionalidades futuras não redirecionam
     // silenciosamente para /home e não simulam telas prontas.
     const registeredRoutes = new Set([
-      '/home', '/patio', '/agendamento/calendario', '/configuracoes/checklist', '/orcamento/orcamento', '/os',
-      '/cliente/listar', '/cliente/historico-veiculos', '/cliente/solicitacoes', '/configuracoes/colaboradores',
+      '/home', '/patio', '/configuracoes/checklist', '/orcamento/orcamento', '/os',
+      '/cliente/listar', '/cliente/historico-veiculos', '/cliente/agendamento', '/configuracoes/colaboradores',
       '/produtos-servicos/recursos', '/configuracoes/seguradoras', '/fornecedor/lista', '/kits',
       '/configuracoes/transportadoras', '/produtos-servicos/estoque', '/produtos-servicos/consulta-pecas', '/produtos-servicos/cotacoes', '/fornecedor/compras',
       '/configuracoes/inventario', '/correcoes-estoque', '/financeiro/contas', '/financeiro/receber',

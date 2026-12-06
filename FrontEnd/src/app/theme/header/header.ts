@@ -57,7 +57,6 @@ export class Header {
   @Output() toggleSidenavNotice = new EventEmitter<void>();
 
   readonly settings = inject(SettingsService);
-  readonly suporteUrl = environment.supportUrl;
   readonly preVisualizacao = environment.uxPreview;
   readonly ambiente = environment.environmentName;
   private readonly roteador = inject(Router);
@@ -380,8 +379,6 @@ export class Header {
     this.fecharMenus();
     this.roteador.navigateByUrl('/configuracoes/permissoes/cadastro');
   }
-  abrirAjuda(): void { window.open(this.suporteUrl, '_blank', 'noopener,noreferrer'); }
-
   alternarBusca(): void {
     this.buscaAberta = !this.buscaAberta;
     if (this.buscaAberta) queueMicrotask(() => this.entradaBuscaGlobal?.nativeElement.focus());

@@ -37,6 +37,15 @@ class TenantInterceptorTest {
     }
 
     @Test
+    void allowsGlobalBackofficeWithinApiContext() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/backoffice/dashboard/metrics");
+        request.setContextPath("/api");
+
+        assertThat(interceptor().preHandle(request, new MockHttpServletResponse(), new Object())).isTrue();
+        verify(entityManager, never()).unwrap(Session.class);
+    }
+
+    @Test
     void rejectsHeaderWithDifferentAuthenticatedCompany() throws Exception {
         TenantContext.setCurrentTenant(10L);
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/clientes");
@@ -77,10 +86,11 @@ class TenantInterceptorTest {
 
     @Test
     void rejectsMissingCompanyContext() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/clientes");
+        request.setContextPath("/api");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        assertThat(interceptor().preHandle(
-                new MockHttpServletRequest("GET", "/v1/clientes"), response, new Object())).isFalse();
+        assertThat(interceptor().preHandle(request, response, new Object())).isFalse();
         assertThat(response.getStatus()).isEqualTo(400);
     }
 

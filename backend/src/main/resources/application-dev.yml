@@ -83,6 +83,7 @@ neritech:
   cors:
     allowed-origins: ${NERITECH_DEV_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:4200,http://127.0.0.1:4200,http://localhost:4201,http://127.0.0.1:4201,http://localhost:5173,http://localhost:5174}
   backoffice:
+    dev-login-sem-mfa-email: ${BACKOFFICE_DEV_LOGIN_SEM_MFA_EMAIL:}
     jwt-secret: ${BACKOFFICE_JWT_SECRET_DEV:}
     mfa-chave-aes: ${BACKOFFICE_MFA_AES_KEY_DEV:}
     audit-hmac-chave: ${BACKOFFICE_AUDIT_HMAC_KEY_DEV:}

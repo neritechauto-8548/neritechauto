@@ -35,16 +35,14 @@ describe('Navegação lateral aprovada', () => {
   it('mantém a ordem e a hierarquia lateral aprovadas', () => {
     const itens = (startup as any).obterMenuPadrao() as Menu[];
     expect(itens.map(item => item.name)).toEqual([
-      'Visão geral', 'Gestão de pátio', 'Recepção', 'Agenda', 'Área do cliente',
+      'Visão geral', 'Gestão de pátio', 'Recepção',
       'Orçamentos & Serviços', 'Clientes', 'Gestão de recursos',
       'Peças & Estoque', 'Financeiro', 'Fiscal', 'Importações', 'Relatórios', 'Venda direta',
     ]);
-    expect(itens.find(item => item.name === 'Área do cliente')?.children?.map(item => item.name))
-      .toEqual(['Solicitações']);
     expect(itens.find(item => item.name === 'Orçamentos & Serviços')?.children?.map(item => item.name))
       .toEqual(['Checklist', 'Diagnósticos', 'Orçamentos', 'Ordens de serviço']);
     expect(itens.find(item => item.name === 'Clientes')?.children?.map(item => item.name))
-      .toEqual(['Gerenciar clientes', 'Histórico de veículos']);
+      .toEqual(['Gerenciar clientes', 'Histórico de veículos', 'Agendamento']);
     expect(itens.find(item => item.name === 'Gestão de recursos')?.children?.map(item => item.name))
       .toEqual(['Cadastros', 'Seguradoras', 'Fornecedores', 'Transportadoras']);
     expect(itens.find(item => item.name === 'Peças & Estoque')?.children?.map(item => item.name))
@@ -54,10 +52,11 @@ describe('Navegação lateral aprovada', () => {
       .toEqual(['Contas', 'Pagar & Receber', 'Movimentação financeira', 'Boletos bancários', 'Conciliação bancária']);
     expect(itens.find(item => item.name === 'Fiscal')?.children?.map(item => item.name))
       .toEqual(['Nota fiscal', 'Manifestação do destinatário', 'Sintegra', 'NCM', 'Inutilizar faixa de numeração']);
-    const agenda = localizar(itens, 'Agenda')?.item;
-    expect(agenda?.disabled).withContext('Agenda').toBeFalse();
-    expect(agenda?.label).withContext('Agenda').toBeUndefined();
-    expect(agenda?.permissions?.only).withContext('Agenda').toEqual(['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN']);
+    const agendamento = localizar(itens, 'Agendamento')?.item;
+    expect(agendamento?.disabled).withContext('Agendamento').toBeFalse();
+    expect(agendamento?.label).withContext('Agendamento').toBeUndefined();
+    expect(agendamento?.permissions?.only).withContext('Agendamento').toEqual(['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN']);
+    expect(localizar(itens, 'Agenda')).toBeUndefined();
     for (const nome of ['Boletos bancários', 'Conciliação bancária']) {
       const item = localizar(itens, nome)?.item;
       expect(item?.disabled).withContext(nome).toBeTrue();
@@ -70,10 +69,9 @@ describe('Navegação lateral aprovada', () => {
   it('não habilita destinos ausentes e preserva módulos confirmados', () => {
     const itens = (startup as any).obterMenuPadrao() as Menu[];
     for (const [nome, caminho] of [
-      ['Visão geral', '/home'], ['Gestão de pátio', '/patio'], ['Agenda', '/agendamento/calendario'],
+      ['Visão geral', '/home'], ['Gestão de pátio', '/patio'], ['Agendamento', '/cliente/agendamento'],
       ['Checklist', '/configuracoes/checklist'], ['Orçamentos', '/orcamento/orcamento'],
       ['Ordens de serviço', '/os'], ['Gerenciar clientes', '/cliente/listar'],
-      ['Solicitações', '/cliente/solicitacoes'],
       ['Histórico de veículos', '/cliente/historico-veiculos'],
       ['Produtos', '/produtos-servicos/estoque'], ['Consulta de peças', '/produtos-servicos/consulta-pecas'],
       ['Kits', '/kits'],

@@ -2,7 +2,9 @@ package com.neritech.saas.backoffice.service;
 
 import com.neritech.saas.backoffice.security.BackofficeIdentity;
 import com.neritech.saas.backoffice.security.BackofficeTokenService;
+import com.neritech.saas.config.EnvironmentConfigurationGuard;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,11 +36,16 @@ public class BackofficeAuthService {
     private final PasswordEncoder codificador;
     private final BackofficeMfaService mfa;
     private final BackofficeTokenService tokens;
+    private final Environment ambiente;
     @Value("${neritech.backoffice.audit-hmac-chave:}")
     private String chaveAuditoria;
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public LoginResult entrar(String email, String senha, String codigoMfa, String ip, String userAgent) {
+        boolean semMfa = codigoMfa == null && permiteLoginDevSemMfa(email, ip);
+        if (codigoMfa == null && !semMfa) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o código do seu aplicativo autenticador.");
+        }
         limitarTentativas(ip);
         AdminRow admin;
         try {
@@ -63,6 +70,39 @@ public class BackofficeAuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, LOGIN_INVALIDO);
         }
 
+        if (semMfa) {
+            banco.update("""
+                    update administradores_plataforma
+                    set falhas_login = 0, bloqueado_ate = null,
+                        ultimo_acesso = current_timestamp, atualizado_em = current_timestamp
+                    where id = ? and ativo = true
+                    """, admin.id());
+        } else {
+            validarMfaNoLogin(admin, codigoMfa, ip, userAgent);
+        }
+
+        BackofficeIdentity identidade = carregarIdentidade(admin.id());
+        UUID sessaoId = UUID.randomUUID();
+        String token = tokens.emitir(admin.id(), admin.email(), sessaoId);
+        Instant expira = agora.plus(tokens.duracao());
+        banco.update("delete from sessoes_backoffice where expira_em < current_timestamp or revogada_em is not null");
+        banco.update("insert into sessoes_backoffice (id, administrador_id, token_hash, expira_em) values (?, ?, ?, ?)",
+                sessaoId, admin.id(), tokens.hashToken(token), Timestamp.from(expira));
+        limparTentativasIp(ip);
+        registrarAuditoria(admin.id(), semMfa ? "LOGIN_DEV_SEM_MFA" : "LOGIN", "SESSAO", sessaoId.toString(), "SUCESSO", ip, userAgent);
+        return new LoginResult(token, expira, identidade);
+    }
+
+    private boolean permiteLoginDevSemMfa(String email, String ip) {
+        String emailAutorizado = ambiente.getProperty("neritech.backoffice.dev-login-sem-mfa-email", "");
+        return !emailAutorizado.isBlank() && emailAutorizado.trim().equalsIgnoreCase(email.trim())
+                && ambiente.matchesProfiles("dev & !hml & !prd & !test")
+                && "127.0.0.1".equals(ip)
+                && "127.0.0.1".equals(ambiente.getProperty("server.address"))
+                && EnvironmentConfigurationGuard.isLocalDevDatabase(ambiente.getProperty("spring.datasource.url", ""));
+    }
+
+    private void validarMfaNoLogin(AdminRow admin, String codigoMfa, String ip, String userAgent) {
         long passoMfa;
         try {
             passoMfa = mfa.passoValido(admin.mfaCifrado(), codigoMfa);
@@ -85,17 +125,6 @@ public class BackofficeAuthService {
             registrarAuditoria(admin.id(), "LOGIN", "ADMINISTRADOR", Long.toString(admin.id()), "NEGADO", ip, userAgent);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, LOGIN_INVALIDO);
         }
-
-        BackofficeIdentity identidade = carregarIdentidade(admin.id());
-        UUID sessaoId = UUID.randomUUID();
-        String token = tokens.emitir(admin.id(), admin.email(), sessaoId);
-        Instant expira = agora.plus(tokens.duracao());
-        banco.update("delete from sessoes_backoffice where expira_em < current_timestamp or revogada_em is not null");
-        banco.update("insert into sessoes_backoffice (id, administrador_id, token_hash, expira_em) values (?, ?, ?, ?)",
-                sessaoId, admin.id(), tokens.hashToken(token), Timestamp.from(expira));
-        limparTentativasIp(ip);
-        registrarAuditoria(admin.id(), "LOGIN", "SESSAO", sessaoId.toString(), "SUCESSO", ip, userAgent);
-        return new LoginResult(token, expira, identidade);
     }
 
     @Transactional(readOnly = true)
