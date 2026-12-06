@@ -1,4 +1,4 @@
-<main class="detail-page">
+<section class="detail-page">
   <div class="breadcrumbs"><a routerLink="/diagnostico">Diagnósticos</a><span>›</span><strong>{{ registro ? registro.id : 'Detalhes' }}</strong></div>
   @if (carregando) { <div class="state">Carregando diagnóstico…</div> }
   @else if (erro) { <div class="state error"><mat-icon>error_outline</mat-icon>{{ erro }} <a routerLink="/diagnostico">Voltar para diagnósticos</a></div> }
@@ -11,4 +11,4 @@
     <section class="section-card"><header><h2>Peças verificadas</h2><span>{{ pecas.length }} {{ pecas.length === 1 ? 'peça' : 'peças' }}</span></header>@if(pecas.length){<div class="parts">@for(peca of pecas;track peca.id){<div><span>{{ peca.descricao }}</span><b [class]="'status status--'+peca.situacao.toLowerCase()">{{ peca.situacao === 'OK' ? 'OK' : peca.situacao === 'SUBSTITUIR' ? 'Substituir' : 'Reparar' }}</b></div>}</div>}@else{<div class="state">Nenhuma peça informada neste diagnóstico.</div>}</section>
     <footer><a routerLink="/diagnostico" class="secondary"><mat-icon>arrow_back</mat-icon>Voltar à listagem</a><button class="primary" type="button" (click)="editar()"><mat-icon>edit</mat-icon>Editar diagnóstico</button></footer>
   }
-</main>
+</section>

@@ -1,6 +1,7 @@
 package com.neritech.saas.security;
 
 import com.neritech.saas.common.tenancy.TenantContext;
+import com.neritech.saas.common.audit.AuthenticatedActor;
 import com.neritech.saas.empresa.service.AutorizacaoAssinaturaService;
 import com.neritech.saas.gestaoUsuarios.domain.SessaoUsuario;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
@@ -79,6 +80,7 @@ class JwtAuthenticationFilterTest {
         when(sessao.getAtivo()).thenReturn(true);
         when(sessao.getEmpresaId()).thenReturn(10L);
         when(sessao.getUsuario()).thenReturn(usuario);
+        when(usuario.getId()).thenReturn(42L);
         when(usuario.getEmpresaId()).thenReturn(10L);
         when(usuario.getEmail()).thenReturn(testEmail);
         when(sessaoUsuarioRepository.findByTokenSessao(testJwt)).thenReturn(Optional.of(sessao));
@@ -86,7 +88,9 @@ class JwtAuthenticationFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         doAnswer(invocation -> {
             assertThat(TenantContext.getCurrentTenant()).isEqualTo(10L);
-            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            assertThat(authentication).isNotNull();
+            assertThat(authentication.getDetails()).isEqualTo(new AuthenticatedActor(42L));
             return null;
         }).when(filterChain).doFilter(request, response);
 

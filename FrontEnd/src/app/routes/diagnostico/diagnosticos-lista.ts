@@ -74,7 +74,7 @@ export class DiagnosticosLista implements OnInit {
   novo(): void {
     const ref = this.dialog.open(DiagnosticoFormDialog, {
       panelClass: ['diagnostico-drawer-container'], width: 'min(760px, 100vw)', maxWidth: '100vw', height: '100dvh',
-      position: { top: '0', right: '0' }, data: null, autoFocus: 'first-tabbable',
+      position: { top: '0', right: '0' }, data: null, autoFocus: 'first-tabbable', ariaLabelledBy: 'diagnostico-dialog-title',
     });
     ref.afterClosed().subscribe(created => { if (created) { this.carregar(); this.messages.add({ severity: 'success', summary: 'Diagnóstico criado', detail: 'O registro foi salvo.' }); } });
   }

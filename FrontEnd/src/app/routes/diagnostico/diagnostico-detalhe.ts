@@ -55,7 +55,7 @@ export class DiagnosticoDetalhe implements OnInit {
     if (!this.registro) return;
     const ref = this.dialog.open(DiagnosticoFormDialog, {
       panelClass: ['diagnostico-drawer-container'], width: 'min(760px, 100vw)', maxWidth: '100vw', height: '100dvh',
-      position: { top: '0', right: '0' }, data: this.registro,
+      position: { top: '0', right: '0' }, data: this.registro, ariaLabelledBy: 'diagnostico-dialog-title',
     });
     ref.afterClosed().subscribe(saved => { if (saved) { this.carregando = true; this.carregar(); this.messages.add({ severity: 'success', summary: 'Diagnóstico atualizado' }); } });
   }

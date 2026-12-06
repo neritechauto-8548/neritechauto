@@ -1,4 +1,4 @@
-<main class="diagnostics-page">
+<section class="diagnostics-page">
   <div class="breadcrumbs">Sistema NeriTech <span>›</span> Orçamentos &amp; Serviços <span>›</span> <strong>Diagnósticos</strong></div>
   <header class="heading"><h1>Diagnósticos <mat-icon title="Diagnósticos registrados para veículos">help_outline</mat-icon></h1><button class="primary" type="button" (click)="novo()"><mat-icon>add</mat-icon>Novo diagnóstico</button></header>
   <section class="search-row"><label class="search"><mat-icon>search</mat-icon><input [(ngModel)]="busca" type="search" placeholder="Pesquisar diagnósticos" aria-label="Pesquisar diagnósticos" /></label><button class="secondary" type="button" (click)="filtroVisivel=!filtroVisivel" [attr.aria-expanded]="filtroVisivel"><mat-icon>filter_alt</mat-icon>Filtrar</button></section>
@@ -12,4 +12,4 @@
       </tbody></table></div>
     } @else { <div class="state empty"><mat-icon>description</mat-icon><strong>{{ busca ? 'Nenhum diagnóstico encontrado' : 'Nenhum diagnóstico cadastrado' }}</strong><span>{{ busca ? 'Tente outro termo de busca.' : 'Crie um diagnóstico para iniciar o atendimento do veículo.' }}</span>@if(!busca){<button type="button" class="primary" (click)="novo()"><mat-icon>add</mat-icon>Novo diagnóstico</button>}</div> }
   </section>
-</main>
+</section>

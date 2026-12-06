@@ -1,6 +1,7 @@
 package com.neritech.saas.security;
 
 import com.neritech.saas.common.tenancy.TenantContext;
+import com.neritech.saas.common.audit.AuthenticatedActor;
 import com.neritech.saas.empresa.service.AutorizacaoAssinaturaService;
 import com.neritech.saas.gestaoUsuarios.repository.SessaoUsuarioRepository;
 import jakarta.servlet.FilterChain;
@@ -13,7 +14,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -38,6 +38,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String jwt;
         final String userEmail;
         Long validatedEmpresaId = null;
+        Long validatedUserId = null;
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             try {
@@ -64,25 +65,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
 
-                boolean validTenantSession = jwtService.isTokenValid(jwt, userDetails)
-                        && sessaoUsuarioRepository.findByTokenSessao(jwt)
+                var sessaoValida = jwtService.isTokenValid(jwt, userDetails)
+                        ? sessaoUsuarioRepository.findByTokenSessao(jwt)
                             .filter(sessao -> Boolean.TRUE.equals(sessao.getAtivo())
                                     && empresaId.equals(sessao.getEmpresaId())
                                     && sessao.getUsuario() != null
                                     && empresaId.equals(sessao.getUsuario().getEmpresaId())
                                     && userEmail.equalsIgnoreCase(sessao.getUsuario().getEmail()))
-                            .isPresent();
-                if (validTenantSession) {
+                            .orElse(null)
+                        : null;
+                if (sessaoValida != null) {
                     TenantContext.setCurrentTenant(empresaId);
                     validatedEmpresaId = empresaId;
+                    validatedUserId = sessaoValida.getUsuario().getId();
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             userDetails,
                             null,
                             userDetails.getAuthorities()
                     );
-                    authToken.setDetails(
-                            new WebAuthenticationDetailsSource().buildDetails(request)
-                    );
+                    if (validatedUserId != null) {
+                        authToken.setDetails(new AuthenticatedActor(validatedUserId));
+                    }
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
             }
