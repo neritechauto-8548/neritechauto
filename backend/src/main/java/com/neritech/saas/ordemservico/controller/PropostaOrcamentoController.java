@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/v1/propostas-orcamento")
@@ -37,7 +38,7 @@ public class PropostaOrcamentoController {
 
     @PatchMapping("/{id}/diagnostico")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_orcamento_adicionar_orcamento')")
-    public PropostaOrcamentoResponse atualizarProblema(@PathVariable Long id, @RequestBody DiagnosticoRequest request) {
+    public PropostaOrcamentoResponse atualizarProblema(@PathVariable Long id, @Valid @RequestBody DiagnosticoRequest request) {
         return service.atualizarProblema(id, request.problemaRelatado());
     }
 
@@ -92,5 +93,5 @@ public class PropostaOrcamentoController {
     }
 
     public record EnviarPropostaResponse(String token) {}
-    public record DiagnosticoRequest(String problemaRelatado) {}
+    public record DiagnosticoRequest(@Size(max = 4000) String problemaRelatado) {}
 }

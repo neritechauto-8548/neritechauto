@@ -7,7 +7,7 @@
     <button type="button" (click)="filtroAberto=!filtroAberto;colunasAbertas=false" class="flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm hover:bg-slate-50"><mat-icon class="!text-[18px]">filter_alt</mat-icon>Filtrar</button>
   </section>
   <section *ngIf="filtroAberto" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-    <label class="min-w-56 text-sm text-slate-600">Status<select [(ngModel)]="statusFiltro" (ngModelChange)="first=0;carregar()" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" aria-label="Filtrar por status"><option value="">Todos os status</option><option value="RASCUNHO">Rascunho</option><option value="ENVIADO">Aguardando cliente</option><option value="APROVADO">Aprovado</option><option value="REJEITADO">Rejeitado</option></select></label>
+    <label class="min-w-56 text-sm text-slate-600">Status<select [(ngModel)]="statusFiltro" (ngModelChange)="first=0;carregar()" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" aria-label="Filtrar por status"><option value="">Todos os status</option><option value="RASCUNHO">Rascunho</option><option value="ENVIADO">Aguardando cliente</option><option value="APROVADO">Aprovado</option><option value="REJEITADO">Rejeitado</option><option value="EXPIRADO">Link expirado</option></select></label>
     <button type="button" (click)="statusFiltro='';termo='';first=0;carregar()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Limpar filtros</button>
   </section>
   <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

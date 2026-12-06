@@ -12,6 +12,6 @@ public record ItemPropostaRequest(
         @DecimalMin("0.00") BigDecimal valorUnitario,
         @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal descontoPercentual,
         @DecimalMin("0.00") BigDecimal descontoValor,
-        Integer tempoPrevistoMinutos,
+        @Min(0) Integer tempoPrevistoMinutos,
         Long itemPaiId,
         boolean temporario) {}

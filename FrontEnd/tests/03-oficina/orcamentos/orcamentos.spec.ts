@@ -1,4 +1,5 @@
 import { test, expect } from './../../../playwright/fixtures/index';
+import AxeBuilder from '@axe-core/playwright';
 test.use({ viewport: { width: 1440, height: 1000 } });
 
 let numeroTeste: string | undefined;
@@ -9,18 +10,24 @@ let headersTeste: Record<string, string> | undefined;
 let clienteTesteNome: string | undefined;
 let apiBase = process.env.NERITECH_TEST_API_URL ?? 'http://127.0.0.1:8080/api';
 test.afterEach(async ({ page }) => {
-  if (numeroTeste) {
-    await page.goto('/orcamento/orcamento', { waitUntil: 'domcontentloaded' });
-    const row = page.getByRole('row').filter({ hasText: numeroTeste });
-    if (await row.count()) {
-      await row.getByRole('button', { name: `Excluir orçamento ${numeroTeste}` }).click();
-      await page.getByRole('button', { name: 'Excluir', exact: true }).last().click();
+  // A limpeza via API deve ocorrer mesmo quando a UI falha ou o servidor de
+  // desenvolvimento fica indisponível durante a execução do teste.
+  const errosLimpeza: string[] = [];
+  const removerFixture = async (descricao: string, url: string, permitidos: number[]) => {
+    if (!headersTeste) return;
+    try {
+      const resposta = await page.request.delete(url, { headers: headersTeste, timeout: 5_000 });
+      if (!permitidos.includes(resposta.status())) errosLimpeza.push(`${descricao}: HTTP ${resposta.status()}`);
+      if (resposta.status() === 409) console.info(`Limpeza segura preservou dependência de teste (HTTP 409; ${descricao}).`);
+    } catch (erro) {
+      errosLimpeza.push(`${descricao}: ${erro instanceof Error ? erro.message : String(erro)}`);
     }
-  }
-  if (headersTeste && propostaTesteId) { const r = await page.request.delete(`${apiBase}/v1/propostas-orcamento/${propostaTesteId}`, { headers: headersTeste }); expect([200,204,404]).toContain(r.status()); }
-  if (headersTeste && veiculoTesteId) { const r = await page.request.delete(`${apiBase}/v1/veiculos/${veiculoTesteId}`, { headers: headersTeste }); expect([200,204,404,409]).toContain(r.status()); if(r.status()===409) console.info(`Limpeza segura preservou veículo de teste vinculado (HTTP 409, id ${veiculoTesteId}).`); }
-  if (headersTeste && clienteTesteId) { const r = await page.request.delete(`${apiBase}/v1/clientes/${clienteTesteId}`, { headers: headersTeste }); expect([200,204,404,409]).toContain(r.status()); if(r.status()===409) console.info(`Limpeza segura preservou cliente de teste vinculado (HTTP 409, id ${clienteTesteId}).`); }
+  };
+  if (propostaTesteId) await removerFixture('proposta', `${apiBase}/v1/propostas-orcamento/${propostaTesteId}`, [200, 204, 404]);
+  if (veiculoTesteId) await removerFixture('veículo', `${apiBase}/v1/veiculos/${veiculoTesteId}`, [200, 204, 404, 409]);
+  if (clienteTesteId) await removerFixture('cliente', `${apiBase}/v1/clientes/${clienteTesteId}`, [200, 204, 404, 409]);
   numeroTeste = undefined; propostaTesteId = undefined; veiculoTesteId = undefined; clienteTesteId = undefined; headersTeste = undefined; clienteTesteNome = undefined;
+  expect(errosLimpeza, 'Falha ao limpar fixtures DEV do fluxo de orçamento').toEqual([]);
 });
 
 test('cria, consulta, atualiza e exclui rascunho de proposta pela interface autenticada', { tag: ["@regression","@write","@oficina","@crud","@integration","@security"] }, async ({ page }, testInfo) => {
@@ -55,9 +62,11 @@ test('cria, consulta, atualiza e exclui rascunho de proposta pela interface aute
     const clienteCriado = await respostaCliente.json();
     clienteTesteId = clienteCriado.id || clienteCriado.data?.id;
     expect(clienteTesteId).toBeTruthy();
-    placaTeste = `TST${String(Date.now()).slice(-7)}`;
+    // Placas brasileiras têm sete caracteres; usar sete dígitos aqui evita
+    // gerar uma placa inválida que faria a preparação falhar antes do teste.
+    placaTeste = `TST${String(Date.now()).slice(-4)}`;
     const respostaVeiculo = await page.request.post(`${apiBase}/v1/veiculos`, { headers: headersTeste, data: { clienteId: clienteTesteId, placa: placaTeste, status: 'ATIVO', quilometragemAtual: 0, tipoVeiculo: 'TESTE_MVP' } });
-    expect(respostaVeiculo.ok(), `Falha ao preparar veículo de teste: HTTP ${respostaVeiculo.status()}`).toBeTruthy();
+    expect(respostaVeiculo.ok(), `Falha ao preparar veículo de teste: HTTP ${respostaVeiculo.status()} — ${await respostaVeiculo.text()}`).toBeTruthy();
     const veiculoCriado = await respostaVeiculo.json();
     veiculoTesteId = veiculoCriado.id || veiculoCriado.data?.id;
     expect(veiculoTesteId).toBeTruthy();
@@ -94,10 +103,22 @@ test('cria, consulta, atualiza e exclui rascunho de proposta pela interface aute
   const quantidade = page.getByRole('spinbutton', { name: `Quantidade de ${descricao}` });
   await quantidade.fill('2');
   await quantidade.press('Tab');
-  await expect(page.getByText('R$ 250,00')).toBeVisible({ timeout: 10_000 });
+  const desconto = page.getByRole('spinbutton', { name: `Desconto de ${descricao}` });
+  await desconto.fill('10');
+  await desconto.press('Tab');
+  await expect(page.getByText('R$ 225,00')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: 'Peças e materiais' })).toBeVisible();
+  await page.getByText('Adicionar peça temporária').click();
+  await page.getByPlaceholder('Descrição').fill(`${descricao} PECA`);
+  await page.getByPlaceholder('Valor unitário').fill('50');
+  await page.getByRole('combobox').nth(1).selectOption({ label: descricao });
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await expect(page.getByText(`${descricao} PECA`)).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: `${descricao} PECA` })).toContainText('R$ 50,00');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('heading', { name: 'Revise a proposta' })).toBeVisible();
+  await expect(page.getByText('Total: R$ 275,00')).toBeVisible({ timeout: 10_000 });
   const pdfResponsePromise = page.waitForResponse(response => /\/v1\/propostas-orcamento\/\d+\/pdf(?:\?|$)/.test(response.url()));
   await page.getByRole('button', { name: 'Baixar PDF' }).click();
   const pdfResponse = await pdfResponsePromise;
@@ -113,6 +134,11 @@ test('cria, consulta, atualiza e exclui rascunho de proposta pela interface aute
   const linha = page.getByRole('row').filter({ hasText: numero! });
   await expect(linha).toBeVisible();
   await expect(linha).toHaveCount(1);
+  await page.getByRole('button', { name: 'Filtrar' }).click();
+  await page.getByLabel('Filtrar por status').selectOption('RASCUNHO');
+  await page.getByRole('textbox', { name: 'Pesquisar orçamentos' }).fill(numero!);
+  await expect(page.getByRole('row').filter({ hasText: numero! })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await page.screenshot({ path: 'playwright/results/evidence/orcamento-rascunho-persistido.png', fullPage: true });
   const exclusaoPromise = page.waitForResponse(response => response.request().method() === 'DELETE' && /\/v1\/propostas-orcamento\/\d+(?:\?|$)/.test(response.url()));
   await linha.getByRole('button', { name: `Excluir orçamento ${numero}` }).click();
@@ -126,4 +152,44 @@ test('cria, consulta, atualiza e exclui rascunho de proposta pela interface aute
   await expect.poll(async () => (await page.request.get(`${apiBase}/v1/propostas-orcamento/${propostaTesteId}`, { headers: headersTeste })).status()).toBe(404);
   await expect(page.getByText(numero!)).toHaveCount(0);
   numeroTeste = undefined; propostaTesteId = undefined;
+});
+
+test('link público não exige sessão e rejeita token inválido', { tag: ["@regression","@oficina","@orcamento","@security","@public"] }, async ({ browser }, testInfo) => {
+  const baseURL = String(testInfo.project.use.baseURL ?? 'http://127.0.0.1:4200');
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  const tokenInvalido = `token-invalido-${Date.now()}`;
+  const respostaApi = page.waitForResponse(response => response.url().includes('/v1/propostas-orcamento/publico/') && response.request().method() === 'GET');
+  try {
+    await page.goto(`/proposta/${tokenInvalido}`, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(new RegExp(`/proposta/${tokenInvalido}$`));
+    await expect(page.getByRole('article').getByText(/link da proposta inválido/i)).toBeVisible({ timeout: 20_000 });
+    expect((await respostaApi).status()).toBe(404);
+  } finally {
+    await context.close();
+  }
+});
+
+test('listagem e primeiro passo do orçamento são acessíveis e refluem em telas estreitas', { tag: ["@regression","@oficina","@orcamento","@a11y","@visual"] }, async ({ page }) => {
+  await page.goto('/orcamento/orcamento', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Carregando orçamentos…')).toBeHidden({ timeout: 20_000 });
+  for (const largura of [320, 768, 1440]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `listagem sem overflow global em ${largura}px`)
+      .toBeLessThanOrEqual(largura);
+    await page.screenshot({ path: `playwright/results/evidence/orcamento-lista-${largura}.png`, fullPage: true });
+  }
+  const axeLista = await new AxeBuilder({ page }).analyze();
+  expect(axeLista.violations.map(v => `${v.id}: ${v.help}`)).toEqual([]);
+
+  await page.getByRole('button', { name: /Gerar orçamento/ }).click();
+  await expect(page.getByRole('heading', { name: 'Novo orçamento' })).toBeVisible();
+  await expect(page.getByText('Carregando empresa…')).toBeHidden({ timeout: 20_000 });
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'primeira etapa sem overflow global em 320px')
+    .toBeLessThanOrEqual(320);
+  const axeWizard = await new AxeBuilder({ page }).analyze();
+  expect(axeWizard.violations.map(v => `${v.id}: ${v.help}`)).toEqual([]);
+  await page.screenshot({ path: 'playwright/results/evidence/orcamento-primeira-etapa-320.png', fullPage: true });
 });

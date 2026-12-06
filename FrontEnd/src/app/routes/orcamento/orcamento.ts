@@ -58,7 +58,7 @@ export class OrcamentoComponent implements OnInit {
     if (document.fullscreenElement) { void document.exitFullscreen(); this.telaCheia = false; return; }
     void document.documentElement.requestFullscreen?.().then(() => this.telaCheia = true);
   }
-  status(p: PropostaOrcamento): string { return p.ordemServicoId ? 'Finalizado' : p.status === 'ENVIADO' ? 'Aguardando cliente' : p.status === 'RASCUNHO' ? 'Rascunho' : p.status; }
+  status(p: PropostaOrcamento): string { return p.ordemServicoId ? 'Finalizado' : p.status === 'ENVIADO' ? 'Aguardando cliente' : p.status === 'EXPIRADO' ? 'Link expirado' : p.status === 'RASCUNHO' ? 'Rascunho' : p.status; }
   iniciaisEmpresa(nome: string): string { return (nome || 'Empresa').split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase(); }
   moeda(v: number): string { return Number(v || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
   data(v?: string): string { return v ? new Date(v).toLocaleDateString('pt-BR') : '—'; }
