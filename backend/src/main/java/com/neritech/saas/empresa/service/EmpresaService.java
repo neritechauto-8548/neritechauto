@@ -50,6 +50,7 @@ public class EmpresaService {
     private final CategoriaProdutoRepository categoriaProdutoRepository;
     private final EmpresaAlteracaoService auditoria;
     private final ElegibilidadeTesteService elegibilidadeTeste;
+    private final StatusOSProvisioner statusOSProvisioner;
 
     public EmpresaService(EmpresaRepository empresaRepository,
                           AssinaturaEmpresaRepository assinaturaEmpresaRepository,
@@ -57,7 +58,8 @@ public class EmpresaService {
                           UnidadeMedidaRepository unidadeMedidaRepository,
                           CategoriaProdutoRepository categoriaProdutoRepository,
                           EmpresaAlteracaoService auditoria,
-                          ElegibilidadeTesteService elegibilidadeTeste) {
+                          ElegibilidadeTesteService elegibilidadeTeste,
+                          StatusOSProvisioner statusOSProvisioner) {
         this.empresaRepository = empresaRepository;
         this.assinaturaEmpresaRepository = assinaturaEmpresaRepository;
         this.planoAssinaturaRepository = planoAssinaturaRepository;
@@ -65,6 +67,7 @@ public class EmpresaService {
         this.categoriaProdutoRepository = categoriaProdutoRepository;
         this.auditoria = auditoria;
         this.elegibilidadeTeste = elegibilidadeTeste;
+        this.statusOSProvisioner = statusOSProvisioner;
     }
 
     @Transactional(readOnly = true)
@@ -124,6 +127,7 @@ public class EmpresaService {
                             && (p.getNivel() == 1 || p.getNivel() == 2))
                     .orElseThrow(() -> new IllegalArgumentException("Plano comercial indisponível."));
         Empresa saved = empresaRepository.save(empresa);
+        statusOSProvisioner.provisionar(saved.getId());
         createTrialSubscription(saved, plano);
         preCarregarUnidadesMedida(saved);
         preCarregarCategorias(saved);

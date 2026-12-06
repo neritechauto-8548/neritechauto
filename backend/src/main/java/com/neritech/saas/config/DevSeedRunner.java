@@ -6,6 +6,7 @@ import com.neritech.saas.empresa.domain.Empresa;
 import com.neritech.saas.empresa.repository.ConfiguracaoEmpresaRepository;
 import com.neritech.saas.empresa.repository.EmpresaRepository;
 import com.neritech.saas.empresa.service.EmpresaService;
+import com.neritech.saas.empresa.service.StatusOSProvisioner;
 import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
 import com.neritech.saas.gestaoUsuarios.domain.CatalogoPermissoesGrupo;
 import com.neritech.saas.gestaoUsuarios.domain.PerfilUsuario;
@@ -58,6 +59,7 @@ public class DevSeedRunner implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
     private final JdbcTemplate jdbc;
+    private final StatusOSProvisioner statusOSProvisioner;
 
     @Override
     @Transactional
@@ -92,6 +94,7 @@ public class DevSeedRunner implements ApplicationRunner {
             ensureFuncionario(empresaId, usuario, cargo, matricula, nomeAdmin);
             ensurePerfil(usuario, empresaId);
             ensureConfiguracoes(empresa);
+            statusOSProvisioner.provisionar(empresaId);
         } finally {
             TenantContext.clear();
         }

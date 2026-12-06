@@ -9,6 +9,7 @@ import com.neritech.saas.empresa.repository.EmpresaRepository;
 import com.neritech.saas.empresa.repository.PlanoAssinaturaRepository;
 import com.neritech.saas.empresa.service.EmpresaAlteracaoService;
 import com.neritech.saas.empresa.service.EmpresaService;
+import com.neritech.saas.empresa.service.StatusOSProvisioner;
 import com.neritech.saas.produtoServico.repository.CategoriaProdutoRepository;
 import com.neritech.saas.produtoServico.repository.UnidadeMedidaRepository;
 import com.neritech.saas.trial.service.ElegibilidadeTesteService;
@@ -37,7 +38,7 @@ class EmpresaPrincipalProtecaoTest {
         service = new EmpresaService(empresas, mock(AssinaturaEmpresaRepository.class),
                 mock(PlanoAssinaturaRepository.class), mock(UnidadeMedidaRepository.class),
                 mock(CategoriaProdutoRepository.class), mock(EmpresaAlteracaoService.class),
-                mock(ElegibilidadeTesteService.class));
+                mock(ElegibilidadeTesteService.class), mock(StatusOSProvisioner.class));
     }
 
     @AfterEach

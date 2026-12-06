@@ -1,0 +1,43 @@
+Secao,Referencia,Aplicabilidade,Justificativa
+01,Identificação da atividade,APLICÁVEL,"Identifica a tela alvo, branch, checkpoint e ambiente usado."
+02,Perfil profissional,APLICÁVEL,Regras e termos do fluxo de oficina e ordem de serviço.
+03,Diretrizes de execução,APLICÁVEL,"Escopo, autorização DEV, preservação e critérios de qualidade."
+04,Verificação e inicialização do ambiente DEV,APLICÁVEL,"PostgreSQL, backend, Angular, autenticação e Playwright DEV."
+05,Engenharia reversa completa da tela,APLICÁVEL,"Rastreia a cadeia da tela até API, serviço e persistência."
+06,Inventário de funcionalidades,APLICÁVEL,"Inventaria campos, ações, abas, filtros e fluxos da tela."
+07,Matriz de rastreabilidade,APLICÁVEL,Define controles independentes e evidências rastreáveis.
+08,Regras de negócio de oficinas mecânicas,APLICÁVEL,"Regras de abertura, execução, aprovação e entrega da OS."
+09,Validação individual de todos os campos,APLICÁVEL,"Campos de cliente, veículo, datas, valores, status e observações."
+10,Máscaras e documentos brasileiros,APLICÁVEL,"Documentos, placa, telefone e identificadores relacionados à OS."
+11,Validação completa do CRUD,APLICÁVEL,"Criação, leitura, edição e exclusão da ordem."
+12,Validação de todos os botões e ações,APLICÁVEL,"Botões e ações disponíveis em listagem, formulário e detalhe."
+13,"Pesquisa, filtros e tabelas",APLICÁVEL,"Busca, filtros, paginação, ordenação e tabela de OS."
+14,Status e ciclo de vida dos registros,APLICÁVEL,Status e transições do ciclo de vida da ordem.
+15,Fluxos relacionados entre módulos,APLICÁVEL,"Cliente, veículo, serviços, produtos, calendário e documentos diretamente ligados."
+16,Jornadas operacionais de ponta a ponta,PARCIAL,"Aplica-se à jornada da OS entre abertura e entrega; a jornada ampla de compras, financeiro e atendimento fica fora deste controle."
+17,Impactos em módulos dependentes,APLICÁVEL,Somente módulos que trocam dados ou navegam diretamente com a OS.
+18,Integridade transacional,APLICÁVEL,"Atomicidade de criação, importação, edição e transições da OS."
+19,Validação do backend,APLICÁVEL,Serviços e regras Java que sustentam os fluxos de OS.
+20,Validação das APIs,APLICÁVEL,Contratos dos endpoints chamados pela tela.
+21,PostgreSQL e Flyway,APLICÁVEL,"Persistência PostgreSQL, constraints e migrations relevantes."
+22,Arquitetura e qualidade de código,APLICÁVEL,Qualidade e impacto do código alterado no frontend/backend de OS.
+23,Segurança da informação,APLICÁVEL,"Autorização, isolamento e proteção das operações da ordem."
+24,"Usuários, cargos e permissões",APLICÁVEL,"Permissões de consulta, abertura, edição, conclusão e exclusão."
+25,Isolamento multiempresa,APLICÁVEL,Dados e operações da OS devem ficar isolados por empresa.
+26,LGPD e auditoria,APLICÁVEL,"Dados de cliente, consentimentos, assinatura e auditoria da ordem."
+27,UX/UI e Design System,APLICÁVEL,Consistência visual e componentes do Design System na tela.
+28,Tipografia e utilização de negrito,APLICÁVEL,"Tipografia e hierarquia visual dos formulários, listas e documentos."
+29,"Formulários, modais e drawers",APLICÁVEL,"Campos, validações, dialogs e drawers da ordem."
+30,Feedback e estados da interface,APLICÁVEL,"Mensagens de validação, carregamento, vazio, sucesso e erro."
+31,Responsividade,APLICÁVEL,"Layout e uso da tela em larguras desktop, tablet e móvel."
+32,Acessibilidade,APLICÁVEL,"Navegação por teclado, rótulos, foco e leitores de tela."
+33,Performance,APLICÁVEL,"Tempo de carregamento da listagem, formulários e dados da OS."
+34,Integrações externas,NÃO APLICÁVEL,"Não há provedor externo necessário para os fluxos DEV executados; envios reais de e-mail/WhatsApp, pagamentos e emissão fiscal não foram acionados. APIs internas continuam cobertas pelas seções 17 e 20."
+35,"Relatórios, impressão e exportação",APLICÁVEL,Impressão e documentos gerados com os dados persistidos da OS.
+36,Playwright — autenticação e organização,APLICÁVEL,Autenticação real e organização dos testes Playwright existentes.
+37,Seleção de testes automatizados,APLICÁVEL,Escolha de testes direcionada aos riscos e alterações da OS.
+38,Massa de dados e cenários negativos,APLICÁVEL,"Fixtures fictícias, tenant QA, vínculos e cenários de erro da OS."
+39,Ciclo de correção e regressão,APLICÁVEL,"Correção por causa raiz, reteste direcionado e regressão justificada."
+40,Evidências e relatórios,APLICÁVEL,"Relatórios, screenshots, PDF, logs e evidências do checkpoint."
+41,Critérios de homologação e checkpoint,APLICÁVEL,"Critérios objetivos, estados da matriz e continuidade do checkpoint."
+42,"Relatório final, parecer técnico e commit",APLICÁVEL,"Parecer, status real, commit e limite DEV/HML/PRD da entrega."

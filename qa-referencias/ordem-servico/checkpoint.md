@@ -1,4 +1,62 @@
-# Ordem de Serviço — checkpoint 2026-11-13
+# Ordem de Serviço — checkpoints da homologação
+
+## Checkpoint atual — 2026-12-06
+
+### Alvo e estado
+- Alvo: Ordens de serviço, acompanhamento/calendário, indicadores e importações diretamente ligados à OS.
+- Branch: `neritech/master`.
+- HEAD base desta retomada: `fe90dfb59dc4bf172cf56ca4c8e9541f6fe6435a`.
+- Ambiente: Codex Cloud DEV, Angular `127.0.0.1:4200`, Spring Boot DEV `127.0.0.1:8080`, PostgreSQL interno `127.0.0.1:5434/nerisys`, schema `public`.
+- PostgreSQL 16.16 respondeu `SELECT 1`; Flyway validou 31 migrations até V386, sem migrations pendentes.
+- Login Playwright real e APIs autenticadas do tenant QA 1; dados fictícios apenas.
+- Não houve mudança de HML/PRD, migration, variável de segredo ou configuração externa.
+
+### Aplicabilidade do catálogo de 42 seções
+- 41 seções aplicáveis, incluindo a seção 16 em escopo parcial (jornada da OS, sem ampliar para jornada completa de compras/financeiro/atendimento).
+- Seção 34 não aplicável nesta execução: nenhum provedor externo é necessário para os fluxos DEV selecionados; envios reais de e-mail/WhatsApp, pagamentos e emissão fiscal não foram acionados. Integrações internas continuam no escopo das seções 17 e 20.
+- Justificativa individual das 42 seções: `evidencias/aplicabilidade-42-secoes.csv`.
+
+### Matriz e progresso
+- Mantidos os 12 controles originais, sem fragmentação para aumentar percentual.
+- Status atual: 0 APROVADO, 10 PENDENTE, 0 REPROVADO, 2 BLOQUEADO, 0 NÃO APLICÁVEL.
+- Progresso por controle aplicável: 0/12 aprovados (0%); 2/12 controles bloqueados pela falta das referências originais e 10/12 pendentes por fluxos funcionais ainda executáveis.
+- OS-01 teve busca, filtro, ordenação, paginação, colunas e ação de linha exercitados; OS-02 teve CRUD, status inicial, leitura persistida, PDF e remoção validados. Ambos estão BLOQUEADO somente para comparação visual com referências ausentes no checkout.
+- Os demais controles permanecem pendentes porque ainda possuem critérios funcionais sem teste; evidências parciais estão em EvidenciaAtual.
+- Matriz: `matriz-requisitos.csv`. Cada controle tem objetivo, critério verificável, resultado esperado, evidência atual e status permitido. Evidências e status de 2026-11-13 foram preservados em `HistoricoAnterior`.
+
+### Causa raiz, implementação e validação
+- A empresa QA não possuía linhas em `status_os`; o formulário exigia `statusId`, mas não assinalava visualmente o campo. A gravação era barrada pela validação obrigatória sem um status selecionável.
+- Criado `StatusOSProvisioner`, idempotente por empresa e protegido pela chave `(empresa_id, codigo)`, com os nove status padrão da OS.
+- Provisionamento integrado ao cadastro de trial, instalação inicial e seed DEV QA. Não foi criada migration.
+- O label de Status sinaliza `*` ao abrir uma nova OS.
+- A spec existente deixou de exigir `PLAYWRIGHT_OS_EMPRESA_TESTE`: usa a sessão autenticada e tenant real QA, cria e remove cliente/OS sintéticos pela API no tenant atual e não conserva uma OS cancelada.
+
+### Testes e tempos
+1. `bash scripts/dev/test-backend.sh -Dtest=OrdemServicoTenantIntegrationTest#provisionaStatusPadraoDeOrdemDeFormaIdempotentePorEmpresa`: 1/1 passou, sem erro/falha/skip; Surefire 33,6 s. Verifica nove códigos e idempotência.
+2. `bash scripts/dev/start.sh --codex-cloud --saas-only && bash scripts/dev/test.sh --codex-cloud --saas-only --skip-stripe-health tests/03-oficina/ordens-servico/ordens-servico.spec.ts --workers=1`: 4/4 passaram (setup de autenticação + três testes OS), 0 falhas, 0 ignorados, 0 flaky; Playwright 44,8 s. CRUD verificou status Aberta, edição, leitura pela API, PDF `%PDF-`, exclusão UI 204 e lista vazia. O fluxo JSON validou persistência, evento, indicadores visíveis e navegação ao detalhe.
+3. `bash scripts/dev/test-backend.sh -Dtest=OrdemServicoTenantIntegrationTest`: 12/13 passaram em 51,4 s, zero erros/skip. Passaram os cenários de OS, isolamento JWT, autorização, etiqueta, importação atômica/duplicada, atividades, bloqueio após fechamento, conclusão repetida e provisionamento. Uma falha conhecida e fora do controle desta tela: `comprovantesERelatorioPdfDaVendaDiretaRespeitamTenantPermissaoEConteudoPersistido` espera `15.00`, enquanto o PDF de venda direta contém o valor localizado `R$ 15,00`. A falha foi registrada, sem alteração fora do escopo.
+4. Empacotamento direcionado do backend: BUILD SUCCESS em 4,5 s. Angular recompilado no servidor DEV; inicializações/health dos lotes Playwright duraram 81 s, 79 s, 83 s, 89 s, 87 s e 82 s. A execução final de OS-01 passou em 2/2 (login + cenário) em 13,8 s.
+5. Quatro execuções direcionadas do teste OS-01: primeiro erro no nome acessível do link; segundo tentou reabrir o menu checkbox que permanece aberto; terceiro usou valor serializado incorreto em select com ngValue. Cada causa foi corrigida; na quarta passaram filtro, ordenação, paginação, colunas e limpeza autenticada. As duas execuções que excederam 120 s criaram 16 OS sintéticas e o finally não conseguiu terminar o DELETE; IDs/prefixos foram conferidos e as fixtures removidas em transação PostgreSQL somente após confirmar zero dependências. A execução final removeu via API.
+6. Consulta final ao PostgreSQL DEV: nove status em cada tenant QA; zero clientes sintéticos Cliente QA Ordem Serviço%, zero ordens OS-QA-% e zero OS LST%. SELECT 1 e Flyway V386 foram confirmados.
+
+### Evidências e limitações
+- Evidência de execuções e causas: evidencias/execucoes-ui-2026-12-06.md. Relatórios ignorados pelo Git: FrontEnd/test-results/results.json, results.xml, screenshots em FrontEnd/test-results/03-oficina-ordens-servico-* e PDF sintético.
+- Inventário histórico registra 83 referências, mas os arquivos de imagem/PDF não estão neste checkout; só `inventario.csv`, matriz e checkpoints estão disponíveis. Comparação visual 1:1 das telas e 17 PDFs não pôde ser feita.
+- Capturas atuais comprovam abertura, responsividade e listagem funcional filtrada/ordenada; não comprovam cálculos dos indicadores ou todos os documentos.
+- A evidência anterior de CRUD de 2026-11-13 foi preservada como histórica. Ela usava PostgreSQL 15/tenant 12 e não substitui a validação DEV atual.
+
+### Próxima etapa retomável
+- OS-01: comportamento funcional exercitado; comparação visual bloqueada até as imagens de referência estarem acessíveis.
+- OS-02: CRUD exercitado; comparação visual bloqueada pelas imagens 01.1/01.2 ausentes. Próximo controle executável: OS-03 (vínculo real de veículo e consentimento LGPD), depois OS-04 e OS-06. Não repetir cenários aprovados se código, dados, configuração e ambiente não mudaram.
+- Depois cobrir checklists/observações/financeiro/documentos, filtros e cálculos de calendário/indicadores, origens de importação e orçamentos migrados. Manter as limitações externas registradas e retestar apenas critérios afetados.
+
+### Commit do lote
+- Alterações próprias deste lote ainda serão revisadas e commitadas separadamente; demais alterações locais de Relatórios, Compras e outros módulos foram preservadas e não serão incluídas.
+
+---
+
+## Histórico anterior — checkpoint de 2026-11-13 (preservado)
+
 
 ## Referências
 - Diretório: `C:\Users\alexa\OneDrive\Documentos\sistemas telas\Ultracar NeriTech\ultra new\07 - Orçamentos e Serviços\04 - ordem serviço`.

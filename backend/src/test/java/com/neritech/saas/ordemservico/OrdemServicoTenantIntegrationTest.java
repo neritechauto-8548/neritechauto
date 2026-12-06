@@ -5,6 +5,7 @@ import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
+import com.neritech.saas.empresa.service.StatusOSProvisioner;
 import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,22 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
     @Autowired GrupoUsuarioRepository funcoes;
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder encoder;
+    @Autowired StatusOSProvisioner statusOSProvisioner;
+
+    @Test
+    void provisionaStatusPadraoDeOrdemDeFormaIdempotentePorEmpresa() {
+        long empresa = company("ST");
+
+        statusOSProvisioner.provisionar(empresa);
+        var codigos = jdbc.queryForList(
+                "select codigo from status_os where empresa_id=? order by ordem_exibicao", String.class, empresa);
+        assertThat(codigos).containsExactly("ABERTA", "DIAGNOSTICO", "AGUARDANDO_APROVACAO", "APROVADA",
+                "EM_EXECUCAO", "AGUARDANDO_PECAS", "CONCLUIDA", "ENTREGUE", "CANCELADA");
+
+        statusOSProvisioner.provisionar(empresa);
+        assertThat(jdbc.queryForObject("select count(*) from status_os where empresa_id=?", Integer.class, empresa))
+                .isEqualTo(9);
+    }
 
     @Test
     void consultaEIndicadoresRespeitamEmpresaFiltrosEOrdensSemStatus() throws Exception {

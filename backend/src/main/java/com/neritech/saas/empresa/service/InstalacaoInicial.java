@@ -40,6 +40,7 @@ public class InstalacaoInicial implements ApplicationRunner {
     private final UsuarioRepository usuarios;
     private final FuncionarioRepository funcionarios;
     private final PasswordEncoder senhas;
+    private final StatusOSProvisioner statusOSProvisioner;
 
     @Value("${neritech.bootstrap.email}")
     private String emailConfigurado;
@@ -95,26 +96,7 @@ public class InstalacaoInicial implements ApplicationRunner {
         funcionario.setDataAdmissao(LocalDate.now());
         funcionario.setStatus(StatusFuncionario.ATIVO);
         funcionarios.save(funcionario);
-        carregarStatusDeOrdemServico(empresa.getId());
+        statusOSProvisioner.provisionar(empresa.getId());
         banco.update("insert into instalacao_sistema default values");
-    }
-
-    private void carregarStatusDeOrdemServico(Long empresaId) {
-        banco.update("""
-                insert into status_os (empresa_id, nome, codigo, cor_identificacao, ordem_exibicao,
-                                       sistema, finaliza_os, cancela_os)
-                select ?, nome, codigo, cor, ordem, true, finaliza, cancela
-                from (values
-                    ('Aberta', 'ABERTA', '#3B82F6', 1, false, false),
-                    ('Em Diagnóstico', 'DIAGNOSTICO', '#F59E0B', 2, false, false),
-                    ('Aguardando Aprovação', 'AGUARDANDO_APROVACAO', '#EF4444', 3, false, false),
-                    ('Aprovada', 'APROVADA', '#10B981', 4, false, false),
-                    ('Em Execução', 'EM_EXECUCAO', '#8B5CF6', 5, false, false),
-                    ('Aguardando Peças', 'AGUARDANDO_PECAS', '#F97316', 6, false, false),
-                    ('Concluída', 'CONCLUIDA', '#059669', 7, true, false),
-                    ('Entregue', 'ENTREGUE', '#047857', 8, true, false),
-                    ('Cancelada', 'CANCELADA', '#DC2626', 9, false, true)
-                ) as status(nome, codigo, cor, ordem, finaliza, cancela)
-                """, empresaId);
     }
 }
