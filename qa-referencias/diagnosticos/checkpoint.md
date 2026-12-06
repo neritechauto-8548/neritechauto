@@ -40,4 +40,4 @@ Não há controle aplicável pendente para a tela com o código e as evidências
 
 ## Git
 
-O commit de implementação, testes e evidências é `850d95df` (`feat(diagnostico): validate rules and audit persistence`). Ele contém somente os arquivos desta tela, a correção compartilhada de auditoria necessária ao controle DIA-06 e a linha 03-oficina da matriz de cobertura. Os demais arquivos sujos do checkout foram preservados fora do commit. Este checkpoint e o estado remoto serão finalizados no commit documental subsequente após a publicação.
+O commit de implementação, testes e evidências é `850d95df` (`feat(diagnostico): validate rules and audit persistence`); o checkpoint foi registrado em `79ee6251`. Ambos foram publicados por fast-forward em `origin/neritech/master` e a branch remota foi verificada após o push. Este commit atualiza somente a confirmação documental; os demais arquivos sujos do checkout permanecem preservados fora da entrega.
