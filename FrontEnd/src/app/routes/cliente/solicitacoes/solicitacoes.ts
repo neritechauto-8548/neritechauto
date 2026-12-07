@@ -3,7 +3,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { MessageService } from 'primeng/api';
-import { AgendamentoResponse, AgendamentoService, PortalAgendamentoContrapropostaRequest, PortalAgendamentoOficinaResponse, PortalReagendamentoOficinaResponse, PortalReagendamentoConfirmarRequest, PortalReagendamentoContrapropostaRequest, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
+import { AgendamentoResponse, AgendamentoService, PortalAgendamentoContrapropostaRequest, PortalAgendamentoOficinaResponse, PortalReagendamentoOficinaResponse, PortalCancelamentoOficinaResponse, PortalReagendamentoConfirmarRequest, PortalReagendamentoContrapropostaRequest, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { forkJoin } from 'rxjs';
@@ -36,6 +36,7 @@ export class SolicitacoesAgendamento {
   solicitacoes:SolicitacaoView[]=[];
   solicitacoesPortal:PortalAgendamentoOficinaResponse[]=[];
   reagendamentosPortal:PortalReagendamentoOficinaResponse[]=[];
+  cancelamentosPortal:PortalCancelamentoOficinaResponse[]=[];
   selecionada:SolicitacaoView|null=null;
   pedidoPortalSelecionado:PortalAgendamentoOficinaResponse|null=null;
   reagendamentoPortalSelecionado:PortalReagendamentoOficinaResponse|null=null;
@@ -106,10 +107,11 @@ export class SolicitacoesAgendamento {
 
   carregar():void{
     this.carregando=true;this.erro=false;
-    forkJoin({solicitacoes:this.agendamentos.listarSolicitacoes(),portal:this.agendamentos.listarSolicitacoesPortal(),reagendamentos:this.agendamentos.listarReagendamentosPortal()}).subscribe({
-      next:({solicitacoes,portal,reagendamentos})=>{
+    forkJoin({solicitacoes:this.agendamentos.listarSolicitacoes(),portal:this.agendamentos.listarSolicitacoesPortal(),reagendamentos:this.agendamentos.listarReagendamentosPortal(),cancelamentos:this.agendamentos.listarCancelamentosPortal()}).subscribe({
+      next:({solicitacoes,portal,reagendamentos,cancelamentos})=>{
         this.solicitacoesPortal=portal;
         this.reagendamentosPortal=reagendamentos;
+        this.cancelamentosPortal=cancelamentos;
         this.solicitacoes=solicitacoes.map(item=>{
           const nomeVeiculo=[item.placaVeiculo,item.marcaVeiculo,item.modeloVeiculo].filter(Boolean).join(' · ');
           return {...item,
@@ -256,6 +258,46 @@ export class SolicitacoesAgendamento {
   estadoReagendamentoPortal(estado:string):string{
     const labels:Record<string,string>={SOLICITADO:'Aguardando análise',CONTRAPROPOSTO:'Aguardando aceite do cliente',AGENDADO:'Novo horário confirmado',RECUSADO:'Recusado pela oficina'};
     return labels[estado]||estado;
+  }
+  confirmarCancelamentoPortal(pedido:PortalCancelamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||pedido.status!=='SOLICITADO'||this.salvandoPortal)return;
+    this.confirmations.confirm({title:'Confirmar cancelamento do compromisso',
+      message:`O compromisso de ${pedido.nomeCliente} · ${pedido.placa} será cancelado na agenda.`,
+      confirmText:'Cancelar compromisso',cancelText:'Voltar',type:'danger',icon:'delete'}).subscribe(confirmado=>{
+      if(!confirmado)return;
+      this.salvandoPortal=true;
+      this.agendamentos.confirmarCancelamentoPortal(pedido.id).subscribe({
+        next:atualizado=>{
+          this.cancelamentosPortal=this.cancelamentosPortal.filter(item=>item.id!==pedido.id);
+          this.salvandoPortal=false;
+          this.messages.add({severity:'success',summary:'Compromisso cancelado',detail:`O pedido de ${atualizado.nomeCliente} foi confirmado e o horário liberado.`,life:6000});
+        },
+        error:falha=>{
+          this.salvandoPortal=false;
+          this.messages.add({severity:'error',summary:'Não foi possível cancelar',detail:falha?.status===409?'O compromisso foi alterado. Atualize a lista e tente novamente.':'Verifique sua permissão e tente novamente.',life:8000});
+        }
+      });
+    });
+  }
+  recusarCancelamentoPortal(pedido:PortalCancelamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||pedido.status!=='SOLICITADO'||this.salvandoPortal)return;
+    this.confirmations.confirm({title:'Manter o compromisso confirmado',
+      message:`O pedido de ${pedido.nomeCliente} · ${pedido.placa} será recusado. O horário continuará reservado.`,
+      confirmText:'Manter agendamento',cancelText:'Voltar',type:'info',icon:'check'}).subscribe(confirmado=>{
+      if(!confirmado)return;
+      this.salvandoPortal=true;
+      this.agendamentos.recusarCancelamentoPortal(pedido.id).subscribe({
+        next:atualizado=>{
+          this.cancelamentosPortal=this.cancelamentosPortal.filter(item=>item.id!==pedido.id);
+          this.salvandoPortal=false;
+          this.messages.add({severity:'success',summary:'Agendamento mantido',detail:`O pedido de ${atualizado.nomeCliente} foi recusado; o compromisso permanece confirmado.`,life:6000});
+        },
+        error:falha=>{
+          this.salvandoPortal=false;
+          this.messages.add({severity:'error',summary:'Não foi possível responder',detail:falha?.status===409?'O compromisso foi alterado. Atualize a lista e tente novamente.':'Verifique sua permissão e tente novamente.',life:8000});
+        }
+      });
+    });
   }
   abrirConfirmacaoReagendamentoPortal(pedido:PortalReagendamentoOficinaResponse):void{
     if(!this.podeTratarSolicitacoes||pedido.estado!=='SOLICITADO'||this.salvandoPortal)return;

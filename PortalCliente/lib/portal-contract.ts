@@ -87,6 +87,22 @@ export type PortalReagendamento = {
   solicitadaEm: string;
   versao: number;
 };
+export type PortalCancelamento = {
+  id: string;
+  agendamentoId: string;
+  veiculoId: string;
+  numeroAgendamento: string;
+  placa: string;
+  servicosSolicitados: string | null;
+  status: 'SOLICITADO' | 'CANCELADO' | 'RECUSADO';
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
+  observacao: string | null;
+  solicitadoEm: string;
+  resolvidoEm: string | null;
+  versao: number;
+};
 export type PortalHistoricoRecepcoes = {
   placa: string | null;
   marca: string | null;
@@ -611,6 +627,45 @@ export function normalizePortalReagendamentos(value: unknown): PortalReagendamen
   const items: PortalReagendamento[] = [];
   for (const raw of value) {
     const item = normalizarReagendamentoPortal(raw);
+    if (!item) return null;
+    items.push(item);
+  }
+  return items;
+}
+
+function normalizarCancelamentoPortal(value: unknown): PortalCancelamento | null {
+  const item = object(value);
+  if (!item) return null;
+  const id = nullableText(item.id, 19);
+  const agendamentoId = nullableText(item.agendamentoId, 19);
+  const veiculoId = nullableText(item.veiculoId, 19);
+  const numeroAgendamento = nullableText(item.numeroAgendamento, 30);
+  const placa = nullableText(item.placa, 12);
+  const servicosSolicitados = nullableText(item.servicosSolicitados, 4000);
+  const observacao = nullableText(item.observacao, 1000);
+  const status = item.status;
+  const solicitadoEm = nullableText(item.solicitadoEm, 40);
+  const resolvidoEm = nullableText(item.resolvidoEm, 40);
+  const versao = item.versao;
+  if (!id || !validId(id) || !agendamentoId || !validId(agendamentoId) || !veiculoId || !validId(veiculoId) ||
+      !numeroAgendamento || !placa || servicosSolicitados === undefined || observacao === undefined ||
+      !['SOLICITADO', 'CANCELADO', 'RECUSADO'].includes(String(status)) ||
+      !dataIsoValida(item.dataAgendamento) || !horaValida(item.horaInicio) || !horaValida(item.horaFim) ||
+      !solicitadoEm || !Number.isFinite(Date.parse(solicitadoEm)) || resolvidoEm === undefined ||
+      (resolvidoEm !== null && !Number.isFinite(Date.parse(resolvidoEm))) ||
+      (status === 'SOLICITADO' && resolvidoEm !== null) ||
+      (status !== 'SOLICITADO' && !resolvidoEm) || !Number.isSafeInteger(versao) || (versao as number) < 0) return null;
+  return { id, agendamentoId, veiculoId, numeroAgendamento, placa, servicosSolicitados,
+    status: status as PortalCancelamento['status'], dataAgendamento: item.dataAgendamento,
+    horaInicio: item.horaInicio, horaFim: item.horaFim, observacao, solicitadoEm, resolvidoEm,
+    versao: versao as number };
+}
+
+export function normalizePortalCancelamentos(value: unknown): PortalCancelamento[] | null {
+  if (!Array.isArray(value) || value.length > 100) return null;
+  const items: PortalCancelamento[] = [];
+  for (const raw of value) {
+    const item = normalizarCancelamentoPortal(raw);
     if (!item) return null;
     items.push(item);
   }

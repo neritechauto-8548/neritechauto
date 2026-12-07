@@ -114,6 +114,7 @@ public class PortalReagendamentoService {
     public PortalReagendamentoResposta solicitar(PortalEscopo escopo, PortalPrincipal principal,
             long agendamentoOriginalId, PortalSolicitarReagendamentoRequest request) {
         validarHorarioFuturo(request.dataPreferida(), request.horaPreferida());
+        travarAgenda(escopo.empresaId());
         AgendamentoOriginal original = jdbc.query("""
                 select a.id, a.veiculo_id, a.data_agendamento, a.hora_inicio, a.hora_fim,
                        a.status, a.versao
@@ -134,6 +135,15 @@ public class PortalReagendamentoService {
                 && request.horaPreferida().equals(original.horaInicioOriginal())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Escolha um horário diferente do agendamento atual.");
+        }
+
+        Boolean cancelamentoAberto = jdbc.queryForObject("""
+                select exists(select 1 from public.agd_cancelamentos_portal
+                    where agendamento_id=? and empresa_id=? and status='SOLICITADO')
+                """, Boolean.class, agendamentoOriginalId, escopo.empresaId());
+        if (Boolean.TRUE.equals(cancelamentoAberto)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Existe um pedido de cancelamento em análise para este compromisso.");
         }
 
         Boolean aberta = jdbc.queryForObject("""

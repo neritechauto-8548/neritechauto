@@ -152,6 +152,25 @@ export interface PortalReagendamentoContrapropostaRequest {
   expiraEm: string;
 }
 
+export interface PortalCancelamentoOficinaResponse {
+  id: number;
+  agendamentoId: number;
+  clienteId: number;
+  nomeCliente: string;
+  veiculoId: number;
+  placa: string;
+  numeroAgendamento: string;
+  servicosSolicitados: string | null;
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
+  observacao: string | null;
+  status: 'SOLICITADO' | 'CANCELADO' | 'RECUSADO';
+  solicitadoEm: string;
+  resolvidoEm: string | null;
+  versao: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -274,6 +293,21 @@ export class AgendamentoService {
   recusarReagendamentoPortal(id:number):Observable<PortalReagendamentoOficinaResponse>{
     if(environment.uxPreview)return throwError(()=>({status:503}));
     return this.http.patch<PortalReagendamentoOficinaResponse>(`${this.api}/reagendamentos-portal/${id}/recusar`,{});
+  }
+
+  listarCancelamentosPortal():Observable<PortalCancelamentoOficinaResponse[]>{
+    if(environment.uxPreview)return of([]);
+    return this.http.get<PortalCancelamentoOficinaResponse[]>(`${this.api}/cancelamentos-portal`);
+  }
+
+  confirmarCancelamentoPortal(id:number):Observable<PortalCancelamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.patch<PortalCancelamentoOficinaResponse>(`${this.api}/cancelamentos-portal/${id}/confirmar`,{});
+  }
+
+  recusarCancelamentoPortal(id:number):Observable<PortalCancelamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.patch<PortalCancelamentoOficinaResponse>(`${this.api}/cancelamentos-portal/${id}/recusar`,{});
   }
 
   getById(id: number): Observable<AgendamentoResponse> {

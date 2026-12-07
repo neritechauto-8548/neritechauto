@@ -51,6 +51,7 @@ public class AgendamentoService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Status da solicitação inválido");
         }
         Long tenant = TenantAccess.requireCurrent();
+        if (status == StatusAgendamento.CANCELADO) lockCalendar(tenant);
         Agendamento agendamento = repository.findByIdAndEmpresaId(id, tenant)
                 .orElseThrow(() -> new EntityNotFoundException("Solicitação não encontrada"));
         if (agendamento.getCanalAgendamento() != CanalAgendamento.SITE
@@ -66,7 +67,9 @@ public class AgendamentoService {
                     "A solicitação já foi tratada e não aceita essa transição de status");
         }
         agendamento.setStatus(status);
-        return mapper.toResponse(repository.save(agendamento));
+        Agendamento atualizado = repository.save(agendamento);
+        if (status == StatusAgendamento.CANCELADO) sincronizarCancelamentoPortal(id, tenant);
+        return mapper.toResponse(atualizado);
     }
 
     @Transactional
@@ -206,7 +209,17 @@ public class AgendamentoService {
                     "Este agendamento não pode ser cancelado no estado atual");
         }
         agendamento.setStatus(StatusAgendamento.CANCELADO);
-        return mapper.toResponse(repository.save(agendamento));
+        Agendamento atualizado = repository.save(agendamento);
+        sincronizarCancelamentoPortal(id, tenant);
+        return mapper.toResponse(atualizado);
+    }
+
+    private void sincronizarCancelamentoPortal(Long agendamentoId, Long tenant) {
+        jdbc.update("""
+                update public.agd_cancelamentos_portal
+                set status='CANCELADO', resolvido_em=current_timestamp, versao=versao+1
+                where agendamento_id=? and empresa_id=? and status='SOLICITADO'
+                """, agendamentoId, tenant);
     }
 
     @Transactional

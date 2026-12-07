@@ -2461,6 +2461,169 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void pedidoDeCancelamentoPreservaCompromissoAteConfirmacaoDaOficina() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("AGD11-CANCELAMENTO-CONFIRMAR");
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("AGD11-CANCELAMENTO-OUTRA-OFICINA");
+        long veiculo = criarVeiculo(oficina, "AGD11C01", "Marca QA", "Veículo cancelamento");
+        var data = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(5);
+        long agendamentoId = criarAgendamentoPortal(oficina, veiculo, data,
+                java.time.LocalTime.of(10, 0), java.time.LocalTime.of(11, 0), "Revisão preventiva");
+        var pedido = Map.of("observacao", "Não poderei comparecer.");
+
+        String criado = mvc.perform(post("/v1/portal/agendamentos/{id}/cancelamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(pedido)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SOLICITADO"))
+                .andExpect(jsonPath("$.agendamentoId").value(Long.toString(agendamentoId)))
+                .andExpect(jsonPath("$.observacao").value("Não poderei comparecer."))
+                .andReturn().getResponse().getContentAsString();
+        long pedidoId = Long.parseLong(json.readTree(criado).path("id").asText());
+
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, agendamentoId))
+                .isEqualTo("AGENDADO");
+        assertThat(jdbc.queryForObject("select status from public.agd_cancelamentos_portal where id=?", String.class, pedidoId))
+                .isEqualTo("SOLICITADO");
+        mvc.perform(post("/v1/portal/agendamentos/{id}/cancelamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(pedido)))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/v1/portal/agendamentos/{id}/reagendamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("dataPreferida", data.plusDays(2).toString(),
+                                "horaPreferida", "14:00", "motivo", "Mudar horário"))))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/v1/portal/agendamentos/cancelamentos")
+                        .header("Authorization", "Bearer " + outraOficina.credencial())
+                        .header("X-Portal-Vinculo", outraOficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.empty()));
+        mvc.perform(get("/v1/agendamentos/cancelamentos-portal")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.data[0].id").value(pedidoId));
+
+        mvc.perform(patch("/v1/agendamentos/cancelamentos-portal/{id}/confirmar", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELADO"));
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, agendamentoId))
+                .isEqualTo("CANCELADO");
+        assertThat(jdbc.queryForObject("select status from public.agd_cancelamentos_portal where id=?", String.class, pedidoId))
+                .isEqualTo("CANCELADO");
+        assertThat(jdbc.queryForObject("select count(*) from public.agd_cancelamentos_portal where id=? and resolvido_em is not null",
+                Integer.class, pedidoId)).isEqualTo(1);
+        mvc.perform(get("/v1/portal/agendamentos/cancelamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("CANCELADO"))
+                .andExpect(jsonPath("$[0].resolvidoEm").isNotEmpty());
+        mvc.perform(patch("/v1/agendamentos/cancelamentos-portal/{id}/confirmar", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void recusaDoCancelamentoMantemCompromissoEPermiteNovoPedido() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("AGD11-CANCELAMENTO-RECUSAR");
+        long veiculo = criarVeiculo(oficina, "AGD11C02", "Marca QA", "Veículo cancelamento recusado");
+        var data = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(6);
+        long agendamentoId = criarAgendamentoPortal(oficina, veiculo, data,
+                java.time.LocalTime.of(11, 0), java.time.LocalTime.of(12, 0), "Troca de óleo");
+        String criado = mvc.perform(post("/v1/portal/agendamentos/{id}/cancelamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long pedidoId = Long.parseLong(json.readTree(criado).path("id").asText());
+
+        mvc.perform(patch("/v1/agendamentos/cancelamentos-portal/{id}/recusar", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("RECUSADO"));
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, agendamentoId))
+                .isEqualTo("AGENDADO");
+        assertThat(jdbc.queryForObject("select status from public.agd_cancelamentos_portal where id=?", String.class, pedidoId))
+                .isEqualTo("RECUSADO");
+        mvc.perform(post("/v1/portal/agendamentos/{id}/cancelamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SOLICITADO"));
+    }
+
+    @Test
+    void pedidoDeCancelamentoConflitaComReagendamentoEmAberto() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("AGD11-CANCELAMENTO-CONFLITO");
+        long veiculo = criarVeiculo(oficina, "AGD11C03", "Marca QA", "Veículo conflito agenda");
+        var data = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(7);
+        long agendamentoId = criarAgendamentoPortal(oficina, veiculo, data,
+                java.time.LocalTime.of(13, 0), java.time.LocalTime.of(14, 0), "Diagnóstico");
+        mvc.perform(post("/v1/portal/agendamentos/{id}/reagendamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("dataPreferida", data.plusDays(2).toString(),
+                                "horaPreferida", "15:00", "motivo", "Mudança de data"))))
+                .andExpect(status().isOk());
+        mvc.perform(post("/v1/portal/agendamentos/{id}/cancelamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from public.agd_cancelamentos_portal where agendamento_id=?",
+                Integer.class, agendamentoId)).isZero();
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, agendamentoId))
+                .isEqualTo("AGENDADO");
+    }
+
+    @Test
+    void cancelamentoInternoTambemEncerraPedidoPortalPendente() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("AGD11-CANCELAMENTO-INTERNO");
+        long veiculo = criarVeiculo(oficina, "AGD11C04", "Marca QA", "Veículo cancelado pela oficina");
+        var data = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(8);
+        long agendamentoId = criarAgendamentoPortal(oficina, veiculo, data,
+                java.time.LocalTime.of(14, 0), java.time.LocalTime.of(15, 0), "Revisão");
+        String criado = mvc.perform(post("/v1/portal/agendamentos/{id}/cancelamentos", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long pedidoId = Long.parseLong(json.readTree(criado).path("id").asText());
+
+        mvc.perform(patch("/v1/agendamentos/{id}/cancelamento", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, agendamentoId))
+                .isEqualTo("CANCELADO");
+        assertThat(jdbc.queryForObject("select status from public.agd_cancelamentos_portal where id=?", String.class, pedidoId))
+                .isEqualTo("CANCELADO");
+        assertThat(jdbc.queryForObject("select count(*) from public.agd_cancelamentos_portal where id=? and resolvido_em is not null",
+                Integer.class, pedidoId)).isEqualTo(1);
+
+        long pedidoLegadoId = criarAgendamentoPortal(oficina, veiculo, data.plusDays(1),
+                java.time.LocalTime.of(14, 0), java.time.LocalTime.of(15, 0), "Alinhamento");
+        String cancelamentoLegado = mvc.perform(post("/v1/portal/agendamentos/{id}/cancelamentos", pedidoLegadoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long cancelamentoLegadoId = Long.parseLong(json.readTree(cancelamentoLegado).path("id").asText());
+        mvc.perform(patch("/v1/agendamentos/solicitacoes/{id}/status", pedidoLegadoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("status", "CANCELADO"))))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, pedidoLegadoId))
+                .isEqualTo("CANCELADO");
+        assertThat(jdbc.queryForObject("select status from public.agd_cancelamentos_portal where id=?", String.class,
+                cancelamentoLegadoId)).isEqualTo("CANCELADO");
+    }
+
+    @Test
     void pedidoDeReagendamentoPreservaCompromissoEExigeVinculoAtivo() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("AGD10-PEDIDO-PORTAL");
         PortalLinkAtivo outraOficina = criarVinculoAtivo("AGD10-OUTRA-OFICINA");
@@ -2668,7 +2831,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
-    void playwrightClienteSolicitaEAceitaReagendamentoComBackendReal() throws Exception {
+    void playwrightClienteSolicitaReagendamentoECancelamentoComBackendReal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("AGD10-PLAYWRIGHT");
         long veiculo = criarVeiculo(oficina, "AGD10PW1", "Marca QA", "Veículo Playwright");
         var hoje = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
@@ -2677,6 +2840,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         var dataProposta = hoje.plusDays(8);
         long originalId = criarAgendamentoPortal(oficina, veiculo, dataOriginal,
                 java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "Revisão agendada");
+        long cancelamentoAgendamentoId = criarAgendamentoPortal(oficina, veiculo, dataOriginal.plusDays(2),
+                java.time.LocalTime.of(11, 0), java.time.LocalTime.of(12, 0), "Alinhamento agendado");
 
         Path repositorio = Path.of("").toAbsolutePath().normalize();
         if (!Files.exists(repositorio.resolve("PortalCliente"))) repositorio = repositorio.getParent();
@@ -2724,6 +2889,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PASSWORD", oficina.senha());
             playwrightBuilder.environment().put("PORTAL_E2E_VINCULO_ID", oficina.vinculoId());
             playwrightBuilder.environment().put("PORTAL_E2E_APPOINTMENT_ID", Long.toString(originalId));
+            playwrightBuilder.environment().put("PORTAL_E2E_CANCEL_APPOINTMENT_ID", Long.toString(cancelamentoAgendamentoId));
             playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_CREDENTIAL", oficina.adminInterno());
             playwrightBuilder.environment().put("PORTAL_E2E_TENANT_ID", Long.toString(oficina.empresaId()));
             playwrightBuilder.environment().put("PORTAL_E2E_PREFERRED_DATE", dataPreferida.toString());
@@ -2748,6 +2914,14 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     String.class, pedidoId)).isEqualTo("AGENDADO");
             assertThat(jdbc.queryForObject("select count(*) from public.agd_agendamentos where id=? and status='AGENDADO'",
                     Integer.class, novoAgendamentoId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?",
+                    String.class, cancelamentoAgendamentoId)).isEqualTo("CANCELADO");
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from public.agd_cancelamentos_portal
+                    where agendamento_id=? and empresa_id=? and cliente_id=? and vinculo_portal_id=?
+                      and status='CANCELADO' and resolvido_em is not null
+                    """, Integer.class, cancelamentoAgendamentoId, oficina.empresaId(), oficina.clienteId(),
+                    Long.parseLong(oficina.vinculoId()))).isEqualTo(1);
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();

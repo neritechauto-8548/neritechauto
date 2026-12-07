@@ -68,6 +68,32 @@
   }
 
   @if(!carregando&&!erro){
+    <section class="portal-requests-panel" aria-labelledby="portal-cancellation-title">
+      <header><div><h2 id="portal-cancellation-title">Pedidos de cancelamento do Portal</h2><p>O compromisso continua confirmado até a oficina responder ao cliente.</p></div><button type="button" (click)="carregar()" [disabled]="salvandoPortal" aria-label="Atualizar pedidos de cancelamento">Atualizar</button></header>
+      @if(cancelamentosPortal.length===0){<p class="portal-requests-empty">Não há pedidos de cancelamento pendentes do Portal.</p>}
+      @else {
+        <div class="portal-request-list">
+          @for(pedido of cancelamentosPortal;track pedido.id){
+            <article class="portal-request-card" [attr.data-testid]="'cancelamento-portal-'+pedido.id">
+              <div class="portal-request-copy">
+                <div class="portal-request-title"><h3>{{pedido.servicosSolicitados||pedido.numeroAgendamento}}</h3><span class="portal-request-status status-solicitado">Cancelamento solicitado</span></div>
+                <p><strong>{{pedido.nomeCliente}}</strong> · {{pedido.placa}}</p>
+                <p>Compromisso: {{dataPortal(pedido.dataAgendamento)}} · {{pedido.horaInicio.slice(0,5)}}–{{pedido.horaFim.slice(0,5)}}</p>
+                @if(pedido.observacao){<p>Observação: {{pedido.observacao}}</p>}
+                <p role="status">O horário segue reservado até a confirmação do cancelamento pela oficina.</p>
+              </div>
+              @if(podeTratarSolicitacoes){
+                <div class="portal-request-actions">
+                  <button type="button" class="reject-request" (click)="confirmarCancelamentoPortal(pedido)" [disabled]="salvandoPortal">Confirmar cancelamento</button>
+                  <button type="button" class="confirm-request" (click)="recusarCancelamentoPortal(pedido)" [disabled]="salvandoPortal">Manter agendamento</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+
     <section class="portal-requests-panel" aria-labelledby="portal-reschedule-title">
       <header><div><h2 id="portal-reschedule-title">Pedidos de reagendamento</h2><p>O horário atual do cliente permanece ativo até a confirmação de um novo compromisso.</p></div><button type="button" (click)="carregar()" [disabled]="salvandoPortal" aria-label="Atualizar pedidos de reagendamento">Atualizar</button></header>
       @if(reagendamentosPortal.length===0){<p class="portal-requests-empty">Não há pedidos de reagendamento do Portal para esta oficina.</p>}

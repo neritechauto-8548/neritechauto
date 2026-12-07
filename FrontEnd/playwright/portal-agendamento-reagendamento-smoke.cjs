@@ -10,12 +10,13 @@ async function main() {
   const password = process.env.PORTAL_E2E_PASSWORD;
   const vinculoId = process.env.PORTAL_E2E_VINCULO_ID;
   const appointmentId = process.env.PORTAL_E2E_APPOINTMENT_ID;
+  const cancellationAppointmentId = process.env.PORTAL_E2E_CANCEL_APPOINTMENT_ID;
   const internalCredential = process.env.PORTAL_E2E_INTERNAL_CREDENTIAL;
   const tenantId = process.env.PORTAL_E2E_TENANT_ID;
   const preferredDate = process.env.PORTAL_E2E_PREFERRED_DATE;
   const proposedDate = process.env.PORTAL_E2E_PROPOSED_DATE;
   const expiresAt = process.env.PORTAL_E2E_EXPIRES_AT;
-  assert(baseURL && backendURL && screenshot && email && password && vinculoId && appointmentId &&
+  assert(baseURL && backendURL && screenshot && email && password && vinculoId && appointmentId && cancellationAppointmentId &&
     internalCredential && tenantId && preferredDate && proposedDate && expiresAt,
   'Portal rescheduling Playwright configuration is incomplete.');
 
@@ -85,7 +86,7 @@ async function main() {
     await expect(page.getByText('Novo horário confirmado')).toBeVisible();
     await expect(original).toHaveCount(0);
     const currentCommitments = page.locator('[data-testid^="portal-compromisso-"]');
-    await expect(currentCommitments).toHaveCount(1);
+    await expect(currentCommitments).toHaveCount(2);
     const updatedCommitmentsResponse = await page.request.get(`${baseURL}/api/portal/agendamentos/compromissos`, {
       headers: { 'X-Portal-Vinculo': vinculoId },
     });
@@ -97,11 +98,44 @@ async function main() {
     await expect(page.locator(`[data-testid="portal-compromisso-${newBooking.id}"]`)).toBeVisible();
     await expect(page.locator(`[data-testid="portal-compromisso-${newBooking.id}"] time`))
       .toHaveAttribute('datetime', `${proposedDate}T14:00:00`);
+
+    const cancellationCommitment = page.locator(`[data-testid="portal-compromisso-${cancellationAppointmentId}"]`);
+    await expect(cancellationCommitment).toBeVisible();
+    await cancellationCommitment.getByRole('button', { name: 'Solicitar cancelamento' }).click();
+    await page.locator(`#cancelamento-observacao-${cancellationAppointmentId}`).fill('Não poderei comparecer neste horário.');
+    await cancellationCommitment.getByRole('button', { name: 'Enviar pedido de cancelamento' }).click();
+    await expect(cancellationCommitment.getByText(/pedido de cancelamento enviado/i)).toBeVisible();
+    await expect(cancellationCommitment).toBeVisible();
+    await expect(page.getByText('Aguardando resposta da oficina')).toBeVisible();
+
+    const cancellationsResponse = await page.request.get(`${baseURL}/api/portal/agendamentos/cancelamentos`, {
+      headers: { 'X-Portal-Vinculo': vinculoId },
+    });
+    assert.equal(cancellationsResponse.status(), 200);
+    const cancellations = await cancellationsResponse.json();
+    const cancellation = cancellations.find((item) => item.agendamentoId === cancellationAppointmentId);
+    assert(cancellation, 'The client cancellation request was not persisted by the Portal BFF.');
+    assert.equal(cancellation.status, 'SOLICITADO');
+
+    const decisionResponse = await officeApi.patch(
+      `${backendURL}/v1/agendamentos/cancelamentos-portal/${cancellation.id}/confirmar`,
+      { headers: { Authorization: `Bearer ${internalCredential}`, 'X-Tenant-Id': tenantId } },
+    );
+    assert.equal(decisionResponse.status(), 200, await decisionResponse.text());
+    const decision = await decisionResponse.json();
+    assert.equal(decision.data.status, 'CANCELADO');
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator(`[data-testid="portal-compromisso-${cancellationAppointmentId}"]`)).toHaveCount(0);
+    const cancellationCard = page.locator(`[data-testid="portal-cancelamento-${cancellation.id}"]`);
+    await expect(cancellationCard).toBeVisible({ timeout: 15000 });
+    await expect(cancellationCard.getByText('Cancelamento confirmado pela oficina')).toBeVisible();
+    await expect(page.locator('[data-testid^="portal-compromisso-"]')).toHaveCount(1);
     assert.deepEqual(pageErrors, [], 'The Portal page raised browser errors.');
 
     await fs.mkdir(require('node:path').dirname(screenshot), { recursive: true });
     await page.screenshot({ path: screenshot, fullPage: true });
-    console.log('Portal rescheduling UI: request, preserved booking, counterproposal, and acceptance passed.');
+    console.log('Portal agenda UI: rescheduling request/acceptance and cancellation request/confirmation passed.');
   } finally {
     await officeApi.dispose();
     await browser.close();

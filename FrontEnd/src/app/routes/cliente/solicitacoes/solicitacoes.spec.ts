@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { throwError, of } from 'rxjs';
 import { MessageService } from 'primeng/api';
-import { AgendamentoResponse, AgendamentoService, PortalAgendamentoOficinaResponse, PortalReagendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
+import { AgendamentoResponse, AgendamentoService, PortalAgendamentoOficinaResponse, PortalReagendamentoOficinaResponse, PortalCancelamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { SolicitacoesAgendamento } from './solicitacoes';
@@ -15,7 +15,8 @@ describe('Solicitações dos clientes',()=>{
   let solicitacoesService: {listarSolicitacoes:jasmine.Spy,atualizarStatusSolicitacao:jasmine.Spy,
     listarSolicitacoesPortal:jasmine.Spy,confirmarSolicitacaoPortal:jasmine.Spy,recusarSolicitacaoPortal:jasmine.Spy,
     proporContrapropostaPortal:jasmine.Spy,listarReagendamentosPortal:jasmine.Spy,
-    confirmarReagendamentoPortal:jasmine.Spy,proporReagendamentoPortal:jasmine.Spy,recusarReagendamentoPortal:jasmine.Spy};
+    confirmarReagendamentoPortal:jasmine.Spy,proporReagendamentoPortal:jasmine.Spy,recusarReagendamentoPortal:jasmine.Spy,
+    listarCancelamentosPortal:jasmine.Spy,confirmarCancelamentoPortal:jasmine.Spy,recusarCancelamentoPortal:jasmine.Spy};
   let confirmationService: ConfirmationService;
   const solicitacoes:SolicitacaoAgendamentoResponse[]=[
     {id:1,empresaId:12,empresaNome:'NeriTech Auto',numeroAgendamento:'TESTE_MVP_SOL_001',clienteId:4,nomeCliente:'Cliente Teste',
@@ -37,6 +38,10 @@ describe('Solicitações dos clientes',()=>{
     horaFimOriginal:'10:00:00',dataPreferida:'2026-11-22',horaPreferida:'11:00:00',motivo:'Compromisso pessoal',
     observacoes:null,dataContraproposta:null,horaInicioContraproposta:null,horaFimContraproposta:null,expiraEm:null,
     agendamentoNovoId:null,versao:0};
+  const cancelamentoPortal:PortalCancelamentoOficinaResponse={id:42,agendamentoId:81,clienteId:4,nomeCliente:'Cliente Portal',
+    veiculoId:2,placa:'ABC1D23',numeroAgendamento:'AGD-0081',servicosSolicitados:'Revisão',dataAgendamento:'2026-11-24',
+    horaInicio:'09:00:00',horaFim:'10:00:00',observacao:'Não poderei comparecer',status:'SOLICITADO',
+    solicitadoEm:'2026-11-12T10:00:00-03:00',resolvidoEm:null,versao:0};
 
   function criarComponente(lista=of(solicitacoes),reagendamentos=of<PortalReagendamentoOficinaResponse[]>([])){
     solicitacoesService={
@@ -56,6 +61,9 @@ describe('Solicitações dos clientes',()=>{
         estado:'CONTRAPROPOSTO',dataContraproposta:'2026-11-23',horaInicioContraproposta:'14:00:00',
         horaFimContraproposta:'15:00:00',expiraEm:'2026-11-22T18:00:00-03:00',versao:1})),
       recusarReagendamentoPortal:jasmine.createSpy('recusarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'RECUSADO'})),
+      listarCancelamentosPortal:jasmine.createSpy('listarCancelamentosPortal').and.returnValue(of([])),
+      confirmarCancelamentoPortal:jasmine.createSpy('confirmarCancelamentoPortal').and.returnValue(of({...cancelamentoPortal,status:'CANCELADO',resolvidoEm:'2026-11-12T11:00:00-03:00',versao:1})),
+      recusarCancelamentoPortal:jasmine.createSpy('recusarCancelamentoPortal').and.returnValue(of({...cancelamentoPortal,status:'RECUSADO',resolvidoEm:'2026-11-12T11:00:00-03:00',versao:1})),
     };
     confirmationService=new ConfirmationService();
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[
@@ -163,6 +171,9 @@ describe('Solicitações dos clientes',()=>{
       confirmarReagendamentoPortal:jasmine.createSpy('confirmarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'AGENDADO'})),
       proporReagendamentoPortal:jasmine.createSpy('proporReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'CONTRAPROPOSTO'})),
       recusarReagendamentoPortal:jasmine.createSpy('recusarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'RECUSADO'})),
+      listarCancelamentosPortal:jasmine.createSpy('listarCancelamentosPortal').and.returnValue(of([])),
+      confirmarCancelamentoPortal:jasmine.createSpy('confirmarCancelamentoPortal').and.returnValue(of({...cancelamentoPortal,status:'CANCELADO',resolvidoEm:'2026-11-12T11:00:00-03:00',versao:1})),
+      recusarCancelamentoPortal:jasmine.createSpy('recusarCancelamentoPortal').and.returnValue(of({...cancelamentoPortal,status:'RECUSADO',resolvidoEm:'2026-11-12T11:00:00-03:00',versao:1})),
     };
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
       {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
@@ -186,6 +197,9 @@ describe('Solicitações dos clientes',()=>{
       confirmarReagendamentoPortal:jasmine.createSpy('confirmarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'AGENDADO',agendamentoNovoId:77})),
       proporReagendamentoPortal:jasmine.createSpy('proporReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'CONTRAPROPOSTO'})),
       recusarReagendamentoPortal:jasmine.createSpy('recusarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'RECUSADO'})),
+      listarCancelamentosPortal:jasmine.createSpy('listarCancelamentosPortal').and.returnValue(of([])),
+      confirmarCancelamentoPortal:jasmine.createSpy('confirmarCancelamentoPortal').and.returnValue(of({...cancelamentoPortal,status:'CANCELADO',resolvidoEm:'2026-11-12T11:00:00-03:00',versao:1})),
+      recusarCancelamentoPortal:jasmine.createSpy('recusarCancelamentoPortal').and.returnValue(of({...cancelamentoPortal,status:'RECUSADO',resolvidoEm:'2026-11-12T11:00:00-03:00',versao:1})),
     };
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
       {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
@@ -259,6 +273,30 @@ describe('Solicitações dos clientes',()=>{
       {dataAgendamento:'2026-11-23',horaInicio:'14:00',horaFim:'15:00',expiraEm:'2026-11-22T18:00'});
     expect(component.reagendamentosPortal[0].estado).toBe('CONTRAPROPOSTO');
     expect(component.reagendamentosPortal[0].agendamentoNovoId).toBeNull();
+  });
+
+  it('confirma pedido de cancelamento e remove o compromisso da fila pendente',()=>{
+    editAllowed=true;
+    criarComponente();
+    spyOn(confirmationService,'confirm').and.callThrough();
+    component.cancelamentosPortal=[cancelamentoPortal];
+    component.confirmarCancelamentoPortal(cancelamentoPortal);
+    confirmationService.sendResult(true);
+    expect(confirmationService.confirm).toHaveBeenCalled();
+    expect(solicitacoesService.confirmarCancelamentoPortal).toHaveBeenCalledWith(42);
+    expect(component.cancelamentosPortal).toEqual([]);
+  });
+
+  it('recusa pedido de cancelamento mantendo o agendamento confirmado',()=>{
+    editAllowed=true;
+    criarComponente();
+    spyOn(confirmationService,'confirm').and.callThrough();
+    component.cancelamentosPortal=[cancelamentoPortal];
+    component.recusarCancelamentoPortal(cancelamentoPortal);
+    confirmationService.sendResult(true);
+    expect(confirmationService.confirm).toHaveBeenCalled();
+    expect(solicitacoesService.recusarCancelamentoPortal).toHaveBeenCalledWith(42);
+    expect(component.cancelamentosPortal).toEqual([]);
   });
 
   it('não envia alteração se o operador voltar da confirmação',()=>{
