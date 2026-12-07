@@ -879,3 +879,12 @@
 - **Evidência/matriz:** `evidencias/l3-ct-proj-003-veiculo-atual-autorizado.md`; CT-PROJ-003 `APROVADO`. Totais: **135/168 aplicáveis aprovados, 32 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral segue NO-GO.
 - **Persistência/publicação:** nenhuma alteração de produção; evidência baseada em PostgreSQL 16/Testcontainers das execuções citadas. Próximo commit inclui somente relatório, matriz, checkpoint e a captura atualizada `portal-proprietario-anterior-nao-exposto.png`.
 - **Próximo controle executável:** CT-PROJ-004 — imagem ausente sem dado fictício.
+
+### Continuidade — CT-PROJ-004, ausência de imagem sem dado fictício, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit anterior `b09e2db3`. O endpoint, o contrato do BFF e a lista de veículos não mudaram após as evidências reusadas.
+- **Critério:** sem documento de imagem cadastrado, a API mantém `imagemDocumentoId` nulo e a tela não apresenta foto falsa/quebrada; ícone neutro é permitido.
+- **Validação:** teste API/PostgreSQL em `evidencias/l2-vinculo-veiculos.md` já verificou campo de imagem nulo. Inspeção do contrato confirmou que null é preservado. A lista atual usa somente o ícone `CarFront`, sem `<img>` ou URL padrão; captura recente do Playwright real foi visualmente revisada. Não repeti testes porque código e condições são equivalentes.
+- **Evidência/matriz:** `evidencias/l3-ct-proj-004-imagem-ausente.md`; CT-PROJ-004 `APROVADO`. Totais: **136/168 aplicáveis aprovados, 31 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral continua NO-GO.
+- **Persistência/publicação:** não houve alteração de produção nem escrita nova no banco. Próximo lote será documental, com a evidência e atualização da matriz/checkpoint.
+- **Próximo controle executável:** CT-PROJ-005 — privacidade na transferência de proprietário.
