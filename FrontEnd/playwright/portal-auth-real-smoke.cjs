@@ -23,9 +23,12 @@ async function main() {
   const internalCredential = process.env.PORTAL_E2E_INTERNAL_CREDENTIAL;
   const internalTenantId = process.env.PORTAL_E2E_INTERNAL_TENANT_ID;
   const internalClientId = process.env.PORTAL_E2E_INTERNAL_CLIENT_ID;
+  const noInviteEmail = process.env.PORTAL_E2E_NO_INVITE_EMAIL;
+  const noInvitePassword = process.env.PORTAL_E2E_NO_INVITE_PASSWORD;
+  const noInviteScreenshot = process.env.PORTAL_E2E_NO_INVITE_SCREENSHOT;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
-      internalCredential && internalTenantId && internalClientId,
+      internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -185,17 +188,25 @@ async function main() {
     await expect(page.getByRole('button', { name: 'Sair e tentar com outra conta' })).toBeVisible();
     await page.screenshot({ path: inviteScreenshot, fullPage: true });
     await page.getByRole('button', { name: 'Sair e tentar com outra conta' }).click();
+    await expect(page.locator('#invite-email')).toBeEnabled();
+    await expect(page.locator('#invite-email')).toHaveValue('');
     await page.locator('#invite-email').fill(inviteEmail);
     await page.locator('#invite-existing-password').fill(password);
     const invitedLoginResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/login');
-    const inviteAcceptResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/convites/aceitar');
     await page.getByRole('button', { name: 'Entrar e aceitar convite' }).click();
     const invitedLogin = await invitedLoginResponse;
     if (!invitedLogin.ok()) {
       const body = await invitedLogin.json().catch(() => ({}));
       throw new Error(`Invited account login failed (${invitedLogin.status()}): ${body.message || 'no message'}`);
     }
-    const inviteAcceptance = await inviteAcceptResponse;
+    let inviteAcceptance;
+    try {
+      inviteAcceptance = await page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/convites/aceitar', { timeout: 10_000 });
+    } catch {
+      const message = await page.locator('.invite-error').innerText().catch(() => 'no invitation form error');
+      await page.screenshot({ path: `${inviteScreenshot}.accept-request-missing.png`, fullPage: true });
+      throw new Error(`Invitation accept request was not sent after login: ${message}`);
+    }
     if (!inviteAcceptance.ok()) {
       const body = await inviteAcceptance.json().catch(() => ({}));
       throw new Error(`Invitation acceptance failed (${inviteAcceptance.status()}): ${body.message || 'no message'}`);
@@ -209,6 +220,17 @@ async function main() {
     const acceptedInviteSession = await page.request.get(`${baseURL}/api/portal/sessao`);
     assert.equal(acceptedInviteSession.status(), 200, 'Accepting an existing-account invitation must establish an authenticated Portal session.');
     assert.equal((await acceptedInviteSession.json()).conta.email, inviteEmail, 'The accepted invitation must belong to the invited identity.');
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await page.waitForURL((url) => url.pathname === '/login');
+    await page.locator('#email').fill(noInviteEmail);
+    await page.locator('#password').fill(noInvitePassword);
+    await page.getByRole('button', { name: /entrar na minha conta/i }).click();
+    await page.waitForURL((url) => url.pathname === '/inicio', { timeout: 30_000 });
+    await expect(page.locator('.portal-error')).toContainText(/não possui uma oficina com acesso ativo/i);
+    const noInviteOffices = await page.request.get(`${baseURL}/api/portal/oficinas`);
+    assert.equal(noInviteOffices.status(), 200);
+    assert.deepEqual(await noInviteOffices.json(), [], 'Matching customer and Portal emails must not create a link without an invitation.');
+    await page.screenshot({ path: noInviteScreenshot, fullPage: true });
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL((url) => url.pathname === '/login');
     await context.close();

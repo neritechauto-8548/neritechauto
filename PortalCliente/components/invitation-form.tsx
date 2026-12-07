@@ -93,11 +93,13 @@ export function InvitationForm() {
 
   async function switchAccount() {
     setSubmitting(true);
+    setEmail('');
+    setPassword('');
+    setWrongIdentity(false);
+    setError('Saindo da conta atual…');
     try {
-      await postJson('/api/portal/logout', {});
-      setEmail('');
-      setPassword('');
-      setWrongIdentity(false);
+      const { response, data } = await postJson('/api/portal/logout', {});
+      if (!response.ok) { setError(data.message || 'Não foi possível encerrar a sessão atual.'); return; }
       setError('Entre com o e-mail para o qual a oficina enviou o convite.');
     } catch { setError('Não foi possível trocar de conta. Tente novamente.'); }
     finally { setSubmitting(false); }
@@ -114,8 +116,8 @@ export function InvitationForm() {
     </form> : null}
     {!loading && mode === 'AUTENTICAR' ? <form onSubmit={acceptForExistingAccount}>
       <p className="hint">Este convite está associado a uma conta existente. Entre com o e-mail que recebeu o convite; sua senha atual será mantida.</p>
-      <div className="field"><label htmlFor="invite-email">E-mail da conta</label><input id="invite-email" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} maxLength={254} required/></div>
-      <div className="field"><label htmlFor="invite-existing-password">Senha</label><input id="invite-existing-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} maxLength={128} required/></div>
+      <div className="field"><label htmlFor="invite-email">E-mail da conta</label><input id="invite-email" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} maxLength={254} disabled={submitting} required/></div>
+      <div className="field"><label htmlFor="invite-existing-password">Senha</label><input id="invite-existing-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} maxLength={128} disabled={submitting} required/></div>
       <button className="btn btn-primary full" disabled={submitting} type="submit">{submitting ? 'Confirmando convite…' : 'Entrar e aceitar convite'} <ArrowRight size={17}/></button>
       {wrongIdentity ? <button className="btn btn-outline full invite-switch-account" disabled={submitting} type="button" onClick={switchAccount}>Sair e tentar com outra conta</button> : null}
     </form> : null}

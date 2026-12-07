@@ -1119,6 +1119,14 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
                 values (?, 'Outra identidade Playwright', ?, 'ATIVA', current_timestamp)
                 """, emailIdentidadeDiferente, senhaPortal.encode(senhaIdentidadeDiferente));
+        long empresaSemConvite = empresa("PW-SEM-CONVITE");
+        String emailSemConvite = "cliente-sem-convite-" + empresaSemConvite + "@example.invalid";
+        long clienteSemConvite = cliente(empresaSemConvite, emailSemConvite);
+        String senhaSemConvite = "frase externa sem convite para Portal 2026";
+        jdbc.update("""
+                insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                values (?, 'Cliente sem convite', ?, 'ATIVA', current_timestamp)
+                """, emailSemConvite, senhaPortal.encode(senhaSemConvite));
 
         Path diretorio = Path.of("").toAbsolutePath().normalize();
         Path repositorio = Files.exists(diretorio.resolve("PortalCliente")) ? diretorio : diretorio.getParent();
@@ -1129,6 +1137,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
         Path reviewQuoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-em-revisao.png");
         Path inviteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-convite-identidade-real.png");
+        Path noInviteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-sem-convite-real.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1188,6 +1197,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_CREDENTIAL", credencialInternaMesmoEmail);
             playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_TENANT_ID", Long.toString(empresaInternaCompartilhada));
             playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_CLIENT_ID", Long.toString(clienteInternoCompartilhado));
+            playwrightBuilder.environment().put("PORTAL_E2E_NO_INVITE_EMAIL", emailSemConvite);
+            playwrightBuilder.environment().put("PORTAL_E2E_NO_INVITE_PASSWORD", senhaSemConvite);
+            playwrightBuilder.environment().put("PORTAL_E2E_NO_INVITE_SCREENSHOT", noInviteScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -1199,10 +1211,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(screenshot)).isTrue();
             assertThat(Files.exists(reviewQuoteScreenshot)).isTrue();
             assertThat(Files.exists(inviteScreenshot)).isTrue();
+            assertThat(Files.exists(noInviteScreenshot)).isTrue();
             assertThat(Files.exists(receiptScreenshot)).isTrue();
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
             assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
                     tokensDigest(tokenConvite))).isEqualTo("CONSUMIDO");
+            assertThat(jdbc.queryForObject("select count(*) from vinculos_portal where empresa_id=? and cliente_id=? and email_destino_normalizado=?",
+                    Integer.class, empresaSemConvite, clienteSemConvite, emailSemConvite)).isZero();
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();

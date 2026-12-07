@@ -194,3 +194,12 @@
 - **Próxima pendência:** CT-ID-012 — e-mail coincidente sem convite não cria nem ativa vínculo; seguir para concorrência de emissão/conta e os controles restantes.
 - **Ambientes:** somente PostgreSQL efêmero; DEV persistente, HML e PRD não foram usados.
 - **Parecer:** NO-GO integral; 110 controles permanecem pendentes.
+
+
+### Continuidade — CT-ID-012, e-mail sem convite, 07/12/2026 05:48 UTC
+
+- **Correção encontrada no reteste:** o fluxo de troca de conta permitia preencher o formulário enquanto o logout aguardava e depois limpava os campos, suprimindo o próximo login. A tela agora limpa antes da chamada, bloqueia campos durante o envio e trata falha HTTP; o Playwright sincroniza pelo estado vazio/habilitado. Duas execuções confirmaram a mesma causa; após a correção, o reteste passou.
+- **Validação:** conta Portal ativa e cliente interno usaram o mesmo e-mail sem convite nem vínculo. Playwright real autenticou, recebeu HTTP 200 e `[]` em `/api/portal/oficinas`, mostrou “não possui uma oficina com acesso ativo”, e PostgreSQL confirmou zero vínculos. Testcontainers PostgreSQL 16.16, Flyway V390; 1/1 passou, teste 56,431 s. `npm run typecheck`, `node --check` e `git diff --check` passaram.
+- **Evidência/matriz:** CT-ID-012 `APROVADO`, `evidencias/l1-ct-id-012-email-sem-convite.md`, captura `evidencias/ui/portal-sem-convite-real.png`. Total **61/170 APROVADOS, 109 PENDENTES, 0 REPROVADOS**.
+- **Próximo controle:** CT-ID-013 — dois convites simultâneos não duplicam conta. Homologação integral do Portal permanece NO-GO.
+- **Ambientes:** somente PostgreSQL efêmero/Testcontainers; DEV persistente, HML e PRD não foram usados.
