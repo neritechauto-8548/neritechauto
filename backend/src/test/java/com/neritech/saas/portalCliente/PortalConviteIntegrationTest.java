@@ -1,0 +1,172 @@
+package com.neritech.saas.portalCliente;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.neritech.saas.AbstractIntegrationTest;
+import com.neritech.saas.TestDataBuilder;
+import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
+import com.neritech.saas.gestaoUsuarios.domain.Usuario;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
+import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
+import com.neritech.saas.trial.service.DocumentoSegurancaService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@AutoConfigureMockMvc(print = org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
+@TestPropertySource(properties = {
+        "neritech.identidade.hmac-chave=portal-test-only-key-with-more-than-32-characters",
+        "neritech.identidade.chave-aes=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "neritech.portal.url-base=https://portal.test.invalid"
+})
+class PortalConviteIntegrationTest extends AbstractIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired GrupoUsuarioRepository grupos;
+    @Autowired UsuarioRepository usuarios;
+    @Autowired PasswordEncoder senhaInterna;
+    @Autowired @Qualifier("portalPasswordEncoder") PasswordEncoder senhaPortal;
+    @Autowired DocumentoSegurancaService protecao;
+
+    @Test
+    void colaboradorAutorizadoEmiteConviteOpacoEAtivacaoCriaSessaoExterna() throws Exception {
+        long empresa = empresa("INV");
+        String email = "cliente-ativacao-" + empresa + "@example.invalid";
+        long cliente = cliente(empresa, email);
+        String tokenInterno = login(empresa, "admin-convite-" + empresa + "@example.invalid", "ADMIN");
+
+        var criado = mvc.perform(post("/v1/clientes/{id}/acesso-portal/convites", cliente)
+                        .header("Authorization", "Bearer " + tokenInterno)
+                        .header("X-Tenant-Id", Long.toString(empresa))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "versaoCadastro", 0))))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.estado").value("PENDENTE_ACEITE"))
+                .andExpect(jsonPath("$.data.estadoEnvio").value("PENDENTE_ENVIO"))
+                .andExpect(jsonPath("$.data.token").doesNotExist())
+                .andExpect(jsonPath("$.data.senha").doesNotExist())
+                .andReturn();
+        String vinculoId = json.readTree(criado.getResponse().getContentAsString()).path("data").path("vinculoId").asText();
+        long conviteId = jdbc.queryForObject("select id from convites_portal where vinculo_id=?", Long.class,
+                Long.parseLong(vinculoId));
+        String cifrado = jdbc.queryForObject("select payload_cifrado from outbox_portal where tipo_evento='CONVITE_PORTAL'",
+                String.class);
+        assertThat(cifrado).doesNotContain(email);
+        var payload = json.readTree(protecao.decifrar(cifrado));
+        String link = payload.path("url").asText();
+        String token = link.substring(link.indexOf("#token=") + "#token=".length());
+        assertThat(payload.path("destinatario").asText()).isEqualTo(email);
+        assertThat(token).isNotBlank();
+        assertThat(jdbc.queryForObject("select token_digest from convites_portal where id=?", String.class, conviteId))
+                .isNotEqualTo(token);
+
+        mvc.perform(post("/v1/portal/auth/convite/validar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.modo").value("ATIVAR"));
+        assertThat(jdbc.queryForObject("select estado from convites_portal where id=?", String.class, conviteId))
+                .isEqualTo("EMITIDO");
+
+        var ativado = mvc.perform(post("/v1/portal/auth/ativar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token, "nome", "Cliente Ativado",
+                                "senha", "frase de acesso do cliente 2026", "aceite", true))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sessao.conta.email").value(email))
+                .andExpect(jsonPath("$.sessao.oficinas.length()", org.hamcrest.Matchers.is(1)))
+                .andReturn();
+        String credential = json.readTree(ativado.getResponse().getContentAsString()).path("credencial").asText();
+        long contaId = jdbc.queryForObject("select id from contas_portal where email_normalizado=?", Long.class, email);
+        assertThat(senhaPortal.matches("frase de acesso do cliente 2026",
+                jdbc.queryForObject("select senha_hash from contas_portal where id=?", String.class, contaId))).isTrue();
+        assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?", String.class,
+                Long.parseLong(vinculoId))).isEqualTo("ATIVO");
+        assertThat(jdbc.queryForObject("select estado from convites_portal where id=?", String.class, conviteId))
+                .isEqualTo("CONSUMIDO");
+        mvc.perform(get("/v1/portal/sessao").header("Authorization", "Bearer " + credential))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.conta.email").value(email));
+    }
+
+    @Test
+    void emissaoExigePermissaoVinculoDoTenantVersaoEEmailPrincipal() throws Exception {
+        long empresaA = empresa("A");
+        long empresaB = empresa("B");
+        String email = "cliente-permissao-" + empresaA + "@example.invalid";
+        long clienteA = cliente(empresaA, email);
+        long clienteB = cliente(empresaB, "outro-" + empresaB + "@example.invalid");
+        String adminA = login(empresaA, "admin-portal-" + empresaA + "@example.invalid", "ADMIN");
+        String leitorA = login(empresaA, "leitor-portal-" + empresaA + "@example.invalid", "LEITOR");
+
+        mvc.perform(post("/v1/clientes/{id}/acesso-portal/convites", clienteA)
+                        .header("Authorization", "Bearer " + leitorA)
+                        .header("X-Tenant-Id", Long.toString(empresaA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "versaoCadastro", 0))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/v1/clientes/{id}/acesso-portal/convites", clienteB)
+                        .header("Authorization", "Bearer " + adminA)
+                        .header("X-Tenant-Id", Long.toString(empresaA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", "outro-" + empresaB + "@example.invalid", "versaoCadastro", 0))))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/v1/clientes/{id}/acesso-portal/convites", clienteA)
+                        .header("Authorization", "Bearer " + adminA)
+                        .header("X-Tenant-Id", Long.toString(empresaA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "versaoCadastro", 99))))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/v1/clientes/{id}/acesso-portal/convites", clienteA)
+                        .header("Authorization", "Bearer " + adminA)
+                        .header("X-Tenant-Id", Long.toString(empresaA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", "nao-e-o-contato-" + empresaA + "@example.invalid",
+                                "versaoCadastro", 0))))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(jdbc.queryForObject("select count(*) from vinculos_portal where empresa_id in (?, ?)",
+                Integer.class, empresaA, empresaB)).isZero();
+    }
+
+    private long empresa(String nome) {
+        long id = jdbc.queryForObject("""
+                insert into empresa(cnpj,nome_fantasia,razao_social,ativo,data_cadastro,empresa_principal)
+                values (?, ?, ?, true, now(), false) returning id
+                """, Long.class, nome + "-" + Long.toString(System.nanoTime(), 36), "Oficina " + nome, "Oficina " + nome);
+        int assinatura = jdbc.update("""
+                insert into assinaturas_empresas(empresa_id,plano_id,data_inicio,data_fim,valor_mensal,status)
+                select ?, id, current_date, current_date + 30, 0, 'ATIVO'
+                from planos_assinatura where nivel=3 and ativo order by id limit 1
+                """, id);
+        assertThat(assinatura).isEqualTo(1);
+        return id;
+    }
+
+    private long cliente(long empresa, String email) {
+        return jdbc.queryForObject("""
+                insert into cliente(empresa_id,tipo_cliente,nome_completo,email,status,data_cadastro,versao)
+                values (?, 'PESSOA_FISICA', 'Cliente Portal QA', ?, 'ATIVO', now(), 0) returning id
+                """, Long.class, empresa, email);
+    }
+
+    private String login(long empresa, String email, String nomeGrupo) throws Exception {
+        GrupoUsuario grupo = grupos.save(TestDataBuilder.umGrupoUsuario()
+                .comEmpresaId(empresa).comNome(nomeGrupo).build());
+        Usuario usuario = usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresa)
+                .comEmail(email).comSenha(senhaInterna.encode("senha interna segura"))
+                .comGrupo(grupo).build());
+        var response = mvc.perform(post("/auth/login").header("X-Tenant-Id", Long.toString(empresa))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", usuario.getEmail(), "senha", "senha interna segura"))))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(response.getResponse().getContentAsString()).path("accessToken").asText();
+    }
+}

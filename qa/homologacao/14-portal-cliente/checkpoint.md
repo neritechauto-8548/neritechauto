@@ -26,13 +26,15 @@
 | --- | --- | --- |
 | 06/12/2026 | L0 | Fonte e baseline confirmadas; ambiente DEV identificado; matriz 170 CT e catálogo de aplicabilidade 42 registrados. |
 | 07/12/2026 | L1-A | Implementada base isolada de sessão, login, logout, limitação de tentativas e V387 aditiva; 3 testes MockMvc/PostgreSQL Testcontainers aprovados; CT-ID-027 aprovado. Banco DEV não migrado. |
+| 07/12/2026 | L1-B | Implementadas emissão com autorização/tenant/versão, outbox criptografado, validação não consumidora e ativação Argon2id; 2 testes aprovados; CT-ID-004 a 007 aprovados. Não houve envio de e-mail nem migration no DEV. |
 
 ## Checkpoint atual — 07/12/2026
 
-- **Branch/HEAD:** `neritech/master`, commit-base `35ad9967`; alterações do Portal L1-A estão em lote incremental no worktree.
+- **Branch/HEAD:** `neritech/master`, L1-A registrado em `b1151d3f`; L1-B está no lote incremental em validação.
 - **Ambiente após retomada:** PostgreSQL DEV continua em `127.0.0.1:5434/nerisys`, V386, saudável. O backend Spring, Angular e Portal estavam parados após o reinício do executor. Nenhum serviço foi iniciado nesta etapa e nenhuma migration foi aplicada no DEV.
 - **V387 isolada:** aplicada com sucesso pelo Flyway no PostgreSQL efêmero Testcontainers. Ela cria as tabelas de conta, vínculo, convite, sessão, tokens, tentativas, auditoria e outbox. Nenhum dado de cliente DEV foi consultado ou alterado.
-- **Código L1-A:** cadeia `/v1/portal/**` independente do JWT interno; sessão opaque de 256 bits com apenas digest persistido; autenticação com Argon2id dedicado; BCrypt interno mantido como encoder primário; resposta de API sem envelope para preservar o contrato do Portal; contador de falhas usa transação separada para persistir mesmo quando login retorna 401; tenant interceptor exclui a API Portal.
-- **Testes/evidências:** `evidencias/l1a-auth-api.md`; execução `bash scripts/dev/test-backend.sh -Dtest=PortalAuthIntegrationTest` passou com 3/3. CT-ID-027 aprovado. Os demais CT permanecem pendentes porque seus critérios completos (incluindo E2E, conta inativa, convites, recuperação e bloqueio de tentativas) ainda não foram provados.
-- **Próxima etapa:** implementar emissão/validação/consumo de convites, ativação e sessão para conta existente; endpoint de convite interno deverá validar permissão de colaborador, tenant e contato selecionado. Não expor nenhum dado de oficina antes de testar o gate L2.
-- **Status global:** NO-GO integral; 1/170 CT aprovado, 169 pendentes. Nenhum bloqueio permanente identificado.
+- **Código L1:** cadeia `/v1/portal/**` separada do JWT interno; sessão opaca de 256 bits com apenas digest persistido; Argon2id dedicado para contas externas e BCrypt interno mantido como encoder primário; tentativas falhas persistem em transação separada; tenant interceptor exclui API do Portal. Convites internos validam permissão, tenant, e-mail do cliente e versão; link vai para outbox AES-GCM e nunca para resposta administrativa; ativação consome o convite, aceita o vínculo e inicia sessão.
+- **Testes/evidências:** `evidencias/l1a-auth-api.md` (3/3) e `evidencias/l1b-convites-api.md` (2/2). CT-ID-004 a CT-ID-007 e CT-ID-027 aprovados; 5/170 CT aprovados, 165 pendentes. Nenhum CT foi marcado por inferência: API+DB já passaram apenas nos critérios explicitamente cobertos.
+- **Limites e pendências:** o outbox ainda está `PENDENTE_ENVIO`; nenhum e-mail foi enviado. Falta despacho protegido do outbox e testes de conta existente, expiração, revogação e concorrência. Recuperação de conta não implementada. Nenhuma tela ou E2E Playwright foi implementada ainda.
+- **Próxima etapa:** completar aceite de convite por conta existente e hardening (expiração, concorrência, bloqueio/rate limit), depois recuperação. Não expor dados de oficina antes de validar autorização por vínculo (L2).
+- **Status global:** NO-GO integral; 5/170 CT aprovados, 165 pendentes. Ainda sem bloqueio de infraestrutura.

@@ -93,6 +93,19 @@ public class PortalAuthService {
     }
 
     @Transactional
+    public PortalLoginServidorResposta criarSessaoPorConta(long contaId) {
+        ContaLinha conta = jdbc.query("""
+                SELECT id, email_normalizado, nome, telefone, senha_hash, estado, versao
+                FROM public.contas_portal WHERE id = ? AND estado = 'ATIVA'
+                """, (rs, row) -> new ContaLinha(rs.getLong("id"), rs.getString("email_normalizado"),
+                rs.getString("nome"), rs.getString("telefone"), rs.getString("senha_hash"),
+                rs.getString("estado"), rs.getLong("versao")), contaId).stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Não foi possível iniciar a sessão da conta."));
+        return criarSessao(conta);
+    }
+
+    @Transactional
     public void logout(PortalPrincipal principal) {
         jdbc.update("""
                 UPDATE public.sessoes_portal SET revogada_em = CURRENT_TIMESTAMP

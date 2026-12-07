@@ -16,9 +16,11 @@ import java.util.List;
 @RequestMapping("/v1/portal")
 public class PortalAuthController {
     private final PortalAuthService authService;
+    private final PortalConviteService conviteService;
 
-    public PortalAuthController(PortalAuthService authService) {
+    public PortalAuthController(PortalAuthService authService, PortalConviteService conviteService) {
         this.authService = authService;
+        this.conviteService = conviteService;
     }
 
     @PostMapping("/auth/login")
@@ -26,6 +28,26 @@ public class PortalAuthController {
                                                               jakarta.servlet.http.HttpServletRequest httpRequest) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(authService.login(request, httpRequest.getRemoteAddr()));
+    }
+
+    @PostMapping("/auth/convite/validar")
+    public ResponseEntity<PortalConviteValidadoResposta> validarConvite(
+            @Valid @RequestBody PortalTokenRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(conviteService.validar(request.token()));
+    }
+
+    @PostMapping("/auth/ativar")
+    public ResponseEntity<PortalLoginServidorResposta> ativar(
+            @Valid @RequestBody PortalAtivacaoRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(conviteService.ativar(request));
+    }
+
+    @PostMapping("/convites/aceitar")
+    public ResponseEntity<Void> aceitarConvite(@Valid @RequestBody PortalTokenRequest request,
+                                               @AuthenticationPrincipal PortalPrincipal principal) {
+        conviteService.aceitar(request.token(), principal);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/auth/logout")
