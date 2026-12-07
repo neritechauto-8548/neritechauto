@@ -538,3 +538,16 @@
 - **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD.
 - **Git:** teste financeiro, evidência e matriz publicados no commit `386dfb45` em `neritech/master`.
 - **Próximo controle executável:** CT-PAT-011 — pronto para retirada explícito.
+
+### Continuidade — CT-PAT-011, pronto para retirada explícito, 07/12/2026
+
+- **Base/branch:** checkpoint `5a4b88ee`, branch `neritech/master`; alterações legítimas de Backoffice, relatórios, OS e artefatos permanecem fora deste lote.
+- **Regra/implementação:** `PRONTO_RETIRADA` agora é status de sistema persistido: V393 o adiciona idempotentemente a empresas existentes e `StatusOSProvisioner` o disponibiliza para empresas novas. O status só aparece no Portal quando é o status atual da OS; a data deriva de `data_atualizacao`/`data_cadastro`. Prontidão não preenche `data_entrega` nem significa entrega.
+- **Validação API/DB:** `PortalConviteIntegrationTest#statusProntoParaRetiradaPersistidoEExibidoSemRegistrarEntrega` — 1/1, método 37,24 s, Maven 44,044 s, PostgreSQL 16.16/Testcontainers e Flyway V393. ADMIN atualizou o status; Portal autenticado retornou a etapa e data; PostgreSQL confirmou `data_atualizacao` e `data_entrega IS NULL`; sessão ausente recebeu 401.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` — 1/1, método 92,75 s, Maven 1m37s. Chromium autenticou no backend real, visualizou a etapa/data; sem dados internos e sem overflow em 390/640 px. Captura `evidencias/ui/portal-servicos-andamento-validado.png` inspecionada.
+- **Correções de teste:** o primeiro ensaio mostrou que migration executada antes da criação da empresa sintética não substitui o provisionador; a inclusão no provisionador corrigiu a causa. O teste passou a reutilizar o status provisionado e verificar o contrato envelopado da API (`data.statusId`). Nenhuma tentativa alterou ou descartou trabalho alheio.
+- **Evidência:** `evidencias/l3-ct-pat-011-pronto-para-retirada.md`.
+- **Matriz:** CT-PAT-011 `APROVADO`; total **100/168 aplicáveis aprovados, 67 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** API/DB e browser executados em Testcontainers/PostgreSQL 16; sem escrita persistente em DEV/HML/PRD. V393 validada e aplicada no banco efêmero.
+- **Git:** implementação, migration, teste direcionado, evidência, captura e matriz registrados no commit `0139a0d8` em `neritech/master`.
+- **Próximo controle executável:** CT-PAT-012 — entrega real registra instante.
