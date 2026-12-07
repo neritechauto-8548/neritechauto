@@ -702,3 +702,15 @@
 - **Matriz:** CT-PAT-026 `APROVADO`; **115/168 critérios aplicáveis aprovados, 52 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral segue NO-GO.
 - **Ambiente:** somente Testcontainers efêmero; nenhuma escrita persistente DEV/HML/PRD e sem migration.
 - **Próximo controle executável:** CT-PAT-027 — histórico do Portal em ordem cronológica.
+
+### Continuidade — CT-PAT-027, histórico de recepções mais recente primeiro, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto confirmado `d2658f05` antes deste lote.
+- **Critério:** para o veículo autorizado, listar chegadas físicas por `recebidaEm` decrescente e preservar os instantes dos eventos `RECEBIDA` persistidos.
+- **Validação API/DB:** `PortalConviteIntegrationTest#historicoDeRecepcoesPortalListaMaisRecentePrimeiro` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 39,73 s, Maven 47,790 s. Duas atividades receberam eventos em datas diferentes; a resposta autenticada retornou primeiro a mais recente, e ambos os valores foram comparados com os registros persistidos.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 com sessão real, Spring, Next.js e Chromium; método 97,82 s, Maven 1 min 42 s. UI mostrou duas chegadas e a mais recente primeiro; BFF devolveu as mesmas duas datas em ordem decrescente. A captura `evidencias/ui/portal-patio-recepcao-real.png` foi inspecionada e registra ambas as entradas. Build isolado do Next passou.
+- **Ajuste do teste:** o seletor de texto singular ficou ambíguo quando o cenário passou a ter duas entradas; foi substituído por uma asserção de exatamente dois headings acessíveis. A captura foi movida para depois das asserções de conteúdo/ordem. Não foi identificado defeito de produto.
+- **Evidência:** `evidencias/l3-ct-pat-027-historico-cronologico.md` e `evidencias/ui/portal-patio-recepcao-real.png`.
+- **Matriz:** CT-PAT-027 `APROVADO`; **116/168 critérios aplicáveis aprovados, 51 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD, nenhuma migration e nenhum código de produção alterado. Capturas não relacionadas ao CT foram restauradas ao estado anterior ao E2E.
+- **Próximo controle executável:** CT-PAT-028 — observações internas excluídas do Portal.
