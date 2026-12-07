@@ -573,3 +573,12 @@
 - **Matriz:** CT-PAT-013 `APROVADO`; **102/168 aplicáveis aprovados, 65 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** integração Testcontainers efêmera; sem escrita persistente em DEV/HML/PRD. Nenhuma migration adicionada neste controle.
 - **Próximo controle executável:** CT-PAT-014 — saída prevista não é saída real.
+
+### Continuidade — CT-PAT-014, saída prevista não é saída real, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto `bb107766`; mudanças locais não relacionadas preservadas fora deste controle.
+- **Validação:** `PortalConviteIntegrationTest#saidaPrevistaVencidaNaoRegistraEntregaOuSaidaFisica` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 37,76 s, Maven 46,215 s. Uma atividade com `saida_prevista` no passado manteve `saida_real` e `data_entrega` nulas, sem eventos de recepção/entrega. O Portal autenticado exibiu apenas `PRONTO_RETIRADA`; o histórico de recepções ficou vazio.
+- **Evidência:** `evidencias/l3-ct-pat-014-saida-prevista.md`. Não houve alteração de código de produto nem repetição do build.
+- **Matriz:** CT-PAT-014 `APROVADO`; **103/168 aplicáveis aprovados, 64 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** banco efêmero Testcontainers; nenhuma escrita persistente DEV/HML/PRD.
+- **Próximo controle executável:** CT-PAT-015 — evento cronologicamente inválido negado.

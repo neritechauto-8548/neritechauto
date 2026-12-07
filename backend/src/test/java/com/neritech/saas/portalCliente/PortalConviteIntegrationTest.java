@@ -1679,6 +1679,58 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void saidaPrevistaVencidaNaoRegistraEntregaOuSaidaFisica() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT14-SAIDA-PREVISTA");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT1401", "Marca Prevista", "Modelo Previsto");
+        long statusProntoRetirada = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "PAT14-R-" + oficina.empresaId(), statusProntoRetirada);
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA previsão',current_date,'ATIVO',current_timestamp,0)
+                returning id
+                """, Long.class, oficina.empresaId(), "PAT14" + oficina.empresaId());
+        long atividadeId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,ordem_servico_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,?,current_timestamp - interval '4 hours',
+                        current_timestamp - interval '1 hour','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId,
+                statusProntoRetirada, ordemServico);
+
+        mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].ordemServico").value("PAT14-R-" + oficina.empresaId()))
+                .andExpect(jsonPath("$[0].etapa").value("PRONTO_RETIRADA"))
+                .andExpect(jsonPath("$[0].prontoRetiradaEm").isNotEmpty());
+        mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recepcoes").isEmpty());
+        assertThat(jdbc.queryForObject("""
+                select saida_prevista < current_timestamp and saida_real is null
+                from public.patio_atividades where empresa_id=? and id=?
+                """, Boolean.class, oficina.empresaId(), atividadeId)).isTrue();
+        assertThat(jdbc.queryForObject("""
+                select data_entrega is null from public.ordens_servico where empresa_id=? and id=?
+                """, Boolean.class, oficina.empresaId(), ordemServico)).isTrue();
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo in ('RECEBIDA','ENTREGUE')
+                """, Integer.class, oficina.empresaId(), atividadeId)).isZero();
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");
