@@ -234,3 +234,12 @@
 - **Aplicabilidade:** para este lote, seções aplicáveis e não aplicáveis com justificativa individual constam na evidência do lote; nenhuma atividade de oficina, relatórios ou módulos SaaS foi incluída.
 - **Ambientes:** somente Testcontainers/PostgreSQL efêmero; DEV persistente, HML e PRD não foram usados. Nenhuma migration foi necessária.
 - **Próximo controle executável:** CT-ID-028 — expiração absoluta e por inatividade da sessão. O Portal permanece NO-GO integral.
+
+### Continuidade — CT-ID-028, expiração de sessão, 07/12/2026 06:49 UTC
+
+- **Base:** commit publicado `02e69caa`, branch `neritech/master`.
+- **Validação:** teste de integração direcionado 1/1 aprovou HTTP 401 para sessão inativa por 301 s apesar do prazo absoluto futuro, e para sessão com atividade recente após o prazo absoluto vencer. PostgreSQL 16/Testcontainers, Flyway V390; teste 36,17 s, Maven 40,782 s. Nenhum limite foi aguardado em tempo real.
+- **Correção de fixture:** timestamps iniciais violaram a constraint de integridade entre criação e último acesso; a fixture foi ajustada para datas válidas e o reteste passou. Sem defeito de produção identificado.
+- **Matriz/evidência:** CT-ID-028 `APROVADO`, evidência `evidencias/l1-ct-id-028-expiracao-sessao.md`. Total: **71/170 APROVADOS, 99 PENDENTES, 0 REPROVADOS**.
+- **Aplicabilidade:** resumo das seções aplicáveis/não aplicáveis e justificativas consta na evidência deste controle; validação limitada ao backend e banco que compõem a camada API + DB registrada na matriz.
+- **Próximo controle executável:** CT-ID-030 — credencial de outro aplicativo é negada; CT-ID-029 já está aprovado e será mantido sem repetição. O Portal permanece NO-GO integral.
