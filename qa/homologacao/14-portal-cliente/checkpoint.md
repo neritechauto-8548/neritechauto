@@ -433,3 +433,14 @@
 - **Matriz:** CT-QA-005 `APROVADO` para a fronteira de identidade; total **87/168 aplicáveis aprovados, 80 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). A regressão ampla continua sem declaração de conclusão.
 - **Aplicabilidade:** seções 01–07, 19–23, 25 e 36–42 aplicáveis; 08–18, 24 e 26–35 não se aplicam a autenticação cruzada e isolamento de tenant.
 - **Próximo controle executável:** CT-QA-006 — teclado, zoom e mobile.
+
+### Continuidade — CT-QA-006, teclado e reflow responsivo, 07/12/2026 09:12 UTC
+
+- **Base:** CT-QA-005 publicado em `13841516`, branch `neritech/master`.
+- **Critério:** Tab percorre e-mail → senha → mostrar senha → enviar; a senha e o envio mostram foco visível. As rotas `/veiculos` e `/orcamentos` renderizam em 390 px e 640 px CSS sem overflow horizontal. 640 px é equivalente de reflow a 200% sobre 1280 px, não zoom real do browser.
+- **Implementação do teste:** smoke Playwright existente passou a afirmar sequência de teclado e foco, medir largura do documento/corpo nas quatro combinações de rota e viewport, aguardar os dados reais antes da captura e salvar evidências mobile/640 px. Nenhum código de produção foi alterado.
+- **Validação final:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; método 91,07 s, Maven 1m35s, PostgreSQL 16.16/Testcontainers e Flyway até V390. Node `--check` e `git diff --check` passaram.
+- **Evidências:** `evidencias/l2-ct-qa-006-acessibilidade-responsivo.md`, `evidencias/ui/portal-qa-006-mobile-390.png` e `evidencias/ui/portal-qa-006-zoom-200-640.png`. As capturas foram inspecionadas e mostram o veículo carregado nos dois tamanhos.
+- **Matriz:** CT-QA-006 `APROVADO`; total **88/168 aplicáveis aprovados, 79 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 27–32 e 36–42 aplicáveis; 08–26 e 33–35 não aplicáveis ao critério restrito de teclado/reflow. A aprovação não representa auditoria WCAG completa nem medição de zoom dos controles do browser.
+- **Próximo controle independente:** CT-ID-025 — invalidação do canal anterior após alteração de credenciais.

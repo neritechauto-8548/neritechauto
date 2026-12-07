@@ -1283,6 +1283,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path rateLimitScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-login-rate-limit.png");
         Path neutralResponseScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-login-resposta-neutra.png");
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
+        Path mobileScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-qa-006-mobile-390.png");
+        Path zoomScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-qa-006-zoom-200-640.png");
         Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
         Path reviewQuoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-em-revisao.png");
         Path inviteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-convite-identidade-real.png");
@@ -1513,6 +1515,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_EMAIL", oficina.email());
             playwrightBuilder.environment().put("PORTAL_E2E_PASSWORD", oficina.senha());
             playwrightBuilder.environment().put("PORTAL_E2E_SCREENSHOT", screenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_MOBILE_SCREENSHOT", mobileScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_ZOOM_SCREENSHOT", zoomScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_ORCAMENTO_ID", Long.toString(orcamentoId));
             playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_ITEM_IDS",
                     String.join(",", itensOrcamentoPortal.stream().map(String::valueOf).toList()));
@@ -1579,6 +1583,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             String saida = new String(playwright.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(playwright.exitValue()).as("saída Playwright: " + saida).isZero();
             assertThat(Files.exists(screenshot)).isTrue();
+            assertThat(Files.exists(mobileScreenshot)).isTrue();
+            assertThat(Files.exists(zoomScreenshot)).isTrue();
             assertThat(Files.exists(reviewQuoteScreenshot)).isTrue();
             assertThat(Files.exists(inviteScreenshot)).isTrue();
             assertThat(Files.exists(noInviteScreenshot)).isTrue();

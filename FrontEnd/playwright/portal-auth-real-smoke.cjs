@@ -7,6 +7,8 @@ async function main() {
   const email = process.env.PORTAL_E2E_EMAIL;
   const password = process.env.PORTAL_E2E_PASSWORD;
   const screenshot = process.env.PORTAL_E2E_SCREENSHOT;
+  const mobileScreenshot = process.env.PORTAL_E2E_MOBILE_SCREENSHOT;
+  const zoomScreenshot = process.env.PORTAL_E2E_ZOOM_SCREENSHOT;
   const quoteId = process.env.PORTAL_E2E_ORCAMENTO_ID;
   const quoteItemIds = process.env.PORTAL_E2E_QUOTE_ITEM_IDS?.split(',').filter(Boolean) || [];
   const quoteScreenshot = process.env.PORTAL_E2E_QUOTE_SCREENSHOT;
@@ -63,7 +65,7 @@ async function main() {
   const previousOwnerName = process.env.PORTAL_E2E_PREVIOUS_OWNER_NAME;
   const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
-  assert(baseURL && email && password && screenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
+  assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
@@ -116,6 +118,19 @@ async function main() {
     assert.equal(new URL(page.url()).pathname, '/login', 'Invalid credentials must not leave the login screen.');
     assert.equal((await context.cookies()).some((cookie) => cookie.name === 'nt_portal_session'), false,
       'Invalid credentials must not create a Portal session cookie.');
+    await page.locator('#email').focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'password', 'Keyboard order must move from e-mail to password.');
+    assert.equal(await page.evaluate(() => document.activeElement?.matches(':focus-visible')), true,
+      'The password field must show a visible keyboard focus indicator.');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('password-toggle')), true,
+      'Keyboard order must expose the password visibility control.');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.matches('button[type="submit"]')), true,
+      'Keyboard order must reach the login submit button.');
+    assert.equal(await page.evaluate(() => document.activeElement?.matches(':focus-visible')), true,
+      'The login submit button must show a visible keyboard focus indicator.');
     await page.locator('#password').fill(password);
     let loginStatus = 'no-response';
     let loginFailure = 'none';
@@ -170,6 +185,25 @@ async function main() {
     });
     assert.equal(internalCredentialOnInternalApi.status(), 200,
       'The internal credential for the shared email must retain its own internal authority.');
+
+    const desktopViewport = page.viewportSize() || { width: 1280, height: 720 };
+    const verifyResponsiveRoute = async (width, route, heading) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${baseURL}${route}`);
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      if (route === '/veiculos') await expect(page.getByText('PW12345')).toBeVisible();
+      if (route === '/orcamentos') await expect(page.locator('.portal-quote-card').first()).toBeVisible();
+      const dimensions = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+      assert(dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,
+        `${route} must not create horizontal page overflow at ${width}px: ${JSON.stringify(dimensions)}`);
+    };
+    await verifyResponsiveRoute(390, '/veiculos', 'Meus veículos');
+    await page.screenshot({ path: mobileScreenshot, fullPage: true });
+    await verifyResponsiveRoute(390, '/orcamentos', 'Orçamentos');
+    await verifyResponsiveRoute(640, '/veiculos', 'Meus veículos');
+    await page.screenshot({ path: zoomScreenshot, fullPage: true });
+    await verifyResponsiveRoute(640, '/orcamentos', 'Orçamentos');
+    await page.setViewportSize(desktopViewport);
 
     await page.goto(`${baseURL}/inicio`);
     await expect(page.locator('.portal-metric-value')).toHaveText('1');
