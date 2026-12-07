@@ -109,6 +109,91 @@ public class PatioAtividadeService {
     }
 
     @Transactional
+    public Atividade registrarEntrega(long id) {
+        long empresa = TenantAccess.requireCurrent();
+        long usuarioId = usuarioAtual(empresa).getId();
+        List<EntregaContexto> contextos = jdbc.query("""
+                select a.estado, a.ordem_servico_id, a.saida_real, os.data_entrega,
+                       status_os.codigo as ordem_status_codigo
+                from patio_atividades a
+                left join ordens_servico os on os.id=a.ordem_servico_id and os.empresa_id=a.empresa_id
+                left join status_os on status_os.id=os.status_id and status_os.empresa_id=os.empresa_id
+                where a.empresa_id=? and a.id=?
+                for update of a
+                """, (rs, row) -> new EntregaContexto(rs.getString("estado"),
+                rs.getObject("ordem_servico_id", Long.class),
+                rs.getTimestamp("saida_real") == null ? null : rs.getTimestamp("saida_real").toLocalDateTime(),
+                rs.getTimestamp("data_entrega") == null ? null : rs.getTimestamp("data_entrega").toLocalDateTime(),
+                rs.getString("ordem_status_codigo")), empresa, id);
+        if (contextos.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Atividade não encontrada");
+        }
+        EntregaContexto contexto = contextos.getFirst();
+
+        Integer entregue = jdbc.queryForObject("""
+                select count(*) from patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='ENTREGUE'
+                """, Integer.class, empresa, id);
+        if (entregue != null && entregue > 0) return buscar(id);
+        if (!"ATIVA".equals(contexto.estado()) || contexto.saidaReal() != null || contexto.dataEntrega() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A atividade já foi encerrada ou possui uma saída registrada sem evento de entrega.");
+        }
+        Integer recebida = jdbc.queryForObject("""
+                select count(*) from patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='RECEBIDA'
+                """, Integer.class, empresa, id);
+        if (recebida == null || recebida == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Registre a recepção física antes de liberar a saída do veículo.");
+        }
+
+        if (contexto.ordemServicoId() != null) {
+            if (!"PRONTO_RETIRADA".equals(contexto.ordemStatusCodigo())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "A ordem de serviço precisa estar pronta para retirada antes da entrega.");
+            }
+            Long statusEntregue = jdbc.query("""
+                    select id from status_os
+                    where empresa_id=? and codigo='ENTREGUE' and ativo=true
+                    order by id limit 1
+                    """, (rs, row) -> rs.getLong("id"), empresa).stream().findFirst().orElse(null);
+            if (statusEntregue == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "O status de entrega não está configurado para esta empresa.");
+            }
+            int osAtualizada = jdbc.update("""
+                    update ordens_servico
+                    set status_id=?, data_entrega=current_timestamp, data_atualizacao=current_timestamp,
+                        versao=versao+1
+                    where empresa_id=? and id=? and data_entrega is null
+                      and status_id=(select id from status_os
+                                     where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true)
+                    """, statusEntregue, empresa, contexto.ordemServicoId(), empresa);
+            if (osAtualizada == 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "A ordem de serviço mudou. Atualize os dados antes de registrar a entrega.");
+            }
+        }
+
+        int atividadeAtualizada = jdbc.update("""
+                update patio_atividades
+                set estado='CONCLUIDA', saida_real=current_timestamp, versao=versao+1,
+                    atualizado_por=?, data_atualizacao=current_timestamp
+                where empresa_id=? and id=? and estado='ATIVA' and saida_real is null
+                """, usuarioId, empresa, id);
+        if (atividadeAtualizada == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A atividade mudou. Atualize os dados antes de registrar a entrega.");
+        }
+        jdbc.update("""
+                insert into patio_atividade_eventos (empresa_id,atividade_id,usuario_id,tipo,descricao)
+                values (?, ?, ?, 'ENTREGUE', 'Saída física do veículo registrada')
+                """, empresa, id, usuarioId);
+        return buscar(id);
+    }
+
+    @Transactional
     public Atividade criar(CriarAtividade request) {
         long empresa = TenantAccess.requireCurrent(); long usuarioId = usuarioAtual(empresa).getId();
         validarReferencias(empresa, request.clienteId(), request.veiculoId(), request.orcamentistaId(), request.statusOSId());
@@ -382,7 +467,8 @@ public class PatioAtividadeService {
     private static String selectAtividade() {
         return """
             select a.id,a.empresa_id,a.cliente_id,a.veiculo_id,a.orcamentista_id,a.status_os_id,a.situacao_id,
-                a.diario_id,a.ordem_servico_id,o.numero_os,a.data_entrada,a.saida_prevista,a.saida_real,
+                a.diario_id,a.ordem_servico_id,o.numero_os,os_status.codigo as ordem_status_codigo,
+                a.data_entrada,a.saida_prevista,a.saida_real,
                 a.observacao_inicial,a.estado,a.versao,c.nome_completo as cliente,v.placa,m.nome as modelo,
                 f.nome_completo as orcamentista,s.nome as status_nome,s.codigo as status_codigo,
                 ps.nome as situacao_nome,ps.cor as situacao_cor,
@@ -398,12 +484,14 @@ public class PatioAtividadeService {
             join status_os s on s.id=a.status_os_id and s.empresa_id=a.empresa_id
             left join patio_situacoes ps on ps.id=a.situacao_id and ps.empresa_id=a.empresa_id
             left join ordens_servico o on o.id=a.ordem_servico_id and o.empresa_id=a.empresa_id
+            left join status_os os_status on os_status.id=o.status_id and os_status.empresa_id=o.empresa_id
             """;
     }
     private static Atividade mapAtividade(ResultSet rs, int row) throws SQLException {
         return new Atividade(rs.getLong("id"),rs.getLong("empresa_id"),rs.getLong("cliente_id"),rs.getLong("veiculo_id"),
                 rs.getLong("orcamentista_id"),rs.getLong("status_os_id"),rs.getObject("situacao_id",Long.class),
                 rs.getObject("diario_id",Long.class),rs.getObject("ordem_servico_id",Long.class),rs.getString("numero_os"),
+                rs.getString("ordem_status_codigo"),
                 rs.getTimestamp("data_entrada").toLocalDateTime(),rs.getTimestamp("saida_prevista").toLocalDateTime(),
                 rs.getTimestamp("saida_real") == null ? null : rs.getTimestamp("saida_real").toLocalDateTime(),
                 rs.getString("observacao_inicial"),rs.getString("estado"),rs.getInt("versao"),rs.getString("cliente"),
@@ -421,7 +509,7 @@ public class PatioAtividadeService {
             Long situacaoId, Long diarioId, LocalDateTime dataEntrada, LocalDateTime saidaPrevista,
             String observacaoInicial, Integer versao) {}
     public record Atividade(Long id,Long empresaId,Long clienteId,Long veiculoId,Long orcamentistaId,Long statusOSId,
-            Long situacaoId,Long diarioId,Long ordemServicoId,String numeroOS,LocalDateTime dataEntrada,
+            Long situacaoId,Long diarioId,Long ordemServicoId,String numeroOS,String ordemStatusCodigo,LocalDateTime dataEntrada,
             LocalDateTime saidaPrevista,LocalDateTime saidaReal,String observacaoInicial,String estado,int versao,
             String cliente,String placa,String modelo,String orcamentista,String statusNome,String statusCodigo,
             String situacaoNome,String situacaoCor,LocalDateTime recepcaoRealEm,int servicosTotal) {}
@@ -431,6 +519,8 @@ public class PatioAtividadeService {
     public record ServicoAtividade(Long id,Long servicoId,String nome,Long funcionarioId,String funcionario,
             String situacao,int minutosPrevistos,int ordem) {}
     public record Evento(Long id,String tipo,String descricao,LocalDateTime dataCadastro,String autor) {}
+    private record EntregaContexto(String estado, Long ordemServicoId, LocalDateTime saidaReal,
+            LocalDateTime dataEntrega, String ordemStatusCodigo) {}
     public record ClienteOpcao(Long id,String nome){}
     public record VeiculoOpcao(Long id,Long clienteId,String placa,String modelo){}
     public record StatusOpcao(Long id,String nome,String cor,String codigo){}

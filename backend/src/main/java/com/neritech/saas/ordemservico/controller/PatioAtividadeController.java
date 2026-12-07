@@ -67,6 +67,12 @@ public class PatioAtividadeController {
         return service.registrarRecepcao(id);
     }
 
+    @PutMapping("/atividades/{id}/entrega")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('OS_EDITAR')")
+    public PatioAtividadeService.Atividade registrarEntrega(@PathVariable long id) {
+        return service.registrarEntrega(id);
+    }
+
     @DeleteMapping("/atividades/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('OS_EXCLUIR')")
     public void cancelar(@PathVariable long id,@RequestParam int versao) { service.cancelar(id,versao); }

@@ -551,3 +551,14 @@
 - **Ambiente:** API/DB e browser executados em Testcontainers/PostgreSQL 16; sem escrita persistente em DEV/HML/PRD. V393 validada e aplicada no banco efêmero.
 - **Git:** implementação, migration, teste direcionado, evidência, captura e matriz registrados no commit `0139a0d8` em `neritech/master`.
 - **Próximo controle executável:** CT-PAT-012 — entrega real registra instante.
+
+### Continuidade — CT-PAT-012, entrega real registra instante, 07/12/2026
+
+- **Base/branch:** `neritech/master`, retomado do commit remoto `81b3af15`; mudanças legítimas de outros módulos e capturas Playwright preexistentes foram preservadas fora deste lote.
+- **Regra/implementação:** nova rota SaaS `PUT /v1/patio/atividades/{id}/entrega` exige recepção física anterior e, se a atividade tiver OS, status atual `PRONTO_RETIRADA`. Uma transação encerra a atividade e sincroniza o status `ENTREGUE`, `data_entrega`, `saida_real` e evento de auditoria. A ação exige `ADMIN`/`OS_EDITAR`, confirmação explícita na tela e respeita o tenant. V394 impede eventos `ENTREGUE` duplicados; chamadas repetidas retornam o resultado existente.
+- **Validação API/DB:** `PortalConviteIntegrationTest#entregaRealExigeRecepcaoEProntidaoERegistraInstanteNoPatioENaOrdem` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 39,00 s, Maven 46,189 s. Tentativas sem recepção e com OS `EM_EXECUCAO` foram negadas sem mutação; `LEITOR` recebeu 403; `ADMIN` registrou entrega; os três timestamps persistidos coincidem; OS foi para `ENTREGUE`; repetição não duplicou o evento; Portal não listou a OS entregue.
+- **Validação frontend:** teste de componente do Pátio passou 13/13; `npm run build` do FrontEnd passou em 65,880 s. Permanecem avisos de depreciação Sass e orçamento de estilos de outras áreas, sem erro de compilação.
+- **Evidência:** `evidencias/l3-ct-pat-012-entrega-real.md`.
+- **Matriz:** CT-PAT-012 `APROVADO`; **101/168 aplicáveis aprovados, 66 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** API/DB executados em PostgreSQL Testcontainers efêmero; sem escrita em DEV persistente, HML ou PRD.
+- **Próximo controle executável:** CT-PAT-013 — cancelamento sob custódia preserva guarda.

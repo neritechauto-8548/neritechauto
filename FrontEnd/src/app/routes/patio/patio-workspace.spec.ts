@@ -3,6 +3,7 @@ import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { Dialog } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { provideRouter } from '@angular/router';
+import { NgxPermissionsService } from 'ngx-permissions';
 import { MessageService } from 'primeng/api';
 import { Observable, of } from 'rxjs';
 import { ConfirmationService } from '@shared/services/confirmation.service';
@@ -42,6 +43,7 @@ describe('PatioWorkspaceComponent', () => {
     statusCodigo: 'EM_SERVICO',
     situacaoNome: null,
     situacaoCor: null,
+    recepcaoRealEm: null,
     servicosTotal: 0,
   } satisfies PatioActivity;
 
@@ -59,7 +61,7 @@ describe('PatioWorkspaceComponent', () => {
     api = jasmine.createSpyObj<PatioService>('PatioService', [
       'activityOptions', 'activities', 'board', 'situations', 'diaries',
       'cancelActivity', 'deleteActivityMedia', 'createActivity',
-      'activityServices', 'activityNotes', 'activityMedia', 'activityEvents', 'downloadActivityMedia', 'moveActivityToSituation',
+      'activityServices', 'activityNotes', 'activityMedia', 'activityEvents', 'downloadActivityMedia', 'moveActivityToSituation', 'registerDelivery',
     ]);
     api.activityOptions.and.returnValue(of({
       empresaId: 1, empresa: 'Empresa QA', clientes: [], veiculos: [], status: [], equipe: [], servicos: [],
@@ -79,6 +81,7 @@ describe('PatioWorkspaceComponent', () => {
     api.activityEvents.and.returnValue(of([]));
     api.downloadActivityMedia.and.returnValue(of(new Blob(['preview'], { type: 'image/jpeg' })));
     api.moveActivityToSituation.and.returnValue(of(activity));
+    api.registerDelivery.and.returnValue(of(activity));
     messages = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
     confirm = jasmine.createSpy('confirm').and.returnValue(of(false) as Observable<boolean>);
 
@@ -91,6 +94,7 @@ describe('PatioWorkspaceComponent', () => {
         { provide: Overlay, useValue: {} },
         { provide: MessageService, useValue: messages },
         { provide: ConfirmationService, useValue: { confirm } },
+        { provide: NgxPermissionsService, useValue: { getPermission: () => true } },
       ],
     }).compileComponents();
 
@@ -203,6 +207,34 @@ describe('PatioWorkspaceComponent', () => {
     expect(api.cancelActivity).toHaveBeenCalledOnceWith(activity.id, activity.versao);
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({
       severity: 'success', summary: 'Atividade cancelada',
+    }));
+  });
+
+  it('confirma a entrega real e exibe a data persistida retornada pelo Pátio', () => {
+    const pronta = { ...activity, estado: 'ATIVA', ordemServicoId: 71,
+      ordemStatusCodigo: 'PRONTO_RETIRADA', recepcaoRealEm: '2026-12-07T10:00:00' };
+    const entregue = { ...pronta, estado: 'CONCLUIDA', saidaReal: '2026-12-07T11:15:00',
+      ordemStatusCodigo: 'ENTREGUE' };
+    component.detail = pronta;
+    api.registerDelivery.and.returnValue(of(entregue));
+
+    expect(component.podeRegistrarEntrega).toBeTrue();
+    component.registrarEntrega();
+    expect(confirm).toHaveBeenCalledWith(jasmine.objectContaining({
+      title: 'Registrar entrega do veículo',
+      confirmText: 'Registrar entrega',
+      cancelText: 'Voltar',
+    }));
+    expect(api.registerDelivery).not.toHaveBeenCalled();
+
+    confirm.and.returnValue(of(true));
+    component.registrarEntrega();
+
+    expect(api.registerDelivery).toHaveBeenCalledOnceWith(pronta.id);
+    expect(component.detail?.saidaReal).toBe(entregue.saidaReal);
+    expect(component.podeRegistrarEntrega).toBeFalse();
+    expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({
+      severity: 'success', summary: 'Entrega registrada',
     }));
   });
 

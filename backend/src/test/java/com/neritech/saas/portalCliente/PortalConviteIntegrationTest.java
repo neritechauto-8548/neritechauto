@@ -1505,6 +1505,111 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void entregaRealExigeRecepcaoEProntidaoERegistraInstanteNoPatioENaOrdem() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT12-ENTREGA");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT1201", "Marca Entrega", "Modelo Entrega");
+        long statusProntoRetirada = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "PAT12-R-" + oficina.empresaId(), statusProntoRetirada);
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA entrega',current_date,'ATIVO',current_timestamp,0)
+                returning id
+                """, Long.class, oficina.empresaId(), "PAT12" + oficina.empresaId());
+        long atividadeId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,ordem_servico_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,?,current_timestamp,current_timestamp + interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId,
+                statusProntoRetirada, ordemServico);
+
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select saida_real is null from public.patio_atividades where id=?",
+                Boolean.class, atividadeId)).isTrue();
+        assertThat(jdbc.queryForObject("select data_entrega is null from public.ordens_servico where id=?",
+                Boolean.class, ordemServico)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_eventos where atividade_id=? and tipo='ENTREGUE'",
+                Integer.class, atividadeId)).isZero();
+
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.recepcaoRealEm").isNotEmpty());
+        long statusEmExecucao = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='EM_EXECUCAO' and ativo=true
+                """, Long.class, oficina.empresaId());
+        jdbc.update("update public.ordens_servico set status_id=? where empresa_id=? and id=?",
+                statusEmExecucao, oficina.empresaId(), ordemServico);
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select data_entrega is null from public.ordens_servico where id=?",
+                Boolean.class, ordemServico)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_eventos where atividade_id=? and tipo='ENTREGUE'",
+                Integer.class, atividadeId)).isZero();
+        jdbc.update("update public.ordens_servico set status_id=? where empresa_id=? and id=?",
+                statusProntoRetirada, oficina.empresaId(), ordemServico);
+        String somenteLeitura = login(oficina.empresaId(),
+                "leitor-entrega-" + oficina.empresaId() + "@example.invalid", "LEITOR");
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("Authorization", "Bearer " + somenteLeitura)
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isForbidden());
+
+        var entrega = mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.estado").value("CONCLUIDA"))
+                .andExpect(jsonPath("$.data.saidaReal").isNotEmpty())
+                .andExpect(jsonPath("$.data.ordemStatusCodigo").value("ENTREGUE"))
+                .andReturn();
+        String saidaReal = json.readTree(entrega.getResponse().getContentAsString())
+                .path("data").path("saidaReal").asText();
+        assertThat(saidaReal).isNotBlank();
+        assertThat(jdbc.queryForObject("""
+                select a.saida_real=os.data_entrega and a.saida_real=e.data_cadastro
+                from public.patio_atividades a
+                join public.ordens_servico os on os.id=a.ordem_servico_id and os.empresa_id=a.empresa_id
+                join public.patio_atividade_eventos e on e.atividade_id=a.id and e.empresa_id=a.empresa_id
+                    and e.tipo='ENTREGUE'
+                where a.empresa_id=? and a.id=? and os.id=?
+                """, Boolean.class, oficina.empresaId(), atividadeId, ordemServico)).isTrue();
+        assertThat(jdbc.queryForObject("""
+                select s.codigo from public.ordens_servico os
+                join public.status_os s on s.id=os.status_id and s.empresa_id=os.empresa_id
+                where os.empresa_id=? and os.id=?
+                """, String.class, oficina.empresaId(), ordemServico)).isEqualTo("ENTREGUE");
+
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.saidaReal").value(saidaReal));
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_eventos where empresa_id=? and atividade_id=? and tipo='ENTREGUE'",
+                Integer.class, oficina.empresaId(), atividadeId)).isEqualTo(1);
+        mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");
