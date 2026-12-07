@@ -1907,6 +1907,83 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    void falhaAoGravarEventoDeEntregaReverteOsEAtividade() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT19-ROLLBACK");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT1901", "Marca Rollback", "Modelo Rollback");
+        long statusProntoRetirada = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "PAT19-R-" + oficina.empresaId(), statusProntoRetirada);
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA rollback',current_date,'ATIVO',current_timestamp,0)
+                returning id
+                """, Long.class, oficina.empresaId(), "PAT19" + oficina.empresaId());
+        long atividadeId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,ordem_servico_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,?,current_timestamp,current_timestamp + interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId,
+                statusProntoRetirada, ordemServico);
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+
+        String triggerName = "qa_fail_entrega_" + oficina.empresaId();
+        String functionName = "qa_fail_entrega_" + oficina.empresaId();
+        jdbc.execute("DROP TRIGGER IF EXISTS " + triggerName + " ON public.patio_atividade_eventos");
+        jdbc.execute("DROP FUNCTION IF EXISTS public." + functionName + "()");
+        jdbc.execute("""
+                CREATE FUNCTION public.%s() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.tipo = 'ENTREGUE' AND NEW.atividade_id = %d THEN
+                        RAISE EXCEPTION 'CT-PAT-019 synthetic delivery event failure';
+                    END IF;
+                    RETURN NEW;
+                END;
+                $$
+                """.formatted(functionName, atividadeId));
+        jdbc.execute("CREATE TRIGGER " + triggerName
+                + " BEFORE INSERT ON public.patio_atividade_eventos FOR EACH ROW EXECUTE FUNCTION public."
+                + functionName + "()");
+        try {
+            mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                    .andExpect(status().is5xxServerError());
+
+            assertThat(jdbc.queryForObject("""
+                    select estado='ATIVA' and saida_real is null and versao=0
+                    from public.patio_atividades where empresa_id=? and id=?
+                    """, Boolean.class, oficina.empresaId(), atividadeId)).isTrue();
+            assertThat(jdbc.queryForObject("""
+                    select s.codigo='PRONTO_RETIRADA' and os.data_entrega is null
+                    from public.ordens_servico os
+                    join public.status_os s on s.id=os.status_id and s.empresa_id=os.empresa_id
+                    where os.empresa_id=? and os.id=?
+                    """, Boolean.class, oficina.empresaId(), ordemServico)).isTrue();
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from public.patio_atividade_eventos
+                    where empresa_id=? and atividade_id=? and tipo='RECEBIDA'
+                    """, Integer.class, oficina.empresaId(), atividadeId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from public.patio_atividade_eventos
+                    where empresa_id=? and atividade_id=? and tipo='ENTREGUE'
+                    """, Integer.class, oficina.empresaId(), atividadeId)).isZero();
+        } finally {
+            jdbc.execute("DROP TRIGGER IF EXISTS " + triggerName + " ON public.patio_atividade_eventos");
+            jdbc.execute("DROP FUNCTION IF EXISTS public." + functionName + "()");
+        }
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");

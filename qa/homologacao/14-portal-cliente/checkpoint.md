@@ -619,3 +619,12 @@
 - **Matriz:** CT-PAT-018 `APROVADO`; **107/168 aplicáveis aprovados, 60 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** backend Spring Boot de teste e PostgreSQL efêmero; nenhuma escrita persistente DEV/HML/PRD. Nenhum build repetido, pois o controle só reutilizou endpoints compilados.
 - **Próximo controle executável:** CT-PAT-019 — falha de sincronização deve reverter todas as gravações.
+
+### Continuidade — CT-PAT-019, rollback da entrega, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto `be54a555`; alterações legítimas fora do escopo permanecem preservadas.
+- **Validação:** `PortalConviteIntegrationTest#falhaAoGravarEventoDeEntregaReverteOsEAtividade` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 38,76 s, Maven 45,951 s. Trigger efêmero causou falha no insert de `ENTREGUE`; endpoint devolveu 5xx e o teste confirmou rollback da OS e da atividade, preservando recepção anterior.
+- **Evidência:** `evidencias/l3-ct-pat-019-rollback-entrega.md`.
+- **Matriz:** CT-PAT-019 `APROVADO`; **108/168 critérios aplicáveis aprovados, 59 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** banco efêmero Testcontainers; nenhuma escrita persistente em DEV/HML/PRD; trigger e função removidos ao final do teste.
+- **Próximo controle:** CT-PAT-020 — associação OS/atividade consistente.
