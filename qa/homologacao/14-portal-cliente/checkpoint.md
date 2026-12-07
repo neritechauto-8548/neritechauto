@@ -387,3 +387,15 @@
 - **Matriz:** CT-QA-001 `APROVADO`; total **83/168 aplicáveis aprovados, 84 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 19–23, 25–27 e 36–42 aplicáveis; 08–18, 24 e 28–35 não se aplicam à reconstrução limpa do schema.
 - **Próximo controle executável:** CT-QA-002 — upgrade sintético.
+
+### Continuidade — CT-QA-002, upgrade sintético V389→V390, 07/12/2026 08:47 UTC
+
+- **Base:** CT-QA-001 publicado em `4e765846`, branch `neritech/master`.
+- **Análise/escopo:** o V390 cria recibos públicos legados para orçamentos aprovados/rejeitados e consolida resultados pelos itens. Teste isolado de migration é suficiente para este critério; sem necessidade de inicializar Spring, frontend ou autenticação.
+- **Validação:** PostgreSQL 16.16/Testcontainers foi migrado até V389, recebeu fixtures fictícias e aplicou V390. Criou três respostas públicas únicas com resultados `APROVADO`, `REJEITADO` e `PARCIALMENTE_APROVADO`; nenhuma para proposta `ENVIADO` ou `RASCUNHO`. Payload, IDs de itens, motivos, autor, documento e IP foram conferidos. Status, revisão e respostas dos itens de origem permaneceram iguais.
+- **Teste direcionado final:** `bash scripts/dev/test-backend.sh '-Dtest=PortalMigrationUpgradeTest'` — 1/1 passou, 0 falhas/erros/ignorados; 35 migrations validadas, 34 aplicadas até V389 em 2,928 s e V390 em 0,017 s; teste 10,91 s, Maven 15,998 s.
+- **Tentativa de fixture:** a primeira execução falhou na asserção da versão porque `max(version)` comparava texto e retornava 9. Corrigida para ler a versão mais recentemente instalada; reteste integral passou. Foi erro de consulta do teste, sem defeito da migration/produto.
+- **Evidência:** `evidencias/l2-ct-qa-002-upgrade-sintetico.md`.
+- **Matriz:** CT-QA-002 `APROVADO`; total **84/168 aplicáveis aprovados, 83 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 21 e 37–42 aplicáveis; 08–20 e 22–36 não se aplicam ao upgrade da migration. A seção 39 foi usada para o reteste corretivo da asserção; sem regressão ampla, pois só mudou a fixture do novo teste.
+- **Próximo controle executável:** CT-QA-003 — FK cruzada rejeitada.
