@@ -481,3 +481,14 @@
 - **Matriz:** CT-PAT-005 `APROVADO`; **94/168 aplicáveis aprovados, 73 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal continua **NO-GO integral**.
 - **Ambiente:** testes deste lote usaram PostgreSQL efêmero via Testcontainers; nenhuma escrita em DEV persistente, HML ou PRD. Health script de DEV continua impedido por ausência das variáveis `DATABASE_URL_DEV`, `DATABASE_USERNAME_DEV`, `DATABASE_PASSWORD_DEV`, `DATABASE_ALLOWED_HOSTS_DEV` e `DB_NAME_DEV` no shell; nenhum segredo foi lido ou exposto.
 - **Próximo controle executável:** CT-PAT-006 — espera por aprovação/peças somente quando respaldada por registro persistido.
+
+### Continuidade — CT-PAT-006, espera por aprovação/peças com registro, 07/12/2026
+
+- **Base/branch:** checkpoint `f4a50d82`, branch `neritech/master`; alterações locais legítimas de outros módulos foram preservadas fora deste lote.
+- **Regra/implementação:** `/v1/portal/servicos/andamentos` e a página autenticada exibem somente `AGUARDANDO_APROVACAO` com aprovação/proposta vigente sem decisão ou `AGUARDANDO_PECAS` com produto aprovado pelo cliente e não devolvido. A consulta restringe vínculo ativo, empresa, cliente, veículo e OS; estado sem prova ou código desconhecido não é mostrado. Projeção mínima e `no-store`.
+- **Validação API/DB:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#etapaDeEsperaSoEExibidaQuandoHaRegistroAtivoDeAprovacaoOuPeca'` — 1/1 passou em PostgreSQL 16.16/Testcontainers/Flyway V392. Testados registros atuais, ausência/expiração/decisão, código desconhecido, item ausente, tenant cruzado, 401 e payload privado.
+- **Validação autenticada:** após corrigir a descrição para abranger etapas e diagnósticos, `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; método 99,91 s, Maven 1m43s. O navegador confirmou etapas respaldadas, diagnóstico permitido, nota interna ausente e ausência de overflow em 390/640 px. `npm run typecheck` e `node --check FrontEnd/playwright/portal-auth-real-smoke.cjs` passaram. Captura inspecionada em `evidencias/ui/portal-servicos-andamento-validado.png`.
+- **Evidência:** `evidencias/l3-ct-pat-006-esperas-registradas.md`.
+- **Matriz:** CT-PAT-006 `APROVADO`; total **95/168 aplicáveis aprovados, 72 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** Testcontainers isolado; nenhum dado persistente DEV, HML ou PRD foi gravado.
+- **Próximo controle executável:** CT-PAT-007 — execução real exibida.

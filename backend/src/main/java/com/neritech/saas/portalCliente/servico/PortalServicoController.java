@@ -24,6 +24,15 @@ public class PortalServicoController {
         this.servicoService = servicoService;
     }
 
+    @GetMapping("/andamentos")
+    public ResponseEntity<List<PortalServicoAndamentoResposta>> listarAndamentosPendentes(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(servicoService.listarAndamentosPendentes(escopo));
+    }
+
     @GetMapping("/diagnosticos")
     public ResponseEntity<List<PortalDiagnosticoResposta>> listarDiagnosticos(
             @AuthenticationPrincipal PortalPrincipal principal,

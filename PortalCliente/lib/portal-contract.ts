@@ -57,6 +57,13 @@ export type PortalDiagnostico = {
   publicadoEm: string;
 };
 
+export type PortalServicoAndamento = {
+  ordemServico: string;
+  placa: string | null;
+  veiculo: string | null;
+  etapa: 'AGUARDANDO_APROVACAO' | 'AGUARDANDO_PECAS';
+};
+
 export type PortalOrcamentoStatus =
   | 'AGUARDANDO' | 'APROVADO' | 'PARCIALMENTE_APROVADO' | 'RECUSADO'
   | 'EXPIRADO' | 'CANCELADO' | 'CONVERTIDO_OS' | 'EM_REVISAO';
@@ -432,4 +439,21 @@ export function normalizePortalDiagnosticos(value: unknown): PortalDiagnostico[]
       impactoDirigibilidade: impactoDirigibilidade as boolean | null, diagnosticadoEm, publicadoEm });
   }
   return diagnosticos;
+}
+
+export function normalizePortalServicosAndamentos(value: unknown): PortalServicoAndamento[] | null {
+  if (!Array.isArray(value) || value.length > 100) return null;
+  const andamentos: PortalServicoAndamento[] = [];
+  for (const raw of value) {
+    const item = object(raw);
+    if (!item) return null;
+    const ordemServico = nullableText(item.ordemServico, 30);
+    const placa = nullableText(item.placa, 12);
+    const veiculo = nullableText(item.veiculo, 255);
+    const etapa = item.etapa;
+    if (!ordemServico || placa === undefined || veiculo === undefined ||
+        !['AGUARDANDO_APROVACAO', 'AGUARDANDO_PECAS'].includes(String(etapa))) return null;
+    andamentos.push({ ordemServico, placa, veiculo, etapa: etapa as PortalServicoAndamento['etapa'] });
+  }
+  return andamentos;
 }

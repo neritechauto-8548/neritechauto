@@ -16,6 +16,52 @@ public class PortalServicoService {
     public PortalServicoService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @Transactional(readOnly = true)
+    public List<PortalServicoAndamentoResposta> listarAndamentosPendentes(PortalEscopo escopo) {
+        return jdbc.query("""
+                select os.numero_os, v.placa,
+                       concat_ws(' ', nullif(btrim(v.marca_informada), ''), nullif(btrim(v.modelo_informado), '')) as veiculo,
+                       s.codigo as etapa
+                from public.ordens_servico os
+                join public.status_os s
+                  on s.id=os.status_id and s.empresa_id=os.empresa_id and s.ativo=true
+                join public.veiculos v
+                  on v.id=os.veiculo_id and v.empresa_id=os.empresa_id and v.cliente_id=os.cliente_id
+                where os.empresa_id=? and os.cliente_id=? and os.data_entrega is null
+                  and os.tipo_os not in ('ORCAMENTO','VENDA_PRODUTO')
+                  and (
+                    (s.codigo='AGUARDANDO_APROVACAO' and (
+                      exists (
+                        select 1 from public.aprovacoes_cliente ac
+                        where ac.ordem_servico_id=os.id and ac.status='PENDENTE'
+                          and (ac.data_expiracao is null or ac.data_expiracao>current_timestamp)
+                      )
+                      or exists (
+                        select 1 from public.propostas_orcamento p
+                        join public.propostas_orcamento_revisoes r
+                          on r.proposta_id=p.id and r.numero_revisao=p.revisao_atual
+                        where p.ordem_servico_id=os.id and p.empresa_id=os.empresa_id
+                          and p.cliente_id=os.cliente_id and p.veiculo_id=os.veiculo_id
+                          and p.status='ENVIADO' and (r.expira_em is null or r.expira_em>current_timestamp)
+                          and not exists (select 1 from public.propostas_orcamento_decisoes_portal d where d.revisao_id=r.id)
+                          and not exists (select 1 from public.propostas_orcamento_respostas_publicas x where x.revisao_id=r.id)
+                      )
+                    ))
+                    or (s.codigo='AGUARDANDO_PECAS' and exists (
+                      select 1 from public.itens_os_produtos item
+                      where item.ordem_servico_id=os.id and item.empresa_id=os.empresa_id
+                        and item.aprovado_cliente=true and coalesce(item.devolvido,false)=false
+                        and item.quantidade>0
+                    ))
+                  )
+                order by os.data_atualizacao desc nulls last, os.id desc
+                limit 100
+                """, (rs, row) -> new PortalServicoAndamentoResposta(
+                rs.getString("numero_os"), rs.getString("placa"), rs.getString("veiculo"),
+                PortalServicoAndamentoResposta.Etapa.valueOf(rs.getString("etapa"))),
+                escopo.empresaId(), escopo.clienteId());
+    }
+
+    @Transactional(readOnly = true)
     public List<PortalDiagnosticoResposta> listarDiagnosticos(PortalEscopo escopo) {
         return consultarDiagnosticos(escopo, null);
     }

@@ -1331,6 +1331,68 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void etapaDeEsperaSoEExibidaQuandoHaRegistroAtivoDeAprovacaoOuPeca() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT06-ESPERA");
+        long veiculoId = criarVeiculo(oficina, "PAT6006", "Marca Espera", "Modelo Espera");
+        long aguardandoAprovacao = criarStatusOs(oficina.empresaId(), "AGUARDANDO_APROVACAO");
+        long aguardandoPecas = criarStatusOs(oficina.empresaId(), "AGUARDANDO_PECAS");
+        long statusCustomizado = criarStatusOs(oficina.empresaId(), "EM_REVISAO_INTERNA");
+
+        long osAprovacao = criarOsComStatus(oficina, veiculoId, "PAT6-A-" + oficina.empresaId(), aguardandoAprovacao);
+        long propostaPendente = criarOrcamento(oficina, veiculoId, "Proposta pendente para CT-PAT-006", false);
+        jdbc.update("update public.propostas_orcamento set ordem_servico_id=? where id=? and empresa_id=?",
+                osAprovacao, propostaPendente, oficina.empresaId());
+        publicarOrcamento(oficina, propostaPendente);
+
+        long osSemRegistro = criarOsComStatus(oficina, veiculoId, "PAT6-N-" + oficina.empresaId(), aguardandoAprovacao);
+        long osAprovacaoExpirada = criarOsComStatus(oficina, veiculoId, "PAT6-X-" + oficina.empresaId(), aguardandoAprovacao);
+        registrarAprovacaoPendente(osAprovacaoExpirada, "Aprovação expirada", "CLIENTE QA", true);
+        long osPecas = criarOsComStatus(oficina, veiculoId, "PAT6-P-" + oficina.empresaId(), aguardandoPecas);
+        jdbc.update("""
+                insert into public.itens_os_produtos
+                    (empresa_id,ordem_servico_id,descricao,quantidade,valor_unitario,valor_total,valor_final,
+                     quantidade_reservada,quantidade_utilizada,aprovado_cliente,data_aprovacao_cliente)
+                values (?,?,?,1,45,45,45,0,0,true,current_timestamp)
+                """, oficina.empresaId(), osPecas, "Pastilha sintética aguardando reposição");
+        long osPecasSemItem = criarOsComStatus(oficina, veiculoId, "PAT6-E-" + oficina.empresaId(), aguardandoPecas);
+        long osStatusNaoMapeado = criarOsComStatus(oficina, veiculoId, "PAT6-C-" + oficina.empresaId(), statusCustomizado);
+        registrarAprovacaoPendente(osStatusNaoMapeado, "Aprovação sem etapa pública mapeada", "CLIENTE QA", false);
+
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("PAT06-OUTRA");
+        long outroVeiculo = criarVeiculo(outraOficina, "PAT6999", "Marca Outra", "Modelo Outra");
+        long statusOutra = criarStatusOs(outraOficina.empresaId(), "AGUARDANDO_APROVACAO");
+        long osOutraOficina = criarOsComStatus(outraOficina, outroVeiculo,
+                "PAT6-O-" + outraOficina.empresaId(), statusOutra);
+        registrarAprovacaoPendente(osOutraOficina, "Aprovação de outro cliente", "CLIENTE OUTRO", false);
+
+        var resposta = mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$[*].etapa", org.hamcrest.Matchers.containsInAnyOrder(
+                        "AGUARDANDO_APROVACAO", "AGUARDANDO_PECAS")))
+                .andExpect(jsonPath("$[*].ordemServico", org.hamcrest.Matchers.containsInAnyOrder(
+                        "PAT6-A-" + oficina.empresaId(), "PAT6-P-" + oficina.empresaId())))
+                .andReturn();
+        String payload = resposta.getResponse().getContentAsString();
+        assertThat(payload).doesNotContain("PAT6-N-", "PAT6-X-", "PAT6-E-", "PAT6-C-", "PAT6-O-",
+                "Aprovação expirada", "outro cliente", "ordemServicoId", "statusNome");
+        assertThat(jdbc.queryForObject("select status_id from public.ordens_servico where id=?", Long.class,
+                osSemRegistro)).isEqualTo(aguardandoAprovacao);
+        assertThat(jdbc.queryForObject("select count(*) from public.aprovacoes_cliente where ordem_servico_id=? and status='PENDENTE'",
+                Integer.class, osAprovacaoExpirada)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select aprovado_cliente from public.itens_os_produtos where ordem_servico_id=?",
+                Boolean.class, osPecas)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from public.itens_os_produtos where ordem_servico_id=?",
+                Integer.class, osPecasSemItem)).isZero();
+
+        mvc.perform(get("/v1/portal/servicos/andamentos").header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
@@ -1368,11 +1430,30 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         'MEDIA', 'SEGREDO INTERNO PLAYWRIGHT', 'CAUSA PRIVADA PLAYWRIGHT', 299.99,
                         'FERRAMENTA PRIVADA PLAYWRIGHT', 'DTCPRIVADO') returning id
                 """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, ordemDiagnosticoPortalId);
+        long statusAguardandoAprovacao = criarStatusOs(oficina.empresaId(), "AGUARDANDO_APROVACAO");
+        jdbc.update("update public.ordens_servico set status_id=? where id=? and empresa_id=?",
+                statusAguardandoAprovacao, ordemDiagnosticoPortalId, oficina.empresaId());
+        long propostaAguardando = criarOrcamento(oficina, veiculoId, "Orçamento pendente para andamento", false);
+        jdbc.update("update public.propostas_orcamento set ordem_servico_id=? where id=? and empresa_id=?",
+                ordemDiagnosticoPortalId, propostaAguardando, oficina.empresaId());
+        publicarOrcamento(oficina, propostaAguardando);
         mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoPortalId)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":true}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.portalPublicado").value(true));
+        long statusAguardandoPecas = criarStatusOs(oficina.empresaId(), "AGUARDANDO_PECAS");
+        long ordemPecasPortalId = criarOsComStatus(oficina, veiculoId, "PW-PECAS-" + oficina.empresaId(), statusAguardandoPecas);
+        jdbc.update("""
+                insert into public.itens_os_produtos
+                    (empresa_id,ordem_servico_id,descricao,quantidade,valor_unitario,valor_total,valor_final,
+                     quantidade_reservada,quantidade_utilizada,aprovado_cliente,data_aprovacao_cliente)
+                values (?,?,?,1,45,45,45,0,0,true,current_timestamp)
+                """, oficina.empresaId(), ordemPecasPortalId, "Pastilha sintética aguardando reposição");
+        long osAprovacaoSemRegistro = criarOsComStatus(oficina, veiculoId, "PW-SEM-REG-" + oficina.empresaId(),
+                statusAguardandoAprovacao);
+        assertThat(jdbc.queryForObject("select status_id from public.ordens_servico where id=?", Long.class,
+                osAprovacaoSemRegistro)).isEqualTo(statusAguardandoAprovacao);
         long funcionarioPatioId = jdbc.queryForObject("""
                 insert into funcionarios(empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
                 values (?,?,'Funcionário QA recepção',current_date,'ATIVO',now(),0) returning id
@@ -1584,6 +1665,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
         Path serviceDiagnosisScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-diagnostico-publicado.png");
+        Path serviceStatusScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-andamento-validado.png");
         Path privateQuoteFieldsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
@@ -1860,7 +1942,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_DIAGNOSIS", "Diagnóstico compartilhado pela oficina via Playwright");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PRIVATE", "SEGREDO INTERNO PLAYWRIGHT");
-            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_SCREENSHOT", serviceDiagnosisScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_APPROVAL_STATUS", "Aguardando aprovação");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PARTS_STATUS", "Aguardando peças");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_STATUS_SCREENSHOT", serviceStatusScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -2052,6 +2136,32 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 VALUES (?, ?, ?, ?, ?, 'Versão sintética', 2020, 2021, 12345, 'ATIVO', CURRENT_TIMESTAMP)
                 RETURNING id
                 """, Long.class, oficina.empresaId(), oficina.clienteId(), placa, marca, modelo);
+    }
+
+    private long criarStatusOs(long empresaId, String codigo) {
+        return jdbc.queryForObject("""
+                insert into public.status_os(empresa_id,nome,codigo,sistema,ativo,data_cadastro)
+                values (?,?,?,true,true,current_timestamp) returning id
+                """, Long.class, empresaId, codigo.equals("AGUARDANDO_APROVACAO") ? "Aguardando aprovação"
+                : codigo.equals("AGUARDANDO_PECAS") ? "Aguardando peças" : "Etapa interna", codigo);
+    }
+
+    private long criarOsComStatus(PortalLinkAtivo oficina, long veiculoId, String numero, long statusId) {
+        return jdbc.queryForObject("""
+                insert into public.ordens_servico
+                    (empresa_id,numero_os,cliente_id,veiculo_id,status_id,tipo_os,valor_total,observacoes_internas)
+                values (?,?,?,?,?,'MANUTENCAO',0,'NOTA INTERNA CT-PAT-006 NÃO EXPOR') returning id
+                """, Long.class, oficina.empresaId(), numero, oficina.clienteId(), veiculoId, statusId);
+    }
+
+    private void registrarAprovacaoPendente(long ordemId, String descricao, String aprovador, boolean expirada) {
+        jdbc.update("""
+                insert into public.aprovacoes_cliente
+                    (ordem_servico_id,tipo_aprovacao,descricao,metodo_aprovacao,aprovado_por,
+                     data_solicitacao,data_expiracao,status)
+                values (?,'SERVICO_ADICIONAL',?,'APP',?,current_timestamp,
+                        case when ? then current_timestamp - interval '1 day' else null end,'PENDENTE')
+                """, ordemId, descricao, aprovador, expirada);
     }
 
     private long criarOrcamento(PortalLinkAtivo oficina, long veiculoId, String problema, boolean publicar) throws Exception {

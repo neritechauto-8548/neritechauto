@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ClipboardCheck, Wrench } from 'lucide-react';
-import type { PortalDiagnostico } from '@/lib/portal-contract';
+import type { PortalDiagnostico, PortalServicoAndamento } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePortalContext } from '@/components/portal-shell';
 
@@ -13,6 +13,7 @@ export default function ServicosPage() {
   const router = useRouter();
   const { oficina } = usePortalContext();
   const [diagnosticos, setDiagnosticos] = useState<PortalDiagnostico[]>([]);
+  const [andamentos, setAndamentos] = useState<PortalServicoAndamento[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -23,20 +24,28 @@ export default function ServicosPage() {
       setLoading(true);
       setError('');
       try {
-        const response = await fetch('/api/portal/servicos/diagnosticos', {
-          cache: 'no-store', signal: controller.signal,
-          headers: { 'X-Portal-Vinculo': oficina!.vinculoId },
-        });
-        if (response.status === 401) {
+        const headers = { 'X-Portal-Vinculo': oficina!.vinculoId };
+        const [diagnosticosResponse, andamentosResponse] = await Promise.all([
+          fetch('/api/portal/servicos/diagnosticos', { cache: 'no-store', signal: controller.signal, headers }),
+          fetch('/api/portal/servicos/andamentos', { cache: 'no-store', signal: controller.signal, headers }),
+        ]);
+        if (diagnosticosResponse.status === 401 || andamentosResponse.status === 401) {
           router.replace(`/login?next=${encodeURIComponent('/servicos')}`);
           return;
         }
-        const body = await response.json().catch(() => null);
-        if (!response.ok || !Array.isArray(body)) {
-          setError(typeof body?.message === 'string' ? body.message : 'Não foi possível carregar seus serviços.');
+        const [diagnosticosBody, andamentosBody] = await Promise.all([
+          diagnosticosResponse.json().catch(() => null), andamentosResponse.json().catch(() => null),
+        ]);
+        if (!diagnosticosResponse.ok || !Array.isArray(diagnosticosBody)) {
+          setError(typeof diagnosticosBody?.message === 'string' ? diagnosticosBody.message : 'Não foi possível carregar seus diagnósticos.');
           return;
         }
-        setDiagnosticos(body as PortalDiagnostico[]);
+        if (!andamentosResponse.ok || !Array.isArray(andamentosBody)) {
+          setError(typeof andamentosBody?.message === 'string' ? andamentosBody.message : 'Não foi possível carregar as etapas do serviço.');
+          return;
+        }
+        setDiagnosticos(diagnosticosBody as PortalDiagnostico[]);
+        setAndamentos(andamentosBody as PortalServicoAndamento[]);
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === 'AbortError') return;
         setError('Falha de conexão ao consultar seus serviços. Tente novamente.');
@@ -53,16 +62,37 @@ export default function ServicosPage() {
       <div className="portal-page-heading">
         <p className="eyebrow">{oficina?.nome}</p>
         <h1>Meus serviços</h1>
-        <p className="portal-page-intro">Acompanhe diagnósticos que a oficina disponibilizou para você.</p>
+        <p className="portal-page-intro">Acompanhe as etapas dos serviços e os diagnósticos que a oficina compartilhou com você.</p>
       </div>
       {loading && <p className="portal-status" role="status">Carregando serviços…</p>}
       {!loading && error && <div className="portal-error" role="alert">{error}</div>}
-      {!loading && !error && diagnosticos.length === 0 && (
+      {!loading && !error && diagnosticos.length === 0 && andamentos.length === 0 && (
         <Card className="portal-empty-card"><CardContent>
           <span className="portal-icon-tile"><Wrench size={20} aria-hidden="true" /></span>
-          <h2>Nenhum diagnóstico disponível</h2>
-          <p>Quando a oficina compartilhar um diagnóstico, ele aparecerá aqui.</p>
+          <h2>Nenhuma atualização disponível</h2>
+          <p>Quando a oficina compartilhar um diagnóstico ou registrar uma etapa, ela aparecerá aqui.</p>
         </CardContent></Card>
+      )}
+      {!loading && !error && andamentos.length > 0 && (
+        <section aria-labelledby="service-status-heading" className="mb-6">
+          <h2 id="service-status-heading" className="mb-3 text-lg font-semibold text-slate-900">Etapas registradas pela oficina</h2>
+          <div className="portal-vehicle-list" role="list">
+            {andamentos.map((andamento) => (
+              <div key={`${andamento.ordemServico}-${andamento.etapa}`} role="listitem">
+                <Card className="portal-vehicle-card"><CardContent>
+                  <span className="portal-icon-tile"><Wrench size={20} aria-hidden="true" /></span>
+                  <div className="portal-vehicle-copy">
+                    <h3 className="font-semibold text-slate-900">
+                      {andamento.etapa === 'AGUARDANDO_APROVACAO' ? 'Aguardando aprovação' : 'Aguardando peças'}
+                    </h3>
+                    <p>Ordem de serviço {andamento.ordemServico}</p>
+                    <p>{[andamento.veiculo, andamento.placa ? `Placa ${andamento.placa}` : null].filter(Boolean).join(' · ')}</p>
+                  </div>
+                </CardContent></Card>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
       {!loading && !error && diagnosticos.length > 0 && (
         <section aria-label="Diagnósticos compartilhados">
