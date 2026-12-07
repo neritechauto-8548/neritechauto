@@ -66,6 +66,11 @@ async function main() {
   const unmeasuredKmPlate = process.env.PORTAL_E2E_KM_UNMEASURED_PLATE;
   const measuredZeroKmPlate = process.env.PORTAL_E2E_KM_MEASURED_ZERO_PLATE;
   const mileageScreenshot = process.env.PORTAL_E2E_KM_SCREENSHOT;
+  const internalPrivacyCpf = process.env.PORTAL_E2E_INTERNAL_PRIVACY_CPF;
+  const internalPrivacyClientObservation = process.env.PORTAL_E2E_INTERNAL_PRIVACY_CLIENT_OBSERVATION;
+  const internalPrivacyVehicleObservation = process.env.PORTAL_E2E_INTERNAL_PRIVACY_VEHICLE_OBSERVATION;
+  const internalPrivacyCommissionedName = process.env.PORTAL_E2E_INTERNAL_PRIVACY_COMMISSIONED_NAME;
+  const internalPrivacyScreenshot = process.env.PORTAL_E2E_INTERNAL_PRIVACY_SCREENSHOT;
   const previousOwnerName = process.env.PORTAL_E2E_PREVIOUS_OWNER_NAME;
   const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
@@ -117,6 +122,8 @@ async function main() {
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchPlateB2 && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && unmeasuredKmPlate && measuredZeroKmPlate && mileageScreenshot &&
+      internalPrivacyCpf && internalPrivacyClientObservation && internalPrivacyVehicleObservation &&
+      internalPrivacyCommissionedName && internalPrivacyScreenshot &&
       previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
       patioVehicleId && appointmentRequestVehicleId && appointmentRequestDate && appointmentRequestService && appointmentRequestScreenshot &&
       patioReceptionScreenshot && patioDeliveryScreenshot && patioMobileDeliveryScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
@@ -837,7 +844,22 @@ async function main() {
       headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
     });
     assert.equal(mileageProjection.status(), 200);
-    const mileageVehicles = (await mileageProjection.json()).items;
+    const mileageProjectionBody = await mileageProjection.json();
+    const mileageVehicles = mileageProjectionBody.items;
+    const internalCanaries = [internalPrivacyCpf, internalPrivacyClientObservation,
+      internalPrivacyVehicleObservation, internalPrivacyCommissionedName];
+    const serializedVehicleProjection = JSON.stringify(mileageProjectionBody);
+    for (const canary of internalCanaries) {
+      assert.equal(serializedVehicleProjection.includes(canary), false,
+        'The vehicle BFF projection must not include customer or workshop internal canaries.');
+    }
+    for (const vehicle of mileageVehicles) {
+      for (const internalField of ['cpf', 'comissionado', 'comissionadoId', 'comissionado_id',
+        'observacoes', 'observacoesGerais', 'observacoesInternas']) {
+        assert.equal(Object.hasOwn(vehicle, internalField), false,
+          `The Portal vehicle DTO must not contain ${internalField}.`);
+      }
+    }
     const unmeasuredVehicle = mileageVehicles.find(vehicle => vehicle.placa === unmeasuredKmPlate);
     const measuredZeroVehicle = mileageVehicles.find(vehicle => vehicle.placa === measuredZeroKmPlate);
     assert(unmeasuredVehicle, 'The current customer must see the vehicle without a measured odometer.');
@@ -866,7 +888,13 @@ async function main() {
     await expect(measuredZeroVehicleCard.locator('.portal-vehicle-maintenance')).toHaveCount(0);
     await expect(vehicleWithRecommendationCard.locator('.portal-vehicle-maintenance'))
       .toHaveText('Próxima manutenção informada pela oficina: 20.000 km · 01/05/2027');
+    const vehiclePageText = await page.locator('body').innerText();
+    for (const canary of internalCanaries) {
+      assert.equal(vehiclePageText.includes(canary), false,
+        'The customer screen must not render customer or workshop internal canaries.');
+    }
     await page.screenshot({ path: mileageScreenshot, fullPage: true });
+    await page.screenshot({ path: internalPrivacyScreenshot, fullPage: true });
 
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL((url) => url.pathname === '/login');

@@ -919,3 +919,13 @@
 - **Aplicabilidade:** 01–07, 09, 11–12, 14, 17–23, 25–27, 30, 32, 36–42 aplicáveis; 08, 10, 13, 15–16, 24, 28–29, 31, 33–35 não aplicáveis a este critério, com justificativas em `evidencias/l3-ct-proj-007-manutencao-recomendada.md`.
 - **Matriz/evidência:** CT-PROJ-007 `APROVADO`. Totais: **139/168 critérios aplicáveis aprovados, 28 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
 - **Próximo controle executável:** CT-PROJ-008 — DTO exclui comissionado, CPF e observações internas.
+
+### Continuidade — CT-PROJ-008, DTO sem dados internos, 07/12/2026
+
+- **Critério/escopo:** a projeção de veículos não pode expor CPF, observações internas do cliente/veículo ou identificação de funcionário comissionado. O CT avalia API autenticada, BFF e DOM, com os valores sintéticos persistidos no banco de teste.
+- **Teste e correção:** a primeira execução falhou porque a chamada API foi posta depois do logout no fim do E2E e recebeu 401 de uma sessão revogada. A chamada foi movida antes do logout, sem mudar código de produção. Reteste do mesmo teste integrado autenticado passou **1/1, 0 falhas/erros**; método 66,216 s, suíte 102,987 s, Maven 1:52 min.
+- **Validação:** PostgreSQL 16.16/Testcontainers e Flyway V400 (45 migrations). As consultas confirmaram os quatro canários e a associação do funcionário comissionado ao serviço/OS/veículo. A API direta, o BFF e o DOM não continham os valores nem propriedades privadas. A captura `evidencias/ui/portal-ct-proj-008-dados-internos-ausentes.png` foi inspecionada.
+- **Evidência/matriz:** `evidencias/l3-ct-proj-008-dto-privacidade.md`; CT-PROJ-008 `APROVADO`. Totais: **140/168 aplicáveis aprovados, 27 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente e validações:** apenas banco Testcontainers; nenhum dado persistente em DEV/HML/PRD. `node --check` e `git diff --check` focados passaram.
+- **Sincronização documental externa:** a tentativa anterior de atualização da página Notion foi rejeitada pela revisão automática por classificar status, SHA e caminhos locais de evidência como saída sensível e citar conflito com instrução anterior de não consultar Notion. Não houve nova tentativa ou caminho alternativo; matriz e checkpoint locais permanecem atualizados.
+- **Próximo controle executável:** CT-DOC-001 — filtros de veículo, tipo, período e busca.
