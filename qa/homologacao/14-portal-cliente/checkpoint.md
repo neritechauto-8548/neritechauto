@@ -714,3 +714,15 @@
 - **Matriz:** CT-PAT-027 `APROVADO`; **116/168 critérios aplicáveis aprovados, 51 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
 - **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD, nenhuma migration e nenhum código de produção alterado. Capturas não relacionadas ao CT foram restauradas ao estado anterior ao E2E.
 - **Próximo controle executável:** CT-PAT-028 — observações internas excluídas do Portal.
+
+### Continuidade — CT-PAT-028, observações internas excluídas, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após publicação do CT-PAT-027 no commit `2acd9b18`.
+- **Critério:** os valores de `patio_atividades.observacao_inicial` e `ordens_servico.observacoes_internas` permanecem persistidos, mas não são retornados pelo endpoint de recepções, BFF ou tela do histórico, incluindo os nomes dos campos internos.
+- **Validação API/DB:** `PortalConviteIntegrationTest#observacoesInternasDePatioEOrdemNaoSaoExpostasNoHistoricoPortal` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 40,58 s, Maven 49,707 s. O teste confirmou os dois valores no banco após a consulta e sua ausência no JSON autenticado, bem como a ausência das chaves `observacaoInicial` e `observacoesInternas`.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 com sessão real, Spring, Next.js e Chromium; método 96,04 s, Maven 1 min 40 s. O BFF não continha os dois canários nem campos internos; a tela também não renderizou as notas. Build isolado do Next passou.
+- **Evidência:** `evidencias/l3-ct-pat-028-observacoes-internas.md`; captura visual inspecionada em `evidencias/ui/portal-patio-recepcao-real.png`.
+- **Matriz:** CT-PAT-028 `APROVADO`; **117/168 critérios aplicáveis aprovados, 50 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Análise de código:** consulta e DTO do histórico usam projeção explícita com placa, marca, modelo e instantes `RECEBIDA`; não foi encontrado campo/consulta de observação interna. Nenhuma alteração de produção ou migration foi necessária.
+- **Ambiente:** somente Testcontainers efêmero; sem escrita em DEV persistente, HML ou PRD.
+- **Próximo controle executável:** CT-PAT-029 — comprovante de entrada autorizado.
