@@ -73,6 +73,9 @@ async function main() {
   const patioPublishedMediaId = process.env.PORTAL_E2E_PATIO_PUBLISHED_MEDIA_ID;
   const patioPublishedMediaName = process.env.PORTAL_E2E_PATIO_PUBLISHED_MEDIA_NAME;
   const patioPublishedMediaScreenshot = process.env.PORTAL_E2E_PATIO_PUBLISHED_MEDIA_SCREENSHOT;
+  const patioAdminCredential = process.env.PORTAL_E2E_PATIO_ADMIN_CREDENTIAL;
+  const patioTenantId = process.env.PORTAL_E2E_PATIO_TENANT_ID;
+  const patioClientId = process.env.PORTAL_E2E_PATIO_CLIENT_ID;
   const serviceDiagnosis = process.env.PORTAL_E2E_SERVICE_DIAGNOSIS;
   const servicePrivate = process.env.PORTAL_E2E_SERVICE_PRIVATE;
   const serviceApprovalStatus = process.env.PORTAL_E2E_SERVICE_APPROVAL_STATUS;
@@ -94,6 +97,7 @@ async function main() {
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
       patioVehicleId && patioReceptionScreenshot && patioPrivateMediaId && patioPrivateMediaName &&
       patioPrivateMediaScreenshot && patioPublishedMediaId && patioPublishedMediaName && patioPublishedMediaScreenshot &&
+      patioAdminCredential && patioTenantId && patioClientId &&
       serviceDiagnosis && servicePrivate &&
       serviceApprovalStatus && servicePartsStatus && serviceExecutionStatus && serviceExecutionStarted &&
       serviceReadyStatus && serviceReadyAt && serviceStatusScreenshot,
@@ -764,6 +768,54 @@ async function main() {
     assert.equal(revokedEmailSession.status(), 401, 'Confirming an email change must invalidate existing credentials.');
     await confirmationPage.screenshot({ path: confirmationEmailScreenshot, fullPage: true });
     await confirmationContext.close();
+
+    const revocationContext = await browser.newContext({ locale: 'pt-BR' });
+    try {
+      const revocationPage = await revocationContext.newPage();
+      await revocationPage.goto(`${baseURL}/login`);
+      await revocationPage.locator('#email').fill(email);
+      await revocationPage.locator('#password').fill(resetPassword);
+      await revocationPage.getByRole('button', { name: /entrar na minha conta/i }).click();
+      try {
+        await revocationPage.waitForURL(url => url.pathname === '/inicio', { timeout: 30_000 });
+      } catch {
+        throw new Error(`Portal login for CT-PAT-024 did not reach /inicio: ${revocationPage.url()} ${await revocationPage.locator('.alert-error').innerText().catch(() => 'no visible login error')}`);
+      }
+      const activeMediaBeforeRevocation = await revocationPage.request.get(
+        `${baseURL}/api/portal/veiculos/${patioVehicleId}/midias/${patioPublishedMediaId}/arquivo?vinculo=${encodeURIComponent(officeSwitchVinculoA)}`,
+      );
+      assert.equal(activeMediaBeforeRevocation.status(), 200, 'The active Portal link must download published media before revocation.');
+      assert.match(activeMediaBeforeRevocation.headers()['content-type'] || '', /^image\/png/i);
+      const revokeLink = await revocationPage.request.patch(
+        `${backendURL}/v1/clientes/${patioClientId}/acesso-portal/${officeSwitchVinculoA}/estado`,
+        {
+          headers: {
+            Authorization: `Bearer ${patioAdminCredential}`,
+            'X-Tenant-Id': patioTenantId,
+            Origin: backendURL,
+            Referer: `${backendURL}/`,
+          },
+          data: { estado: 'REVOGADO', motivo: 'CT-PAT-024 revogação após download permitido' },
+        },
+      );
+      assert.equal(revokeLink.status(), 200, 'The internal administrator must revoke the vehicle Portal link.');
+      assert.equal((await revokeLink.json()).data.estado, 'REVOGADO');
+      const activeAccountSession = await revocationPage.request.get(`${baseURL}/api/portal/sessao`);
+      assert.equal(activeAccountSession.status(), 200, 'Revoking one link must not revoke the customer account session.');
+      const mediaListAfterRevocation = await revocationPage.request.get(`${baseURL}/api/portal/veiculos/${patioVehicleId}/midias`, {
+        headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+      });
+      assert.equal(mediaListAfterRevocation.status(), 403, 'A revoked link must immediately lose Portal media list access.');
+      const mediaDownloadAfterRevocation = await revocationPage.request.get(
+        `${baseURL}/api/portal/veiculos/${patioVehicleId}/midias/${patioPublishedMediaId}/arquivo?vinculo=${encodeURIComponent(officeSwitchVinculoA)}`,
+      );
+      assert.equal(mediaDownloadAfterRevocation.status(), 403, 'A revoked link must immediately lose Portal media download access.');
+      assert.match(mediaDownloadAfterRevocation.headers()['content-type'] || '', /application\/json/i);
+      assert.equal((await mediaDownloadAfterRevocation.text()).includes(patioPublishedMediaName), false,
+        'A revoked-link response must not reveal the media name.');
+    } finally {
+      await revocationContext.close();
+    }
     await context.close();
   } finally {
     await browser.close();

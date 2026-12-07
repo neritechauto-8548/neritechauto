@@ -2322,6 +2322,91 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    void revogacaoDoVinculoBloqueiaListagemEDownloadDeMidia() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT24-REVOGACAO-MIDIA");
+        long veiculo = criarVeiculo(oficina, "PAT2401", "Marca Revogação", "Modelo Revogação");
+        long statusId = criarStatusOs(oficina.empresaId(), "PAT24_ATENDIMENTO");
+        long funcionario = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA revogação',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PAT24" + oficina.empresaId());
+        LocalDateTime entrada = LocalDateTime.now().withNano(0);
+        var criada = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculo, "orcamentistaId", funcionario,
+                                "statusOSId", statusId, "dataEntrada", entrada,
+                                "saidaPrevista", entrada.plusHours(2), "gerarOrdemServico", false))))
+                .andExpect(status().isOk()).andReturn();
+        long atividadeId = json.readTree(criada.getResponse().getContentAsString()).path("data").path("id").asLong();
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+
+        String nomePublicado = "CTPAT24_PUBLICADA_" + oficina.empresaId() + ".png";
+        byte[] png = pngSinteticoValido();
+        Long midiaId = null;
+        try {
+            midiaId = enviarMidiaPatio(oficina, atividadeId, nomePublicado, png, "TODOS");
+            mvc.perform(get("/v1/portal/veiculos/{id}/midias", veiculo)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)));
+            mvc.perform(get("/v1/portal/veiculos/{veiculoId}/midias/{midiaId}/arquivo", veiculo, midiaId)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith(MediaType.IMAGE_PNG))
+                    .andExpect(content().bytes(png));
+
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                    "/v1/clientes/{clienteId}/acesso-portal/{vinculoId}/estado",
+                                    oficina.clienteId(), Long.parseLong(oficina.vinculoId()))
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("estado", "REVOGADO", "motivo", "CT-PAT-024 QA"))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.estado").value("REVOGADO"));
+            assertThat(jdbc.queryForObject("select estado from public.vinculos_portal where id=?",
+                    String.class, Long.parseLong(oficina.vinculoId()))).isEqualTo("REVOGADO");
+
+            mvc.perform(get("/v1/portal/sessao").header("Authorization", "Bearer " + oficina.credencial()))
+                    .andExpect(status().isOk());
+            var listagemRevogada = mvc.perform(get("/v1/portal/veiculos/{id}/midias", veiculo)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isForbidden()).andReturn();
+            assertThat(new String(listagemRevogada.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8))
+                    .doesNotContain(nomePublicado, "caminho_armazenamento");
+            var downloadRevogado = mvc.perform(get("/v1/portal/veiculos/{veiculoId}/midias/{midiaId}/arquivo", veiculo, midiaId)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isForbidden()).andReturn();
+            assertThat(downloadRevogado.getResponse().getContentType()).contains("application/json");
+            String downloadRevogadoJson = new String(downloadRevogado.getResponse().getContentAsByteArray(),
+                    StandardCharsets.UTF_8);
+            assertThat(downloadRevogadoJson).startsWith("{").doesNotContain(nomePublicado, "caminho_armazenamento", "image/png");
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from public.sessoes_portal s join public.contas_portal c on c.id=s.conta_id
+                    where c.email_normalizado=? and s.revogada_em is null
+                    """, Integer.class, oficina.email())).isEqualTo(1);
+        } finally {
+            if (midiaId != null) {
+                mvc.perform(delete("/v1/patio/midias/{id}", midiaId)
+                                .header("Authorization", "Bearer " + oficina.adminInterno())
+                                .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                        .andExpect(status().isOk());
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_midias where empresa_id=? and nome_arquivo=?",
+                Integer.class, oficina.empresaId(), nomePublicado)).isZero();
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");
@@ -3011,6 +3096,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PUBLISHED_MEDIA_ID", Long.toString(patioPublishedMediaId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PUBLISHED_MEDIA_NAME", patioPublishedMediaName);
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PUBLISHED_MEDIA_SCREENSHOT", patioPublishedMediaScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_ADMIN_CREDENTIAL", oficina.adminInterno());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_TENANT_ID", Long.toString(oficina.empresaId()));
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_CLIENT_ID", Long.toString(oficina.clienteId()));
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_DIAGNOSIS", "Diagnóstico compartilhado pela oficina via Playwright");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PRIVATE", "SEGREDO INTERNO PLAYWRIGHT");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_APPROVAL_STATUS", "Aguardando aprovação");
