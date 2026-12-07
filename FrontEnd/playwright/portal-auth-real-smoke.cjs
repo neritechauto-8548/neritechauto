@@ -70,6 +70,9 @@ async function main() {
   const patioPrivateMediaId = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID;
   const patioPrivateMediaName = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME;
   const patioPrivateMediaScreenshot = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_SCREENSHOT;
+  const patioPublishedMediaId = process.env.PORTAL_E2E_PATIO_PUBLISHED_MEDIA_ID;
+  const patioPublishedMediaName = process.env.PORTAL_E2E_PATIO_PUBLISHED_MEDIA_NAME;
+  const patioPublishedMediaScreenshot = process.env.PORTAL_E2E_PATIO_PUBLISHED_MEDIA_SCREENSHOT;
   const serviceDiagnosis = process.env.PORTAL_E2E_SERVICE_DIAGNOSIS;
   const servicePrivate = process.env.PORTAL_E2E_SERVICE_PRIVATE;
   const serviceApprovalStatus = process.env.PORTAL_E2E_SERVICE_APPROVAL_STATUS;
@@ -90,7 +93,8 @@ async function main() {
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
       patioVehicleId && patioReceptionScreenshot && patioPrivateMediaId && patioPrivateMediaName &&
-      patioPrivateMediaScreenshot && serviceDiagnosis && servicePrivate &&
+      patioPrivateMediaScreenshot && patioPublishedMediaId && patioPublishedMediaName && patioPublishedMediaScreenshot &&
+      serviceDiagnosis && servicePrivate &&
       serviceApprovalStatus && servicePartsStatus && serviceExecutionStatus && serviceExecutionStarted &&
       serviceReadyStatus && serviceReadyAt && serviceStatusScreenshot,
     'Portal E2E configuration is incomplete.');
@@ -278,6 +282,44 @@ async function main() {
     await expect(page.getByRole('heading', { name: 'Chegadas confirmadas' })).toBeVisible();
     await expect(page.getByText('Veículo recebido pela oficina')).toBeVisible();
     await expect(page.getByText(patioPrivateMediaName, { exact: true })).toHaveCount(0);
+    const patioMediaBff = await page.request.get(`${baseURL}/api/portal/veiculos/${patioVehicleId}/midias`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(patioMediaBff.status(), 200, 'The Portal BFF must list authorized published vehicle media.');
+    assert.match(patioMediaBff.headers()['cache-control'] || '', /no-store/);
+    const patioMediaProjection = await patioMediaBff.json();
+    assert.equal(patioMediaProjection.length, 1, 'Only the published media may appear in the Portal list.');
+    assert.equal(patioMediaProjection[0].id, patioPublishedMediaId);
+    assert.equal(patioMediaProjection[0].nomeArquivo, patioPublishedMediaName);
+    const patioMediaProjectionJson = JSON.stringify(patioMediaProjection);
+    for (const privateField of [patioPrivateMediaName, 'INTERNO', 'caminho_armazenamento', 'tamanho_bytes']) {
+      assert.equal(patioMediaProjectionJson.includes(privateField), false,
+        `The Portal BFF media list must omit ${privateField}.`);
+    }
+    const patioMediaDirect = await page.request.get(
+      `${backendURL}/v1/portal/veiculos/${patioVehicleId}/midias`,
+      { headers: { Authorization: `Bearer ${portalCredential}`, 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(patioMediaDirect.status(), 200, 'The real Portal API must list published vehicle media.');
+    assert.match(patioMediaDirect.headers()['cache-control'] || '', /no-store/);
+    assert.deepEqual(await patioMediaDirect.json(), patioMediaProjection,
+      'The BFF must preserve the sanitized media projection returned by the real API.');
+    const patioMediaDownload = await page.request.get(
+      `${baseURL}/api/portal/veiculos/${patioVehicleId}/midias/${patioPublishedMediaId}/arquivo?vinculo=${encodeURIComponent(officeSwitchVinculoA)}`,
+    );
+    assert.equal(patioMediaDownload.status(), 200, 'The BFF must stream an authorized published image.');
+    assert.match(patioMediaDownload.headers()['cache-control'] || '', /no-store/);
+    assert.equal(patioMediaDownload.headers()['x-content-type-options'], 'nosniff');
+    assert.match(patioMediaDownload.headers()['content-type'] || '', /^image\/png/i);
+    const publishedBytes = await patioMediaDownload.body();
+    assert.deepEqual([...publishedBytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10],
+      'The Portal must stream the original PNG bytes.');
+    const privateMediaViaBff = await page.request.get(
+      `${baseURL}/api/portal/veiculos/${patioVehicleId}/midias/${patioPrivateMediaId}/arquivo?vinculo=${encodeURIComponent(officeSwitchVinculoA)}`,
+    );
+    assert.equal(privateMediaViaBff.status(), 404, 'The BFF must not download internal media through the Portal API.');
+    assert.equal((await privateMediaViaBff.text()).includes(patioPrivateMediaName), false,
+      'The denied media response must not reveal the private file name.');
     const patioHistoryBff = await page.request.get(`${baseURL}/api/portal/veiculos/${patioVehicleId}/recepcoes`, {
       headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
     });
@@ -291,7 +333,13 @@ async function main() {
     );
     assert.equal(privateMediaDirect.status(), 403, 'A Portal credential must not authorize access to the internal media route.');
     assert.doesNotMatch(privateMediaDirect.headers()['content-type'] || '', /^image\//i);
+    const portalPublishedImage = page.getByRole('img', { name: patioPublishedMediaName, exact: true });
+    await expect(portalPublishedImage).toBeVisible();
+    assert.equal(await portalPublishedImage.evaluate((image) => image.complete && image.naturalWidth > 0), true,
+      'The published image must render from the Portal BFF stream.');
+    await expect(page.getByText(patioPrivateMediaName, { exact: true })).toHaveCount(0);
     await page.screenshot({ path: patioPrivateMediaScreenshot, fullPage: true });
+    await page.screenshot({ path: patioPublishedMediaScreenshot, fullPage: true });
 
     await page.goto(`${baseURL}/orcamentos`);
     await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible();

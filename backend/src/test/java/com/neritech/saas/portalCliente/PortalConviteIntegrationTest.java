@@ -32,6 +32,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import java.io.ByteArrayOutputStream;
 import java.net.ServerSocket;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -49,6 +50,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -2225,6 +2228,100 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    void midiaPublicadaDoPatioEExibidaSomenteAoVinculoAutorizado() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT23-MIDIA-PUBLICADA");
+        long veiculo = criarVeiculo(oficina, "PAT2301", "Marca Mídia", "Modelo Mídia");
+        long veiculoOutro = criarVeiculo(oficina, "PAT2302", "Marca Mídia", "Outro veículo");
+        long statusId = criarStatusOs(oficina.empresaId(), "PAT23_ATENDIMENTO");
+        long funcionario = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA mídia publicada',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PAT23" + oficina.empresaId());
+        LocalDateTime entrada = LocalDateTime.now().withNano(0);
+        var criada = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculo, "orcamentistaId", funcionario,
+                                "statusOSId", statusId, "dataEntrada", entrada,
+                                "saidaPrevista", entrada.plusHours(2), "gerarOrdemServico", false))))
+                .andExpect(status().isOk()).andReturn();
+        long atividadeId = json.readTree(criada.getResponse().getContentAsString()).path("data").path("id").asLong();
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+
+        String nomeInterno = "CTPAT23_INTERNO_" + oficina.empresaId() + ".png";
+        String nomePublicado = "CTPAT23_PUBLICADA_" + oficina.empresaId() + ".png";
+        byte[] png = pngSinteticoValido();
+        Long midiaInternaId = null;
+        Long midiaPublicadaId = null;
+        try {
+            midiaInternaId = enviarMidiaPatio(oficina, atividadeId, nomeInterno, png, "INTERNO");
+            midiaPublicadaId = enviarMidiaPatio(oficina, atividadeId, nomePublicado, png, "TODOS");
+            assertThat(jdbc.queryForObject("select visibilidade from public.patio_atividade_midias where empresa_id=? and id=?",
+                    String.class, oficina.empresaId(), midiaPublicadaId)).isEqualTo("TODOS");
+
+            var listagem = mvc.perform(get("/v1/portal/veiculos/{id}/midias", veiculo)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                    .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                    .andExpect(jsonPath("$[0].id").value(Long.toString(midiaPublicadaId)))
+                    .andExpect(jsonPath("$[0].nomeArquivo").value(nomePublicado))
+                    .andExpect(jsonPath("$[0].tipoMime").value("image/png"))
+                    .andReturn();
+            String listagemJson = listagem.getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(listagemJson).doesNotContain(nomeInterno, "INTERNO", "caminho_armazenamento", "tamanho_bytes");
+
+            var arquivoPublico = mvc.perform(get("/v1/portal/veiculos/{veiculoId}/midias/{midiaId}/arquivo",
+                                    veiculo, midiaPublicadaId)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Content-Disposition", "inline; filename=\"midia-" + midiaPublicadaId + ".png\""))
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.IMAGE_PNG))
+                    .andReturn();
+            assertThat(arquivoPublico.getResponse().getContentAsByteArray()).containsExactly(png);
+
+            mvc.perform(get("/v1/portal/veiculos/{veiculoId}/midias/{midiaId}/arquivo", veiculo, midiaInternaId)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/v1/portal/veiculos/{veiculoId}/midias/{midiaId}/arquivo", veiculoOutro, midiaPublicadaId)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/v1/portal/veiculos/{id}/midias", veiculoOutro)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        } finally {
+            if (midiaPublicadaId != null) {
+                mvc.perform(delete("/v1/patio/midias/{id}", midiaPublicadaId)
+                                .header("Authorization", "Bearer " + oficina.adminInterno())
+                                .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                        .andExpect(status().isOk());
+            }
+            if (midiaInternaId != null) {
+                mvc.perform(delete("/v1/patio/midias/{id}", midiaInternaId)
+                                .header("Authorization", "Bearer " + oficina.adminInterno())
+                                .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                        .andExpect(status().isOk());
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_midias where empresa_id=? and nome_arquivo in (?,?)",
+                Integer.class, oficina.empresaId(), nomeInterno, nomePublicado)).isZero();
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");
@@ -2611,6 +2708,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
         Path patioPrivateMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-022-midias-internas-nao-expostas.png");
+        Path patioPublishedMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-023-midia-publicada-autorizada.png");
         Path serviceDiagnosisScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-diagnostico-publicado.png");
         Path serviceStatusScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-andamento-validado.png");
         Path privateQuoteFieldsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png");
@@ -2649,6 +2747,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         portalServerBuilder.environment().put("PORTAL_E2E_LOCAL_HTTP", "true");
         Process portalServer = portalServerBuilder.start();
         long patioPrivateMediaId = -1L;
+        long patioPublishedMediaId = -1L;
         try {
             aguardarPortalPronto(portalServer, frontendPort, log);
             jdbc.update("delete from tentativas_portal where finalidade in ('LOGIN', 'RECUPERACAO')");
@@ -2833,6 +2932,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     .path("data").path("id").asLong();
             assertThat(jdbc.queryForObject("select visibilidade from public.patio_atividade_midias where id=? and empresa_id=?",
                     String.class, patioPrivateMediaId, oficina.empresaId())).isEqualTo("INTERNO");
+            String patioPublishedMediaName = "CTPAT23_PUBLICADA_" + oficina.empresaId() + ".png";
+            patioPublishedMediaId = enviarMidiaPatio(oficina, atividadePatioId, patioPublishedMediaName,
+                    pngSinteticoValido(), "TODOS");
+            assertThat(jdbc.queryForObject("select visibilidade from public.patio_atividade_midias where id=? and empresa_id=?",
+                    String.class, patioPublishedMediaId, oficina.empresaId())).isEqualTo("TODOS");
             ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
                     .directory(frontend.toFile())
                     .redirectErrorStream(true);
@@ -2904,6 +3008,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID", Long.toString(patioPrivateMediaId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME", patioPrivateMediaName);
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_SCREENSHOT", patioPrivateMediaScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PUBLISHED_MEDIA_ID", Long.toString(patioPublishedMediaId));
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PUBLISHED_MEDIA_NAME", patioPublishedMediaName);
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PUBLISHED_MEDIA_SCREENSHOT", patioPublishedMediaScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_DIAGNOSIS", "Diagnóstico compartilhado pela oficina via Playwright");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PRIVATE", "SEGREDO INTERNO PLAYWRIGHT");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_APPROVAL_STATUS", "Aguardando aprovação");
@@ -2941,6 +3048,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
             assertThat(Files.exists(previousOwnerScreenshot)).isTrue();
             assertThat(Files.exists(patioPrivateMediaScreenshot)).isTrue();
+            assertThat(Files.exists(patioPublishedMediaScreenshot)).isTrue();
             assertThat(Files.exists(privateQuoteFieldsScreenshot)).isTrue();
             assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
                     Integer.class, orcamentoId)).isEqualTo(1);
@@ -3066,6 +3174,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                                 .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
                         .andExpect(status().isOk());
             }
+            if (patioPublishedMediaId > 0) {
+                mvc.perform(delete("/v1/patio/midias/{id}", patioPublishedMediaId)
+                                .header("Authorization", "Bearer " + oficina.adminInterno())
+                                .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                        .andExpect(status().isOk());
+            }
             Files.deleteIfExists(log);
         }
     }
@@ -3119,6 +3233,29 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 values (?,?,?,true,true,current_timestamp) returning id
                 """, Long.class, empresaId, codigo.equals("AGUARDANDO_APROVACAO") ? "Aguardando aprovação"
                 : codigo.equals("AGUARDANDO_PECAS") ? "Aguardando peças" : "Etapa interna", codigo);
+    }
+
+    private Long enviarMidiaPatio(PortalLinkAtivo oficina, long atividadeId, String nome, byte[] bytes,
+            String visibilidade) throws Exception {
+        var resposta = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/v1/patio/atividades/{id}/midias", atividadeId)
+                        .file(new MockMultipartFile("arquivo", nome, "image/png", bytes))
+                        .param("visibilidade", visibilidade)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(resposta.getResponse().getContentAsString()).path("data").path("id").asLong();
+    }
+
+    private static byte[] pngSinteticoValido() throws Exception {
+        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(0, 0, 0xFF2463EB);
+        image.setRGB(1, 0, 0xFF14B8A6);
+        image.setRGB(0, 1, 0xFFF59E0B);
+        image.setRGB(1, 1, 0xFFEF4444);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, "png", output)) throw new IllegalStateException("PNG writer unavailable");
+        return output.toByteArray();
     }
 
     private long criarOsComStatus(PortalLinkAtivo oficina, long veiculoId, String numero, long statusId) {

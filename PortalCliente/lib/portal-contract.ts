@@ -40,6 +40,12 @@ export type PortalHistoricoRecepcoes = {
   modelo: string | null;
   recepcoes: Array<{ recebidaEm: string }>;
 };
+export type PortalVeiculoMidia = {
+  id: string;
+  nomeArquivo: string;
+  tipoMime: 'image/png' | 'image/jpeg' | 'image/webp' | 'video/mp4';
+  compartilhadaEm: string;
+};
 
 export type PortalDiagnostico = {
   id: string;
@@ -410,6 +416,23 @@ export function normalizePortalRecepcoes(value: unknown): PortalHistoricoRecepco
     recepcoes.push({ recebidaEm });
   }
   return { placa, marca, modelo, recepcoes };
+}
+
+export function normalizePortalMidias(value: unknown): PortalVeiculoMidia[] | null {
+  if (!Array.isArray(value) || value.length > 100) return null;
+  const permitidos = new Set(['image/png', 'image/jpeg', 'image/webp', 'video/mp4']);
+  const midias: PortalVeiculoMidia[] = [];
+  for (const raw of value) {
+    const item = object(raw);
+    const id = item ? nullableText(item.id, 19) : undefined;
+    const nomeArquivo = item ? nullableText(item.nomeArquivo, 255) : undefined;
+    const tipoMime = item ? nullableText(item.tipoMime, 40) : undefined;
+    const compartilhadaEm = item ? nullableText(item.compartilhadaEm, 40) : undefined;
+    if (!id || !validId(id) || !nomeArquivo || !tipoMime || !permitidos.has(tipoMime) ||
+        !compartilhadaEm || !Number.isFinite(Date.parse(compartilhadaEm))) return null;
+    midias.push({ id, nomeArquivo, tipoMime: tipoMime as PortalVeiculoMidia['tipoMime'], compartilhadaEm });
+  }
+  return midias;
 }
 
 export function normalizePortalDiagnosticos(value: unknown): PortalDiagnostico[] | null {

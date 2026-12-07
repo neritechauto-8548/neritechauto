@@ -155,6 +155,70 @@ export async function requestBackendPdf(
   }
 }
 
+export async function requestBackendMedia(
+  endpointPath: string, options: { token: string; vinculoId: string }
+): Promise<{ status: number; data: Uint8Array | null; mime: string | null }> {
+  const root = process.env.PORTAL_BACKEND_URL;
+  if (!root) return { status: 503, data: null, mime: null };
+  try {
+    const rootUrl = new URL(root);
+    const local = ['localhost', '127.0.0.1'].includes(rootUrl.hostname);
+    const localHttpAllowed = process.env.NODE_ENV !== 'production' || process.env.PORTAL_E2E_LOCAL_HTTP === 'true';
+    if (rootUrl.protocol !== 'https:' && !(localHttpAllowed && local && rootUrl.protocol === 'http:')) {
+      return { status: 503, data: null, mime: null };
+    }
+    if (rootUrl.username || rootUrl.password || rootUrl.search || rootUrl.hash ||
+        !endpointPath.startsWith('/') || endpointPath.startsWith('//') || !validId(options.vinculoId)) {
+      return { status: 503, data: null, mime: null };
+    }
+    const basePath = rootUrl.pathname.replace(/\/$/, '');
+    const url = new URL(basePath + endpointPath, rootUrl.origin);
+    if (url.origin !== rootUrl.origin) return { status: 503, data: null, mime: null };
+    const response = await fetch(url, {
+      method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(20000), redirect: 'manual',
+      headers: { Accept: 'image/png,image/jpeg,image/webp,video/mp4', Authorization: `Bearer ${options.token}`,
+        'X-Portal-Vinculo': options.vinculoId },
+    });
+    if (response.status >= 300 && response.status < 400) return { status: 502, data: null, mime: null };
+    if (!response.ok) return { status: response.status, data: null, mime: null };
+    const mime = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() ?? '';
+    const allowed = new Set(['image/png', 'image/jpeg', 'image/webp', 'video/mp4']);
+    if (!allowed.has(mime)) return { status: 502, data: null, mime: null };
+    const length = Number(response.headers.get('content-length'));
+    if (Number.isFinite(length) && (length < 1 || length > 30 * 1024 * 1024)) {
+      return { status: 502, data: null, mime: null };
+    }
+    if (!response.body) return { status: 502, data: null, mime: null };
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > 30 * 1024 * 1024) {
+          await reader.cancel();
+          return { status: 502, data: null, mime: null };
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (total < 1) return { status: 502, data: null, mime: null };
+    const data = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      data.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { status: response.status, data, mime };
+  } catch {
+    return { status: 503, data: null, mime: null };
+  }
+}
+
 export async function portalCredential():Promise<string|null>{
   const cookieStore=await cookies();
   return cookieStore.get(COOKIE_NAME)?.value ?? null;

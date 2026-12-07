@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, CarFront } from 'lucide-react';
-import type { PortalHistoricoRecepcoes } from '@/lib/portal-contract';
+import type { PortalHistoricoRecepcoes, PortalVeiculoMidia } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePortalContext } from '@/components/portal-shell';
 
@@ -16,6 +16,7 @@ export default function HistoricoRecepcoesPage() {
   const router = useRouter();
   const { oficina } = usePortalContext();
   const [historico, setHistorico] = useState<PortalHistoricoRecepcoes | null>(null);
+  const [midias, setMidias] = useState<PortalVeiculoMidia[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -24,19 +25,29 @@ export default function HistoricoRecepcoesPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`/api/portal/veiculos/${id}/recepcoes`, {
-        cache: 'no-store', signal, headers: { 'X-Portal-Vinculo': oficina.vinculoId },
-      });
-      if (response.status === 401) {
+      const headers = { 'X-Portal-Vinculo': oficina.vinculoId };
+      const [response, responseMidias] = await Promise.all([
+        fetch(`/api/portal/veiculos/${id}/recepcoes`, { cache: 'no-store', signal, headers }),
+        fetch(`/api/portal/veiculos/${id}/midias`, { cache: 'no-store', signal, headers }),
+      ]);
+      if (response.status === 401 || responseMidias.status === 401) {
         router.replace(`/login?next=${encodeURIComponent(`/veiculos/${id}`)}`);
         return;
       }
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        setError(typeof body?.message === 'string' ? body.message : 'Não foi possível carregar as recepções.');
+      const [body, bodyMidias] = await Promise.all([
+        response.json().catch(() => null), responseMidias.json().catch(() => null),
+      ]);
+      if (!response.ok || !responseMidias.ok) {
+        const erroApi = !response.ok ? body : bodyMidias;
+        setError(typeof erroApi?.message === 'string' ? erroApi.message : 'Não foi possível carregar o histórico do veículo.');
+        return;
+      }
+      if (!Array.isArray(bodyMidias)) {
+        setError('Não foi possível validar as mídias compartilhadas deste veículo.');
         return;
       }
       setHistorico(body as PortalHistoricoRecepcoes);
+      setMidias(bodyMidias as PortalVeiculoMidia[]);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === 'AbortError') return;
       setError('Falha de conexão ao consultar as recepções. Tente novamente.');
@@ -90,6 +101,32 @@ export default function HistoricoRecepcoesPage() {
                 </CardContent></Card>
               </div>
             ))}
+          </div>
+        </section>
+      )}
+      {!loading && !error && midias.length > 0 && oficina && (
+        <section className="portal-shared-media" aria-label="Fotos e vídeos compartilhados pela oficina">
+          <h2>Mídias compartilhadas</h2>
+          <div className="portal-media-grid" role="list">
+            {midias.map((midia) => {
+              const src = `/api/portal/veiculos/${id}/midias/${midia.id}/arquivo?vinculo=${encodeURIComponent(oficina.vinculoId)}`;
+              return (
+                <article className="portal-media-card" key={midia.id} role="listitem">
+                  {midia.tipoMime === 'video/mp4' ? (
+                    <video controls preload="metadata" aria-label={midia.nomeArquivo}>
+                      <source src={src} type={midia.tipoMime} />
+                      Seu navegador não reproduz este vídeo.
+                    </video>
+                  ) : (
+                    <img src={src} alt={midia.nomeArquivo} loading="lazy" />
+                  )}
+                  <div>
+                    <p>{midia.nomeArquivo}</p>
+                    <time dateTime={midia.compartilhadaEm}>{dateTime.format(new Date(midia.compartilhadaEm))}</time>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}
