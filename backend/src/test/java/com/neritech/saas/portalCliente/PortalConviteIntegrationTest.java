@@ -222,6 +222,99 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 Long.parseLong(vinculoPendente))).isEqualTo("REVOGADO");
     }
 
+    @Test
+    void vinculoESeletorNaoConfiavelIsolaVeiculosEEstadosInativosBloqueiamDados() throws Exception {
+        PortalLinkAtivo oficinaA = criarVinculoAtivo("ESCOPO-A");
+        PortalLinkAtivo oficinaB = criarVinculoAtivo("ESCOPO-B");
+        criarVeiculo(oficinaA, "AAA1A11", "Marca A", "Modelo A");
+        criarVeiculo(oficinaB, "BBB2B22", "Marca B", "Modelo B");
+
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "0").param("size", "10"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].placa").value("AAA1A11"))
+                .andExpect(jsonPath("$.items[0].marca").value("Marca A"))
+                .andExpect(jsonPath("$.items[0].imagemDocumentoId").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[0].quilometragemRegistradaEm").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[0].observacoes").doesNotExist());
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaB.credencial())
+                        .header("X-Portal-Vinculo", oficinaB.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].placa").value("BBB2B22"));
+
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaA.credencial()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", "vinculo-inventado"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaB.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/veiculos").header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/v1/portal/oficinas/{idVinculo}/selecionar", oficinaB.vinculoId())
+                        .header("Authorization", "Bearer " + oficinaA.credencial()))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/v1/clientes/{clienteId}/acesso-portal/{vinculoId}/estado",
+                        oficinaA.clienteId(), oficinaA.vinculoId())
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("estado", "SUSPENSO"))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaB.credencial())
+                        .header("X-Portal-Vinculo", oficinaB.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].placa").value("BBB2B22"));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/v1/clientes/{clienteId}/acesso-portal/{vinculoId}/estado",
+                        oficinaB.clienteId(), oficinaB.vinculoId())
+                        .header("Authorization", "Bearer " + oficinaB.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaB.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("estado", "REVOGADO", "motivo", "Acesso encerrado"))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaB.credencial())
+                        .header("X-Portal-Vinculo", oficinaB.vinculoId()))
+                .andExpect(status().isForbidden());
+    }
+
+    private PortalLinkAtivo criarVinculoAtivo(String identificador) throws Exception {
+        long empresaId = empresa(identificador);
+        String email = "cliente-" + identificador.toLowerCase() + "-" + empresaId + "@example.invalid";
+        long clienteId = cliente(empresaId, email);
+        String admin = login(empresaId, "admin-" + identificador.toLowerCase() + "-" + empresaId + "@example.invalid", "ADMIN");
+        String vinculoId = emitirConvite(admin, empresaId, clienteId, email);
+        String token = tokenOutbox(Long.parseLong(vinculoId));
+        var ativacao = mvc.perform(post("/v1/portal/auth/ativar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token, "nome", "Cliente " + identificador,
+                                "senha", "frase externa segura " + identificador + " 2026", "aceite", true))))
+                .andExpect(status().isOk()).andReturn();
+        String credencial = json.readTree(ativacao.getResponse().getContentAsString()).path("credencial").asText();
+        assertThat(credencial).isNotBlank();
+        return new PortalLinkAtivo(empresaId, clienteId, vinculoId, email, credencial, admin);
+    }
+
+    private void criarVeiculo(PortalLinkAtivo oficina, String placa, String marca, String modelo) {
+        jdbc.queryForObject("""
+                INSERT INTO public.veiculos
+                    (empresa_id, cliente_id, placa, marca_informada, modelo_informado,
+                     versao_informada, ano_fabricacao_informado, ano_modelo_informado,
+                     quilometragem_atual, status, data_cadastro)
+                VALUES (?, ?, ?, ?, ?, 'Versão sintética', 2020, 2021, 12345, 'ATIVO', CURRENT_TIMESTAMP)
+                RETURNING id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), placa, marca, modelo);
+    }
+
+    private record PortalLinkAtivo(long empresaId, long clienteId, String vinculoId, String email,
+                                   String credencial, String adminInterno) {
+    }
+
     private long empresa(String nome) {
         long id = jdbc.queryForObject("""
                 insert into empresa(cnpj,nome_fantasia,razao_social,ativo,data_cadastro,empresa_principal)

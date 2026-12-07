@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,10 +18,13 @@ import java.util.List;
 public class PortalAuthController {
     private final PortalAuthService authService;
     private final PortalConviteService conviteService;
+    private final PortalEscopoService escopoService;
 
-    public PortalAuthController(PortalAuthService authService, PortalConviteService conviteService) {
+    public PortalAuthController(PortalAuthService authService, PortalConviteService conviteService,
+                                PortalEscopoService escopoService) {
         this.authService = authService;
         this.conviteService = conviteService;
+        this.escopoService = escopoService;
     }
 
     @PostMapping("/auth/login")
@@ -66,5 +70,13 @@ public class PortalAuthController {
     public ResponseEntity<List<PortalOficinaResposta>> oficinas(@AuthenticationPrincipal PortalPrincipal principal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(authService.consultarSessao(principal).oficinas());
+    }
+
+    @PostMapping("/oficinas/{idVinculo}/selecionar")
+    public ResponseEntity<PortalOficinaSelecionadaResposta> selecionarOficina(
+            @AuthenticationPrincipal PortalPrincipal principal, @PathVariable String idVinculo) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, idVinculo);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                new PortalOficinaSelecionadaResposta(Long.toString(escopo.vinculoId()), escopo.nomeOficina(), "ATIVO"));
     }
 }
