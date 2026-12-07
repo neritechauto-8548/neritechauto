@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -29,7 +30,8 @@ public class PortalAgendamentoOficinaService {
                    coalesce(nullif(v.modelo_informado, ''), modelo.nome) as modelo,
                    w.data_preferida, w.periodo_preferido, w.servicos_desejados, w.observacoes, w.status,
                    w.agendamento_gerado_id, a.data_agendamento, a.hora_inicio, a.hora_fim, w.data_cadastro,
-                   w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta, w.versao
+                   w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta,
+                   w.contraproposta_expira_em, w.versao
             from public.agd_lista_espera w
             join public.agd_solicitacoes_portal_idempotencia chave
               on chave.lista_espera_id=w.id and chave.empresa_id=w.empresa_id and chave.cliente_id=w.cliente_id
@@ -128,13 +130,15 @@ public class PortalAgendamentoOficinaService {
         if (!"AGUARDANDO".equals(pedido.status()) && !"CONTRAPROPOSTO".equals(pedido.status())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta solicitação não aceita outra contraproposta.");
         }
-        validarHorario(request.dataAgendamento(), request.horaInicio(), request.horaFim());
+        validarHorario(request.dataAgendamento(), request.horaInicio(), request.horaFim(), request.expiraEm());
+        OffsetDateTime expiraEm = request.expiraEm().atZone(ZONA_NEGOCIO).toOffsetDateTime();
         int alteradas = jdbc.update("""
                 update public.agd_lista_espera
                 set status='CONTRAPROPOSTO', data_contraproposta=?, hora_inicio_contraproposta=?,
-                    hora_fim_contraproposta=?, data_atualizacao=current_timestamp, versao=versao+1
+                    hora_fim_contraproposta=?, contraproposta_expira_em=?,
+                    data_atualizacao=current_timestamp, versao=versao+1
                 where id=? and empresa_id=? and cliente_id=? and status in ('AGUARDANDO','CONTRAPROPOSTO')
-                """, request.dataAgendamento(), request.horaInicio(), request.horaFim(),
+                """, request.dataAgendamento(), request.horaInicio(), request.horaFim(), expiraEm,
                 solicitacaoId, empresaId, pedido.clienteId());
         if (alteradas != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A solicitação mudou enquanto era atualizada.");
@@ -151,7 +155,7 @@ public class PortalAgendamentoOficinaService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação do Portal não encontrada."));
     }
 
-    private void validarHorario(LocalDate data, LocalTime inicio, LocalTime fim) {
+    private void validarHorario(LocalDate data, LocalTime inicio, LocalTime fim, LocalDateTime expiraEm) {
         LocalDateTime agora = LocalDateTime.now(ZONA_NEGOCIO);
         if (data.isBefore(agora.toLocalDate()) || !LocalDateTime.of(data, inicio).isAfter(agora)) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -164,6 +168,10 @@ public class PortalAgendamentoOficinaService {
         if (Duration.between(inicio, fim).toMinutes() < 1) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "O horário precisa ter pelo menos um minuto.");
+        }
+        if (!expiraEm.atZone(ZONA_NEGOCIO).toOffsetDateTime().isAfter(OffsetDateTime.now(ZONA_NEGOCIO))) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Informe até quando a contraproposta ficará disponível para aceite.");
         }
     }
 
@@ -182,7 +190,8 @@ public class PortalAgendamentoOficinaService {
                 rs.getObject("hora_fim", LocalTime.class), rs.getTimestamp("data_cadastro").toLocalDateTime(),
                 rs.getObject("data_contraproposta", LocalDate.class),
                 rs.getObject("hora_inicio_contraproposta", LocalTime.class),
-                rs.getObject("hora_fim_contraproposta", LocalTime.class), rs.getInt("versao"));
+                rs.getObject("hora_fim_contraproposta", LocalTime.class),
+                rs.getObject("contraproposta_expira_em", OffsetDateTime.class), rs.getInt("versao"));
     }
 
     private record PedidoPendente(long clienteId, long veiculoId, java.time.LocalDate dataPreferida,

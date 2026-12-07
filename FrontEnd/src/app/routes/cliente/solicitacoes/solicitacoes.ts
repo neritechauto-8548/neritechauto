@@ -45,6 +45,7 @@ export class SolicitacoesAgendamento {
   dataContrapropostaPortal='';
   horaInicioContrapropostaPortal='14:00';
   horaFimContrapropostaPortal='15:00';
+  expiraEmContrapropostaPortal='';
   salvandoPortal=false;
   salvandoStatus=false;
   empresaAtual='Empresa autenticada';
@@ -67,6 +68,11 @@ export class SolicitacoesAgendamento {
   get dataPreferidaMinima():string{
     const hoje=new Date();
     return `${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,'0')}-${String(hoje.getDate()).padStart(2,'0')}`;
+  }
+  get expiraEmContrapropostaMinimaPortal():string{
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+    const value=(type:string)=>parts.find(part=>part.type===type)?.value||'';
+    return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`;
   }
   get podeTratarSolicitacoes():boolean{
     return !!(this.permissions.getPermission('ADMIN')||this.permissions.getPermission('GERAL_AGENDAMENTO_EDITAR'));
@@ -154,6 +160,9 @@ export class SolicitacoesAgendamento {
   }
   periodoPortal(periodo:string):string{return periodo==='MANHA'?'Manhã':'Tarde';}
   dataPortal(data:string):string{return data.split('-').reverse().join('/');}
+  dataHoraPortal(data:string):string{
+    return new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(data));
+  }
   abrirConfirmacaoPortal(pedido:PortalAgendamentoOficinaResponse):void{
     if(!this.podeTratarSolicitacoes||pedido.status!=='AGUARDANDO')return;
     this.pedidoPortalSelecionado=pedido;
@@ -208,6 +217,7 @@ export class SolicitacoesAgendamento {
     this.dataContrapropostaPortal=pedido.dataContraproposta||pedido.dataPreferida;
     this.horaInicioContrapropostaPortal=pedido.horaInicioContraproposta?.slice(0,5)||'14:00';
     this.horaFimContrapropostaPortal=pedido.horaFimContraproposta?.slice(0,5)||'15:00';
+    this.expiraEmContrapropostaPortal=pedido.expiraEm?this.dataHoraLocalPortal(pedido.expiraEm):'';
     this.mostrarContrapropostaPortal=true;
   }
   fecharContrapropostaPortal():void{
@@ -218,7 +228,8 @@ export class SolicitacoesAgendamento {
     const pedido=this.pedidoPortalSelecionado;
     if(!pedido||this.salvandoPortal||!this.podeTratarSolicitacoes)return;
     const request:PortalAgendamentoContrapropostaRequest={dataAgendamento:this.dataContrapropostaPortal,
-      horaInicio:this.horaInicioContrapropostaPortal,horaFim:this.horaFimContrapropostaPortal};
+      horaInicio:this.horaInicioContrapropostaPortal,horaFim:this.horaFimContrapropostaPortal,
+      expiraEm:this.expiraEmContrapropostaPortal};
     this.salvandoPortal=true;
     this.agendamentos.proporContrapropostaPortal(pedido.id,request).subscribe({
       next:atualizada=>{
@@ -235,5 +246,10 @@ export class SolicitacoesAgendamento {
   private mesmoDia(data:string,dia:Date):boolean{
     const partes=data?.slice(0,10).split('-').map(Number);
     return !!partes&&partes.length===3&&partes[0]===dia.getFullYear()&&partes[1]-1===dia.getMonth()&&partes[2]===dia.getDate();
+  }
+  private dataHoraLocalPortal(data:string):string{
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(data));
+    const value=(type:string)=>parts.find(part=>part.type===type)?.value||'';
+    return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`;
   }
 }

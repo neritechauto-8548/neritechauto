@@ -52,6 +52,7 @@
                 <p>Preferência: {{dataPortal(pedido.dataPreferida)}} · {{periodoPortal(pedido.periodoPreferido)}}</p>
                 @if(pedido.dataAgendamento&&pedido.horaInicio&&pedido.horaFim){<p>Horário reservado: {{dataPortal(pedido.dataAgendamento)}} · {{pedido.horaInicio.slice(0,5)}}–{{pedido.horaFim.slice(0,5)}}</p>}
                 @if(pedido.dataContraproposta&&pedido.horaInicioContraproposta&&pedido.horaFimContraproposta){<p><strong>Opção enviada ao cliente:</strong> {{dataPortal(pedido.dataContraproposta)}} · {{pedido.horaInicioContraproposta.slice(0,5)}}–{{pedido.horaFimContraproposta.slice(0,5)}}</p>}
+                @if(pedido.status==='CONTRAPROPOSTO'){<p><strong>Disponível até:</strong> {{pedido.expiraEm?dataHoraPortal(pedido.expiraEm):'prazo não informado — reenvie a opção'}} (horário de Brasília)</p>}
                 @if(pedido.observacoes){<p>Observações do cliente: {{pedido.observacoes}}</p>}
               </div>
               @if(pedido.status==='AGUARDANDO'&&podeTratarSolicitacoes){
@@ -155,6 +156,9 @@
       <label for="portal-counter-end">Fim</label>
       <input id="portal-counter-end" name="portalCounterEnd" type="time" [(ngModel)]="horaFimContrapropostaPortal"
         [min]="horaInicioContrapropostaPortal" required [disabled]="salvandoPortal" />
+      <label for="portal-counter-expira">Disponível para aceite até (horário de Brasília)</label>
+      <input id="portal-counter-expira" name="portalCounterExpiry" type="datetime-local" [(ngModel)]="expiraEmContrapropostaPortal"
+        [min]="expiraEmContrapropostaMinimaPortal" required [disabled]="salvandoPortal" />
       <footer><button type="button" (click)="fecharContrapropostaPortal()" [disabled]="salvandoPortal">Voltar</button><button type="submit" class="confirm-request" [disabled]="salvandoPortal">{{salvandoPortal?'Enviando…':'Enviar opção ao cliente'}}</button></footer>
     </form>
   }

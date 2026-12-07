@@ -50,6 +50,7 @@ export type PortalPedidoAgendamento = {
   dataContraproposta: string | null;
   horaInicioContraproposta: string | null;
   horaFimContraproposta: string | null;
+  expiraEm: string | null;
   versao: number;
 };
 export type PortalHistoricoRecepcoes = {
@@ -444,6 +445,7 @@ export function normalizePortalPedidoAgendamento(value: unknown): PortalPedidoAg
   const dataContraproposta = nullableText(item.dataContraproposta, 10);
   const horaInicioContraproposta = nullableText(item.horaInicioContraproposta, 8);
   const horaFimContraproposta = nullableText(item.horaFimContraproposta, 8);
+  const expiraEm = nullableText(item.expiraEm, 40);
   const versao = item.versao;
   const temAgendamento = dataAgendamento !== null && horaInicio !== null && horaFim !== null;
   const temContraproposta = dataContraproposta !== null && horaInicioContraproposta !== null && horaFimContraproposta !== null;
@@ -459,6 +461,7 @@ export function normalizePortalPedidoAgendamento(value: unknown): PortalPedidoAg
         !/^\d{2}:\d{2}(:\d{2})?$/.test(horaInicio) || !/^\d{2}:\d{2}(:\d{2})?$/.test(horaFim))) ||
       ((!temAgendamento) && (dataAgendamento !== null || horaInicio !== null || horaFim !== null)) ||
       dataContraproposta === undefined || horaInicioContraproposta === undefined || horaFimContraproposta === undefined ||
+      expiraEm === undefined || (expiraEm !== null && !Number.isFinite(Date.parse(expiraEm))) ||
       (temContraproposta && (!/^\d{4}-\d{2}-\d{2}$/.test(dataContraproposta) ||
         !/^\d{2}:\d{2}(:\d{2})?$/.test(horaInicioContraproposta) || !/^\d{2}:\d{2}(:\d{2})?$/.test(horaFimContraproposta))) ||
       (!temContraproposta && (dataContraproposta !== null || horaInicioContraproposta !== null || horaFimContraproposta !== null)) ||
@@ -466,7 +469,7 @@ export function normalizePortalPedidoAgendamento(value: unknown): PortalPedidoAg
   return { id, veiculoId, dataPreferida, periodoPreferido: periodoPreferido as PortalPedidoAgendamento['periodoPreferido'],
     servicoDesejado, observacoes, status: status as PortalPedidoAgendamento['status'], solicitadaEm, repetida,
     dataAgendamento, horaInicio, horaFim, dataContraproposta, horaInicioContraproposta,
-    horaFimContraproposta, versao: versao as number };
+    horaFimContraproposta, expiraEm, versao: versao as number };
 }
 
 export function normalizePortalPedidosAgendamento(value: unknown): PortalPedidoAgendamento[] | null {

@@ -9,6 +9,7 @@ const required = [
   'PORTAL_AGENDA_OFFICE_REFUSE_ID',
   'PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_ID',
   'PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_DATE',
+  'PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_EXPIRA_EM',
   'PORTAL_AGENDA_OFFICE_SCREENSHOT',
 ];
 for (const name of required) {
@@ -20,6 +21,7 @@ const confirmationId = process.env.PORTAL_AGENDA_OFFICE_CONFIRM_ID;
 const refusalId = process.env.PORTAL_AGENDA_OFFICE_REFUSE_ID;
 const counterproposalId = process.env.PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_ID;
 const counterproposalDate = process.env.PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_DATE;
+const counterproposalExpiry = process.env.PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_EXPIRA_EM;
 
 (async () => {
   const launchOptions = { headless: true,
@@ -93,6 +95,7 @@ const counterproposalDate = process.env.PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_DATE
     await page.locator('#portal-counter-date').fill(counterproposalDate);
     await page.locator('#portal-counter-start').fill('14:00');
     await page.locator('#portal-counter-end').fill('15:00');
+    await page.locator('#portal-counter-expira').fill(counterproposalExpiry);
     const counterproposalResponsePromise = page.waitForResponse(response =>
       response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(`/solicitacoes-portal/${counterproposalId}/contraproposta`));
     await page.getByRole('button', { name: 'Enviar opção ao cliente' }).click();
@@ -101,9 +104,11 @@ const counterproposalDate = process.env.PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_DATE
     const counterproposal = await counterproposalResponse.json();
     assert.equal(counterproposal.data.status, 'CONTRAPROPOSTO');
     assert.equal(counterproposal.data.dataContraproposta, counterproposalDate);
+    assert.ok(Date.parse(counterproposal.data.expiraEm) > Date.now(), 'o prazo de aceite deve ser futuro');
     assert.equal(counterproposal.data.agendamentoId, null);
     await counterproposalCard.getByText(/Aguardando aceite do cliente/).waitFor();
     await counterproposalCard.getByText(new RegExp(counterproposalDate.split('-').reverse().join('/'))).waitFor();
+    await counterproposalCard.getByText(/Disponível até/).waitFor();
 
     assert.deepEqual(pageErrors, [], 'a interface não deve lançar erros de execução');
     await page.locator('.p-toast-message').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});

@@ -24,6 +24,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.HexFormat;
 import java.util.List;
@@ -49,7 +50,8 @@ public class PortalAgendamentoService {
                 select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
                        w.observacoes, w.status, w.data_cadastro,
                        a.data_agendamento, a.hora_inicio, a.hora_fim,
-                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta, w.versao
+                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta,
+                       w.contraproposta_expira_em, w.versao
                 from public.agd_lista_espera w
                 left join public.agd_agendamentos a on a.id=w.agendamento_gerado_id
                     and a.empresa_id=w.empresa_id and a.cliente_id=w.cliente_id and a.veiculo_id=w.veiculo_id
@@ -64,7 +66,8 @@ public class PortalAgendamentoService {
                 rs.getObject("hora_fim", java.time.LocalTime.class),
                 rs.getObject("data_contraproposta", LocalDate.class),
                 rs.getObject("hora_inicio_contraproposta", LocalTime.class),
-                rs.getObject("hora_fim_contraproposta", LocalTime.class), rs.getInt("versao")),
+                rs.getObject("hora_fim_contraproposta", LocalTime.class),
+                rs.getObject("contraproposta_expira_em", OffsetDateTime.class), rs.getInt("versao")),
                 escopo.empresaId(), escopo.clienteId());
     }
 
@@ -153,7 +156,8 @@ public class PortalAgendamentoService {
             PortalAgendamentoAceitarContrapropostaRequest request) {
         List<Contraproposta> propostas = jdbc.query("""
                 select w.cliente_id, w.veiculo_id, w.servicos_desejados, w.observacoes, w.status, w.versao,
-                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta
+                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta,
+                       w.contraproposta_expira_em
                 from public.agd_lista_espera w
                 where w.id=? and w.empresa_id=? and w.cliente_id=?
                 for update
@@ -161,7 +165,8 @@ public class PortalAgendamentoService {
                 rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status"),
                 rs.getInt("versao"), rs.getObject("data_contraproposta", LocalDate.class),
                 rs.getObject("hora_inicio_contraproposta", LocalTime.class),
-                rs.getObject("hora_fim_contraproposta", LocalTime.class)),
+                rs.getObject("hora_fim_contraproposta", LocalTime.class),
+                rs.getObject("contraproposta_expira_em", OffsetDateTime.class)),
                 solicitacaoId, escopo.empresaId(), escopo.clienteId());
         Contraproposta proposta = propostas.stream().findFirst().orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação de agendamento não encontrada."));
@@ -172,6 +177,10 @@ public class PortalAgendamentoService {
         if (request.versaoProposta() != proposta.versao()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A contraproposta foi atualizada. Atualize os pedidos antes de responder.");
+        }
+        if (proposta.expiraEm() == null || !proposta.expiraEm().isAfter(OffsetDateTime.now(ZONA_NEGOCIO))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A contraproposta expirou ou precisa ser reenviada com prazo de aceite.");
         }
         validarHorarioContraproposto(proposta.data(), proposta.horaInicio(), proposta.horaFim());
         associarTenantAteFimDaTransacao(escopo.empresaId());
@@ -239,7 +248,8 @@ public class PortalAgendamentoService {
                 select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
                        w.observacoes, w.status, w.data_cadastro,
                        a.data_agendamento, a.hora_inicio, a.hora_fim,
-                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta, w.versao
+                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta,
+                       w.contraproposta_expira_em, w.versao
                 from public.agd_lista_espera w
                 left join public.agd_agendamentos a on a.id=w.agendamento_gerado_id
                     and a.empresa_id=w.empresa_id and a.cliente_id=w.cliente_id and a.veiculo_id=w.veiculo_id
@@ -253,7 +263,8 @@ public class PortalAgendamentoService {
                 rs.getObject("hora_fim", LocalTime.class),
                 rs.getObject("data_contraproposta", LocalDate.class),
                 rs.getObject("hora_inicio_contraproposta", LocalTime.class),
-                rs.getObject("hora_fim_contraproposta", LocalTime.class), rs.getInt("versao")),
+                rs.getObject("hora_fim_contraproposta", LocalTime.class),
+                rs.getObject("contraproposta_expira_em", OffsetDateTime.class), rs.getInt("versao")),
                 id, escopo.empresaId(), escopo.clienteId());
     }
 
@@ -271,5 +282,6 @@ public class PortalAgendamentoService {
 
     private record IdempotenciaPersistida(String payloadHash, long listaEsperaId) {}
     private record Contraproposta(long clienteId, long veiculoId, String servicoDesejado, String observacoes,
-                                  String status, int versao, LocalDate data, LocalTime horaInicio, LocalTime horaFim) {}
+                                  String status, int versao, LocalDate data, LocalTime horaInicio,
+                                  LocalTime horaFim, OffsetDateTime expiraEm) {}
 }

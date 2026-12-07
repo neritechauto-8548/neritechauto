@@ -21,6 +21,16 @@ function formatarData(data: string) {
   return `${dia}/${mes}/${ano}`;
 }
 
+function formatarDataHora(data: string) {
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
+  }).format(new Date(data));
+}
+
+function contrapropostaIndisponivel(pedido: PortalPedidoAgendamento) {
+  return !pedido.expiraEm || Date.parse(pedido.expiraEm) <= Date.now();
+}
+
 const statusLabel: Record<PortalPedidoAgendamento['status'], string> = {
   AGUARDANDO: 'Aguardando confirmação da oficina',
   NOTIFICADO: 'Disponibilidade informada pela oficina',
@@ -233,6 +243,7 @@ export default function AgendamentosPage() {
           <div className="portal-vehicle-list" role="list">
             {pedidos.map((pedido) => {
               const veiculo = veiculos.find((item) => item.id === pedido.veiculoId);
+              const contrapropostaExpirada = pedido.status === 'CONTRAPROPOSTO' && contrapropostaIndisponivel(pedido);
               return (
                 <Card key={pedido.id} role="listitem" data-testid={`portal-agendamento-${pedido.id}`} aria-label={`Pedido ${formatarData(pedido.dataPreferida)}`}>
                   <CardContent>
@@ -249,13 +260,15 @@ export default function AgendamentosPage() {
                           <p className="m-0 text-sm leading-6 text-amber-950"><time dateTime={`${pedido.dataContraproposta}T${pedido.horaInicioContraproposta}`}>
                             Opção da oficina: {formatarData(pedido.dataContraproposta)} · {pedido.horaInicioContraproposta.slice(0, 5)}–{pedido.horaFimContraproposta.slice(0, 5)}
                           </time></p>
-                          <Button type="button" disabled={respondendo !== null} onClick={() => void aceitarContraproposta(pedido)}>
-                            {respondendo === pedido.id ? 'Confirmando…' : 'Aceitar horário proposto'}
+                          {pedido.expiraEm ? <p className="m-0 text-sm text-amber-950">Disponível até {formatarDataHora(pedido.expiraEm)} (horário de Brasília).</p> :
+                            <p className="m-0 text-sm text-amber-950">Esta opção não tem prazo de aceite. Peça à oficina que envie novamente uma contraproposta.</p>}
+                          <Button type="button" disabled={respondendo !== null || contrapropostaExpirada} onClick={() => void aceitarContraproposta(pedido)}>
+                            {respondendo === pedido.id ? 'Confirmando…' : contrapropostaExpirada ? 'Opção não disponível' : 'Aceitar horário proposto'}
                           </Button>
                         </div>
                       )}
                       {pedido.observacoes && <p>{pedido.observacoes}</p>}
-                      <p><Clock3 size={14} aria-hidden="true" /> {statusLabel[pedido.status]}</p>
+                      <p><Clock3 size={14} aria-hidden="true" /> {contrapropostaExpirada ? 'Contraproposta expirada ou prazo ausente' : statusLabel[pedido.status]}</p>
                     </div>
                   </CardContent>
                 </Card>

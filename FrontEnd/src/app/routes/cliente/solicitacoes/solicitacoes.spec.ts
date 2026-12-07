@@ -30,7 +30,7 @@ describe('Solicitações dos clientes',()=>{
     placa:'ABC1D23',marca:'Toyota',modelo:'Corolla',dataPreferida:'2026-11-20',periodoPreferido:'MANHA',
     servicoDesejado:'Revisão preventiva',observacoes:'Ruído ao ligar',status:'AGUARDANDO',agendamentoId:null,
     dataAgendamento:null,horaInicio:null,horaFim:null,solicitadaEm:'2026-11-12T10:00:00',
-    dataContraproposta:null,horaInicioContraproposta:null,horaFimContraproposta:null,versao:0};
+    dataContraproposta:null,horaInicioContraproposta:null,horaFimContraproposta:null,expiraEm:null,versao:0};
 
   function criarComponente(lista=of(solicitacoes)){
     solicitacoesService={
@@ -43,7 +43,7 @@ describe('Solicitações dos clientes',()=>{
       recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
       proporContrapropostaPortal:jasmine.createSpy('proporContrapropostaPortal').and.returnValue(of({...pedidoPortal,
         status:'CONTRAPROPOSTO',dataContraproposta:'2026-11-21',horaInicioContraproposta:'14:00:00',
-        horaFimContraproposta:'15:00:00',versao:1})),
+        horaFimContraproposta:'15:00:00',expiraEm:'2026-11-20T12:00:00-03:00',versao:1})),
     };
     confirmationService=new ConfirmationService();
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[
@@ -199,9 +199,10 @@ describe('Solicitações dos clientes',()=>{
     component.dataContrapropostaPortal=data;
     component.horaInicioContrapropostaPortal='14:00';
     component.horaFimContrapropostaPortal='15:00';
+    component.expiraEmContrapropostaPortal='2026-11-20T12:00';
     component.proporContrapropostaPortal();
     expect(solicitacoesService.proporContrapropostaPortal).toHaveBeenCalledWith(40,
-      {dataAgendamento:data,horaInicio:'14:00',horaFim:'15:00'});
+      {dataAgendamento:data,horaInicio:'14:00',horaFim:'15:00',expiraEm:'2026-11-20T12:00'});
     expect(component.solicitacoesPortal[0].status).toBe('CONTRAPROPOSTO');
     expect(component.solicitacoesPortal[0].agendamentoId).toBeNull();
   });

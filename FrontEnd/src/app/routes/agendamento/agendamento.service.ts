@@ -103,6 +103,7 @@ export interface PortalAgendamentoOficinaResponse {
   dataContraproposta: string | null;
   horaInicioContraproposta: string | null;
   horaFimContraproposta: string | null;
+  expiraEm: string | null;
   versao: number;
 }
 
@@ -117,6 +118,7 @@ export interface PortalAgendamentoContrapropostaRequest {
   dataAgendamento: string;
   horaInicio: string;
   horaFim: string;
+  expiraEm: string;
 }
 
 @Injectable({

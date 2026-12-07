@@ -2260,6 +2260,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         PortalLinkAtivo outraOficina = criarVinculoAtivo("AGD07-OUTRA-OFICINA");
         long veiculo = criarVeiculo(oficina, "AGD0701", "Marca QA", "Modelo contraproposta");
         var dataPreferida = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(4);
+        var expiraEm = java.time.LocalDateTime.now(java.time.ZoneId.of("America/Sao_Paulo"))
+                .plusDays(3).withSecond(0).withNano(0);
         long pedidoId = criarPedidoPortal(oficina, json.writeValueAsString(Map.of(
                 "veiculoId", veiculo, "servicoDesejado", "Revisão de freios",
                 "dataPreferida", dataPreferida.toString(), "periodoPreferido", "MANHA")));
@@ -2270,18 +2272,30 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("dataAgendamento",
                                 java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).toString(),
-                                "horaInicio", "00:00:00", "horaFim", "00:30:00"))))
+                                "horaInicio", "00:00:00", "horaFim", "00:30:00", "expiraEm", expiraEm.toString()))))
                 .andExpect(status().isUnprocessableEntity());
+        var prazoJaVencido = java.time.LocalDateTime.now(java.time.ZoneId.of("America/Sao_Paulo")).minusMinutes(1);
+        mvc.perform(post("/v1/agendamentos/solicitacoes-portal/{id}/contraproposta", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("dataAgendamento", dataPreferida.plusDays(1).toString(),
+                                "horaInicio", "08:00:00", "horaFim", "08:05:00", "expiraEm", prazoJaVencido.toString()))))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(jdbc.queryForObject("select status from public.agd_lista_espera where id=?", String.class, pedidoId))
+                .isEqualTo("AGUARDANDO");
+        assertThat(jdbc.queryForObject("select count(*) from public.agd_agendamentos where empresa_id=?",
+                Integer.class, oficina.empresaId())).isEqualTo(agendamentosAntes);
         var primeiraDataProposta = dataPreferida.plusDays(1);
         String primeiraProposta = mvc.perform(post("/v1/agendamentos/solicitacoes-portal/{id}/contraproposta", pedidoId)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("dataAgendamento", primeiraDataProposta.toString(),
-                                "horaInicio", "08:00:00", "horaFim", "08:05:00"))))
+                                "horaInicio", "08:00:00", "horaFim", "08:05:00", "expiraEm", expiraEm.toString()))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CONTRAPROPOSTO"))
                 .andExpect(jsonPath("$.data.dataContraproposta").value(primeiraDataProposta.toString()))
                 .andExpect(jsonPath("$.data.horaInicioContraproposta").value("08:00:00"))
                 .andExpect(jsonPath("$.data.horaFimContraproposta").value("08:05:00"))
+                .andExpect(jsonPath("$.data.expiraEm").exists())
                 .andExpect(jsonPath("$.data.agendamentoId").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         int primeiraVersao = json.readTree(primeiraProposta).path("data").path("versao").asInt();
@@ -2301,7 +2315,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("dataAgendamento", segundaDataProposta.toString(),
-                                "horaInicio", "15:00:00", "horaFim", "16:00:00"))))
+                                "horaInicio", "15:00:00", "horaFim", "16:00:00", "expiraEm", expiraEm.toString()))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.versao").value(2))
                 .andReturn().getResponse().getContentAsString();
         int versaoAtual = json.readTree(segundaProposta).path("data").path("versao").asInt();
@@ -2345,6 +2359,55 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 45, unit = TimeUnit.SECONDS)
+    void contrapropostaExpiradaNaoCriaReserva() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("AGD08-CONTRAPROPOSTA-EXPIRADA");
+        long veiculo = criarVeiculo(oficina, "AGD0801", "Marca QA", "Modelo prazo explícito");
+        var zona = java.time.ZoneId.of("America/Sao_Paulo");
+        var dataPreferida = java.time.LocalDate.now(zona).plusDays(5);
+        long pedidoId = criarPedidoPortal(oficina, json.writeValueAsString(Map.of(
+                "veiculoId", veiculo, "servicoDesejado", "Teste de expiração explícita",
+                "dataPreferida", dataPreferida.toString(), "periodoPreferido", "MANHA")));
+        var expiraEm = java.time.LocalDateTime.now(zona).plusSeconds(3).withNano(0);
+        int agendamentosAntes = jdbc.queryForObject("select count(*) from public.agd_agendamentos where empresa_id=?",
+                Integer.class, oficina.empresaId());
+
+        String proposta = mvc.perform(post("/v1/agendamentos/solicitacoes-portal/{id}/contraproposta", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("dataAgendamento", dataPreferida.plusDays(1).toString(),
+                                "horaInicio", "14:00:00", "horaFim", "15:00:00", "expiraEm", expiraEm.toString()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.expiraEm").exists())
+                .andReturn().getResponse().getContentAsString();
+        int versao = json.readTree(proposta).path("data").path("versao").asInt();
+        Thread.sleep(3_200);
+
+        mvc.perform(post("/v1/portal/agendamentos/solicitacoes/{id}/aceitar-contraproposta", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("versaoProposta", versao))))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from public.agd_agendamentos where empresa_id=?",
+                Integer.class, oficina.empresaId())).isEqualTo(agendamentosAntes);
+        assertThat(jdbc.queryForObject("select status from public.agd_lista_espera where id=?",
+                String.class, pedidoId)).isEqualTo("CONTRAPROPOSTO");
+        assertThat(jdbc.queryForObject("select agendamento_gerado_id from public.agd_lista_espera where id=?",
+                Long.class, pedidoId)).isNull();
+
+        // Compatibilidade com uma contraproposta legada criada antes da coluna de expiração.
+        jdbc.update("update public.agd_lista_espera set contraproposta_expira_em=null where id=?", pedidoId);
+        mvc.perform(post("/v1/portal/agendamentos/solicitacoes/{id}/aceitar-contraproposta", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("versaoProposta", versao))))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from public.agd_agendamentos where empresa_id=?",
+                Integer.class, oficina.empresaId())).isEqualTo(agendamentosAntes);
+        assertThat(jdbc.queryForObject("select status from public.agd_lista_espera where id=?", String.class, pedidoId))
+                .isEqualTo("CONTRAPROPOSTO");
+    }
+
+    @Test
     void duasAceitacoesConcorrentesCriamUmaUnicaReserva() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("AGD09-ACEITE-CONCORRENTE");
         long veiculo = criarVeiculo(oficina, "AGD0901", "Marca QA", "Modelo concorrente");
@@ -2353,11 +2416,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 "veiculoId", veiculo, "servicoDesejado", "Agendamento concorrente",
                 "dataPreferida", dataPreferida.toString(), "periodoPreferido", "MANHA")));
         var dataProposta = dataPreferida.plusDays(1);
+        var expiraEm = java.time.LocalDateTime.now(java.time.ZoneId.of("America/Sao_Paulo"))
+                .plusDays(3).withSecond(0).withNano(0);
         mvc.perform(post("/v1/agendamentos/solicitacoes-portal/{id}/contraproposta", pedidoId)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("dataAgendamento", dataProposta.toString(),
-                                "horaInicio", "08:00:00", "horaFim", "17:00:00"))))
+                                "horaInicio", "08:00:00", "horaFim", "17:00:00", "expiraEm", expiraEm.toString()))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.versao").value(1));
         int antes = jdbc.queryForObject("select count(*) from public.agd_agendamentos where empresa_id=?",
                 Integer.class, oficina.empresaId());
@@ -2409,6 +2474,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         long pedidoRecusar = criarPedidoPortal(oficina, corpo);
         long pedidoContrapropor = criarPedidoPortal(oficina, corpo);
         var dataContraproposta = dataPreferida.plusDays(2);
+        var expiraEmContraproposta = java.time.LocalDateTime.now(java.time.ZoneId.of("America/Sao_Paulo"))
+                .plusDays(3).withSecond(0).withNano(0);
 
         String emailInterno = "admin-agd05-playwright-oficina-" + oficina.empresaId() + "@example.invalid";
         Long usuarioInternoId = jdbc.queryForObject(
@@ -2482,6 +2549,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             browserBuilder.environment().put("PORTAL_AGENDA_OFFICE_REFUSE_ID", Long.toString(pedidoRecusar));
             browserBuilder.environment().put("PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_ID", Long.toString(pedidoContrapropor));
             browserBuilder.environment().put("PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_DATE", dataContraproposta.toString());
+            browserBuilder.environment().put("PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_EXPIRA_EM", expiraEmContraproposta.toString());
             browserBuilder.environment().put("PORTAL_AGENDA_OFFICE_SCREENSHOT", screenshot.toString());
             Process browser = browserBuilder.start();
             boolean finished = browser.waitFor(120, TimeUnit.SECONDS);
@@ -3476,6 +3544,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 java.time.ZoneId.of("America/Sao_Paulo")).plusDays(3);
         String servicoAgendamentoPortal = "Revisão preventiva Playwright";
         java.time.LocalDate dataContrapropostaPortal = dataPreferidaAgendamentoPortal.plusDays(2);
+        java.time.LocalDateTime expiraEmContrapropostaPortal = java.time.LocalDateTime
+                .now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(3).withSecond(0).withNano(0);
         String servicoContrapropostaPortal = "Alinhamento por contraproposta Playwright";
         long pedidoContrapropostaPortal = criarPedidoPortal(oficina, json.writeValueAsString(Map.of(
                 "veiculoId", veiculoId, "servicoDesejado", servicoContrapropostaPortal,
@@ -3484,7 +3554,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("dataAgendamento", dataContrapropostaPortal.toString(),
-                                "horaInicio", "14:00:00", "horaFim", "15:00:00"))))
+                                "horaInicio", "14:00:00", "horaFim", "15:00:00",
+                                "expiraEm", expiraEmContrapropostaPortal.toString()))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CONTRAPROPOSTO"))
                 .andExpect(jsonPath("$.data.versao").value(1));
         int agendamentosPortalAntes = jdbc.queryForObject(
@@ -4116,6 +4187,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_AGD_CONTRAPROPOSTA_DATA", dataContrapropostaPortal.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_AGD_CONTRAPROPOSTA_INICIO", "14:00:00");
             playwrightBuilder.environment().put("PORTAL_E2E_AGD_CONTRAPROPOSTA_FIM", "15:00:00");
+            playwrightBuilder.environment().put("PORTAL_E2E_AGD_CONTRAPROPOSTA_EXPIRA_EM", expiraEmContrapropostaPortal.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_AGD_CONTRAPROPOSTA_SCREENSHOT", appointmentCounterproposalPendingScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_AGD_CONTRAPROPOSTA_ACEITA_SCREENSHOT", appointmentCounterproposalScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());

@@ -1,36 +1,33 @@
 # L3 — CT-AGD-007 a CT-AGD-009: contraproposta e aceite
 
-## Escopo e decisão
+## Escopo e regra
 
-A equipe da oficina pode oferecer uma data e um intervalo alternativos. Essa oferta não reserva horário. O cliente autenticado precisa aceitar a versão atual antes da criação da reserva. Uma proposta substituída não pode ser aceita por uma tela antiga, e aceites concorrentes não podem criar reservas duplicadas. Não foi encontrada regra aprovada de validade por tempo; o controle de obsolescência usa a versão persistida da proposta, sem inventar prazo.
+A equipe da oficina pode oferecer data e intervalo alternativos e deve escolher explicitamente até quando o cliente pode aceitar. A oferta não reserva horário. O cliente autenticado precisa aceitar a versão atual antes do vencimento para que a reserva seja criada. Não existe duração padrão ou TTL aprovado, portanto nenhum prazo é calculado automaticamente. Registros antigos sem prazo ficam indisponíveis ao cliente até a oficina reenviar uma proposta válida.
 
 ## Implementação
 
-- V397 acrescenta data e horários da contraproposta, mantém o histórico da oferta aceita e limita o estado a um conjunto coerente de campos.
-- A interface interna permite enviar e atualizar a oferta. A transição para `CONTRAPROPOSTO` incrementa `versao` e não grava em `agd_agendamentos`.
-- O BFF Portal exige sessão, vínculo ativo, mesma origem, ID e versão válidos. A API obtém o cliente/oficina do vínculo, bloqueia a solicitação, compara a versão e chama a regra existente de Agenda na mesma transação.
-- O aceite cria um compromisso `APP/AGENDADO` com `confirmado_cliente=true`; a solicitação e a reserva são associadas na mesma transação. A versão já aceita não pode ser repetida.
-- A oficina/cliente de outro tenant não consegue ler, propor ou aceitar a solicitação. O aceite não aceita datas/horários arbitrários enviados pelo navegador.
+- V397 adiciona data e horários da contraproposta e preserva a associação da oferta aceita. V398 adiciona `contraproposta_expira_em` nullable, sem atribuir vencimento inventado às linhas existentes.
+- A tela interna exige prazo explícito em horário de Brasília. A API rejeita prazo não futuro. Substituir uma oferta incrementa `versao` e não grava em `agd_agendamentos`.
+- O BFF Portal exige sessão, vínculo ativo e mesma origem. A API deriva cliente/oficina do vínculo, bloqueia a solicitação e verifica versão e validade na transação.
+- O Portal mostra o prazo em horário de Brasília e desabilita o aceite se a oferta não tiver prazo ou estiver vencida. Proposta vencida ou legada sem prazo recebe conflito e não altera a agenda.
+- Aceite válido cria um compromisso `APP/AGENDADO` com `confirmado_cliente=true` na mesma transação; a versão já aceita não pode ser repetida.
 
 ## Resultado por controle
 
-- **CT-AGD-007 — APROVADO:** API/DB confirmou que nenhuma reserva existe antes do aceite. O Portal autenticado exibiu a opção e, após o clique real, mostrou a data e o intervalo reservados. PostgreSQL confirmou o vínculo, canal, estado e aceite do cliente.
-- **CT-AGD-008 — APROVADO para proposta obsoleta:** a oficina substituiu a versão 1 pela versão 2; aceitar a versão 1 retornou 409 e não criou reserva. A versão 2 pôde ser aceita. A política não define expiração temporal, então não foi inventada uma duração nem um job de expiração.
+- **CT-AGD-007 — APROVADO:** API/DB confirmou que não existe reserva antes do aceite. O Portal autenticado mostrou a oferta e o prazo; após aceite real, mostrou data e intervalo reservados. PostgreSQL confirmou vínculo, canal, estado, vencimento e aceite do cliente.
+- **CT-AGD-008 — APROVADO:** aceitar versão substituída retornou 409 sem reserva. Prazo de proposta já vencido foi recusado pela API com 422 sem alterar `AGUARDANDO`. Aceitar proposta cujo prazo venceu retornou 409, sem reserva e sem transição. Proposta legada sem vencimento também retornou 409 sem reserva; a oficina deve reenviá-la com prazo explícito.
 - **CT-AGD-009 — APROVADO:** duas requisições simultâneas de aceite da mesma versão produziram uma resposta 200 e uma 409, com uma única reserva persistida.
 
 ## Evidências
 
-- `PortalConviteIntegrationTest#clienteAceitaSomenteContrapropostaAtualEReservaSoDepoisDoAceite`: 1/1; PostgreSQL 16.16/Testcontainers; migrações Flyway até V397. Abrange substituição de versão, conflito obsoleto, aceite, replay, escopo de tenant e ausência de autenticação.
-- `PortalConviteIntegrationTest#duasAceitacoesConcorrentesCriamUmaUnicaReserva`: 1/1; PostgreSQL 16.16/Testcontainers; barreira concorrente real, resultado 200/409 e contagem final de uma reserva.
-- `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout`: passou 1/1 em Playwright com login Portal, backend e PostgreSQL reais; o cliente viu e aceitou a contraproposta pelo BFF.
-- `PortalConviteIntegrationTest#playwrightEquipeConfirmaERecusaPedidosPortalNaAgendaInterna`: passou 1/1 em Playwright com login interno real; a equipe confirmou um pedido, recusou outro e enviou contraproposta pela tela Angular. PostgreSQL confirmou que a oferta ficou sem reserva.
-- A execução focada conjunta percorreu os quatro testes de API/concorrência e Playwright; três passaram e o E2E da oficina não encontrou a resposta HTTP por um seletor global de formulário. O teste foi corrigido para escopar o botão ao diálogo de confirmação e verificar a validade dos campos antes do envio; a repetição isolada do E2E passou (1/1, teste 78,754 s; classe 115,9 s; Maven 2 min 01 s). O relatório final Surefire registra PASS para essa execução isolada.
-- A spec Angular de solicitações passou 12/12. `PortalCliente` typecheck, sintaxe dos dois smokes e `git diff --check` passaram.
-- A API rejeitou uma oferta para o mesmo dia iniciando às 00:00 com HTTP 422, sem criar reserva; o aceite rejeita propostas cujo início já passou. Não há duração mínima de negócio nem teto de oito horas: o teste persistiu uma oferta de cinco minutos e, no cenário concorrente, um agendamento de nove horas. O limite técnico é de um minuto, pois a Agenda armazena duração em minutos inteiros.
-- Após remover esses limites sem fonte de negócio, o reteste dos dois cenários API/DB passou 2/2 em 42,228 s (Maven), PostgreSQL 16.16/Testcontainers e Flyway até V397.
-- Capturas inspecionadas: `evidencias/ui/portal-agendamento-contraproposta-pendente.png`, `evidencias/ui/portal-agendamento-contraproposta-aceita.png`, `evidencias/ui/portal-agendamento-pedido-contraproposta-real.png` e `evidencias/ui/portal-agenda-oficina-contraproposta-real.png`.
-- A inspeção visual encontrou filtros sobrepostos em 1024 px na agenda interna. O filtro agora quebra para uma segunda linha entre 901 e 1100 px; a captura final Playwright confirma leitura sem sobreposição nem toasts cobrindo os pedidos.
+- `PortalConviteIntegrationTest#clienteAceitaSomenteContrapropostaAtualEReservaSoDepoisDoAceite`, `#contrapropostaExpiradaNaoCriaReserva` e `#duasAceitacoesConcorrentesCriamUmaUnicaReserva`: 3/3; PostgreSQL 16.16/Testcontainers, Flyway V398; execução dos métodos 40,13 s, Maven 48,789 s. Cobrem versão substituída, vencimento, ausência de reserva, aceite/replay, escopo do tenant e concorrência.
+- Após acrescentar asserções para prazo não futuro e linha legada sem deadline, os dois testes afetados passaram novamente 2/2; método 42,42 s, Maven 51,629 s. A proposta com deadline passado não saiu de `AGUARDANDO`; oferta expirada e oferta legada sem deadline não criaram reserva.
+- `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout`: passou 1/1 com login Portal, Spring, Next e Chromium reais; método 105,2 s, Maven 1 min 49 s. A tela mostrou o prazo, o cliente aceitou pelo BFF e o banco confirmou a reserva associada.
+- `PortalConviteIntegrationTest#playwrightEquipeConfirmaERecusaPedidosPortalNaAgendaInterna`: passou 1/1 com login interno, Spring, Angular e Chromium reais; método 126,6 s, Maven 2 min 10 s. A equipe confirmou, recusou e enviou contraproposta com prazo explícito; PostgreSQL confirmou que a oferta ainda não reservava horário.
+- Spec Angular `solicitacoes.spec.ts`: 12/12. `PortalCliente/npm run typecheck`, `node --check` dos dois smokes Playwright e `git diff --check` passaram.
+- Capturas inspecionadas: `evidencias/ui/portal-agendamento-contraproposta-pendente.png`, `evidencias/ui/portal-agendamento-contraproposta-aceita.png`, `evidencias/ui/portal-agendamento-pedido-contraproposta-real.png` e `evidencias/ui/portal-agenda-oficina-contraproposta-real.png`. Capturas não relacionadas foram restauradas ao baseline anterior aos testes.
+- A inspeção anterior encontrou filtros sobrepostos a 1024 px na Agenda interna. A quebra em duas linhas entre 901 e 1100 px foi mantida; a captura de 1024 px não apresenta sobreposição nem toast cobrindo os pedidos.
 
-## Ambiente e próxima etapa
+## Estado e próxima etapa
 
-Somente o banco PostgreSQL efêmero/Testcontainers foi escrito. Não houve escrita em DEV persistente, HML ou PRD. **130/168 critérios aplicáveis aprovados, 37 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). O Portal permanece NO-GO integral. Próximo controle: CT-AGD-010 — reagendamento preserva a reserva atual até a nova confirmação.
+Somente PostgreSQL efêmero/Testcontainers foi escrito. Não houve escrita persistente em DEV, HML ou PRD. **130/168 critérios aplicáveis aprovados, 37 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). O Portal permanece NO-GO integral. Próximo controle: CT-AGD-010 — reagendamento preserva a reserva atual até a nova confirmação.

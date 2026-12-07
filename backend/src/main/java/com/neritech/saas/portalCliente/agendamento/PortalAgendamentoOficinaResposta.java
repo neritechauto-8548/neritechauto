@@ -3,6 +3,7 @@ package com.neritech.saas.portalCliente.agendamento;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 
 public record PortalAgendamentoOficinaResposta(
         long id,
@@ -25,5 +26,6 @@ public record PortalAgendamentoOficinaResposta(
         LocalDate dataContraproposta,
         LocalTime horaInicioContraproposta,
         LocalTime horaFimContraproposta,
+        OffsetDateTime expiraEm,
         int versao) {
 }
