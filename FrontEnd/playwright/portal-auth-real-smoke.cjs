@@ -9,6 +9,9 @@ async function main() {
   const screenshot = process.env.PORTAL_E2E_SCREENSHOT;
   const quoteId = process.env.PORTAL_E2E_ORCAMENTO_ID;
   const quoteScreenshot = process.env.PORTAL_E2E_QUOTE_SCREENSHOT;
+  const privateQuoteFieldsScreenshot = process.env.PORTAL_E2E_PRIVATE_FIELDS_SCREENSHOT;
+  const privateQuoteObservation = process.env.PORTAL_E2E_PRIVATE_OBSERVATION;
+  const privateQuoteCost = process.env.PORTAL_E2E_PRIVATE_COST;
   const reviewQuoteId = process.env.PORTAL_E2E_REVIEW_ORCAMENTO_ID;
   const reviewQuoteScreenshot = process.env.PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT;
   const receiptScreenshot = process.env.PORTAL_E2E_RECEIPT_SCREENSHOT;
@@ -59,7 +62,7 @@ async function main() {
   const previousOwnerName = process.env.PORTAL_E2E_PREVIOUS_OWNER_NAME;
   const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
-  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
+  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
@@ -185,10 +188,26 @@ async function main() {
     await page.waitForURL(`**/orcamentos/${quoteId}`);
     await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
     await expect(page.getByText('Serviço sintético do Portal')).toBeVisible();
+    await expect(page.getByText('Serviço catálogo Portal', { exact: true })).toBeVisible();
     await expect(page.getByText(/125,00/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /aprovar|recusar/i })).toHaveCount(0);
+    await expect(page.getByText(privateQuoteObservation)).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(privateQuoteCost);
+    const ownQuoteDetail = await page.request.get(`${baseURL}/api/portal/orcamentos/${quoteId}`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(ownQuoteDetail.status(), 200, 'The customer must retain access to the public quote details.');
+    const ownQuoteJson = JSON.stringify(await ownQuoteDetail.json());
+    for (const privateMarker of [privateQuoteObservation, '37.41', '"custo"', 'instrucoesExecucao', 'observacoesInternas', 'precoCusto']) {
+      assert.equal(ownQuoteJson.toLowerCase().includes(privateMarker.toLowerCase()), false,
+        `The Portal BFF quote detail must not expose ${privateMarker}.`);
+    }
+    await page.screenshot({ path: privateQuoteFieldsScreenshot, fullPage: true });
     await page.screenshot({ path: quoteScreenshot, fullPage: true });
-    await page.getByLabel('Aprovar', { exact: true }).check();
+    const approvalChoices = page.getByLabel('Aprovar', { exact: true });
+    const approvalChoiceCount = await approvalChoices.count();
+    assert.equal(approvalChoiceCount, 2, 'The quote fixture must include its public service and catalog service.');
+    for (let index = 0; index < approvalChoiceCount; index += 1) await approvalChoices.nth(index).check();
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Registrar decisão' }).click();
     await expect(page.getByRole('status')).toContainText('Decisão registrada. Identificador do recibo:');

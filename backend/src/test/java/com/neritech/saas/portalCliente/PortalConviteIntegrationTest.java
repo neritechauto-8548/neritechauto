@@ -1129,7 +1129,36 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     (empresa_id, veiculo_id, cliente_anterior_id, cliente_novo_id, usuario_responsavel_id)
                 values (?, ?, ?, ?, ?)
                 """, oficina.empresaId(), veiculoId, clienteAnteriorId, oficina.clienteId(), usuarioResponsavelId);
-        long orcamentoId = criarOrcamento(oficina, veiculoId, "Serviço de teste Playwright", true);
+        String observacaoInternaCatalogo = "CTISO011_INTERNO_NAO_EXIBIR_" + oficina.empresaId();
+        BigDecimal custoInternoCatalogo = new BigDecimal("37.41");
+        long orcamentoId = criarOrcamento(oficina, veiculoId, "Serviço de teste Playwright", false);
+        long servicoCatalogoPortalId = jdbc.queryForObject("""
+                insert into servicos(id, empresa_id, nome, preco_base, custo, instrucoes_execucao,
+                                     ativo, data_cadastro, data_atualizacao)
+                values (nextval('public.servicos_id_seq'), ?, 'Serviço catálogo Portal', 62.00, ?, ?, true, now(), now())
+                returning id
+                """, Long.class, oficina.empresaId(), custoInternoCatalogo, observacaoInternaCatalogo);
+        mvc.perform(post("/v1/propostas-orcamento/{id}/itens", orcamentoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipoItem", "SERVICO", "servicoId", servicoCatalogoPortalId,
+                                "temporario", false, "quantidade", BigDecimal.ONE,
+                                "descontoPercentual", BigDecimal.ZERO, "descontoValor", BigDecimal.ZERO,
+                                "tempoPrevistoMinutos", 30))))
+                .andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("select custo from servicos where id=?", BigDecimal.class, servicoCatalogoPortalId))
+                .isEqualByComparingTo(custoInternoCatalogo);
+        assertThat(jdbc.queryForObject("select instrucoes_execucao from servicos where id=?", String.class,
+                servicoCatalogoPortalId)).isEqualTo(observacaoInternaCatalogo);
+        publicarOrcamento(oficina, orcamentoId);
+        var detalheApiPortal = mvc.perform(get("/v1/portal/orcamentos/{id}", orcamentoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andReturn();
+        String jsonDetalheApiPortal = detalheApiPortal.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(jsonDetalheApiPortal).doesNotContain(observacaoInternaCatalogo, "37.41", "\"custo\"",
+                "instrucoesExecucao", "observacoesInternas", "precoCusto");
         long orcamentoEmRevisaoId = criarOrcamento(oficina, veiculoId, "Revisão em andamento Playwright", true);
         mvc.perform(post("/v1/propostas-orcamento/{id}/revisar", orcamentoEmRevisaoId)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
@@ -1234,6 +1263,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeTabsScreenshotA = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-a.png");
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
+        Path privateQuoteFieldsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1279,6 +1309,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_SCREENSHOT", screenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_ORCAMENTO_ID", Long.toString(orcamentoId));
             playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_SCREENSHOT", quoteScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PRIVATE_FIELDS_SCREENSHOT", privateQuoteFieldsScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PRIVATE_OBSERVATION", observacaoInternaCatalogo);
+            playwrightBuilder.environment().put("PORTAL_E2E_PRIVATE_COST", "37,41");
             playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_ORCAMENTO_ID", Long.toString(orcamentoEmRevisaoId));
             playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT", reviewQuoteScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_SCREENSHOT", receiptScreenshot.toString());
@@ -1354,6 +1387,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(officeTabsScreenshotA)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
             assertThat(Files.exists(previousOwnerScreenshot)).isTrue();
+            assertThat(Files.exists(privateQuoteFieldsScreenshot)).isTrue();
             assertThat(jdbc.queryForObject("""
                     select count(*) from historico_proprietarios_veiculos
                     where empresa_id=? and veiculo_id=? and cliente_anterior_id=? and cliente_novo_id=?

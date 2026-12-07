@@ -1,0 +1,18 @@
+# Evidência L2 — CT-ISO-011: observações e custos internos ausentes
+
+- **Data:** 07/12/2026 UTC.
+- **Branch/base:** `neritech/master`, commit publicado `bb795b04`; sem alteração de código de produção.
+- **Objetivo:** verificar que informações internas de catálogo usadas para preparar um orçamento não são expostas ao cliente no Portal.
+- **Critério de aceitação:** com serviço de catálogo associado a um orçamento publicado, persistir custo interno `37.41` e instrução interna marcadora. API, BFF e tela podem exibir apenas os dados públicos do orçamento e o preço de venda; não podem retornar/exibir custo, instrução, chave de observação interna nem marcador.
+- **Resultado esperado:** custo e instrução permanecem no PostgreSQL interno, enquanto resposta autenticada de detalhe e UI Portal não os expõem.
+- **Fixture de persistência:** PostgreSQL Testcontainers continha serviço de catálogo com `custo = 37.41` e `instrucoes_execucao = CTISO011_INTERNO_NAO_EXIBIR_<empresa>`; a consulta à linha confirmou os dois valores. O item publicado preservou o preço de venda `62.00` no snapshot. A linha sintética de serviço temporário existente foi mantida.
+- **API direta:** `GET /v1/portal/orcamentos/{id}` autenticado retornou HTTP 200 e detalhe com os dados públicos. O corpo serializado não contém o marcador interno, `37.41`, `custo`, `precoCusto`, `instrucoesExecucao` ou `observacoesInternas`.
+- **BFF e interface:** o Playwright autenticado consultou o mesmo detalhe no BFF e verificou ausência do marcador, do custo e das chaves internas; os seletores confirmaram que a UI não contém o marcador nem o custo formatado. Captura visual mostra os preços de venda de R$ 125,00 e R$ 62,00, sem exibir custo ou instrução interna.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — **1 teste passou, 0 falhas/erros**, PostgreSQL 16/Testcontainers; Flyway 9.22.3 aplicou 35 migrations até V390. Suíte Maven: 89,191 s (comando: 1 min 33 s); método: 53,857 s; inicialização Spring: 27,521 s; migrations: 3,129 s. `node --check` e `git diff --check` passaram.
+- **Captura:** `evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png` mostra os dois valores públicos sem o custo `37.41` ou a instrução marcadora.
+- **Tentativa e correção de teste:** a primeira execução chegou às verificações de privacidade, mas falhou porque o seletor de aprovação passou a localizar dois itens. O Playwright foi ajustado para confirmar exatamente dois itens e selecionar cada decisão explicitamente; o segundo reteste passou. Não houve defeito de produto.
+- **Resultado:** CT-ISO-011 `APROVADO`; API, BFF, UI e persistência foram validados com dados internos efetivamente presentes.
+- **Seções aplicáveis:** 01–07 (retomada, escopo e matriz); 17–23 e 25–27 (modelo, persistência, API, autorização, privacidade e isolamento); 30 e 32 (conteúdo exibido e interface); 36–42 (fixture, testes, inspeção visual, evidência, checkpoint e Git).
+- **Não aplicáveis neste controle:** 08–16 (cadastro, pesquisa e regra automotiva não determinam a exposição de dados internos do catálogo); 24 (perfis internos não mudaram); 28–29 e 31 (formulários, layout e responsividade não são o critério); 33–35 (desempenho e documentos/exportações não são afetados pela serialização do detalhe Portal).
+- **Matriz:** total **78/168 critérios aplicáveis aprovados, 90 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). O Portal permanece NO-GO integral.
+- **Próximo controle executável:** CT-ISO-012 — decisão sem autorização negada.

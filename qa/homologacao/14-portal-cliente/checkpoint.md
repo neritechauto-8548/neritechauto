@@ -306,6 +306,18 @@
 - **Aplicabilidade:** seções 01–07, 17–23, 25–27 e 36–42 aplicáveis; 08–16, 24 e 28–35 não se aplicam à autorização de detalhe. O teste anterior de API segue válido, sem alteração de serviço.
 - **Próximo controle executável:** CT-ISO-011 — observações e custos internos ausentes.
 
+### Continuidade — CT-ISO-011, observações e custos internos ausentes, 07/12/2026 07:46 UTC
+
+- **Base:** CT-ISO-010 publicado em `bb795b04`, branch `neritech/master`.
+- **Fixture/regra:** banco efêmero persistiu serviço de catálogo com custo `37.41` e instrução interna marcadora; o orçamento publicado preservou preço de venda `62.00`. Nenhuma alteração de código de produção foi necessária.
+- **Validação:** API direta e BFF autenticados retornaram detalhe HTTP 200 sem custo, instruções ou chaves internas; Playwright confirmou que a UI não contém o marcador ou o custo formatado. PostgreSQL confirmou os valores internos existentes. Captura `evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png` mostra apenas os preços públicos.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou, 0 falhas/erros; PostgreSQL 16/Testcontainers, Flyway 9.22.3 até V390; suíte Maven 89,191 s (comando 1 min 33 s), método 53,857 s, Spring 27,521 s, migrations 3,129 s. `node --check` e `git diff --check` passaram.
+- **Tentativas:** primeira execução falhou somente porque o novo segundo item tornou ambíguo o seletor de decisão; o teste passou a selecionar explicitamente cada um dos dois itens. Segundo reteste aprovado, sem defeito de produto.
+- **Evidência:** `evidencias/l2-ct-iso-011-observacoes-custos-internos.md` e a captura dedicada.
+- **Matriz:** CT-ISO-011 `APROVADO`; total **78/168 aplicáveis aprovados, 90 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 17–23, 25–27, 30, 32 e 36–42 aplicáveis; 08–16, 24, 28–29, 31 e 33–35 não se aplicam à validação de exposição de dados internos em orçamento.
+- **Próximo controle executável:** CT-ISO-012 — decisão sem autorização negada.
+
 ### Continuidade — CT-ISO-007, isolamento de contexto entre abas, 07/12/2026 07:10 UTC
 
 - **Base:** CT-ISO-006 publicado em `5c501cd8`, branch `neritech/master`.
