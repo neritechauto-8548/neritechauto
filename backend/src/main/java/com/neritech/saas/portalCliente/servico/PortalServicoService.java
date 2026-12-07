@@ -20,12 +20,23 @@ public class PortalServicoService {
         return jdbc.query("""
                 select os.numero_os, v.placa,
                        concat_ws(' ', nullif(btrim(v.marca_informada), ''), nullif(btrim(v.modelo_informado), '')) as veiculo,
-                       s.codigo as etapa
+                       s.codigo as etapa, execucao.execucao_em
                 from public.ordens_servico os
                 join public.status_os s
                   on s.id=os.status_id and s.empresa_id=os.empresa_id and s.ativo=true
                 join public.veiculos v
                   on v.id=os.veiculo_id and v.empresa_id=os.empresa_id and v.cliente_id=os.cliente_id
+                left join lateral (
+                  select min(t.data_inicio) as execucao_em
+                  from public.itens_os_servicos item
+                  join public.tempos_execucao t
+                    on t.item_os_servico_id=item.id and t.ordem_servico_id=os.id
+                   and t.empresa_id=os.empresa_id
+                  where item.ordem_servico_id=os.id and item.empresa_id=os.empresa_id
+                    and item.status_execucao='EM_EXECUCAO'
+                    and (item.aprovado_cliente=true or os.aprovado_cliente=true)
+                    and t.tipo_tempo='EXECUCAO' and t.estado in ('EM_EXECUCAO','PAUSADO')
+                ) execucao on true
                 where os.empresa_id=? and os.cliente_id=? and os.data_entrega is null
                   and os.tipo_os not in ('ORCAMENTO','VENDA_PRODUTO')
                   and (
@@ -52,12 +63,14 @@ public class PortalServicoService {
                         and item.aprovado_cliente=true and coalesce(item.devolvido,false)=false
                         and item.quantidade>0
                     ))
+                    or (s.codigo='EM_EXECUCAO' and execucao.execucao_em is not null)
                   )
-                order by os.data_atualizacao desc nulls last, os.id desc
+                order by coalesce(execucao.execucao_em, os.data_atualizacao) desc nulls last, os.id desc
                 limit 100
                 """, (rs, row) -> new PortalServicoAndamentoResposta(
                 rs.getString("numero_os"), rs.getString("placa"), rs.getString("veiculo"),
-                PortalServicoAndamentoResposta.Etapa.valueOf(rs.getString("etapa"))),
+                PortalServicoAndamentoResposta.Etapa.valueOf(rs.getString("etapa")),
+                rs.getTimestamp("execucao_em") == null ? null : rs.getTimestamp("execucao_em").toLocalDateTime()),
                 escopo.empresaId(), escopo.clienteId());
     }
 

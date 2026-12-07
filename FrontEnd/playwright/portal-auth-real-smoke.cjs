@@ -71,6 +71,8 @@ async function main() {
   const servicePrivate = process.env.PORTAL_E2E_SERVICE_PRIVATE;
   const serviceApprovalStatus = process.env.PORTAL_E2E_SERVICE_APPROVAL_STATUS;
   const servicePartsStatus = process.env.PORTAL_E2E_SERVICE_PARTS_STATUS;
+  const serviceExecutionStatus = process.env.PORTAL_E2E_SERVICE_EXECUTION_STATUS;
+  const serviceExecutionStarted = process.env.PORTAL_E2E_SERVICE_EXECUTION_STARTED;
   const serviceStatusScreenshot = process.env.PORTAL_E2E_SERVICE_STATUS_SCREENSHOT;
   assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
@@ -83,7 +85,7 @@ async function main() {
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
       patioVehicleId && patioReceptionScreenshot && serviceDiagnosis && servicePrivate &&
-      serviceApprovalStatus && servicePartsStatus && serviceStatusScreenshot,
+      serviceApprovalStatus && servicePartsStatus && serviceExecutionStatus && serviceExecutionStarted && serviceStatusScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -185,6 +187,8 @@ async function main() {
     await expect(page.getByText(serviceDiagnosis, { exact: false })).toBeVisible();
     await expect(page.getByText(serviceApprovalStatus, { exact: false })).toBeVisible();
     await expect(page.getByText(servicePartsStatus, { exact: false })).toBeVisible();
+    await expect(page.getByText(serviceExecutionStatus, { exact: false })).toBeVisible();
+    await expect(page.getByText(serviceExecutionStarted, { exact: false })).toBeVisible();
     assert.equal(await page.getByText(servicePrivate, { exact: false }).count(), 0,
       'Internal diagnosis notes must not appear in the authenticated Portal screen.');
     await page.screenshot({ path: serviceStatusScreenshot, fullPage: true });
@@ -216,6 +220,8 @@ async function main() {
         await expect(page.getByText(serviceDiagnosis, { exact: false })).toBeVisible();
         await expect(page.getByText(serviceApprovalStatus, { exact: false })).toBeVisible();
         await expect(page.getByText(servicePartsStatus, { exact: false })).toBeVisible();
+        await expect(page.getByText(serviceExecutionStatus, { exact: false })).toBeVisible();
+        await expect(page.getByText(serviceExecutionStarted, { exact: false })).toBeVisible();
       }
       const dimensions = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
       assert(dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,

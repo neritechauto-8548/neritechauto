@@ -61,7 +61,8 @@ export type PortalServicoAndamento = {
   ordemServico: string;
   placa: string | null;
   veiculo: string | null;
-  etapa: 'AGUARDANDO_APROVACAO' | 'AGUARDANDO_PECAS';
+  etapa: 'AGUARDANDO_APROVACAO' | 'AGUARDANDO_PECAS' | 'EM_EXECUCAO';
+  execucaoIniciadaEm: string | null;
 };
 
 export type PortalOrcamentoStatus =
@@ -451,9 +452,15 @@ export function normalizePortalServicosAndamentos(value: unknown): PortalServico
     const placa = nullableText(item.placa, 12);
     const veiculo = nullableText(item.veiculo, 255);
     const etapa = item.etapa;
+    const execucaoIniciadaEm = nullableText(item.execucaoIniciadaEm, 40);
     if (!ordemServico || placa === undefined || veiculo === undefined ||
-        !['AGUARDANDO_APROVACAO', 'AGUARDANDO_PECAS'].includes(String(etapa))) return null;
-    andamentos.push({ ordemServico, placa, veiculo, etapa: etapa as PortalServicoAndamento['etapa'] });
+        execucaoIniciadaEm === undefined ||
+        !['AGUARDANDO_APROVACAO', 'AGUARDANDO_PECAS', 'EM_EXECUCAO'].includes(String(etapa)) ||
+        (etapa === 'EM_EXECUCAO' && (!execucaoIniciadaEm ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(execucaoIniciadaEm))) ||
+        (etapa !== 'EM_EXECUCAO' && execucaoIniciadaEm !== null)) return null;
+    andamentos.push({ ordemServico, placa, veiculo,
+      etapa: etapa as PortalServicoAndamento['etapa'], execucaoIniciadaEm });
   }
   return andamentos;
 }

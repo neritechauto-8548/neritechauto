@@ -493,3 +493,15 @@
 - **Ambiente:** Testcontainers isolado; nenhum dado persistente DEV, HML ou PRD foi gravado.
 - **Git:** implementação, testes e evidências publicados no commit `ea5e5126` em `neritech/master`; demais alterações locais permanecem fora deste commit.
 - **Próximo controle executável:** CT-PAT-007 — execução real exibida.
+
+### Continuidade — CT-PAT-007, execução real exibida, 07/12/2026
+
+- **Base/branch:** checkpoint `ac10992e`, branch `neritech/master`.
+- **Fonte/implementação:** estado público `EM_EXECUCAO` exige OS nessa etapa, item aprovado com `status_execucao='EM_EXECUCAO'` e apontamento real do tipo `EXECUCAO` persistido em `tempos_execucao` (`EM_EXECUCAO` ou `PAUSADO`). O Portal mostra somente OS, veículo/placa e instante real de início. Sem cronômetro, item não aprovado, execução finalizada ou tenant diferente, a etapa é omitida.
+- **Validação API/DB:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#execucaoSoEExibidaComServicoAprovadoEApontamentoPersistido'` — 1/1 passou em PostgreSQL 16.16/Testcontainers/Flyway V392; método 40,42 s, Maven 45,108 s. Primeira execução revelou projeção SQL incompleta do campo de data; correção aplicada e reteste direcionado aprovado.
+- **Regressão do controle relacionado:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#etapaDeEsperaSoEExibidaQuandoHaRegistroAtivoDeAprovacaoOuPeca'` — 1/1 passou; método 37,62 s, Maven 41,586 s.
+- **Validação autenticada:** Playwright real, `playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout`, 1/1; método 90,53 s, Maven 1m34s. Confirmou horário real, privacidade, as etapas CT-PAT-006 e responsividade 390/640 px. `npm run typecheck` e `node --check` passaram. Captura `evidencias/ui/portal-servicos-andamento-validado.png` inspecionada.
+- **Evidência:** `evidencias/l3-ct-pat-007-execucao-real.md`.
+- **Matriz:** CT-PAT-007 `APROVADO`; total **96/168 aplicáveis aprovados, 71 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** sem migration ou escrita persistente; Testcontainers efêmero.
+- **Próximo controle independente:** CT-PAT-008 — etapas não aplicáveis omitidas.

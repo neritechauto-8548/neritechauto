@@ -1393,6 +1393,72 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void execucaoSoEExibidaComServicoAprovadoEApontamentoPersistido() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT07-EXECUCAO");
+        long veiculoId = criarVeiculo(oficina, "PAT7007", "Marca Execução", "Modelo Execução");
+        long statusEmExecucao = criarStatusOs(oficina.empresaId(), "EM_EXECUCAO");
+
+        long osExecucaoReal = criarOsComStatus(oficina, veiculoId,
+                "PAT7-R-" + oficina.empresaId(), statusEmExecucao);
+        long itemExecucaoReal = criarItemServicoEmExecucao(oficina.empresaId(), osExecucaoReal, true);
+        jdbc.update("""
+                insert into public.tempos_execucao
+                    (empresa_id, ordem_servico_id, item_os_servico_id, tipo_tempo, data_inicio,
+                     estado, segundos_ativos, trecho_inicio)
+                values (?, ?, ?, 'EXECUCAO', current_timestamp - interval '12 minutes',
+                        'EM_EXECUCAO', 720, current_timestamp)
+                """, oficina.empresaId(), osExecucaoReal, itemExecucaoReal);
+
+        long osSemApontamento = criarOsComStatus(oficina, veiculoId,
+                "PAT7-S-" + oficina.empresaId(), statusEmExecucao);
+        long itemSemApontamento = criarItemServicoEmExecucao(oficina.empresaId(), osSemApontamento, true);
+        criarItemServicoEmExecucao(oficina.empresaId(), osSemApontamento, false);
+
+        long osConcluida = criarOsComStatus(oficina, veiculoId,
+                "PAT7-F-" + oficina.empresaId(), statusEmExecucao);
+        long itemConcluido = criarItemServicoEmExecucao(oficina.empresaId(), osConcluida, true);
+        jdbc.update("""
+                insert into public.tempos_execucao
+                    (empresa_id, ordem_servico_id, item_os_servico_id, tipo_tempo, data_inicio,
+                     data_fim, estado, segundos_ativos)
+                values (?, ?, ?, 'EXECUCAO', current_timestamp - interval '30 minutes',
+                        current_timestamp - interval '5 minutes', 'FINALIZADO', 1500)
+                """, oficina.empresaId(), osConcluida, itemConcluido);
+
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("PAT07-OUTRA");
+        long outroVeiculo = criarVeiculo(outraOficina, "PAT7999", "Marca Outra", "Modelo Outra");
+        long statusOutraOficina = criarStatusOs(outraOficina.empresaId(), "EM_EXECUCAO");
+        long osOutraOficina = criarOsComStatus(outraOficina, outroVeiculo,
+                "PAT7-O-" + outraOficina.empresaId(), statusOutraOficina);
+        long itemOutraOficina = criarItemServicoEmExecucao(outraOficina.empresaId(), osOutraOficina, true);
+        jdbc.update("""
+                insert into public.tempos_execucao
+                    (empresa_id, ordem_servico_id, item_os_servico_id, tipo_tempo, data_inicio,
+                     estado, segundos_ativos, trecho_inicio)
+                values (?, ?, ?, 'EXECUCAO', current_timestamp, 'EM_EXECUCAO', 0, current_timestamp)
+                """, outraOficina.empresaId(), osOutraOficina, itemOutraOficina);
+
+        var resposta = mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].ordemServico").value("PAT7-R-" + oficina.empresaId()))
+                .andExpect(jsonPath("$[0].etapa").value("EM_EXECUCAO"))
+                .andExpect(jsonPath("$[0].execucaoIniciadaEm").isNotEmpty())
+                .andReturn();
+        assertThat(resposta.getResponse().getContentAsString())
+                .doesNotContain("PAT7-S-", "PAT7-F-", "PAT7-O-", "ordemServicoId", "funcionarioId",
+                        "segundosAtivos", "observacoes", "descricaoAtividade");
+        assertThat(jdbc.queryForObject("select count(*) from public.tempos_execucao where item_os_servico_id=? and estado='EM_EXECUCAO'",
+                Integer.class, itemExecucaoReal)).isEqualTo(1);
+
+        mvc.perform(get("/v1/portal/servicos/andamentos").header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
@@ -1454,6 +1520,17 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 statusAguardandoAprovacao);
         assertThat(jdbc.queryForObject("select status_id from public.ordens_servico where id=?", Long.class,
                 osAprovacaoSemRegistro)).isEqualTo(statusAguardandoAprovacao);
+        long statusExecucaoPortal = criarStatusOs(oficina.empresaId(), "EM_EXECUCAO");
+        long osExecucaoPortal = criarOsComStatus(oficina, veiculoId,
+                "PW-EXEC-" + oficina.empresaId(), statusExecucaoPortal);
+        long itemExecucaoPortal = criarItemServicoEmExecucao(oficina.empresaId(), osExecucaoPortal, true);
+        jdbc.update("""
+                insert into public.tempos_execucao
+                    (empresa_id, ordem_servico_id, item_os_servico_id, tipo_tempo, data_inicio,
+                     estado, segundos_ativos, trecho_inicio)
+                values (?, ?, ?, 'EXECUCAO', current_timestamp - interval '18 minutes',
+                        'EM_EXECUCAO', 1080, current_timestamp)
+                """, oficina.empresaId(), osExecucaoPortal, itemExecucaoPortal);
         long funcionarioPatioId = jdbc.queryForObject("""
                 insert into funcionarios(empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
                 values (?,?,'Funcionário QA recepção',current_date,'ATIVO',now(),0) returning id
@@ -1944,6 +2021,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PRIVATE", "SEGREDO INTERNO PLAYWRIGHT");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_APPROVAL_STATUS", "Aguardando aprovação");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PARTS_STATUS", "Aguardando peças");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_EXECUTION_STATUS", "Em execução");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_EXECUTION_STARTED", "Execução iniciada em");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_STATUS_SCREENSHOT", serviceStatusScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
@@ -2152,6 +2231,17 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     (empresa_id,numero_os,cliente_id,veiculo_id,status_id,tipo_os,valor_total,observacoes_internas)
                 values (?,?,?,?,?,'MANUTENCAO',0,'NOTA INTERNA CT-PAT-006 NÃO EXPOR') returning id
                 """, Long.class, oficina.empresaId(), numero, oficina.clienteId(), veiculoId, statusId);
+    }
+
+    private long criarItemServicoEmExecucao(long empresaId, long ordemServicoId, boolean aprovado) {
+        return jdbc.queryForObject("""
+                insert into public.itens_os_servicos
+                    (empresa_id, ordem_servico_id, descricao, quantidade, valor_unitario, valor_total,
+                     valor_final, aprovado_cliente, data_aprovacao_cliente, status_execucao, data_inicio_execucao)
+                values (?, ?, 'Serviço sintético interno', 1, 120, 120, 120, ?,
+                        case when ? then current_timestamp else null end, 'EM_EXECUCAO', current_timestamp)
+                returning id
+                """, Long.class, empresaId, ordemServicoId, aprovado, aprovado);
     }
 
     private void registrarAprovacaoPendente(long ordemId, String descricao, String aprovador, boolean expirada) {

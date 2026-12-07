@@ -17,6 +17,12 @@ export default function ServicosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const formatarDataHora = (valor: string) => {
+    const [data, hora] = valor.split('T');
+    const [ano, mes, dia] = data.split('-');
+    return `${dia}/${mes}/${ano} às ${hora.slice(0, 5)}`;
+  };
+
   useEffect(() => {
     if (!oficina) return;
     const controller = new AbortController();
@@ -83,10 +89,16 @@ export default function ServicosPage() {
                   <span className="portal-icon-tile"><Wrench size={20} aria-hidden="true" /></span>
                   <div className="portal-vehicle-copy">
                     <h3 className="font-semibold text-slate-900">
-                      {andamento.etapa === 'AGUARDANDO_APROVACAO' ? 'Aguardando aprovação' : 'Aguardando peças'}
+                      {andamento.etapa === 'AGUARDANDO_APROVACAO' ? 'Aguardando aprovação'
+                        : andamento.etapa === 'AGUARDANDO_PECAS' ? 'Aguardando peças' : 'Em execução'}
                     </h3>
                     <p>Ordem de serviço {andamento.ordemServico}</p>
                     <p>{[andamento.veiculo, andamento.placa ? `Placa ${andamento.placa}` : null].filter(Boolean).join(' · ')}</p>
+                    {andamento.execucaoIniciadaEm && (
+                      <p><time dateTime={andamento.execucaoIniciadaEm}>
+                        Execução iniciada em {formatarDataHora(andamento.execucaoIniciadaEm)}
+                      </time></p>
+                    )}
                   </div>
                 </CardContent></Card>
               </div>
