@@ -174,6 +174,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
                 values (?, 'Conta Multioficina', ?, 'ATIVA', current_timestamp)
                 """, email, senhaPortal.encode(senha));
+        String hashSenhaAntesDoAceite = jdbc.queryForObject(
+                "select senha_hash from contas_portal where email_normalizado=?", String.class, email);
         long clienteA = cliente(empresaA, email);
         long clienteB = cliente(empresaB, email);
         String adminA = login(empresaA, "admin-multi-a-" + empresaA + "@example.invalid", "ADMIN");
@@ -206,6 +208,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(post("/v1/portal/convites/aceitar").header("Authorization", "Bearer " + credencial)
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("token", tokenB))))
                 .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select senha_hash from contas_portal where email_normalizado=?", String.class, email))
+                .isEqualTo(hashSenhaAntesDoAceite);
         mvc.perform(get("/v1/portal/oficinas").header("Authorization", "Bearer " + credencial))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()", org.hamcrest.Matchers.is(2)));
 

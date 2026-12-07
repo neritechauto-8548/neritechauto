@@ -149,3 +149,15 @@
 - **Validação:** Testcontainers PostgreSQL 16, Flyway V390. Reteste direcionado do `TenantInterceptorTest` e da pipeline Spring GET/POST do link público passou 2/2, sem falhas/erros; Maven 42,413 s, classe integrada 36,24 s. Captura do logger confirmou ausência do token bruto. A busca de endpoints `@PathVariable token` confirmou as duas famílias cobertas. Nenhuma escrita/migration em DEV persistente, HML ou PRD.
 - **Matriz/evidência:** CT-SEC-005 alterado de `REPROVADO` para `APROVADO`, com histórico da reprodução e reteste em `evidencias/l3-ct-sec-005-logs.md`. Total parcial: **54/170 APROVADOS, 116 PENDENTES, 0 REPROVADOS**.
 - **Próxima pendência:** retomar o restante do lote Orçamentos e então avançar às telas e controles Portal ainda pendentes; o Portal continua NO-GO integral.
+
+
+### Continuidade — CT-ID-002 e auditoria do lote Identidade, 07/12/2026 05:22 UTC
+
+- **Base:** commit publicado `ea183ad5`, branch `neritech/master`.
+- **CT-ID-002:** a API negou credencial incorreta com HTTP 401 e manteve contadores persistidos; Playwright real confirmou mensagem neutra, permanência em `/login` e ausência do cookie de sessão. O E2E completo prosseguiu com login válido, fluxo Portal e logout revogado. Evidência em `evidencias/l1-ct-id-002-credencial-invalida.md`.
+- **Retestes:** execução API/DB direcionada passou 2/2 (Maven 56,958 s); Playwright passou 1/1 (teste 49,40 s; Maven 53,312 s). A primeira tentativa E2E encontrou apenas ambiguidade no seletor por causa do anúncio de rota Next; seletor ajustado para `.alert-error` e reteste aprovado.
+- **CT-ID-011/014:** a integração atual comprovou API/DB de aceite de conta existente sem alterar o hash da senha e rejeição de identidade diferente sem consumir o convite. Mantidos `PENDENTE` porque o Portal ainda não oferece tela de convite/aceite no navegador, exigida pela camada E2E registrada na matriz.
+- **Banco:** PostgreSQL 16.16 efêmero via Testcontainers; Flyway V390. Nenhuma escrita ou migration em DEV persistente, HML ou PRD.
+- **Matriz:** CT-ID-002 atualizado para `APROVADO`; total **55/170 APROVADOS, 115 PENDENTES, 0 REPROVADOS**. O lote Identidade permanece aberto.
+- **Próximo controle:** implementar a jornada de convite no Portal para suportar ativação e aceite autenticado de conta existente; retestar CT-ID-011/014 no navegador antes de avançar os demais controles pendentes de Identidade.
+- **Parecer:** NO-GO integral; os demais controles aplicáveis continuam pendentes.

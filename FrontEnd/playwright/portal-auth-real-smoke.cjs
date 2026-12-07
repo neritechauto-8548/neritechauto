@@ -32,6 +32,14 @@ async function main() {
     });
     assert.equal(crossSiteLogin.status(), 403, 'The BFF must reject a cross-origin login attempt.');
     await page.locator('#email').fill(email);
+    await page.locator('#password').fill(`${password}-invalid`);
+    await page.getByRole('button', { name: /entrar na minha conta/i }).click();
+    const rejectedLogin = page.locator('.alert-error[role="alert"]');
+    await expect(rejectedLogin).toBeVisible();
+    await expect(rejectedLogin).toContainText(/inválid|não foi possível/i);
+    assert.equal(new URL(page.url()).pathname, '/login', 'Invalid credentials must not leave the login screen.');
+    assert.equal((await context.cookies()).some((cookie) => cookie.name === 'nt_portal_session'), false,
+      'Invalid credentials must not create a Portal session cookie.');
     await page.locator('#password').fill(password);
     let loginStatus = 'no-response';
     let loginFailure = 'none';
