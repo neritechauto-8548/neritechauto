@@ -670,3 +670,14 @@
 - **Ambiente:** somente Testcontainers efêmero com fixtures sintéticas; Flyway V394 executado apenas nele. Nenhuma escrita em DEV persistente, HML ou PRD.
 - **Documentação oficial:** atualização no Notion foi rejeitada pela revisão automática por conflito com instrução anterior de não usar Notion/Trello; página canônica permanece sem este registro. Evidência, matriz e checkpoint locais estão atualizados; sincronização externa fica pendente.
 - **Próximo controle executável:** CT-PAT-024 — revogação do vínculo bloqueia download imediatamente.
+
+### Continuidade — CT-PAT-024, revogação bloqueia mídia, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após CT-PAT-023. Teste de API e E2E atualizados no workspace; mudanças não relacionadas preservadas.
+- **Validação API/DB:** `PortalConviteIntegrationTest#revogacaoDoVinculoBloqueiaListagemEDownloadDeMidia` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 37,48 s, Maven 44,507 s. Antes da revogação, mídia sintética `TODOS` foi listada/baixada. Depois do PATCH, estado `REVOGADO` persistiu, sessão permaneceu válida, listagem/download da API retornaram 403 sem metadados e o teste confirmou uma sessão ativa; fixture removida.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 com backend Spring, Next.js, Chromium e sessão Portal real; método 93,99 s, Maven 98 s. Download BFF antes da revogação retornou 200; após PATCH autenticado, sessão continuou 200 e listagem/download BFF retornaram 403. A API direta é coberta pelo teste de integração com credencial vigente.
+- **Ajuste de teste:** a rotina anterior de recuperação redefine a senha e invalida o JWT Portal original. Removi a chamada redundante do E2E que usava esse JWT vencido; o teste de API mantém a validação de 403 com token válido. Não houve defeito de autorização no produto.
+- **Evidência:** `evidencias/l3-ct-pat-024-revogacao-bloqueia-midia.md`. Capturas anteriores foram restauradas; o controle não exige imagem adicional.
+- **Matriz:** CT-PAT-024 `APROVADO`; **113/168 critérios aplicáveis aprovados, 54 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente DEV/HML/PRD. Sem alteração de produção ou migration.
+- **Próximo controle executável:** CT-PAT-025 — previsão ausente/atrasada fiel ao estado real.
