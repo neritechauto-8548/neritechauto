@@ -30,6 +30,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.time.format.DateTimeFormatter;
@@ -37,6 +38,9 @@ import com.neritech.saas.empresa.repository.EmpresaRepository;
 import com.neritech.saas.empresa.service.PoliticasGeraisService;
 import com.neritech.saas.relatorios.service.JasperRelatorioService;
 import com.neritech.saas.util.DocumentoValidator;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @Service @Transactional
 public class PropostaOrcamentoService {
@@ -52,19 +56,22 @@ public class PropostaOrcamentoService {
     private final EmpresaRepository empresas;
     private final JasperRelatorioService jasper;
     private final PoliticasGeraisService politicasEmpresa;
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public PropostaOrcamentoService(PropostaOrcamentoRepository propostas, ClienteRepository clientes,
             VeiculoRepository veiculos, ServicoRepository servicos, ProdutoRepository produtos,
             OrdemServicoService ordens, ItemOSServicoService itensServicoOS, ItemOSProdutoService itensProdutoOS,
             OrdemServicoRepository ordensRepositorio, EmpresaRepository empresas, JasperRelatorioService jasper,
-            PoliticasGeraisService politicasEmpresa) {
+            PoliticasGeraisService politicasEmpresa, JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.propostas = propostas; this.clientes = clientes; this.veiculos = veiculos;
         this.servicos = servicos; this.produtos = produtos;
         this.ordens = ordens; this.itensServicoOS = itensServicoOS; this.itensProdutoOS = itensProdutoOS;
         this.ordensRepositorio = ordensRepositorio;
         this.empresas = empresas; this.jasper = jasper;
         this.politicasEmpresa = politicasEmpresa;
+        this.jdbc = jdbc; this.objectMapper = objectMapper;
     }
 
     public PropostaOrcamentoResponse criar(PropostaOrcamentoRequest request) {
@@ -195,8 +202,78 @@ public class PropostaOrcamentoService {
         LocalDateTime enviadoEm = LocalDateTime.now();
         p.setTokenClienteHash(hash(token));
         p.setTokenExpiraEm(enviadoEm.plusDays(politicasEmpresa.prazoPadraoOrcamentoDias()));
-        p.setDataEnvio(enviadoEm); p.setStatus("ENVIADO"); propostas.save(p);
+        p.setDataEnvio(enviadoEm);
+        p.setStatus("ENVIADO");
+        int revisao = Math.addExact(p.getRevisaoAtual(), 1);
+        p.setRevisaoAtual(revisao);
+        propostas.saveAndFlush(p);
+        registrarSnapshot(p, revisao, enviadoEm);
         return token;
+    }
+
+    private void registrarSnapshot(PropostaOrcamento proposta, int revisao, LocalDateTime publicadoEm) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("numero", proposta.getNumeroProposta());
+        snapshot.put("numeroRevisao", revisao);
+        snapshot.put("problemaRelatado", proposta.getProblemaRelatado());
+        snapshot.put("totalServicos", proposta.getTotalServicos());
+        snapshot.put("totalPecas", proposta.getTotalPecas());
+        snapshot.put("totalDesconto", proposta.getTotalDesconto());
+        snapshot.put("valorTotal", proposta.getValorTotal());
+        snapshot.put("emitidoEm", publicadoEm);
+        snapshot.put("validoAte", proposta.getTokenExpiraEm());
+        snapshot.put("condicoesPagamento", null);
+        String oficina = jdbc.queryForObject("""
+                SELECT COALESCE(NULLIF(BTRIM(nome_fantasia), ''), NULLIF(BTRIM(razao_social), ''), 'Oficina')
+                FROM public.empresa WHERE id = ?
+                """, String.class, proposta.getEmpresaId());
+        snapshot.put("oficina", oficina);
+        String marca = proposta.getVeiculo().getMarca() == null ? proposta.getVeiculo().getMarcaInformada()
+                : proposta.getVeiculo().getMarca().getNome();
+        String modelo = proposta.getVeiculo().getModelo() == null ? proposta.getVeiculo().getModeloInformado()
+                : proposta.getVeiculo().getModelo().getNome();
+        String placa = proposta.getVeiculo().getPlaca();
+        snapshot.put("placa", placa == null || placa.isBlank() ? null : placa.trim());
+        snapshot.put("veiculo", java.util.stream.Stream.of(marca, modelo, proposta.getVeiculo().getVersaoInformada())
+                .filter(valor -> valor != null && !valor.isBlank()).map(String::trim)
+                .collect(java.util.stream.Collectors.joining(" ")));
+        List<Map<String, Object>> itens = proposta.getItens().stream().map(item -> {
+            Map<String, Object> registro = new LinkedHashMap<>();
+            registro.put("id", item.getId().toString());
+            registro.put("itemPaiId", item.getItemPai() == null ? null : item.getItemPai().getId().toString());
+            registro.put("tipo", item.getTipoItem());
+            registro.put("descricao", item.getDescricao());
+            registro.put("quantidade", item.getQuantidade());
+            registro.put("valorUnitario", item.getValorUnitario());
+            registro.put("descontoPercentual", item.getDescontoPercentual());
+            registro.put("descontoValor", item.getDescontoValor());
+            registro.put("valorTotal", item.getValorFinal());
+            registro.put("tempoPrevistoMinutos", item.getTempoPrevistoMinutos());
+            registro.put("ordem", item.getOrdem());
+            return registro;
+        }).toList();
+        snapshot.put("itens", itens);
+        final String json;
+        try {
+            json = objectMapper.writeValueAsString(snapshot);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Não foi possível preservar a revisão publicada do orçamento.", e);
+        }
+        jdbc.update("""
+                INSERT INTO public.propostas_orcamento_revisoes
+                    (proposta_id, empresa_id, numero_revisao, publicado_em, expira_em, snapshot)
+                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb))
+                """, proposta.getId(), proposta.getEmpresaId(), revisao, publicadoEm,
+                proposta.getTokenExpiraEm(), json);
+        long revisaoId = jdbc.queryForObject("""
+                SELECT id FROM public.propostas_orcamento_revisoes
+                WHERE proposta_id = ? AND numero_revisao = ?
+                """, Long.class, proposta.getId(), revisao);
+        String jsonCanonico = jdbc.queryForObject("""
+                SELECT snapshot::text FROM public.propostas_orcamento_revisoes WHERE id = ?
+                """, String.class, revisaoId);
+        jdbc.update("UPDATE public.propostas_orcamento_revisoes SET snapshot_sha256 = ? WHERE id = ?",
+                hash(jsonCanonico), revisaoId);
     }
 
     public PropostaOrcamentoResponse finalizar(Long id, FinalizarPropostaOrcamentoRequest request) {
@@ -294,7 +371,11 @@ public class PropostaOrcamentoService {
     public PropostaOrcamentoResponse publico(String token) { return resposta(propostaPorToken(token)); }
 
     public PropostaOrcamentoResponse responder(String token, RespostaPropostaRequest request, String ip) {
-        var p = propostaPorToken(token);
+        var p = propostas.buscarParaResposta(hash(token))
+                .orElseThrow(() -> new EntityNotFoundException("Link da proposta inválido."));
+        if (p.getTokenExpiraEm() == null || p.getTokenExpiraEm().isBefore(LocalDateTime.now())) {
+            throw new IllegalStateException("O link da proposta expirou.");
+        }
         if (!"ENVIADO".equals(p.getStatus())) throw new IllegalStateException("Esta proposta não está aguardando resposta.");
         associarTenantAteFimDaTransacao(p.getEmpresaId());
         String nomeCliente = request.nome().trim();

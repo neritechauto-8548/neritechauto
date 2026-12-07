@@ -25,6 +25,7 @@ export function safePortalError(status: number): string {
     case 401: return 'Sua sessão expirou. Entre novamente.';
     case 403: return 'Você não tem acesso a esse vínculo ou recurso.';
     case 404: return 'Não encontramos a informação autorizada solicitada.';
+    case 410: return 'O prazo para responder a este orçamento terminou.';
     case 409: return 'Os dados foram alterados. Atualize a página e tente novamente.';
     case 429: return 'Muitas tentativas. Aguarde antes de tentar novamente.';
     default: return 'Serviço temporariamente indisponível. Tente novamente.';
@@ -71,7 +72,7 @@ export function tokenEndpoint(envName: string, token: string): string | null {
   return path.includes('{token}') ? path.replace('{token}', encodeURIComponent(token)) : path.replace(/\/$/, '') + '/' + encodeURIComponent(token);
 }
 export async function requestBackend(
-  endpointPath:string, options:{method?:'GET'|'POST'|'PATCH';body?:unknown;token?:string;vinculoId?:string}
+  endpointPath:string, options:{method?:'GET'|'POST'|'PATCH';body?:unknown;token?:string;vinculoId?:string;idempotencyKey?:string}
 ):Promise<{status:number;data:unknown}> {
   const root=process.env.PORTAL_BACKEND_URL;
   if (!root) return {status:503,data:null};
@@ -97,6 +98,7 @@ export async function requestBackend(
         ...(options.body !== undefined ? {'Content-Type':'application/json'} : {}),
         ...(options.token ? {Authorization:'Bearer '+options.token} : {}),
         ...(options.vinculoId ? {'X-Portal-Vinculo':options.vinculoId} : {}),
+        ...(options.idempotencyKey ? {'Idempotency-Key':options.idempotencyKey} : {}),
       },
       body:options.body !== undefined?JSON.stringify(options.body):undefined,
       redirect:'manual',

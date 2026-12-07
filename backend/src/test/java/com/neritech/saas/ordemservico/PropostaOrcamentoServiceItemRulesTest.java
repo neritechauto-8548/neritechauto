@@ -24,6 +24,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -53,7 +55,8 @@ class PropostaOrcamentoServiceItemRulesTest {
         service = new PropostaOrcamentoService(propostas, mock(ClienteRepository.class), mock(VeiculoRepository.class),
                 servicos, produtos, mock(OrdemServicoService.class), mock(ItemOSServicoService.class),
                 mock(ItemOSProdutoService.class), mock(OrdemServicoRepository.class), mock(EmpresaRepository.class),
-                mock(JasperRelatorioService.class), mock(PoliticasGeraisService.class));
+                mock(JasperRelatorioService.class), mock(PoliticasGeraisService.class), mock(JdbcTemplate.class),
+                new ObjectMapper());
         proposta = mock(PropostaOrcamento.class);
         when(proposta.getEmpresaId()).thenReturn(EMPRESA_ID);
         when(proposta.getStatus()).thenReturn("RASCUNHO");

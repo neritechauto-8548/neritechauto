@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, FileText } from 'lucide-react';
@@ -26,6 +26,9 @@ export default function OrcamentosPage() {
   const router = useRouter();
   const { oficina } = usePortalContext();
   const [page, setPage] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
   const [data, setData] = useState<PortalOrcamentosPagina | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,7 +38,10 @@ export default function OrcamentosPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`/api/portal/orcamentos?page=${page}&size=20`, {
+      const query = new URLSearchParams({ page: String(page), size: '20' });
+      if (search) query.set('q', search);
+      if (status) query.set('status', status);
+      const response = await fetch(`/api/portal/orcamentos?${query.toString()}`, {
         cache: 'no-store', signal, headers: { 'X-Portal-Vinculo': oficina.vinculoId },
       });
       if (response.status === 401) {
@@ -54,7 +60,7 @@ export default function OrcamentosPage() {
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [oficina, page, router]);
+  }, [oficina, page, router, search, status]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,13 +76,34 @@ export default function OrcamentosPage() {
         <p className="portal-page-intro">Consulte os orçamentos compartilhados pela oficina selecionada.</p>
       </div>
 
+      <form className="portal-quote-filters" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        setPage(0);
+        setSearch(searchInput.trim());
+      }}>
+        <label>Buscar orçamento, veículo ou placa
+          <input value={searchInput} maxLength={100} onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Número, veículo ou placa" />
+        </label>
+        <label>Filtrar por status
+          <select value={status} onChange={(event) => { setPage(0); setStatus(event.target.value); }}>
+            <option value="">Todos os status</option>
+            {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <Button type="submit" variant="secondary">Buscar</Button>
+        {(search || status) && <Button type="button" variant="secondary" onClick={() => {
+          setSearchInput(''); setSearch(''); setStatus(''); setPage(0);
+        }}>Limpar filtros</Button>}
+      </form>
+
       {loading && <p className="portal-status" role="status">Carregando orçamentos…</p>}
       {!loading && error && <div className="portal-error" role="alert">{error}</div>}
       {!loading && !error && data?.items.length === 0 && (
         <Card className="portal-empty-card"><CardContent>
           <span className="portal-icon-tile"><FileText size={20} /></span>
-          <h2>Nenhum orçamento compartilhado</h2>
-          <p>Quando a oficina compartilhar um orçamento, ele aparecerá aqui.</p>
+          <h2>{search || status ? 'Nenhum orçamento corresponde aos filtros' : 'Nenhum orçamento compartilhado'}</h2>
+          <p>{search || status ? 'Ajuste os filtros para consultar outros orçamentos.' : 'Quando a oficina compartilhar um orçamento, ele aparecerá aqui.'}</p>
         </CardContent></Card>
       )}
       {!loading && !error && data && data.items.length > 0 && (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, FileText } from 'lucide-react';
@@ -23,6 +23,11 @@ export default function OrcamentoDetalhePage() {
   const [data, setData] = useState<PortalOrcamentoDetalhe | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [decisions, setDecisions] = useState<Record<string, 'APROVAR' | 'RECUSAR'>>({});
+  const [decisionBusy, setDecisionBusy] = useState(false);
+  const [decisionError, setDecisionError] = useState('');
+  const [receipt, setReceipt] = useState('');
+  const decisionKey = useRef<string | null>(null);
 
   const load = useCallback(async (signal: AbortSignal) => {
     if (!oficina || !/^[1-9]\d{0,18}$/.test(id)) return;
@@ -50,6 +55,50 @@ export default function OrcamentoDetalhePage() {
     }
   }, [id, oficina, router]);
 
+  const updateDecision = (itemId: string, decision: 'APROVAR' | 'RECUSAR') => {
+    decisionKey.current = null;
+    setDecisions((current) => ({ ...current, [itemId]: decision }));
+    setDecisionError('');
+    setReceipt('');
+  };
+
+  const submitDecision = async () => {
+    if (!quote || !oficina || !data || data.itens.length !== Object.keys(decisions).length) return;
+    const itemDecisions = data.itens.map((item) => ({ itemId: item.id, decisao: decisions[item.id] }));
+    const approvedCount = itemDecisions.filter((item) => item.decisao === 'APROVAR').length;
+    const confirmation = approvedCount === itemDecisions.length
+      ? 'Confirmar a aprovação de todos os itens deste orçamento?'
+      : approvedCount === 0
+        ? 'Confirmar a recusa de todos os itens deste orçamento?'
+        : 'Confirmar a decisão parcial dos itens deste orçamento?';
+    if (!window.confirm(confirmation)) return;
+    const key = decisionKey.current ?? `quote-${quote.id}-${quote.numeroRevisao}-${crypto.randomUUID()}`;
+    decisionKey.current = key;
+    setDecisionBusy(true);
+    setDecisionError('');
+    try {
+      const response = await fetch(`/api/portal/orcamentos/${quote.id}/decisao`, {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Portal-Vinculo': oficina.vinculoId,
+          'Idempotency-Key': key },
+        body: JSON.stringify({ numeroRevisao: quote.numeroRevisao, itens: itemDecisions }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        setDecisionError(typeof body?.message === 'string' ? body.message : 'Não foi possível registrar a decisão.');
+        return;
+      }
+      setReceipt(typeof body?.recibo === 'string' ? body.recibo : '');
+      const controller = new AbortController();
+      await load(controller.signal);
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') return;
+      setDecisionError('Falha de conexão. Tente novamente; a chave da solicitação será reutilizada.');
+    } finally {
+      setDecisionBusy(false);
+    }
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
@@ -67,6 +116,7 @@ export default function OrcamentoDetalhePage() {
           <div className="portal-page-heading">
             <p className="eyebrow">{quote.oficina}</p>
             <h1>Orçamento {quote.numero}</h1>
+            <p className="portal-page-intro">Revisão {quote.numeroRevisao}</p>
             <p className="portal-page-intro">{[quote.veiculo, quote.placa].filter(Boolean).join(' · ')}</p>
           </div>
           <Card className="portal-quote-detail-card"><CardContent>
@@ -86,6 +136,15 @@ export default function OrcamentoDetalhePage() {
                       <p>{item.quantidade.toLocaleString('pt-BR')} × {money.format(item.valorUnitario)}
                         {item.descontoValor > 0 ? ` · desconto ${money.format(item.descontoValor)}` : ''}</p>
                       {item.motivoRecusa && <small>Motivo informado: {item.motivoRecusa}</small>}
+                      {quote.status === 'AGUARDANDO' && (
+                        <fieldset className="portal-quote-decision-options">
+                          <legend>Sua resposta para este {item.tipo === 'SERVICO' ? 'serviço' : 'peça'}</legend>
+                          <label><input type="radio" name={`decision-${item.id}`} value="APROVAR"
+                            checked={decisions[item.id] === 'APROVAR'} onChange={() => updateDecision(item.id, 'APROVAR')} /> Aprovar</label>
+                          <label><input type="radio" name={`decision-${item.id}`} value="RECUSAR"
+                            checked={decisions[item.id] === 'RECUSAR'} onChange={() => updateDecision(item.id, 'RECUSAR')} /> Recusar</label>
+                        </fieldset>
+                      )}
                     </div>
                     <strong>{money.format(item.valorTotal)}</strong>
                   </article>
@@ -98,6 +157,18 @@ export default function OrcamentoDetalhePage() {
               <div><dt>Descontos</dt><dd>− {money.format(quote.totalDesconto)}</dd></div>
               <div className="portal-quote-grand-total"><dt>Total</dt><dd>{money.format(quote.valorTotal)}</dd></div>
             </dl>
+            <p className="portal-quote-payment-terms"><strong>Condições de pagamento:</strong> {quote.condicoesPagamento ?? 'Não informadas pela oficina.'}</p>
+            {quote.status === 'AGUARDANDO' && (
+              <div className="portal-quote-decision-submit">
+                <p>Escolha uma resposta para cada item. A decisão ficará registrada com a sua conta e a revisão {quote.numeroRevisao}.</p>
+                {decisionError && <div className="portal-error" role="alert">{decisionError}</div>}
+                <button type="button" className="portal-primary-button" disabled={decisionBusy || data.itens.length === 0 ||
+                  Object.keys(decisions).length !== data.itens.length} onClick={() => void submitDecision()}>
+                  {decisionBusy ? 'Registrando…' : 'Registrar decisão'}
+                </button>
+              </div>
+            )}
+            {receipt && <p role="status">Decisão registrada. Recibo: {receipt}</p>}
             <p className="portal-quote-contact">Para esclarecer itens ou valores, entre em contato com {quote.oficina}.</p>
           </CardContent></Card>
         </>

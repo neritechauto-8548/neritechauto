@@ -38,6 +38,8 @@ public class PropostaOrcamento extends TenantEntity {
     private BigDecimal totalDesconto = BigDecimal.ZERO;
     @Column(name = "valor_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal valorTotal = BigDecimal.ZERO;
+    @Column(name = "revisao_atual", nullable = false)
+    private int revisaoAtual;
     @Column(name = "token_cliente_hash", unique = true, length = 64)
     private String tokenClienteHash;
     @Column(name = "token_expira_em")

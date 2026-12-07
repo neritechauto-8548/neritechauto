@@ -42,10 +42,12 @@ export type PortalOrcamentoStatus =
 export type PortalOrcamento = {
   id: string;
   numero: string;
+  numeroRevisao: number;
   oficina: string;
   placa: string | null;
   veiculo: string;
   problemaRelatado: string | null;
+  condicoesPagamento: string | null;
   status: PortalOrcamentoStatus;
   totalServicos: number;
   totalPecas: number;
@@ -110,10 +112,12 @@ function normalizePortalQuote(value: unknown): PortalOrcamento | null {
   if (!item) return null;
   const id = nullableText(item.id, 19);
   const numero = nullableText(item.numero, 30);
+  const numeroRevisao = nullableInteger(item.numeroRevisao);
   const oficina = nullableText(item.oficina, 255);
   const placa = nullableText(item.placa, 12);
   const veiculo = nullableText(item.veiculo, 255);
   const problemaRelatado = nullableText(item.problemaRelatado, 4000);
+  const condicoesPagamento = nullableText(item.condicoesPagamento, 1000);
   const status = item.status;
   const totalServicos = nullableAmount(item.totalServicos);
   const totalPecas = nullableAmount(item.totalPecas);
@@ -122,13 +126,14 @@ function normalizePortalQuote(value: unknown): PortalOrcamento | null {
   const emitidoEm = nullableDate(item.emitidoEm);
   const validoAte = nullableDate(item.validoAte);
   const ordemServicoId = nullableText(item.ordemServicoId, 19);
-  if (!id || !validId(id) || !numero || !oficina || placa === undefined || !veiculo ||
-      problemaRelatado === undefined || !quoteStatuses.includes(status as PortalOrcamentoStatus) ||
+  if (!id || !validId(id) || !numero || numeroRevisao === null || numeroRevisao === undefined || numeroRevisao < 1 ||
+      !oficina || placa === undefined || !veiculo || problemaRelatado === undefined || condicoesPagamento === undefined ||
+      !quoteStatuses.includes(status as PortalOrcamentoStatus) ||
       totalServicos === null || totalServicos === undefined || totalPecas === null || totalPecas === undefined ||
       totalDesconto === null || totalDesconto === undefined || valorTotal === null || valorTotal === undefined ||
       emitidoEm === undefined || validoAte === undefined || ordemServicoId === undefined ||
       (ordemServicoId !== null && !validId(ordemServicoId))) return null;
-  return { id, numero, oficina, placa, veiculo, problemaRelatado,
+  return { id, numero, numeroRevisao, oficina, placa, veiculo, problemaRelatado, condicoesPagamento,
     status: status as PortalOrcamentoStatus, totalServicos, totalPecas, totalDesconto, valorTotal,
     emitidoEm, validoAte, ordemServicoId };
 }

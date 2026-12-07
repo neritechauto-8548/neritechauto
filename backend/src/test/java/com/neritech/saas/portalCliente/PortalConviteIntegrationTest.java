@@ -32,6 +32,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -305,19 +306,33 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
 
         long enviadoA = criarOrcamento(oficinaA, veiculoA, "Freio dianteiro", true);
         criarOrcamento(oficinaA, veiculoA, "Rascunho invisível", false);
+        long enviadoA2 = criarOrcamento(oficinaA, veiculoA, "Alternador", true);
         long enviadoB = criarOrcamento(oficinaB, veiculoB, "Revisão motor", true);
 
         var listaA = mvc.perform(get("/v1/portal/orcamentos")
                         .header("Authorization", "Bearer " + oficinaA.credencial())
-                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "0").param("size", "10"))
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "0").param("size", "1")
+                        .param("status", "aguardando").param("q", "alternador"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.items[0].id").value(Long.toString(enviadoA)))
+                .andExpect(jsonPath("$.items[0].id").value(Long.toString(enviadoA2)))
                 .andExpect(jsonPath("$.items[0].status").value("AGUARDANDO"))
                 .andExpect(jsonPath("$.items[0].oficina").value(org.hamcrest.Matchers.containsString("OQA")))
                 .andReturn();
         String corpoLista = listaA.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(corpoLista).doesNotContain("tokenClienteHash", "documentoCliente", "ipResposta", "senha");
+
+        mvc.perform(get("/v1/portal/orcamentos").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "0").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(Long.toString(enviadoA2)));
+        mvc.perform(get("/v1/portal/orcamentos").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "1").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(Long.toString(enviadoA)));
+        mvc.perform(get("/v1/portal/orcamentos").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("status", "DESCONHECIDO"))
+                .andExpect(status().isBadRequest());
 
         mvc.perform(get("/v1/portal/orcamentos/{id}", enviadoA)
                         .header("Authorization", "Bearer " + oficinaA.credencial())
@@ -342,6 +357,169 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.items[0].placa").value("OQB2B22"));
         mvc.perform(get("/v1/portal/orcamentos").header("X-Portal-Vinculo", oficinaA.vinculoId()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void decisaoPortalFicaVinculadaARevisaoAutoriaEChaveIdempotente() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ODC");
+        long veiculo = criarVeiculo(oficina, "ODC3C33", "Marca Decisão", "Modelo Decisão");
+        long propostaId = criarOrcamento(oficina, veiculo, "Troca de pastilhas", true);
+        long itemId = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?", Long.class, propostaId);
+        long revisaoId = jdbc.queryForObject("""
+                select id from propostas_orcamento_revisoes where proposta_id=? and numero_revisao=1
+                """, Long.class, propostaId);
+        String hashAntes = jdbc.queryForObject("select snapshot_sha256 from propostas_orcamento_revisoes where id=?",
+                String.class, revisaoId).trim();
+        assertThat(hashAntes).matches("[0-9a-f]{64}");
+
+        var decisao = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", itemId, "decisao", "APROVAR")));
+        var revisaoDesatualizada = Map.of("numeroRevisao", 2,
+                "itens", java.util.List.of(Map.of("itemId", itemId, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-stale-0001")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(revisaoDesatualizada)))
+                .andExpect(status().isConflict());
+        var primeira = mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-decision-0001")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(decisao)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.resultado").value("APROVADO"))
+                .andExpect(jsonPath("$.numeroRevisao").value(1))
+                .andExpect(jsonPath("$.autorNome").value("Cliente ODC"))
+                .andExpect(jsonPath("$.autorEmail").value(oficina.email()))
+                .andExpect(jsonPath("$.repetida").value(false)).andReturn();
+        String recibo = json.readTree(primeira.getResponse().getContentAsString()).path("recibo").asText();
+
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-decision-0001")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(decisao)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recibo").value(recibo))
+                .andExpect(jsonPath("$.repetida").value(true));
+        var payloadDivergente = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", itemId, "decisao", "RECUSAR", "motivoRecusa", "Divergente")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-decision-0001")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payloadDivergente)))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where revisao_id=?",
+                Integer.class, revisaoId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select resposta_cliente from itens_proposta_orcamento where id=?",
+                String.class, itemId)).isEqualTo("APROVADO");
+        assertThat(jdbc.queryForObject("select documento_cliente from propostas_orcamento where id=?",
+                String.class, propostaId)).isNull();
+        assertThat(jdbc.queryForObject("select ip_resposta from propostas_orcamento where id=?",
+                String.class, propostaId)).isNull();
+        assertThat(jdbc.queryForObject("select snapshot_sha256 from propostas_orcamento_revisoes where id=?",
+                String.class, revisaoId).trim()).isEqualTo(hashAntes);
+        assertThatThrownBy(() -> jdbc.update("UPDATE public.propostas_orcamento_revisoes SET snapshot = snapshot || '{\"total\":0}'::jsonb WHERE id=?",
+                revisaoId)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        var autoria = jdbc.queryForMap("select conta_portal_id, vinculo_id, sessao_portal_id from propostas_orcamento_decisoes_portal where revisao_id=?",
+                revisaoId);
+        assertThat(((Number) autoria.get("vinculo_id")).longValue()).isEqualTo(Long.parseLong(oficina.vinculoId()));
+        assertThat(((Number) autoria.get("conta_portal_id")).longValue()).isEqualTo(jdbc.queryForObject(
+                "select id from contas_portal where email_normalizado=?", Long.class, oficina.email()));
+        assertThat(((Number) autoria.get("sessao_portal_id")).longValue()).isPositive();
+        mvc.perform(get("/v1/portal/orcamentos/{id}", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orcamento.numeroRevisao").value(1))
+                .andExpect(jsonPath("$.orcamento.status").value("APROVADO"))
+                .andExpect(jsonPath("$.itens[0].resposta").value("APROVADO"));
+    }
+
+    @Test
+    void decisaoParcialExigeListaCompletaERespeitaDependenciaDePeca() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ODP");
+        long veiculo = criarVeiculo(oficina, "ODP4D44", "Marca Parcial", "Modelo Parcial");
+        long propostaId = criarOrcamentoComServicoEPeca(oficina, veiculo);
+        var itens = jdbc.queryForList("select id from itens_proposta_orcamento where proposta_id=? order by ordem", Long.class, propostaId);
+        long servicoId = itens.get(0);
+        long pecaId = itens.get(1);
+
+        var incompleta = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", servicoId, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-incomplete-01")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(incompleta)))
+                .andExpect(status().isBadRequest());
+        var invalida = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", servicoId, "decisao", "IGNORAR"),
+                        Map.of("itemId", pecaId, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-invalid-01")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(invalida)))
+                .andExpect(status().isUnprocessableEntity());
+        var duplicada = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", servicoId, "decisao", "APROVAR"),
+                        Map.of("itemId", servicoId, "decisao", "RECUSAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-duplicate-01")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(duplicada)))
+                .andExpect(status().isBadRequest());
+        var pecaSemServico = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", servicoId, "decisao", "RECUSAR"),
+                        Map.of("itemId", pecaId, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-parent-01")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(pecaSemServico)))
+                .andExpect(status().isUnprocessableEntity());
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                Integer.class, propostaId)).isZero();
+        assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?", String.class, propostaId))
+                .isEqualTo("ENVIADO");
+
+        var parcial = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", servicoId, "decisao", "APROVAR"),
+                        Map.of("itemId", pecaId, "decisao", "RECUSAR", "motivoRecusa", "Cliente fará em outra ocasião")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-partial-01")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(parcial)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resultado").value("PARCIALMENTE_APROVADO"));
+        assertThat(jdbc.queryForObject("select resposta_cliente from itens_proposta_orcamento where id=?",
+                String.class, servicoId)).isEqualTo("APROVADO");
+        assertThat(jdbc.queryForObject("select resposta_cliente from itens_proposta_orcamento where id=?",
+                String.class, pecaId)).isEqualTo("REJEITADO");
+        assertThat(jdbc.queryForObject("select motivo_rejeicao from itens_proposta_orcamento where id=?",
+                String.class, pecaId)).isEqualTo("Cliente fará em outra ocasião");
+    }
+
+    @Test
+    void recusaIntegralNaoAutorizaNemConverteProposta() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ODR");
+        long veiculo = criarVeiculo(oficina, "ODR5E55", "Marca Recusa", "Modelo Recusa");
+        long propostaId = criarOrcamento(oficina, veiculo, "Manutenção não autorizada", true);
+        long itemId = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?", Long.class, propostaId);
+        var recusa = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", itemId, "decisao", "RECUSAR", "motivoRecusa", "Não autorizo")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-decline-0001")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(recusa)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resultado").value("REJEITADO"));
+        assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?", String.class, propostaId))
+                .isEqualTo("REJEITADO");
+        assertThat(jdbc.queryForObject("select ordem_servico_id from propostas_orcamento where id=?", Long.class,
+                propostaId)).isNull();
     }
 
     @Test
@@ -485,6 +663,39 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                             .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
                     .andExpect(status().isOk());
         }
+        return propostaId;
+    }
+
+    private long criarOrcamentoComServicoEPeca(PortalLinkAtivo oficina, long veiculoId) throws Exception {
+        var criado = mvc.perform(post("/v1/propostas-orcamento")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculoId, "problemaRelatado", "Freio dianteiro"))))
+                .andExpect(status().isCreated()).andReturn();
+        long propostaId = json.readTree(criado.getResponse().getContentAsString()).path("data").path("id").asLong();
+        var servico = mvc.perform(post("/v1/propostas-orcamento/{id}/itens", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipoItem", "SERVICO", "descricao", "Trocar pastilhas",
+                                "quantidade", 1, "valorUnitario", 200, "descontoPercentual", 0,
+                                "descontoValor", 0, "temporario", true, "tempoPrevistoMinutos", 40))))
+                .andExpect(status().isCreated()).andReturn();
+        long servicoId = json.readTree(servico.getResponse().getContentAsString()).path("data").path("itens").get(0).path("id").asLong();
+        mvc.perform(post("/v1/propostas-orcamento/{id}/itens", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipoItem", "PECA", "descricao", "Pastilhas de freio",
+                                "quantidade", 1, "valorUnitario", 100, "descontoPercentual", 0,
+                                "descontoValor", 0, "temporario", true, "itemPaiId", servicoId))))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/v1/propostas-orcamento/{id}/enviar", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
         return propostaId;
     }
 

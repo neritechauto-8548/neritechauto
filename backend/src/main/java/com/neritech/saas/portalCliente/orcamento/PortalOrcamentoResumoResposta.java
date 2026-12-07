@@ -6,10 +6,12 @@ import java.time.LocalDateTime;
 public record PortalOrcamentoResumoResposta(
         String id,
         String numero,
+        int numeroRevisao,
         String oficina,
         String placa,
         String veiculo,
         String problemaRelatado,
+        String condicoesPagamento,
         String status,
         BigDecimal totalServicos,
         BigDecimal totalPecas,

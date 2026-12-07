@@ -75,8 +75,11 @@ async function main() {
 
     await page.goto(`${baseURL}/orcamentos`);
     await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible();
+    await page.getByLabel('Filtrar por status').selectOption('AGUARDANDO');
+    await page.getByLabel('Buscar orçamento, veículo ou placa').fill('PW12345');
+    await page.getByRole('button', { name: 'Buscar' }).click();
     await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
-    await expect(page.getByText('Aguardando resposta')).toBeVisible();
+    await expect(page.locator('.portal-quote-status-aguardando')).toBeVisible();
     await page.getByRole('link', { name: /Consultar orçamento/i }).click();
     await page.waitForURL(`**/orcamentos/${quoteId}`);
     await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
@@ -84,6 +87,11 @@ async function main() {
     await expect(page.getByText(/125,00/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /aprovar|recusar/i })).toHaveCount(0);
     await page.screenshot({ path: quoteScreenshot, fullPage: true });
+    await page.getByLabel('Aprovar', { exact: true }).check();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Registrar decisão' }).click();
+    await expect(page.getByRole('status')).toContainText('Decisão registrada. Recibo:');
+    await expect(page.locator('.portal-quote-status-aprovado')).toBeVisible();
 
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL('**/login');

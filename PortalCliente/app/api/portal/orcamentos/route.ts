@@ -19,9 +19,16 @@ export async function GET(req: NextRequest) {
 
   const page = integerParam(req.nextUrl.searchParams.get('page'), 0, 0, 2_147_483_647);
   const size = integerParam(req.nextUrl.searchParams.get('size'), 20, 1, 50);
-  if (page === null || size === null) return json({ message: 'Confira os filtros informados.' }, 400);
+  const search = req.nextUrl.searchParams.get('q')?.trim() ?? '';
+  const status = req.nextUrl.searchParams.get('status')?.trim().toUpperCase() ?? '';
+  const allowedStatuses = ['AGUARDANDO', 'APROVADO', 'PARCIALMENTE_APROVADO', 'RECUSADO', 'EXPIRADO', 'CANCELADO', 'CONVERTIDO_OS'];
+  if (page === null || size === null || search.length > 100 || (status && !allowedStatuses.includes(status))) {
+    return json({ message: 'Confira os filtros informados.' }, 400);
+  }
 
   const query = new URLSearchParams({ page: String(page), size: String(size) });
+  if (search) query.set('q', search);
+  if (status) query.set('status', status);
   const response = await requestBackend(`/v1/portal/orcamentos?${query.toString()}`, { token: credential, vinculoId });
   if (response.status !== 200) {
     const result = json({ message: safePortalError(response.status) }, response.status);
