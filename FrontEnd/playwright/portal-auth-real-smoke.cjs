@@ -70,6 +70,12 @@ async function main() {
   const appointmentRequestDate = process.env.PORTAL_E2E_AGD_DATA_PREFERIDA;
   const appointmentRequestService = process.env.PORTAL_E2E_AGD_SERVICO;
   const appointmentRequestScreenshot = process.env.PORTAL_E2E_AGD_SCREENSHOT;
+  const appointmentCounterproposalId = process.env.PORTAL_E2E_AGD_CONTRAPROPOSTA_ID;
+  const appointmentCounterproposalDate = process.env.PORTAL_E2E_AGD_CONTRAPROPOSTA_DATA;
+  const appointmentCounterproposalStart = process.env.PORTAL_E2E_AGD_CONTRAPROPOSTA_INICIO;
+  const appointmentCounterproposalEnd = process.env.PORTAL_E2E_AGD_CONTRAPROPOSTA_FIM;
+  const appointmentCounterproposalScreenshot = process.env.PORTAL_E2E_AGD_CONTRAPROPOSTA_SCREENSHOT;
+  const appointmentCounterproposalAcceptedScreenshot = process.env.PORTAL_E2E_AGD_CONTRAPROPOSTA_ACEITA_SCREENSHOT;
   const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
   const patioDeliveryScreenshot = process.env.PORTAL_E2E_PATIO_ENTREGA_SCREENSHOT;
   const patioMobileDeliveryScreenshot = process.env.PORTAL_E2E_PATIO_MOBILE_ENTREGA_SCREENSHOT;
@@ -258,6 +264,32 @@ async function main() {
     });
     assert.equal(conflictingReplay.status(), 409);
     await page.screenshot({ path: appointmentRequestScreenshot, fullPage: true });
+
+    if (appointmentCounterproposalId && appointmentCounterproposalDate && appointmentCounterproposalStart &&
+        appointmentCounterproposalEnd && appointmentCounterproposalScreenshot && appointmentCounterproposalAcceptedScreenshot) {
+      const counterproposalCard = page.getByTestId(`portal-agendamento-${appointmentCounterproposalId}`);
+      await expect(counterproposalCard).toContainText('Aguardando sua resposta');
+      await expect(counterproposalCard).toContainText(appointmentCounterproposalDate.split('-').reverse().join('/'));
+      await expect(counterproposalCard).toContainText(appointmentCounterproposalStart.slice(0, 5));
+      await expect(counterproposalCard).toContainText(appointmentCounterproposalEnd.slice(0, 5));
+      await page.screenshot({ path: appointmentCounterproposalScreenshot, fullPage: true });
+      const [acceptanceResponse] = await Promise.all([
+        page.waitForResponse((response) => new URL(response.url()).pathname ===
+          `/api/portal/agendamentos/${appointmentCounterproposalId}/aceitar-contraproposta` &&
+          response.request().method() === 'POST'),
+        counterproposalCard.getByRole('button', { name: 'Aceitar horário proposto' }).click(),
+      ]);
+      assert.equal(acceptanceResponse.status(), 200, 'The authenticated customer must accept the current office proposal.');
+      const acceptedCounterproposal = await acceptanceResponse.json();
+      assert.equal(acceptedCounterproposal.id, appointmentCounterproposalId);
+      assert.equal(acceptedCounterproposal.status, 'AGENDADO');
+      assert.equal(acceptedCounterproposal.dataAgendamento, appointmentCounterproposalDate);
+      assert.equal(acceptedCounterproposal.horaInicio, appointmentCounterproposalStart);
+      assert.equal(acceptedCounterproposal.horaFim, appointmentCounterproposalEnd);
+      await expect(counterproposalCard).toContainText('Agendamento realizado');
+      await expect(page.getByText('Contraproposta aceita. O horário foi confirmado na agenda da oficina.')).toBeVisible();
+      await page.screenshot({ path: appointmentCounterproposalAcceptedScreenshot, fullPage: true });
+    }
 
     await page.goto(`${baseURL}/servicos`);
     await expect(page.getByRole('heading', { name: 'Meus serviços' })).toBeVisible();

@@ -21,5 +21,9 @@ public record PortalAgendamentoOficinaResposta(
         LocalDate dataAgendamento,
         LocalTime horaInicio,
         LocalTime horaFim,
-        LocalDateTime solicitadaEm) {
+        LocalDateTime solicitadaEm,
+        LocalDate dataContraproposta,
+        LocalTime horaInicioContraproposta,
+        LocalTime horaFimContraproposta,
+        int versao) {
 }

@@ -3,7 +3,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { MessageService } from 'primeng/api';
-import { AgendamentoResponse, AgendamentoService, PortalAgendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
+import { AgendamentoResponse, AgendamentoService, PortalAgendamentoContrapropostaRequest, PortalAgendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { forkJoin } from 'rxjs';
@@ -39,8 +39,12 @@ export class SolicitacoesAgendamento {
   pedidoPortalSelecionado:PortalAgendamentoOficinaResponse|null=null;
   mostrarDetalhe=false;
   mostrarConfirmacaoPortal=false;
+  mostrarContrapropostaPortal=false;
   horaInicioPortal='09:00';
   horaFimPortal='10:00';
+  dataContrapropostaPortal='';
+  horaInicioContrapropostaPortal='14:00';
+  horaFimContrapropostaPortal='15:00';
   salvandoPortal=false;
   salvandoStatus=false;
   empresaAtual='Empresa autenticada';
@@ -60,6 +64,10 @@ export class SolicitacoesAgendamento {
   constructor(){this.carregar();}
 
   get rotuloMes():string{return new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(this.mesAtual);}
+  get dataPreferidaMinima():string{
+    const hoje=new Date();
+    return `${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,'0')}-${String(hoje.getDate()).padStart(2,'0')}`;
+  }
   get podeTratarSolicitacoes():boolean{
     return !!(this.permissions.getPermission('ADMIN')||this.permissions.getPermission('GERAL_AGENDAMENTO_EDITAR'));
   }
@@ -141,7 +149,7 @@ export class SolicitacoesAgendamento {
       });});
   }
   statusPortal(status:string):string{
-    const labels:Record<string,string>={AGUARDANDO:'Aguardando atendimento',NOTIFICADO:'Contraproposta enviada',AGENDADO:'Agendamento confirmado',RECUSADO:'Recusado pela oficina',CANCELADO:'Cancelado',EXPIRADO:'Expirado'};
+    const labels:Record<string,string>={AGUARDANDO:'Aguardando atendimento',NOTIFICADO:'Disponibilidade informada',CONTRAPROPOSTO:'Aguardando aceite do cliente',AGENDADO:'Agendamento confirmado',RECUSADO:'Recusado pela oficina',CANCELADO:'Cancelado',EXPIRADO:'Expirado'};
     return labels[status]||status;
   }
   periodoPortal(periodo:string):string{return periodo==='MANHA'?'Manhã':'Tarde';}
@@ -192,6 +200,36 @@ export class SolicitacoesAgendamento {
           this.messages.add({severity:'error',summary:'Não foi possível recusar',detail:falha?.status===409?'A solicitação já foi tratada. Atualize a lista e tente novamente.':'Verifique sua permissão e tente novamente.',life:8000});
         }
       });
+    });
+  }
+  abrirContrapropostaPortal(pedido:PortalAgendamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||!['AGUARDANDO','CONTRAPROPOSTO'].includes(pedido.status)||this.salvandoPortal)return;
+    this.pedidoPortalSelecionado=pedido;
+    this.dataContrapropostaPortal=pedido.dataContraproposta||pedido.dataPreferida;
+    this.horaInicioContrapropostaPortal=pedido.horaInicioContraproposta?.slice(0,5)||'14:00';
+    this.horaFimContrapropostaPortal=pedido.horaFimContraproposta?.slice(0,5)||'15:00';
+    this.mostrarContrapropostaPortal=true;
+  }
+  fecharContrapropostaPortal():void{
+    if(this.salvandoPortal)return;
+    this.mostrarContrapropostaPortal=false;this.pedidoPortalSelecionado=null;
+  }
+  proporContrapropostaPortal():void{
+    const pedido=this.pedidoPortalSelecionado;
+    if(!pedido||this.salvandoPortal||!this.podeTratarSolicitacoes)return;
+    const request:PortalAgendamentoContrapropostaRequest={dataAgendamento:this.dataContrapropostaPortal,
+      horaInicio:this.horaInicioContrapropostaPortal,horaFim:this.horaFimContrapropostaPortal};
+    this.salvandoPortal=true;
+    this.agendamentos.proporContrapropostaPortal(pedido.id,request).subscribe({
+      next:atualizada=>{
+        this.solicitacoesPortal=this.solicitacoesPortal.map(item=>item.id===pedido.id?atualizada:item);
+        this.salvandoPortal=false;this.mostrarContrapropostaPortal=false;this.pedidoPortalSelecionado=null;
+        this.messages.add({severity:'success',summary:'Contraproposta enviada',detail:'O cliente precisa aceitar esta opção antes que um horário seja reservado.',life:7000});
+      },
+      error:falha=>{
+        this.salvandoPortal=false;
+        this.messages.add({severity:'error',summary:'Não foi possível enviar a contraproposta',detail:falha?.status===409?'A solicitação mudou. Atualize a lista e tente novamente.':'Informe um horário futuro válido e verifique sua permissão.',life:8000});
+      }
     });
   }
   private mesmoDia(data:string,dia:Date):boolean{

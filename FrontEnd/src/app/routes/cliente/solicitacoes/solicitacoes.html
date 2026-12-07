@@ -40,7 +40,7 @@
 
   @if(!carregando&&!erro){
     <section class="portal-requests-panel" aria-labelledby="portal-requests-title">
-      <header><div><h2 id="portal-requests-title">Pedidos do Portal do Cliente</h2><p>Pedidos de preferência aguardando confirmação da equipe da oficina.</p></div><button type="button" (click)="carregar()" [disabled]="salvandoPortal" aria-label="Atualizar pedidos do Portal">Atualizar</button></header>
+      <header><div><h2 id="portal-requests-title">Pedidos do Portal do Cliente</h2><p>Confirme o horário solicitado ou envie uma contraproposta para o cliente aceitar.</p></div><button type="button" (click)="carregar()" [disabled]="salvandoPortal" aria-label="Atualizar pedidos do Portal">Atualizar</button></header>
       @if(solicitacoesPortal.length===0){<p class="portal-requests-empty">Não há pedidos do Portal para esta oficina.</p>}
       @else {
         <div class="portal-request-list">
@@ -51,10 +51,13 @@
                 <p><strong>{{pedido.nomeCliente}}</strong> · {{pedido.marca||'Veículo'}} {{pedido.modelo||''}} · {{pedido.placa}}</p>
                 <p>Preferência: {{dataPortal(pedido.dataPreferida)}} · {{periodoPortal(pedido.periodoPreferido)}}</p>
                 @if(pedido.dataAgendamento&&pedido.horaInicio&&pedido.horaFim){<p>Horário reservado: {{dataPortal(pedido.dataAgendamento)}} · {{pedido.horaInicio.slice(0,5)}}–{{pedido.horaFim.slice(0,5)}}</p>}
+                @if(pedido.dataContraproposta&&pedido.horaInicioContraproposta&&pedido.horaFimContraproposta){<p><strong>Opção enviada ao cliente:</strong> {{dataPortal(pedido.dataContraproposta)}} · {{pedido.horaInicioContraproposta.slice(0,5)}}–{{pedido.horaFimContraproposta.slice(0,5)}}</p>}
                 @if(pedido.observacoes){<p>Observações do cliente: {{pedido.observacoes}}</p>}
               </div>
               @if(pedido.status==='AGUARDANDO'&&podeTratarSolicitacoes){
-                <div class="portal-request-actions"><button type="button" class="confirm-request" (click)="abrirConfirmacaoPortal(pedido)" [disabled]="salvandoPortal">Confirmar horário</button><button type="button" class="reject-request" (click)="recusarPortal(pedido)" [disabled]="salvandoPortal">Recusar pedido</button></div>
+                <div class="portal-request-actions"><button type="button" class="confirm-request" (click)="abrirConfirmacaoPortal(pedido)" [disabled]="salvandoPortal">Confirmar horário</button><button type="button" (click)="abrirContrapropostaPortal(pedido)" [disabled]="salvandoPortal">Propor outro horário</button><button type="button" class="reject-request" (click)="recusarPortal(pedido)" [disabled]="salvandoPortal">Recusar pedido</button></div>
+              } @else if(pedido.status==='CONTRAPROPOSTO'&&podeTratarSolicitacoes){
+                <div class="portal-request-actions"><button type="button" (click)="abrirContrapropostaPortal(pedido)" [disabled]="salvandoPortal">Alterar contraproposta</button></div>
               }
             </article>
           }
@@ -133,6 +136,27 @@
         <footer><button type="button" class="button-danger" [disabled]="salvandoStatus" (click)="tratar('CANCELADO')">Cancelar agendamento</button></footer>
       }
     </div>
+  }
+</p-dialog>
+
+<p-dialog [(visible)]="mostrarContrapropostaPortal" [modal]="true" [draggable]="false" [resizable]="false"
+  [appendTo]="'body'" [style]="{width:'min(500px, calc(100vw - 24px))'}" styleClass="portal-confirm-dialog"
+  header="Propor outro horário" closeAriaLabel="Fechar contraproposta" (onHide)="fecharContrapropostaPortal()">
+  @if(pedidoPortalSelecionado){
+    <form class="portal-confirm-form" (ngSubmit)="proporContrapropostaPortal()">
+      <p><strong>{{pedidoPortalSelecionado.nomeCliente}}</strong> · {{pedidoPortalSelecionado.placa}}</p>
+      <p>Esta opção será enviada ao cliente. Nenhum horário será reservado até o cliente aceitar.</p>
+      <label for="portal-counter-date">Data oferecida</label>
+      <input id="portal-counter-date" name="portalCounterDate" type="date" [(ngModel)]="dataContrapropostaPortal"
+        [min]="dataPreferidaMinima" required [disabled]="salvandoPortal" />
+      <label for="portal-counter-start">Início</label>
+      <input id="portal-counter-start" name="portalCounterStart" type="time" [(ngModel)]="horaInicioContrapropostaPortal"
+        required [disabled]="salvandoPortal" />
+      <label for="portal-counter-end">Fim</label>
+      <input id="portal-counter-end" name="portalCounterEnd" type="time" [(ngModel)]="horaFimContrapropostaPortal"
+        [min]="horaInicioContrapropostaPortal" required [disabled]="salvandoPortal" />
+      <footer><button type="button" (click)="fecharContrapropostaPortal()" [disabled]="salvandoPortal">Voltar</button><button type="submit" class="confirm-request" [disabled]="salvandoPortal">{{salvandoPortal?'Enviando…':'Enviar opção ao cliente'}}</button></footer>
+    </form>
   }
 </p-dialog>
 

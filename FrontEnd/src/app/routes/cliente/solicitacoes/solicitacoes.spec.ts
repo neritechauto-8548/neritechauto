@@ -13,7 +13,8 @@ describe('Solicitações dos clientes',()=>{
   let editAllowed=false;
   let adminAllowed=false;
   let solicitacoesService: {listarSolicitacoes:jasmine.Spy,atualizarStatusSolicitacao:jasmine.Spy,
-    listarSolicitacoesPortal:jasmine.Spy,confirmarSolicitacaoPortal:jasmine.Spy,recusarSolicitacaoPortal:jasmine.Spy};
+    listarSolicitacoesPortal:jasmine.Spy,confirmarSolicitacaoPortal:jasmine.Spy,recusarSolicitacaoPortal:jasmine.Spy,
+    proporContrapropostaPortal:jasmine.Spy};
   let confirmationService: ConfirmationService;
   const solicitacoes:SolicitacaoAgendamentoResponse[]=[
     {id:1,empresaId:12,empresaNome:'NeriTech Auto',numeroAgendamento:'TESTE_MVP_SOL_001',clienteId:4,nomeCliente:'Cliente Teste',
@@ -28,7 +29,8 @@ describe('Solicitações dos clientes',()=>{
   const pedidoPortal:PortalAgendamentoOficinaResponse={id:40,clienteId:4,nomeCliente:'Cliente Portal',veiculoId:2,
     placa:'ABC1D23',marca:'Toyota',modelo:'Corolla',dataPreferida:'2026-11-20',periodoPreferido:'MANHA',
     servicoDesejado:'Revisão preventiva',observacoes:'Ruído ao ligar',status:'AGUARDANDO',agendamentoId:null,
-    dataAgendamento:null,horaInicio:null,horaFim:null,solicitadaEm:'2026-11-12T10:00:00'};
+    dataAgendamento:null,horaInicio:null,horaFim:null,solicitadaEm:'2026-11-12T10:00:00',
+    dataContraproposta:null,horaInicioContraproposta:null,horaFimContraproposta:null,versao:0};
 
   function criarComponente(lista=of(solicitacoes)){
     solicitacoesService={
@@ -39,6 +41,9 @@ describe('Solicitações dos clientes',()=>{
       confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal')
         .and.returnValue(of({...pedidoPortal,status:'AGENDADO',agendamentoId:77,dataAgendamento:'2026-11-20',horaInicio:'09:00:00',horaFim:'10:00:00'})),
       recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
+      proporContrapropostaPortal:jasmine.createSpy('proporContrapropostaPortal').and.returnValue(of({...pedidoPortal,
+        status:'CONTRAPROPOSTO',dataContraproposta:'2026-11-21',horaInicioContraproposta:'14:00:00',
+        horaFimContraproposta:'15:00:00',versao:1})),
     };
     confirmationService=new ConfirmationService();
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[
@@ -141,6 +146,7 @@ describe('Solicitações dos clientes',()=>{
       listarSolicitacoesPortal:jasmine.createSpy('listarSolicitacoesPortal').and.returnValue(of([pedidoPortal])),
       confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal').and.returnValue(of(pedidoPortal)),
       recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
+      proporContrapropostaPortal:jasmine.createSpy('proporContrapropostaPortal').and.returnValue(of({...pedidoPortal,status:'CONTRAPROPOSTO'})),
     };
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
       {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
@@ -159,6 +165,7 @@ describe('Solicitações dos clientes',()=>{
       listarSolicitacoesPortal:jasmine.createSpy('listarSolicitacoesPortal').and.returnValue(of([pedidoPortal])),
       confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'AGENDADO',agendamentoId:77,dataAgendamento:'2026-11-20',horaInicio:'09:00:00',horaFim:'10:00:00'})),
       recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
+      proporContrapropostaPortal:jasmine.createSpy('proporContrapropostaPortal').and.returnValue(of({...pedidoPortal,status:'CONTRAPROPOSTO'})),
     };
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
       {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
@@ -181,6 +188,22 @@ describe('Solicitações dos clientes',()=>{
     confirmationService.sendResult(true);
     expect(confirmationService.confirm).toHaveBeenCalled();
     expect(solicitacoesService.recusarSolicitacaoPortal).toHaveBeenCalledWith(40);
+  });
+
+  it('envia contraproposta sem transformar a oferta em reserva',()=>{
+    editAllowed=true;
+    criarComponente();
+    component.solicitacoesPortal=[pedidoPortal];
+    const data='2026-11-21';
+    component.abrirContrapropostaPortal(pedidoPortal);
+    component.dataContrapropostaPortal=data;
+    component.horaInicioContrapropostaPortal='14:00';
+    component.horaFimContrapropostaPortal='15:00';
+    component.proporContrapropostaPortal();
+    expect(solicitacoesService.proporContrapropostaPortal).toHaveBeenCalledWith(40,
+      {dataAgendamento:data,horaInicio:'14:00',horaFim:'15:00'});
+    expect(component.solicitacoesPortal[0].status).toBe('CONTRAPROPOSTO');
+    expect(component.solicitacoesPortal[0].agendamentoId).toBeNull();
   });
 
   it('não envia alteração se o operador voltar da confirmação',()=>{

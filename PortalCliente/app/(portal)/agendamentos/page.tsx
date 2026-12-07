@@ -24,6 +24,7 @@ function formatarData(data: string) {
 const statusLabel: Record<PortalPedidoAgendamento['status'], string> = {
   AGUARDANDO: 'Aguardando confirmação da oficina',
   NOTIFICADO: 'Disponibilidade informada pela oficina',
+  CONTRAPROPOSTO: 'Aguardando sua resposta',
   AGENDADO: 'Agendamento realizado',
   CANCELADO: 'Pedido cancelado',
   RECUSADO: 'Pedido recusado pela oficina',
@@ -43,6 +44,7 @@ export default function AgendamentosPage() {
   const [chaveSolicitacao, setChaveSolicitacao] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [enviando, setEnviando] = useState(false);
+  const [respondendo, setRespondendo] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
 
@@ -127,6 +129,45 @@ export default function AgendamentosPage() {
     }
   }
 
+  async function aceitarContraproposta(pedido: PortalPedidoAgendamento) {
+    if (!oficina || respondendo) return;
+    setRespondendo(pedido.id);
+    setErro('');
+    setSucesso('');
+    try {
+      const response = await fetch(`/api/portal/agendamentos/${encodeURIComponent(pedido.id)}/aceitar-contraproposta`, {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Portal-Vinculo': oficina.vinculoId },
+        body: JSON.stringify({ versaoProposta: pedido.versao }),
+      });
+      if (response.status === 401) {
+        router.replace(`/login?next=${encodeURIComponent('/agendamentos')}`);
+        return;
+      }
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (response.status === 409) {
+          const atualizados = await fetch('/api/portal/agendamentos', {
+            cache: 'no-store', headers: { 'X-Portal-Vinculo': oficina.vinculoId },
+          });
+          const lista = await atualizados.json().catch(() => null);
+          if (atualizados.ok && Array.isArray(lista)) setPedidos(lista as PortalPedidoAgendamento[]);
+          setErro('A proposta mudou ou não está mais disponível. Confira a opção atual antes de responder.');
+        } else {
+          setErro(typeof body?.message === 'string' ? body.message : 'Não foi possível aceitar a contraproposta.');
+        }
+        return;
+      }
+      const atualizado = body as PortalPedidoAgendamento;
+      setPedidos((anteriores) => anteriores.map((item) => item.id === atualizado.id ? atualizado : item));
+      setSucesso('Contraproposta aceita. O horário foi confirmado na agenda da oficina.');
+    } catch {
+      setErro('Falha de conexão. Atualize os pedidos antes de tentar novamente.');
+    } finally {
+      setRespondendo(null);
+    }
+  }
+
   return (
     <div className="portal-page">
       <div className="portal-page-heading">
@@ -193,7 +234,7 @@ export default function AgendamentosPage() {
             {pedidos.map((pedido) => {
               const veiculo = veiculos.find((item) => item.id === pedido.veiculoId);
               return (
-                <Card key={pedido.id} role="listitem" aria-label={`Pedido ${formatarData(pedido.dataPreferida)}`}>
+                <Card key={pedido.id} role="listitem" data-testid={`portal-agendamento-${pedido.id}`} aria-label={`Pedido ${formatarData(pedido.dataPreferida)}`}>
                   <CardContent>
                     <span className="portal-icon-tile"><Wrench size={20} aria-hidden="true" /></span>
                     <div className="portal-vehicle-copy">
@@ -202,6 +243,16 @@ export default function AgendamentosPage() {
                       <p><time dateTime={pedido.dataPreferida}>Preferência: {formatarData(pedido.dataPreferida)} · {pedido.periodoPreferido === 'MANHA' ? 'Manhã' : pedido.periodoPreferido === 'TARDE' ? 'Tarde' : 'Outro período'}</time></p>
                       {pedido.dataAgendamento && pedido.horaInicio && pedido.horaFim && (
                         <p><time dateTime={`${pedido.dataAgendamento}T${pedido.horaInicio}`}>Agendado para: {formatarData(pedido.dataAgendamento)} · {pedido.horaInicio.slice(0, 5)}–{pedido.horaFim.slice(0, 5)}</time></p>
+                      )}
+                      {pedido.status === 'CONTRAPROPOSTO' && pedido.dataContraproposta && pedido.horaInicioContraproposta && pedido.horaFimContraproposta && (
+                        <div className="mt-2 grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3" aria-label="Contraproposta da oficina">
+                          <p className="m-0 text-sm leading-6 text-amber-950"><time dateTime={`${pedido.dataContraproposta}T${pedido.horaInicioContraproposta}`}>
+                            Opção da oficina: {formatarData(pedido.dataContraproposta)} · {pedido.horaInicioContraproposta.slice(0, 5)}–{pedido.horaFimContraproposta.slice(0, 5)}
+                          </time></p>
+                          <Button type="button" disabled={respondendo !== null} onClick={() => void aceitarContraproposta(pedido)}>
+                            {respondendo === pedido.id ? 'Confirmando…' : 'Aceitar horário proposto'}
+                          </Button>
+                        </div>
                       )}
                       {pedido.observacoes && <p>{pedido.observacoes}</p>}
                       <p><Clock3 size={14} aria-hidden="true" /> {statusLabel[pedido.status]}</p>

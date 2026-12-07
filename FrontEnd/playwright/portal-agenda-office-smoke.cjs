@@ -7,6 +7,8 @@ const required = [
   'PORTAL_AGENDA_OFFICE_PASSWORD',
   'PORTAL_AGENDA_OFFICE_CONFIRM_ID',
   'PORTAL_AGENDA_OFFICE_REFUSE_ID',
+  'PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_ID',
+  'PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_DATE',
   'PORTAL_AGENDA_OFFICE_SCREENSHOT',
 ];
 for (const name of required) {
@@ -16,16 +18,19 @@ for (const name of required) {
 const origin = process.env.PORTAL_AGENDA_OFFICE_BASE_URL;
 const confirmationId = process.env.PORTAL_AGENDA_OFFICE_CONFIRM_ID;
 const refusalId = process.env.PORTAL_AGENDA_OFFICE_REFUSE_ID;
+const counterproposalId = process.env.PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_ID;
+const counterproposalDate = process.env.PORTAL_AGENDA_OFFICE_COUNTERPROPOSE_DATE;
 
 (async () => {
   const launchOptions = { headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] };
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+      '--disable-background-networking', '--renderer-process-limit=2'] };
   if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
     launchOptions.executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
   }
   const browser = await chromium.launch(launchOptions);
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: 1024, height: 700 }, deviceScaleFactor: 1 });
     page.setDefaultTimeout(15000);
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
@@ -53,9 +58,17 @@ const refusalId = process.env.PORTAL_AGENDA_OFFICE_REFUSE_ID;
     await confirmationDialog.waitFor();
     await page.locator('#portal-confirm-start').fill('09:00');
     await page.locator('#portal-confirm-end').fill('10:00');
+    const confirmationForm = confirmationDialog.locator('form.portal-confirm-form');
+    const formState = await confirmationForm.evaluate(form => ({
+      valid: form.checkValidity(),
+      invalidFields: [...form.querySelectorAll('input')]
+        .filter(input => !input.checkValidity())
+        .map(input => ({ id: input.id, value: input.value, validationMessage: input.validationMessage })),
+    }));
+    assert.equal(formState.valid, true, `o formulário de confirmação deve estar válido: ${JSON.stringify(formState)}`);
     const confirmResponsePromise = page.waitForResponse(response =>
       response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(`/solicitacoes-portal/${confirmationId}/confirmar`));
-    await page.locator('form.portal-confirm-form button[type="submit"]').click();
+    await confirmationForm.locator('button[type="submit"]').click();
     const confirmResponse = await confirmResponsePromise;
     assert.equal(confirmResponse.status(), 200, 'a confirmação deve gravar o agendamento da oficina');
     await assert.doesNotReject(() => confirmationCard.getByText(/Horário reservado:/).waitFor());
@@ -72,8 +85,30 @@ const refusalId = process.env.PORTAL_AGENDA_OFFICE_REFUSE_ID;
     assert.equal(refuseResponse.status(), 200, 'a recusa confirmada deve ser persistida');
     await refusalCard.getByText('Recusado pela oficina').waitFor();
 
+    const counterproposalCard = page.locator(`[data-testid="pedido-portal-${counterproposalId}"]`);
+    await counterproposalCard.waitFor();
+    await counterproposalCard.getByRole('button', { name: 'Propor outro horário' }).click();
+    const counterproposalDialog = page.getByRole('dialog').filter({ hasText: 'Propor outro horário' });
+    await counterproposalDialog.waitFor();
+    await page.locator('#portal-counter-date').fill(counterproposalDate);
+    await page.locator('#portal-counter-start').fill('14:00');
+    await page.locator('#portal-counter-end').fill('15:00');
+    const counterproposalResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(`/solicitacoes-portal/${counterproposalId}/contraproposta`));
+    await page.getByRole('button', { name: 'Enviar opção ao cliente' }).click();
+    const counterproposalResponse = await counterproposalResponsePromise;
+    assert.equal(counterproposalResponse.status(), 200, 'a contraproposta precisa ser persistida sem reserva');
+    const counterproposal = await counterproposalResponse.json();
+    assert.equal(counterproposal.data.status, 'CONTRAPROPOSTO');
+    assert.equal(counterproposal.data.dataContraproposta, counterproposalDate);
+    assert.equal(counterproposal.data.agendamentoId, null);
+    await counterproposalCard.getByText(/Aguardando aceite do cliente/).waitFor();
+    await counterproposalCard.getByText(new RegExp(counterproposalDate.split('-').reverse().join('/'))).waitFor();
+
     assert.deepEqual(pageErrors, [], 'a interface não deve lançar erros de execução');
-    await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+    await page.locator('.p-toast-message').first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(6500);
+    await counterproposalCard.scrollIntoViewIfNeeded();
     await page.screenshot({ path: process.env.PORTAL_AGENDA_OFFICE_SCREENSHOT, fullPage: false,
       animations: 'disabled' });
   } finally {

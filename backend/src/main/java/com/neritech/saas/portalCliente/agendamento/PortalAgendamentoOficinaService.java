@@ -12,7 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -25,7 +28,8 @@ public class PortalAgendamentoOficinaService {
                    coalesce(nullif(v.marca_informada, ''), marca.nome) as marca,
                    coalesce(nullif(v.modelo_informado, ''), modelo.nome) as modelo,
                    w.data_preferida, w.periodo_preferido, w.servicos_desejados, w.observacoes, w.status,
-                   w.agendamento_gerado_id, a.data_agendamento, a.hora_inicio, a.hora_fim, w.data_cadastro
+                   w.agendamento_gerado_id, a.data_agendamento, a.hora_inicio, a.hora_fim, w.data_cadastro,
+                   w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta, w.versao
             from public.agd_lista_espera w
             join public.agd_solicitacoes_portal_idempotencia chave
               on chave.lista_espera_id=w.id and chave.empresa_id=w.empresa_id and chave.cliente_id=w.cliente_id
@@ -41,6 +45,7 @@ public class PortalAgendamentoOficinaService {
 
     private final JdbcTemplate jdbc;
     private final AgendamentoService agendamentoService;
+    private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Sao_Paulo");
 
     public PortalAgendamentoOficinaService(JdbcTemplate jdbc, AgendamentoService agendamentoService) {
         this.jdbc = jdbc;
@@ -70,8 +75,8 @@ public class PortalAgendamentoOficinaService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "O horário final deve ser posterior ao inicial.");
         }
         long duracao = Duration.between(request.horaInicio(), request.horaFim()).toMinutes();
-        if (duracao < 15 || duracao > 480) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "A duração deve ficar entre 15 minutos e 8 horas.");
+        if (duracao < 1) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "O horário precisa ter pelo menos um minuto.");
         }
         boolean periodoValido = switch (pedido.periodoPreferido()) {
             case "MANHA" -> request.horaInicio().isBefore(MEIO_DIA) && !request.horaFim().isAfter(MEIO_DIA);
@@ -115,6 +120,28 @@ public class PortalAgendamentoOficinaService {
         return obter(solicitacaoId, empresaId);
     }
 
+    @Transactional
+    public PortalAgendamentoOficinaResposta proporContraproposta(long solicitacaoId,
+            PortalAgendamentoProporContrapropostaRequest request) {
+        long empresaId = TenantAccess.requireCurrent();
+        PedidoPendente pedido = bloquearPedido(solicitacaoId, empresaId);
+        if (!"AGUARDANDO".equals(pedido.status()) && !"CONTRAPROPOSTO".equals(pedido.status())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta solicitação não aceita outra contraproposta.");
+        }
+        validarHorario(request.dataAgendamento(), request.horaInicio(), request.horaFim());
+        int alteradas = jdbc.update("""
+                update public.agd_lista_espera
+                set status='CONTRAPROPOSTO', data_contraproposta=?, hora_inicio_contraproposta=?,
+                    hora_fim_contraproposta=?, data_atualizacao=current_timestamp, versao=versao+1
+                where id=? and empresa_id=? and cliente_id=? and status in ('AGUARDANDO','CONTRAPROPOSTO')
+                """, request.dataAgendamento(), request.horaInicio(), request.horaFim(),
+                solicitacaoId, empresaId, pedido.clienteId());
+        if (alteradas != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A solicitação mudou enquanto era atualizada.");
+        }
+        return obter(solicitacaoId, empresaId);
+    }
+
     private PedidoPendente bloquearPedido(long id, long empresaId) {
         return jdbc.query(CONSULTA + " for update of w",
                 (rs, row) -> new PedidoPendente(rs.getLong("cliente_id"), rs.getLong("veiculo_id"),
@@ -122,6 +149,22 @@ public class PortalAgendamentoOficinaService {
                         rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status")),
                 id, empresaId).stream().findFirst().orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação do Portal não encontrada."));
+    }
+
+    private void validarHorario(LocalDate data, LocalTime inicio, LocalTime fim) {
+        LocalDateTime agora = LocalDateTime.now(ZONA_NEGOCIO);
+        if (data.isBefore(agora.toLocalDate()) || !LocalDateTime.of(data, inicio).isAfter(agora)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "A contraproposta precisa indicar um horário futuro.");
+        }
+        if (!fim.isAfter(inicio)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "O horário final deve ser posterior ao inicial.");
+        }
+        if (Duration.between(inicio, fim).toMinutes() < 1) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "O horário precisa ter pelo menos um minuto.");
+        }
     }
 
     private PortalAgendamentoOficinaResposta obter(long id, long empresaId) {
@@ -136,7 +179,10 @@ public class PortalAgendamentoOficinaService {
                 rs.getString("periodo_preferido"), rs.getString("servicos_desejados"), rs.getString("observacoes"),
                 rs.getString("status"), (Long) rs.getObject("agendamento_gerado_id"),
                 rs.getObject("data_agendamento", java.time.LocalDate.class), rs.getObject("hora_inicio", LocalTime.class),
-                rs.getObject("hora_fim", LocalTime.class), rs.getTimestamp("data_cadastro").toLocalDateTime());
+                rs.getObject("hora_fim", LocalTime.class), rs.getTimestamp("data_cadastro").toLocalDateTime(),
+                rs.getObject("data_contraproposta", LocalDate.class),
+                rs.getObject("hora_inicio_contraproposta", LocalTime.class),
+                rs.getObject("hora_fim_contraproposta", LocalTime.class), rs.getInt("versao"));
     }
 
     private record PedidoPendente(long clienteId, long veiculoId, java.time.LocalDate dataPreferida,

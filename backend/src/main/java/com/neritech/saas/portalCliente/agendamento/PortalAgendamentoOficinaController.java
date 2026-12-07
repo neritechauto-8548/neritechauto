@@ -41,4 +41,11 @@ public class PortalAgendamentoOficinaController {
     public ResponseEntity<PortalAgendamentoOficinaResposta> recusar(@PathVariable long id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.recusar(id));
     }
+
+    @PostMapping("/{id}/contraproposta")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('GERAL_AGENDAMENTO_EDITAR')")
+    public ResponseEntity<PortalAgendamentoOficinaResposta> proporContraproposta(
+            @PathVariable long id, @Valid @RequestBody PortalAgendamentoProporContrapropostaRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.proporContraproposta(id, request));
+    }
 }

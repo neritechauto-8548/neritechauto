@@ -3,18 +3,27 @@ package com.neritech.saas.portalCliente.agendamento;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.agendamento.domain.enums.PeriodoPreferido;
+import com.neritech.saas.agendamento.domain.enums.CanalAgendamento;
+import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
+import com.neritech.saas.agendamento.dto.AgendamentoRequest;
+import com.neritech.saas.agendamento.service.AgendamentoService;
+import com.neritech.saas.common.tenancy.TenantContext;
 import com.neritech.saas.portalCliente.auth.PortalEscopo;
 import com.neritech.saas.portalCliente.auth.PortalPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HexFormat;
 import java.util.List;
@@ -26,10 +35,12 @@ public class PortalAgendamentoService {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final AgendamentoService agendamentoService;
 
-    public PortalAgendamentoService(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    public PortalAgendamentoService(JdbcTemplate jdbc, ObjectMapper objectMapper, AgendamentoService agendamentoService) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
+        this.agendamentoService = agendamentoService;
     }
 
     @Transactional(readOnly = true)
@@ -37,7 +48,8 @@ public class PortalAgendamentoService {
         return jdbc.query("""
                 select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
                        w.observacoes, w.status, w.data_cadastro,
-                       a.data_agendamento, a.hora_inicio, a.hora_fim
+                       a.data_agendamento, a.hora_inicio, a.hora_fim,
+                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta, w.versao
                 from public.agd_lista_espera w
                 left join public.agd_agendamentos a on a.id=w.agendamento_gerado_id
                     and a.empresa_id=w.empresa_id and a.cliente_id=w.cliente_id and a.veiculo_id=w.veiculo_id
@@ -49,7 +61,11 @@ public class PortalAgendamentoService {
                 rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status"),
                 rs.getTimestamp("data_cadastro").toLocalDateTime(), false,
                 rs.getObject("data_agendamento", LocalDate.class), rs.getObject("hora_inicio", java.time.LocalTime.class),
-                rs.getObject("hora_fim", java.time.LocalTime.class)), escopo.empresaId(), escopo.clienteId());
+                rs.getObject("hora_fim", java.time.LocalTime.class),
+                rs.getObject("data_contraproposta", LocalDate.class),
+                rs.getObject("hora_inicio_contraproposta", LocalTime.class),
+                rs.getObject("hora_fim_contraproposta", LocalTime.class), rs.getInt("versao")),
+                escopo.empresaId(), escopo.clienteId());
     }
 
     @Transactional
@@ -132,6 +148,80 @@ public class PortalAgendamentoService {
         return obterResposta(escopo, id, false);
     }
 
+    @Transactional
+    public PortalSolicitacaoAgendamentoResposta aceitarContraproposta(PortalEscopo escopo, long solicitacaoId,
+            PortalAgendamentoAceitarContrapropostaRequest request) {
+        List<Contraproposta> propostas = jdbc.query("""
+                select w.cliente_id, w.veiculo_id, w.servicos_desejados, w.observacoes, w.status, w.versao,
+                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta
+                from public.agd_lista_espera w
+                where w.id=? and w.empresa_id=? and w.cliente_id=?
+                for update
+                """, (rs, row) -> new Contraproposta(rs.getLong("cliente_id"), rs.getLong("veiculo_id"),
+                rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status"),
+                rs.getInt("versao"), rs.getObject("data_contraproposta", LocalDate.class),
+                rs.getObject("hora_inicio_contraproposta", LocalTime.class),
+                rs.getObject("hora_fim_contraproposta", LocalTime.class)),
+                solicitacaoId, escopo.empresaId(), escopo.clienteId());
+        Contraproposta proposta = propostas.stream().findFirst().orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação de agendamento não encontrada."));
+        if (!"CONTRAPROPOSTO".equals(proposta.status()) || proposta.data() == null
+                || proposta.horaInicio() == null || proposta.horaFim() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Não há uma contraproposta atual para aceitar.");
+        }
+        if (request.versaoProposta() != proposta.versao()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A contraproposta foi atualizada. Atualize os pedidos antes de responder.");
+        }
+        validarHorarioContraproposto(proposta.data(), proposta.horaInicio(), proposta.horaFim());
+        associarTenantAteFimDaTransacao(escopo.empresaId());
+        var agendamento = agendamentoService.criar(new AgendamentoRequest(
+                escopo.empresaId(), null, proposta.clienteId(), proposta.veiculoId(), null,
+                proposta.data(), proposta.horaInicio(), proposta.horaFim(),
+                Math.toIntExact(java.time.Duration.between(proposta.horaInicio(), proposta.horaFim()).toMinutes()),
+                proposta.servicoDesejado(), null, proposta.observacoes(), null, null, null, null,
+                StatusAgendamento.AGENDADO, true, null, null, null, CanalAgendamento.APP));
+        int alteradas = jdbc.update("""
+                update public.agd_lista_espera
+                set status='AGENDADO', agendamento_gerado_id=?, data_atualizacao=current_timestamp, versao=versao+1
+                where id=? and empresa_id=? and cliente_id=? and status='CONTRAPROPOSTO' and versao=?
+                """, agendamento.id(), solicitacaoId, escopo.empresaId(), escopo.clienteId(), proposta.versao());
+        if (alteradas != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A contraproposta mudou antes de ser aceita.");
+        }
+        return obterResposta(escopo, solicitacaoId, false);
+    }
+
+    private void validarHorarioContraproposto(LocalDate data, LocalTime inicio, LocalTime fim) {
+        if (!fim.isAfter(inicio) || java.time.Duration.between(inicio, fim).toMinutes() < 1) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "O horário precisa ter pelo menos um minuto e o fim deve ser posterior ao início.");
+        }
+        if (!LocalDateTime.of(data, inicio).isAfter(LocalDateTime.now(ZONA_NEGOCIO))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Este horário proposto já passou. Peça à oficina uma nova opção.");
+        }
+    }
+
+    private void associarTenantAteFimDaTransacao(long empresaId) {
+        Long tenantAnterior = TenantContext.getCurrentTenant();
+        if (tenantAnterior != null && tenantAnterior != empresaId) {
+            throw new IllegalStateException("O contexto atual não corresponde à oficina da contraproposta.");
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("O aceite da contraproposta exige uma transação ativa.");
+        }
+        TenantContext.setCurrentTenant(empresaId);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (tenantAnterior == null) TenantContext.clear();
+                else TenantContext.setCurrentTenant(tenantAnterior);
+            }
+        });
+    }
+
     private void validarVeiculo(PortalEscopo escopo, long veiculoId) {
         Boolean veiculoAutorizado = jdbc.queryForObject("""
                 select exists (
@@ -148,7 +238,8 @@ public class PortalAgendamentoService {
         return jdbc.queryForObject("""
                 select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
                        w.observacoes, w.status, w.data_cadastro,
-                       a.data_agendamento, a.hora_inicio, a.hora_fim
+                       a.data_agendamento, a.hora_inicio, a.hora_fim,
+                       w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta, w.versao
                 from public.agd_lista_espera w
                 left join public.agd_agendamentos a on a.id=w.agendamento_gerado_id
                     and a.empresa_id=w.empresa_id and a.cliente_id=w.cliente_id and a.veiculo_id=w.veiculo_id
@@ -158,8 +249,12 @@ public class PortalAgendamentoService {
                 rs.getObject("data_preferida", LocalDate.class), rs.getString("periodo_preferido"),
                 rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status"),
                 rs.getTimestamp("data_cadastro").toLocalDateTime(), repetida,
-                rs.getObject("data_agendamento", LocalDate.class), rs.getObject("hora_inicio", java.time.LocalTime.class),
-                rs.getObject("hora_fim", java.time.LocalTime.class)), id, escopo.empresaId(), escopo.clienteId());
+                rs.getObject("data_agendamento", LocalDate.class), rs.getObject("hora_inicio", LocalTime.class),
+                rs.getObject("hora_fim", LocalTime.class),
+                rs.getObject("data_contraproposta", LocalDate.class),
+                rs.getObject("hora_inicio_contraproposta", LocalTime.class),
+                rs.getObject("hora_fim_contraproposta", LocalTime.class), rs.getInt("versao")),
+                id, escopo.empresaId(), escopo.clienteId());
     }
 
     private String hashPayload(PayloadCanonico payload) {
@@ -175,4 +270,6 @@ public class PortalAgendamentoService {
                                    String periodoPreferido, String observacoes) {}
 
     private record IdempotenciaPersistida(String payloadHash, long listaEsperaId) {}
+    private record Contraproposta(long clienteId, long veiculoId, String servicoDesejado, String observacoes,
+                                  String status, int versao, LocalDate data, LocalTime horaInicio, LocalTime horaFim) {}
 }

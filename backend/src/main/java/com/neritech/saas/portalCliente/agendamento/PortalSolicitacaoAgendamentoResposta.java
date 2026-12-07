@@ -16,5 +16,9 @@ public record PortalSolicitacaoAgendamentoResposta(
         boolean repetida,
         LocalDate dataAgendamento,
         LocalTime horaInicio,
-        LocalTime horaFim) {
+        LocalTime horaFim,
+        LocalDate dataContraproposta,
+        LocalTime horaInicioContraproposta,
+        LocalTime horaFimContraproposta,
+        int versao) {
 }

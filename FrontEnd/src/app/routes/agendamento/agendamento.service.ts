@@ -94,12 +94,16 @@ export interface PortalAgendamentoOficinaResponse {
   periodoPreferido: 'MANHA' | 'TARDE';
   servicoDesejado: string;
   observacoes: string | null;
-  status: 'AGUARDANDO' | 'NOTIFICADO' | 'AGENDADO' | 'RECUSADO' | 'CANCELADO' | 'EXPIRADO';
+  status: 'AGUARDANDO' | 'NOTIFICADO' | 'CONTRAPROPOSTO' | 'AGENDADO' | 'RECUSADO' | 'CANCELADO' | 'EXPIRADO';
   agendamentoId: number | null;
   dataAgendamento: string | null;
   horaInicio: string | null;
   horaFim: string | null;
   solicitadaEm: string;
+  dataContraproposta: string | null;
+  horaInicioContraproposta: string | null;
+  horaFimContraproposta: string | null;
+  versao: number;
 }
 
 export interface PortalAgendamentoConfirmarRequest {
@@ -107,6 +111,12 @@ export interface PortalAgendamentoConfirmarRequest {
   horaInicio: string;
   horaFim: string;
   mecanicoAlocadoId?: number | null;
+}
+
+export interface PortalAgendamentoContrapropostaRequest {
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
 }
 
 @Injectable({
@@ -201,6 +211,11 @@ export class AgendamentoService {
   confirmarSolicitacaoPortal(id:number,request:PortalAgendamentoConfirmarRequest):Observable<PortalAgendamentoOficinaResponse>{
     if(environment.uxPreview)return throwError(()=>({status:503}));
     return this.http.post<PortalAgendamentoOficinaResponse>(`${this.api}/solicitacoes-portal/${id}/confirmar`,request);
+  }
+
+  proporContrapropostaPortal(id:number,request:PortalAgendamentoContrapropostaRequest):Observable<PortalAgendamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.post<PortalAgendamentoOficinaResponse>(`${this.api}/solicitacoes-portal/${id}/contraproposta`,request);
   }
 
   recusarSolicitacaoPortal(id:number):Observable<PortalAgendamentoOficinaResponse>{
