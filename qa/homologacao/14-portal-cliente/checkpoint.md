@@ -283,6 +283,18 @@
 - **Aplicabilidade:** seções 01–07, 12, 14, 17–23, 25–27, 30, 32 e 36–42; justificativas das seções não aplicáveis estão no relatório do controle. PostgreSQL Testcontainers foi o único banco utilizado.
 - **Próximo controle executável:** CT-ISO-009 — negar arquivo alheio ou revogado.
 
+### Continuidade — CT-ISO-009, comprovante de outro vínculo ou revogado negado, 07/12/2026 07:28 UTC
+
+- **Base:** commit publicado `024b15fa`, branch `neritech/master`.
+- **Análise de escopo:** o Portal não oferece arquivo genérico; o download implementado é o PDF de comprovante de decisão de orçamento. Reutilizada a evidência válida de CT-ORC-027 para download autorizado e legibilidade do PDF; endpoints/código de geração não mudaram.
+- **Validação:** Playwright autenticado solicitou recibo de A com vínculo ativo B pelo BFF: HTTP 404, JSON, sem PDF ou ID do recibo. Uma nova sessão permaneceu HTTP 200 antes e depois da revogação de A; PostgreSQL confirmou `REVOGADO`; a tentativa de PDF com A recebeu HTTP 403.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou, 0 falhas/erros; PostgreSQL 16/Testcontainers, Flyway 9.22.3 até V390; suíte Maven 80,461 s (comando 1 min 27 s), método 44,233 s, Spring 28,083 s, migrations 3,149 s. `node --check` e `git diff --check` passaram.
+- **Tentativas:** primeira execução usou sessão anterior à recuperação de senha e recebeu 401 antes de testar autorização do vínculo; corrigida a fixture para autenticar novamente e confirmar a sessão válida. Segunda execução passou. Nenhum defeito de produção identificado.
+- **Evidência:** `evidencias/l2-ct-iso-009-arquivo-negado.md`; prova de download autorizado reutilizada de `evidencias/l3-ct-orc-026-027-comprovante.md`.
+- **Matriz:** CT-ISO-009 `APROVADO`; total **76/168 aplicáveis aprovados, 92 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Nenhuma alteração de código de produção; Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 17–23, 25–27, 34–35 e 36–42 aplicáveis; 08–16, 24 e 28–33 não se aplicam ao controle de autorização de download. A evidência CT-ORC-027 cobre o formato/legibilidade sem repetição do teste.
+- **Próximo controle executável:** CT-ISO-010 — negar orçamento de terceiro.
+
 ### Continuidade — CT-ISO-007, isolamento de contexto entre abas, 07/12/2026 07:10 UTC
 
 - **Base:** CT-ISO-006 publicado em `5c501cd8`, branch `neritech/master`.

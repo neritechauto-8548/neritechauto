@@ -1439,6 +1439,32 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     .andExpect(status().isGone());
             assertThat(jdbc.queryForObject("select senha_hash from contas_portal where id=?", String.class, contaRecuperacaoId))
                     .isEqualTo(hashDepoisDaRecuperacao);
+
+            String recibo = jdbc.queryForObject(
+                    "select recibo::text from propostas_orcamento_decisoes_portal where proposta_id=?",
+                    String.class, orcamentoId);
+            String credencialPortalVigente = loginPortal(oficina.email(), senhaRecuperada);
+            mvc.perform(get("/v1/portal/sessao").header("Authorization", "Bearer " + credencialPortalVigente))
+                    .andExpect(status().isOk());
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                            "/v1/clientes/{clienteId}/acesso-portal/{vinculoId}/estado",
+                            oficina.clienteId(), Long.parseLong(oficina.vinculoId()))
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("estado", "REVOGADO", "motivo", "Fim do vínculo de teste"))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.estado").value("REVOGADO"));
+            assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?", String.class,
+                    Long.parseLong(oficina.vinculoId()))).isEqualTo("REVOGADO");
+            mvc.perform(get("/v1/portal/sessao").header("Authorization", "Bearer " + credencialPortalVigente))
+                    .andExpect(status().isOk());
+            var reciboRevogado = mvc.perform(get("/v1/portal/orcamentos/recibos/{recibo}/pdf", recibo)
+                            .header("Authorization", "Bearer " + credencialPortalVigente)
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isForbidden()).andReturn();
+            assertThat(reciboRevogado.getResponse().getContentType()).contains("application/json");
+            assertThat(new String(reciboRevogado.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8))
+                    .doesNotContain("%PDF-");
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();

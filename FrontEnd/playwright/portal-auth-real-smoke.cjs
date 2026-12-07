@@ -195,6 +195,9 @@ async function main() {
     await expect(page.locator('.portal-quote-status-aprovado')).toBeVisible();
     await page.getByRole('link', { name: 'Consultar comprovante' }).click();
     await page.waitForURL('**/orcamentos/recibos/*');
+    const receiptId = new URL(page.url()).pathname.split('/').at(-1);
+    assert.match(receiptId || '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      'The decision must produce a valid receipt identifier.');
     await expect(page.getByRole('heading', { name: 'Comprovante da decisão' })).toBeVisible();
     await expect(page.getByText('Serviço sintético do Portal')).toBeVisible();
     await expect(page.getByText('Aprovado integralmente')).toBeVisible();
@@ -279,6 +282,17 @@ async function main() {
     assert.equal(acceptedSessionData.conta.email, inviteEmail, 'The accepted invitation must belong to the invited identity.');
     assert.deepEqual(acceptedSessionData.oficinas.map(office => office.vinculoId).sort(),
       [officeSwitchVinculoA, officeSwitchVinculoB].sort(), 'The authenticated customer must have both active office links.');
+    const foreignOfficeReceipt = await page.request.get(
+      `${baseURL}/api/portal/orcamentos/recibos/${receiptId}/pdf`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoB } },
+    );
+    assert.equal(foreignOfficeReceipt.status(), 404,
+      'An active link to another office must not download a receipt issued to the first office.');
+    assert.match(foreignOfficeReceipt.headers()['content-type'] || '', /application\/json/i,
+      'A denied receipt download must return a safe JSON error, not PDF bytes.');
+    const foreignReceiptError = await foreignOfficeReceipt.text();
+    assert.equal(foreignReceiptError.includes(receiptId), false, 'The denial response must not echo the receipt identifier.');
+    assert.equal(foreignReceiptError.includes('%PDF-'), false, 'The denial response must not contain PDF bytes.');
     const officeSelector = page.getByLabel('Selecionar oficina');
     await expect(officeSelector).toBeVisible();
     await officeSelector.selectOption(officeSwitchVinculoA);
