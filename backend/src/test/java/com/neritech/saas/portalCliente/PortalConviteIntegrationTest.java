@@ -4422,6 +4422,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String placaOficinaA = "PW12345";
         String placaOficinaB = "PWB" + Long.toString(empresaConvite, 36).toUpperCase();
         String placaOficinaB2 = "PW2B" + Long.toString(empresaConvite, 36).toUpperCase();
+        String placaKmSemMedicao = "KMA0B00";
+        String placaKmZeroMedida = "KMA0B01";
+        assertThat(jdbc.update("""
+                update veiculos
+                set proxima_revisao_km=20000, proxima_revisao_data=DATE '2027-05-01'
+                where id=? and empresa_id=? and cliente_id=?
+                """, veiculoId, oficina.empresaId(), oficina.clienteId())).isEqualTo(1);
         criarVeiculo(new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite, oficina.email(), oficina.senha(),
                 oficina.credencial(), adminConvite), placaOficinaB, "Marca Escritório B", "Modelo Escritório B");
         criarVeiculo(new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite, oficina.email(), oficina.senha(),
@@ -4536,6 +4543,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeSwitchResultScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-troca-oficina-oficina-b.png");
         Path officeTabsScreenshotA = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-a.png");
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
+        Path mileageScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-quilometragem-zero-sem-medicao.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
         Path appointmentRequestScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-agendamento-pedido-contraproposta-real.png");
@@ -4837,6 +4845,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT", officeSwitchResultScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A", officeTabsScreenshotA.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B", officeTabsScreenshotB.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_KM_UNMEASURED_PLATE", placaKmSemMedicao);
+            playwrightBuilder.environment().put("PORTAL_E2E_KM_MEASURED_ZERO_PLATE", placaKmZeroMedida);
+            playwrightBuilder.environment().put("PORTAL_E2E_KM_SCREENSHOT", mileageScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_NAME", nomeProprietarioAnterior);
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_EMAIL", emailProprietarioAnterior);
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
@@ -4909,6 +4920,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(officeSwitchResultScreenshot)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotA)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
+            assertThat(Files.exists(mileageScreenshot)).isTrue();
             assertThat(Files.exists(previousOwnerScreenshot)).isTrue();
             assertThat(Files.exists(patioPrivateMediaScreenshot)).isTrue();
             assertThat(Files.exists(patioPublishedMediaScreenshot)).isTrue();
@@ -4927,6 +4939,25 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     Integer.class, empresaConvite, clienteConvite, placaOficinaB2)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, oficina.empresaId(), oficina.clienteId(), placaOficinaA)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select proxima_revisao_km from veiculos where id=?",
+                    Integer.class, veiculoId)).isEqualTo(20000);
+            assertThat(jdbc.queryForObject("select proxima_revisao_data from veiculos where id=?",
+                    java.sql.Date.class, veiculoId).toLocalDate()).isEqualTo(java.time.LocalDate.of(2027, 5, 1));
+            assertThat(jdbc.queryForObject("""
+                    select coalesce(quilometragem_atual, 0) from veiculos
+                    where empresa_id=? and cliente_id=? and placa=?
+                    """, Integer.class, oficina.empresaId(), oficina.clienteId(), placaKmSemMedicao)).isZero();
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from historico_quilometragem_veiculos h
+                    join veiculos v on v.id=h.veiculo_id and v.empresa_id=h.empresa_id
+                    where v.empresa_id=? and v.cliente_id=? and v.placa=?
+                    """, Integer.class, oficina.empresaId(), oficina.clienteId(), placaKmSemMedicao)).isZero();
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from historico_quilometragem_veiculos h
+                    join veiculos v on v.id=h.veiculo_id and v.empresa_id=h.empresa_id
+                    where v.empresa_id=? and v.cliente_id=? and v.placa=?
+                      and h.quilometragem=0 and h.origem='CADASTRO'
+                    """, Integer.class, oficina.empresaId(), oficina.clienteId(), placaKmZeroMedida)).isEqualTo(1);
             assertThat(jdbc.queryForObject("""
                     select count(*) from public.agd_lista_espera
                     where empresa_id=? and cliente_id=? and veiculo_id=? and data_preferida=?

@@ -9,6 +9,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { usePortalContext } from '@/components/portal-shell';
 
+const dataBr = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
+
 export default function VeiculosPage() {
   const router = useRouter();
   const { oficina } = usePortalContext();
@@ -98,6 +100,15 @@ export default function VeiculosPage() {
                   <div className="portal-vehicle-copy">
                     <h2>{[veiculo.marca, veiculo.modelo, veiculo.versao].filter(Boolean).join(' ') || 'Veículo'}</h2>
                     <p>{veiculo.placa ?? 'Placa indisponível'}{veiculo.anoModelo ? ` · ${veiculo.anoModelo}` : ''}</p>
+                    {(veiculo.proximaRevisaoKm !== null || veiculo.proximaRevisaoData !== null) && (
+                      <p className="portal-vehicle-maintenance">
+                        Próxima manutenção informada pela oficina:{' '}
+                        {[veiculo.proximaRevisaoKm !== null ? `${veiculo.proximaRevisaoKm.toLocaleString('pt-BR')} km` : null,
+                          veiculo.proximaRevisaoData !== null
+                            ? dataBr.format(new Date(`${veiculo.proximaRevisaoData}T00:00:00Z`)) : null]
+                          .filter(Boolean).join(' · ')}
+                      </p>
+                    )}
                   </div>
                   {veiculo.quilometragem !== null && <span className="portal-vehicle-km">{veiculo.quilometragem.toLocaleString('pt-BR')} km</span>}
                   <Link className="portal-card-link" href={`/veiculos/${veiculo.id}`} aria-label={`Ver recepções de ${veiculo.placa ?? 'veículo'}`}>

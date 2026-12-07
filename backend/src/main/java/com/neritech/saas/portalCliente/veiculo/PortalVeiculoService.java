@@ -52,20 +52,38 @@ public class PortalVeiculoService {
                        NULLIF(BTRIM(v.placa), '') AS placa,
                        COALESCE(v.ano_fabricacao_informado, am.ano_fabricacao) AS ano_fabricacao,
                        COALESCE(v.ano_modelo_informado, am.ano_modelo) AS ano_modelo,
-                       v.quilometragem_atual AS quilometragem
+                       CASE
+                           WHEN km.quilometragem IS NOT NULL THEN km.quilometragem
+                           WHEN v.quilometragem_atual > 0 THEN v.quilometragem_atual
+                           ELSE NULL
+                       END AS quilometragem,
+                       km.data_alteracao AS quilometragem_registrada_em,
+                       v.proxima_revisao_km,
+                       v.proxima_revisao_data
                 FROM public.veiculos v
                 LEFT JOIN public.marcas_veiculos m ON m.id = v.marca_id
                 LEFT JOIN public.modelos_veiculos md ON md.id = v.modelo_id
                 LEFT JOIN public.anos_modelo am ON am.id = v.ano_modelo_id
+                LEFT JOIN LATERAL (
+                    SELECT h.quilometragem, h.data_alteracao
+                    FROM public.historico_quilometragem_veiculos h
+                    WHERE h.empresa_id = v.empresa_id AND h.veiculo_id = v.id
+                    ORDER BY h.data_alteracao DESC, h.id DESC
+                    LIMIT 1
+                ) km ON TRUE
                 WHERE v.empresa_id = ? AND v.cliente_id = ?
                   AND (CAST(? AS text) IS NULL OR position(lower(CAST(? AS text)) IN lower(concat_ws(' ', v.placa,
                       v.marca_informada, v.modelo_informado, v.versao_informada))) > 0)
                 ORDER BY v.id DESC
                 LIMIT ? OFFSET ?
-                """, (rs, row) -> new PortalVeiculoResumoResposta(
-                rs.getString("id"), rs.getString("marca"), rs.getString("modelo"), rs.getString("versao"),
-                rs.getString("placa"), (Integer) rs.getObject("ano_fabricacao"), (Integer) rs.getObject("ano_modelo"),
-                null, (Integer) rs.getObject("quilometragem"), null),
+                """, (rs, row) -> {
+                    var registradaEm = rs.getTimestamp("quilometragem_registrada_em");
+                    return new PortalVeiculoResumoResposta(
+                            rs.getString("id"), rs.getString("marca"), rs.getString("modelo"), rs.getString("versao"),
+                            rs.getString("placa"), (Integer) rs.getObject("ano_fabricacao"), (Integer) rs.getObject("ano_modelo"),
+                            null, (Integer) rs.getObject("quilometragem"), registradaEm == null ? null : registradaEm.toInstant(),
+                            (Integer) rs.getObject("proxima_revisao_km"), rs.getObject("proxima_revisao_data", java.time.LocalDate.class));
+                },
                 escopo.empresaId(), escopo.clienteId(), termo, termo, size, offset);
 
         return new PortalVeiculosPaginaResposta(veiculos, page, size, total == null ? 0 : total);

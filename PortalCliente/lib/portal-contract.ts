@@ -31,6 +31,8 @@ export type PortalVeiculo = {
   imagemDocumentoId: string | null;
   quilometragem: number | null;
   quilometragemRegistradaEm: string | null;
+  proximaRevisaoKm: number | null;
+  proximaRevisaoData: string | null;
 };
 
 export type PortalVeiculosPagina = { items: PortalVeiculo[]; page: number; size: number; total: number };
@@ -476,14 +478,18 @@ export function normalizePortalVehicles(value: unknown): PortalVeiculosPagina | 
     const imagemDocumentoId = nullableText(item.imagemDocumentoId, 19);
     const quilometragem = nullableInteger(item.quilometragem);
     const quilometragemRegistradaEm = nullableText(item.quilometragemRegistradaEm, 40);
+    const proximaRevisaoKm = nullableInteger(item.proximaRevisaoKm);
+    const proximaRevisaoData = nullableText(item.proximaRevisaoData, 10);
     if (!id || !validId(id) || marca === undefined || modelo === undefined || versao === undefined ||
         placa === undefined || anoFabricacao === undefined || anoModelo === undefined ||
         imagemDocumentoId === undefined || (imagemDocumentoId !== null && !validId(imagemDocumentoId)) ||
-        quilometragem === undefined || quilometragemRegistradaEm === undefined) return null;
+        quilometragem === undefined || quilometragemRegistradaEm === undefined ||
+        proximaRevisaoKm === undefined || proximaRevisaoData === undefined ||
+        (proximaRevisaoData !== null && !dataIsoValida(proximaRevisaoData))) return null;
 
     items.push({
       id, marca, modelo, versao, placa, anoFabricacao, anoModelo, imagemDocumentoId,
-      quilometragem, quilometragemRegistradaEm,
+      quilometragem, quilometragemRegistradaEm, proximaRevisaoKm, proximaRevisaoData,
     });
   }
   return { items, page: source.page, size: source.size, total: source.total };

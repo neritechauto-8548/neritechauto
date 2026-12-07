@@ -63,6 +63,9 @@ async function main() {
   const officeSwitchResultScreenshot = process.env.PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT;
   const officeTabsScreenshotA = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A;
   const officeTabsScreenshotB = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B;
+  const unmeasuredKmPlate = process.env.PORTAL_E2E_KM_UNMEASURED_PLATE;
+  const measuredZeroKmPlate = process.env.PORTAL_E2E_KM_MEASURED_ZERO_PLATE;
+  const mileageScreenshot = process.env.PORTAL_E2E_KM_SCREENSHOT;
   const previousOwnerName = process.env.PORTAL_E2E_PREVIOUS_OWNER_NAME;
   const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
@@ -113,7 +116,8 @@ async function main() {
       changeEmail && changePassword && changeEmailTarget && changeEmailScreenshot && confirmationEmailToken &&
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchPlateB2 && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
-      officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
+      officeTabsScreenshotA && officeTabsScreenshotB && unmeasuredKmPlate && measuredZeroKmPlate && mileageScreenshot &&
+      previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
       patioVehicleId && appointmentRequestVehicleId && appointmentRequestDate && appointmentRequestService && appointmentRequestScreenshot &&
       patioReceptionScreenshot && patioDeliveryScreenshot && patioMobileDeliveryScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
       patioPrivateMediaScreenshot && patioPublishedMediaId && patioPublishedMediaName && patioPublishedMediaScreenshot &&
@@ -817,6 +821,53 @@ async function main() {
     assert.equal(await page.evaluate(() => window.sessionStorage.getItem('portal-vinculo')), officeSwitchVinculoA);
     assert.equal(await secondOfficeTab.evaluate(() => window.sessionStorage.getItem('portal-vinculo')), officeSwitchVinculoB);
     await secondOfficeTab.screenshot({ path: officeTabsScreenshotB, fullPage: true });
+
+    const kmUnmeasuredCreated = await page.request.post(`${backendURL}/v1/veiculos`, {
+      headers: { Authorization: `Bearer ${patioAdminCredential}`, 'X-Tenant-Id': patioTenantId },
+      data: { clienteId: Number(patioClientId), placa: unmeasuredKmPlate },
+    });
+    assert.equal(kmUnmeasuredCreated.status(), 201, 'A vehicle without a supplied odometer reading must be created.');
+    const kmMeasuredZeroCreated = await page.request.post(`${backendURL}/v1/veiculos`, {
+      headers: { Authorization: `Bearer ${patioAdminCredential}`, 'X-Tenant-Id': patioTenantId },
+      data: { clienteId: Number(patioClientId), placa: measuredZeroKmPlate, quilometragemAtual: 0 },
+    });
+    assert.equal(kmMeasuredZeroCreated.status(), 201, 'An explicitly supplied zero reading must be accepted and recorded.');
+
+    const mileageProjection = await page.request.get(`${baseURL}/api/portal/veiculos?page=0&size=20`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(mileageProjection.status(), 200);
+    const mileageVehicles = (await mileageProjection.json()).items;
+    const unmeasuredVehicle = mileageVehicles.find(vehicle => vehicle.placa === unmeasuredKmPlate);
+    const measuredZeroVehicle = mileageVehicles.find(vehicle => vehicle.placa === measuredZeroKmPlate);
+    assert(unmeasuredVehicle, 'The current customer must see the vehicle without a measured odometer.');
+    assert.equal(unmeasuredVehicle.quilometragem, null, 'A default zero must not be presented as a measurement.');
+    assert.equal(unmeasuredVehicle.quilometragemRegistradaEm, null);
+    assert(measuredZeroVehicle, 'The current customer must see the explicitly measured zero vehicle.');
+    assert.equal(measuredZeroVehicle.quilometragem, 0, 'An explicitly recorded zero remains a valid measured value.');
+    assert.ok(measuredZeroVehicle.quilometragemRegistradaEm, 'A measured zero must carry its registration time.');
+    const vehicleWithRecommendation = mileageVehicles.find(vehicle => vehicle.placa === officeSwitchPlateA);
+    assert(vehicleWithRecommendation, 'The authorized vehicle with maintenance information must be listed.');
+    assert.equal(vehicleWithRecommendation.proximaRevisaoKm, 20000);
+    assert.equal(vehicleWithRecommendation.proximaRevisaoData, '2027-05-01');
+    assert.equal(unmeasuredVehicle.proximaRevisaoKm, null);
+    assert.equal(unmeasuredVehicle.proximaRevisaoData, null);
+    assert.equal(measuredZeroVehicle.proximaRevisaoKm, null);
+    assert.equal(measuredZeroVehicle.proximaRevisaoData, null);
+
+    await page.goto(`${baseURL}/veiculos`);
+    const unmeasuredVehicleCard = page.locator('.portal-vehicle-card').filter({ hasText: unmeasuredKmPlate });
+    const measuredZeroVehicleCard = page.locator('.portal-vehicle-card').filter({ hasText: measuredZeroKmPlate });
+    const vehicleWithRecommendationCard = page.locator('.portal-vehicle-card').filter({ hasText: officeSwitchPlateA });
+    await expect(unmeasuredVehicleCard).toHaveCount(1);
+    await expect(unmeasuredVehicleCard.locator('.portal-vehicle-km')).toHaveCount(0);
+    await expect(unmeasuredVehicleCard.locator('.portal-vehicle-maintenance')).toHaveCount(0);
+    await expect(measuredZeroVehicleCard.locator('.portal-vehicle-km')).toHaveText('0 km');
+    await expect(measuredZeroVehicleCard.locator('.portal-vehicle-maintenance')).toHaveCount(0);
+    await expect(vehicleWithRecommendationCard.locator('.portal-vehicle-maintenance'))
+      .toHaveText('Próxima manutenção informada pela oficina: 20.000 km · 01/05/2027');
+    await page.screenshot({ path: mileageScreenshot, fullPage: true });
+
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL((url) => url.pathname === '/login');
     await page.locator('#email').fill(noInviteEmail);

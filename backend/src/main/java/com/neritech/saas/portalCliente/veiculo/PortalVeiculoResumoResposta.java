@@ -1,6 +1,7 @@
 package com.neritech.saas.portalCliente.veiculo;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 public record PortalVeiculoResumoResposta(
         String id,
@@ -12,5 +13,7 @@ public record PortalVeiculoResumoResposta(
         Integer anoModelo,
         String imagemDocumentoId,
         Integer quilometragem,
-        Instant quilometragemRegistradaEm) {
+        Instant quilometragemRegistradaEm,
+        Integer proximaRevisaoKm,
+        LocalDate proximaRevisaoData) {
 }

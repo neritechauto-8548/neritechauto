@@ -896,3 +896,26 @@
 - **Evidência/matriz:** `evidencias/l3-ct-proj-005-transferencia-privacidade.md`; CT-PROJ-005 `APROVADO`. Totais: **137/168 aplicáveis aprovados, 30 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral continua NO-GO.
 - **Ambiente/publicação:** dados somente em Testcontainers; DEV persistente, HML e PRD sem escrita. Próximo commit incluirá o novo teste, relatório, matriz e checkpoint.
 - **Próximo controle executável:** CT-PROJ-006 — quilometragem padrão zero não prova medição.
+
+
+### Continuidade — CT-PROJ-006, quilometragem padrão zero não prova medição, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após `88144195` (CT-PROJ-005). Alterações locais preexistentes de OS, Relatórios, Compras e demais artefatos foram preservadas e excluídas deste lote.
+- **Defeito/correção:** a coluna `veiculos.quilometragem_atual` recebe `DEFAULT 0`, mas a projeção Portal tratava esse valor como leitura real e descartava timestamp. `PortalVeiculoService` agora consulta a última medição registrada; sem histórico, apresenta valor legado somente quando positivo e retorna `null` para o zero padrão. Zero registrado explicitamente continua válido.
+- **Teste/resultado:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout' '-Dportal.playwright.enabled=true'` passou **1/1, 0 falhas/erros**; método 60,452 s, teste integrado 92,062 s. Spring Boot, Playwright/Chromium, PostgreSQL 16.16/Testcontainers; Flyway validou 45 migrations até V400. DB confirmou veículo sem leitura (zero padrão, nenhum histórico) e zero explicitamente registrado (uma linha `CADASTRO`); API/BFF retornaram null versus zero + timestamp; a UI omitiu km no primeiro e mostrou “0 km” no segundo. Veículo legado positivo permaneceu como “12.345 km”. Captura `evidencias/ui/portal-quilometragem-zero-sem-medicao.png` inspecionada.
+- **Aplicabilidade:** 01–07, 09, 11–12, 14, 17–23, 25–27, 30, 32, 36–42 aplicáveis; 08, 10, 13, 15–16, 24, 28–29, 31, 33–35 não aplicáveis a este critério, com justificativa em `evidencias/l3-ct-proj-006-quilometragem-medicao.md`.
+- **Matriz/evidência:** CT-PROJ-006 `APROVADO`. Totais: **138/168 critérios aplicáveis aprovados, 29 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Persistência:** somente PostgreSQL efêmero Testcontainers; nenhuma escrita em DEV persistente, HML ou PRD.
+- **Validações:** `node --check FrontEnd/playwright/portal-auth-real-smoke.cjs` passou; `git diff --check` direcionado aos três arquivos de código passou antes da execução. A captura foi conferida visualmente.
+- **Próximo controle executável:** CT-PROJ-007 — manutenção recomendada somente se registrada.
+
+
+### Continuidade — CT-PROJ-007, recomendação de manutenção registrada pela oficina, 07/12/2026
+
+- **Fonte funcional:** a Decisão 07 de `02. Portal do Cliente` registra como aprovada a consulta de recomendações de próximas manutenções registradas pela oficina; `Veículos e histórico` reforça autorização por vínculo e por veículo. Páginas canônicas consultadas em 07/12/2026. Nenhuma nova decisão de produto foi criada.
+- **Implementação:** `PortalVeiculoService` projeta `proxima_revisao_km` e `proxima_revisao_data` sob o escopo existente de empresa/cliente. DTO/contrato BFF aceitam valor inteiro não negativo e data ISO válida. “Meus veículos” mostra os valores registrados e omite a linha quando ambos são nulos; não calcula vencimento nem sugere dados inexistentes.
+- **Teste/reteste:** o mesmo E2E autenticado usado em CT-PROJ-006 passou **1/1, 0 falhas/erros** após a extensão; método 73,717 s, conjunto Surefire 111,704 s e Maven 2:02 min. Spring Boot, Playwright/Chromium, PostgreSQL 16.16/Testcontainers; 45 migrations validadas (0,041 s), Flyway V400 aplicada (3,058 s). A fixture confirmou 20.000 km + 01/05/2027 na API/BFF/UI; dois veículos sem campos de revisão não exibiram recomendação. O teste também retestou CT-PROJ-006 sem regressão. Captura `evidencias/ui/portal-quilometragem-zero-sem-medicao.png` inspecionada.
+- **Validações focadas:** `PortalCliente npm run typecheck`, `node --check FrontEnd/playwright/portal-auth-real-smoke.cjs` e `git diff --check` direcionado passaram. Nenhuma migration ou alteração em ambiente persistente; dados restritos ao Testcontainers.
+- **Aplicabilidade:** 01–07, 09, 11–12, 14, 17–23, 25–27, 30, 32, 36–42 aplicáveis; 08, 10, 13, 15–16, 24, 28–29, 31, 33–35 não aplicáveis a este critério, com justificativas em `evidencias/l3-ct-proj-007-manutencao-recomendada.md`.
+- **Matriz/evidência:** CT-PROJ-007 `APROVADO`. Totais: **139/168 critérios aplicáveis aprovados, 28 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Próximo controle executável:** CT-PROJ-008 — DTO exclui comissionado, CPF e observações internas.
