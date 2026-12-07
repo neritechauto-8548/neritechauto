@@ -18,8 +18,14 @@ async function main() {
   const inviteScreenshot = process.env.PORTAL_E2E_INVITE_SCREENSHOT;
   const wrongEmail = process.env.PORTAL_E2E_WRONG_EMAIL;
   const wrongPassword = process.env.PORTAL_E2E_WRONG_PASSWORD;
+  const backendURL = process.env.PORTAL_E2E_BACKEND_URL;
+  const portalCredential = process.env.PORTAL_E2E_PORTAL_CREDENTIAL;
+  const internalCredential = process.env.PORTAL_E2E_INTERNAL_CREDENTIAL;
+  const internalTenantId = process.env.PORTAL_E2E_INTERNAL_TENANT_ID;
+  const internalClientId = process.env.PORTAL_E2E_INTERNAL_CLIENT_ID;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
-      inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword,
+      inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
+      internalCredential && internalTenantId && internalClientId,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -84,6 +90,22 @@ async function main() {
     const session = await sessionResponse.json();
     assert.equal(session.conta.email, email, 'The authenticated account does not match the invited account.');
     assert.equal(Object.hasOwn(session, 'credencial'), false, 'The browser response must not expose the opaque credential.');
+
+    const portalCredentialOnInternalApi = await page.request.get(`${backendURL}/v1/clientes/${internalClientId}`, {
+      headers: { Authorization: `Bearer ${portalCredential}`, 'X-Tenant-Id': internalTenantId },
+    });
+    assert.equal(portalCredentialOnInternalApi.status(), 403,
+      'A Portal session must not grant access to a SaaS customer API, even when the email is shared.');
+    const internalCredentialOnPortalApi = await page.request.get(`${backendURL}/v1/portal/sessao`, {
+      headers: { Authorization: `Bearer ${internalCredential}` },
+    });
+    assert.equal(internalCredentialOnPortalApi.status(), 401,
+      'An internal employee session must not authenticate as a Portal customer.');
+    const internalCredentialOnInternalApi = await page.request.get(`${backendURL}/v1/clientes/${internalClientId}`, {
+      headers: { Authorization: `Bearer ${internalCredential}`, 'X-Tenant-Id': internalTenantId },
+    });
+    assert.equal(internalCredentialOnInternalApi.status(), 200,
+      'The internal credential for the shared email must retain its own internal authority.');
 
     await page.goto(`${baseURL}/inicio`);
     await expect(page.locator('.portal-metric-value')).toHaveText('1');

@@ -1065,6 +1065,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
         String identificador = "PW";
         PortalLinkAtivo oficina = criarVinculoAtivo(identificador);
+        long empresaInternaCompartilhada = empresa("PW-CROSS-AUTH");
+        long clienteInternoCompartilhado = cliente(empresaInternaCompartilhada, oficina.email());
+        String credencialInternaMesmoEmail = login(empresaInternaCompartilhada, oficina.email(), "ADMIN");
         long veiculoId = criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
         long orcamentoId = criarOrcamento(oficina, veiculoId, "Serviço de teste Playwright", true);
         long orcamentoEmRevisaoId = criarOrcamento(oficina, veiculoId, "Revisão em andamento Playwright", true);
@@ -1147,6 +1150,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_SCREENSHOT", inviteScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_WRONG_EMAIL", emailIdentidadeDiferente);
             playwrightBuilder.environment().put("PORTAL_E2E_WRONG_PASSWORD", senhaIdentidadeDiferente);
+            playwrightBuilder.environment().put("PORTAL_E2E_BACKEND_URL", "http://127.0.0.1:" + serverPort);
+            playwrightBuilder.environment().put("PORTAL_E2E_PORTAL_CREDENTIAL", oficina.credencial());
+            playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_CREDENTIAL", credencialInternaMesmoEmail);
+            playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_TENANT_ID", Long.toString(empresaInternaCompartilhada));
+            playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_CLIENT_ID", Long.toString(clienteInternoCompartilhado));
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {

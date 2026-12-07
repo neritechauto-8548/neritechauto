@@ -173,3 +173,14 @@
 - **Próxima pendência:** CT-ID-003 — provar que e-mail coincidente entre cadastro interno e Portal não confere autoridade interna; continuar depois com concorrência de convites e as demais pendências aplicáveis.
 - **Ambientes:** somente PostgreSQL efêmero. DEV persistente, HML e PRD não foram usados.
 - **Parecer:** NO-GO integral; 112 controles permanecem pendentes.
+
+
+### Continuidade — CT-ID-003, separação de identidades, 07/12/2026 05:37 UTC
+
+- **Cenário:** mesma identidade de e-mail existe como cliente externo do Portal e colaborador interno ADMIN em tenant separado.
+- **Resultados:** Playwright autenticou pelo Portal; token opaco Portal recebeu 403 em `/v1/clientes/{id}`; JWT interno recebeu 401 em `/v1/portal/sessao`; JWT interno recebeu 200 no cadastro do tenant autorizado. Resposta da sessão Portal segue sem credencial.
+- **Validação:** PostgreSQL 16.16/Testcontainers, Flyway V390; teste Playwright integrado passou 1/1, 0 falhas/erros, teste 56,01 s, Maven 62 s. `npm run typecheck`, `node --check` e `git diff --check` passaram antes da execução.
+- **Matriz/evidência:** CT-ID-003 `APROVADO`, evidência `evidencias/l1-ct-id-003-separacao-identidades.md`. Total: **59/170 APROVADOS, 111 PENDENTES, 0 REPROVADOS**.
+- **Próxima pendência:** CT-ID-010 — consumo concorrente de convite ocorre uma única vez; controles de concorrência de consumo, e-mail sem convite, duplicidade e expiração permanecem independentes.
+- **Ambientes:** somente Testcontainers efêmero; DEV persistente, HML e PRD não foram usados.
+- **Parecer:** NO-GO integral; 111 controles permanecem pendentes.
