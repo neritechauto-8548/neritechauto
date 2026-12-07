@@ -2053,6 +2053,99 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    void clienteVeiculoEEmpresaCruzadosSaoNegadosNoPatioEPortal() throws Exception {
+        PortalLinkAtivo oficinaA = criarVinculoAtivo("PAT21-OFICINA-A");
+        PortalLinkAtivo oficinaB = criarVinculoAtivo("PAT21-OFICINA-B");
+        statusOSProvisioner.provisionar(oficinaA.empresaId());
+        long veiculoA = criarVeiculo(oficinaA, "PAT2101", "Marca A", "Modelo A");
+        long veiculoB = criarVeiculo(oficinaB, "PAT2102", "Marca B", "Modelo B");
+        long segundoClienteA = cliente(oficinaA.empresaId(),
+                "pat21-segundo-cliente-" + oficinaA.empresaId() + "@example.invalid");
+        long veiculoSegundoClienteA = jdbc.queryForObject("""
+                insert into public.veiculos
+                    (empresa_id,cliente_id,placa,marca_informada,modelo_informado,
+                     versao_informada,ano_fabricacao_informado,ano_modelo_informado,
+                     quilometragem_atual,status,data_cadastro)
+                values (?,?,'PAT2103','Marca A2','Modelo A2','Versão QA',2020,2021,100,'ATIVO',now())
+                returning id
+                """, Long.class, oficinaA.empresaId(), segundoClienteA);
+        long statusA = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficinaA.empresaId());
+        long funcionarioA = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA tenant',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficinaA.empresaId(), "PAT21" + oficinaA.empresaId());
+        LocalDateTime entrada = LocalDateTime.now().withNano(0);
+        LocalDateTime saida = entrada.plusHours(2);
+
+        mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficinaA.clienteId(),
+                                "veiculoId", veiculoSegundoClienteA, "orcamentistaId", funcionarioA,
+                                "statusOSId", statusA, "dataEntrada", entrada,
+                                "saidaPrevista", saida, "gerarOrdemServico", false))))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficinaA.clienteId(),
+                                "veiculoId", veiculoB, "orcamentistaId", funcionarioA,
+                                "statusOSId", statusA, "dataEntrada", entrada,
+                                "saidaPrevista", saida, "gerarOrdemServico", false))))
+                .andExpect(status().isUnprocessableEntity());
+
+        var criacaoValida = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficinaA.clienteId(),
+                                "veiculoId", veiculoA, "orcamentistaId", funcionarioA,
+                                "statusOSId", statusA, "dataEntrada", entrada,
+                                "saidaPrevista", saida, "gerarOrdemServico", false))))
+                .andExpect(status().isOk()).andReturn();
+        long atividadeA = json.readTree(criacaoValida.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(put("/v1/patio/atividades/{id}", atividadeA)
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficinaA.clienteId(),
+                                "veiculoId", veiculoSegundoClienteA, "orcamentistaId", funcionarioA,
+                                "statusOSId", statusA, "dataEntrada", entrada,
+                                "saidaPrevista", saida, "versao", 0))))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/v1/patio/atividades/{id}", atividadeA)
+                        .header("Authorization", "Bearer " + oficinaB.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaB.empresaId())))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoB)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoA)
+                        .header("Authorization", "Bearer " + oficinaB.credencial())
+                        .header("X-Portal-Vinculo", oficinaB.vinculoId()))
+                .andExpect(status().isNotFound());
+
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividades
+                where empresa_id=? and id=? and cliente_id=? and veiculo_id=? and versao=0
+                  and ordem_servico_id is null
+                """, Integer.class, oficinaA.empresaId(), atividadeA, oficinaA.clienteId(), veiculoA)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividades a
+                join public.veiculos v on v.id=a.veiculo_id and v.empresa_id=a.empresa_id
+                where a.empresa_id=? and a.id=? and a.cliente_id=v.cliente_id
+                """, Integer.class, oficinaA.empresaId(), atividadeA)).isEqualTo(1);
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");

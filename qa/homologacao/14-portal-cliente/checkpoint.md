@@ -639,3 +639,12 @@
 - **Matriz:** CT-PAT-020 `APROVADO`; **109/168 critérios aplicáveis aprovados, 58 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Ambiente:** Testcontainers efêmero, sem escrita DEV/HML/PRD persistente; sem migration. A compilação e consulta SQL do teste exigiram correções de autoria antes da execução vermelha que confirmou o defeito.
 - **Próximo controle executável:** CT-PAT-021 — cliente, veículo e empresa cruzados negados.
+
+### Continuidade — CT-PAT-021, isolamento cliente/veículo/empresa, 07/12/2026
+
+- **Base/branch:** `neritech/master`, CT-PAT-020 publicado no commit `41da20ff`.
+- **Validação:** `PortalConviteIntegrationTest#clienteVeiculoEEmpresaCruzadosSaoNegadosNoPatioEPortal` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 39,24 s, Maven 46,554 s. API do Pátio recusou associação cliente-veículo incompatível e veículo de outra empresa (422); update inválido não alterou a atividade. Empresa B não leu atividade A (404), e credenciais Portal de A/B não consultaram veículos do tenant oposto (404).
+- **Evidência:** `evidencias/l3-ct-pat-021-isolamento-cliente-veiculo-empresa.md`.
+- **Matriz:** CT-PAT-021 `APROVADO`; **110/168 critérios aplicáveis aprovados, 57 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** Testcontainers efêmero; sem escrita persistente em DEV/HML/PRD; nenhum código de produção alterado neste controle.
+- **Próximo controle:** CT-PAT-022 — mídia interna negada ao Portal.
