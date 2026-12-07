@@ -472,6 +472,7 @@
 ### Continuidade — CT-PAT-005, diagnóstico publicado no Portal, 07/12/2026
 
 - **Base/branch:** retomada sobre o checkpoint remoto `a568ffd8`, `neritech/master`; alterações legítimas preexistentes em Backoffice, Relatórios, OS e artefatos foram preservadas e não fazem parte deste lote.
+- **Commit de implementação e evidências:** `533aaca82baefd7bb1c7740d8189e1875f6caa6a`.
 - **Regra vigente:** consultada a página canônica “Portal do Cliente — jornada externa, contratos e evidência de aprovação”. Diagnóstico só pode ser mostrado quando publicado pela oficina; `aprovado_cliente` ou texto livre da OS não substituem publicação. A resposta deve ser minimizada e restrita ao vínculo ativo.
 - **Implementação:** V392 cria estado explícito de publicação e auditoria. Endpoint interno publica/revoga com autorização; edição revoga. Endpoint Portal exige sessão/vínculo, confere empresa/cliente/veículo/OS e retorna DTO allowlist com `no-store`. `/servicos` inclui diagnósticos publicados. A tela interna permite publicar/retirar.
 - **Validação:** `diagnosticoSoFicaVisivelAposPublicacaoExplicitaEComProjecaoMinima` passou 1/1 em PostgreSQL 16.16/Testcontainers com Flyway V392; autenticação, perfil sem permissão, ausência de OS, antes/depois da publicação, revogação, edição, auditoria, payload privado e objeto cruzado foram verificados. Playwright autenticado real passou 1/1: diagnóstico publicado visível, nota privada ausente e viewports 390/640 px sem overflow. PortalCliente typecheck e build Angular development passaram. A captura foi revisada visualmente.
