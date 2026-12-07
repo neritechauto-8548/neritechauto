@@ -1072,6 +1072,17 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("EM_REVISAO"));
+        long empresaConvite = empresa("PW-CONVITE");
+        long clienteConvite = cliente(empresaConvite, oficina.email());
+        String adminConvite = login(empresaConvite, "admin-convite-pw-" + empresaConvite + "@example.invalid", "ADMIN");
+        String vinculoConvite = emitirConvite(adminConvite, empresaConvite, clienteConvite, oficina.email());
+        String tokenConvite = tokenOutbox(Long.parseLong(vinculoConvite));
+        String emailIdentidadeDiferente = "outra-identidade-pw-" + empresaConvite + "@example.invalid";
+        String senhaIdentidadeDiferente = "frase externa de identidade diferente 2026";
+        jdbc.update("""
+                insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                values (?, 'Outra identidade Playwright', ?, 'ATIVA', current_timestamp)
+                """, emailIdentidadeDiferente, senhaPortal.encode(senhaIdentidadeDiferente));
 
         Path diretorio = Path.of("").toAbsolutePath().normalize();
         Path repositorio = Files.exists(diretorio.resolve("PortalCliente")) ? diretorio : diretorio.getParent();
@@ -1081,6 +1092,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
         Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
         Path reviewQuoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-em-revisao.png");
+        Path inviteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-convite-identidade-real.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1130,6 +1142,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT", reviewQuoteScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_SCREENSHOT", receiptScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_PDF", receiptPdf.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_INVITE_TOKEN", tokenConvite);
+            playwrightBuilder.environment().put("PORTAL_E2E_INVITE_EMAIL", oficina.email());
+            playwrightBuilder.environment().put("PORTAL_E2E_INVITE_SCREENSHOT", inviteScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_WRONG_EMAIL", emailIdentidadeDiferente);
+            playwrightBuilder.environment().put("PORTAL_E2E_WRONG_PASSWORD", senhaIdentidadeDiferente);
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -1140,8 +1157,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(playwright.exitValue()).as("saída Playwright: " + saida).isZero();
             assertThat(Files.exists(screenshot)).isTrue();
             assertThat(Files.exists(reviewQuoteScreenshot)).isTrue();
+            assertThat(Files.exists(inviteScreenshot)).isTrue();
             assertThat(Files.exists(receiptScreenshot)).isTrue();
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
+            assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
+                    tokensDigest(tokenConvite))).isEqualTo("CONSUMIDO");
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();

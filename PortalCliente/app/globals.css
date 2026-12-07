@@ -125,3 +125,4 @@ h1,h2,h3,p{margin-top:0}h1,h2,h3{letter-spacing:-.035em}h1{font-size:clamp(1.9re
 .portal-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
 .portal-pagination span{min-width:112px;text-align:center;color:#5c6a78;font-size:12px}
 .portal-quote-status-em_revisao{background:#f1edff;color:#5a46a3}
+.invite-consent{display:flex;align-items:flex-start;gap:10px;margin:4px 0 18px;color:#52606d;font-size:12px;line-height:1.5;cursor:pointer}.invite-consent input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--brand)}.invite-error{margin-top:16px}.invite-switch-account{margin-top:12px}

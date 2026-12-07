@@ -35,6 +35,14 @@ export function safeLoginError(status: number): string {
   if (status === 401) return 'E-mail ou senha inválidos.';
   return safePortalError(status);
 }
+export function safeInviteError(status: number): string {
+  if (status === 400 || status === 410) return 'Este convite é inválido ou expirou. Solicite um novo link à oficina.';
+  if (status === 403) return 'A conta informada não corresponde ao convite.';
+  if (status === 409) return 'Este convite já foi utilizado ou não está mais disponível.';
+  if (status === 422) return 'Confira os dados e tente novamente.';
+  if (status === 429) return 'Muitas tentativas. Aguarde antes de tentar novamente.';
+  return 'Não foi possível concluir o convite agora. Tente novamente.';
+}
 export function sameOrigin(req: NextRequest): boolean {
   const origin = req.headers.get('origin');
   const requestUrl = new URL(req.url);

@@ -161,3 +161,15 @@
 - **Matriz:** CT-ID-002 atualizado para `APROVADO`; total **55/170 APROVADOS, 115 PENDENTES, 0 REPROVADOS**. O lote Identidade permanece aberto.
 - **Próximo controle:** implementar a jornada de convite no Portal para suportar ativação e aceite autenticado de conta existente; retestar CT-ID-011/014 no navegador antes de avançar os demais controles pendentes de Identidade.
 - **Parecer:** NO-GO integral; os demais controles aplicáveis continuam pendentes.
+
+
+### Continuidade — jornada de aceite de convite, 07/12/2026 05:32 UTC
+
+- **Implementação:** criada a rota `/convite` e BFF para validar, ativar e aceitar convite. Token chega no fragmento, é lido no browser e removido da URL; BFF valida origem e formato, a credencial permanece em cookie HttpOnly e convite de conta existente exige autenticação. A tela trata identidade destinatária diferente e permite trocar de conta.
+- **API/DB:** o teste existente de múltiplos vínculos foi fortalecido para comparar o hash da senha antes/depois. Identidade errada recebeu 403 e não consumiu o convite; a conta convidada aceitou e a senha permaneceu idêntica.
+- **E2E real:** Chromium abriu o convite, confirmou formulário de autenticação, tentou a conta errada, encerrou aquela sessão e aceitou com a conta destinatária. A sessão Portal final foi autenticada e o PostgreSQL confirmou `CONSUMIDO`. Testcontainers PostgreSQL 16.16, Flyway V390; 1/1 passou (teste 54,48 s; Maven 58,096 s), incluindo build isolado do Next. A primeira execução expirou aguardando redirecionamento; foi adicionada sincronização às respostas BFF e o reteste passou.
+- **Verificações:** `PortalCliente/npm run typecheck`, `node --check FrontEnd/playwright/portal-auth-real-smoke.cjs` e `git diff --check` passaram.
+- **Matriz/evidência:** CT-ID-009, CT-ID-011 e CT-ID-014 aprovados com critérios independentes em `evidencias/l1-ct-id-009-011-014-jornada-convite.md`. Total: **58/170 APROVADOS, 112 PENDENTES, 0 REPROVADOS**.
+- **Próxima pendência:** CT-ID-003 — provar que e-mail coincidente entre cadastro interno e Portal não confere autoridade interna; continuar depois com concorrência de convites e as demais pendências aplicáveis.
+- **Ambientes:** somente PostgreSQL efêmero. DEV persistente, HML e PRD não foram usados.
+- **Parecer:** NO-GO integral; 112 controles permanecem pendentes.
