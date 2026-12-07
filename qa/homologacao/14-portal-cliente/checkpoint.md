@@ -251,3 +251,12 @@
 - **Matriz/evidência:** CT-ID-030 `APROVADO`, sem repetir teste válido; evidência `evidencias/l1-ct-id-003-separacao-identidades.md`. Total: **72/170 APROVADOS, 98 PENDENTES, 0 REPROVADOS**.
 - **Aplicabilidade:** apenas autenticação de API, segurança e reuso de evidência foram necessários; critérios visuais, automotivos e de exportação não se aplicam a isolamento entre credenciais.
 - **Próximo controle:** CT-ISO-002 — negar detalhe de veículo de outro cliente na mesma empresa. O Portal permanece NO-GO integral.
+
+### Continuidade — aplicabilidade CT-ISO-002/003, veículo sem detalhe, 07/12/2026 06:51 UTC
+
+- **Base:** commit publicado `b56f9c30`, branch `neritech/master`.
+- **Análise:** `PortalVeiculoController` tem somente `GET /v1/portal/veiculos`; BFF e tela exibem apenas a lista paginada de resumos, sem rota, link ou ação para detalhe. O repositório não contém requisito aprovado para criar detalhe do veículo.
+- **Matriz/evidência:** CT-ISO-002 e CT-ISO-003 mudaram para `NÃO APLICÁVEL`, individualmente, com motivo no addendum `evidencias/l2-vinculo-veiculos.md`. Não foi criado endpoint ou teste artificial. CT-ISO-001/004/005 permanecem aprovados.
+- **Totais:** **72/168 critérios aplicáveis APROVADOS; 96 PENDENTES; 2 NÃO APLICÁVEIS** (170 controles canônicos). O Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 05–07, 15, 17, 19–23, 37–42 foram usadas para inventário de rota, rastreabilidade, escopo, isolamento, segurança e documentação; seções de detalhe visual/fluxo ficam fora por não haver recurso de detalhe.
+- **Próximo controle executável:** CT-ISO-006 — troca de oficina limpa os dados visíveis na UI.
