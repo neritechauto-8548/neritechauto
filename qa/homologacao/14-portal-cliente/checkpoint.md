@@ -65,3 +65,13 @@
 - **Matriz:** CT-ORC-029 a CT-ORC-036 estão APROVADOS; total 25/170 APROVADOS e 145 PENDENTES.
 - **Próximo controle:** auditar o contrato de listagem/detalhe de orçamento do Portal e a estrutura de versões. A API comercial de proposta existente não será exposta diretamente; seguir pelo escopo autenticado do Portal e registrar lacunas de versionamento antes de habilitar decisões do cliente.
 - **Parecer:** NO-GO integral; continuam faltando 148 controles, incluindo as demais telas e os controles de decisão, revisão, custódia, agenda, documentos, conta, acessibilidade, segurança e regressão. Sem alterações ou testes em HML/PRD.
+
+### Continuidade — Orçamentos somente leitura, 07/12/2026 02:56 UTC
+
+- **Branch/base:** `neritech/master`; último commit publicado `4ce1f154`. A API, BFF, UI de lista/detalhe e teste Playwright desta etapa ainda estão sem commit. `PortalCliente/next-env.d.ts` modificado pela build local permanece fora do lote.
+- **Implementação:** `GET /v1/portal/orcamentos` e `GET /v1/portal/orcamentos/{id}` exigem sessão externa e vínculo ativo; query limita empresa+cliente, oculta rascunhos, retorna apenas campos allowlist e `no-store`. BFF usa cookie de sessão no servidor. Portal ganhou navegação, listagem e detalhe de orçamento.
+- **Validação:** integração direcionada passou 1/1 com duas oficinas e rascunho invisível. Teste Playwright com Chromium, login Spring real e PostgreSQL Testcontainers passou 1/1; o build Next de produção isolado passou. Capturas: `evidencias/ui/portal-auth-real.png` e `evidencias/ui/portal-orcamentos-real.png`. `npm run typecheck` passou.
+- **Matriz:** CT-ORC-001, 002 e 004 APROVADOS por evidência de API e navegador; CT-ORC-003 permanece pendente porque falta cenário com várias páginas. Total 28/170 APROVADOS, 142 PENDENTES.
+- **Limites:** esta projeção lê o orçamento comercial atual; não há revisão de negócio/histórico versionado, condições de pagamento nem decisão autenticada por sessão. CT de versionamento, decisão, autoria e comprovante continuam pendentes. Nenhuma escrita em DEV, HML ou PRD.
+- **Próximo controle:** adicionar versões imutáveis e registrar autoria de decisão Portal antes de habilitar qualquer ação de aprovação. Depois cobrir paginação/filtros e retestar as rotas de orçamento autenticadas.
+- **Parecer:** NO-GO integral. Os resultados deste lote comprovam somente listagem/detalhe e isolamento nos três CT identificados.

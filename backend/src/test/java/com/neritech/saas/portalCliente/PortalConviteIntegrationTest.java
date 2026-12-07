@@ -297,12 +297,61 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void orcamentosExigemVinculoAtivoOcultamRascunhosEIsolamClientes() throws Exception {
+        PortalLinkAtivo oficinaA = criarVinculoAtivo("OQA");
+        PortalLinkAtivo oficinaB = criarVinculoAtivo("OQB");
+        long veiculoA = criarVeiculo(oficinaA, "OQA1A11", "Marca A", "Modelo A");
+        long veiculoB = criarVeiculo(oficinaB, "OQB2B22", "Marca B", "Modelo B");
+
+        long enviadoA = criarOrcamento(oficinaA, veiculoA, "Freio dianteiro", true);
+        criarOrcamento(oficinaA, veiculoA, "Rascunho invisível", false);
+        long enviadoB = criarOrcamento(oficinaB, veiculoB, "Revisão motor", true);
+
+        var listaA = mvc.perform(get("/v1/portal/orcamentos")
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "0").param("size", "10"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(Long.toString(enviadoA)))
+                .andExpect(jsonPath("$.items[0].status").value("AGUARDANDO"))
+                .andExpect(jsonPath("$.items[0].oficina").value(org.hamcrest.Matchers.containsString("OQA")))
+                .andReturn();
+        String corpoLista = listaA.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(corpoLista).doesNotContain("tokenClienteHash", "documentoCliente", "ipResposta", "senha");
+
+        mvc.perform(get("/v1/portal/orcamentos/{id}", enviadoA)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orcamento.id").value(Long.toString(enviadoA)))
+                .andExpect(jsonPath("$.orcamento.placa").value("OQA1A11"))
+                .andExpect(jsonPath("$.itens.length()").value(1))
+                .andExpect(jsonPath("$.itens[0].descricao").value("Serviço sintético do Portal"))
+                .andExpect(jsonPath("$.itens[0].valorTotal").value(125.0))
+                .andExpect(jsonPath("$.orcamento.tokenClienteHash").doesNotExist())
+                .andExpect(jsonPath("$.orcamento.documentoCliente").doesNotExist());
+        mvc.perform(get("/v1/portal/orcamentos/{id}", enviadoB)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/orcamentos")
+                        .header("Authorization", "Bearer " + oficinaB.credencial())
+                        .header("X-Portal-Vinculo", oficinaB.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(Long.toString(enviadoB)))
+                .andExpect(jsonPath("$.items[0].placa").value("OQB2B22"));
+        mvc.perform(get("/v1/portal/orcamentos").header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
         String identificador = "PW";
         PortalLinkAtivo oficina = criarVinculoAtivo(identificador);
-        criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
+        long veiculoId = criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
+        long orcamentoId = criarOrcamento(oficina, veiculoId, "Serviço de teste Playwright", true);
 
         Path diretorio = Path.of("").toAbsolutePath().normalize();
         Path repositorio = Files.exists(diretorio.resolve("PortalCliente")) ? diretorio : diretorio.getParent();
@@ -310,6 +359,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path frontend = repositorio.resolve("FrontEnd");
         Path executor = frontend.resolve("playwright/portal-auth-real-smoke.cjs");
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
+        Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
         Files.createDirectories(screenshot.getParent());
 
         int frontendPort;
@@ -351,6 +401,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_EMAIL", oficina.email());
             playwrightBuilder.environment().put("PORTAL_E2E_PASSWORD", oficina.senha());
             playwrightBuilder.environment().put("PORTAL_E2E_SCREENSHOT", screenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_ORCAMENTO_ID", Long.toString(orcamentoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_SCREENSHOT", quoteScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -399,8 +451,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         return new PortalLinkAtivo(empresaId, clienteId, vinculoId, email, senha, credencial, admin);
     }
 
-    private void criarVeiculo(PortalLinkAtivo oficina, String placa, String marca, String modelo) {
-        jdbc.queryForObject("""
+    private long criarVeiculo(PortalLinkAtivo oficina, String placa, String marca, String modelo) {
+        return jdbc.queryForObject("""
                 INSERT INTO public.veiculos
                     (empresa_id, cliente_id, placa, marca_informada, modelo_informado,
                      versao_informada, ano_fabricacao_informado, ano_modelo_informado,
@@ -408,6 +460,32 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 VALUES (?, ?, ?, ?, ?, 'Versão sintética', 2020, 2021, 12345, 'ATIVO', CURRENT_TIMESTAMP)
                 RETURNING id
                 """, Long.class, oficina.empresaId(), oficina.clienteId(), placa, marca, modelo);
+    }
+
+    private long criarOrcamento(PortalLinkAtivo oficina, long veiculoId, String problema, boolean publicar) throws Exception {
+        var criado = mvc.perform(post("/v1/propostas-orcamento")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculoId, "problemaRelatado", problema))))
+                .andExpect(status().isCreated()).andReturn();
+        long propostaId = json.readTree(criado.getResponse().getContentAsString()).path("data").path("id").asLong();
+        mvc.perform(post("/v1/propostas-orcamento/{id}/itens", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipoItem", "SERVICO", "descricao", "Serviço sintético do Portal",
+                                "quantidade", 1, "valorUnitario", 125, "descontoPercentual", 0,
+                                "descontoValor", 0, "temporario", true, "tempoPrevistoMinutos", 30))))
+                .andExpect(status().isCreated());
+        if (publicar) {
+            mvc.perform(post("/v1/propostas-orcamento/{id}/enviar", propostaId)
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                    .andExpect(status().isOk());
+        }
+        return propostaId;
     }
 
     private record PortalLinkAtivo(long empresaId, long clienteId, String vinculoId, String email, String senha,

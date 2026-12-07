@@ -6,7 +6,9 @@ async function main() {
   const email = process.env.PORTAL_E2E_EMAIL;
   const password = process.env.PORTAL_E2E_PASSWORD;
   const screenshot = process.env.PORTAL_E2E_SCREENSHOT;
-  assert(baseURL && email && password && screenshot, 'Portal E2E configuration is incomplete.');
+  const quoteId = process.env.PORTAL_E2E_ORCAMENTO_ID;
+  const quoteScreenshot = process.env.PORTAL_E2E_QUOTE_SCREENSHOT;
+  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot, 'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '/usr/bin/chromium',
@@ -70,6 +72,18 @@ async function main() {
     await expect(page.getByText('PW12345')).toBeVisible();
     await expect(page.locator('.portal-pagination span')).toHaveText('Página 1 de 1');
     await page.screenshot({ path: screenshot, fullPage: true });
+
+    await page.goto(`${baseURL}/orcamentos`);
+    await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
+    await expect(page.getByText('Aguardando resposta')).toBeVisible();
+    await page.getByRole('link', { name: /Consultar orçamento/i }).click();
+    await page.waitForURL(`**/orcamentos/${quoteId}`);
+    await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
+    await expect(page.getByText('Serviço sintético do Portal')).toBeVisible();
+    await expect(page.getByText(/125,00/).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /aprovar|recusar/i })).toHaveCount(0);
+    await page.screenshot({ path: quoteScreenshot, fullPage: true });
 
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL('**/login');
