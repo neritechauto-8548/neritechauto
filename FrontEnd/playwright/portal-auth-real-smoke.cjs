@@ -67,6 +67,7 @@ async function main() {
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
   const patioVehicleId = process.env.PORTAL_E2E_PATIO_VEICULO_ID;
   const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
+  const patioPrivateObservation = process.env.PORTAL_E2E_PATIO_PRIVATE_OBSERVATION;
   const patioPrivateMediaId = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID;
   const patioPrivateMediaName = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME;
   const patioPrivateMediaScreenshot = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_SCREENSHOT;
@@ -99,7 +100,7 @@ async function main() {
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
-      patioVehicleId && patioReceptionScreenshot && patioPrivateMediaId && patioPrivateMediaName &&
+      patioVehicleId && patioReceptionScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
       patioPrivateMediaScreenshot && patioPublishedMediaId && patioPublishedMediaName && patioPublishedMediaScreenshot &&
       patioAdminCredential && patioTenantId && patioClientId &&
       serviceDiagnosis && servicePrivate &&
@@ -308,6 +309,8 @@ async function main() {
     await expect(receptionHeadings).toHaveCount(2);
     await expect(receptionHeadings.nth(0)).toBeVisible();
     await expect(receptionHeadings.nth(1)).toBeVisible();
+    await expect(page.getByText(patioPrivateObservation, { exact: true })).toHaveCount(0);
+    await expect(page.getByText('NOTA INTERNA PLAYWRIGHT NÃO EXPOR', { exact: true })).toHaveCount(0);
     const receptionDateTimes = await page.locator('section[aria-label="Chegadas físicas registradas"] time')
       .evaluateAll((times) => times.map((time) => time.getAttribute('datetime')));
     assert.equal(receptionDateTimes.length, 2, 'Both authorized physical arrivals must appear in history.');
@@ -361,8 +364,15 @@ async function main() {
     assert(patioHistoryProjection.recepcoes[0].recebidaEm > patioHistoryProjection.recepcoes[1].recebidaEm,
       'The BFF must preserve newest-first reception ordering.');
     const patioProjection = JSON.stringify(patioHistoryProjection);
-    assert.equal(patioProjection.includes(patioPrivateMediaName), false, 'The Portal projection must omit private media names.');
-    assert.equal(patioProjection.includes('caminho_armazenamento'), false, 'The Portal projection must omit media storage paths.');
+    for (const privateValue of [patioPrivateObservation, 'NOTA INTERNA PLAYWRIGHT NÃO EXPOR', patioPrivateMediaName]) {
+      assert.equal(patioProjection.includes(privateValue), false,
+        `The Portal history projection must omit ${privateValue}.`);
+    }
+    for (const privateField of ['observacaoInicial', 'observacao_inicial', 'observacoesInternas',
+      'observacoes_internas', 'caminho_armazenamento']) {
+      assert.equal(Object.hasOwn(patioHistoryProjection, privateField), false,
+        `The Portal history projection must omit ${privateField}.`);
+    }
     const privateMediaDirect = await page.request.get(
       `${backendURL}/v1/patio/midias/${patioPrivateMediaId}/arquivo`,
       { headers: { Authorization: `Bearer ${portalCredential}`, 'X-Portal-Vinculo': officeSwitchVinculoA } },

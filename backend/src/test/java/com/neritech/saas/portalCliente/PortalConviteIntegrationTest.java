@@ -1873,6 +1873,50 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 LocalDateTime.class, oficina.empresaId(), atividadeAntiga));
     }
 
+    @Test
+    void observacoesInternasDePatioEOrdemNaoSaoExpostasNoHistoricoPortal() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT28-OBSERVACOES-INTERNAS");
+        long veiculoId = criarVeiculo(oficina, "PAT2801", "Marca Privacidade", "Modelo Privacidade");
+        long statusId = criarStatusOs(oficina.empresaId(), "PAT28");
+        long ordemId = criarOsComStatus(oficina, veiculoId, "PAT28-" + oficina.empresaId(), statusId);
+        String observacaoOsInterna = "CTPAT28_OS_INTERNA_NAO_EXPOR_" + oficina.empresaId();
+        jdbc.update("update public.ordens_servico set observacoes_internas=? where id=? and empresa_id=?",
+                observacaoOsInterna, ordemId, oficina.empresaId());
+        String observacaoPatioInterna = "CTPAT28_PATIO_INTERNO_NAO_EXPOR_" + oficina.empresaId();
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA privacidade pátio',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PAT28" + oficina.empresaId());
+        long atividadeId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,data_entrada,saida_prevista,
+                     observacao_inicial,estado)
+                values (?,?,?,?,?,current_timestamp,current_timestamp + interval '2 hours',?,'ATIVA') returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId, statusId,
+                observacaoPatioInterna);
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+
+        var resposta = mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recepcoes", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.observacaoInicial").doesNotExist())
+                .andExpect(jsonPath("$.observacoesInternas").doesNotExist())
+                .andReturn();
+        String conteudoPortal = resposta.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(conteudoPortal).doesNotContain(observacaoPatioInterna, observacaoOsInterna,
+                "observacao_inicial", "observacaoInicial", "observacoes_internas", "observacoesInternas");
+        assertThat(jdbc.queryForObject("select observacao_inicial from public.patio_atividades where id=?",
+                String.class, atividadeId)).isEqualTo(observacaoPatioInterna);
+        assertThat(jdbc.queryForObject("select observacoes_internas from public.ordens_servico where id=?",
+                String.class, ordemId)).isEqualTo(observacaoOsInterna);
+    }
+
     private JsonNode encontrarAndamento(JsonNode andamentos, String numeroOs) {
         for (JsonNode andamento : andamentos) {
             if (numeroOs.equals(andamento.path("ordemServico").asText())) return andamento;
@@ -2729,6 +2773,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 values (?,'Em andamento QA','PWPAT',false,false,true,now()) returning id
                 """, Long.class, oficina.empresaId());
         java.time.LocalDateTime entradaPlanejadaPatio = java.time.LocalDateTime.now().plusDays(1).withNano(0);
+        String observacaoPatioInterna = "CT_PAT_028_OBSERVACAO_INTERNA_" + oficina.empresaId();
         var atividadePatioCriada = mvc.perform(post("/v1/patio/atividades")
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
@@ -2736,7 +2781,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
                                 "veiculoId", veiculoId, "orcamentistaId", funcionarioPatioId,
                                 "statusOSId", statusPatioId, "dataEntrada", entradaPlanejadaPatio,
-                                "saidaPrevista", entradaPlanejadaPatio.plusHours(3), "gerarOrdemServico", false))))
+                                "saidaPrevista", entradaPlanejadaPatio.plusHours(3),
+                                "observacaoInicial", observacaoPatioInterna, "gerarOrdemServico", false))))
                 .andExpect(status().isOk()).andReturn();
         long atividadePatioId = json.readTree(atividadePatioCriada.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
@@ -3242,6 +3288,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_VEICULO_ID", Long.toString(veiculoId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_OBSERVATION", observacaoPatioInterna);
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID", Long.toString(patioPrivateMediaId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME", patioPrivateMediaName);
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_SCREENSHOT", patioPrivateMediaScreenshot.toString());
