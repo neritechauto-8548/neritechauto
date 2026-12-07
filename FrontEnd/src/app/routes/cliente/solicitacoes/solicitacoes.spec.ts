@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { throwError, of } from 'rxjs';
 import { MessageService } from 'primeng/api';
-import { AgendamentoResponse, AgendamentoService, PortalAgendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
+import { AgendamentoResponse, AgendamentoService, PortalAgendamentoOficinaResponse, PortalReagendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { SolicitacoesAgendamento } from './solicitacoes';
@@ -14,7 +14,8 @@ describe('Solicitações dos clientes',()=>{
   let adminAllowed=false;
   let solicitacoesService: {listarSolicitacoes:jasmine.Spy,atualizarStatusSolicitacao:jasmine.Spy,
     listarSolicitacoesPortal:jasmine.Spy,confirmarSolicitacaoPortal:jasmine.Spy,recusarSolicitacaoPortal:jasmine.Spy,
-    proporContrapropostaPortal:jasmine.Spy};
+    proporContrapropostaPortal:jasmine.Spy,listarReagendamentosPortal:jasmine.Spy,
+    confirmarReagendamentoPortal:jasmine.Spy,proporReagendamentoPortal:jasmine.Spy,recusarReagendamentoPortal:jasmine.Spy};
   let confirmationService: ConfirmationService;
   const solicitacoes:SolicitacaoAgendamentoResponse[]=[
     {id:1,empresaId:12,empresaNome:'NeriTech Auto',numeroAgendamento:'TESTE_MVP_SOL_001',clienteId:4,nomeCliente:'Cliente Teste',
@@ -31,8 +32,13 @@ describe('Solicitações dos clientes',()=>{
     servicoDesejado:'Revisão preventiva',observacoes:'Ruído ao ligar',status:'AGUARDANDO',agendamentoId:null,
     dataAgendamento:null,horaInicio:null,horaFim:null,solicitadaEm:'2026-11-12T10:00:00',
     dataContraproposta:null,horaInicioContraproposta:null,horaFimContraproposta:null,expiraEm:null,versao:0};
+  const reagendamentoPortal:PortalReagendamentoOficinaResponse={id:41,clienteId:4,nomeCliente:'Cliente Portal',veiculoId:2,
+    placa:'ABC1D23',servicos:'Revisão preventiva',estado:'SOLICITADO',dataOriginal:'2026-11-20',horaOriginal:'09:00:00',
+    horaFimOriginal:'10:00:00',dataPreferida:'2026-11-22',horaPreferida:'11:00:00',motivo:'Compromisso pessoal',
+    observacoes:null,dataContraproposta:null,horaInicioContraproposta:null,horaFimContraproposta:null,expiraEm:null,
+    agendamentoNovoId:null,versao:0};
 
-  function criarComponente(lista=of(solicitacoes)){
+  function criarComponente(lista=of(solicitacoes),reagendamentos=of<PortalReagendamentoOficinaResponse[]>([])){
     solicitacoesService={
       listarSolicitacoes:jasmine.createSpy('listarSolicitacoes').and.returnValue(lista),
       atualizarStatusSolicitacao:jasmine.createSpy('atualizarStatusSolicitacao')
@@ -44,6 +50,12 @@ describe('Solicitações dos clientes',()=>{
       proporContrapropostaPortal:jasmine.createSpy('proporContrapropostaPortal').and.returnValue(of({...pedidoPortal,
         status:'CONTRAPROPOSTO',dataContraproposta:'2026-11-21',horaInicioContraproposta:'14:00:00',
         horaFimContraproposta:'15:00:00',expiraEm:'2026-11-20T12:00:00-03:00',versao:1})),
+      listarReagendamentosPortal:jasmine.createSpy('listarReagendamentosPortal').and.returnValue(reagendamentos),
+      confirmarReagendamentoPortal:jasmine.createSpy('confirmarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'AGENDADO',agendamentoNovoId:77})),
+      proporReagendamentoPortal:jasmine.createSpy('proporReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,
+        estado:'CONTRAPROPOSTO',dataContraproposta:'2026-11-23',horaInicioContraproposta:'14:00:00',
+        horaFimContraproposta:'15:00:00',expiraEm:'2026-11-22T18:00:00-03:00',versao:1})),
+      recusarReagendamentoPortal:jasmine.createSpy('recusarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'RECUSADO'})),
     };
     confirmationService=new ConfirmationService();
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[
@@ -147,6 +159,10 @@ describe('Solicitações dos clientes',()=>{
       confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal').and.returnValue(of(pedidoPortal)),
       recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
       proporContrapropostaPortal:jasmine.createSpy('proporContrapropostaPortal').and.returnValue(of({...pedidoPortal,status:'CONTRAPROPOSTO'})),
+      listarReagendamentosPortal:jasmine.createSpy('listarReagendamentosPortal').and.returnValue(of([])),
+      confirmarReagendamentoPortal:jasmine.createSpy('confirmarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'AGENDADO'})),
+      proporReagendamentoPortal:jasmine.createSpy('proporReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'CONTRAPROPOSTO'})),
+      recusarReagendamentoPortal:jasmine.createSpy('recusarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'RECUSADO'})),
     };
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
       {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
@@ -166,6 +182,10 @@ describe('Solicitações dos clientes',()=>{
       confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'AGENDADO',agendamentoId:77,dataAgendamento:'2026-11-20',horaInicio:'09:00:00',horaFim:'10:00:00'})),
       recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
       proporContrapropostaPortal:jasmine.createSpy('proporContrapropostaPortal').and.returnValue(of({...pedidoPortal,status:'CONTRAPROPOSTO'})),
+      listarReagendamentosPortal:jasmine.createSpy('listarReagendamentosPortal').and.returnValue(of([])),
+      confirmarReagendamentoPortal:jasmine.createSpy('confirmarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'AGENDADO',agendamentoNovoId:77})),
+      proporReagendamentoPortal:jasmine.createSpy('proporReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'CONTRAPROPOSTO'})),
+      recusarReagendamentoPortal:jasmine.createSpy('recusarReagendamentoPortal').and.returnValue(of({...reagendamentoPortal,estado:'RECUSADO'})),
     };
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
       {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
@@ -205,6 +225,40 @@ describe('Solicitações dos clientes',()=>{
       {dataAgendamento:data,horaInicio:'14:00',horaFim:'15:00',expiraEm:'2026-11-20T12:00'});
     expect(component.solicitacoesPortal[0].status).toBe('CONTRAPROPOSTO');
     expect(component.solicitacoesPortal[0].agendamentoId).toBeNull();
+  });
+
+  it('mostra o compromisso atual e confirma somente o horário pedido pelo cliente',()=>{
+    editAllowed=true;
+    criarComponente(of(solicitacoes),of([reagendamentoPortal]));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Pedidos de reagendamento');
+    expect(fixture.nativeElement.textContent).toContain('O horário atual do cliente permanece ativo');
+    expect(fixture.nativeElement.textContent).toContain('Compromisso pessoal');
+    component.abrirConfirmacaoReagendamentoPortal(reagendamentoPortal);
+    expect(component.horaFimReagendamentoPortal).toBe('');
+    component.horaFimReagendamentoPortal='12:00';
+    component.confirmarReagendamentoPortal();
+    expect(solicitacoesService.confirmarReagendamentoPortal).toHaveBeenCalledWith(41,{horaFim:'12:00'});
+    expect(component.reagendamentosPortal).toEqual([]);
+  });
+
+  it('envia contraproposta de reagendamento com prazo explícito e sem reserva antecipada',()=>{
+    editAllowed=true;
+    criarComponente(of(solicitacoes),of([reagendamentoPortal]));
+    component.abrirContrapropostaReagendamentoPortal(reagendamentoPortal);
+    expect(component.dataContrapropostaReagendamentoPortal).toBe('');
+    expect(component.horaInicioContrapropostaReagendamentoPortal).toBe('');
+    expect(component.horaFimContrapropostaReagendamentoPortal).toBe('');
+    expect(component.expiraEmContrapropostaReagendamentoPortal).toBe('');
+    component.dataContrapropostaReagendamentoPortal='2026-11-23';
+    component.horaInicioContrapropostaReagendamentoPortal='14:00';
+    component.horaFimContrapropostaReagendamentoPortal='15:00';
+    component.expiraEmContrapropostaReagendamentoPortal='2026-11-22T18:00';
+    component.proporContrapropostaReagendamentoPortal();
+    expect(solicitacoesService.proporReagendamentoPortal).toHaveBeenCalledWith(41,
+      {dataAgendamento:'2026-11-23',horaInicio:'14:00',horaFim:'15:00',expiraEm:'2026-11-22T18:00'});
+    expect(component.reagendamentosPortal[0].estado).toBe('CONTRAPROPOSTO');
+    expect(component.reagendamentosPortal[0].agendamentoNovoId).toBeNull();
   });
 
   it('não envia alteração se o operador voltar da confirmação',()=>{

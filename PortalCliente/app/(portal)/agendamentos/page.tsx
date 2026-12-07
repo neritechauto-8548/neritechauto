@@ -6,7 +6,7 @@ import { CalendarDays, Clock3, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePortalContext } from '@/components/portal-shell';
-import type { PortalPedidoAgendamento, PortalVeiculo, PortalVeiculosPagina } from '@/lib/portal-contract';
+import type { PortalAgendamentoCompromisso, PortalPedidoAgendamento, PortalReagendamento, PortalVeiculo, PortalVeiculosPagina } from '@/lib/portal-contract';
 
 function dataHojeEmSaoPaulo() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -27,8 +27,18 @@ function formatarDataHora(data: string) {
   }).format(new Date(data));
 }
 
-function contrapropostaIndisponivel(pedido: PortalPedidoAgendamento) {
-  return !pedido.expiraEm || Date.parse(pedido.expiraEm) <= Date.now();
+function contrapropostaIndisponivel(expiraEm: string | null) {
+  return !expiraEm || Date.parse(expiraEm) <= Date.now();
+}
+
+function statusReagendamento(status: PortalReagendamento['status']) {
+  const labels: Record<PortalReagendamento['status'], string> = {
+    SOLICITADO: 'Aguardando análise da oficina',
+    CONTRAPROPOSTO: 'Aguardando seu aceite',
+    AGENDADO: 'Novo horário confirmado',
+    RECUSADO: 'Solicitação recusada pela oficina',
+  };
+  return labels[status];
 }
 
 const statusLabel: Record<PortalPedidoAgendamento['status'], string> = {
@@ -46,6 +56,8 @@ export default function AgendamentosPage() {
   const { oficina } = usePortalContext();
   const [veiculos, setVeiculos] = useState<PortalVeiculo[]>([]);
   const [pedidos, setPedidos] = useState<PortalPedidoAgendamento[]>([]);
+  const [compromissos, setCompromissos] = useState<PortalAgendamentoCompromisso[]>([]);
+  const [reagendamentos, setReagendamentos] = useState<PortalReagendamento[]>([]);
   const [veiculoId, setVeiculoId] = useState('');
   const [servicoDesejado, setServicoDesejado] = useState('');
   const [dataPreferida, setDataPreferida] = useState('');
@@ -55,8 +67,15 @@ export default function AgendamentosPage() {
   const [carregando, setCarregando] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [respondendo, setRespondendo] = useState<string | null>(null);
+  const [agendamentoSelecionado, setAgendamentoSelecionado] = useState<PortalAgendamentoCompromisso | null>(null);
+  const [dataReagendamento, setDataReagendamento] = useState('');
+  const [horaReagendamento, setHoraReagendamento] = useState('');
+  const [motivoReagendamento, setMotivoReagendamento] = useState('');
+  const [observacoesReagendamento, setObservacoesReagendamento] = useState('');
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
+  const [erroReagendamento, setErroReagendamento] = useState('');
+  const [sucessoReagendamento, setSucessoReagendamento] = useState('');
 
   useEffect(() => setDataPreferida(dataHojeEmSaoPaulo()), []);
 
@@ -68,16 +87,19 @@ export default function AgendamentosPage() {
       setErro('');
       const headers = { 'X-Portal-Vinculo': oficina!.vinculoId };
       try {
-        const [pedidosResponse, veiculosResponse] = await Promise.all([
+        const [pedidosResponse, veiculosResponse, compromissosResponse, reagendamentosResponse] = await Promise.all([
           fetch('/api/portal/agendamentos', { cache: 'no-store', signal: controller.signal, headers }),
           fetch('/api/portal/veiculos?page=0&size=100', { cache: 'no-store', signal: controller.signal, headers }),
+          fetch('/api/portal/agendamentos/compromissos', { cache: 'no-store', signal: controller.signal, headers }),
+          fetch('/api/portal/agendamentos/reagendamentos', { cache: 'no-store', signal: controller.signal, headers }),
         ]);
-        if (pedidosResponse.status === 401 || veiculosResponse.status === 401) {
+        if ([pedidosResponse, veiculosResponse, compromissosResponse, reagendamentosResponse].some((response) => response.status === 401)) {
           router.replace(`/login?next=${encodeURIComponent('/agendamentos')}`);
           return;
         }
-        const [pedidosBody, veiculosBody] = await Promise.all([
+        const [pedidosBody, veiculosBody, compromissosBody, reagendamentosBody] = await Promise.all([
           pedidosResponse.json().catch(() => null), veiculosResponse.json().catch(() => null),
+          compromissosResponse.json().catch(() => null), reagendamentosResponse.json().catch(() => null),
         ]);
         if (!pedidosResponse.ok || !Array.isArray(pedidosBody)) {
           setErro(typeof pedidosBody?.message === 'string' ? pedidosBody.message : 'Não foi possível carregar seus pedidos.');
@@ -87,8 +109,18 @@ export default function AgendamentosPage() {
           setErro(typeof veiculosBody?.message === 'string' ? veiculosBody.message : 'Não foi possível carregar seus veículos.');
           return;
         }
+        if (!compromissosResponse.ok || !Array.isArray(compromissosBody)) {
+          setErro(typeof compromissosBody?.message === 'string' ? compromissosBody.message : 'Não foi possível carregar seus próximos agendamentos.');
+          return;
+        }
+        if (!reagendamentosResponse.ok || !Array.isArray(reagendamentosBody)) {
+          setErro(typeof reagendamentosBody?.message === 'string' ? reagendamentosBody.message : 'Não foi possível carregar suas solicitações de reagendamento.');
+          return;
+        }
         const disponiveis = (veiculosBody as PortalVeiculosPagina).items;
         setPedidos(pedidosBody as PortalPedidoAgendamento[]);
+        setCompromissos(compromissosBody as PortalAgendamentoCompromisso[]);
+        setReagendamentos(reagendamentosBody as PortalReagendamento[]);
         setVeiculos(disponiveis);
         setVeiculoId((current) => current || disponiveis[0]?.id || '');
       } catch (cause) {
@@ -178,6 +210,96 @@ export default function AgendamentosPage() {
     }
   }
 
+  function abrirReagendamento(compromisso: PortalAgendamentoCompromisso) {
+    setErro('');
+    setSucesso('');
+    setErroReagendamento('');
+    setSucessoReagendamento('');
+    setAgendamentoSelecionado(compromisso);
+    setDataReagendamento('');
+    setHoraReagendamento('');
+    setMotivoReagendamento('');
+    setObservacoesReagendamento('');
+  }
+
+  async function solicitarReagendamento(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!oficina || !agendamentoSelecionado || respondendo) return;
+    setRespondendo(agendamentoSelecionado.id);
+    setErroReagendamento('');
+    setSucessoReagendamento('');
+    try {
+      const response = await fetch(`/api/portal/agendamentos/${encodeURIComponent(agendamentoSelecionado.id)}/reagendamentos`, {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Portal-Vinculo': oficina.vinculoId },
+        body: JSON.stringify({ dataPreferida: dataReagendamento, horaPreferida: horaReagendamento,
+          motivo: motivoReagendamento, observacoes: observacoesReagendamento }),
+      });
+      if (response.status === 401) {
+        router.replace(`/login?next=${encodeURIComponent('/agendamentos')}`);
+        return;
+      }
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErroReagendamento(typeof body?.message === 'string' ? body.message : 'Não foi possível solicitar o reagendamento. Atualize os dados e tente novamente.');
+        if (response.status === 409) {
+          const atualizados = await fetch('/api/portal/agendamentos/reagendamentos', { cache: 'no-store', headers: { 'X-Portal-Vinculo': oficina.vinculoId } });
+          const lista = await atualizados.json().catch(() => null);
+          if (atualizados.ok && Array.isArray(lista)) setReagendamentos(lista as PortalReagendamento[]);
+        }
+        return;
+      }
+      const pedido = body as PortalReagendamento;
+      setReagendamentos((anteriores) => [pedido, ...anteriores]);
+      setCompromissos((anteriores) => anteriores.map((item) => item.id === pedido.agendamentoOriginalId
+        ? { ...item, reagendamentoEmAberto: true } : item));
+      setAgendamentoSelecionado(null);
+      setSucessoReagendamento('Solicitação enviada. O horário atual continua confirmado até a oficina concluir a análise.');
+    } catch {
+      setErroReagendamento('Falha de conexão. Atualize seus agendamentos antes de tentar novamente.');
+    } finally {
+      setRespondendo(null);
+    }
+  }
+
+  async function aceitarReagendamento(pedido: PortalReagendamento) {
+    if (!oficina || respondendo || pedido.status !== 'CONTRAPROPOSTO' || contrapropostaIndisponivel(pedido.expiraEm)) return;
+    setRespondendo(pedido.id);
+    setErroReagendamento('');
+    setSucessoReagendamento('');
+    try {
+      const response = await fetch(`/api/portal/agendamentos/reagendamentos/${encodeURIComponent(pedido.id)}/aceitar`, {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Portal-Vinculo': oficina.vinculoId },
+        body: JSON.stringify({ versaoProposta: pedido.versao }),
+      });
+      if (response.status === 401) {
+        router.replace(`/login?next=${encodeURIComponent('/agendamentos')}`);
+        return;
+      }
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErroReagendamento(typeof body?.message === 'string' ? body.message : 'Não foi possível aceitar esta opção. Atualize os pedidos antes de tentar novamente.');
+        if (response.status === 409) {
+          const atualizados = await fetch('/api/portal/agendamentos/reagendamentos', { cache: 'no-store', headers: { 'X-Portal-Vinculo': oficina.vinculoId } });
+          const lista = await atualizados.json().catch(() => null);
+          if (atualizados.ok && Array.isArray(lista)) setReagendamentos(lista as PortalReagendamento[]);
+        }
+        return;
+      }
+      const atualizado = body as PortalReagendamento;
+      setReagendamentos((anteriores) => anteriores.map((item) => item.id === atualizado.id ? atualizado : item));
+      const compromissosResponse = await fetch('/api/portal/agendamentos/compromissos', { cache: 'no-store', headers: { 'X-Portal-Vinculo': oficina.vinculoId } });
+      const compromissosBody = await compromissosResponse.json().catch(() => null);
+      if (compromissosResponse.ok && Array.isArray(compromissosBody)) setCompromissos(compromissosBody as PortalAgendamentoCompromisso[]);
+      setSucessoReagendamento('Opção aceita. O novo horário foi confirmado e o anterior foi liberado.');
+    } catch {
+      setErroReagendamento('Falha de conexão. Atualize seus agendamentos antes de tentar novamente.');
+    } finally {
+      setRespondendo(null);
+    }
+  }
+
   return (
     <div className="portal-page">
       <div className="portal-page-heading">
@@ -235,6 +357,73 @@ export default function AgendamentosPage() {
         </CardContent>
       </Card>
 
+      <section className="portal-appointment-list" aria-labelledby="upcoming-appointments-heading">
+        <h2 id="upcoming-appointments-heading">Próximos agendamentos</h2>
+        {carregando && <p className="portal-status" role="status">Carregando agendamentos…</p>}
+        {!carregando && !erro && compromissos.length === 0 && <p>Nenhum próximo agendamento confirmado para esta oficina.</p>}
+        {!carregando && compromissos.length > 0 && <div className="portal-vehicle-list" role="list">
+          {compromissos.map((compromisso) => {
+            const veiculo = veiculos.find((item) => item.id === compromisso.veiculoId);
+            return <Card key={compromisso.id} role="listitem" data-testid={`portal-compromisso-${compromisso.id}`}>
+              <CardContent><span className="portal-icon-tile"><CalendarDays size={20} aria-hidden="true" /></span>
+                <div className="portal-vehicle-copy">
+                  <h3>{compromisso.numeroAgendamento}</h3>
+                  <p>{[veiculo?.marca, veiculo?.modelo, compromisso.placa].filter(Boolean).join(' · ')}</p>
+                  <p><time dateTime={`${compromisso.dataAgendamento}T${compromisso.horaInicio}`}>{formatarData(compromisso.dataAgendamento)} · {compromisso.horaInicio.slice(0, 5)}–{compromisso.horaFim.slice(0, 5)}</time></p>
+                  {compromisso.servicosSolicitados && <p>{compromisso.servicosSolicitados}</p>}
+                  {compromisso.reagendamentoEmAberto
+                    ? <p role="status">Há uma solicitação de reagendamento em análise. Seu horário atual continua confirmado.</p>
+                    : <Button type="button" onClick={() => abrirReagendamento(compromisso)}>Solicitar reagendamento</Button>}
+                  {agendamentoSelecionado?.id === compromisso.id && <form className="portal-appointment-form mt-4" onSubmit={(event) => void solicitarReagendamento(event)} aria-label={`Solicitar reagendamento de ${compromisso.numeroAgendamento}`}>
+                    <p>O horário atual será mantido enquanto a oficina analisa seu pedido.</p>
+                    <label htmlFor={`reagendamento-data-${compromisso.id}`}>Nova data de preferência</label>
+                    <input id={`reagendamento-data-${compromisso.id}`} type="date" min={dataHojeEmSaoPaulo()} value={dataReagendamento} required disabled={respondendo !== null} onChange={(event) => setDataReagendamento(event.target.value)} />
+                    <label htmlFor={`reagendamento-hora-${compromisso.id}`}>Novo horário de preferência</label>
+                    <input id={`reagendamento-hora-${compromisso.id}`} type="time" value={horaReagendamento} required disabled={respondendo !== null} onChange={(event) => setHoraReagendamento(event.target.value)} />
+                    <label htmlFor={`reagendamento-motivo-${compromisso.id}`}>Motivo</label>
+                    <input id={`reagendamento-motivo-${compromisso.id}`} value={motivoReagendamento} maxLength={1000} required disabled={respondendo !== null} onChange={(event) => setMotivoReagendamento(event.target.value)} />
+                    <label htmlFor={`reagendamento-observacoes-${compromisso.id}`}>Observações <span>(opcional)</span></label>
+                    <textarea id={`reagendamento-observacoes-${compromisso.id}`} value={observacoesReagendamento} maxLength={2000} rows={3} disabled={respondendo !== null} onChange={(event) => setObservacoesReagendamento(event.target.value)} />
+                    <div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={respondendo !== null} onClick={() => setAgendamentoSelecionado(null)}>Cancelar</Button>
+                      <Button type="submit" disabled={respondendo !== null || !dataReagendamento || !horaReagendamento || !motivoReagendamento.trim()}>{respondendo === compromisso.id ? 'Enviando…' : 'Enviar solicitação'}</Button></div>
+                  </form>}
+                </div>
+              </CardContent>
+            </Card>;
+          })}
+        </div>}
+      </section>
+
+      <section className="portal-appointment-list" aria-labelledby="reschedule-history-heading">
+        <h2 id="reschedule-history-heading">Solicitações de reagendamento</h2>
+        {erroReagendamento && <div className="portal-error" role="alert">{erroReagendamento}</div>}
+        {sucessoReagendamento && <p className="portal-success" role="status">{sucessoReagendamento}</p>}
+        {!carregando && !erro && reagendamentos.length === 0 && <p>Nenhuma solicitação de reagendamento enviada para esta oficina.</p>}
+        {!carregando && reagendamentos.length > 0 && <div className="portal-vehicle-list" role="list">
+          {reagendamentos.map((pedido) => {
+            const compromisso = compromissos.find((item) => item.id === pedido.agendamentoOriginalId);
+            const expirada = pedido.status === 'CONTRAPROPOSTO' && contrapropostaIndisponivel(pedido.expiraEm);
+            return <Card key={pedido.id} role="listitem" data-testid={`portal-reagendamento-${pedido.id}`}>
+              <CardContent><span className="portal-icon-tile"><Clock3 size={20} aria-hidden="true" /></span>
+                <div className="portal-vehicle-copy">
+                  <h3>Reagendamento · {compromisso?.numeroAgendamento ?? `Agendamento ${pedido.agendamentoOriginalId}`}</h3>
+                  <p>Horário atual: {formatarData(pedido.dataOriginal)} · {pedido.horaOriginal.slice(0, 5)}–{pedido.horaFimOriginal.slice(0, 5)}</p>
+                  <p>Solicitado: {formatarData(pedido.dataPreferida)} · {pedido.horaPreferida.slice(0, 5)}</p>
+                  <p>Motivo: {pedido.motivo}</p>
+                  {pedido.observacoes && <p>{pedido.observacoes}</p>}
+                  {pedido.dataContraproposta && pedido.horaInicioContraproposta && pedido.horaFimContraproposta && <div className="mt-2 grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                    <p className="m-0 text-sm text-amber-950">Opção da oficina: {formatarData(pedido.dataContraproposta)} · {pedido.horaInicioContraproposta.slice(0, 5)}–{pedido.horaFimContraproposta.slice(0, 5)}</p>
+                    {pedido.expiraEm && <p className="m-0 text-sm text-amber-950">Disponível até {formatarDataHora(pedido.expiraEm)} (horário de Brasília).</p>}
+                    {pedido.status === 'CONTRAPROPOSTO' && <Button type="button" disabled={respondendo !== null || expirada} onClick={() => void aceitarReagendamento(pedido)}>{respondendo === pedido.id ? 'Confirmando…' : expirada ? 'Opção não disponível' : 'Aceitar novo horário'}</Button>}
+                  </div>}
+                  <p role="status">{expirada ? 'Contraproposta expirada. O agendamento atual continua confirmado.' : statusReagendamento(pedido.status)}</p>
+                </div>
+              </CardContent>
+            </Card>;
+          })}
+        </div>}
+      </section>
+
       <section className="portal-appointment-list" aria-labelledby="appointment-history-heading">
         <h2 id="appointment-history-heading">Pedidos enviados</h2>
         {carregando && <p className="portal-status" role="status">Carregando pedidos…</p>}
@@ -243,7 +432,7 @@ export default function AgendamentosPage() {
           <div className="portal-vehicle-list" role="list">
             {pedidos.map((pedido) => {
               const veiculo = veiculos.find((item) => item.id === pedido.veiculoId);
-              const contrapropostaExpirada = pedido.status === 'CONTRAPROPOSTO' && contrapropostaIndisponivel(pedido);
+              const contrapropostaExpirada = pedido.status === 'CONTRAPROPOSTO' && contrapropostaIndisponivel(pedido.expiraEm);
               return (
                 <Card key={pedido.id} role="listitem" data-testid={`portal-agendamento-${pedido.id}`} aria-label={`Pedido ${formatarData(pedido.dataPreferida)}`}>
                   <CardContent>

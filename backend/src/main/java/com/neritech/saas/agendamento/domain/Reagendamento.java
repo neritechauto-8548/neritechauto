@@ -17,6 +17,15 @@ import lombok.Setter;
 @Setter
 public class Reagendamento extends BaseEntity {
 
+    @Column(name = "empresa_id", nullable = false)
+    private Long empresaId;
+
+    @Column(name = "cliente_id", nullable = false)
+    private Long clienteId;
+
+    @Column(name = "veiculo_id")
+    private Long veiculoId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "agendamento_original_id", nullable = false)
     private Agendamento agendamentoOriginal;
@@ -31,10 +40,10 @@ public class Reagendamento extends BaseEntity {
     @Column(name = "hora_original", nullable = false)
     private LocalTime horaOriginal;
 
-    @Column(name = "data_novo", nullable = false)
+    @Column(name = "data_novo")
     private LocalDate dataNovo;
 
-    @Column(name = "hora_novo", nullable = false)
+    @Column(name = "hora_novo")
     private LocalTime horaNovo;
 
     @Enumerated(EnumType.STRING)
@@ -144,4 +153,11 @@ public class Reagendamento extends BaseEntity {
     public void setDataReagendamento(LocalDateTime dataReagendamento) {
         this.dataReagendamento = dataReagendamento;
     }
+
+    public Long getEmpresaId() { return empresaId; }
+    public void setEmpresaId(Long empresaId) { this.empresaId = empresaId; }
+    public Long getClienteId() { return clienteId; }
+    public void setClienteId(Long clienteId) { this.clienteId = clienteId; }
+    public Long getVeiculoId() { return veiculoId; }
+    public void setVeiculoId(Long veiculoId) { this.veiculoId = veiculoId; }
 }

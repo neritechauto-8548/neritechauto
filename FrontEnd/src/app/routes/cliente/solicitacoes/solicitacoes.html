@@ -67,6 +67,36 @@
     </section>
   }
 
+  @if(!carregando&&!erro){
+    <section class="portal-requests-panel" aria-labelledby="portal-reschedule-title">
+      <header><div><h2 id="portal-reschedule-title">Pedidos de reagendamento</h2><p>O horário atual do cliente permanece ativo até a confirmação de um novo compromisso.</p></div><button type="button" (click)="carregar()" [disabled]="salvandoPortal" aria-label="Atualizar pedidos de reagendamento">Atualizar</button></header>
+      @if(reagendamentosPortal.length===0){<p class="portal-requests-empty">Não há pedidos de reagendamento do Portal para esta oficina.</p>}
+      @else {
+        <div class="portal-request-list">
+          @for(pedido of reagendamentosPortal;track pedido.id){
+            <article class="portal-request-card" [attr.data-testid]="'reagendamento-portal-'+pedido.id">
+              <div class="portal-request-copy">
+                <div class="portal-request-title"><h3>{{pedido.servicos||'Solicitação de reagendamento'}}</h3><span [class]="'portal-request-status status-'+pedido.estado.toLowerCase()">{{estadoReagendamentoPortal(pedido.estado)}}</span></div>
+                <p><strong>{{pedido.nomeCliente}}</strong> · {{pedido.placa}}</p>
+                <p>Atual: {{dataPortal(pedido.dataOriginal)}} · {{pedido.horaOriginal.slice(0,5)}}–{{pedido.horaFimOriginal.slice(0,5)}}</p>
+                <p>Preferência: {{dataPortal(pedido.dataPreferida)}} · {{pedido.horaPreferida.slice(0,5)}}</p>
+                <p>Motivo: {{pedido.motivo}}</p>
+                @if(pedido.observacoes){<p>Observações do cliente: {{pedido.observacoes}}</p>}
+                @if(pedido.dataContraproposta&&pedido.horaInicioContraproposta&&pedido.horaFimContraproposta){<p>Opção enviada: {{dataPortal(pedido.dataContraproposta)}} · {{pedido.horaInicioContraproposta.slice(0,5)}}–{{pedido.horaFimContraproposta.slice(0,5)}} (até {{pedido.expiraEm?dataHoraPortal(pedido.expiraEm):'prazo ausente'}})</p>}
+              </div>
+              @if(podeTratarSolicitacoes){
+                <div class="portal-request-actions">
+                  @if(pedido.estado==='SOLICITADO'){<button type="button" class="confirm-request" (click)="abrirConfirmacaoReagendamentoPortal(pedido)" [disabled]="salvandoPortal">Confirmar preferência</button>}
+                  @if(pedido.estado==='SOLICITADO'||pedido.estado==='CONTRAPROPOSTO'){<button type="button" (click)="abrirContrapropostaReagendamentoPortal(pedido)" [disabled]="salvandoPortal">Propor outro horário</button><button type="button" class="reject-request" (click)="recusarReagendamentoPortal(pedido)" [disabled]="salvandoPortal">Recusar pedido</button>}
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+
   @if(carregando){<section class="state-panel" role="status">Carregando solicitações…</section>}
   @else if(erro){<section class="state-panel error-state"><strong>Não foi possível carregar as solicitações.</strong><button type="button" (click)="carregar()">Tentar novamente</button></section>}
   @else if(modo==='calendario'){
@@ -160,6 +190,42 @@
       <input id="portal-counter-expira" name="portalCounterExpiry" type="datetime-local" [(ngModel)]="expiraEmContrapropostaPortal"
         [min]="expiraEmContrapropostaMinimaPortal" required [disabled]="salvandoPortal" />
       <footer><button type="button" (click)="fecharContrapropostaPortal()" [disabled]="salvandoPortal">Voltar</button><button type="submit" class="confirm-request" [disabled]="salvandoPortal">{{salvandoPortal?'Enviando…':'Enviar opção ao cliente'}}</button></footer>
+    </form>
+  }
+</p-dialog>
+
+<p-dialog [(visible)]="mostrarConfirmacaoReagendamentoPortal" [modal]="true" [draggable]="false" [resizable]="false"
+  [appendTo]="'body'" [style]="{width:'min(500px, calc(100vw - 24px))'}" styleClass="portal-confirm-dialog"
+  header="Confirmar reagendamento" closeAriaLabel="Fechar confirmação de reagendamento" (onHide)="fecharConfirmacaoReagendamentoPortal()">
+  @if(reagendamentoPortalSelecionado){
+    <form class="portal-confirm-form" (ngSubmit)="confirmarReagendamentoPortal()">
+      <p><strong>{{reagendamentoPortalSelecionado.nomeCliente}}</strong> · {{reagendamentoPortalSelecionado.placa}}</p>
+      <p>A oficina confirma exatamente a data e o horário pedidos. Informe o fim do atendimento. O compromisso novo será criado na mesma operação que libera o horário anterior.</p>
+      <p>Preferência: {{dataPortal(reagendamentoPortalSelecionado.dataPreferida)}} · {{reagendamentoPortalSelecionado.horaPreferida.slice(0,5)}}</p>
+      <label for="portal-reschedule-confirm-end">Fim do atendimento</label>
+      <input id="portal-reschedule-confirm-end" name="portalRescheduleConfirmEnd" type="time" [(ngModel)]="horaFimReagendamentoPortal"
+        [min]="reagendamentoPortalSelecionado.horaPreferida" required [disabled]="salvandoPortal" />
+      <footer><button type="button" (click)="fecharConfirmacaoReagendamentoPortal()" [disabled]="salvandoPortal">Voltar</button><button type="submit" class="confirm-request" [disabled]="salvandoPortal||!horaFimReagendamentoPortal">{{salvandoPortal?'Salvando…':'Confirmar horário'}}</button></footer>
+    </form>
+  }
+</p-dialog>
+
+<p-dialog [(visible)]="mostrarContrapropostaReagendamentoPortal" [modal]="true" [draggable]="false" [resizable]="false"
+  [appendTo]="'body'" [style]="{width:'min(500px, calc(100vw - 24px))'}" styleClass="portal-confirm-dialog"
+  header="Propor outro horário" closeAriaLabel="Fechar contraproposta de reagendamento" (onHide)="fecharContrapropostaReagendamentoPortal()">
+  @if(reagendamentoPortalSelecionado){
+    <form class="portal-confirm-form" (ngSubmit)="proporContrapropostaReagendamentoPortal()">
+      <p><strong>{{reagendamentoPortalSelecionado.nomeCliente}}</strong> · {{reagendamentoPortalSelecionado.placa}}</p>
+      <p>A contraproposta não reserva um horário. O compromisso atual segue confirmado até o cliente aceitar.</p>
+      <label for="portal-reschedule-counter-date">Data oferecida</label>
+      <input id="portal-reschedule-counter-date" name="portalRescheduleCounterDate" type="date" [(ngModel)]="dataContrapropostaReagendamentoPortal" [min]="dataPreferidaMinima" required [disabled]="salvandoPortal" />
+      <label for="portal-reschedule-counter-start">Início</label>
+      <input id="portal-reschedule-counter-start" name="portalRescheduleCounterStart" type="time" [(ngModel)]="horaInicioContrapropostaReagendamentoPortal" required [disabled]="salvandoPortal" />
+      <label for="portal-reschedule-counter-end">Fim</label>
+      <input id="portal-reschedule-counter-end" name="portalRescheduleCounterEnd" type="time" [(ngModel)]="horaFimContrapropostaReagendamentoPortal" [min]="horaInicioContrapropostaReagendamentoPortal" required [disabled]="salvandoPortal" />
+      <label for="portal-reschedule-counter-expiry">Prazo para aceite (horário de Brasília)</label>
+      <input id="portal-reschedule-counter-expiry" name="portalRescheduleCounterExpiry" type="datetime-local" [(ngModel)]="expiraEmContrapropostaReagendamentoPortal" [min]="expiraEmContrapropostaMinimaPortal" required [disabled]="salvandoPortal" />
+      <footer><button type="button" (click)="fecharContrapropostaReagendamentoPortal()" [disabled]="salvandoPortal">Voltar</button><button type="submit" class="confirm-request" [disabled]="salvandoPortal||!dataContrapropostaReagendamentoPortal||!horaInicioContrapropostaReagendamentoPortal||!horaFimContrapropostaReagendamentoPortal||!expiraEmContrapropostaReagendamentoPortal">{{salvandoPortal?'Enviando…':'Enviar opção ao cliente'}}</button></footer>
     </form>
   }
 </p-dialog>

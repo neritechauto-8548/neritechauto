@@ -3,7 +3,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { MessageService } from 'primeng/api';
-import { AgendamentoResponse, AgendamentoService, PortalAgendamentoContrapropostaRequest, PortalAgendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
+import { AgendamentoResponse, AgendamentoService, PortalAgendamentoContrapropostaRequest, PortalAgendamentoOficinaResponse, PortalReagendamentoOficinaResponse, PortalReagendamentoConfirmarRequest, PortalReagendamentoContrapropostaRequest, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { forkJoin } from 'rxjs';
@@ -35,17 +35,26 @@ export class SolicitacoesAgendamento {
   erro=false;
   solicitacoes:SolicitacaoView[]=[];
   solicitacoesPortal:PortalAgendamentoOficinaResponse[]=[];
+  reagendamentosPortal:PortalReagendamentoOficinaResponse[]=[];
   selecionada:SolicitacaoView|null=null;
   pedidoPortalSelecionado:PortalAgendamentoOficinaResponse|null=null;
+  reagendamentoPortalSelecionado:PortalReagendamentoOficinaResponse|null=null;
   mostrarDetalhe=false;
   mostrarConfirmacaoPortal=false;
   mostrarContrapropostaPortal=false;
+  mostrarConfirmacaoReagendamentoPortal=false;
+  mostrarContrapropostaReagendamentoPortal=false;
   horaInicioPortal='09:00';
   horaFimPortal='10:00';
   dataContrapropostaPortal='';
   horaInicioContrapropostaPortal='14:00';
   horaFimContrapropostaPortal='15:00';
   expiraEmContrapropostaPortal='';
+  horaFimReagendamentoPortal='';
+  dataContrapropostaReagendamentoPortal='';
+  horaInicioContrapropostaReagendamentoPortal='';
+  horaFimContrapropostaReagendamentoPortal='';
+  expiraEmContrapropostaReagendamentoPortal='';
   salvandoPortal=false;
   salvandoStatus=false;
   empresaAtual='Empresa autenticada';
@@ -97,9 +106,10 @@ export class SolicitacoesAgendamento {
 
   carregar():void{
     this.carregando=true;this.erro=false;
-    forkJoin({solicitacoes:this.agendamentos.listarSolicitacoes(),portal:this.agendamentos.listarSolicitacoesPortal()}).subscribe({
-      next:({solicitacoes,portal})=>{
+    forkJoin({solicitacoes:this.agendamentos.listarSolicitacoes(),portal:this.agendamentos.listarSolicitacoesPortal(),reagendamentos:this.agendamentos.listarReagendamentosPortal()}).subscribe({
+      next:({solicitacoes,portal,reagendamentos})=>{
         this.solicitacoesPortal=portal;
+        this.reagendamentosPortal=reagendamentos;
         this.solicitacoes=solicitacoes.map(item=>{
           const nomeVeiculo=[item.placaVeiculo,item.marcaVeiculo,item.modeloVeiculo].filter(Boolean).join(' · ');
           return {...item,
@@ -240,6 +250,89 @@ export class SolicitacoesAgendamento {
       error:falha=>{
         this.salvandoPortal=false;
         this.messages.add({severity:'error',summary:'Não foi possível enviar a contraproposta',detail:falha?.status===409?'A solicitação mudou. Atualize a lista e tente novamente.':'Informe um horário futuro válido e verifique sua permissão.',life:8000});
+      }
+    });
+  }
+  estadoReagendamentoPortal(estado:string):string{
+    const labels:Record<string,string>={SOLICITADO:'Aguardando análise',CONTRAPROPOSTO:'Aguardando aceite do cliente',AGENDADO:'Novo horário confirmado',RECUSADO:'Recusado pela oficina'};
+    return labels[estado]||estado;
+  }
+  abrirConfirmacaoReagendamentoPortal(pedido:PortalReagendamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||pedido.estado!=='SOLICITADO'||this.salvandoPortal)return;
+    this.reagendamentoPortalSelecionado=pedido;
+    this.horaFimReagendamentoPortal='';
+    this.mostrarConfirmacaoReagendamentoPortal=true;
+  }
+  fecharConfirmacaoReagendamentoPortal():void{
+    if(this.salvandoPortal)return;
+    this.mostrarConfirmacaoReagendamentoPortal=false;this.reagendamentoPortalSelecionado=null;
+  }
+  confirmarReagendamentoPortal():void{
+    const pedido=this.reagendamentoPortalSelecionado;
+    if(!pedido||!this.horaFimReagendamentoPortal||this.salvandoPortal||!this.podeTratarSolicitacoes)return;
+    const request:PortalReagendamentoConfirmarRequest={horaFim:this.horaFimReagendamentoPortal};
+    this.salvandoPortal=true;
+    this.agendamentos.confirmarReagendamentoPortal(pedido.id,request).subscribe({
+      next:atualizado=>{
+        this.reagendamentosPortal=this.reagendamentosPortal.filter(item=>item.id!==pedido.id);
+        this.salvandoPortal=false;this.mostrarConfirmacaoReagendamentoPortal=false;this.reagendamentoPortalSelecionado=null;
+        this.messages.add({severity:'success',summary:'Reagendamento confirmado',detail:`Novo compromisso de ${atualizado.nomeCliente} criado; o horário anterior foi liberado.`,life:7000});
+      },
+      error:falha=>{
+        this.salvandoPortal=false;
+        this.messages.add({severity:'error',summary:'Não foi possível confirmar o reagendamento',detail:falha?.status===409?'O agendamento ou pedido mudou. Atualize a lista e tente novamente.':'Informe um horário final válido e verifique sua permissão.',life:8000});
+      }
+    });
+  }
+  recusarReagendamentoPortal(pedido:PortalReagendamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||!['SOLICITADO','CONTRAPROPOSTO'].includes(pedido.estado)||this.salvandoPortal)return;
+    this.confirmations.confirm({title:'Recusar reagendamento do Portal',
+      message:`O pedido de ${pedido.nomeCliente} para ${pedido.placa} será recusado. O compromisso atual continuará confirmado e o histórico será mantido.`,
+      confirmText:'Recusar pedido',cancelText:'Voltar',type:'danger',icon:'delete'}).subscribe(confirmado=>{
+      if(!confirmado)return;
+      this.salvandoPortal=true;
+      this.agendamentos.recusarReagendamentoPortal(pedido.id).subscribe({
+        next:()=>{
+          this.reagendamentosPortal=this.reagendamentosPortal.filter(item=>item.id!==pedido.id);
+          this.salvandoPortal=false;
+          this.messages.add({severity:'success',summary:'Reagendamento recusado',detail:'O horário atual foi mantido e o cliente verá a resposta no Portal.',life:7000});
+        },
+        error:falha=>{
+          this.salvandoPortal=false;
+          this.messages.add({severity:'error',summary:'Não foi possível recusar o reagendamento',detail:falha?.status===409?'O pedido mudou. Atualize a lista e tente novamente.':'Verifique sua permissão e tente novamente.',life:8000});
+        }
+      });
+    });
+  }
+  abrirContrapropostaReagendamentoPortal(pedido:PortalReagendamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||!['SOLICITADO','CONTRAPROPOSTO'].includes(pedido.estado)||this.salvandoPortal)return;
+    this.reagendamentoPortalSelecionado=pedido;
+    this.dataContrapropostaReagendamentoPortal='';
+    this.horaInicioContrapropostaReagendamentoPortal='';
+    this.horaFimContrapropostaReagendamentoPortal='';
+    this.expiraEmContrapropostaReagendamentoPortal='';
+    this.mostrarContrapropostaReagendamentoPortal=true;
+  }
+  fecharContrapropostaReagendamentoPortal():void{
+    if(this.salvandoPortal)return;
+    this.mostrarContrapropostaReagendamentoPortal=false;this.reagendamentoPortalSelecionado=null;
+  }
+  proporContrapropostaReagendamentoPortal():void{
+    const pedido=this.reagendamentoPortalSelecionado;
+    if(!pedido||this.salvandoPortal||!this.podeTratarSolicitacoes)return;
+    const request:PortalReagendamentoContrapropostaRequest={dataAgendamento:this.dataContrapropostaReagendamentoPortal,
+      horaInicio:this.horaInicioContrapropostaReagendamentoPortal,horaFim:this.horaFimContrapropostaReagendamentoPortal,
+      expiraEm:this.expiraEmContrapropostaReagendamentoPortal};
+    this.salvandoPortal=true;
+    this.agendamentos.proporReagendamentoPortal(pedido.id,request).subscribe({
+      next:atualizada=>{
+        this.reagendamentosPortal=this.reagendamentosPortal.map(item=>item.id===pedido.id?atualizada:item);
+        this.salvandoPortal=false;this.mostrarContrapropostaReagendamentoPortal=false;this.reagendamentoPortalSelecionado=null;
+        this.messages.add({severity:'success',summary:'Contraproposta enviada',detail:'Nenhum horário será reservado até o cliente aceitar a opção.',life:7000});
+      },
+      error:falha=>{
+        this.salvandoPortal=false;
+        this.messages.add({severity:'error',summary:'Não foi possível enviar a contraproposta',detail:falha?.status===409?'O pedido mudou. Atualize a lista e tente novamente.':'Informe horário e prazo futuros válidos.',life:8000});
       }
     });
   }

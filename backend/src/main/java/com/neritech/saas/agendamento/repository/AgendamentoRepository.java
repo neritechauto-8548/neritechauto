@@ -100,7 +100,9 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
 
     @Query("SELECT a FROM Agendamento a WHERE a.empresaId = :empresaId AND a.veiculoId = :veiculoId " +
            "AND a.dataAgendamento = :dataAgendamento " +
-           "AND a.status <> com.neritech.saas.agendamento.domain.enums.StatusAgendamento.CANCELADO " +
+           "AND a.status NOT IN (com.neritech.saas.agendamento.domain.enums.StatusAgendamento.CANCELADO, " +
+           "com.neritech.saas.agendamento.domain.enums.StatusAgendamento.REAGENDADO, " +
+           "com.neritech.saas.agendamento.domain.enums.StatusAgendamento.RECUSADO) " +
            "AND (:id IS NULL OR a.id <> :id) " +
            "AND a.horaInicio < :horaFim AND a.horaFim > :horaInicio")
     List<Agendamento> findConflictingAgendamentos(@Param("empresaId") Long empresaId,

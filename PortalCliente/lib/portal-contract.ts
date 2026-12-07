@@ -53,6 +53,40 @@ export type PortalPedidoAgendamento = {
   expiraEm: string | null;
   versao: number;
 };
+
+export type PortalAgendamentoCompromisso = {
+  id: string;
+  numeroAgendamento: string;
+  veiculoId: string;
+  placa: string;
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
+  status: 'AGENDADO' | 'CONFIRMADO';
+  servicosSolicitados: string | null;
+  reagendamentoEmAberto: boolean;
+};
+
+export type PortalReagendamento = {
+  id: string;
+  agendamentoOriginalId: string;
+  veiculoId: string;
+  status: 'SOLICITADO' | 'CONTRAPROPOSTO' | 'AGENDADO' | 'RECUSADO';
+  dataOriginal: string;
+  horaOriginal: string;
+  horaFimOriginal: string;
+  dataPreferida: string;
+  horaPreferida: string;
+  motivo: string;
+  observacoes: string | null;
+  dataContraproposta: string | null;
+  horaInicioContraproposta: string | null;
+  horaFimContraproposta: string | null;
+  expiraEm: string | null;
+  agendamentoNovoId: string | null;
+  solicitadaEm: string;
+  versao: number;
+};
 export type PortalHistoricoRecepcoes = {
   placa: string | null;
   marca: string | null;
@@ -481,6 +515,106 @@ export function normalizePortalPedidosAgendamento(value: unknown): PortalPedidoA
     pedidos.push(pedido);
   }
   return pedidos;
+}
+
+function dataIsoValida(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function horaValida(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{2}:\d{2}(:\d{2})?$/.test(value) &&
+    Number(value.slice(0, 2)) < 24 && Number(value.slice(3, 5)) < 60 &&
+    (value.length < 8 || Number(value.slice(6, 8)) < 60);
+}
+
+function normalizarCompromissoPortal(value: unknown): PortalAgendamentoCompromisso | null {
+  const item = object(value);
+  if (!item) return null;
+  const id = nullableText(item.id, 19);
+  const numeroAgendamento = nullableText(item.numeroAgendamento, 30);
+  const veiculoId = nullableText(item.veiculoId, 19);
+  const placa = nullableText(item.placa, 12);
+  const dataAgendamento = item.dataAgendamento;
+  const horaInicio = item.horaInicio;
+  const horaFim = item.horaFim;
+  const status = item.status;
+  const servicosSolicitados = nullableText(item.servicosSolicitados, 4000);
+  if (!id || !validId(id) || !numeroAgendamento || !veiculoId || !validId(veiculoId) ||
+      !placa || !dataIsoValida(dataAgendamento) || !horaValida(horaInicio) || !horaValida(horaFim) ||
+      !['AGENDADO', 'CONFIRMADO'].includes(String(status)) || servicosSolicitados === undefined ||
+      typeof item.reagendamentoEmAberto !== 'boolean') return null;
+  return { id, numeroAgendamento, veiculoId, placa, dataAgendamento, horaInicio, horaFim,
+    status: status as PortalAgendamentoCompromisso['status'], servicosSolicitados,
+    reagendamentoEmAberto: item.reagendamentoEmAberto };
+}
+
+export function normalizePortalCompromissos(value: unknown): PortalAgendamentoCompromisso[] | null {
+  if (!Array.isArray(value) || value.length > 100) return null;
+  const items: PortalAgendamentoCompromisso[] = [];
+  for (const raw of value) {
+    const compromisso = normalizarCompromissoPortal(raw);
+    if (!compromisso) return null;
+    items.push(compromisso);
+  }
+  return items;
+}
+
+function normalizarReagendamentoPortal(value: unknown): PortalReagendamento | null {
+  const item = object(value);
+  if (!item) return null;
+  const id = nullableText(item.id, 19);
+  const agendamentoOriginalId = nullableText(item.agendamentoOriginalId, 19);
+  const veiculoId = nullableText(item.veiculoId, 19);
+  const status = item.status;
+  const dataOriginal = item.dataOriginal;
+  const horaOriginal = item.horaOriginal;
+  const horaFimOriginal = item.horaFimOriginal;
+  const dataPreferida = item.dataPreferida;
+  const horaPreferida = item.horaPreferida;
+  const motivo = nullableText(item.motivo, 1000);
+  const observacoes = nullableText(item.observacoes, 2000);
+  const dataContraproposta = item.dataContraproposta === null ? null : item.dataContraproposta;
+  const horaInicioContraproposta = item.horaInicioContraproposta === null ? null : item.horaInicioContraproposta;
+  const horaFimContraproposta = item.horaFimContraproposta === null ? null : item.horaFimContraproposta;
+  const expiraEm = nullableText(item.expiraEm, 40);
+  const agendamentoNovoId = nullableText(item.agendamentoNovoId, 19);
+  const solicitadaEm = nullableText(item.solicitadaEm, 40);
+  const versao = item.versao;
+  const temContraproposta = dataContraproposta !== null && horaInicioContraproposta !== null && horaFimContraproposta !== null;
+  if (!id || !validId(id) || !agendamentoOriginalId || !validId(agendamentoOriginalId) ||
+      !veiculoId || !validId(veiculoId) || !['SOLICITADO', 'CONTRAPROPOSTO', 'AGENDADO', 'RECUSADO'].includes(String(status)) ||
+      !dataIsoValida(dataOriginal) || !horaValida(horaOriginal) || !horaValida(horaFimOriginal) ||
+      !dataIsoValida(dataPreferida) || !horaValida(horaPreferida) || !motivo || observacoes === undefined ||
+      (dataContraproposta !== null && !dataIsoValida(dataContraproposta)) ||
+      (horaInicioContraproposta !== null && !horaValida(horaInicioContraproposta)) ||
+      (horaFimContraproposta !== null && !horaValida(horaFimContraproposta)) ||
+      (!temContraproposta && (dataContraproposta !== null || horaInicioContraproposta !== null || horaFimContraproposta !== null)) ||
+      (status === 'CONTRAPROPOSTO' && (!temContraproposta || !expiraEm || !Number.isFinite(Date.parse(expiraEm))) ) ||
+      expiraEm === undefined || agendamentoNovoId === undefined ||
+      (expiraEm !== null && !Number.isFinite(Date.parse(expiraEm))) ||
+      (agendamentoNovoId !== null && !validId(agendamentoNovoId)) ||
+      (status === 'AGENDADO' && !agendamentoNovoId) ||
+      !solicitadaEm || !Number.isFinite(Date.parse(solicitadaEm)) ||
+      !Number.isSafeInteger(versao) || (versao as number) < 0) return null;
+  return { id, agendamentoOriginalId, veiculoId, status: status as PortalReagendamento['status'],
+    dataOriginal, horaOriginal, horaFimOriginal, dataPreferida, horaPreferida, motivo, observacoes,
+    dataContraproposta: dataContraproposta as string | null,
+    horaInicioContraproposta: horaInicioContraproposta as string | null,
+    horaFimContraproposta: horaFimContraproposta as string | null,
+    expiraEm, agendamentoNovoId, solicitadaEm, versao: versao as number };
+}
+
+export function normalizePortalReagendamentos(value: unknown): PortalReagendamento[] | null {
+  if (!Array.isArray(value) || value.length > 100) return null;
+  const items: PortalReagendamento[] = [];
+  for (const raw of value) {
+    const item = normalizarReagendamentoPortal(raw);
+    if (!item) return null;
+    items.push(item);
+  }
+  return items;
 }
 
 export function normalizePortalRecepcoes(value: unknown): PortalHistoricoRecepcoes | null {

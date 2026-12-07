@@ -121,6 +121,37 @@ export interface PortalAgendamentoContrapropostaRequest {
   expiraEm: string;
 }
 
+export interface PortalReagendamentoOficinaResponse {
+  id: number;
+  clienteId: number;
+  nomeCliente: string;
+  veiculoId: number;
+  placa: string;
+  servicos: string | null;
+  estado: 'SOLICITADO' | 'CONTRAPROPOSTO' | 'AGENDADO' | 'RECUSADO';
+  dataOriginal: string;
+  horaOriginal: string;
+  horaFimOriginal: string;
+  dataPreferida: string;
+  horaPreferida: string;
+  motivo: string;
+  observacoes: string | null;
+  dataContraproposta: string | null;
+  horaInicioContraproposta: string | null;
+  horaFimContraproposta: string | null;
+  expiraEm: string | null;
+  agendamentoNovoId: number | null;
+  versao: number;
+}
+
+export interface PortalReagendamentoConfirmarRequest { horaFim: string; }
+export interface PortalReagendamentoContrapropostaRequest {
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
+  expiraEm: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -223,6 +254,26 @@ export class AgendamentoService {
   recusarSolicitacaoPortal(id:number):Observable<PortalAgendamentoOficinaResponse>{
     if(environment.uxPreview)return throwError(()=>({status:503}));
     return this.http.patch<PortalAgendamentoOficinaResponse>(`${this.api}/solicitacoes-portal/${id}/recusar`,{});
+  }
+
+  listarReagendamentosPortal():Observable<PortalReagendamentoOficinaResponse[]>{
+    if(environment.uxPreview)return of([]);
+    return this.http.get<PortalReagendamentoOficinaResponse[]>(`${this.api}/reagendamentos-portal`);
+  }
+
+  confirmarReagendamentoPortal(id:number,request:PortalReagendamentoConfirmarRequest):Observable<PortalReagendamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.post<PortalReagendamentoOficinaResponse>(`${this.api}/reagendamentos-portal/${id}/confirmar`,request);
+  }
+
+  proporReagendamentoPortal(id:number,request:PortalReagendamentoContrapropostaRequest):Observable<PortalReagendamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.post<PortalReagendamentoOficinaResponse>(`${this.api}/reagendamentos-portal/${id}/contraproposta`,request);
+  }
+
+  recusarReagendamentoPortal(id:number):Observable<PortalReagendamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.patch<PortalReagendamentoOficinaResponse>(`${this.api}/reagendamentos-portal/${id}/recusar`,{});
   }
 
   getById(id: number): Observable<AgendamentoResponse> {
