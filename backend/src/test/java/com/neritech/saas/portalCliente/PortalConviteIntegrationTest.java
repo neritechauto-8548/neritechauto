@@ -4365,8 +4365,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String tokenConvite = tokenOutbox(Long.parseLong(vinculoConvite));
         String placaOficinaA = "PW12345";
         String placaOficinaB = "PWB" + Long.toString(empresaConvite, 36).toUpperCase();
+        String placaOficinaB2 = "PW2B" + Long.toString(empresaConvite, 36).toUpperCase();
         criarVeiculo(new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite, oficina.email(), oficina.senha(),
                 oficina.credencial(), adminConvite), placaOficinaB, "Marca Escritório B", "Modelo Escritório B");
+        criarVeiculo(new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite, oficina.email(), oficina.senha(),
+                oficina.credencial(), adminConvite), placaOficinaB2, "Marca Escritório B", "Segundo veículo B");
         String emailIdentidadeDiferente = "outra-identidade-pw-" + empresaConvite + "@example.invalid";
         String senhaIdentidadeDiferente = "frase externa de identidade diferente 2026";
         jdbc.update("""
@@ -4773,6 +4776,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_VINCULO_B", vinculoConvite);
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_A", placaOficinaA);
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_B", placaOficinaB);
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_B2", placaOficinaB2);
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_CLEARED_SCREENSHOT", officeSwitchClearedScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT", officeSwitchResultScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A", officeTabsScreenshotA.toString());
@@ -4863,6 +4867,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     """, Integer.class, oficina.empresaId(), veiculoId, clienteAnteriorId, oficina.clienteId())).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, empresaConvite, clienteConvite, placaOficinaB)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
+                    Integer.class, empresaConvite, clienteConvite, placaOficinaB2)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, oficina.empresaId(), oficina.clienteId(), placaOficinaA)).isEqualTo(1);
             assertThat(jdbc.queryForObject("""
