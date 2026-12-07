@@ -410,3 +410,14 @@
 - **Matriz:** CT-QA-003 `APROVADO`; total **85/168 aplicáveis aprovados, 82 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 21 e 37–42 aplicáveis; 08–20 e 22–36 não se aplicam à constraint composta isolada.
 - **Próximo controle executável:** CT-QA-004 — unicidade concorrente.
+
+### Continuidade — CT-QA-004, unicidade concorrente, reteste direcionado, 07/12/2026 08:55 UTC
+
+- **Base:** CT-QA-003 publicado em `49e86d6e`, branch `neritech/master`.
+- **Análise:** a evidência anterior CT-ORC-023/024 cobre as corridas Portal/Portal e Portal/link legado. Helpers de autenticação do teste mudaram posteriormente, então retestei somente os dois métodos de concorrência.
+- **Validação:** PostgreSQL 16.16/Testcontainers e Flyway V390; uma decisão/recibo persistiu em cada corrida. Portal/Portal resultou em 200/409; Portal/link legado, 200 e 400/409; estado final e detalhe ficaram consistentes.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=false '-Dtest=PortalConviteIntegrationTest#decisoesPortalConcorrentesGeramUmaDecisaoPersistida+corridaEntrePortalELegadoPersisteUmaUnicaDecisaoEficaz'` — 2/2 passou; classe 39,28 s, Spring 28,959 s, migrations 3,536 s, Maven 43,275 s.
+- **Evidência:** `evidencias/l2-ct-qa-004-unicidade-concorrente.md` e evidência anterior `evidencias/l3-ct-orc-023-024-concorrencia.md`.
+- **Matriz:** CT-QA-004 `APROVADO`; total **86/168 aplicáveis aprovados, 81 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 18, 20–21 e 37–42 aplicáveis; 08–17, 19 e 22–36 não se aplicam à unicidade de decisões concorrentes.
+- **Próximo controle executável:** CT-QA-005 — regressão SaaS/Backoffice.
