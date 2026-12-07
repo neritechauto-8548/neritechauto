@@ -527,3 +527,13 @@
 - **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD.
 - **Git:** teste de integração, evidência e atualização da matriz publicados no commit `f0ba7bf6` em `neritech/master`.
 - **Próximo controle independente:** CT-PAT-010 — fechamento financeiro não equivale a entrega.
+
+### Continuidade — CT-PAT-010, fechamento financeiro não equivale a entrega, 07/12/2026
+
+- **Base/branch:** checkpoint `8e21237c`, branch `neritech/master`.
+- **Critério:** fatura, título e recebimento quitados não preenchem `ordens_servico.data_entrega`, não criam evento de saída e não podem gerar estado `ENTREGUE` no Portal.
+- **Validação:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#recebimentoFinanceiroDaOsNaoGeraEntregaNemEtapaEntregueNoPortal'` — 1/1 passou em PostgreSQL 16.16/Testcontainers/Flyway V392; método 37,19 s, Maven 45,287 s. Fatura/título/recebimento `PAGO` persistidos; entrega e evento ausentes; API Portal com sessão não inferiu entrega.
+- **Evidência:** `evidencias/l3-ct-pat-010-fechamento-nao-entrega.md`. Sem alterações de produção.
+- **Matriz:** CT-PAT-010 `APROVADO`; total **99/168 aplicáveis aprovados, 68 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD.
+- **Próximo controle executável:** CT-PAT-011 — pronto para retirada explícito.

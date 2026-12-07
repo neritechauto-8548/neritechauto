@@ -1502,6 +1502,54 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recebimentoFinanceiroDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT10-FINANCEIRO");
+        long veiculoId = criarVeiculo(oficina, "PAT1010", "Marca Financeira", "Modelo Financeiro");
+        long statusAtendimento = criarStatusOs(oficina.empresaId(), "EM_ATENDIMENTO");
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "PAT10-F-" + oficina.empresaId(), statusAtendimento);
+        BigDecimal valor = new BigDecimal("120.00");
+        long fatura = jdbc.queryForObject("""
+                insert into public.fin_faturas
+                    (empresa_id, numero_fatura, cliente_id, ordem_servico_id, tipo_fatura,
+                     data_emissao, data_vencimento, valor_total, valor_pago, valor_pendente, status)
+                values (?, ?, ?, ?, 'OS', current_date, current_date, ?, ?, 0, 'PAGO')
+                returning id
+                """, Long.class, oficina.empresaId(), "FAT-PAT10-" + oficina.empresaId(),
+                oficina.clienteId(), ordemServico, valor, valor);
+        long titulo = jdbc.queryForObject("""
+                insert into public.fin_contas_receber
+                    (empresa_id, numero_titulo, cliente_id, fatura_id, tipo_titulo, data_emissao,
+                     data_vencimento, valor_nominal, valor_pago, valor_pendente, status, descricao)
+                values (?, ?, ?, ?, 'FATURA', current_date, current_date, ?, ?, 0, 'PAGO',
+                        'Recebimento sintético do teste CT-PAT-010')
+                returning id
+                """, Long.class, oficina.empresaId(), "TIT-PAT10-" + oficina.empresaId(),
+                oficina.clienteId(), fatura, valor, valor);
+        jdbc.update("""
+                insert into public.fin_recebimentos_titulos
+                    (empresa_id, conta_receber_id, data_recebimento, valor_recebido)
+                values (?, ?, current_date, ?)
+                """, oficina.empresaId(), titulo, valor);
+
+        mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+
+        assertThat(jdbc.queryForObject("select status from public.fin_faturas where id=? and empresa_id=?",
+                String.class, fatura, oficina.empresaId())).isEqualTo("PAGO");
+        assertThat(jdbc.queryForObject("select count(*) from public.fin_recebimentos_titulos where conta_receber_id=? and empresa_id=?",
+                Integer.class, titulo, oficina.empresaId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select data_entrega is null from public.ordens_servico where id=? and empresa_id=?",
+                Boolean.class, ordemServico, oficina.empresaId())).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_eventos where empresa_id=? and tipo='ENTREGUE'",
+                Integer.class, oficina.empresaId())).isZero();
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
