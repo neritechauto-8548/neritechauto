@@ -847,3 +847,15 @@
 - **Publicação:** commit de código `e5ac0a3b` publicado em `origin/neritech/master`; evidência/matriz/checkpoint aguardam commit documental incremental.
 - **Sincronização externa:** tentativa de atualização da página canônica do Notion foi rejeitada pela revisão automática por classificar status, commits e caminhos internos de evidência como saída sensível. Nenhuma alternativa foi tentada; fonte local permanece atualizada.
 - **Próximo controle executável:** CT-AGD-012 — concluído e não compareceu somente por fonte interna.
+
+### Continuidade — CT-AGD-012, histórico terminal da Agenda interna, 07/12/2026
+
+- **Fonte oficial:** a página canônica D06 foi consultada em 07/12/2026 às 15:07 UTC. Confirma que Agendamentos deve mostrar próximos agendamentos e histórico, com estados “concluído” e “não compareceu”, integrados à Agenda interna.
+- **Implementação:** API `GET /v1/portal/agendamentos/historico`, BFF com normalização estrita e seção de histórico na tela. A consulta usa `agd_agendamentos.status`, escopa empresa/cliente e veículo autorizado, retorna somente status `CONCLUIDO`/`NAO_COMPARECEU` e não inclui observações internas. O Portal não oferece controles de alteração; tentativa de mudança com credencial Portal é negada. Pedidos originados no Portal continuam refletindo o estado terminal real sem alterar o estado operacional da lista de espera.
+- **Validação API/DB:** `portalRefleteConclusaoENaoComparecimentoDaAgendaSemPermitirGravacaoPeloCliente` passou 1/1, PostgreSQL 16.16/Testcontainers, Flyway V400 descartável. Foram confirmados os dois estados, request adulterado 400 sem persistir, alteração pela credencial Portal 401, acesso sem sessão 401, isolamento de outra oficina e projeção sem campos internos.
+- **Validação Playwright:** `playwrightClienteSolicitaReagendamentoECancelamentoComBackendReal` passou 1/1 com login real. O cliente consultou agendamentos concluído/não compareceu criados e atualizados pela Agenda; as labels apareceram no histórico sem ações de escrita. O fluxo também revalidou reagendamento e cancelamento dos CT-AGD-010/011. O teste executou build de produção isolado do Next.
+- **Frontend e inspeção:** `PortalCliente npm run typecheck`, sintaxe do executor Playwright e `git diff --check` passaram. Captura `evidencias/ui/portal-agendamento-reagendamento-real.png` inspecionada visualmente.
+- **Persistência:** nenhuma migration nova. Fixtures e Flyway V400 somente no PostgreSQL efêmero Testcontainers; DEV persistente, HML e PRD não receberam escrita.
+- **Evidência/matriz:** `evidencias/l3-ct-agd-012-status-agenda-interno.md`; CT-AGD-012 `APROVADO`. Totais: **133/168 aplicáveis aprovados, 34 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral continua NO-GO.
+- **Publicação de código:** commit `583e7def` publicado em `origin/neritech/master`. Evidência, matriz e checkpoint estão neste lote documental.
+- **Próximo controle executável:** CT-PROJ-002 — isolamento entre oficinas A/B nas projeções do Portal.
