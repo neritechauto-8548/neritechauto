@@ -556,7 +556,7 @@
 
 - **Base/branch:** `neritech/master`, retomado do commit remoto `81b3af15`; mudanças legítimas de outros módulos e capturas Playwright preexistentes foram preservadas fora deste lote.
 - **Regra/implementação:** nova rota SaaS `PUT /v1/patio/atividades/{id}/entrega` exige recepção física anterior e, se a atividade tiver OS, status atual `PRONTO_RETIRADA`. Uma transação encerra a atividade e sincroniza o status `ENTREGUE`, `data_entrega`, `saida_real` e evento de auditoria. A ação exige `ADMIN`/`OS_EDITAR`, confirmação explícita na tela e respeita o tenant. V394 impede eventos `ENTREGUE` duplicados; chamadas repetidas retornam o resultado existente.
-- **Validação API/DB:** `PortalConviteIntegrationTest#entregaRealExigeRecepcaoEProntidaoERegistraInstanteNoPatioENaOrdem` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 39,00 s, Maven 46,189 s. Tentativas sem recepção e com OS `EM_EXECUCAO` foram negadas sem mutação; `LEITOR` recebeu 403; `ADMIN` registrou entrega; os três timestamps persistidos coincidem; OS foi para `ENTREGUE`; repetição não duplicou o evento; Portal não listou a OS entregue.
+- **Validação API/DB:** `PortalConviteIntegrationTest#entregaRealExigeRecepcaoEProntidaoERegistraInstanteNoPatioENaOrdem` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; reteste após asserção temporal: método 40,69 s, Maven 47,966 s. Tentativas sem recepção e com OS `EM_EXECUCAO` foram negadas sem mutação; `LEITOR` recebeu 403; `ADMIN` registrou entrega; os três timestamps persistidos coincidem e a ordem RECEBIDA≤ENTREGUE foi validada; OS foi para `ENTREGUE`; repetição não duplicou o evento; Portal não listou a OS entregue.
 - **Validação frontend:** teste de componente do Pátio passou 13/13; `npm run build` do FrontEnd passou em 65,880 s. Permanecem avisos de depreciação Sass e orçamento de estilos de outras áreas, sem erro de compilação.
 - **Evidência:** `evidencias/l3-ct-pat-012-entrega-real.md`.
 - **Matriz:** CT-PAT-012 `APROVADO`; **101/168 aplicáveis aprovados, 66 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
@@ -591,3 +591,14 @@
 - **Matriz:** CT-PAT-015 `APROVADO`; **104/168 aplicáveis aprovados, 63 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). CT-PAT-012 segue aprovado com a asserção acrescida. Portal permanece NO-GO integral.
 - **Ambiente:** Testcontainers efêmero; nenhum dado persistente em DEV/HML/PRD foi alterado.
 - **Próximo controle executável:** CT-PAT-016 — correção auditada.
+
+### Continuidade — CT-PAT-016, correção auditada, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto `1963e767`; alterações locais de outras áreas preservadas.
+- **Implementação/correção:** o histórico de atualizações era genérico e não identificava os campos corrigidos. Agora registra versão anterior/nova e campos alterados; IDs e datas incluem valor anterior/novo, enquanto o conteúdo livre de `observacaoInicial` nunca é copiado para o evento.
+- **Validação API/DB:** `PortalConviteIntegrationTest#correcaoDaAtividadeRegistraCamposVersaoAutorEInstanteNoHistorico` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 38,00 s, Maven 45,225 s. A versão 0→1 e a previsão atualizada persistiram; o histórico trouxe ator, instante e descrição detalhada, sem o texto privado da observação.
+- **Evidência:** `evidencias/l3-ct-pat-016-correcao-auditada.md`.
+- **Evidência CT-PAT-012 atualizada:** a execução com nova asserção cronológica substitui os tempos anteriores no relatório CT-PAT-012 e no checkpoint; confirmação `RECEBIDA ≤ ENTREGUE` aprovada no reteste direcionado.
+- **Matriz:** CT-PAT-016 `APROVADO`; **105/168 aplicáveis aprovados, 62 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD.
+- **Próximo controle executável:** CT-PAT-017 — recepção e entrega repetidas sem duplicar.

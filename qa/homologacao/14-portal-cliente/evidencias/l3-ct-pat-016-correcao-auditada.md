@@ -1,0 +1,7 @@
+# CT-PAT-016 — correção auditada
+
+- **Status:** APROVADO.
+- **Critério:** ao corrigir campos de uma atividade ativa, a alteração persistida deve manter concorrência por versão e registrar no histórico quais campos mudaram, valores anteriores/novos quando não forem texto livre, versão, autor e horário; não copiar o conteúdo de observação privada para o evento.
+- **Implementação:** `PatioAtividadeService.atualizar` compara o estado anterior com os novos valores após carregar a atividade, atualiza somente quando a versão informada ainda é válida e cria o evento `ATUALIZADA` na mesma transação. O registro lista campos alterados e valores anteriores/novos de IDs e datas; para `observacaoInicial`, registra apenas o nome do campo. A tela de histórico já apresenta autor e instante.
+- **Integração/API/DB:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#correcaoDaAtividadeRegistraCamposVersaoAutorEInstanteNoHistorico'` — 1/1 passou em PostgreSQL 16.16/Testcontainers, Flyway V394; método 38,00 s, Maven 45,225 s. A edição mudou `saida_prevista`, versão 0→1 e observação; banco confirmou a data corrigida e um evento persistido. A API de histórico retornou `ATUALIZADA`, campo `saidaPrevista` com valor anterior/novo, campo `observacaoInicial` sem texto, autor e `dataCadastro`.
+- **Ambiente:** Testcontainers efêmero; sem escrita em DEV persistente, HML ou PRD. A alteração foi somente backend, então não houve build frontend repetido.

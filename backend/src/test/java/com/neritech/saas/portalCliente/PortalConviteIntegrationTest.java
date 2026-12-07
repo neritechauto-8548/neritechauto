@@ -1,6 +1,7 @@
 package com.neritech.saas.portalCliente;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.neritech.saas.AbstractIntegrationTest;
@@ -1735,6 +1736,68 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 select count(*) from public.patio_atividade_eventos
                 where empresa_id=? and atividade_id=? and tipo in ('RECEBIDA','ENTREGUE')
                 """, Integer.class, oficina.empresaId(), atividadeId)).isZero();
+    }
+
+    @Test
+    void correcaoDaAtividadeRegistraCamposVersaoAutorEInstanteNoHistorico() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT16-CORRECAO");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT1601", "Marca Correção", "Modelo Correção");
+        long statusAtividade = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA auditoria',current_date,'ATIVO',current_timestamp,0)
+                returning id
+                """, Long.class, oficina.empresaId(), "PAT16" + oficina.empresaId());
+        long atividadeId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,
+                     data_entrada,saida_prevista,observacao_inicial,estado)
+                values (?,?,?,?,?,timestamp '2026-12-07 09:00:00',timestamp '2026-12-07 10:00:00',
+                        'Observação privada original','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId, statusAtividade);
+
+        mvc.perform(put("/v1/patio/atividades/{id}", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "clienteId", oficina.clienteId(),
+                                "veiculoId", veiculoId,
+                                "orcamentistaId", funcionarioId,
+                                "statusOSId", statusAtividade,
+                                "dataEntrada", "2026-12-07T09:00:00",
+                                "saidaPrevista", "2026-12-07T12:30:00",
+                                "observacaoInicial", "Observação privada corrigida",
+                                "versao", 0))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.versao").value(1))
+                .andExpect(jsonPath("$.data.saidaPrevista").value("2026-12-07T12:30:00"));
+
+        var historico = mvc.perform(get("/v1/patio/atividades/{id}/historico", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode resposta = json.readTree(historico.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        JsonNode eventos = resposta.isArray() ? resposta : resposta.path("data");
+        JsonNode correcao = eventos.get(0);
+        assertThat(correcao.path("tipo").asText()).isEqualTo("ATUALIZADA");
+        assertThat(correcao.path("descricao").asText())
+                .contains("Correção v0→v1", "saidaPrevista", "2026-12-07T10:00", "2026-12-07T12:30", "observacaoInicial");
+        assertThat(correcao.path("dataCadastro").asText()).isNotBlank();
+        assertThat(correcao.path("autor").asText()).isNotBlank();
+        assertThat(correcao.path("descricao").asText())
+                .doesNotContain("Observação privada original", "Observação privada corrigida");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='ATUALIZADA'
+                  and usuario_id is not null and data_cadastro is not null
+                """, Integer.class, oficina.empresaId(), atividadeId)).isEqualTo(1);
     }
 
     @Test

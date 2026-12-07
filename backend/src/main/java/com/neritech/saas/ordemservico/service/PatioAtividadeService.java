@@ -13,7 +13,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -260,8 +262,9 @@ public class PatioAtividadeService {
     @Transactional
     public Atividade atualizar(long id, AtualizarAtividade request) {
         long empresa = TenantAccess.requireCurrent(); long usuarioId = usuarioAtual(empresa).getId();
+        Atividade atual = buscar(id);
         validarReferencias(empresa, request.clienteId(), request.veiculoId(), request.orcamentistaId(), request.statusOSId());
-        if (!java.util.Objects.equals(buscar(id).orcamentistaId(), request.orcamentistaId())) {
+        if (!Objects.equals(atual.orcamentistaId(), request.orcamentistaId())) {
             exigirFuncionarioAtivo(empresa, request.orcamentistaId());
         }
         validarDatas(request.dataEntrada(), request.saidaPrevista());
@@ -276,7 +279,19 @@ public class PatioAtividadeService {
                 request.situacaoId(), request.diarioId(), request.dataEntrada(), request.saidaPrevista(),
                 normalizar(request.observacaoInicial()), usuarioId, empresa, id, request.versao());
         if (n == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "A atividade mudou ou não está ativa; atualize e tente novamente");
-        evento(empresa, id, usuarioId, "ATUALIZADA", "Dados da atividade atualizados");
+        List<String> alteracoes = new ArrayList<>();
+        adicionarAlteracao(alteracoes, "clienteId", atual.clienteId(), request.clienteId(), true);
+        adicionarAlteracao(alteracoes, "veiculoId", atual.veiculoId(), request.veiculoId(), true);
+        adicionarAlteracao(alteracoes, "orcamentistaId", atual.orcamentistaId(), request.orcamentistaId(), true);
+        adicionarAlteracao(alteracoes, "statusOSId", atual.statusOSId(), request.statusOSId(), true);
+        adicionarAlteracao(alteracoes, "situacaoId", atual.situacaoId(), request.situacaoId(), true);
+        adicionarAlteracao(alteracoes, "diarioId", atual.diarioId(), request.diarioId(), true);
+        adicionarAlteracao(alteracoes, "dataEntrada", atual.dataEntrada(), request.dataEntrada(), true);
+        adicionarAlteracao(alteracoes, "saidaPrevista", atual.saidaPrevista(), request.saidaPrevista(), true);
+        adicionarAlteracao(alteracoes, "observacaoInicial", atual.observacaoInicial(), request.observacaoInicial(), false);
+        String detalheAlteracoes = alteracoes.isEmpty() ? "sem alteração de campos" : String.join("; ", alteracoes);
+        evento(empresa, id, usuarioId, "ATUALIZADA", "Correção v" + atual.versao() + "→v"
+                + (atual.versao() + 1) + "; campos: " + detalheAlteracoes);
         return buscar(id);
     }
 
@@ -480,6 +495,11 @@ public class PatioAtividadeService {
     }
     private void evento(long empresa, long atividadeId, Long usuarioId, String tipo, String descricao) {
         jdbc.update("insert into patio_atividade_eventos (empresa_id,atividade_id,usuario_id,tipo,descricao) values (?,?,?,?,?)", empresa, atividadeId, usuarioId, tipo, descricao);
+    }
+    private static void adicionarAlteracao(List<String> alteracoes, String campo, Object anterior,
+                                            Object novo, boolean exibirValores) {
+        if (Objects.equals(anterior, novo)) return;
+        alteracoes.add(exibirValores ? campo + ": " + anterior + " → " + novo : campo);
     }
     private static String normalizar(String value) { return value == null || value.isBlank() ? null : value.trim(); }
     private static String selectAtividade() {
