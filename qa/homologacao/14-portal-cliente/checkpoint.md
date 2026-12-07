@@ -739,3 +739,16 @@
 - **Ambiente:** PostgreSQL Testcontainers efêmero, migrations até V394; sem escrita persistente DEV/HML/PRD e sem nova migration.
 - **Publicação:** implementação no commit `fd420993`, push confirmado em `origin/neritech/master`.
 - **Próximo controle executável:** CT-PAT-030 — comprovante de entrega autorizado.
+
+### Continuidade — CT-PAT-030, comprovante de entrega autorizado, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após publicação CT-PAT-029 em `e06cc7e9`; implementação publicada em `735c5db3`.
+- **Critério:** somente evento físico `ENTREGUE`, atividade concluída e saída real persistida/coerente, sob vínculo/cliente/veículo/empresa autorizados, permite listar e gerar comprovante. Previsões ou acesso sem escopo não produzem documento.
+- **Implementação:** API adiciona histórico das entregas físicas, filtrado por empresa/cliente/veículo e estado concluído. Jasper gera PDF baseado no evento `ENTREGUE` e campos reais do veículo/oficina. BFF exige sessão e vínculo para listagem e download; a página do histórico separa as chegadas das entregas e oferece o download somente para evento real.
+- **Validação API/DB:** `PortalConviteIntegrationTest#comprovanteEntregaPdfExigeEventoDeSaidaRealEVinculoAoVeiculo` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 40,41 s, Maven 49,000 s. Tentativa antes de recepção não mutou saída/eventos; previsão futura deixou o histórico vazio. Após entrega real, saída real do Pátio, `data_entrega` da OS e evento ENTREGUE coincidiram. PDF e headers passaram; evento ausente, outro veículo/empresa e sem sessão foram negados.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 com login real, Spring, Next e Chromium; método 121,9 s, Maven 2 min 10 s. Três entradas e uma entrega foram mostradas separadamente; o BFF listou e baixou o comprovante real. Build isolado Next passou. Captura inspecionada `evidencias/ui/portal-ct-pat-030-entrega-real.png`.
+- **Evidência:** `evidencias/l3-ct-pat-030-comprovante-entrega.md`. Capturas não relacionadas ao controle foram restauradas ao baseline.
+- **Matriz:** CT-PAT-030 `APROVADO`; **119/168 critérios aplicáveis aprovados, 48 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Ambiente:** Testcontainers descartável, migrations até V394; nenhuma escrita persistente DEV/HML/PRD, sem migration nova.
+- **Publicação:** implementação e teste no commit `735c5db3`, push confirmado em `origin/neritech/master`.
+- **Próximo controle executável:** CT-PAT-031 — Jasper sem dados de outras empresas.
