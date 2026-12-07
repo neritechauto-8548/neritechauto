@@ -16,9 +16,9 @@
 ## Correção e reteste existente
 
 - Correção já publicada em `48a7f2f1` (`feat(orcamento): harden proposal workflow`): abre a OS sem pré-aprová-la, chama `ordens.autorizar(...)` após a criação e vincula somente itens aprovados; impede segunda conversão.
-- Reteste da versão corrigida: `PropostaOrcamentoWorkflowIntegrationTest` executado em 2026-12-06 17:00 UTC, 1 teste integrado, 0 falhas, 0 erros, 0 ignorados; relatório Surefire local registra 40,767 s. A classe de regras unitárias executada no mesmo lote passou 6/6.
+- Reteste da versão corrigida: `PropostaOrcamentoWorkflowIntegrationTest` executado em 2026-12-06 17:00 UTC, 1 teste integrado, 0 falhas, 0 erros, 0 ignorados; relatório Surefire local registra 40,767 s. A classe de regras unitárias executada no mesmo lote passou 6/6. Esse relatório antecede a melhoria separada de replay do commit seguinte e não é usado como evidência de idempotência.
 - A implementação e a classe de integração permanecem byte a byte iguais às versões testadas em `48a7f2f1` (SHA-256 da classe: `dfbdc7fecc0493db901fe5ee8864e9ec77402f2c39515eebc38e8befb00c1456`). A alteração Portal posterior no filtro JWT afeta apenas rotas `/v1/portal/**`; o teste de conversão usa `/v1/propostas-orcamento/**`. Por isso a evidência de reteste continua aplicável e a suíte não foi repetida.
-- A integração validou conversão bem-sucedida, OS autorizada por `APP`, itens aprovados presentes, item recusado ausente, totais, unicidade da OS e rejeição de replay.
+- A integração validou conversão bem-sucedida, OS autorizada por `APP`, itens aprovados presentes, item recusado ausente, totais e unicidade da OS. A regra de replay foi depois aprimorada e está coberta separadamente em `l3-ct-orc-030-033-conversao-idempotente.md`.
 
 ## Parecer do controle
 

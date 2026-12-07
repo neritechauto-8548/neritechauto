@@ -57,8 +57,10 @@
 
 ### Continuidade — CT-ORC-029, 07/12/2026 02:30 UTC
 
-- **Branch e commit:** `neritech/master`; `40af4881` já publicado em `origin/neritech/master`. A evidência e a atualização da matriz deste checkpoint ainda serão commitadas incrementalmente; alterações preexistentes de outros módulos permanecem fora do staging.
+- **Branch e commit:** `neritech/master`; checkpoint CT-ORC-029 publicado em `45c1b5d0`. A implementação de idempotência concorrente e a evidência CT-ORC-030 a 033 estão neste lote incremental. Alterações preexistentes de outros módulos permanecem fora do staging.
 - **CT-ORC-029:** reproduzido no código baseline `443dfcd2` com PostgreSQL efêmero Testcontainers: conversão respondeu HTTP 422 e não criou OS. A correção já publicada em `48a7f2f1` permanece coberta por integração pós-correção que valida autorização após abertura, somente itens aprovados, valores e unicidade. Evidência detalhada em `evidencias/l3-ct-orc-029-baseline-conversao.md`.
 - **Matriz:** CT-ORC-029 passou para APROVADO por evidência reproduzível; total agora 18/170 APROVADOS e 152 PENDENTES. CT-ORC-030 a CT-ORC-036 continuam pendentes individualmente.
+- **CT-ORC-030 a CT-ORC-033:** o fluxo de conversão foi endurecido. Proposta já convertida agora devolve a mesma OS; bloqueio pessimista no agregado preserva o resultado sob chamadas simultâneas. Integração Testcontainers passou 1/1 e validou OS autorizada, apenas itens aprovados, replay e duas conversões concorrentes sem duplicar OS. Evidência: `evidencias/l3-ct-orc-030-033-conversao-idempotente.md`.
+- **Matriz:** CT-ORC-029 a CT-ORC-033 estão APROVADOS por evidência; total 22/170 APROVADOS e 148 PENDENTES. CT-ORC-034 a CT-ORC-036 permanecem independentes e pendentes.
 - **Próximo controle:** auditar o contrato de listagem/detalhe de orçamento do Portal e a estrutura de versões. A API comercial de proposta existente não será exposta diretamente; seguir pelo escopo autenticado do Portal e registrar lacunas de versionamento antes de habilitar decisões do cliente.
-- **Parecer:** NO-GO integral; continuam faltando 152 controles, incluindo as demais telas e os controles de decisão, revisão, custódia, agenda, documentos, conta, acessibilidade, segurança e regressão. Sem alterações ou testes em HML/PRD.
+- **Parecer:** NO-GO integral; continuam faltando 148 controles, incluindo as demais telas e os controles de decisão, revisão, custódia, agenda, documentos, conta, acessibilidade, segurança e regressão. Sem alterações ou testes em HML/PRD.

@@ -24,6 +24,9 @@ import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -232,12 +235,23 @@ class PropostaOrcamentoWorkflowIntegrationTest extends AbstractIntegrationTest {
 
         String dadosEntrada = json.writeValueAsString(Map.of("dataEntrada", hoje,
                 "previsaoSaida", hoje.plusDays(2), "quilometragemEntrada", 120000));
-        var conversao = mvc.perform(auth(post("/v1/propostas-orcamento/{id}/finalizar", propostaId), empresaA, tokenA)
-                        .contentType(MediaType.APPLICATION_JSON).content(dadosEntrada))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.ordemServicoId").isNumber())
-                .andExpect(jsonPath("$.data.numeroOS").isNotEmpty()).andReturn();
-        JsonNode propostaConvertida = json.readTree(conversao.getResponse().getContentAsString());
-        long osId = propostaConvertida.path("data").path("ordemServicoId").asLong();
+        var iniciarConversao = new CountDownLatch(1);
+        long osId;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var primeiraConversao = executor.submit(() -> {
+                iniciarConversao.await();
+                return finalizar(propostaId, empresaA, tokenA, dadosEntrada);
+            });
+            var segundaConversao = executor.submit(() -> {
+                iniciarConversao.await();
+                return finalizar(propostaId, empresaA, tokenA, dadosEntrada);
+            });
+            iniciarConversao.countDown();
+            long primeiraOs = primeiraConversao.get(20, TimeUnit.SECONDS);
+            long segundaOs = segundaConversao.get(20, TimeUnit.SECONDS);
+            assertThat(segundaOs).isEqualTo(primeiraOs);
+            osId = primeiraOs;
+        }
         assertThat(jdbc.queryForMap("select empresa_id, cliente_id, veiculo_id, tipo_os, valor_servicos, valor_produtos, valor_desconto, valor_total, aprovado_cliente, metodo_aprovacao from ordens_servico where id = ?", osId))
                 .containsEntry("empresa_id", empresaA)
                 .containsEntry("cliente_id", clienteA)
@@ -262,10 +276,19 @@ class PropostaOrcamentoWorkflowIntegrationTest extends AbstractIntegrationTest {
                 .containsEntry("desconto_valor", new BigDecimal("25.00"))
                 .containsEntry("valor_final", new BigDecimal("225.00"));
         assertThat(jdbc.queryForObject("select count(*) from ordens_servico where id = ?", Integer.class, osId)).isEqualTo(1);
-        mvc.perform(auth(post("/v1/propostas-orcamento/{id}/finalizar", propostaId), empresaA, tokenA)
-                        .contentType(MediaType.APPLICATION_JSON).content(dadosEntrada))
-                .andExpect(status().isBadRequest());
+        long replayOs = finalizar(propostaId, empresaA, tokenA, dadosEntrada);
         assertThat(jdbc.queryForObject("select count(*) from ordens_servico where id = ?", Integer.class, osId)).isEqualTo(1);
+        assertThat(replayOs).isEqualTo(osId);
+    }
+
+    private long finalizar(long propostaId, long empresa, String token, String dadosEntrada) throws Exception {
+        var response = mvc.perform(auth(post("/v1/propostas-orcamento/{id}/finalizar", propostaId), empresa, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(dadosEntrada))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ordemServicoId").isNumber())
+                .andExpect(jsonPath("$.data.numeroOS").isNotEmpty()).andReturn();
+        return json.readTree(response.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").path("ordemServicoId").asLong();
     }
 
     private long criarProposta(long empresa, String token, long cliente, long veiculo, String problema) throws Exception {

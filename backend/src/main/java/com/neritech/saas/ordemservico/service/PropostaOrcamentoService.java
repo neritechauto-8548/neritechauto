@@ -203,8 +203,10 @@ public class PropostaOrcamentoService {
         Long empresaId = TenantAccess.requireCurrent();
         var p = propostas.buscarParaConversao(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Proposta não encontrada nesta empresa."));
+        // A proposta é a chave natural da conversão: replay retorna o mesmo resultado e não cria
+        // uma segunda OS, mesmo que o cliente repita a chamada após perder a primeira resposta.
+        if (p.getOrdemServico() != null) return resposta(p);
         if (!"APROVADO".equals(p.getStatus())) throw new IllegalStateException("A proposta precisa ter resposta do cliente antes de gerar a OS.");
-        if (p.getOrdemServico() != null) throw new IllegalStateException("Esta proposta já foi convertida em Ordem de Serviço.");
         if (request.previsaoSaida().isBefore(request.dataEntrada())) throw new IllegalArgumentException("A previsão de saída não pode ser anterior à entrada.");
         var aprovados = p.getItens().stream().filter(i -> "APROVADO".equals(i.getRespostaCliente())).toList();
         BigDecimal servicosValor = aprovados.stream().filter(i -> "SERVICO".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add);
