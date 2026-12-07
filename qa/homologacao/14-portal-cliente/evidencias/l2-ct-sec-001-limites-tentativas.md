@@ -1,0 +1,17 @@
+# Evidência L2 — CT-SEC-001: limites de tentativas efetivos
+
+- **Data:** 07/12/2026 UTC.
+- **Branch/base:** `neritech/master`, base publicada `2b1cb2b0`.
+- **Objetivo:** verificar o limite por conta e endereço de origem para login e recuperação, incluindo a ausência de sessão ou emissão de links quando o limite é excedido.
+- **Critério de aceitação:** em janela de 15 minutos, cinco falhas de login são contadas e tentativas seguintes recebem HTTP 429, inclusive com senha correta, sem criar sessão. Recuperação permite as três emissões configuradas; a próxima solicitação mantém a resposta neutra HTTP 202 e não cria token nem evento de outbox.
+- **Correção identificada:** a lógica original de recuperação bloqueava a terceira solicitação, embora o limite configurado seja três. O contador já marcava o bloqueio ao atingir o limite, então o serviço agora permite a solicitação que alcança o limite e rejeita as seguintes. A tentativa bloqueada continua sendo contabilizada e renova a janela de bloqueio.
+- **Login pelo Portal real:** Playwright abriu `/login`, enviou cinco senhas inválidas e observou HTTP 401 em cada resposta BFF. A sexta tentativa e uma tentativa subsequente com a senha correta receberam HTTP 429. O alerta visível foi “Muitas tentativas. Aguarde antes de tentar novamente.”; não houve cookie `nt_portal_session`, e `/api/portal/sessao` respondeu HTTP 401. O PostgreSQL confirmou cinco tentativas e `bloqueada_ate` futuro para os HMACs de e-mail e IP, além de zero sessões para a conta sintética.
+- **Recuperação pelo BFF:** quatro pedidos receberam HTTP 202 e a mesma mensagem neutra. PostgreSQL confirmou quatro tentativas e `bloqueada_ate` futuro para os HMACs de e-mail e IP. Foram criados exatamente três registros de token e três eventos de outbox; o quarto pedido não gerou emissão adicional.
+- **Persistência e ambiente:** PostgreSQL 16 efêmero por Testcontainers; Flyway 9.22.3 aplicou 35 migrations até V390. Fixtures usaram e-mail sintético `example.invalid`; nenhuma configuração HML/PRD foi acessada ou alterada.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — **1 teste passou, 0 falhas/erros**. Maven: 88 s; suíte: 82,299 s; método: 47,017 s; inicialização Spring: 27,79 s; migrations: 2,923 s. `node --check` e `git diff --check` passaram.
+- **Evidência visual:** `evidencias/ui/portal-login-rate-limit.png` mostra o formulário em bloqueio com a mensagem apresentada ao usuário.
+- **Resultado:** CT-SEC-001 `APROVADO`; ambos os limitadores estão efetivos e respeitam a quantidade configurada, sem criar sessão ou recuperação além do limite.
+- **Seções aplicáveis:** 01–07 (rastreabilidade, regra e resultado); 17–23 e 25–27 (autenticação, resposta de segurança, contagem e persistência); 36–42 (Playwright, dados sintéticos, verificação, evidência, checkpoint e Git).
+- **Não aplicáveis neste controle:** 08–16 (cadastros e regras automotivas não alteram os limites de acesso); 24 (papéis internos não participam dos limites externos do Portal); 28–35 (apresentação responsiva, relatórios, anexos e documentos não mudam a contagem ou resposta do limitador).
+- **Matriz:** total **80/168 critérios aplicáveis aprovados, 88 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). O Portal permanece NO-GO integral.
+- **Próximo controle executável:** CT-SEC-002 — respostas neutras.

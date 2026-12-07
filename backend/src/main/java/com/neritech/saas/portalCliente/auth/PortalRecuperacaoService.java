@@ -151,9 +151,9 @@ public class PortalRecuperacaoService {
                             ELSE tentativas_portal.bloqueada_ate
                         END,
                         atualizada_em = CURRENT_TIMESTAMP
-                    RETURNING COALESCE(bloqueada_ate > CURRENT_TIMESTAMP, false)
+                    RETURNING COALESCE(bloqueada_ate > CURRENT_TIMESTAMP, false) AND tentativas > ?
                     """, Boolean.class, sujeito, janelaSegundos, janelaSegundos, janelaSegundos,
-                    maxTentativas, janelaSegundos);
+                    maxTentativas, janelaSegundos, maxTentativas);
             bloqueado |= Boolean.TRUE.equals(acimaDoLimite);
         }
         return bloqueado;

@@ -1238,6 +1238,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 portalTokens.digest(tokenOutraFinalidade));
         assertThat(jdbc.queryForObject("select count(*) from tokens_conta_portal where conta_id=? and finalidade='RECUPERACAO' and token_digest=? and expira_em > current_timestamp",
                 Integer.class, contaRecuperacaoId, portalTokens.digest(tokenRecuperacaoValido))).isEqualTo(1);
+        String emailLimiteTentativas = "portal-rate-limit-" + System.nanoTime() + "@example.invalid";
+        String senhaLimiteTentativas = "senha correta apos limite de tentativas 2026";
+        long contaLimiteTentativasId = jdbc.queryForObject("""
+                insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                values (?, 'Cliente Portal limite QA', ?, 'ATIVA', current_timestamp)
+                returning id
+                """, Long.class, emailLimiteTentativas, senhaPortal.encode(senhaLimiteTentativas));
         String emailRecuperacaoApi = "cliente-reset-api-" + System.nanoTime() + "@example.invalid";
         jdbc.update("""
                 insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
@@ -1263,6 +1270,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path portal = repositorio.resolve("PortalCliente");
         Path frontend = repositorio.resolve("FrontEnd");
         Path executor = frontend.resolve("playwright/portal-auth-real-smoke.cjs");
+        Path rateLimitExecutor = frontend.resolve("playwright/portal-rate-limit-smoke.cjs");
+        Path rateLimitScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-login-rate-limit.png");
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
         Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
         Path reviewQuoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-em-revisao.png");
@@ -1318,6 +1327,46 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Process portalServer = portalServerBuilder.start();
         try {
             aguardarPortalPronto(portalServer, frontendPort, log);
+            jdbc.update("delete from tentativas_portal where finalidade in ('LOGIN', 'RECUPERACAO')");
+            ProcessBuilder rateLimitBuilder = new ProcessBuilder("node", rateLimitExecutor.toString())
+                    .directory(frontend.toFile())
+                    .redirectErrorStream(true);
+            rateLimitBuilder.environment().put("PORTAL_E2E_BASE_URL", "http://127.0.0.1:" + frontendPort);
+            rateLimitBuilder.environment().put("PORTAL_E2E_RATE_LIMIT_EMAIL", emailLimiteTentativas);
+            rateLimitBuilder.environment().put("PORTAL_E2E_RATE_LIMIT_PASSWORD", senhaLimiteTentativas);
+            rateLimitBuilder.environment().put("PORTAL_E2E_RATE_LIMIT_WRONG_PASSWORD", senhaLimiteTentativas + "-incorreta");
+            rateLimitBuilder.environment().put("PORTAL_E2E_RATE_LIMIT_SCREENSHOT", rateLimitScreenshot.toString());
+            Process rateLimitSmoke = rateLimitBuilder.start();
+            if (!rateLimitSmoke.waitFor(30, TimeUnit.SECONDS)) {
+                rateLimitSmoke.destroyForcibly();
+                throw new AssertionError("Playwright de limite de tentativas não terminou em 30 segundos.");
+            }
+            String rateLimitOutput = new String(rateLimitSmoke.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(rateLimitSmoke.exitValue()).as("saída Playwright rate limit: " + rateLimitOutput).isZero();
+            assertThat(Files.exists(rateLimitScreenshot)).isTrue();
+            String digestLoginEmail = portalTokens.hmac("LOGIN_EMAIL", emailLimiteTentativas);
+            String digestLoginIp = portalTokens.hmac("LOGIN_IP", "127.0.0.1");
+            for (String digest : List.of(digestLoginEmail, digestLoginIp)) {
+                assertThat(jdbc.queryForObject("select tentativas from tentativas_portal where finalidade='LOGIN' and sujeito_digest=?",
+                        Integer.class, digest)).isEqualTo(5);
+                assertThat(jdbc.queryForObject("select bloqueada_ate > current_timestamp from tentativas_portal where finalidade='LOGIN' and sujeito_digest=?",
+                        Boolean.class, digest)).isTrue();
+            }
+            assertThat(jdbc.queryForObject("select count(*) from sessoes_portal where conta_id=?",
+                    Integer.class, contaLimiteTentativasId)).isZero();
+            String digestRecuperacaoEmail = portalTokens.hmac("RECUPERACAO_EMAIL", emailLimiteTentativas);
+            String digestRecuperacaoIp = portalTokens.hmac("RECUPERACAO_IP", "127.0.0.1");
+            for (String digest : List.of(digestRecuperacaoEmail, digestRecuperacaoIp)) {
+                assertThat(jdbc.queryForObject("select tentativas from tentativas_portal where finalidade='RECUPERACAO' and sujeito_digest=?",
+                        Integer.class, digest)).isEqualTo(4);
+                assertThat(jdbc.queryForObject("select bloqueada_ate > current_timestamp from tentativas_portal where finalidade='RECUPERACAO' and sujeito_digest=?",
+                        Boolean.class, digest)).isTrue();
+            }
+            assertThat(jdbc.queryForObject("select count(*) from tokens_conta_portal where conta_id=? and finalidade='RECUPERACAO'",
+                    Integer.class, contaLimiteTentativasId)).isEqualTo(3);
+            assertThat(jdbc.queryForObject("select count(*) from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
+                    Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", emailLimiteTentativas))).isEqualTo(3);
+            jdbc.update("delete from tentativas_portal where finalidade in ('LOGIN', 'RECUPERACAO')");
             ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
                     .directory(frontend.toFile())
                     .redirectErrorStream(true);

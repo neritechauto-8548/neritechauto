@@ -337,3 +337,14 @@
 - **Matriz:** CT-ISO-007 `APROVADO`; total **74/168 critérios aplicáveis aprovados, 94 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Sem alteração de código de produção; Portal permanece NO-GO integral.
 - **Escopo/aplicabilidade:** seções 01–07, 12, 14, 17–27, 30, 32 e 36–42 aplicáveis; demais justificadas na evidência do controle. Apenas PostgreSQL efêmero de DEV/testes foi usado.
 - **Próximo controle executável:** CT-ISO-008 — dados do proprietário anterior não expostos.
+
+### Continuidade — CT-SEC-001, limites de tentativas efetivos, 07/12/2026 08:06 UTC
+
+- **Base:** retomada do commit publicado `2b1cb2b0`, branch `neritech/master`.
+- **Regra e correção:** login bloqueia novas tentativas após cinco falhas em 15 minutos; senha correta durante o bloqueio também não cria sessão. A recuperação, configurada para três emissões por janela, antes recusava a própria terceira solicitação. Ajustada a fronteira para permitir as três emissões e bloquear solicitações seguintes.
+- **Validação:** Playwright no Portal real confirmou cinco respostas BFF 401, tentativas seguintes 429, mensagem visível, ausência de cookie/sessão. Quatro pedidos de recuperação retornaram 202 neutro; PostgreSQL confirmou três tokens/outbox, quatro contagens e bloqueio para HMACs de e-mail e IP.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; PostgreSQL 16/Testcontainers, Flyway até V390; Maven 88 s, suíte 82,299 s, método 47,017 s, Spring 27,79 s, migrations 2,923 s. `node --check` e `git diff --check` passaram.
+- **Evidência:** `evidencias/l2-ct-sec-001-limites-tentativas.md` e `evidencias/ui/portal-login-rate-limit.png`.
+- **Matriz:** CT-SEC-001 `APROVADO`; total **80/168 aplicáveis aprovados, 88 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 17–23, 25–27 e 36–42 aplicáveis; 08–16, 24 e 28–35 não se aplicam aos limites de autenticação e recuperação.
+- **Próximo controle executável:** CT-SEC-002 — respostas neutras.
