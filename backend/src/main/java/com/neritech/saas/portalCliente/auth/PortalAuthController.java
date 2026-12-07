@@ -20,13 +20,16 @@ public class PortalAuthController {
     private final PortalConviteService conviteService;
     private final PortalEscopoService escopoService;
     private final PortalRecuperacaoService recuperacaoService;
+    private final PortalAlteracaoEmailService alteracaoEmailService;
 
     public PortalAuthController(PortalAuthService authService, PortalConviteService conviteService,
-                                PortalEscopoService escopoService, PortalRecuperacaoService recuperacaoService) {
+                                PortalEscopoService escopoService, PortalRecuperacaoService recuperacaoService,
+                                PortalAlteracaoEmailService alteracaoEmailService) {
         this.authService = authService;
         this.conviteService = conviteService;
         this.escopoService = escopoService;
         this.recuperacaoService = recuperacaoService;
+        this.alteracaoEmailService = alteracaoEmailService;
     }
 
     @PostMapping("/auth/login")
@@ -59,6 +62,19 @@ public class PortalAuthController {
     @PostMapping("/auth/redefinir")
     public ResponseEntity<Void> redefinirSenha(@Valid @RequestBody PortalRedefinicaoSenhaRequest request) {
         recuperacaoService.redefinir(request);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    @PostMapping("/auth/alteracao-email/solicitar")
+    public ResponseEntity<Void> solicitarAlteracaoEmail(@Valid @RequestBody PortalAlteracaoEmailRequest request,
+                                                         @AuthenticationPrincipal PortalPrincipal principal) {
+        alteracaoEmailService.solicitar(principal, request);
+        return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
+    }
+
+    @PostMapping("/auth/alteracao-email/confirmar")
+    public ResponseEntity<Void> confirmarAlteracaoEmail(@Valid @RequestBody PortalTokenRequest request) {
+        alteracaoEmailService.confirmar(request.token());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 

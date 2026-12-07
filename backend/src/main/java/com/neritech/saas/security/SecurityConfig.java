@@ -63,7 +63,8 @@ public class SecurityConfig {
                     "/v1/portal/auth/convite/validar",
                     "/v1/portal/auth/ativar",
                     "/v1/portal/auth/recuperar",
-                    "/v1/portal/auth/redefinir"
+                    "/v1/portal/auth/redefinir",
+                    "/v1/portal/auth/alteracao-email/confirmar"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

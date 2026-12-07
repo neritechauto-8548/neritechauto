@@ -222,3 +222,15 @@
 - **Integração de e-mail:** nenhum SMTP foi acionado. O evento fica cifrado e pendente no outbox; o despacho e sua falha/retry continuam controles próprios `CT-NOT`.
 - **Próxima pendência:** CT-ID-022 — ação sensível exige reautenticação. Homologação integral do Portal permanece NO-GO.
 - **Ambientes:** somente PostgreSQL efêmero/Testcontainers; DEV persistente, HML e PRD não foram usados.
+
+### Continuidade — CT-ID-022 a CT-ID-026, alteração de e-mail, 07/12/2026 06:42 UTC
+
+- **Base:** `32fe316c`, branch `neritech/master`; alterações de outros módulos permaneceram fora do staging.
+- **Implementação:** Minha conta permite solicitar troca de e-mail após senha atual; link de confirmação tem token de uso único, atualiza e verifica endereço, respeita o índice único sob concorrência, revoga sessões e mantém vínculos de oficina. BFF valida origem; token permanece no fragmento até ser removido pelo browser.
+- **Testes API/DB:** `PortalAlteracaoEmailIntegrationTest`, 2/2 aprovados, PostgreSQL 16/Testcontainers, Flyway V390; classe 40,36 s, Maven 47,906 s. Sem sessão recebeu 401; senha incorreta 403 sem token; confirmação válida 204; replay 410; destinos concorrentes produziram 204/409 e uma conta única.
+- **Playwright:** fluxo integrado real aprovado 1/1; teste 65,86 s, Maven 72 s, incluindo build isolado Next. Cobriu autenticação, senha incorreta/correta, formulário Minha conta, fragmento/token, revogação de sessão, novo login e preservação do vínculo da oficina. Capturas em `evidencias/ui/portal-alteracao-email-reautenticacao.png` e `portal-alteracao-email-confirmada.png`. `npm run typecheck`, `node --check` e `git diff --check` passaram.
+- **Correção de teste:** uma execução falhou por seletor Playwright ambíguo com o anúncio acessível do Next; seletor foi limitado ao alerta do formulário e os retestes passaram. Não foi defeito funcional.
+- **Matriz/evidência:** CT-ID-022, -023, -024 e -026 `APROVADO`; CT-ID-025 permanece `PENDENTE`: sessões foram revogadas e aviso cifrado foi enfileirado para o endereço anterior, mas o dispatcher de e-mail não existe neste escopo; não se alegou entrega nem se enviou SMTP. Evidência `evidencias/l1-ct-id-022-026-alteracao-email.md`. Total: **70/170 APROVADOS, 100 PENDENTES, 0 REPROVADOS**.
+- **Aplicabilidade:** para este lote, seções aplicáveis e não aplicáveis com justificativa individual constam na evidência do lote; nenhuma atividade de oficina, relatórios ou módulos SaaS foi incluída.
+- **Ambientes:** somente Testcontainers/PostgreSQL efêmero; DEV persistente, HML e PRD não foram usados. Nenhuma migration foi necessária.
+- **Próximo controle executável:** CT-ID-028 — expiração absoluta e por inatividade da sessão. O Portal permanece NO-GO integral.

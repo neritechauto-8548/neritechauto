@@ -1100,6 +1100,19 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
         String identificador = "PW";
         PortalLinkAtivo oficina = criarVinculoAtivo(identificador);
+        PortalLinkAtivo contaAlteracaoEmail = criarVinculoAtivo("PW-EMAIL-ALTERACAO");
+        PortalLinkAtivo contaConfirmacaoEmail = criarVinculoAtivo("PW-EMAIL-CONFIRMADO");
+        String emailDestinoSolicitado = "novo-email-e2e-" + contaAlteracaoEmail.empresaId() + "@example.invalid";
+        String emailDestinoConfirmacao = "novo-confirmacao-e2e-" + System.nanoTime() + "@example.invalid";
+        long contaConfirmacaoEmailId = jdbc.queryForObject(
+                "SELECT id FROM contas_portal WHERE email_normalizado=?", Long.class, contaConfirmacaoEmail.email());
+        String tokenConfirmacaoEmail = portalTokens.gerar();
+        jdbc.update("""
+                INSERT INTO tokens_conta_portal
+                    (conta_id, finalidade, email_destino_normalizado, token_digest, expira_em)
+                VALUES (?, 'ALTERACAO_EMAIL', ?, ?, CURRENT_TIMESTAMP + INTERVAL '30 minutes')
+                """, contaConfirmacaoEmailId, emailDestinoConfirmacao, portalTokens.digest(tokenConfirmacaoEmail));
+        String sessaoAnteriorEmailConfirmacao = contaConfirmacaoEmail.credencial();
         long empresaInternaCompartilhada = empresa("PW-CROSS-AUTH");
         long clienteInternoCompartilhado = cliente(empresaInternaCompartilhada, oficina.email());
         String credencialInternaMesmoEmail = login(empresaInternaCompartilhada, oficina.email(), "ADMIN");
@@ -1198,6 +1211,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path recoverySuccessScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-senha-redefinida.png");
         Path recoveryReplayScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-recuperacao-reutilizada.png");
         Path recoveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-recuperacao-resposta-neutra.png");
+        Path emailChangeScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-alteracao-email-reautenticacao.png");
+        Path emailConfirmedScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-alteracao-email-confirmada.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1275,6 +1290,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_RESET_SUCCESS_SCREENSHOT", recoverySuccessScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_RESET_REPLAY_SCREENSHOT", recoveryReplayScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_RECOVERY_SCREENSHOT", recoveryScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_CHANGE_EMAIL", contaAlteracaoEmail.email());
+            playwrightBuilder.environment().put("PORTAL_E2E_CHANGE_PASSWORD", contaAlteracaoEmail.senha());
+            playwrightBuilder.environment().put("PORTAL_E2E_CHANGE_EMAIL_TARGET", emailDestinoSolicitado);
+            playwrightBuilder.environment().put("PORTAL_E2E_CHANGE_EMAIL_SCREENSHOT", emailChangeScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_CONFIRM_EMAIL_TOKEN", tokenConfirmacaoEmail);
+            playwrightBuilder.environment().put("PORTAL_E2E_CONFIRM_EMAIL_OLD_CREDENTIAL", sessaoAnteriorEmailConfirmacao);
+            playwrightBuilder.environment().put("PORTAL_E2E_CONFIRM_EMAIL_SCREENSHOT", emailConfirmedScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -1293,6 +1315,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(recoverySuccessScreenshot)).isTrue();
             assertThat(Files.exists(recoveryReplayScreenshot)).isTrue();
             assertThat(Files.exists(recoveryScreenshot)).isTrue();
+            assertThat(Files.exists(emailChangeScreenshot)).isTrue();
+            assertThat(Files.exists(emailConfirmedScreenshot)).isTrue();
             assertThat(Files.exists(receiptScreenshot)).isTrue();
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
             assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
@@ -1324,6 +1348,26 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     Boolean.class, portalTokens.digest(tokenRecuperacaoExpirado))).isTrue();
             assertThat(jdbc.queryForObject("select count(*) from auditoria_portal where conta_id=? and acao='SENHA_REDEFINIDA'",
                     Integer.class, contaRecuperacaoId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT email_normalizado FROM contas_portal WHERE id=?", String.class,
+                    jdbc.queryForObject("SELECT id FROM contas_portal WHERE email_normalizado=?", Long.class,
+                            contaAlteracaoEmail.email()))).isEqualTo(contaAlteracaoEmail.email());
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM tokens_conta_portal t JOIN contas_portal c ON c.id=t.conta_id WHERE c.email_normalizado=? AND t.finalidade='ALTERACAO_EMAIL' AND t.email_destino_normalizado=? AND t.consumido_em IS NULL AND t.revogado_em IS NULL",
+                    Integer.class, contaAlteracaoEmail.email(), emailDestinoSolicitado)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT email_normalizado FROM contas_portal WHERE id=?", String.class,
+                    contaConfirmacaoEmailId)).isEqualTo(emailDestinoConfirmacao);
+            assertThat(jdbc.queryForObject("SELECT email_verificado_em IS NOT NULL FROM contas_portal WHERE id=?",
+                    Boolean.class, contaConfirmacaoEmailId)).isTrue();
+            assertThat(jdbc.queryForObject("SELECT consumido_em IS NOT NULL FROM tokens_conta_portal WHERE token_digest=?",
+                    Boolean.class, portalTokens.digest(tokenConfirmacaoEmail))).isTrue();
+            assertThat(jdbc.queryForObject("SELECT revogada_em IS NOT NULL FROM sessoes_portal WHERE credencial_digest=?",
+                    Boolean.class, portalTokens.digest(sessaoAnteriorEmailConfirmacao))).isTrue();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_portal WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=? AND estado='PENDENTE'",
+                    Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", contaConfirmacaoEmail.email()))).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM vinculos_portal WHERE conta_id=? AND estado='ATIVO'",
+                    Integer.class, contaConfirmacaoEmailId)).isEqualTo(1);
+            String credencialNova = loginPortal(emailDestinoConfirmacao, contaConfirmacaoEmail.senha());
+            mvc.perform(get("/v1/portal/oficinas").header("Authorization", "Bearer " + credencialNova))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].estado").value("ATIVO"));
             assertThat(jdbc.queryForObject("select count(*) from contas_portal where email_normalizado=?",
                     Integer.class, emailRecuperacaoInexistente)).isZero();
             String digestDestinatario = portalTokens.hmac("OUTBOX_DESTINATARIO", emailRecuperacao);

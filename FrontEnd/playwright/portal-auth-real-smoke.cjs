@@ -41,12 +41,21 @@ async function main() {
   const resetSuccessScreenshot = process.env.PORTAL_E2E_RESET_SUCCESS_SCREENSHOT;
   const resetReplayScreenshot = process.env.PORTAL_E2E_RESET_REPLAY_SCREENSHOT;
   const recoveryScreenshot = process.env.PORTAL_E2E_RECOVERY_SCREENSHOT;
+  const changeEmail = process.env.PORTAL_E2E_CHANGE_EMAIL;
+  const changePassword = process.env.PORTAL_E2E_CHANGE_PASSWORD;
+  const changeEmailTarget = process.env.PORTAL_E2E_CHANGE_EMAIL_TARGET;
+  const changeEmailScreenshot = process.env.PORTAL_E2E_CHANGE_EMAIL_SCREENSHOT;
+  const confirmationEmailToken = process.env.PORTAL_E2E_CONFIRM_EMAIL_TOKEN;
+  const confirmationEmailOldCredential = process.env.PORTAL_E2E_CONFIRM_EMAIL_OLD_CREDENTIAL;
+  const confirmationEmailScreenshot = process.env.PORTAL_E2E_CONFIRM_EMAIL_SCREENSHOT;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
       recoveryEmail && recoveryUnknownEmail && recoveryOldCredential && resetValidToken && resetExpiredToken && resetPassword &&
-      resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot,
+      resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot &&
+      changeEmail && changePassword && changeEmailTarget && changeEmailScreenshot && confirmationEmailToken &&
+      confirmationEmailOldCredential && confirmationEmailScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -378,7 +387,51 @@ async function main() {
     const unknownResponse = await unknownRecoveryResponse;
     assert.equal(unknownResponse.status(), 202);
     await expect(page.getByRole('status')).toHaveText(existingMessage);
-    await context.close();
+
+    const changeContext = await browser.newContext({ locale: 'pt-BR' });
+    const changePage = await changeContext.newPage();
+    await changePage.goto(`${baseURL}/login`);
+    await changePage.locator('#email').fill(changeEmail);
+    await changePage.locator('#password').fill(changePassword);
+    await changePage.getByRole('button', { name: /entrar na minha conta/i }).click();
+    await changePage.waitForURL(url => url.pathname === '/inicio', { timeout: 30_000 });
+    await changePage.goto(`${baseURL}/conta`);
+    await expect(changePage.getByRole('heading', { name: 'Minha conta' })).toBeVisible();
+    await expect(changePage.getByText(changeEmail, { exact: true })).toBeVisible();
+    await changePage.locator('#account-new-email').fill(changeEmailTarget);
+    await changePage.locator('#account-current-password').fill(`${changePassword}-incorreta`);
+    const rejectedChange = changePage.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/conta/email');
+    await changePage.getByRole('button', { name: /Solicitar alteração/i }).click();
+    assert.equal((await rejectedChange).status(), 403, 'An incorrect current password must reject the email change.');
+    await expect(changePage.locator('.alert-error[role="alert"]')).toContainText(/senha atual não confere/i);
+    await changePage.locator('#account-current-password').fill(changePassword);
+    const requestedChange = changePage.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/conta/email');
+    await changePage.getByRole('button', { name: /Solicitar alteração/i }).click();
+    assert.equal((await requestedChange).status(), 202, 'A reauthenticated email change must be registered.');
+    await expect(changePage.getByRole('status')).toContainText(/confirmação pelo link de verificação/i);
+    const unchangedSession = await changePage.request.get(`${baseURL}/api/portal/sessao`);
+    assert.equal(unchangedSession.status(), 200, 'An email change must wait for confirmation before changing the account.');
+    assert.equal((await unchangedSession.json()).conta.email, changeEmail);
+    await changePage.screenshot({ path: changeEmailScreenshot, fullPage: true });
+    await changeContext.close();
+
+    const confirmationContext = await browser.newContext({ locale: 'pt-BR' });
+    const confirmationPage = await confirmationContext.newPage();
+    const emailConfirmation = confirmationPage.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/portal/conta/email/confirmar');
+    await confirmationPage.goto(`${baseURL}/confirmar-email#token=${confirmationEmailToken}`);
+    const emailConfirmationResponse = await emailConfirmation;
+    assert.equal(emailConfirmationResponse.status(), 204, 'A valid email confirmation token must update the account.');
+    await expect(confirmationPage.getByRole('status')).toContainText(/Novo e-mail confirmado/i);
+    assert.equal(new URL(confirmationPage.url()).hash, '', 'The confirmation token must be removed from browser history.');
+    assert.equal((await confirmationContext.cookies()).some(cookie => cookie.name === 'nt_portal_session'), false,
+      'Email confirmation must not leave an authenticated session in this browser.');
+    const revokedEmailSession = await confirmationPage.request.get(`${backendURL}/v1/portal/sessao`, {
+      headers: { Authorization: `Bearer ${confirmationEmailOldCredential}` },
+    });
+    assert.equal(revokedEmailSession.status(), 401, 'Confirming an email change must invalidate existing credentials.');
+    await confirmationPage.screenshot({ path: confirmationEmailScreenshot, fullPage: true });
+    await confirmationContext.close();
     await context.close();
   } finally {
     await browser.close();
