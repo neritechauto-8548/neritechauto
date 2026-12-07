@@ -466,5 +466,5 @@
 - **Evidências:** `evidencias/l3-ct-pat-001-002-004-recepcao-confirmada.md` e `evidencias/l3-ct-pat-003-os-sem-custodia.md`.
 - **Matriz:** CT-PAT-001, 002, 003 e 004 `APROVADO`; total **93/168 aplicáveis aprovados, 74 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** 01–08, 11–12, 14–27, 29–32 e 36–42 aplicáveis para regras, persistência, autorização/isolamento, UX e testes do lote. 09–10, 13, 28, 33–35 não aplicáveis neste lote: sem formulário/campos/documentos, pesquisa/filtros, critério tipográfico específico, benchmark de carga, integração externa ou relatório/exportação. CT-PAT-003 também não executa ciclo operacional completo (seção 16). As exclusões não se estendem automaticamente aos próximos controles.
-- **Git:** mudanças próprias preparadas para commit isolado; alterações de Backoffice, relatórios, OS e artefatos preexistentes permanecem fora do stage.
+- **Git:** implementação, testes e evidências deste lote registrados no commit `e516cbe5` em `neritech/master`; alterações locais de Backoffice, relatórios, OS e artefatos preexistentes permanecem fora do commit.
 - **Próximo controle independente:** CT-PAT-005 — diagnóstico exibido somente quando registrado.
