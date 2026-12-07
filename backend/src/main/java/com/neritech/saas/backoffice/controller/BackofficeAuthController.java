@@ -39,7 +39,7 @@ public class BackofficeAuthController {
                                                        HttpServletResponse servletResponse) {
         var resultado = auth.entrar(request.email(), request.senha(), request.codigoMfa(),
                 servletRequest.getRemoteAddr(), servletRequest.getHeader("User-Agent"));
-        servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie(resultado.token(), authMaxAge(resultado.expiraEm()), cookieSecure).toString());
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie(resultado.token(), authMaxAge(resultado.expiraEm()), servletRequest).toString());
         return ResponseEntity.ok(BackofficeMeResponse.de(resultado.identidade()));
     }
 
@@ -54,13 +54,14 @@ public class BackofficeAuthController {
     public ResponseEntity<Void> sair(@AuthenticationPrincipal BackofficeIdentity identidade,
                                      HttpServletRequest request, HttpServletResponse response) {
         auth.sair(tokenDaRequisicao(request), identidade, request.getRemoteAddr(), request.getHeader("User-Agent"));
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie("", 0, cookieSecure).toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie("", 0, request).toString());
         return ResponseEntity.noContent().build();
     }
 
-    private ResponseCookie cookie(String valor, long maxAge, boolean secure) {
+    private ResponseCookie cookie(String valor, long maxAge, HttpServletRequest request) {
         return ResponseCookie.from(BackofficeSessionFilter.COOKIE, valor)
-                .httpOnly(true).secure(secure).sameSite("Strict").path("/v1/backoffice").maxAge(maxAge).build();
+                .httpOnly(true).secure(cookieSecure).sameSite("Strict")
+                .path(request.getContextPath() + "/v1/backoffice").maxAge(maxAge).build();
     }
 
     private long authMaxAge(java.time.Instant expiraEm) {

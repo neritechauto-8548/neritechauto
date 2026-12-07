@@ -62,23 +62,6 @@ export interface AgendamentoResponse {
   dataCadastro: string;
 }
 
-export interface AgendamentoCalendarioResponse {
-  id: number;
-  clienteId: number;
-  clienteNome: string | null;
-  veiculoId: number | null;
-  tipoAgendamentoNome: string | null;
-  dataAgendamento: string;
-  horaInicio: string;
-  horaFim: string;
-  mecanicoPreferidoId: number | null;
-  mecanicoAlocadoId: number | null;
-  responsavelNome: string | null;
-  status: string;
-  canalAgendamento: string;
-  problemaRelatado: string | null;
-}
-
 export interface SolicitacaoAgendamentoResponse {
   id: number;
   empresaId: number;
@@ -157,28 +140,6 @@ export class AgendamentoService {
   listPorEmpresa(): Observable<AgendamentoResponse[]> {
     if (environment.uxPreview) return of([...this.previewAgendamentos]);
     return this.http.get<AgendamentoResponse[]>(`${this.api}/empresa/${this.tenantId}`);
-  }
-
-  listarParaCalendario(): Observable<AgendamentoCalendarioResponse[]> {
-    if (environment.uxPreview) {
-      return of(this.previewAgendamentos.map(item => ({
-        id: item.id,
-        clienteId: item.clienteId,
-        clienteNome: `Cliente ${item.clienteId}`,
-        veiculoId: item.veiculoId,
-        tipoAgendamentoNome: item.tipoAgendamentoNome,
-        dataAgendamento: item.dataAgendamento,
-        horaInicio: item.horaInicio,
-        horaFim: item.horaFim,
-        mecanicoPreferidoId: item.mecanicoPreferidoId,
-        mecanicoAlocadoId: item.mecanicoAlocadoId,
-        responsavelNome: null,
-        status: item.status,
-        canalAgendamento: item.canalAgendamento,
-        problemaRelatado: item.problemaRelatado,
-      })));
-    }
-    return this.http.get<AgendamentoCalendarioResponse[]>(`${this.api}/empresa/${this.tenantId}/calendario`);
   }
 
   listarSolicitacoes(): Observable<SolicitacaoAgendamentoResponse[]> {

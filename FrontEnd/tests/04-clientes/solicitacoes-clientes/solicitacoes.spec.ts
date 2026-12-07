@@ -2,7 +2,7 @@ import { expect, test, type Page } from '../../../playwright/fixtures/index';
 import { violacoesAxeWcagAaNosTemas } from '../gerenciar-clientes/axe-helper';
 
 async function garantirLoginReal(page: Page): Promise<void> {
-  await page.goto('/cliente/solicitacoes', { waitUntil: 'domcontentloaded' });
+  await page.goto('/cliente/agendamento', { waitUntil: 'domcontentloaded' });
   if (new URL(page.url()).pathname.includes('/auth/login')) {
     const usuario = process.env.PLAYWRIGHT_DEV_ADMIN_USER;
     const senha = process.env.PLAYWRIGHT_DEV_ADMIN_PASSWORD;
@@ -14,9 +14,9 @@ async function garantirLoginReal(page: Page): Promise<void> {
     await page.getByRole('button', { name: /acessar/i }).click();
     expect((await respostaLogin).status()).toBe(200);
     await page.waitForURL(url => !url.pathname.includes('/auth/login'), { timeout: 30_000 });
-    await page.goto('/cliente/solicitacoes', { waitUntil: 'domcontentloaded' });
+    await page.goto('/cliente/agendamento', { waitUntil: 'domcontentloaded' });
   }
-  await expect(page.getByRole('heading', { level: 1, name: /Solicitações de agendamento/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Agendamento/ })).toBeVisible();
 }
 
 async function credenciaisDaSessao(page: Page) {
@@ -152,8 +152,8 @@ test('consulta e trata solicitação digital com sessão real e persistência DE
     });
     expect(alteracaoCruzada.status(), 'a sessão não deve alterar com cabeçalho de outra empresa').toBe(403);
 
-    await page.goto('/cliente/solicitacoes', { waitUntil: 'commit' });
-    await expect(page.getByRole('heading', { level: 1, name: /Solicitações de agendamento/ })).toBeVisible();
+    await page.goto('/cliente/agendamento', { waitUntil: 'commit' });
+    await expect(page.getByRole('heading', { level: 1, name: /^Agendamento/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Calendário', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Lista', exact: true }).click();
     const pesquisa = page.getByRole('searchbox', { name: 'Buscar solicitação', exact: true });

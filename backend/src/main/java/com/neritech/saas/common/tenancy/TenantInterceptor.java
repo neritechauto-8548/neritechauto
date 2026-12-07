@@ -38,8 +38,9 @@ public class TenantInterceptor implements HandlerInterceptor {
         log.info("TenantInterceptor processing request: {}", requestURI);
         log.debug("TenantInterceptor processing request: {}", requestURI);
         
-        // Permitir requisições públicas, de autenticação ou de erro sem aplicar tenantFilter
-        if (requestURI.contains("/public/") || requestURI.contains("/checklists/inspecoes/publico/") || requestURI.contains("/propostas-orcamento/publico/") || requestURI.contains("/error") || requestURI.contains("/auth/") || requestURI.contains("/usuarios/me") || requestURI.contains("/logo") || requestURI.startsWith("/v1/backoffice/")) {
+        // O Backoffice global usa sua própria autenticação e autorização.
+        boolean rotaBackoffice = requestURI.startsWith(request.getContextPath() + "/v1/backoffice/");
+        if (rotaBackoffice || requestURI.contains("/public/") || requestURI.contains("/checklists/inspecoes/publico/") || requestURI.contains("/propostas-orcamento/publico/") || requestURI.contains("/error") || requestURI.contains("/auth/") || requestURI.contains("/usuarios/me") || requestURI.contains("/logo")) {
             log.info("Public, Auth or Error request detected, skipping tenant check and filter: {}", requestURI);
             return true;
         }

@@ -22,7 +22,7 @@ walk(menu);
 // Não tratar uma rota conceitual da documentação como uma tela Angular existente.
 const existing = new Set([
   '/home', '/patio', '/cliente/historico-veiculos', '/cliente/indicadores', '/produtos-servicos/recursos', '/cliente/listar', '/cliente/crm', '/cliente/crm/comunicacao', '/cliente/crm/pesquisa',
-  '/agendamento/calendario', '/orcamento/orcamento', '/os',
+  '/cliente/agendamento', '/orcamento/orcamento', '/os',
   '/produtos-servicos/servicos', '/veiculo', '/pdv', '/produtos-servicos/estoque',
   '/fornecedor/compras', '/configuracoes/inventario',
   '/financeiro/contas', '/financeiro/receber', '/financeiro/pagar', '/financeiro/caixa',
@@ -56,6 +56,15 @@ test('não oferece cliques para rotas ausentes e mantém Pátio dentro do produt
   assert.equal(links.find(item => item.fullPath === '/patio')?.disabled, false);
   assert.equal(links.filter(item => !item.disabled).length, 48);
   assert.equal(new Set(links.filter(item => !item.disabled).map(item => item.fullPath)).size, 48);
+});
+
+test('Agendamento no módulo Clientes substitui os atalhos antigos', () => {
+  const clientes = menu.find(item => item.name === 'Clientes');
+  const agendamento = clientes?.children.find(item => item.name === 'Agendamento');
+  assert.equal(agendamento?.route, 'cliente/agendamento');
+  assert.deepEqual(agendamento.permissions.only, ['GERAL_AGENDAMENTO_VISUALIZAR', 'ADMIN']);
+  assert.equal(links.filter(item => item.fullPath === '/cliente/agendamento').length, 1);
+  assert.ok(!links.some(item => ['/agendamento/calendario', '/cliente/solicitacoes'].includes(item.fullPath)));
 });
 
 test('guards cobrem orçamento, calendário, caixa e rotas administrativas', () => {

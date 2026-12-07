@@ -5,13 +5,23 @@ export class ApiError extends Error {
   }
 }
 
-const baseUrl = process.env.NEXT_PUBLIC_BACKOFFICE_API_URL || 'http://localhost:8080';
+const baseUrl = process.env.NEXT_PUBLIC_BACKOFFICE_API_URL || 'http://localhost:8080/api';
+
+function apiBaseUrl() {
+  if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return baseUrl.replace(/^(https?:\/\/)(?:localhost|127\.0\.0\.1)(?=[:/]|$)/, (_, protocol: string) => `${protocol}${hostname}`);
+    }
+  }
+  return baseUrl;
+}
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     const corpoFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
-    response = await fetch(`${baseUrl}${path}`, {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
       ...init,
       credentials: 'include',
       headers: { Accept: 'application/json', ...(init.body && !corpoFormData ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
@@ -30,7 +40,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  const body: unknown = await response.json();
+  if (body && typeof body === 'object' && 'data' in body && 'timestamp' in body && 'message' in body && 'code' in body && 'errors' in body) {
+    return body.data as T;
+  }
+  return body as T;
 }
 
 export type BackofficeIdentity = {

@@ -495,7 +495,7 @@ export class PatioComponent implements OnInit, OnDestroy {
         if (!uncertain) this.pendingReservation = null;
         this.messages.add({ severity: 'warn', summary: uncertain ? 'Confirmação pendente' : 'Reserva recusada',
           detail: uncertain ? 'Confirmação pendente: confira as reservas e tente novamente com a mesma solicitação.' :
-            error.status === 409 ? 'Capacidade esgotada ou agendamento legado incerto. Confira na Agenda.' :
+            error.status === 409 ? 'Capacidade esgotada ou agendamento legado incerto. Confira o horário e o recurso.' :
             'Confira o recurso, a OS e o horário informado.' });
         if (uncertain) this.reload();
       },
