@@ -103,6 +103,25 @@ public class PortalReagendamentoService {
     }
 
     @Transactional(readOnly = true)
+    public List<PortalAgendamentoHistoricoResposta> listarHistorico(PortalEscopo escopo) {
+        return jdbc.query("""
+                select a.id, a.numero_agendamento, a.veiculo_id, v.placa, a.data_agendamento,
+                       a.hora_inicio, a.hora_fim, a.status, a.servicos_solicitados
+                from public.agd_agendamentos a
+                join public.veiculos v on v.id=a.veiculo_id and v.empresa_id=a.empresa_id
+                                      and v.cliente_id=a.cliente_id
+                where a.empresa_id=? and a.cliente_id=?
+                  and a.status in ('CONCLUIDO','NAO_COMPARECEU')
+                order by a.data_agendamento desc, a.hora_inicio desc, a.id desc limit 100
+                """, (rs, row) -> new PortalAgendamentoHistoricoResposta(
+                Long.toString(rs.getLong("id")), rs.getString("numero_agendamento"),
+                Long.toString(rs.getLong("veiculo_id")), rs.getString("placa"),
+                rs.getObject("data_agendamento", LocalDate.class), rs.getObject("hora_inicio", LocalTime.class),
+                rs.getObject("hora_fim", LocalTime.class), rs.getString("status"),
+                rs.getString("servicos_solicitados")), escopo.empresaId(), escopo.clienteId());
+    }
+
+    @Transactional(readOnly = true)
     public List<PortalReagendamentoResposta> listarPortal(PortalEscopo escopo) {
         return jdbc.query(CONSULTA_PORTAL + " where r.empresa_id=? and r.cliente_id=? and r.conta_portal_id=? "
                         + "and r.vinculo_portal_id=? and r.estado_portal <> 'LEGADO' "

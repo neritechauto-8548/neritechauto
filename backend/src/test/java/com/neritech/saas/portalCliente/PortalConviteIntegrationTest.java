@@ -2255,6 +2255,123 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void portalRefleteConclusaoENaoComparecimentoDaAgendaSemPermitirGravacaoPeloCliente() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("AGD12-STATUS-INTERNO");
+        long veiculo = criarVeiculo(oficina, "AGD12S01", "Marca QA", "Veículo status interno");
+        var hoje = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+        var dataConcluido = hoje.plusDays(10);
+        var dataNaoCompareceu = hoje.plusDays(11);
+        var corpoBase = Map.of("veiculoId", veiculo, "servicoDesejado", "Revisão de rotina",
+                "periodoPreferido", "MANHA");
+        var corpoConcluido = new java.util.HashMap<String, Object>(corpoBase);
+        corpoConcluido.put("dataPreferida", dataConcluido.toString());
+        long pedidoConcluido = criarPedidoPortal(oficina, json.writeValueAsString(corpoConcluido));
+        var corpoNaoCompareceu = new java.util.HashMap<String, Object>(corpoBase);
+        corpoNaoCompareceu.put("dataPreferida", dataNaoCompareceu.toString());
+        long pedidoNaoCompareceu = criarPedidoPortal(oficina, json.writeValueAsString(corpoNaoCompareceu));
+        int solicitacoesAntesTentativaDeEstado = jdbc.queryForObject(
+                "select count(*) from public.agd_lista_espera where empresa_id=? and cliente_id=?",
+                Integer.class, oficina.empresaId(), oficina.clienteId());
+        mvc.perform(post("/v1/portal/agendamentos/solicitacoes")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("veiculoId", veiculo,
+                                "servicoDesejado", "Não pode definir estado final",
+                                "dataPreferida", hoje.plusDays(12).toString(), "periodoPreferido", "MANHA",
+                                "status", "NAO_COMPARECEU"))))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from public.agd_lista_espera where empresa_id=? and cliente_id=?",
+                Integer.class, oficina.empresaId(), oficina.clienteId())).isEqualTo(solicitacoesAntesTentativaDeEstado);
+        long agendamentoConcluido = confirmarPedidoPortal(oficina, pedidoConcluido, dataConcluido,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0));
+        long agendamentoNaoCompareceu = confirmarPedidoPortal(oficina, pedidoNaoCompareceu, dataNaoCompareceu,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0));
+
+        mvc.perform(put("/v1/agendamentos/{id}", agendamentoConcluido)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("empresaId", oficina.empresaId(),
+                                "clienteId", oficina.clienteId(), "veiculoId", veiculo,
+                                "dataAgendamento", dataConcluido.toString(), "horaInicio", "09:00:00",
+                                "horaFim", "10:00:00", "status", "NAO_COMPARECEU", "canalAgendamento", "APP"))))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(401, 403));
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class,
+                agendamentoConcluido)).isEqualTo("AGENDADO");
+
+        atualizarStatusAgendamentoInterno(oficina, agendamentoConcluido, veiculo, dataConcluido,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "CONCLUIDO");
+        atualizarStatusAgendamentoInterno(oficina, agendamentoNaoCompareceu, veiculo, dataNaoCompareceu,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "NAO_COMPARECEU");
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("AGD12-OUTRA-OFICINA");
+        long veiculoOutraOficina = criarVeiculo(outraOficina, "AGD12O01", "Marca QA", "Veículo de outra oficina");
+        long historicoOutraOficina = criarAgendamentoPortal(outraOficina, veiculoOutraOficina,
+                hoje.plusDays(10), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0),
+                "Histórico que não pode vazar");
+        atualizarStatusAgendamentoInterno(outraOficina, historicoOutraOficina, veiculoOutraOficina,
+                hoje.plusDays(10), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "CONCLUIDO");
+
+        assertThat(jdbc.queryForObject("select status from public.agd_lista_espera where id=?", String.class, pedidoConcluido))
+                .isEqualTo("AGENDADO");
+        assertThat(jdbc.queryForObject("select status from public.agd_lista_espera where id=?", String.class, pedidoNaoCompareceu))
+                .isEqualTo("AGENDADO");
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, agendamentoConcluido))
+                .isEqualTo("CONCLUIDO");
+        assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?", String.class, agendamentoNaoCompareceu))
+                .isEqualTo("NAO_COMPARECEU");
+        JsonNode listagemPortal = json.readTree(mvc.perform(get("/v1/portal/agendamentos/solicitacoes")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(statusPortal(listagemPortal, pedidoConcluido)).isEqualTo("CONCLUIDO");
+        assertThat(statusPortal(listagemPortal, pedidoNaoCompareceu)).isEqualTo("NAO_COMPARECEU");
+
+        JsonNode historico = json.readTree(mvc.perform(get("/v1/portal/agendamentos/historico")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(statusPortal(historico, agendamentoConcluido)).isEqualTo("CONCLUIDO");
+        assertThat(statusPortal(historico, agendamentoNaoCompareceu)).isEqualTo("NAO_COMPARECEU");
+        assertThat(historico.size()).isEqualTo(2);
+        assertThat(statusPortal(historico, historicoOutraOficina)).isEqualTo("AUSENTE");
+        assertThat(historico.toString()).doesNotContain("observacoesInternas", "problemaRelatado", "atualizadoPor");
+        mvc.perform(get("/v1/portal/agendamentos/historico")
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private long confirmarPedidoPortal(PortalLinkAtivo oficina, long pedidoId,
+            java.time.LocalDate data, java.time.LocalTime inicio, java.time.LocalTime fim) throws Exception {
+        String resultado = mvc.perform(post("/v1/agendamentos/solicitacoes-portal/{id}/confirmar", pedidoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("dataAgendamento", data.toString(),
+                                "horaInicio", inicio.toString(), "horaFim", fim.toString()))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(resultado).path("data").path("agendamentoId").asLong();
+    }
+
+    private void atualizarStatusAgendamentoInterno(PortalLinkAtivo oficina, long agendamentoId, long veiculoId,
+            java.time.LocalDate data, java.time.LocalTime inicio, java.time.LocalTime fim, String status) throws Exception {
+        mvc.perform(put("/v1/agendamentos/{id}", agendamentoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", oficina.empresaId()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("empresaId", oficina.empresaId(),
+                                "clienteId", oficina.clienteId(), "veiculoId", veiculoId,
+                                "dataAgendamento", data.toString(), "horaInicio", inicio.toString(),
+                                "horaFim", fim.toString(), "status", status, "canalAgendamento", "APP"))))
+                .andExpect(status().isOk());
+    }
+
+    private String statusPortal(JsonNode listagem, long pedidoId) {
+        for (JsonNode item : listagem) {
+            if (Long.toString(pedidoId).equals(item.path("id").asText())) return item.path("status").asText();
+        }
+        return "AUSENTE";
+    }
+
+    @Test
     void clienteAceitaSomenteContrapropostaAtualEReservaSoDepoisDoAceite() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("AGD07-ACEITE-CONTRAPROPOSTA");
         PortalLinkAtivo outraOficina = criarVinculoAtivo("AGD07-OUTRA-OFICINA");
@@ -2842,6 +2959,16 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "Revisão agendada");
         long cancelamentoAgendamentoId = criarAgendamentoPortal(oficina, veiculo, dataOriginal.plusDays(2),
                 java.time.LocalTime.of(11, 0), java.time.LocalTime.of(12, 0), "Alinhamento agendado");
+        var dataConcluido = hoje.plusDays(10);
+        var dataNaoCompareceu = hoje.plusDays(11);
+        long agendamentoConcluido = criarAgendamentoPortal(oficina, veiculo, dataConcluido,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "Revisão concluída pela oficina");
+        long agendamentoNaoCompareceu = criarAgendamentoPortal(oficina, veiculo, dataNaoCompareceu,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "Atendimento sem comparecimento");
+        atualizarStatusAgendamentoInterno(oficina, agendamentoConcluido, veiculo, dataConcluido,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "CONCLUIDO");
+        atualizarStatusAgendamentoInterno(oficina, agendamentoNaoCompareceu, veiculo, dataNaoCompareceu,
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), "NAO_COMPARECEU");
 
         Path repositorio = Path.of("").toAbsolutePath().normalize();
         if (!Files.exists(repositorio.resolve("PortalCliente"))) repositorio = repositorio.getParent();
@@ -2890,6 +3017,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_VINCULO_ID", oficina.vinculoId());
             playwrightBuilder.environment().put("PORTAL_E2E_APPOINTMENT_ID", Long.toString(originalId));
             playwrightBuilder.environment().put("PORTAL_E2E_CANCEL_APPOINTMENT_ID", Long.toString(cancelamentoAgendamentoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_COMPLETED_APPOINTMENT_ID", Long.toString(agendamentoConcluido));
+            playwrightBuilder.environment().put("PORTAL_E2E_NO_SHOW_APPOINTMENT_ID", Long.toString(agendamentoNaoCompareceu));
             playwrightBuilder.environment().put("PORTAL_E2E_INTERNAL_CREDENTIAL", oficina.adminInterno());
             playwrightBuilder.environment().put("PORTAL_E2E_TENANT_ID", Long.toString(oficina.empresaId()));
             playwrightBuilder.environment().put("PORTAL_E2E_PREFERRED_DATE", dataPreferida.toString());
@@ -2916,6 +3045,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     Integer.class, novoAgendamentoId)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?",
                     String.class, cancelamentoAgendamentoId)).isEqualTo("CANCELADO");
+            assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?",
+                    String.class, agendamentoConcluido)).isEqualTo("CONCLUIDO");
+            assertThat(jdbc.queryForObject("select status from public.agd_agendamentos where id=?",
+                    String.class, agendamentoNaoCompareceu)).isEqualTo("NAO_COMPARECEU");
             assertThat(jdbc.queryForObject("""
                     select count(*) from public.agd_cancelamentos_portal
                     where agendamento_id=? and empresa_id=? and cliente_id=? and vinculo_portal_id=?

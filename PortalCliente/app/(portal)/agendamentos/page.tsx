@@ -6,7 +6,7 @@ import { CalendarDays, Clock3, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePortalContext } from '@/components/portal-shell';
-import type { PortalAgendamentoCompromisso, PortalCancelamento, PortalPedidoAgendamento, PortalReagendamento, PortalVeiculo, PortalVeiculosPagina } from '@/lib/portal-contract';
+import type { PortalAgendamentoCompromisso, PortalAgendamentoHistorico, PortalCancelamento, PortalPedidoAgendamento, PortalReagendamento, PortalVeiculo, PortalVeiculosPagina } from '@/lib/portal-contract';
 
 function dataHojeEmSaoPaulo() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -55,9 +55,16 @@ const statusLabel: Record<PortalPedidoAgendamento['status'], string> = {
   NOTIFICADO: 'Disponibilidade informada pela oficina',
   CONTRAPROPOSTO: 'Aguardando sua resposta',
   AGENDADO: 'Agendamento realizado',
+  CONCLUIDO: 'Atendimento concluído pela oficina',
+  NAO_COMPARECEU: 'Registrado pela oficina: não compareceu',
   CANCELADO: 'Pedido cancelado',
   RECUSADO: 'Pedido recusado pela oficina',
   EXPIRADO: 'Pedido expirado',
+};
+
+const statusHistoricoLabel: Record<PortalAgendamentoHistorico['status'], string> = {
+  CONCLUIDO: 'Atendimento concluído pela oficina',
+  NAO_COMPARECEU: 'Registrado pela oficina: não compareceu',
 };
 
 export default function AgendamentosPage() {
@@ -66,6 +73,7 @@ export default function AgendamentosPage() {
   const [veiculos, setVeiculos] = useState<PortalVeiculo[]>([]);
   const [pedidos, setPedidos] = useState<PortalPedidoAgendamento[]>([]);
   const [compromissos, setCompromissos] = useState<PortalAgendamentoCompromisso[]>([]);
+  const [historico, setHistorico] = useState<PortalAgendamentoHistorico[]>([]);
   const [reagendamentos, setReagendamentos] = useState<PortalReagendamento[]>([]);
   const [cancelamentos, setCancelamentos] = useState<PortalCancelamento[]>([]);
   const [veiculoId, setVeiculoId] = useState('');
@@ -101,20 +109,22 @@ export default function AgendamentosPage() {
       setErro('');
       const headers = { 'X-Portal-Vinculo': oficina!.vinculoId };
       try {
-        const [pedidosResponse, veiculosResponse, compromissosResponse, reagendamentosResponse, cancelamentosResponse] = await Promise.all([
+        const [pedidosResponse, veiculosResponse, compromissosResponse, historicoResponse, reagendamentosResponse, cancelamentosResponse] = await Promise.all([
           fetch('/api/portal/agendamentos', { cache: 'no-store', signal: controller.signal, headers }),
           fetch('/api/portal/veiculos?page=0&size=100', { cache: 'no-store', signal: controller.signal, headers }),
           fetch('/api/portal/agendamentos/compromissos', { cache: 'no-store', signal: controller.signal, headers }),
+          fetch('/api/portal/agendamentos/historico', { cache: 'no-store', signal: controller.signal, headers }),
           fetch('/api/portal/agendamentos/reagendamentos', { cache: 'no-store', signal: controller.signal, headers }),
           fetch('/api/portal/agendamentos/cancelamentos', { cache: 'no-store', signal: controller.signal, headers }),
         ]);
-        if ([pedidosResponse, veiculosResponse, compromissosResponse, reagendamentosResponse, cancelamentosResponse].some((response) => response.status === 401)) {
+        if ([pedidosResponse, veiculosResponse, compromissosResponse, historicoResponse, reagendamentosResponse, cancelamentosResponse].some((response) => response.status === 401)) {
           router.replace(`/login?next=${encodeURIComponent('/agendamentos')}`);
           return;
         }
-        const [pedidosBody, veiculosBody, compromissosBody, reagendamentosBody, cancelamentosBody] = await Promise.all([
+        const [pedidosBody, veiculosBody, compromissosBody, historicoBody, reagendamentosBody, cancelamentosBody] = await Promise.all([
           pedidosResponse.json().catch(() => null), veiculosResponse.json().catch(() => null),
-          compromissosResponse.json().catch(() => null), reagendamentosResponse.json().catch(() => null),
+          compromissosResponse.json().catch(() => null), historicoResponse.json().catch(() => null),
+          reagendamentosResponse.json().catch(() => null),
           cancelamentosResponse.json().catch(() => null),
         ]);
         if (!pedidosResponse.ok || !Array.isArray(pedidosBody)) {
@@ -129,6 +139,10 @@ export default function AgendamentosPage() {
           setErro(typeof compromissosBody?.message === 'string' ? compromissosBody.message : 'Não foi possível carregar seus próximos agendamentos.');
           return;
         }
+        if (!historicoResponse.ok || !Array.isArray(historicoBody)) {
+          setErro(typeof historicoBody?.message === 'string' ? historicoBody.message : 'Não foi possível carregar seu histórico de agendamentos.');
+          return;
+        }
         if (!reagendamentosResponse.ok || !Array.isArray(reagendamentosBody)) {
           setErro(typeof reagendamentosBody?.message === 'string' ? reagendamentosBody.message : 'Não foi possível carregar suas solicitações de reagendamento.');
           return;
@@ -140,6 +154,7 @@ export default function AgendamentosPage() {
         const disponiveis = (veiculosBody as PortalVeiculosPagina).items;
         setPedidos(pedidosBody as PortalPedidoAgendamento[]);
         setCompromissos(compromissosBody as PortalAgendamentoCompromisso[]);
+        setHistorico(historicoBody as PortalAgendamentoHistorico[]);
         setReagendamentos(reagendamentosBody as PortalReagendamento[]);
         setCancelamentos(cancelamentosBody as PortalCancelamento[]);
         setVeiculos(disponiveis);
@@ -461,6 +476,28 @@ export default function AgendamentosPage() {
                     {erroCancelamento && <div className="portal-error" role="alert">{erroCancelamento}</div>}
                     <div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={respondendo !== null} onClick={() => setCancelamentoSelecionado(null)}>Voltar</Button><Button type="submit" disabled={respondendo !== null}>{respondendo === compromisso.id ? 'Enviando…' : 'Enviar pedido de cancelamento'}</Button></div>
                   </form>}
+                </div>
+              </CardContent>
+            </Card>;
+          })}
+        </div>}
+      </section>
+
+      <section className="portal-appointment-list" aria-labelledby="completed-appointments-heading">
+        <h2 id="completed-appointments-heading">Histórico de agendamentos</h2>
+        {carregando && <p className="portal-status" role="status">Carregando histórico…</p>}
+        {!carregando && !erro && historico.length === 0 && <p>Nenhum atendimento concluído ou não comparecimento registrado para esta oficina.</p>}
+        {!carregando && historico.length > 0 && <div className="portal-vehicle-list" role="list">
+          {historico.map((agendamento) => {
+            const veiculo = veiculos.find((item) => item.id === agendamento.veiculoId);
+            return <Card key={agendamento.id} role="listitem" data-testid={`portal-agendamento-historico-${agendamento.id}`}>
+              <CardContent><span className="portal-icon-tile"><Clock3 size={20} aria-hidden="true" /></span>
+                <div className="portal-vehicle-copy">
+                  <h3>{agendamento.numeroAgendamento}</h3>
+                  <p>{[veiculo?.marca, veiculo?.modelo, agendamento.placa].filter(Boolean).join(' · ')}</p>
+                  <p><time dateTime={`${agendamento.dataAgendamento}T${agendamento.horaInicio}`}>{formatarData(agendamento.dataAgendamento)} · {agendamento.horaInicio.slice(0, 5)}–{agendamento.horaFim.slice(0, 5)}</time></p>
+                  {agendamento.servicosSolicitados && <p>{agendamento.servicosSolicitados}</p>}
+                  <p role="status">{statusHistoricoLabel[agendamento.status]}</p>
                 </div>
               </CardContent>
             </Card>;

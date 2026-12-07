@@ -11,12 +11,15 @@ async function main() {
   const vinculoId = process.env.PORTAL_E2E_VINCULO_ID;
   const appointmentId = process.env.PORTAL_E2E_APPOINTMENT_ID;
   const cancellationAppointmentId = process.env.PORTAL_E2E_CANCEL_APPOINTMENT_ID;
+  const completedAppointmentId = process.env.PORTAL_E2E_COMPLETED_APPOINTMENT_ID;
+  const noShowAppointmentId = process.env.PORTAL_E2E_NO_SHOW_APPOINTMENT_ID;
   const internalCredential = process.env.PORTAL_E2E_INTERNAL_CREDENTIAL;
   const tenantId = process.env.PORTAL_E2E_TENANT_ID;
   const preferredDate = process.env.PORTAL_E2E_PREFERRED_DATE;
   const proposedDate = process.env.PORTAL_E2E_PROPOSED_DATE;
   const expiresAt = process.env.PORTAL_E2E_EXPIRES_AT;
   assert(baseURL && backendURL && screenshot && email && password && vinculoId && appointmentId && cancellationAppointmentId &&
+    completedAppointmentId && noShowAppointmentId &&
     internalCredential && tenantId && preferredDate && proposedDate && expiresAt,
   'Portal rescheduling Playwright configuration is incomplete.');
 
@@ -35,6 +38,18 @@ async function main() {
     await page.locator('#password').fill(password);
     await page.getByRole('button', { name: 'Entrar na minha conta' }).click();
     await page.waitForURL('**/agendamentos', { timeout: 15000 });
+
+    const historyResponse = await page.request.get(`${baseURL}/api/portal/agendamentos/historico`, {
+      headers: { 'X-Portal-Vinculo': vinculoId },
+    });
+    assert.equal(historyResponse.status(), 200);
+    const history = await historyResponse.json();
+    assert.equal(history.find((item) => item.id === completedAppointmentId)?.status, 'CONCLUIDO');
+    assert.equal(history.find((item) => item.id === noShowAppointmentId)?.status, 'NAO_COMPARECEU');
+    await expect(page.getByText('Atendimento concluído pela oficina')).toBeVisible();
+    await expect(page.getByText('Registrado pela oficina: não compareceu')).toBeVisible();
+    await expect(page.locator(`[data-testid="portal-agendamento-historico-${completedAppointmentId}"] button`)).toHaveCount(0);
+    await expect(page.locator(`[data-testid="portal-agendamento-historico-${noShowAppointmentId}"] button`)).toHaveCount(0);
 
     const original = page.locator(`[data-testid="portal-compromisso-${appointmentId}"]`);
     await expect(original).toBeVisible({ timeout: 15000 });
@@ -135,7 +150,7 @@ async function main() {
 
     await fs.mkdir(require('node:path').dirname(screenshot), { recursive: true });
     await page.screenshot({ path: screenshot, fullPage: true });
-    console.log('Portal agenda UI: rescheduling request/acceptance and cancellation request/confirmation passed.');
+    console.log('Portal agenda UI: internal completion/no-show statuses, rescheduling and cancellation passed.');
   } finally {
     await officeApi.dispose();
     await browser.close();

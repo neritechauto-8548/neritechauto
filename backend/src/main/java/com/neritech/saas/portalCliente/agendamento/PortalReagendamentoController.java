@@ -34,6 +34,14 @@ public class PortalReagendamentoController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.listarCompromissos(escopo));
     }
 
+    @GetMapping("/historico")
+    public ResponseEntity<List<PortalAgendamentoHistoricoResposta>> listarHistorico(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.listarHistorico(escopo));
+    }
+
     @GetMapping("/reagendamentos")
     public ResponseEntity<List<PortalReagendamentoResposta>> listarReagendamentos(
             @AuthenticationPrincipal PortalPrincipal principal,

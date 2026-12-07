@@ -48,7 +48,9 @@ public class PortalAgendamentoService {
     public List<PortalSolicitacaoAgendamentoResposta> listar(PortalEscopo escopo) {
         return jdbc.query("""
                 select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
-                       w.observacoes, w.status, w.data_cadastro,
+                       w.observacoes,
+                       case when a.status in ('CONCLUIDO','NAO_COMPARECEU') then a.status else w.status end as status,
+                       w.data_cadastro,
                        a.data_agendamento, a.hora_inicio, a.hora_fim,
                        w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta,
                        w.contraproposta_expira_em, w.versao
@@ -246,7 +248,9 @@ public class PortalAgendamentoService {
     private PortalSolicitacaoAgendamentoResposta obterResposta(PortalEscopo escopo, long id, boolean repetida) {
         return jdbc.queryForObject("""
                 select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
-                       w.observacoes, w.status, w.data_cadastro,
+                       w.observacoes,
+                       case when a.status in ('CONCLUIDO','NAO_COMPARECEU') then a.status else w.status end as status,
+                       w.data_cadastro,
                        a.data_agendamento, a.hora_inicio, a.hora_fim,
                        w.data_contraproposta, w.hora_inicio_contraproposta, w.hora_fim_contraproposta,
                        w.contraproposta_expira_em, w.versao
