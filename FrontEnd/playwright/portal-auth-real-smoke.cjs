@@ -26,9 +26,15 @@ async function main() {
   const noInviteEmail = process.env.PORTAL_E2E_NO_INVITE_EMAIL;
   const noInvitePassword = process.env.PORTAL_E2E_NO_INVITE_PASSWORD;
   const noInviteScreenshot = process.env.PORTAL_E2E_NO_INVITE_SCREENSHOT;
+  const concurrentInviteTokenA = process.env.PORTAL_E2E_CONCURRENT_INVITE_TOKEN_A;
+  const concurrentInviteTokenB = process.env.PORTAL_E2E_CONCURRENT_INVITE_TOKEN_B;
+  const concurrentInviteEmail = process.env.PORTAL_E2E_CONCURRENT_INVITE_EMAIL;
+  const concurrentInviteScreenshotA = process.env.PORTAL_E2E_CONCURRENT_INVITE_SCREENSHOT_A;
+  const concurrentInviteScreenshotB = process.env.PORTAL_E2E_CONCURRENT_INVITE_SCREENSHOT_B;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
-      internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot,
+      internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
+      concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -233,6 +239,70 @@ async function main() {
     await page.screenshot({ path: noInviteScreenshot, fullPage: true });
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL((url) => url.pathname === '/login');
+
+    const activationContextA = await browser.newContext({ locale: 'pt-BR' });
+    const activationContextB = await browser.newContext({ locale: 'pt-BR' });
+    try {
+      const activationPageA = await activationContextA.newPage();
+      const activationPageB = await activationContextB.newPage();
+      await Promise.all([
+        activationPageA.goto(`${baseURL}/convite#token=${concurrentInviteTokenA}`),
+        activationPageB.goto(`${baseURL}/convite#token=${concurrentInviteTokenB}`),
+      ]);
+      await Promise.all([
+        expect(activationPageA.locator('#invite-name')).toBeVisible(),
+        expect(activationPageB.locator('#invite-name')).toBeVisible(),
+      ]);
+      assert.equal(new URL(activationPageA.url()).hash, '', 'The first-time activation token must be removed from browser history.');
+      assert.equal(new URL(activationPageB.url()).hash, '', 'The second activation token must be removed from browser history.');
+      for (const activationPage of [activationPageA, activationPageB]) {
+        await activationPage.locator('#invite-name').fill('Cliente Ativado Concorrentemente');
+        await activationPage.locator('#invite-password').fill('frase de ativação concorrente do Portal 2026');
+        await activationPage.locator('#invite-confirmation').fill('frase de ativação concorrente do Portal 2026');
+        await activationPage.getByLabel(/Confirmo que sou o titular deste convite/).check();
+      }
+
+      let requestCount = 0;
+      let releaseActivations;
+      const bothRequestsReady = new Promise(resolve => { releaseActivations = resolve; });
+      const synchronizeActivation = async route => {
+        requestCount += 1;
+        if (requestCount === 2) releaseActivations();
+        await bothRequestsReady;
+        await route.continue();
+      };
+      await Promise.all([
+        activationPageA.route('**/api/portal/convites/ativar', synchronizeActivation),
+        activationPageB.route('**/api/portal/convites/ativar', synchronizeActivation),
+      ]);
+      const activationResponseA = activationPageA.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/convites/ativar');
+      const activationResponseB = activationPageB.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/convites/ativar');
+      await Promise.all([
+        activationPageA.getByRole('button', { name: /Ativar meu acesso/ }).click(),
+        activationPageB.getByRole('button', { name: /Ativar meu acesso/ }).click(),
+      ]);
+      const [responseA, responseB] = await Promise.all([activationResponseA, activationResponseB]);
+      const statuses = [responseA.status(), responseB.status()];
+      assert.equal(statuses.filter(status => status === 200).length, 1, `Exactly one concurrent activation must succeed; received ${statuses.join(', ')}.`);
+      assert.equal(statuses.filter(status => status === 409).length, 1, `The second activation must conflict; received ${statuses.join(', ')}.`);
+      const winner = statuses[0] === 200 ? activationPageA : activationPageB;
+      const loser = statuses[0] === 200 ? activationPageB : activationPageA;
+      await Promise.all([
+        winner.waitForURL(url => url.pathname === '/inicio', { timeout: 30_000 }),
+        expect(loser.locator('.invite-error')).toContainText(/já foi utilizado|não está mais disponível/i),
+      ]);
+      await Promise.all([
+        activationPageA.screenshot({ path: concurrentInviteScreenshotA, fullPage: true }),
+        activationPageB.screenshot({ path: concurrentInviteScreenshotB, fullPage: true }),
+      ]);
+      const winnerSession = await winner.request.get(`${baseURL}/api/portal/sessao`);
+      assert.equal(winnerSession.status(), 200, 'The successful activation must establish a Portal session.');
+      assert.equal((await winnerSession.json()).conta.email, concurrentInviteEmail);
+      const loserSession = await loser.request.get(`${baseURL}/api/portal/sessao`);
+      assert.equal(loserSession.status(), 401, 'The rejected activation must not establish a Portal session.');
+    } finally {
+      await Promise.all([activationContextA.close(), activationContextB.close()]);
+    }
     await context.close();
   } finally {
     await browser.close();

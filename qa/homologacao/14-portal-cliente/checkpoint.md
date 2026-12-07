@@ -203,3 +203,13 @@
 - **Evidência/matriz:** CT-ID-012 `APROVADO`, `evidencias/l1-ct-id-012-email-sem-convite.md`, captura `evidencias/ui/portal-sem-convite-real.png`. Total **61/170 APROVADOS, 109 PENDENTES, 0 REPROVADOS**.
 - **Próximo controle:** CT-ID-013 — dois convites simultâneos não duplicam conta. Homologação integral do Portal permanece NO-GO.
 - **Ambientes:** somente PostgreSQL efêmero/Testcontainers; DEV persistente, HML e PRD não foram usados.
+
+
+### Continuidade — CT-ID-013, ativação concorrente, 07/12/2026 05:55 UTC
+
+- **Cenário:** dois convites independentes, de empresas diferentes, para o mesmo e-mail foram abertos em contextos isolados de navegador e enviados simultaneamente pela rota BFF real.
+- **Resultado:** uma ativação HTTP 200 e outra 409; sessão da vencedora retornou 200 e a da tentativa rejeitada 401. PostgreSQL confirmou uma conta, uma auditoria `CONTA_ATIVADA`, estados de convite `CONSUMIDO`/`EMITIDO` e vínculos `ATIVO`/`PENDENTE_ACEITE`.
+- **Validação:** Testcontainers PostgreSQL 16.16, Flyway V390; Playwright integrado 1/1 passou, teste 54,693 s, Maven 58,188 s. `npm run typecheck`, `node --check` e `git diff --check` passaram. A primeira tentativa falhou só na expectativa de texto: o BFF retorna erro neutro; a asserção foi alinhada ao contrato e o reteste passou.
+- **Evidência/matriz:** CT-ID-013 `APROVADO`, `evidencias/l1-ct-id-013-ativacao-concorrente.md`, capturas `evidencias/ui/portal-ativacao-concorrente-a.png` e `...-b.png`. Total **62/170 APROVADOS, 108 PENDENTES, 0 REPROVADOS**.
+- **Próxima pendência:** CT-ID-018 — recuperação de conta existente e inexistente retorna resposta neutra. Homologação integral do Portal permanece NO-GO.
+- **Ambientes:** somente PostgreSQL efêmero/Testcontainers; DEV persistente, HML e PRD não foram usados.
