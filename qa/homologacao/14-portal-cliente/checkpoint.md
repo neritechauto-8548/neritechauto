@@ -491,4 +491,5 @@
 - **Evidência:** `evidencias/l3-ct-pat-006-esperas-registradas.md`.
 - **Matriz:** CT-PAT-006 `APROVADO`; total **95/168 aplicáveis aprovados, 72 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** Testcontainers isolado; nenhum dado persistente DEV, HML ou PRD foi gravado.
+- **Git:** implementação, testes e evidências publicados no commit `ea5e5126` em `neritech/master`; demais alterações locais permanecem fora deste commit.
 - **Próximo controle executável:** CT-PAT-007 — execução real exibida.
