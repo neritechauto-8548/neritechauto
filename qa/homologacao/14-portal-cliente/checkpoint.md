@@ -628,3 +628,14 @@
 - **Matriz:** CT-PAT-019 `APROVADO`; **108/168 critérios aplicáveis aprovados, 59 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** banco efêmero Testcontainers; nenhuma escrita persistente em DEV/HML/PRD; trigger e função removidos ao final do teste.
 - **Próximo controle:** CT-PAT-020 — associação OS/atividade consistente.
+
+### Continuidade — CT-PAT-020, associação OS/atividade, 07/12/2026
+
+- **Base/branch:** `neritech/master`, CT-PAT-019 publicado no commit `9715e290`.
+- **Defeito/correção:** teste reproduziu HTTP 200 ao trocar cliente/veículo da atividade sem atualizar a OS. `PatioAtividadeService` agora bloqueia a OS vinculada durante a edição e responde 409 quando a identidade cliente/veículo seria separada ou já está divergente. A atualização de outros campos preserva o caminho normal.
+- **Validação:** `PortalConviteIntegrationTest#atividadeVinculadaMantemClienteEVeiculoDaOrdemDeServico` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 39,42 s, Maven 44,634 s. Criar atividade com geração de OS persistiu empresa/cliente/veículo/status/número correspondentes; tentativa autenticada de mudar cliente/veículo recebeu 409 e a versão/dados de OS permaneceram intactos. No teste inicial, 200 confirmou a falha antes da correção; depois do ajuste, 409 validou a proteção.
+- **Evidência:** `evidencias/l3-ct-pat-020-associacao-os-atividade.md`.
+- **Regressão direcionada:** CT-PAT-018 foi reexecutado porque a correção afeta a atualização de atividade; `recepcaoEntregaConcorrentesEAtualizacaoComVersaoAntigaSaoTratadas` passou 1/1 em 39,55 s (método), 43,539 s Maven. Evidência anterior atualizada; testes não relacionados não foram repetidos.
+- **Matriz:** CT-PAT-020 `APROVADO`; **109/168 critérios aplicáveis aprovados, 58 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** Testcontainers efêmero, sem escrita DEV/HML/PRD persistente; sem migration. A compilação e consulta SQL do teste exigiram correções de autoria antes da execução vermelha que confirmou o defeito.
+- **Próximo controle executável:** CT-PAT-021 — cliente, veículo e empresa cruzados negados.

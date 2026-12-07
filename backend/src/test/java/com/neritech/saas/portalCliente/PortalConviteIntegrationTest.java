@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -1981,6 +1982,74 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             jdbc.execute("DROP TRIGGER IF EXISTS " + triggerName + " ON public.patio_atividade_eventos");
             jdbc.execute("DROP FUNCTION IF EXISTS public." + functionName + "()");
         }
+    }
+
+    @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    void atividadeVinculadaMantemClienteEVeiculoDaOrdemDeServico() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT20-ASSOCIACAO");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT2001", "Marca Associação", "Modelo Associação");
+        long statusId = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA associação',current_date,'ATIVO',current_timestamp,0)
+                returning id
+                """, Long.class, oficina.empresaId(), "PAT20" + oficina.empresaId());
+        LocalDateTime entrada = LocalDateTime.now().withNano(0);
+        LocalDateTime saida = entrada.plusHours(3);
+        var respostaCriacao = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculoId, "orcamentistaId", funcionarioId,
+                                "statusOSId", statusId, "dataEntrada", entrada,
+                                "saidaPrevista", saida, "gerarOrdemServico", true))))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode atividadeCriada = json.readTree(respostaCriacao.getResponse().getContentAsString()).path("data");
+        long atividadeId = atividadeCriada.path("id").asLong();
+        long ordemServicoId = atividadeCriada.path("ordemServicoId").asLong();
+        assertThat(ordemServicoId).isPositive();
+        assertThat(atividadeCriada.path("numeroOS").asText()).isNotBlank();
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividades a
+                join public.ordens_servico os on os.empresa_id=a.empresa_id and os.id=a.ordem_servico_id
+                where a.empresa_id=? and a.id=? and os.id=?
+                  and a.cliente_id=os.cliente_id and a.veiculo_id=os.veiculo_id
+                  and a.status_os_id=os.status_id and os.numero_os=?
+                """, Integer.class, oficina.empresaId(), atividadeId, ordemServicoId,
+                atividadeCriada.path("numeroOS").asText())).isEqualTo(1);
+
+        long outroCliente = cliente(oficina.empresaId(), "pat20-outro-cliente-" + oficina.empresaId() + "@example.invalid");
+        long outroVeiculo = jdbc.queryForObject("""
+                insert into public.veiculos
+                    (empresa_id,cliente_id,placa,marca_informada,modelo_informado,
+                     versao_informada,ano_fabricacao_informado,ano_modelo_informado,
+                     quilometragem_atual,status,data_cadastro)
+                values (?,?,'PAT2099','Outra marca','Outro modelo','Versão QA',2020,2021,100,'ATIVO',now())
+                returning id
+                """, Long.class, oficina.empresaId(), outroCliente);
+        mvc.perform(put("/v1/patio/atividades/{id}", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", outroCliente,
+                                "veiculoId", outroVeiculo, "orcamentistaId", funcionarioId,
+                                "statusOSId", statusId, "dataEntrada", entrada,
+                                "saidaPrevista", saida, "versao", 0))))
+                .andExpect(status().isConflict());
+
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividades a
+                join public.ordens_servico os on os.empresa_id=a.empresa_id and os.id=a.ordem_servico_id
+                where a.empresa_id=? and a.id=? and a.cliente_id=os.cliente_id
+                  and a.veiculo_id=os.veiculo_id and a.cliente_id=? and a.veiculo_id=?
+                  and a.versao=0 and os.status_id=a.status_os_id
+                """, Integer.class, oficina.empresaId(), atividadeId, oficina.clienteId(), veiculoId)).isEqualTo(1);
     }
 
     @Test

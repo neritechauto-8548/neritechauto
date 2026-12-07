@@ -263,6 +263,7 @@ public class PatioAtividadeService {
     public Atividade atualizar(long id, AtualizarAtividade request) {
         long empresa = TenantAccess.requireCurrent(); long usuarioId = usuarioAtual(empresa).getId();
         Atividade atual = buscar(id);
+        validarAssociacaoOrdem(empresa, atual, request);
         validarReferencias(empresa, request.clienteId(), request.veiculoId(), request.orcamentistaId(), request.statusOSId());
         if (!Objects.equals(atual.orcamentistaId(), request.orcamentistaId())) {
             exigirFuncionarioAtivo(empresa, request.orcamentistaId());
@@ -293,6 +294,28 @@ public class PatioAtividadeService {
         evento(empresa, id, usuarioId, "ATUALIZADA", "Correção v" + atual.versao() + "→v"
                 + (atual.versao() + 1) + "; campos: " + detalheAlteracoes);
         return buscar(id);
+    }
+
+    private void validarAssociacaoOrdem(long empresa, Atividade atividade, AtualizarAtividade request) {
+        if (atividade.ordemServicoId() == null) return;
+        List<OrdemAssociada> ordens = jdbc.query("""
+                select cliente_id, veiculo_id from ordens_servico
+                where empresa_id=? and id=? for update
+                """, (rs, row) -> new OrdemAssociada(rs.getLong("cliente_id"), rs.getLong("veiculo_id")),
+                empresa, atividade.ordemServicoId());
+        if (ordens.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A ordem de serviço vinculada não está disponível; atualize o Pátio antes de editar.");
+        }
+        OrdemAssociada ordem = ordens.getFirst();
+        boolean associacaoJaInconsistente = !Objects.equals(atividade.clienteId(), ordem.clienteId())
+                || !Objects.equals(atividade.veiculoId(), ordem.veiculoId());
+        boolean tentativaDeTrocarAssociacao = !Objects.equals(request.clienteId(), ordem.clienteId())
+                || !Objects.equals(request.veiculoId(), ordem.veiculoId());
+        if (associacaoJaInconsistente || tentativaDeTrocarAssociacao) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cliente e veículo de atividade vinculada devem permanecer iguais aos da OS; altere a ordem de serviço vinculada.");
+        }
     }
 
     @Transactional
@@ -560,6 +583,7 @@ public class PatioAtividadeService {
     private record EntregaContexto(String estado, Long ordemServicoId, LocalDateTime saidaReal,
             LocalDateTime dataEntrega, String ordemStatusCodigo) {}
     private record CancelamentoContexto(String estado, int versao) {}
+    private record OrdemAssociada(Long clienteId, Long veiculoId) {}
     public record ClienteOpcao(Long id,String nome){}
     public record VeiculoOpcao(Long id,Long clienteId,String placa,String modelo){}
     public record StatusOpcao(Long id,String nome,String cor,String codigo){}
