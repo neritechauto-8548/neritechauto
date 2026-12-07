@@ -255,6 +255,39 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 45, unit = TimeUnit.SECONDS)
+    void aceiteConcorrenteDoMesmoConviteConsomeUmaUnicaVez() throws Exception {
+        PortalLinkAtivo conta = criarVinculoAtivo("CONVITE-RACE");
+        long empresaNova = empresa("CONVITE-RACE-B");
+        long clienteNovo = cliente(empresaNova, conta.email());
+        String adminNovo = login(empresaNova, "admin-convite-race-" + empresaNova + "@example.invalid", "ADMIN");
+        String vinculo = emitirConvite(adminNovo, empresaNova, clienteNovo, conta.email());
+        String token = tokenOutbox(Long.parseLong(vinculo));
+        long conviteId = jdbc.queryForObject("select id from convites_portal where token_digest=?", Long.class,
+                tokensDigest(token));
+
+        HttpRequest primeira = requestPostJson("/v1/portal/convites/aceitar", Map.of(
+                "Authorization", "Bearer " + conta.credencial()), Map.of("token", token));
+        HttpRequest segunda = requestPostJson("/v1/portal/convites/aceitar", Map.of(
+                "Authorization", "Bearer " + conta.credencial()), Map.of("token", token));
+        List<HttpResponse<String>> respostas = postarEmParalelo(primeira, segunda);
+        List<Integer> codigos = respostas.stream().map(HttpResponse::statusCode).toList();
+        assertThat(codigos.stream().filter(codigo -> codigo == 204).count()).isEqualTo(1);
+        assertThat(codigos.stream().filter(codigo -> codigo >= 400).count()).isEqualTo(1);
+        assertThat(codigos.stream().filter(codigo -> codigo >= 400).findFirst().orElseThrow()).isIn(409, 410);
+        assertThat(jdbc.queryForObject("select estado from convites_portal where id=?", String.class, conviteId))
+                .isEqualTo("CONSUMIDO");
+        assertThat(jdbc.queryForObject("select count(*) from auditoria_portal where vinculo_id=? and acao='VINCULO_ACEITO'",
+                Integer.class, Long.parseLong(vinculo))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?", String.class,
+                Long.parseLong(vinculo))).isEqualTo("ATIVO");
+        assertThat(jdbc.queryForObject("select versao from vinculos_portal where id=?", Integer.class,
+                Long.parseLong(vinculo))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from contas_portal where email_normalizado=?", Integer.class,
+                conta.email())).isEqualTo(1);
+    }
+
+    @Test
     void vinculoESeletorNaoConfiavelIsolaVeiculosEEstadosInativosBloqueiamDados() throws Exception {
         PortalLinkAtivo oficinaA = criarVinculoAtivo("ESCOPO-A");
         PortalLinkAtivo oficinaB = criarVinculoAtivo("ESCOPO-B");

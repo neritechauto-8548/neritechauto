@@ -184,3 +184,13 @@
 - **Próxima pendência:** CT-ID-010 — consumo concorrente de convite ocorre uma única vez; controles de concorrência de consumo, e-mail sem convite, duplicidade e expiração permanecem independentes.
 - **Ambientes:** somente Testcontainers efêmero; DEV persistente, HML e PRD não foram usados.
 - **Parecer:** NO-GO integral; 111 controles permanecem pendentes.
+
+
+### Continuidade — CT-ID-010, consumo concorrente, 07/12/2026 05:39 UTC
+
+- **Teste:** duas chamadas HTTP reais aceitaram em paralelo o mesmo convite com a mesma sessão. Resultado: um HTTP 204 e um 409/410. PostgreSQL registrou convite `CONSUMIDO`, vínculo `ATIVO` e versão 1, uma auditoria de aceite e uma conta única.
+- **Validação:** PostgreSQL 16.16 efêmero/Testcontainers, Flyway V390; 1/1 teste passou, teste 42,40 s e Maven 51,455 s.
+- **Matriz/evidência:** CT-ID-010 `APROVADO` com resultado independente em `evidencias/l1-ct-id-010-concorrencia-convite.md`. Total **60/170 APROVADOS, 110 PENDENTES, 0 REPROVADOS**.
+- **Próxima pendência:** CT-ID-012 — e-mail coincidente sem convite não cria nem ativa vínculo; seguir para concorrência de emissão/conta e os controles restantes.
+- **Ambientes:** somente PostgreSQL efêmero; DEV persistente, HML e PRD não foram usados.
+- **Parecer:** NO-GO integral; 110 controles permanecem pendentes.
