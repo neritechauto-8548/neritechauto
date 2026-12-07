@@ -692,3 +692,13 @@
 - **Matriz:** CT-PAT-025 `APROVADO`; **114/168 critérios aplicáveis aprovados, 53 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Ambiente:** somente PostgreSQL/Testcontainers efêmero; sem escrita persistente DEV/HML/PRD e sem migration.
 - **Próximo controle executável:** CT-PAT-026 — status customizado sem mapeamento não inventa etapa.
+
+### Continuidade — CT-PAT-026, status customizado sem etapa inventada, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após CT-PAT-025.
+- **Validação API/DB:** `PortalConviteIntegrationTest#statusCustomizadoSemMapeamentoNaoInventaEtapaNoPortal` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 37,78 s, Maven 46,791 s. Status `PAT26_CUSTOM` e OS foram mantidos no banco, mas não projetados; a OS com status conhecido foi retornada como `PRONTO_RETIRADA`.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1, com sessão Portal, backend, Next.js e Chromium reais; método 92,42 s, Maven 96 s. BFF e tela omitiram o número e o nome do status customizado. Build isolado do Next passou.
+- **Evidência:** `evidencias/l3-ct-pat-026-status-customizado.md`. Captura visual de CT-PAT-025 foi reutilizada, pois não houve alteração de apresentação; artefatos sobrescritos pelo E2E foram restaurados.
+- **Matriz:** CT-PAT-026 `APROVADO`; **115/168 critérios aplicáveis aprovados, 52 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral segue NO-GO.
+- **Ambiente:** somente Testcontainers efêmero; nenhuma escrita persistente DEV/HML/PRD e sem migration.
+- **Próximo controle executável:** CT-PAT-027 — histórico do Portal em ordem cronológica.
