@@ -536,4 +536,5 @@
 - **Evidência:** `evidencias/l3-ct-pat-010-fechamento-nao-entrega.md`. Sem alterações de produção.
 - **Matriz:** CT-PAT-010 `APROVADO`; total **99/168 aplicáveis aprovados, 68 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD.
+- **Git:** teste financeiro, evidência e matriz publicados no commit `386dfb45` em `neritech/master`.
 - **Próximo controle executável:** CT-PAT-011 — pronto para retirada explícito.
