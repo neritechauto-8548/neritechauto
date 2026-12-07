@@ -9,7 +9,7 @@ export function PortalHeader({authenticated=false}:{authenticated?:boolean}){
   const [exiting,setExiting]=useState(false);
   async function logout(){
     setExiting(true);
-    try{await fetch('/api/portal/logout',{method:'POST',cache:'no-store'});}
+    try{await fetch('/api/portal/logout',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store'});}
     finally {router.replace('/login');router.refresh();}
   }
   return <header className="portal-header"><div className="container header-inner">

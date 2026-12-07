@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
-export const COOKIE_NAME = 'nt_customer_access';
+export const COOKIE_NAME = 'nt_portal_session';
+const LEGACY_COOKIE_NAME = 'nt_customer_access';
 const noStore = { 'Cache-Control':'no-store, private', 'X-Content-Type-Options':'nosniff' };
 
 export function json(data: unknown, status=200) {
@@ -18,14 +19,42 @@ export function safeError(status: number): string {
     default: return 'Serviço temporariamente indisponível. Tente novamente.';
   }
 }
+export function safePortalError(status: number): string {
+  switch (status) {
+    case 400: case 422: return 'Confira os dados informados e tente novamente.';
+    case 401: return 'Sua sessão expirou. Entre novamente.';
+    case 403: return 'Você não tem acesso a esse vínculo ou recurso.';
+    case 404: return 'Não encontramos a informação autorizada solicitada.';
+    case 409: return 'Os dados foram alterados. Atualize a página e tente novamente.';
+    case 429: return 'Muitas tentativas. Aguarde antes de tentar novamente.';
+    default: return 'Serviço temporariamente indisponível. Tente novamente.';
+  }
+}
+export function safeLoginError(status: number): string {
+  if (status === 401) return 'E-mail ou senha inválidos.';
+  return safePortalError(status);
+}
 export function sameOrigin(req: NextRequest): boolean {
   const origin = req.headers.get('origin');
-  if (!origin) return false;
-  try { return new URL(origin).host === req.nextUrl.host && new URL(origin).protocol === req.nextUrl.protocol; }
-  catch { return false; }
+  const requestUrl = new URL(req.url);
+  const requestHost = req.headers.get('host') ?? req.nextUrl.host;
+  const expectedOrigin = `${requestUrl.protocol}//${requestHost}`;
+  if (origin) {
+    try { return new URL(origin).origin === expectedOrigin; }
+    catch { return false; }
+  }
+  const referer = req.headers.get('referer');
+  if (referer) {
+    try { return new URL(referer).origin === expectedOrigin; }
+    catch { return false; }
+  }
+  const fetchSite = req.headers.get('sec-fetch-site');
+  if (fetchSite) return fetchSite === 'same-origin';
+  // Cross-origin browser fetches with JSON require a CORS preflight, which this BFF does not grant.
+  return req.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() === 'application/json';
 }
 export function validId(id: string): boolean {
-  return /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id));
+  return /^[1-9]\d{0,18}$/.test(id);
 }
 export function endpoint(envName: string, id?: string): string | null {
   const path=process.env[envName];
@@ -42,18 +71,20 @@ export function tokenEndpoint(envName: string, token: string): string | null {
   return path.includes('{token}') ? path.replace('{token}', encodeURIComponent(token)) : path.replace(/\/$/, '') + '/' + encodeURIComponent(token);
 }
 export async function requestBackend(
-  endpointPath:string, options:{method?:'GET'|'POST';body?:unknown;token?:string}
+  endpointPath:string, options:{method?:'GET'|'POST'|'PATCH';body?:unknown;token?:string;vinculoId?:string}
 ):Promise<{status:number;data:unknown}> {
   const root=process.env.PORTAL_BACKEND_URL;
   if (!root) return {status:503,data:null};
   try {
     const rootUrl=new URL(root);
     const local=['localhost','127.0.0.1'].includes(rootUrl.hostname);
-    if (rootUrl.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && local && rootUrl.protocol === 'http:')) {
+    const localHttpAllowed = process.env.NODE_ENV !== 'production' || process.env.PORTAL_E2E_LOCAL_HTTP === 'true';
+    if (rootUrl.protocol !== 'https:' && !(localHttpAllowed && local && rootUrl.protocol === 'http:')) {
       return {status:503,data:null};
     }
     if (rootUrl.username || rootUrl.password || rootUrl.search || rootUrl.hash) return {status:503,data:null};
     if (!endpointPath.startsWith('/') || endpointPath.startsWith('//')) return {status:503,data:null};
+    if (options.vinculoId && !validId(options.vinculoId)) return {status:400,data:null};
     const basePath=rootUrl.pathname.replace(/\/$/,'');
     const url=new URL(basePath+endpointPath,rootUrl.origin);
     if (url.origin !== rootUrl.origin) return {status:503,data:null};
@@ -65,6 +96,7 @@ export async function requestBackend(
         'Accept':'application/json',
         ...(options.body !== undefined ? {'Content-Type':'application/json'} : {}),
         ...(options.token ? {Authorization:'Bearer '+options.token} : {}),
+        ...(options.vinculoId ? {'X-Portal-Vinculo':options.vinculoId} : {}),
       },
       body:options.body !== undefined?JSON.stringify(options.body):undefined,
       redirect:'manual',
@@ -75,15 +107,28 @@ export async function requestBackend(
     return {status:response.status,data};
   } catch { return {status:503,data:null}; }
 }
-export async function accessToken():Promise<string|null>{
+export async function portalCredential():Promise<string|null>{
   const cookieStore=await cookies();
   return cookieStore.get(COOKIE_NAME)?.value ?? null;
 }
-export function sessionAge(): number {
-  const value=Number(process.env.PORTAL_SESSION_MAX_AGE_SECONDS ?? '3600');
-  return Number.isFinite(value)?Math.min(3600,Math.max(300,Math.floor(value))):3600;
+export async function accessToken():Promise<string|null>{
+  const cookieStore=await cookies();
+  return cookieStore.get(LEGACY_COOKIE_NAME)?.value ?? null;
+}
+export function sessionAge(expiresAt: string): number {
+  const expiry = Date.parse(expiresAt);
+  if (!Number.isFinite(expiry)) return 0;
+  const remaining = Math.floor((expiry - Date.now()) / 1000);
+  if (remaining <= 0) return 0;
+  const configured = Number(process.env.PORTAL_SESSION_MAX_AGE_SECONDS ?? '3600');
+  const maximum = Number.isFinite(configured) ? Math.min(3600, Math.max(300, Math.floor(configured))) : 3600;
+  return Math.min(remaining, maximum);
 }
 export function clearSession(response:NextResponse):NextResponse{
+  response.cookies.set(LEGACY_COOKIE_NAME,'',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0});
+  return response;
+}
+export function clearPortalSession(response:NextResponse):NextResponse{
   response.cookies.set(COOKIE_NAME,'',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0});
   return response;
 }

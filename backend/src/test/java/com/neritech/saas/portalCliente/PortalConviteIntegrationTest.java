@@ -9,8 +9,11 @@ import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,6 +22,14 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Map;
+import java.net.ServerSocket;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "neritech.portal.url-base=https://portal.test.invalid"
 })
 class PortalConviteIntegrationTest extends AbstractIntegrationTest {
+    @LocalServerPort int serverPort;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -284,20 +296,107 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    @Timeout(value = 300, unit = TimeUnit.SECONDS)
+    @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
+    void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
+        String identificador = "PW";
+        PortalLinkAtivo oficina = criarVinculoAtivo(identificador);
+        criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
+
+        Path diretorio = Path.of("").toAbsolutePath().normalize();
+        Path repositorio = Files.exists(diretorio.resolve("PortalCliente")) ? diretorio : diretorio.getParent();
+        Path portal = repositorio.resolve("PortalCliente");
+        Path frontend = repositorio.resolve("FrontEnd");
+        Path executor = frontend.resolve("playwright/portal-auth-real-smoke.cjs");
+        Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
+        Files.createDirectories(screenshot.getParent());
+
+        int frontendPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            frontendPort = socket.getLocalPort();
+        }
+        Path log = Files.createTempFile("portal-next-e2e-", ".log");
+        String nextBin = portal.resolve("node_modules/next/dist/bin/next").toString();
+        ProcessBuilder buildBuilder = new ProcessBuilder("node", nextBin, "build")
+                .directory(portal.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(log.toFile());
+        buildBuilder.environment().put("NEXT_TELEMETRY_DISABLED", "1");
+        buildBuilder.environment().put("PORTAL_E2E_ISOLATED_BUILD", "true");
+        Process build = buildBuilder.start();
+        boolean buildTerminado = build.waitFor(180, TimeUnit.SECONDS);
+        if (!buildTerminado) {
+            build.destroyForcibly();
+            throw new AssertionError("Build isolado do Portal não terminou em 180 segundos.");
+        }
+        if (build.exitValue() != 0) throw new AssertionError("Build isolado do Portal falhou: " + Files.readString(log));
+
+        ProcessBuilder portalServerBuilder = new ProcessBuilder("node", nextBin,
+                "start", "--hostname", "127.0.0.1", "--port", Integer.toString(frontendPort))
+                .directory(portal.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()));
+        portalServerBuilder.environment().put("PORTAL_BACKEND_URL", "http://127.0.0.1:" + serverPort);
+        portalServerBuilder.environment().put("NEXT_TELEMETRY_DISABLED", "1");
+        portalServerBuilder.environment().put("PORTAL_E2E_ISOLATED_BUILD", "true");
+        portalServerBuilder.environment().put("PORTAL_E2E_LOCAL_HTTP", "true");
+        Process portalServer = portalServerBuilder.start();
+        try {
+            aguardarPortalPronto(portalServer, frontendPort, log);
+            ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
+                    .directory(frontend.toFile())
+                    .redirectErrorStream(true);
+            playwrightBuilder.environment().put("PORTAL_E2E_BASE_URL", "http://127.0.0.1:" + frontendPort);
+            playwrightBuilder.environment().put("PORTAL_E2E_EMAIL", oficina.email());
+            playwrightBuilder.environment().put("PORTAL_E2E_PASSWORD", oficina.senha());
+            playwrightBuilder.environment().put("PORTAL_E2E_SCREENSHOT", screenshot.toString());
+            Process playwright = playwrightBuilder.start();
+            boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
+            if (!terminou) {
+                playwright.destroyForcibly();
+                throw new AssertionError("Playwright não terminou dentro de 120 segundos.");
+            }
+            String saida = new String(playwright.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(playwright.exitValue()).as("saída Playwright: " + saida).isZero();
+            assertThat(Files.exists(screenshot)).isTrue();
+        } finally {
+            portalServer.destroy();
+            if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();
+            Files.deleteIfExists(log);
+        }
+    }
+
+    private void aguardarPortalPronto(Process servidor, int porta, Path log) throws Exception {
+        long limite = System.nanoTime() + Duration.ofSeconds(90).toNanos();
+        while (System.nanoTime() < limite && servidor.isAlive()) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress("127.0.0.1", porta), 500);
+                return;
+            } catch (java.io.IOException ignored) {
+                // O servidor ainda está iniciando.
+            }
+            Thread.sleep(500);
+        }
+        String detalhes = Files.exists(log) ? Files.readString(log) : "sem log do Next";
+        throw new AssertionError("Portal Next não ficou pronto: " + detalhes);
+    }
+
     private PortalLinkAtivo criarVinculoAtivo(String identificador) throws Exception {
         long empresaId = empresa(identificador);
         String email = "cliente-" + identificador.toLowerCase() + "-" + empresaId + "@example.invalid";
+        String senha = "frase externa segura " + identificador + " 2026";
         long clienteId = cliente(empresaId, email);
         String admin = login(empresaId, "admin-" + identificador.toLowerCase() + "-" + empresaId + "@example.invalid", "ADMIN");
         String vinculoId = emitirConvite(admin, empresaId, clienteId, email);
         String token = tokenOutbox(Long.parseLong(vinculoId));
         var ativacao = mvc.perform(post("/v1/portal/auth/ativar").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("token", token, "nome", "Cliente " + identificador,
-                                "senha", "frase externa segura " + identificador + " 2026", "aceite", true))))
+                                "senha", senha, "aceite", true))))
                 .andExpect(status().isOk()).andReturn();
         String credencial = json.readTree(ativacao.getResponse().getContentAsString()).path("credencial").asText();
         assertThat(credencial).isNotBlank();
-        return new PortalLinkAtivo(empresaId, clienteId, vinculoId, email, credencial, admin);
+        return new PortalLinkAtivo(empresaId, clienteId, vinculoId, email, senha, credencial, admin);
     }
 
     private void criarVeiculo(PortalLinkAtivo oficina, String placa, String marca, String modelo) {
@@ -311,7 +410,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 """, Long.class, oficina.empresaId(), oficina.clienteId(), placa, marca, modelo);
     }
 
-    private record PortalLinkAtivo(long empresaId, long clienteId, String vinculoId, String email,
+    private record PortalLinkAtivo(long empresaId, long clienteId, String vinculoId, String email, String senha,
                                    String credencial, String adminInterno) {
     }
 

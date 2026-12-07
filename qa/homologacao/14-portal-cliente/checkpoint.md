@@ -15,11 +15,11 @@
 
 ## Gate atual e continuidade
 
-- L0 e L1-A/B/C concluídos; identidade, sessão, convites, ativação, aceite e ciclo de vínculo estão cobertos por testes em PostgreSQL efêmero.
-- L2 em andamento: vínculo é validado contra conta da sessão, estado atual e empresa/cliente; `GET /v1/portal/veiculos` restringe a consulta por ambos os IDs. Nenhuma outra projeção de negócio pode expor dados sem aplicar o mesmo gate.
-- **Próximo:** integrar o BFF ao contrato de credencial opaca e contexto, depois ampliar projeções de serviços/início e avançar pelos gates L3–L9 com os contratos e dependências oficiais.
-- Em seguida seguir dependências oficiais do Notion L3 orçamento; L4 custódia; L5 agenda; L6 projeções/telas Início, veículos e serviços; L7 documentos; L8 perfil/notificações/privacidade; L9 shell shadcn e jornadas; L10 regressão, acessibilidade, performance, segurança e parecer.
-- Critério final: 100% dos CT obrigatórios aplicáveis aprovados com evidência reproduzível. Resultado atual: **NO-GO integral**, 13/170 CT aprovados e 157 pendentes.
+- L0 e L1-A/B/C concluídos; identidade externa, sessão, convites, ativação, aceite e vínculo foram exercitados em PostgreSQL efêmero.
+- L2 concluído para o seletor de vínculo e a listagem de veículos. BFF e shell inicial usam a credencial opaca no cookie HttpOnly e encaminham `X-Portal-Vinculo` para nova validação no backend.
+- Um fluxo Playwright autenticado cobre login real, deep link, escopo de veículo, contagem no Início, controles do cookie e logout revogado. A evidência não cobre o restante das telas nem isolamento visual entre várias oficinas.
+- **Próximo controle:** iniciar a baseline do lote oficial L3 (Orçamentos), começando por CT-ORC-029; preservar a ordem oficial dos lotes subsequentes: L4 custódia, L5 agenda, L6 projeções, L7 documentos, L8 conta/notificações, L9 shell/jornadas e L10 regressão, acessibilidade, performance, segurança e parecer.
+- Critério final: 100% dos CT obrigatórios aplicáveis aprovados com evidência reproduzível. Resultado atual: **NO-GO integral**, 17/170 CT aprovados e 153 pendentes.
 
 ## Histórico de atividade
 
@@ -31,7 +31,7 @@
 | 07/12/2026 | L1-C | Implementados aceite autenticado, suspensão/revogação e reautorização explícita; migration V388 permite revogar convite ainda pendente; 3 testes aprovados; CT-ID-008, 015 e 017 aprovados. |
 | 07/12/2026 | L2-A | Gate por vínculo ativo e listagem paginada de veículos sob escopo empresa+cliente; 4 testes da classe de integração passaram; CT-ID-016, CT-ID-029, CT-ISO-001, CT-ISO-004 e CT-ISO-005 aprovados. DEV permanece em V386. |
 
-## Checkpoint atual — 07/12/2026
+## Checkpoint anterior — 07/12/2026 (antes do BFF/UI e E2E)
 
 - **Branch/base:** `neritech/master`; L2-A implementado, validado e comprometido em `74313339`, com o avanço remoto `71d0dfa7` integrado no merge `844f6b14`. Alterações preexistentes não relacionadas continuam preservadas e não entram nos commits Portal.
 - **Ambiente:** PostgreSQL DEV local `127.0.0.1:5434/nerisys` permanece em V386 conforme a última verificação registrada. Nesta retomada, a porta local respondeu; nenhum backend, Angular ou Portal foi iniciado, nenhuma migration foi aplicada e nenhuma linha de negócio do DEV foi consultada ou alterada.
@@ -41,3 +41,16 @@
 - **Pendências:** BFF ainda usa o contrato legado de token/IDs; nenhuma tela do shell Portal 2.0 ou E2E Playwright foi entregue; recuperação de conta e despacho de e-mail/outbox não estão implementados; ainda faltam as projeções de início, agenda, veículos (detalhe/histórico), serviços, orçamento, documentos e conta, além de acessibilidade e regressão final. O outbox permanece sem envio real.
 - **Próximo controle:** adaptar BFF e login à credencial opaca sem expô-la ao JavaScript, propagar o vínculo como seletor não confiável e cobrir o fluxo via navegador; seguir em seguida os dados de serviços/início e os lotes oficiais dependentes.
 - **Parecer:** NO-GO integral; 13/170 CT aprovados, 157 pendentes. Sem bloqueio de infraestrutura identificado. Nenhum resultado de HML/PRD foi executado ou alegado.
+
+
+## Checkpoint atual — 07/12/2026, continuidade Portal 2.0
+
+- **Branch/base:** `neritech/master`; alterações Portal continuam isoladas dos edits preexistentes de OS, Relatórios, Compras e demais áreas. HEAD anterior ao lote: `14855ece`; commit deste lote pendente de gravação/publicação.
+- **Ambiente:** PostgreSQL DEV `127.0.0.1:5434/nerisys` preservado em V386 conforme última verificação. Nenhuma migration ou consulta de dados de negócio foi feita no DEV/HML/PRD. Backend real foi iniciado somente no contexto de teste Spring Boot com banco efêmero Testcontainers; Flyway chegou a V388.
+- **BFF/UI:** login externo usa `/v1/portal/auth/login`, cookie HttpOnly separado `nt_portal_session`; logout revoga a sessão. Sessão e oficinas normalizadas por allowlist; troca de vínculo revalida no backend; lista de veículos busca e pagina através do mesmo gate. Início exibe contagem da projeção real. `next.config.ts` permite diretório de build e tsconfig isolados para Playwright, evitando conflito com o Next DEV já ativo.
+- **CSRF/origem:** valida `Origin`/`Referer` contra host da requisição; fallback exige Fetch Metadata same-origin ou `Content-Type: application/json` (sem CORS/preflight habilitado). Os POSTs sem body enviam explicitamente JSON. Teste tentou Origin atacante e recebeu 403.
+- **Correção observada:** o redirect server-side inicial do layout descartava `next`; removi o redirect que impedia `PortalShell` de conservar o path, e o E2E confirmou ida e volta `/veiculos`. O destino `//attacker.invalid` caiu para `/inicio` na origem do Portal.
+- **Validação:** `npm run typecheck` passou após as alterações finais. O teste Playwright real e o build Next isolado passaram no comando `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true -Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout`; Surefire registra 1 teste, 0 falhas/erros/skips, classe em 46,05 s (02:09:29–02:10:15 UTC). A captura final é `evidencias/ui/portal-auth-real.png`. O fluxo comprovou login real, cookie Secure/HttpOnly/Lax, resposta de sessão `no-store` sem credencial, contagem 1 igual à listagem de um veículo e revogação no logout. A alteração em `JwtAuthenticationFilter` faz o filtro JWT interno ignorar `/v1/portal/**`; o log desta execução não contém `MalformedJwtException`.
+- **Matriz:** 17/170 APROVADOS, 153 PENDENTES. Foram aprovados CT-ID-001, CT-SEC-004, CT-PROJ-001 e CT-UI-002 com `evidencias/l3-portal-e2e.md`. CT-SEC-003 segue pendente porque a prova de origem maliciosa cobre somente o login, não todos os mutadores. Não há aprovação para as demais telas.
+- **Pendências:** telas/projeções de agenda, serviços/histórico, detalhe de veículo, orçamentos, documentos e conta; múltiplos vínculos na UI, recuperação, notificações, custódia, acessibilidade, responsividade nas três larguras, segurança completa e regressão. Outbox ainda não despacha email real.
+- **Parecer:** NO-GO integral; 17/170 aplicáveis aprovados, 153 pendentes. Nenhum resultado de HML/PRD foi executado ou alegado.

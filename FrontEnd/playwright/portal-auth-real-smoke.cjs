@@ -1,0 +1,99 @@
+const assert = require('node:assert/strict');
+const { chromium, expect } = require('@playwright/test');
+
+async function main() {
+  const baseURL = process.env.PORTAL_E2E_BASE_URL;
+  const email = process.env.PORTAL_E2E_EMAIL;
+  const password = process.env.PORTAL_E2E_PASSWORD;
+  const screenshot = process.env.PORTAL_E2E_SCREENSHOT;
+  assert(baseURL && email && password && screenshot, 'Portal E2E configuration is incomplete.');
+
+  const browser = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '/usr/bin/chromium',
+    args: ['--no-sandbox'],
+  });
+  try {
+    const context = await browser.newContext({ locale: 'pt-BR' });
+    const page = await context.newPage();
+    await page.goto(`${baseURL}/veiculos`);
+    await page.waitForURL((url) => url.pathname === '/login');
+    assert.equal(new URL(page.url()).searchParams.get('next'), '/veiculos', 'The protected deep link must survive the login redirect.');
+    const crossSiteLogin = await page.request.post(`${baseURL}/api/portal/login`, {
+      headers: { Origin: 'https://attacker.invalid', 'Content-Type': 'application/json' },
+      data: { email, senha: password },
+    });
+    assert.equal(crossSiteLogin.status(), 403, 'The BFF must reject a cross-origin login attempt.');
+    await page.locator('#email').fill(email);
+    await page.locator('#password').fill(password);
+    let loginStatus = 'no-response';
+    let loginFailure = 'none';
+    let originState = 'unknown';
+    page.on('response', (response) => {
+      if (new URL(response.url()).pathname === '/api/portal/login') loginStatus = String(response.status());
+    });
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/portal/login') {
+        const headers = request.headers();
+        originState = `${headers.origin || 'missing-origin'}/${headers.referer || 'missing-referer'}/${headers['sec-fetch-site'] || 'missing-fetch-site'}/${headers['content-type'] || 'missing-content-type'}`;
+      }
+    });
+    page.on('requestfailed', (request) => {
+      if (new URL(request.url()).pathname === '/api/portal/login') loginFailure = request.failure()?.errorText || 'request-failed';
+    });
+    await page.getByRole('button', { name: /entrar na minha conta/i }).click();
+    const redirected = page.waitForURL('**/veiculos', { timeout: 30_000 }).then(() => true);
+    const rejected = page.locator('.alert-error').waitFor({ state: 'visible', timeout: 30_000 })
+      .then(async () => {
+        await page.screenshot({ path: `${screenshot}.login-failure.png`, fullPage: true });
+        throw new Error(`Portal login rejected (${loginStatus}; ${loginFailure}; ${originState}; ${page.url()}): ${(await page.locator('.alert-error').innerText()).slice(0, 200)}`);
+      });
+    if (!(await Promise.race([redirected, rejected]))) throw new Error('Portal login did not redirect.');
+    await page.waitForURL('**/veiculos', { timeout: 10_000 });
+
+    const sessionCookie = (await context.cookies()).find((cookie) => cookie.name === 'nt_portal_session');
+    assert(sessionCookie, 'The Portal session cookie was not issued.');
+    assert.equal(sessionCookie.httpOnly, true, 'The Portal credential cookie must be HttpOnly.');
+    assert.equal(sessionCookie.sameSite, 'Lax', 'The Portal credential cookie must use SameSite=Lax.');
+    assert.equal(sessionCookie.secure, true, 'The production Portal credential cookie must be Secure.');
+
+    const sessionResponse = await page.request.get(`${baseURL}/api/portal/sessao`);
+    assert.equal(sessionResponse.status(), 200, 'The BFF did not return the authenticated session.');
+    assert.match(sessionResponse.headers()['cache-control'] || '', /no-store/);
+    const session = await sessionResponse.json();
+    assert.equal(session.conta.email, email, 'The authenticated account does not match the invited account.');
+    assert.equal(Object.hasOwn(session, 'credencial'), false, 'The browser response must not expose the opaque credential.');
+
+    await page.goto(`${baseURL}/inicio`);
+    await expect(page.locator('.portal-metric-value')).toHaveText('1');
+    await page.goto(`${baseURL}/veiculos`);
+    await expect(page.getByRole('heading', { name: 'Meus veículos' })).toBeVisible();
+    await expect(page.getByText('PW12345')).toBeVisible();
+    await expect(page.locator('.portal-pagination span')).toHaveText('Página 1 de 1');
+    await page.screenshot({ path: screenshot, fullPage: true });
+
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await page.waitForURL('**/login');
+    const revokedSession = await page.request.get(`${baseURL}/api/portal/sessao`);
+    assert.equal(revokedSession.status(), 401, 'Logout did not revoke the backend session.');
+    assert.equal((await context.cookies()).some((cookie) => cookie.name === 'nt_portal_session'), false,
+      'Logout did not clear the browser session cookie.');
+
+    await page.goto(`${baseURL}/login?next=%2F%2Fattacker.invalid`);
+    await page.locator('#email').fill(email);
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: /entrar na minha conta/i }).click();
+    await page.waitForURL((url) => url.pathname === '/inicio', { timeout: 30_000 });
+    assert.equal(new URL(page.url()).origin, new URL(baseURL).origin, 'An external deep link must not escape the Portal origin.');
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await page.waitForURL((url) => url.pathname === '/login');
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+  process.stdout.write('Portal Playwright real-auth flow passed.\n');
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error.stack || error.message}\n`);
+  process.exitCode = 1;
+});

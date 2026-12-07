@@ -15,7 +15,7 @@ export function LoginForm(){
       const body=await response.json();
       if(!response.ok){setError(body.message||'Não foi possível entrar.');return;}
       const next=search.get('next');
-      const safe=next?.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')?next:'/historico';
+      const safe=next?.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')?next:'/inicio';
       router.replace(safe);router.refresh();
     }catch{setError('Falha de conexão. Tente novamente.');}
     finally{setLoading(false);}

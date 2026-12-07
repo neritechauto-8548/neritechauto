@@ -1,41 +1,39 @@
-# Contrato de integração — Portal do Cliente (Next.js)
+# Contrato de integração — Portal do Cliente
 
-## Estado verificado na branch `neritech/master` em 30/11/2026
+## Estado confirmado na branch `neritech/master` em 07/12/2026
 
-O backend atual tem `/auth/login` para **usuários internos da oficina**, não proprietários.
-`PublicOrdemServicoController` exige `hasRole('ADMIN') or hasAuthority('GERAL_USUARIO')` e `SecurityConfig` marca `/public/ordem-servico/**` como autenticado.
-`GET /v1/ordens-servico/cliente/{clienteId}` também exige perfil interno e retorna `Page<OrdemServicoResponse>`.
-Não existem `POST /v1/ordens-servico/{id}/aprovar` e `/negar` nesse controller. **Não reduzir as restrições para fazer o portal funcionar.**
+O backend possui uma identidade externa segregada dos usuários internos, login com senha Argon2id, sessão opaca revogável, limite de tentativas, convites autorizados por tenant, aceite de vínculo e validação de oficina ativa. As migrations V387 e V388 passaram em PostgreSQL efêmero via Testcontainers. O banco DEV continua em V386; não foi migrado nem alterado.
 
-## APIs segregadas requeridas no Spring Boot
+Contratos implementados no backend:
 
-Os nomes abaixo são apenas **exemplos de contratos novos**, não endpoints implementados. Configure paths reais nas variáveis de ambiente somente após o backend seguro estar pronto.
+- `POST /v1/portal/auth/login` e `POST /v1/portal/auth/logout`.
+- `GET /v1/portal/sessao` e `GET /v1/portal/oficinas`.
+- `POST /v1/portal/oficinas/{idVinculo}/selecionar`.
+- `GET /v1/portal/veiculos?page&size&busca`, com `X-Portal-Vinculo` obrigatório e verificação de conta, vínculo, estado, empresa e cliente em cada chamada.
+- Convite, ativação e aceite autenticado, descritos nos testes de integração do backend.
 
-1. **Login do proprietário**: `POST /portal/cliente/auth/login` recebe `{email, senha}`, aplica rate limit e autentica **cliente da empresa**. Retorna `{accessToken, scope:"PORTAL_CLIENTE", clienteId:number, empresaId:number}`. Não retorna token de funcionário. É obrigatório impedir reutilização de JWT de usuário interno.
-2. **Histórico**: `GET /portal/cliente/ordens` com `Authorization: Bearer <token>` válido de proprietário. A API **deriva clienteId e empresaId do JWT**; nunca aceita IDs fornecidos no frontend como ownership. Retorna array ou `Page` restrito ao proprietário.
-3. **Detalhe**: `GET /portal/cliente/ordens/{id}`; valida no backend se a OS pertence ao proprietário **e** ao tenant. 403/404 para demais IDs, sem vazar informações. Resposta com campos autorizados e `podeAprovar:boolean` calculado no servidor.
-4. **Aprovação**: `POST /portal/cliente/ordens/{id}/aprovar`. Validar vínculo proprietário/tenant, versão do orçamento, prazo/status e permissões; registrar data, hora e auditoria. Tratar concorrência (409), duplo clique/idempotência e orçamento já alterado.
-5. **Revisão/recusa**: `POST /portal/cliente/ordens/{id}/revisar` recebe `{motivo}` de 5 a 1000 caracteres. Mesmas garantias de ownership, auditoria e idempotência.
-6. **Consulta reduzida**: `POST /portal/cliente/consulta` recebe `{cpf,numeroOs,codigoAcesso}`; código individual imprevisível, expira/revoga, rate limit por identidade/IP, resposta mínima e equivalente para buscas inválidas. CPF e OS sozinhos não devem autorizar o detalhamento.
+O BFF do Next.js usa `PORTAL_BACKEND_URL` para encaminhar os contratos. A credencial opaca fica no cookie `nt_portal_session` (`HttpOnly`, `SameSite=Lax`, `Secure` em produção); o navegador não recebe nem armazena essa credencial. `X-Portal-Vinculo` é um seletor não confiável: o backend valida sua associação a cada requisição. Respostas autenticadas usam `Cache-Control: no-store`.
 
-## Variáveis de ambiente do BFF
+## Rotas implementadas no Portal 2.0
 
-```bash
-PORTAL_BACKEND_URL=https://api.seudominio.com
-PORTAL_CUSTOMER_LOGIN_ENDPOINT=/portal/cliente/auth/login
-PORTAL_CUSTOMER_HISTORY_ENDPOINT=/portal/cliente/ordens
-PORTAL_CUSTOMER_DETAIL_ENDPOINT=/portal/cliente/ordens/{id}
-PORTAL_CUSTOMER_APPROVE_ENDPOINT=/portal/cliente/ordens/{id}/aprovar
-PORTAL_CUSTOMER_REVISION_ENDPOINT=/portal/cliente/ordens/{id}/revisar
-PORTAL_PUBLIC_LOOKUP_ENDPOINT=/portal/cliente/consulta
-PORTAL_PUBLIC_LOOKUP_ENABLED=true
-PORTAL_SESSION_MAX_AGE_SECONDS=3600
-```
+- `/login`: chama o login externo segregado e configura o cookie de sessão.
+- `/inicio`: shell autenticado com total de veículos consultado pela mesma projeção usada na listagem.
+- `/veiculos`: busca e paginação via BFF; os campos de resposta são normalizados por allowlist.
 
-O BFF exige HTTPS em produção, falha fechado se não houver endpoint, não redireciona requisições de backend e não repassa corpo de erros de servidor. A sessão fica em cookie HttpOnly com SameSite=Lax; `PORTAL_SESSION_MAX_AGE_SECONDS` não pode exceder a expiração efetiva do token. Logout limpa cookie e deve ser complementado por revogação no backend quando essa API estiver disponível.
+A troca de oficina limpa os dados montados na área principal e valida novamente o vínculo no backend. `sessionStorage` guarda apenas o identificador de contexto da aba, nunca credenciais.
 
-## Campos de OS lidos pela UI
+## Rotas legadas e integrações pendentes
 
-`id` numérico, `numeroOs` (ou `numeroOS`), `status`, `veiculo` / `nomeVeiculo`, `placa`, `dataEntrada`, `previsaoEntrega`, `km`, `observacoes`, `valorTotal`, `valorServicos`, `valorPecas`, `valorDesconto`, `servicos[]`, `pecas[]`, `historicoStatus[]`, `podeAprovar`. Ausentes são mostrados como indisponíveis, nunca inventados.
+`/consulta`, `/historico`, `/os/[id]` e checklist compartilhado pertencem ao fluxo legado e continuam com suas rotas e configurações existentes. Não devem ser usados como prova de autenticação ou homologação do Portal 2.0.
 
-Em produção, adicione política de CSP, monitoramento de erros sem PII, testes de segurança, sessão expirada, CSRF, rate limit, isolamento entre empresas A/B e aprovação concorrente. **Frontend migrado não significa backend integrado ou homologado.**
+Ainda faltam os contratos e telas de agendamento, serviços/histórico, detalhe/histórico do veículo, orçamento e decisão, documentos, perfil/notificações/privacidade, além das respectivas regras de autorização, persistência e efeitos no SaaS. A seleção de oficina e a listagem de veículos são a única projeção de negócio do Portal 2.0 neste checkpoint.
+
+## Configuração
+
+`PORTAL_BACKEND_URL` é uma variável server-side. Em desenvolvimento local, pode usar `http://localhost` conforme a configuração local; fora de localhost, o BFF exige HTTPS. Não use `NEXT_PUBLIC_` para endpoints internos, credenciais ou chaves.
+
+As variáveis `PORTAL_CUSTOMER_HISTORY_ENDPOINT`, `PORTAL_CUSTOMER_DETAIL_ENDPOINT`, `PORTAL_CUSTOMER_APPROVE_ENDPOINT`, `PORTAL_CUSTOMER_REVISION_ENDPOINT` e `PORTAL_PUBLIC_LOOKUP_ENDPOINT` se aplicam somente aos handlers legados já existentes. `PORTAL_CUSTOMER_LOGIN_ENDPOINT` não é usado pelo novo login e deve ser removido de configurações locais antigas.
+
+## Validação e limites
+
+TypeScript passou com `npm run typecheck`. O build de produção isolado do Next.js e o Playwright Chromium com autenticação real passaram no fluxo registrado em [evidencias/l3-portal-e2e.md](../qa/homologacao/14-portal-cliente/evidencias/l3-portal-e2e.md). O backend foi exercitado com PostgreSQL Testcontainers, sem alterar DEV/HML/PRD. A matriz canônica continua NO-GO até que cada critério aplicável tenha sua própria evidência reproduzível.

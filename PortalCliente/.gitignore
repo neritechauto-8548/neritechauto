@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-portal-e2e/
 out/
 dist/
 *.tsbuildinfo
