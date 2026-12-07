@@ -120,3 +120,14 @@
 - **Matriz:** CT-ORC-014 e CT-ORC-015 aprovados individualmente, com evidência em `evidencias/l3-ct-orc-014-015-expiracao-cancelamento.md`. Total: **47/170 APROVADOS**, 123 PENDENTES; homologação integral segue NO-GO.
 - **Próximo passo:** analisar CT-ORC-017/018/019/020 para precisão, arredondamento, descontos e consistência dos totais; depois abordar CT-ORC-023/024 de concorrência e canal legado.
 - **Ambientes:** apenas PostgreSQL Testcontainers efêmero; DEV persistente, HML e PRD não foram alterados nem testados.
+
+
+### Continuidade — CT-ORC-017 a CT-ORC-020, 07/12/2026 05:03 UTC
+
+- **Branch/base:** `neritech/master`, base do lote `c8891a65`. Alterações preexistentes de OS, Relatórios, Compras e artefatos locais continuam preservadas e fora do staging.
+- **Implementação:** cálculo da linha arredonda o bruto para centavos antes de aplicar o percentual, soma desconto percentual e fixo uma vez, limita o total ao bruto e persiste valores líquidos em escala 2. DTOs de criação/atualização validam limites de precisão compatíveis com PostgreSQL.
+- **Validação:** Testcontainers executou PostgreSQL 16 e Flyway até V390; nenhuma migration/dado foi aplicado no DEV persistente, HML ou PRD. Após a correção da fixture ASCII e normalização dos totais, o reteste conjunto passou 3/3 (2 integrações e 1 unitário), sem falhas/erros; Maven 44,634 s. A execução inicial teve uma falha de fixture, não de comportamento, e foi corrigida; a primeira compilação também exigiu ajuste de tipagem na fixture antes de executar testes.
+- **Resultado verificável:** item com quantidade 3, preço 1,2354, 10% + R$ 0,03 gera bruto R$ 3,71, desconto R$ 0,40 e líquido R$ 3,31. Proposta totaliza R$ 128,31 após somar linha anterior de R$ 125; resposta, releitura e DB coincidem. Nome e preço de catálogo alterados após publicação não modificam item, snapshot, SHA nem detalhe no Portal.
+- **Matriz/evidência:** CT-ORC-017 a CT-ORC-020 estão `APROVADO`, individualmente, com resultados em `evidencias/l3-ct-orc-017-020-precisao-catalogo.md`. Total: **51/170 APROVADOS; 119 PENDENTES**. A aplicabilidade das 42 seções permanece documentada em `evidencias/aplicabilidade-42-secoes.csv`; este lote consultou as seções de backend, API, PostgreSQL, qualidade, testes e checkpoint, sem ampliar o escopo.
+- **Próximo controle:** CT-ORC-023 e CT-ORC-024 — concorrência de decisões Portal e compatibilidade com canal legado.
+- **Parecer:** NO-GO integral; demais controles aplicáveis continuam pendentes.

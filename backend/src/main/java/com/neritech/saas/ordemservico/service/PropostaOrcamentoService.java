@@ -485,15 +485,26 @@ public class PropostaOrcamentoService {
         return expiraEm == null || !expiraEm.isAfter(instante);
     }
     private BigDecimal nuloZero(BigDecimal n) { return n == null ? BigDecimal.ZERO : n; }
-    private void recalcularItem(ItemPropostaOrcamento i) {
-        BigDecimal bruto = i.getValorUnitario().multiply(i.getQuantidade());
-        BigDecimal desconto = bruto.multiply(i.getDescontoPercentual()).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP).add(i.getDescontoValor());
-        i.setDescontoValor(desconto.min(bruto)); i.setValorFinal(bruto.subtract(i.getDescontoValor()).max(BigDecimal.ZERO));
+    static void recalcularItem(ItemPropostaOrcamento i) {
+        BigDecimal bruto = i.getValorUnitario().multiply(i.getQuantidade()).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal descontoPercentual = bruto.multiply(i.getDescontoPercentual())
+                .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        BigDecimal descontoFixo = i.getDescontoValor() == null ? BigDecimal.ZERO
+                : i.getDescontoValor().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal desconto = descontoPercentual.add(descontoFixo).min(bruto).max(BigDecimal.ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
+        i.setDescontoValor(desconto);
+        i.setValorFinal(bruto.subtract(desconto).setScale(2, RoundingMode.HALF_UP));
     }
     private void recalcular(PropostaOrcamento p) {
-        p.setTotalServicos(p.getItens().stream().filter(i -> "SERVICO".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add));
-        p.setTotalPecas(p.getItens().stream().filter(i -> "PECA".equals(i.getTipoItem())).map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add));
-        p.setTotalDesconto(p.getItens().stream().map(ItemPropostaOrcamento::getDescontoValor).reduce(BigDecimal.ZERO, BigDecimal::add));
+        p.setTotalServicos(p.getItens().stream().filter(i -> "SERVICO".equals(i.getTipoItem()))
+                .map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP));
+        p.setTotalPecas(p.getItens().stream().filter(i -> "PECA".equals(i.getTipoItem()))
+                .map(ItemPropostaOrcamento::getValorFinal).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP));
+        p.setTotalDesconto(p.getItens().stream().map(ItemPropostaOrcamento::getDescontoValor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP));
         p.setValorTotal(p.getTotalServicos().add(p.getTotalPecas()));
     }
     private String hash(String token) { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); } catch (Exception e) { throw new IllegalStateException(e); } }

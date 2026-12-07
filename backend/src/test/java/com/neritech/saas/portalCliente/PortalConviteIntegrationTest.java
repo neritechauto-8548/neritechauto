@@ -31,6 +31,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -428,6 +430,142 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, propostaCancelada)).isZero();
         assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?", String.class,
                 propostaCancelada)).isEqualTo("CANCELADO");
+    }
+
+    @Test
+    void calculosMonetariosRespeitamEscalaPersistenciaEConsistenciaDosTotais() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ORCMONEY");
+        long veiculo = criarVeiculo(oficina, "ORM7M77", "Marca Valores", "Modelo Valores");
+        long propostaId = criarOrcamento(oficina, veiculo, "Precisão monetária", false);
+        Map<String, Object> request = Map.of("tipoItem", "SERVICO", "descricao", "Linha fracionada",
+                "quantidade", new BigDecimal("3.00"), "valorUnitario", new BigDecimal("1.2354"),
+                "descontoPercentual", new BigDecimal("10.00"), "descontoValor", new BigDecimal("0.03"),
+                "temporario", true, "tempoPrevistoMinutos", 10);
+        var criado = mvc.perform(post("/v1/propostas-orcamento/{id}/itens", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(request)))
+                .andExpect(status().isCreated()).andReturn();
+        var dadosCriados = json.readTree(criado.getResponse().getContentAsString()).path("data");
+        var linha = dadosCriados.path("itens").get(1);
+        long itemId = linha.path("id").asLong();
+        assertThat(linha.path("valorUnitario").decimalValue()).isEqualByComparingTo("1.2354");
+        assertThat(linha.path("descontoValor").decimalValue()).isEqualByComparingTo("0.40");
+        assertThat(linha.path("valorFinal").decimalValue()).isEqualByComparingTo("3.31");
+        assertThat(dadosCriados.path("totalServicos").decimalValue()).isEqualByComparingTo("128.31");
+        assertThat(dadosCriados.path("totalDesconto").decimalValue()).isEqualByComparingTo("0.40");
+
+        var linhaPersistida = jdbc.queryForMap("""
+                select quantidade, valor_unitario, desconto_percentual, desconto_valor, valor_final
+                from itens_proposta_orcamento where id=? and proposta_id=?
+                """, itemId, propostaId);
+        assertThat((BigDecimal) linhaPersistida.get("valor_final")).isEqualByComparingTo("3.31");
+        assertThat((BigDecimal) linhaPersistida.get("desconto_valor")).isEqualByComparingTo("0.40");
+        assertThat(jdbc.queryForObject("select sum(valor_final) from itens_proposta_orcamento where proposta_id=? and tipo_item='SERVICO'",
+                BigDecimal.class, propostaId)).isEqualByComparingTo("128.31");
+        assertThat(jdbc.queryForObject("select total_desconto from propostas_orcamento where id=?",
+                BigDecimal.class, propostaId)).isEqualByComparingTo("0.40");
+        assertThat(jdbc.queryForObject("select valor_total from propostas_orcamento where id=?",
+                BigDecimal.class, propostaId)).isEqualByComparingTo("128.31");
+        mvc.perform(get("/v1/propostas-orcamento/{id}", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.itens[1].valorFinal").value(3.31))
+                .andExpect(jsonPath("$.data.totalServicos").value(128.31))
+                .andExpect(jsonPath("$.data.totalDesconto").value(0.40));
+
+        for (Map<String, Object> invalid : List.<Map<String, Object>>of(
+                itemRequest("1.001", "1.00", "0", "0"),
+                itemRequest("1.00", "1.23456", "0", "0"),
+                itemRequest("1.00", "1.00", "10.001", "0"),
+                itemRequest("1.00", "1.00", "0", "0.001"))) {
+            mvc.perform(post("/v1/propostas-orcamento/{id}/itens", propostaId)
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(invalid)))
+                    .andExpect(status().isUnprocessableEntity());
+        }
+        for (Map<String, Object> invalid : List.<Map<String, Object>>of(
+                Map.of("quantidade", new BigDecimal("1.001"), "descontoPercentual", BigDecimal.ZERO,
+                        "descontoValor", BigDecimal.ZERO),
+                Map.of("quantidade", BigDecimal.ONE, "descontoPercentual", new BigDecimal("10.001"),
+                        "descontoValor", BigDecimal.ZERO),
+                Map.of("quantidade", BigDecimal.ONE, "descontoPercentual", BigDecimal.ZERO,
+                        "descontoValor", new BigDecimal("0.001")))) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                            "/v1/propostas-orcamento/{id}/itens/{itemId}", propostaId, itemId)
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(invalid)))
+                    .andExpect(status().isUnprocessableEntity());
+        }
+        assertThat(jdbc.queryForObject("select count(*) from itens_proposta_orcamento where proposta_id=?",
+                Integer.class, propostaId)).isEqualTo(2);
+    }
+
+    @Test
+    void alteracaoDoCatalogoNaoAlteraItemNemSnapshotPublicado() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ORCSNAP");
+        long veiculo = criarVeiculo(oficina, "ORS6S66", "Marca Snapshot", "Modelo Snapshot");
+        long propostaId = criarOrcamento(oficina, veiculo, "Snapshot de catálogo", false);
+        long servicoId = jdbc.queryForObject("""
+                insert into servicos(id, empresa_id, nome, preco_base, ativo, data_cadastro, data_atualizacao)
+                values (nextval('public.servicos_id_seq'), ?, 'Diagnostico original', 40.00, true, now(), now())
+                returning id
+                """, Long.class, oficina.empresaId());
+        var criado = mvc.perform(post("/v1/propostas-orcamento/{id}/itens", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipoItem", "SERVICO", "servicoId", servicoId,
+                                "temporario", false, "quantidade", new BigDecimal("2.00"),
+                                "descontoPercentual", BigDecimal.ZERO, "descontoValor", BigDecimal.ZERO,
+                                "tempoPrevistoMinutos", 30))))
+                .andExpect(status().isCreated()).andReturn();
+        var resposta = json.readTree(criado.getResponse().getContentAsString()).path("data");
+        var linhaCatalogo = resposta.path("itens").get(1);
+        long itemId = linhaCatalogo.path("id").asLong();
+        assertThat(linhaCatalogo.path("descricao").asText()).isEqualTo("Diagnostico original");
+        assertThat(linhaCatalogo.path("valorUnitario").decimalValue()).isEqualByComparingTo("40.00");
+        assertThat(linhaCatalogo.path("valorFinal").decimalValue()).isEqualByComparingTo("80.00");
+
+        publicarOrcamento(oficina, propostaId);
+        long revisaoId = jdbc.queryForObject("select id from propostas_orcamento_revisoes where proposta_id=? and numero_revisao=1",
+                Long.class, propostaId);
+        String snapshotAntes = jdbc.queryForObject("select snapshot::text from propostas_orcamento_revisoes where id=?",
+                String.class, revisaoId);
+        String hashAntes = jdbc.queryForObject("select snapshot_sha256 from propostas_orcamento_revisoes where id=?",
+                String.class, revisaoId).trim();
+        var catalogoAntes = json.readTree(snapshotAntes).path("itens").get(1);
+        assertThat(catalogoAntes.path("descricao").asText()).isEqualTo("Diagnostico original");
+        assertThat(catalogoAntes.path("valorUnitario").decimalValue()).isEqualByComparingTo("40.00");
+
+        jdbc.update("update servicos set nome='Diagnostico atualizado', preco_base=99.00 where id=? and empresa_id=?",
+                servicoId, oficina.empresaId());
+        assertThat(jdbc.queryForObject("select descricao from itens_proposta_orcamento where id=?", String.class, itemId))
+                .isEqualTo("Diagnostico original");
+        assertThat(jdbc.queryForObject("select valor_unitario from itens_proposta_orcamento where id=?", BigDecimal.class, itemId))
+                .isEqualByComparingTo("40.00");
+        assertThat(jdbc.queryForObject("select snapshot_sha256 from propostas_orcamento_revisoes where id=?",
+                String.class, revisaoId).trim()).isEqualTo(hashAntes);
+        assertThat(jdbc.queryForObject("select snapshot::text from propostas_orcamento_revisoes where id=?",
+                String.class, revisaoId)).isEqualTo(snapshotAntes);
+        mvc.perform(get("/v1/portal/orcamentos/{id}", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[1].descricao").value("Diagnostico original"))
+                .andExpect(jsonPath("$.itens[1].valorUnitario").value(40.00))
+                .andExpect(jsonPath("$.itens[1].valorTotal").value(80.00));
+    }
+
+    private Map<String, Object> itemRequest(String quantidade, String valorUnitario,
+                                             String descontoPercentual, String descontoValor) {
+        return Map.of("tipoItem", "SERVICO", "descricao", "Validação de precisão",
+                "quantidade", new BigDecimal(quantidade), "valorUnitario", new BigDecimal(valorUnitario),
+                "descontoPercentual", new BigDecimal(descontoPercentual),
+                "descontoValor", new BigDecimal(descontoValor), "temporario", true);
     }
 
     @Test
