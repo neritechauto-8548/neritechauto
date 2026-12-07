@@ -136,6 +136,92 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, empresaA, empresaB)).isZero();
     }
 
+    @Test
+    void contaExistenteAceitaMultiplosVinculosERevogacaoNaoAlteraOsDemais() throws Exception {
+        long empresaA = empresa("MA");
+        long empresaB = empresa("MB");
+        String email = "cliente-multioficina-" + empresaA + "@example.invalid";
+        String senha = "frase externa compartilhada 2026";
+        jdbc.update("""
+                insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                values (?, 'Conta Multioficina', ?, 'ATIVA', current_timestamp)
+                """, email, senhaPortal.encode(senha));
+        long clienteA = cliente(empresaA, email);
+        long clienteB = cliente(empresaB, email);
+        String adminA = login(empresaA, "admin-multi-a-" + empresaA + "@example.invalid", "ADMIN");
+        String adminB = login(empresaB, "admin-multi-b-" + empresaB + "@example.invalid", "ADMIN");
+
+        String vinculoA = emitirConvite(adminA, empresaA, clienteA, email);
+        String tokenA = tokenOutbox(Long.parseLong(vinculoA));
+        String vinculoB = emitirConvite(adminB, empresaB, clienteB, email);
+        String tokenB = tokenOutbox(Long.parseLong(vinculoB));
+
+        mvc.perform(post("/v1/portal/auth/convite/validar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", tokenA))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.modo").value("AUTENTICAR"));
+        String outraEmail = "outra-conta-" + empresaA + "@example.invalid";
+        jdbc.update("""
+                insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                values (?, 'Outra Conta', ?, 'ATIVA', current_timestamp)
+                """, outraEmail, senhaPortal.encode("outra frase externa 2026"));
+        String credencialErrada = loginPortal(outraEmail, "outra frase externa 2026");
+        mvc.perform(post("/v1/portal/convites/aceitar").header("Authorization", "Bearer " + credencialErrada)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("token", tokenA))))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
+                tokensDigest(tokenA))).isEqualTo("EMITIDO");
+
+        String credencial = loginPortal(email, senha);
+        mvc.perform(post("/v1/portal/convites/aceitar").header("Authorization", "Bearer " + credencial)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("token", tokenA))))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/v1/portal/convites/aceitar").header("Authorization", "Bearer " + credencial)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("token", tokenB))))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/v1/portal/oficinas").header("Authorization", "Bearer " + credencial))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()", org.hamcrest.Matchers.is(2)));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/v1/clientes/{clienteId}/acesso-portal/{vinculoId}/estado", clienteA, vinculoA)
+                        .header("Authorization", "Bearer " + adminA).header("X-Tenant-Id", Long.toString(empresaA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("estado", "REVOGADO", "motivo", "Solicitação do cliente"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.estado").value("REVOGADO"));
+        assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?", String.class,
+                Long.parseLong(vinculoA))).isEqualTo("REVOGADO");
+        assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?", String.class,
+                Long.parseLong(vinculoB))).isEqualTo("ATIVO");
+        assertThat(jdbc.queryForObject("select estado from convites_portal where vinculo_id=?", String.class,
+                Long.parseLong(vinculoA))).isEqualTo("CONSUMIDO");
+        mvc.perform(post("/v1/portal/auth/convite/validar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", tokenA))))
+                .andExpect(status().isGone());
+        mvc.perform(get("/v1/portal/oficinas").header("Authorization", "Bearer " + credencial))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()", org.hamcrest.Matchers.is(1)))
+                .andExpect(jsonPath("$[0].vinculoId").value(vinculoB));
+
+        String novoVinculoA = emitirConvite(adminA, empresaA, clienteA, email);
+        assertThat(novoVinculoA).isNotEqualTo(vinculoA);
+        assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?", String.class,
+                Long.parseLong(novoVinculoA))).isEqualTo("PENDENTE_ACEITE");
+
+        String emailPendente = "convite-revogado-" + empresaA + "@example.invalid";
+        long clientePendente = cliente(empresaA, emailPendente);
+        String vinculoPendente = emitirConvite(adminA, empresaA, clientePendente, emailPendente);
+        String tokenPendente = tokenOutbox(Long.parseLong(vinculoPendente));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/v1/clientes/{clienteId}/acesso-portal/{vinculoId}/estado", clientePendente, vinculoPendente)
+                        .header("Authorization", "Bearer " + adminA).header("X-Tenant-Id", Long.toString(empresaA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("estado", "REVOGADO", "motivo", "Convite cancelado"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.estado").value("REVOGADO"));
+        mvc.perform(post("/v1/portal/auth/convite/validar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", tokenPendente))))
+                .andExpect(status().isGone());
+        assertThat(jdbc.queryForObject("select estado from convites_portal where vinculo_id=?", String.class,
+                Long.parseLong(vinculoPendente))).isEqualTo("REVOGADO");
+    }
+
     private long empresa(String nome) {
         long id = jdbc.queryForObject("""
                 insert into empresa(cnpj,nome_fantasia,razao_social,ativo,data_cadastro,empresa_principal)
@@ -155,6 +241,39 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 insert into cliente(empresa_id,tipo_cliente,nome_completo,email,status,data_cadastro,versao)
                 values (?, 'PESSOA_FISICA', 'Cliente Portal QA', ?, 'ATIVO', now(), 0) returning id
                 """, Long.class, empresa, email);
+    }
+
+    private String emitirConvite(String tokenInterno, long empresa, long cliente, String email) throws Exception {
+        var response = mvc.perform(post("/v1/clientes/{id}/acesso-portal/convites", cliente)
+                        .header("Authorization", "Bearer " + tokenInterno)
+                        .header("X-Tenant-Id", Long.toString(empresa)).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "versaoCadastro", 0))))
+                .andExpect(status().isAccepted()).andReturn();
+        return json.readTree(response.getResponse().getContentAsString()).path("data").path("vinculoId").asText();
+    }
+
+    private String tokenOutbox(long vinculoId) throws Exception {
+        long conviteId = jdbc.queryForObject("select id from convites_portal where vinculo_id=?", Long.class, vinculoId);
+        java.util.List<String> payloads = jdbc.queryForList("select payload_cifrado from outbox_portal",
+                String.class);
+        String payload = payloads.stream().map(protecao::decifrar)
+                .filter(value -> {
+                    try { return json.readTree(value).path("conviteId").asLong() == conviteId; }
+                    catch (Exception ignored) { return false; }
+                }).findFirst().orElseThrow();
+        return json.readTree(payload).path("url").asText().split("#token=")[1];
+    }
+
+    private String loginPortal(String email, String password) throws Exception {
+        var response = mvc.perform(post("/v1/portal/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "senha", password))))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(response.getResponse().getContentAsString()).path("credencial").asText();
+    }
+
+    private String tokensDigest(String token) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     private String login(long empresa, String email, String nomeGrupo) throws Exception {

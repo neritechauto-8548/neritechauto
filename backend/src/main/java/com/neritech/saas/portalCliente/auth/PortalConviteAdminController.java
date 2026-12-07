@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,5 +34,13 @@ public class PortalConviteAdminController {
     public ResponseEntity<PortalConviteCriadoResposta> criar(@PathVariable Long clienteId,
                                                               @Valid @RequestBody PortalConviteCriarRequest request) {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(conviteService.criar(clienteId, request));
+    }
+
+    @PatchMapping("/{vinculoId}/estado")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('CLIENTE_EDITAR','perm_cliente_editar_clientes')")
+    public ResponseEntity<PortalVinculoResposta> alterarEstado(@PathVariable Long clienteId,
+                                                                @PathVariable Long vinculoId,
+                                                                @Valid @RequestBody PortalVinculoEstadoRequest request) {
+        return ResponseEntity.ok(conviteService.alterarEstado(clienteId, vinculoId, request));
     }
 }

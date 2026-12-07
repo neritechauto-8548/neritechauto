@@ -27,14 +27,15 @@
 | 06/12/2026 | L0 | Fonte e baseline confirmadas; ambiente DEV identificado; matriz 170 CT e catálogo de aplicabilidade 42 registrados. |
 | 07/12/2026 | L1-A | Implementada base isolada de sessão, login, logout, limitação de tentativas e V387 aditiva; 3 testes MockMvc/PostgreSQL Testcontainers aprovados; CT-ID-027 aprovado. Banco DEV não migrado. |
 | 07/12/2026 | L1-B | Implementadas emissão com autorização/tenant/versão, outbox criptografado, validação não consumidora e ativação Argon2id; 2 testes aprovados; CT-ID-004 a 007 aprovados. Não houve envio de e-mail nem migration no DEV. |
+| 07/12/2026 | L1-C | Implementados aceite autenticado, suspensão/revogação e reautorização explícita; migration V388 permite revogar convite ainda pendente; 3 testes aprovados; CT-ID-008, 015 e 017 aprovados. |
 
 ## Checkpoint atual — 07/12/2026
 
-- **Branch/HEAD:** `neritech/master`, L1-A registrado em `b1151d3f`; L1-B está no lote incremental em validação.
+- **Branch/HEAD:** `neritech/master`, L1-A em `b1151d3f`, L1-B em `87668f05`; L1-C está no lote incremental em validação.
 - **Ambiente após retomada:** PostgreSQL DEV continua em `127.0.0.1:5434/nerisys`, V386, saudável. O backend Spring, Angular e Portal estavam parados após o reinício do executor. Nenhum serviço foi iniciado nesta etapa e nenhuma migration foi aplicada no DEV.
-- **V387 isolada:** aplicada com sucesso pelo Flyway no PostgreSQL efêmero Testcontainers. Ela cria as tabelas de conta, vínculo, convite, sessão, tokens, tentativas, auditoria e outbox. Nenhum dado de cliente DEV foi consultado ou alterado.
+- **V387/V388 isoladas:** aplicadas com sucesso pelo Flyway no PostgreSQL efêmero Testcontainers. V387 cria as tabelas de identidade; V388 permite revogar um vínculo ainda pendente sem inventar aceite de conta. Nenhum dado de cliente DEV foi consultado ou alterado.
 - **Código L1:** cadeia `/v1/portal/**` separada do JWT interno; sessão opaca de 256 bits com apenas digest persistido; Argon2id dedicado para contas externas e BCrypt interno mantido como encoder primário; tentativas falhas persistem em transação separada; tenant interceptor exclui API do Portal. Convites internos validam permissão, tenant, e-mail do cliente e versão; link vai para outbox AES-GCM e nunca para resposta administrativa; ativação consome o convite, aceita o vínculo e inicia sessão.
 - **Testes/evidências:** `evidencias/l1a-auth-api.md` (3/3) e `evidencias/l1b-convites-api.md` (2/2). CT-ID-004 a CT-ID-007 e CT-ID-027 aprovados; 5/170 CT aprovados, 165 pendentes. Nenhum CT foi marcado por inferência: API+DB já passaram apenas nos critérios explicitamente cobertos.
-- **Limites e pendências:** o outbox ainda está `PENDENTE_ENVIO`; nenhum e-mail foi enviado. Falta despacho protegido do outbox e testes de conta existente, expiração, revogação e concorrência. Recuperação de conta não implementada. Nenhuma tela ou E2E Playwright foi implementada ainda.
-- **Próxima etapa:** completar aceite de convite por conta existente e hardening (expiração, concorrência, bloqueio/rate limit), depois recuperação. Não expor dados de oficina antes de validar autorização por vínculo (L2).
-- **Status global:** NO-GO integral; 5/170 CT aprovados, 165 pendentes. Ainda sem bloqueio de infraestrutura.
+- **Limites e pendências:** o outbox ainda está `PENDENTE_ENVIO`; nenhum e-mail foi enviado. Falta despacho protegido do outbox e testes de concorrência, expiração real, bloqueio após limite e E2E. Recuperação de conta não implementada. Nenhuma tela ou E2E Playwright foi implementada ainda. A suspensão está persistida, mas CT-ID-016 segue pendente até um recurso protegido demonstrar bloqueio de dados.
+- **Próxima etapa:** hardening dos fluxos de identidade e construir o gate L2 de vínculo em recursos mínimos (sem liberar dados até os testes de isolamento passarem); depois seguir pelos dados das telas.
+- **Status global:** NO-GO integral; 8/170 CT aprovados, 162 pendentes. Ainda sem bloqueio de infraestrutura.

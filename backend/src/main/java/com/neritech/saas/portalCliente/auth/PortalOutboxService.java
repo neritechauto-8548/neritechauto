@@ -29,6 +29,7 @@ public class PortalOutboxService {
         String encryptedPayload;
         try {
             encryptedPayload = protecao.cifrar(json.writeValueAsString(Map.of(
+                    "conviteId", conviteId,
                     "destinatario", email,
                     "url", url,
                     "tipo", "CONVITE_PORTAL")));

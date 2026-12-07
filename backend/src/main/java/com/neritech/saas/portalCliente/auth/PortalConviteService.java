@@ -148,12 +148,16 @@ public class PortalConviteService {
         if (estadoConta != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta para este e-mail; entre e aceite o vínculo.");
         }
-        Long contaId = jdbc.queryForObject("""
+        Long contaId = jdbc.query("""
                 INSERT INTO public.contas_portal
                     (email_normalizado, nome, senha_hash, estado, email_verificado_em, criada_em, atualizada_em)
                 VALUES (?, ?, ?, 'ATIVA', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT (email_normalizado) DO NOTHING
                 RETURNING id
-                """, Long.class, convite.destinatario(), request.nome().trim(), senhaEncoder.encode(request.senha()));
+                """, rs -> rs.next() ? rs.getLong(1) : null, convite.destinatario(), request.nome().trim(),
+                senhaEncoder.encode(request.senha()));
+        if (contaId == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Já existe uma conta para este e-mail; entre e aceite o vínculo.");
         ativarVinculo(convite, contaId);
         consumir(convite);
         registrarAuditoria(contaId, convite.vinculoId(), "CONTA_ATIVADA", "SUCESSO");
@@ -172,6 +176,70 @@ public class PortalConviteService {
         ativarVinculo(convite, principal.contaId());
         consumir(convite);
         registrarAuditoria(principal.contaId(), convite.vinculoId(), "VINCULO_ACEITO", "SUCESSO");
+    }
+
+    @Transactional
+    public PortalVinculoResposta alterarEstado(Long clienteId, Long vinculoId, PortalVinculoEstadoRequest request) {
+        Long empresaId = TenantContext.getCurrentTenant();
+        if (empresaId == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sessão sem empresa validada.");
+        Long atorId = obterAtorId(empresaId);
+        VinculoLinha vinculo = jdbc.query("""
+                SELECT id, empresa_id, cliente_id, email_destino_normalizado, estado, autorizado_em,
+                       aceito_em, revogado_em, suspenso_em, conta_id
+                FROM public.vinculos_portal
+                WHERE id = ? AND cliente_id = ? AND empresa_id = ? FOR UPDATE
+                """, (rs, row) -> new VinculoLinha(rs.getLong("id"), rs.getLong("empresa_id"),
+                rs.getLong("cliente_id"), rs.getString("email_destino_normalizado"), rs.getString("estado"),
+                rs.getTimestamp("autorizado_em").toInstant(),
+                rs.getTimestamp("aceito_em") == null ? null : rs.getTimestamp("aceito_em").toInstant(),
+                rs.getTimestamp("revogado_em") == null ? null : rs.getTimestamp("revogado_em").toInstant(),
+                rs.getTimestamp("suspenso_em") == null ? null : rs.getTimestamp("suspenso_em").toInstant(),
+                rs.getObject("conta_id", Long.class)), vinculoId, clienteId, empresaId).stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vínculo não encontrado."));
+
+        String novoEstado = request.estado();
+        if (novoEstado.equals(vinculo.estado())) return resposta(vinculo);
+        if ("REVOGADO".equals(vinculo.estado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Um vínculo revogado exige um novo convite.");
+        }
+        if ("SUSPENSO".equals(novoEstado) && !"ATIVO".equals(vinculo.estado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente um vínculo ativo pode ser suspenso.");
+        }
+        if ("ATIVO".equals(novoEstado) && !"SUSPENSO".equals(vinculo.estado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente um vínculo suspenso pode ser reativado.");
+        }
+        if ("REVOGADO".equals(novoEstado) && (request.motivo() == null || request.motivo().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe o motivo da revogação.");
+        }
+
+        if ("REVOGADO".equals(novoEstado)) {
+            jdbc.update("""
+                    UPDATE public.vinculos_portal SET estado='REVOGADO', revogado_em=CURRENT_TIMESTAMP,
+                        motivo_revogacao=?, suspenso_em=NULL, versao=versao+1 WHERE id=?
+                    """, request.motivo().trim(), vinculoId);
+            jdbc.update("""
+                    UPDATE public.convites_portal SET estado='REVOGADO', revogado_em=CURRENT_TIMESTAMP
+                    WHERE vinculo_id=? AND estado='EMITIDO'
+                    """, vinculoId);
+        } else {
+            jdbc.update("""
+                    UPDATE public.vinculos_portal SET estado=?,
+                        suspenso_em=CASE WHEN ?='SUSPENSO' THEN CURRENT_TIMESTAMP ELSE NULL END,
+                        revogado_em=NULL, versao=versao+1 WHERE id=?
+                    """, novoEstado, novoEstado, vinculoId);
+        }
+        jdbc.update("""
+                INSERT INTO public.auditoria_portal
+                    (conta_id, vinculo_id, empresa_id, ator_tipo, ator_id, acao, resultado, criado_em)
+                VALUES (?, ?, ?, 'COLABORADOR', ?, ?, 'SUCESSO', CURRENT_TIMESTAMP)
+                """, vinculo.contaId(), vinculoId, empresaId, atorId, "VINCULO_" + novoEstado);
+        return new PortalVinculoResposta(Long.toString(vinculoId), vinculo.email(), novoEstado,
+                vinculo.autorizadoEm(), vinculo.aceitoEm(), "REVOGADO".equals(novoEstado) ? Instant.now() : null);
+    }
+
+    private PortalVinculoResposta resposta(VinculoLinha vinculo) {
+        return new PortalVinculoResposta(Long.toString(vinculo.id()), vinculo.email(), vinculo.estado(),
+                vinculo.autorizadoEm(), vinculo.aceitoEm(), vinculo.revogadoEm());
     }
 
     private ConviteLinha obterConvite(String token, boolean bloquear) {
@@ -244,6 +312,9 @@ public class PortalConviteService {
     }
 
     private record ClienteLinha(long id, String email, Integer versao) {}
+    private record VinculoLinha(long id, long empresaId, long clienteId, String email, String estado,
+                                Instant autorizadoEm, Instant aceitoEm, Instant revogadoEm, Instant suspensoEm,
+                                Long contaId) {}
     private record ConviteLinha(long id, long vinculoId, String finalidade, String destinatario, String estado,
                                 Instant expiraEm, String estadoVinculo, String emailVinculo) {}
 }
