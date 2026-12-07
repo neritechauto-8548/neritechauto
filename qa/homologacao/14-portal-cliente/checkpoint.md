@@ -54,3 +54,11 @@
 - **Matriz:** 17/170 APROVADOS, 153 PENDENTES. Foram aprovados CT-ID-001, CT-SEC-004, CT-PROJ-001 e CT-UI-002 com `evidencias/l3-portal-e2e.md`. CT-SEC-003 segue pendente porque a prova de origem maliciosa cobre somente o login, não todos os mutadores. Não há aprovação para as demais telas.
 - **Pendências:** telas/projeções de agenda, serviços/histórico, detalhe de veículo, orçamentos, documentos e conta; múltiplos vínculos na UI, recuperação, notificações, custódia, acessibilidade, responsividade nas três larguras, segurança completa e regressão. Outbox ainda não despacha email real.
 - **Parecer:** NO-GO integral; 17/170 aplicáveis aprovados, 153 pendentes. Nenhum resultado de HML/PRD foi executado ou alegado.
+
+### Continuidade — CT-ORC-029, 07/12/2026 02:30 UTC
+
+- **Branch e commit:** `neritech/master`; `40af4881` já publicado em `origin/neritech/master`. A evidência e a atualização da matriz deste checkpoint ainda serão commitadas incrementalmente; alterações preexistentes de outros módulos permanecem fora do staging.
+- **CT-ORC-029:** reproduzido no código baseline `443dfcd2` com PostgreSQL efêmero Testcontainers: conversão respondeu HTTP 422 e não criou OS. A correção já publicada em `48a7f2f1` permanece coberta por integração pós-correção que valida autorização após abertura, somente itens aprovados, valores e unicidade. Evidência detalhada em `evidencias/l3-ct-orc-029-baseline-conversao.md`.
+- **Matriz:** CT-ORC-029 passou para APROVADO por evidência reproduzível; total agora 18/170 APROVADOS e 152 PENDENTES. CT-ORC-030 a CT-ORC-036 continuam pendentes individualmente.
+- **Próximo controle:** auditar o contrato de listagem/detalhe de orçamento do Portal e a estrutura de versões. A API comercial de proposta existente não será exposta diretamente; seguir pelo escopo autenticado do Portal e registrar lacunas de versionamento antes de habilitar decisões do cliente.
+- **Parecer:** NO-GO integral; continuam faltando 152 controles, incluindo as demais telas e os controles de decisão, revisão, custódia, agenda, documentos, conta, acessibilidade, segurança e regressão. Sem alterações ou testes em HML/PRD.
