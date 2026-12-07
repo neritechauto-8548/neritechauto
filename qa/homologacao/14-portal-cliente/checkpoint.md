@@ -421,3 +421,15 @@
 - **Matriz:** CT-QA-004 `APROVADO`; total **86/168 aplicáveis aprovados, 81 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 18, 20–21 e 37–42 aplicáveis; 08–17, 19 e 22–36 não se aplicam à unicidade de decisões concorrentes.
 - **Próximo controle executável:** CT-QA-005 — regressão SaaS/Backoffice.
+
+### Continuidade — CT-QA-005, fronteira de identidade Portal/SaaS/Backoffice, 07/12/2026 09:01 UTC
+
+- **Base:** CT-QA-004 publicado em `fea546c5`, branch `neritech/master`.
+- **Análise/escopo:** o rótulo amplo da matriz foi refinado a um critério verificável de autenticação cruzada, login SaaS, isolamento de tenant e finalidade de token Backoffice. Não foi executada uma regressão geral de módulos fora do escopo do Portal.
+- **Validação atual:** PostgreSQL 16.16/Testcontainers, Spring/Flyway V390; `AuthenticationFlowIntegrationTest` 3/3 e `BackofficeTokenServiceTest` 2/2 passaram. O teste SaaS confirmou login e negou troca de empresa pelo cabeçalho; Backoffice manteve token `BACKOFFICE` e rejeitou JWT SaaS.
+- **Evidência Portal↔SaaS reutilizada:** execução Playwright `dff32bc7` com as três assertions cruzadas 403/401/200. Nenhum código de produção Portal/SaaS/Backoffice nessas superfícies mudou desde essa execução; não repeti o E2E.
+- **Comando atual:** `bash scripts/dev/test-backend.sh '-Dtest=AuthenticationFlowIntegrationTest,BackofficeTokenServiceTest'` — 5/5 passaram; migrations 3,040 s, Spring 27,468 s, classe integrada 37,86 s, unitários 0,353 s, Maven 41,975 s.
+- **Evidência:** `evidencias/l2-ct-qa-005-fronteira-identidade.md`, CT-ID-003 e CT-SEC-003.
+- **Matriz:** CT-QA-005 `APROVADO` para a fronteira de identidade; total **87/168 aplicáveis aprovados, 80 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). A regressão ampla continua sem declaração de conclusão.
+- **Aplicabilidade:** seções 01–07, 19–23, 25 e 36–42 aplicáveis; 08–18, 24 e 26–35 não se aplicam a autenticação cruzada e isolamento de tenant.
+- **Próximo controle executável:** CT-QA-006 — teclado, zoom e mobile.
