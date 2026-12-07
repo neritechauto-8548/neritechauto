@@ -38,6 +38,31 @@
     </label>
   </section>
 
+  @if(!carregando&&!erro){
+    <section class="portal-requests-panel" aria-labelledby="portal-requests-title">
+      <header><div><h2 id="portal-requests-title">Pedidos do Portal do Cliente</h2><p>Pedidos de preferência aguardando confirmação da equipe da oficina.</p></div><button type="button" (click)="carregar()" [disabled]="salvandoPortal" aria-label="Atualizar pedidos do Portal">Atualizar</button></header>
+      @if(solicitacoesPortal.length===0){<p class="portal-requests-empty">Não há pedidos do Portal para esta oficina.</p>}
+      @else {
+        <div class="portal-request-list">
+          @for(pedido of solicitacoesPortal;track pedido.id){
+            <article class="portal-request-card" [attr.data-testid]="'pedido-portal-'+pedido.id">
+              <div class="portal-request-copy">
+                <div class="portal-request-title"><h3>{{pedido.servicoDesejado}}</h3><span [class]="'portal-request-status status-'+pedido.status.toLowerCase()">{{statusPortal(pedido.status)}}</span></div>
+                <p><strong>{{pedido.nomeCliente}}</strong> · {{pedido.marca||'Veículo'}} {{pedido.modelo||''}} · {{pedido.placa}}</p>
+                <p>Preferência: {{dataPortal(pedido.dataPreferida)}} · {{periodoPortal(pedido.periodoPreferido)}}</p>
+                @if(pedido.dataAgendamento&&pedido.horaInicio&&pedido.horaFim){<p>Horário reservado: {{dataPortal(pedido.dataAgendamento)}} · {{pedido.horaInicio.slice(0,5)}}–{{pedido.horaFim.slice(0,5)}}</p>}
+                @if(pedido.observacoes){<p>Observações do cliente: {{pedido.observacoes}}</p>}
+              </div>
+              @if(pedido.status==='AGUARDANDO'&&podeTratarSolicitacoes){
+                <div class="portal-request-actions"><button type="button" class="confirm-request" (click)="abrirConfirmacaoPortal(pedido)" [disabled]="salvandoPortal">Confirmar horário</button><button type="button" class="reject-request" (click)="recusarPortal(pedido)" [disabled]="salvandoPortal">Recusar pedido</button></div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+
   @if(carregando){<section class="state-panel" role="status">Carregando solicitações…</section>}
   @else if(erro){<section class="state-panel error-state"><strong>Não foi possível carregar as solicitações.</strong><button type="button" (click)="carregar()">Tentar novamente</button></section>}
   @else if(modo==='calendario'){
@@ -108,5 +133,25 @@
         <footer><button type="button" class="button-danger" [disabled]="salvandoStatus" (click)="tratar('CANCELADO')">Cancelar agendamento</button></footer>
       }
     </div>
+  }
+</p-dialog>
+
+<p-dialog [(visible)]="mostrarConfirmacaoPortal" [modal]="true" [draggable]="false" [resizable]="false"
+  [appendTo]="'body'" [style]="{width:'min(500px, calc(100vw - 24px))'}" styleClass="portal-confirm-dialog"
+  header="Confirmar pedido do Portal" closeAriaLabel="Fechar confirmação" (onHide)="fecharConfirmacaoPortal()">
+  @if(pedidoPortalSelecionado){
+    <form class="portal-confirm-form" (ngSubmit)="confirmarPortal()">
+      <p><strong>{{pedidoPortalSelecionado.nomeCliente}}</strong> · {{pedidoPortalSelecionado.placa}}</p>
+      <p>Preferência: {{dataPortal(pedidoPortalSelecionado.dataPreferida)}} · {{periodoPortal(pedidoPortalSelecionado.periodoPreferido)}}. Confirme um horário real dentro deste período; isso criará o compromisso na agenda da oficina.</p>
+      <label for="portal-confirm-date">Data confirmada</label>
+      <input id="portal-confirm-date" name="portalConfirmDate" type="date" [ngModel]="pedidoPortalSelecionado.dataPreferida" disabled />
+      <label for="portal-confirm-start">Início</label>
+      <input id="portal-confirm-start" name="portalConfirmStart" type="time" [(ngModel)]="horaInicioPortal"
+        [min]="pedidoPortalSelecionado.periodoPreferido==='MANHA'?'06:00':'12:00'"
+        [max]="pedidoPortalSelecionado.periodoPreferido==='MANHA'?'11:59':'20:00'" required [disabled]="salvandoPortal" />
+      <label for="portal-confirm-end">Fim</label>
+      <input id="portal-confirm-end" name="portalConfirmEnd" type="time" [(ngModel)]="horaFimPortal" [min]="horaInicioPortal" required [disabled]="salvandoPortal" />
+      <footer><button type="button" (click)="fecharConfirmacaoPortal()" [disabled]="salvandoPortal">Voltar</button><button type="submit" class="confirm-request" [disabled]="salvandoPortal">{{salvandoPortal?'Salvando…':'Confirmar horário'}}</button></footer>
+    </form>
   }
 </p-dialog>

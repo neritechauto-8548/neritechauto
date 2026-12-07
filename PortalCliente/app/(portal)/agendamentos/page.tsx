@@ -26,6 +26,7 @@ const statusLabel: Record<PortalPedidoAgendamento['status'], string> = {
   NOTIFICADO: 'Disponibilidade informada pela oficina',
   AGENDADO: 'Agendamento realizado',
   CANCELADO: 'Pedido cancelado',
+  RECUSADO: 'Pedido recusado pela oficina',
   EXPIRADO: 'Pedido expirado',
 };
 
@@ -199,6 +200,9 @@ export default function AgendamentosPage() {
                       <h3>{pedido.servicoDesejado}</h3>
                       <p>{[veiculo?.marca, veiculo?.modelo, veiculo?.placa].filter(Boolean).join(' · ') || 'Veículo autorizado'}</p>
                       <p><time dateTime={pedido.dataPreferida}>Preferência: {formatarData(pedido.dataPreferida)} · {pedido.periodoPreferido === 'MANHA' ? 'Manhã' : pedido.periodoPreferido === 'TARDE' ? 'Tarde' : 'Outro período'}</time></p>
+                      {pedido.dataAgendamento && pedido.horaInicio && pedido.horaFim && (
+                        <p><time dateTime={`${pedido.dataAgendamento}T${pedido.horaInicio}`}>Agendado para: {formatarData(pedido.dataAgendamento)} · {pedido.horaInicio.slice(0, 5)}–{pedido.horaFim.slice(0, 5)}</time></p>
+                      )}
                       {pedido.observacoes && <p>{pedido.observacoes}</p>}
                       <p><Clock3 size={14} aria-hidden="true" /> {statusLabel[pedido.status]}</p>
                     </div>

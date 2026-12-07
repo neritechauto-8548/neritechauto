@@ -9,5 +9,6 @@ public enum StatusListaEspera {
     NOTIFICADO, // Cliente notificado sobre disponibilidade
     AGENDADO, // Agendamento realizado
     CANCELADO, // Cancelado pelo cliente
+    RECUSADO, // Solicitação recusada pela oficina
     EXPIRADO // Prazo expirado
 }

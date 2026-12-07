@@ -41,8 +41,12 @@ export type PortalPedidoAgendamento = {
   periodoPreferido: 'MANHA' | 'TARDE' | 'NOITE' | 'QUALQUER';
   servicoDesejado: string;
   observacoes: string | null;
-  status: 'AGUARDANDO' | 'NOTIFICADO' | 'AGENDADO' | 'CANCELADO' | 'EXPIRADO';
+  status: 'AGUARDANDO' | 'NOTIFICADO' | 'AGENDADO' | 'CANCELADO' | 'RECUSADO' | 'EXPIRADO';
   solicitadaEm: string;
+  repetida: boolean;
+  dataAgendamento: string | null;
+  horaInicio: string | null;
+  horaFim: string | null;
 };
 export type PortalHistoricoRecepcoes = {
   placa: string | null;
@@ -429,14 +433,24 @@ export function normalizePortalPedidoAgendamento(value: unknown): PortalPedidoAg
   const observacoes = nullableText(item.observacoes, 2000);
   const status = item.status;
   const solicitadaEm = nullableText(item.solicitadaEm, 40);
+  const repetida = item.repetida;
+  const dataAgendamento = nullableText(item.dataAgendamento, 10);
+  const horaInicio = nullableText(item.horaInicio, 8);
+  const horaFim = nullableText(item.horaFim, 8);
+  const temAgendamento = dataAgendamento !== null && horaInicio !== null && horaFim !== null;
   if (!id || !validId(id) || !veiculoId || !validId(veiculoId) || !dataPreferida ||
       !/^\d{4}-\d{2}-\d{2}$/.test(dataPreferida) ||
       !['MANHA', 'TARDE', 'NOITE', 'QUALQUER'].includes(String(periodoPreferido)) ||
       !servicoDesejado || !servicoDesejado.trim() || observacoes === undefined ||
-      !['AGUARDANDO', 'NOTIFICADO', 'AGENDADO', 'CANCELADO', 'EXPIRADO'].includes(String(status)) ||
-      !solicitadaEm || !Number.isFinite(Date.parse(solicitadaEm))) return null;
+      !['AGUARDANDO', 'NOTIFICADO', 'AGENDADO', 'CANCELADO', 'RECUSADO', 'EXPIRADO'].includes(String(status)) ||
+      !solicitadaEm || !Number.isFinite(Date.parse(solicitadaEm)) || typeof repetida !== 'boolean' ||
+      dataAgendamento === undefined || horaInicio === undefined || horaFim === undefined ||
+      (temAgendamento && (!/^\d{4}-\d{2}-\d{2}$/.test(dataAgendamento) ||
+        !/^\d{2}:\d{2}(:\d{2})?$/.test(horaInicio) || !/^\d{2}:\d{2}(:\d{2})?$/.test(horaFim))) ||
+      ((!temAgendamento) && (dataAgendamento !== null || horaInicio !== null || horaFim !== null))) return null;
   return { id, veiculoId, dataPreferida, periodoPreferido: periodoPreferido as PortalPedidoAgendamento['periodoPreferido'],
-    servicoDesejado, observacoes, status: status as PortalPedidoAgendamento['status'], solicitadaEm };
+    servicoDesejado, observacoes, status: status as PortalPedidoAgendamento['status'], solicitadaEm, repetida,
+    dataAgendamento, horaInicio, horaFim };
 }
 
 export function normalizePortalPedidosAgendamento(value: unknown): PortalPedidoAgendamento[] | null {

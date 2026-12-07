@@ -2,6 +2,7 @@ package com.neritech.saas.portalCliente.agendamento;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 public record PortalSolicitacaoAgendamentoResposta(
         String id,
@@ -12,5 +13,8 @@ public record PortalSolicitacaoAgendamentoResposta(
         String observacoes,
         String status,
         LocalDateTime solicitadaEm,
-        boolean repetida) {
+        boolean repetida,
+        LocalDate dataAgendamento,
+        LocalTime horaInicio,
+        LocalTime horaFim) {
 }

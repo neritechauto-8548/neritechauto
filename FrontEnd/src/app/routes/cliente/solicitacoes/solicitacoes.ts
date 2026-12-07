@@ -3,9 +3,10 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { MessageService } from 'primeng/api';
-import { AgendamentoResponse, AgendamentoService, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
+import { AgendamentoResponse, AgendamentoService, PortalAgendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
+import { forkJoin } from 'rxjs';
 
 type FiltroStatus = 'TODOS'|'PENDENTE'|'RECUSADO'|'CONFIRMADO'|'CANCELADO'|'EM_ANDAMENTO'|'CONCLUIDO'|'NAO_COMPARECEU'|'REAGENDADO';
 type StatusSolicitacao = 'CONFIRMADO'|'RECUSADO'|'CANCELADO';
@@ -33,8 +34,14 @@ export class SolicitacoesAgendamento {
   carregando=true;
   erro=false;
   solicitacoes:SolicitacaoView[]=[];
+  solicitacoesPortal:PortalAgendamentoOficinaResponse[]=[];
   selecionada:SolicitacaoView|null=null;
+  pedidoPortalSelecionado:PortalAgendamentoOficinaResponse|null=null;
   mostrarDetalhe=false;
+  mostrarConfirmacaoPortal=false;
+  horaInicioPortal='09:00';
+  horaFimPortal='10:00';
+  salvandoPortal=false;
   salvandoStatus=false;
   empresaAtual='Empresa autenticada';
   readonly diasSemana=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -76,9 +83,10 @@ export class SolicitacoesAgendamento {
 
   carregar():void{
     this.carregando=true;this.erro=false;
-    this.agendamentos.listarSolicitacoes().subscribe({
-      next:resultado=>{
-        this.solicitacoes=resultado.map(item=>{
+    forkJoin({solicitacoes:this.agendamentos.listarSolicitacoes(),portal:this.agendamentos.listarSolicitacoesPortal()}).subscribe({
+      next:({solicitacoes,portal})=>{
+        this.solicitacoesPortal=portal;
+        this.solicitacoes=solicitacoes.map(item=>{
           const nomeVeiculo=[item.placaVeiculo,item.marcaVeiculo,item.modeloVeiculo].filter(Boolean).join(' · ');
           return {...item,
             nomeCliente:item.nomeCliente?.trim()||`Cliente ${item.clienteId}`,
@@ -131,6 +139,60 @@ export class SolicitacoesAgendamento {
         },
         error:falha=>{this.salvandoStatus=false;this.messages.add({severity:'error',summary:'Não foi possível atualizar',detail:falha?.status===409?'A solicitação já foi tratada. Atualize a lista e tente novamente.':'Verifique sua permissão e tente novamente.',life:8000});}
       });});
+  }
+  statusPortal(status:string):string{
+    const labels:Record<string,string>={AGUARDANDO:'Aguardando atendimento',NOTIFICADO:'Contraproposta enviada',AGENDADO:'Agendamento confirmado',RECUSADO:'Recusado pela oficina',CANCELADO:'Cancelado',EXPIRADO:'Expirado'};
+    return labels[status]||status;
+  }
+  periodoPortal(periodo:string):string{return periodo==='MANHA'?'Manhã':'Tarde';}
+  dataPortal(data:string):string{return data.split('-').reverse().join('/');}
+  abrirConfirmacaoPortal(pedido:PortalAgendamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||pedido.status!=='AGUARDANDO')return;
+    this.pedidoPortalSelecionado=pedido;
+    this.horaInicioPortal=pedido.periodoPreferido==='MANHA'?'09:00':'14:00';
+    this.horaFimPortal=pedido.periodoPreferido==='MANHA'?'10:00':'15:00';
+    this.mostrarConfirmacaoPortal=true;
+  }
+  fecharConfirmacaoPortal():void{
+    if(this.salvandoPortal)return;
+    this.mostrarConfirmacaoPortal=false;this.pedidoPortalSelecionado=null;
+  }
+  confirmarPortal():void{
+    const pedido=this.pedidoPortalSelecionado;
+    if(!pedido||this.salvandoPortal||!this.podeTratarSolicitacoes)return;
+    this.salvandoPortal=true;
+    this.agendamentos.confirmarSolicitacaoPortal(pedido.id,{dataAgendamento:pedido.dataPreferida,
+      horaInicio:this.horaInicioPortal,horaFim:this.horaFimPortal}).subscribe({
+      next:atualizada=>{
+        this.solicitacoesPortal=this.solicitacoesPortal.map(item=>item.id===pedido.id?atualizada:item);
+        this.salvandoPortal=false;this.mostrarConfirmacaoPortal=false;this.pedidoPortalSelecionado=null;
+        this.messages.add({severity:'success',summary:'Agendamento confirmado',detail:`Horário de ${atualizada.nomeCliente} reservado na agenda da oficina.`,life:6000});
+      },
+      error:falha=>{
+        this.salvandoPortal=false;
+        this.messages.add({severity:'error',summary:'Não foi possível confirmar',detail:falha?.status===409?'A solicitação já foi tratada. Atualize a lista e tente novamente.':'Verifique o horário e as permissões da equipe.',life:8000});
+      }
+    });
+  }
+  recusarPortal(pedido:PortalAgendamentoOficinaResponse):void{
+    if(!this.podeTratarSolicitacoes||pedido.status!=='AGUARDANDO'||this.salvandoPortal)return;
+    this.confirmations.confirm({title:'Recusar pedido do Portal',
+      message:`O pedido de ${pedido.nomeCliente} para ${pedido.placa} será recusado. O histórico será mantido.`,
+      confirmText:'Recusar pedido',cancelText:'Voltar',type:'danger',icon:'delete'}).subscribe(confirmado=>{
+      if(!confirmado)return;
+      this.salvandoPortal=true;
+      this.agendamentos.recusarSolicitacaoPortal(pedido.id).subscribe({
+        next:atualizada=>{
+          this.solicitacoesPortal=this.solicitacoesPortal.map(item=>item.id===pedido.id?atualizada:item);
+          this.salvandoPortal=false;
+          this.messages.add({severity:'success',summary:'Pedido recusado',detail:'O cliente verá a resposta no Portal.',life:6000});
+        },
+        error:falha=>{
+          this.salvandoPortal=false;
+          this.messages.add({severity:'error',summary:'Não foi possível recusar',detail:falha?.status===409?'A solicitação já foi tratada. Atualize a lista e tente novamente.':'Verifique sua permissão e tente novamente.',life:8000});
+        }
+      });
+    });
   }
   private mesmoDia(data:string,dia:Date):boolean{
     const partes=data?.slice(0,10).split('-').map(Number);

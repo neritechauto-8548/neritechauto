@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { throwError, of } from 'rxjs';
 import { MessageService } from 'primeng/api';
-import { AgendamentoResponse, AgendamentoService, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
+import { AgendamentoResponse, AgendamentoService, PortalAgendamentoOficinaResponse, SolicitacaoAgendamentoResponse } from '../../agendamento/agendamento.service';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { NgxPermissionsService } from 'ngx-permissions';
 import { SolicitacoesAgendamento } from './solicitacoes';
@@ -12,7 +12,8 @@ describe('Solicitações dos clientes',()=>{
   let component:SolicitacoesAgendamento;
   let editAllowed=false;
   let adminAllowed=false;
-  let solicitacoesService: {listarSolicitacoes:jasmine.Spy,atualizarStatusSolicitacao:jasmine.Spy};
+  let solicitacoesService: {listarSolicitacoes:jasmine.Spy,atualizarStatusSolicitacao:jasmine.Spy,
+    listarSolicitacoesPortal:jasmine.Spy,confirmarSolicitacaoPortal:jasmine.Spy,recusarSolicitacaoPortal:jasmine.Spy};
   let confirmationService: ConfirmationService;
   const solicitacoes:SolicitacaoAgendamentoResponse[]=[
     {id:1,empresaId:12,empresaNome:'NeriTech Auto',numeroAgendamento:'TESTE_MVP_SOL_001',clienteId:4,nomeCliente:'Cliente Teste',
@@ -24,12 +25,20 @@ describe('Solicitações dos clientes',()=>{
       horaInicio:'10:30:00',horaFim:'11:30:00',servicosSolicitados:'Troca de óleo',problemaRelatado:null,
       observacoesCliente:null,status:'NAO_COMPARECEU'},
   ];
+  const pedidoPortal:PortalAgendamentoOficinaResponse={id:40,clienteId:4,nomeCliente:'Cliente Portal',veiculoId:2,
+    placa:'ABC1D23',marca:'Toyota',modelo:'Corolla',dataPreferida:'2026-11-20',periodoPreferido:'MANHA',
+    servicoDesejado:'Revisão preventiva',observacoes:'Ruído ao ligar',status:'AGUARDANDO',agendamentoId:null,
+    dataAgendamento:null,horaInicio:null,horaFim:null,solicitadaEm:'2026-11-12T10:00:00'};
 
   function criarComponente(lista=of(solicitacoes)){
     solicitacoesService={
       listarSolicitacoes:jasmine.createSpy('listarSolicitacoes').and.returnValue(lista),
       atualizarStatusSolicitacao:jasmine.createSpy('atualizarStatusSolicitacao')
         .and.returnValue(of({...solicitacoes[0],status:'CONFIRMADO'} as unknown as AgendamentoResponse)),
+      listarSolicitacoesPortal:jasmine.createSpy('listarSolicitacoesPortal').and.returnValue(of([])),
+      confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal')
+        .and.returnValue(of({...pedidoPortal,status:'AGENDADO',agendamentoId:77,dataAgendamento:'2026-11-20',horaInicio:'09:00:00',horaFim:'10:00:00'})),
+      recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
     };
     confirmationService=new ConfirmationService();
     TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[
@@ -123,6 +132,55 @@ describe('Solicitações dos clientes',()=>{
     expect(solicitacoesService.atualizarStatusSolicitacao).toHaveBeenCalledWith(1,'CONFIRMADO');
     expect(component.solicitacoes[0].status).toBe('CONFIRMADO');
     expect(component.salvandoStatus).toBeFalse();
+  });
+
+  it('exibe pedidos do Portal e só mostra decisões a quem tem permissão de edição',()=>{
+    solicitacoesService={
+      listarSolicitacoes:jasmine.createSpy('listarSolicitacoes').and.returnValue(of(solicitacoes)),
+      atualizarStatusSolicitacao:jasmine.createSpy('atualizarStatusSolicitacao').and.returnValue(of(solicitacoes[0] as unknown as AgendamentoResponse)),
+      listarSolicitacoesPortal:jasmine.createSpy('listarSolicitacoesPortal').and.returnValue(of([pedidoPortal])),
+      confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal').and.returnValue(of(pedidoPortal)),
+      recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
+    };
+    TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
+      {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
+      {provide:NgxPermissionsService,useValue:{getPermission:(name:string)=>name==='ADMIN'?adminAllowed:name==='GERAL_AGENDAMENTO_EDITAR'&&editAllowed}},MessageService]});
+    fixture=TestBed.createComponent(SolicitacoesAgendamento);component=fixture.componentInstance;fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Pedidos do Portal do Cliente');
+    expect(fixture.nativeElement.textContent).toContain('Cliente Portal');
+    expect(fixture.nativeElement.querySelector('.portal-request-actions')).toBeNull();
+  });
+
+  it('confirma pedido do Portal reservando o horário solicitado dentro do turno',()=>{
+    editAllowed=true;
+    solicitacoesService={
+      listarSolicitacoes:jasmine.createSpy('listarSolicitacoes').and.returnValue(of(solicitacoes)),
+      atualizarStatusSolicitacao:jasmine.createSpy('atualizarStatusSolicitacao').and.returnValue(of(solicitacoes[0] as unknown as AgendamentoResponse)),
+      listarSolicitacoesPortal:jasmine.createSpy('listarSolicitacoesPortal').and.returnValue(of([pedidoPortal])),
+      confirmarSolicitacaoPortal:jasmine.createSpy('confirmarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'AGENDADO',agendamentoId:77,dataAgendamento:'2026-11-20',horaInicio:'09:00:00',horaFim:'10:00:00'})),
+      recusarSolicitacaoPortal:jasmine.createSpy('recusarSolicitacaoPortal').and.returnValue(of({...pedidoPortal,status:'RECUSADO'})),
+    };
+    TestBed.configureTestingModule({imports:[SolicitacoesAgendamento],providers:[provideNoopAnimations(),
+      {provide:AgendamentoService,useValue:solicitacoesService},{provide:ConfirmationService,useValue:new ConfirmationService()},
+      {provide:NgxPermissionsService,useValue:{getPermission:(name:string)=>name==='ADMIN'?adminAllowed:name==='GERAL_AGENDAMENTO_EDITAR'&&editAllowed}},MessageService]});
+    fixture=TestBed.createComponent(SolicitacoesAgendamento);component=fixture.componentInstance;fixture.detectChanges();
+    component.abrirConfirmacaoPortal(pedidoPortal);
+    component.confirmarPortal();
+    expect(solicitacoesService.confirmarSolicitacaoPortal).toHaveBeenCalledWith(40,
+      {dataAgendamento:'2026-11-20',horaInicio:'09:00',horaFim:'10:00'});
+    expect(component.solicitacoesPortal[0].status).toBe('AGENDADO');
+    expect(component.solicitacoesPortal[0].agendamentoId).toBe(77);
+  });
+
+  it('recusa pedido do Portal somente após confirmação do operador',()=>{
+    editAllowed=true;
+    criarComponente();
+    spyOn(confirmationService,'confirm').and.callThrough();
+    component.solicitacoesPortal=[pedidoPortal];
+    component.recusarPortal(pedidoPortal);
+    confirmationService.sendResult(true);
+    expect(confirmationService.confirm).toHaveBeenCalled();
+    expect(solicitacoesService.recusarSolicitacaoPortal).toHaveBeenCalledWith(40);
   });
 
   it('não envia alteração se o operador voltar da confirmação',()=>{

@@ -82,6 +82,33 @@ export interface SolicitacaoAgendamentoResponse {
   status: string;
 }
 
+export interface PortalAgendamentoOficinaResponse {
+  id: number;
+  clienteId: number;
+  nomeCliente: string;
+  veiculoId: number;
+  placa: string;
+  marca: string | null;
+  modelo: string | null;
+  dataPreferida: string;
+  periodoPreferido: 'MANHA' | 'TARDE';
+  servicoDesejado: string;
+  observacoes: string | null;
+  status: 'AGUARDANDO' | 'NOTIFICADO' | 'AGENDADO' | 'RECUSADO' | 'CANCELADO' | 'EXPIRADO';
+  agendamentoId: number | null;
+  dataAgendamento: string | null;
+  horaInicio: string | null;
+  horaFim: string | null;
+  solicitadaEm: string;
+}
+
+export interface PortalAgendamentoConfirmarRequest {
+  dataAgendamento: string;
+  horaInicio: string;
+  horaFim: string;
+  mecanicoAlocadoId?: number | null;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -164,6 +191,21 @@ export class AgendamentoService {
       return of({...item});
     }
     return this.http.patch<AgendamentoResponse>(`${this.api}/solicitacoes/${id}/status`,{status});
+  }
+
+  listarSolicitacoesPortal():Observable<PortalAgendamentoOficinaResponse[]>{
+    if(environment.uxPreview)return of([]);
+    return this.http.get<PortalAgendamentoOficinaResponse[]>(`${this.api}/solicitacoes-portal`);
+  }
+
+  confirmarSolicitacaoPortal(id:number,request:PortalAgendamentoConfirmarRequest):Observable<PortalAgendamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.post<PortalAgendamentoOficinaResponse>(`${this.api}/solicitacoes-portal/${id}/confirmar`,request);
+  }
+
+  recusarSolicitacaoPortal(id:number):Observable<PortalAgendamentoOficinaResponse>{
+    if(environment.uxPreview)return throwError(()=>({status:503}));
+    return this.http.patch<PortalAgendamentoOficinaResponse>(`${this.api}/solicitacoes-portal/${id}/recusar`,{});
   }
 
   getById(id: number): Observable<AgendamentoResponse> {

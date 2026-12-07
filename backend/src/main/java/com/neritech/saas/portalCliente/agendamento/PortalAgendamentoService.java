@@ -35,16 +35,21 @@ public class PortalAgendamentoService {
     @Transactional(readOnly = true)
     public List<PortalSolicitacaoAgendamentoResposta> listar(PortalEscopo escopo) {
         return jdbc.query("""
-                select id, veiculo_id, data_preferida, periodo_preferido, servicos_desejados,
-                       observacoes, status, data_cadastro
-                from public.agd_lista_espera
-                where empresa_id=? and cliente_id=?
-                order by data_cadastro desc, id desc
+                select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
+                       w.observacoes, w.status, w.data_cadastro,
+                       a.data_agendamento, a.hora_inicio, a.hora_fim
+                from public.agd_lista_espera w
+                left join public.agd_agendamentos a on a.id=w.agendamento_gerado_id
+                    and a.empresa_id=w.empresa_id and a.cliente_id=w.cliente_id and a.veiculo_id=w.veiculo_id
+                where w.empresa_id=? and w.cliente_id=?
+                order by w.data_cadastro desc, w.id desc
                 """, (rs, row) -> new PortalSolicitacaoAgendamentoResposta(
                 Long.toString(rs.getLong("id")), Long.toString(rs.getLong("veiculo_id")),
                 rs.getObject("data_preferida", LocalDate.class), rs.getString("periodo_preferido"),
                 rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status"),
-                rs.getTimestamp("data_cadastro").toLocalDateTime(), false), escopo.empresaId(), escopo.clienteId());
+                rs.getTimestamp("data_cadastro").toLocalDateTime(), false,
+                rs.getObject("data_agendamento", LocalDate.class), rs.getObject("hora_inicio", java.time.LocalTime.class),
+                rs.getObject("hora_fim", java.time.LocalTime.class)), escopo.empresaId(), escopo.clienteId());
     }
 
     @Transactional
@@ -141,14 +146,20 @@ public class PortalAgendamentoService {
 
     private PortalSolicitacaoAgendamentoResposta obterResposta(PortalEscopo escopo, long id, boolean repetida) {
         return jdbc.queryForObject("""
-                select id, veiculo_id, data_preferida, periodo_preferido, servicos_desejados,
-                       observacoes, status, data_cadastro
-                from public.agd_lista_espera where id=? and empresa_id=? and cliente_id=?
+                select w.id, w.veiculo_id, w.data_preferida, w.periodo_preferido, w.servicos_desejados,
+                       w.observacoes, w.status, w.data_cadastro,
+                       a.data_agendamento, a.hora_inicio, a.hora_fim
+                from public.agd_lista_espera w
+                left join public.agd_agendamentos a on a.id=w.agendamento_gerado_id
+                    and a.empresa_id=w.empresa_id and a.cliente_id=w.cliente_id and a.veiculo_id=w.veiculo_id
+                where w.id=? and w.empresa_id=? and w.cliente_id=?
                 """, (rs, row) -> new PortalSolicitacaoAgendamentoResposta(
                 Long.toString(rs.getLong("id")), Long.toString(rs.getLong("veiculo_id")),
                 rs.getObject("data_preferida", LocalDate.class), rs.getString("periodo_preferido"),
                 rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status"),
-                rs.getTimestamp("data_cadastro").toLocalDateTime(), repetida), id, escopo.empresaId(), escopo.clienteId());
+                rs.getTimestamp("data_cadastro").toLocalDateTime(), repetida,
+                rs.getObject("data_agendamento", LocalDate.class), rs.getObject("hora_inicio", java.time.LocalTime.class),
+                rs.getObject("hora_fim", java.time.LocalTime.class)), id, escopo.empresaId(), escopo.clienteId());
     }
 
     private String hashPayload(PayloadCanonico payload) {
