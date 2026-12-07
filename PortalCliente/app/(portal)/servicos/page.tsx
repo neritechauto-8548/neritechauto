@@ -90,13 +90,19 @@ export default function ServicosPage() {
                   <div className="portal-vehicle-copy">
                     <h3 className="font-semibold text-slate-900">
                       {andamento.etapa === 'AGUARDANDO_APROVACAO' ? 'Aguardando aprovação'
-                        : andamento.etapa === 'AGUARDANDO_PECAS' ? 'Aguardando peças' : 'Em execução'}
+                        : andamento.etapa === 'AGUARDANDO_PECAS' ? 'Aguardando peças'
+                          : andamento.etapa === 'EM_EXECUCAO' ? 'Em execução' : 'Pronto para retirada'}
                     </h3>
                     <p>Ordem de serviço {andamento.ordemServico}</p>
                     <p>{[andamento.veiculo, andamento.placa ? `Placa ${andamento.placa}` : null].filter(Boolean).join(' · ')}</p>
                     {andamento.execucaoIniciadaEm && (
                       <p><time dateTime={andamento.execucaoIniciadaEm}>
                         Execução iniciada em {formatarDataHora(andamento.execucaoIniciadaEm)}
+                      </time></p>
+                    )}
+                    {andamento.prontoRetiradaEm && (
+                      <p><time dateTime={andamento.prontoRetiradaEm}>
+                        Liberado para retirada em {formatarDataHora(andamento.prontoRetiradaEm)}
                       </time></p>
                     )}
                   </div>

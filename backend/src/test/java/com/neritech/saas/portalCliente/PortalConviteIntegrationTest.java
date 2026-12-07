@@ -11,6 +11,7 @@ import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
 import com.neritech.saas.portalCliente.auth.PortalTokens;
+import com.neritech.saas.empresa.service.StatusOSProvisioner;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -71,6 +72,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     @Autowired @Qualifier("portalPasswordEncoder") PasswordEncoder senhaPortal;
     @Autowired DocumentoSegurancaService protecao;
     @Autowired PortalTokens portalTokens;
+    @Autowired StatusOSProvisioner statusOSProvisioner;
 
     @Test
     void colaboradorAutorizadoEmiteConviteOpacoEAtivacaoCriaSessaoExterna() throws Exception {
@@ -1459,6 +1461,50 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void statusProntoParaRetiradaPersistidoEExibidoSemRegistrarEntrega() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT11-PRONTO");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT1101", "Marca Retirada", "Modelo Retirada");
+        long statusExecucao = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='EM_EXECUCAO' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long statusProntoRetirada = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "PAT11-R-" + oficina.empresaId(), statusExecucao);
+
+        mvc.perform(put("/v1/ordens-servico/{id}/status", ordemServico)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("statusId", statusProntoRetirada, "versao", 0))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.statusId").value(statusProntoRetirada));
+
+        mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].ordemServico").value("PAT11-R-" + oficina.empresaId()))
+                .andExpect(jsonPath("$[0].etapa").value("PRONTO_RETIRADA"))
+                .andExpect(jsonPath("$[0].prontoRetiradaEm").isNotEmpty())
+                .andExpect(jsonPath("$[0].execucaoIniciadaEm").value(org.hamcrest.Matchers.nullValue()));
+
+        assertThat(jdbc.queryForObject("select s.codigo from public.ordens_servico os join public.status_os s on s.id=os.status_id and s.empresa_id=os.empresa_id where os.id=? and os.empresa_id=?",
+                String.class, ordemServico, oficina.empresaId())).isEqualTo("PRONTO_RETIRADA");
+        assertThat(jdbc.queryForObject("select data_atualizacao is not null from public.ordens_servico where id=? and empresa_id=?",
+                Boolean.class, ordemServico, oficina.empresaId())).isTrue();
+        assertThat(jdbc.queryForObject("select data_entrega is null from public.ordens_servico where id=? and empresa_id=?",
+                Boolean.class, ordemServico, oficina.empresaId())).isTrue();
+
+        mvc.perform(get("/v1/portal/servicos/andamentos").header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");
@@ -1622,6 +1668,18 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 values (?, ?, ?, 'EXECUCAO', current_timestamp - interval '18 minutes',
                         'EM_EXECUCAO', 1080, current_timestamp)
                 """, oficina.empresaId(), osExecucaoPortal, itemExecucaoPortal);
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long statusProntoRetiradaPortal = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long osProntoRetiradaPortal = criarOsComStatus(oficina, veiculoId,
+                "PW-PRONTO-" + oficina.empresaId(), statusAguardandoPecas);
+        mvc.perform(put("/v1/ordens-servico/{id}/status", osProntoRetiradaPortal)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("statusId", statusProntoRetiradaPortal, "versao", 0))))
+                .andExpect(status().isOk());
         long funcionarioPatioId = jdbc.queryForObject("""
                 insert into funcionarios(empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
                 values (?,?,'Funcionário QA recepção',current_date,'ATIVO',now(),0) returning id
@@ -2114,6 +2172,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PARTS_STATUS", "Aguardando peças");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_EXECUTION_STATUS", "Em execução");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_EXECUTION_STARTED", "Execução iniciada em");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_READY_STATUS", "Pronto para retirada");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_READY_AT", "Liberado para retirada em");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_STATUS_SCREENSHOT", serviceStatusScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);

@@ -28,7 +28,8 @@ public class StatusOSProvisioner {
                     ('Aguardando Peças', 'AGUARDANDO_PECAS', '#F97316', 6, false, false),
                     ('Concluída', 'CONCLUIDA', '#059669', 7, true, false),
                     ('Entregue', 'ENTREGUE', '#047857', 8, true, false),
-                    ('Cancelada', 'CANCELADA', '#DC2626', 9, false, true)
+                    ('Cancelada', 'CANCELADA', '#DC2626', 9, false, true),
+                    ('Pronto para retirada', 'PRONTO_RETIRADA', '#0F766E', 10, false, false)
                 ) as status(nome, codigo, cor, ordem, finaliza, cancela)
                 on conflict (empresa_id, codigo) do nothing
                 """, empresaId);

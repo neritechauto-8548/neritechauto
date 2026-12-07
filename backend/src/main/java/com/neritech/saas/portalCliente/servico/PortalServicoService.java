@@ -20,7 +20,9 @@ public class PortalServicoService {
         return jdbc.query("""
                 select os.numero_os, v.placa,
                        concat_ws(' ', nullif(btrim(v.marca_informada), ''), nullif(btrim(v.modelo_informado), '')) as veiculo,
-                       s.codigo as etapa, execucao.execucao_em
+                       case when s.codigo='PRONTO_RETIRADA' then 'PRONTO_RETIRADA' else s.codigo end as etapa,
+                       execucao.execucao_em,
+                       case when s.codigo='PRONTO_RETIRADA' then coalesce(os.data_atualizacao, os.data_cadastro) end as pronto_retirada_em
                 from public.ordens_servico os
                 join public.status_os s
                   on s.id=os.status_id and s.empresa_id=os.empresa_id and s.ativo=true
@@ -64,13 +66,15 @@ public class PortalServicoService {
                         and item.quantidade>0
                     ))
                     or (s.codigo='EM_EXECUCAO' and execucao.execucao_em is not null)
+                    or (s.codigo='PRONTO_RETIRADA' and coalesce(os.data_atualizacao, os.data_cadastro) is not null)
                   )
-                order by coalesce(execucao.execucao_em, os.data_atualizacao) desc nulls last, os.id desc
+                order by coalesce(execucao.execucao_em, os.data_atualizacao, os.data_cadastro) desc nulls last, os.id desc
                 limit 100
                 """, (rs, row) -> new PortalServicoAndamentoResposta(
                 rs.getString("numero_os"), rs.getString("placa"), rs.getString("veiculo"),
                 PortalServicoAndamentoResposta.Etapa.valueOf(rs.getString("etapa")),
-                rs.getTimestamp("execucao_em") == null ? null : rs.getTimestamp("execucao_em").toLocalDateTime()),
+                rs.getTimestamp("execucao_em") == null ? null : rs.getTimestamp("execucao_em").toLocalDateTime(),
+                rs.getTimestamp("pronto_retirada_em") == null ? null : rs.getTimestamp("pronto_retirada_em").toLocalDateTime()),
                 escopo.empresaId(), escopo.clienteId());
     }
 
