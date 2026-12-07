@@ -2,7 +2,7 @@
 
 **Data:** 07/12/2026
 
-**Branch/base:** `neritech/master`, base `d7419b62`; alterações ainda não publicadas nesta evidência.
+**Branch/commit:** `neritech/master`, implementação publicada em `642f5e04`.
 
 **Ambiente:** Spring Boot e PostgreSQL 16.16 efêmero via Testcontainers; migration V396. Nenhuma gravação em DEV persistente, HML ou PRD.
 

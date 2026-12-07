@@ -797,7 +797,7 @@
 
 ### Continuidade — CT-AGD-005 e CT-AGD-006, confirmação/recusa pela oficina, 07/12/2026
 
-- **Base/branch:** `neritech/master`, HEAD/base `d7419b62`; alterações deste lote ainda não commitadas. Nenhuma alteração alheia ao Portal foi incluída.
+- **Base/branch:** `neritech/master`, implementação publicada no commit `642f5e04`, após integrar os commits remotos compatíveis `f9f46469` e `1e009f9c`. Nenhuma alteração alheia ao Portal foi incluída.
 - **Critério:** a equipe autenticada só trata pedidos do próprio tenant. Confirmar cria um compromisso real na Agenda, na data/turno solicitado e com horário dentro do período, sem fingir aceite do cliente. Recusar muda o pedido e não cria reserva.
 - **Implementação:** API tenant-scoped com permissão de leitura/edição da Agenda; projeção de resposta sem contato do cliente; lock da linha e transição condicional; confirmação usa `AgendamentoService` existente e persiste a associação pedido–agendamento na mesma transação. Recusa usa estado `RECUSADO`, adicionado por V396 sem remover estados anteriores. Portal mostra o estado e horário efetivos.
 - **API/DB:** `PortalConviteIntegrationTest#oficinaConfirmaSolicitacaoPortalComHorarioRealEIsolamentoDoTenant` passou **1/1** em PostgreSQL 16.16/Testcontainers, migrations até V396; método 39,08 s, Maven 42,871 s. Cobriu resposta sanitizada, tenant diferente 404, período/horário inválido sem reserva, confirmação persistida como `APP/AGENDADO` com `confirmado_cliente=false`, horário refletido no Portal, conflito de replay, recusa sem `agd_agendamentos` e autenticação/permissão negativa.
@@ -805,5 +805,6 @@
 - **Ajustes limitados ao executor de teste:** health check usa conexão TCP após o Angular compilar; Playwright aponta para `/usr/bin/chromium` existente; porta local escolhida pertence à lista já autorizada na configuração de CORS do contexto de teste. Não houve download de browser nem mudança em configurações HML/PRD. O viewport/screenshot foi limitado para reduzir crashes do renderer.
 - **Regressões focadas:** spec Angular do componente passou **11/11** e typecheck do Portal Next passou após a implementação; sem alteração de produção nesses frontends após os resultados. `git diff --check` validado após a edição do checkpoint.
 - **Evidência/matriz:** `evidencias/l3-ct-agd-005-006-oficina-confirmacao-recusa.md`; CT-AGD-005 e CT-AGD-006 aprovados independentemente. Totais: **127/168 critérios aplicáveis aprovados; 40 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Commit/publicação:** `642f5e04 feat(portal): confirma e recusa pedidos de agenda`; push fast-forward confirmado em `origin/neritech/master`, sem force-push.
 - **Ambiente:** somente PostgreSQL Testcontainers efêmero; sem escrita em DEV persistente, HML ou PRD. V396 aplicada apenas ao banco efêmero.
 - **Próximo controle executável:** CT-AGD-007 — aceite de contraproposta pelo cliente. A decisão D06 exige aceite pelo cliente antes de criar a reserva final; não inventar prazo de expiração para CT-AGD-008 sem regra vigente comprovável.
