@@ -1,0 +1,16 @@
+# Evidência L2 — CT-ISO-008: dados de proprietário anterior não expostos
+
+- **Data:** 07/12/2026 UTC.
+- **Branch/base:** `neritech/master`, commit publicado `b01fd5e5`; sem alteração de código de produção.
+- **Objetivo:** verificar que uma conta Portal ligada ao proprietário atual não recebe dados identificadores de proprietário anterior do veículo.
+- **Critério de aceitação:** existindo registro de transferência no PostgreSQL, o resumo de veículo retornado ao proprietário atual não inclui identificador, nome, e-mail ou coleção de histórico do proprietário anterior; a UI apresenta somente os dados atuais autorizados.
+- **Resultado esperado:** API e tela sem dado pessoal ou campo de histórico de proprietário anterior.
+- **Fixture de persistência:** criado cliente anterior com nome/e-mail marcadores, veículo `PW12345` atualmente ligado ao cliente da conta Portal e linha válida em `historico_proprietarios_veiculos`, com `cliente_anterior_id` e `cliente_novo_id` distintos e usuário responsável interno existente. A consulta PostgreSQL posterior confirmou a linha associando a transferência ao veículo e aos dois clientes corretos.
+- **Execução real:** o teste chamou `GET /v1/portal/veiculos?page=0&size=20` com credencial Portal e vínculo A; recebeu HTTP 200 e o veículo atual. A resposta serializada não contém o nome/e-mail marcador, `clienteId`, `clienteAnteriorId`, `clienteNovoId`, `proprietarioAnterior`, `emailProprietarioAnterior` nem `historicoProprietarios`. A UI `/veiculos` exibiu a placa/modelo atuais e não exibiu o nome ou o e-mail do proprietário anterior.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — **1 teste passou, 0 falhas/erros**, PostgreSQL 16 via Testcontainers, Flyway até V390. Teste: 81,77 s; Maven: 1 min 29 s; início Spring: 28,75 s; migrations: 3,09 s. `node --check` e `git diff --check` passaram.
+- **Captura:** `evidencias/ui/portal-proprietario-anterior-nao-exposto.png` mostra a tela de veículos do proprietário atual sem qualquer dado do proprietário anterior.
+- **Resultado:** CT-ISO-008 `APROVADO`; não foi necessário alterar produto. Esta comprovação se limita aos dados de veículo expostos pelo Portal e à representação de titularidade anterior persistida no banco.
+- **Seções aplicáveis:** 01–07 (retomada, fonte, escopo e matriz); 12 e 14 (visualização e ciclo de vida do veículo); 17–23 e 25–27 (dependência do histórico, API, PostgreSQL, segurança, isolamento e privacidade); 30 e 32 (interface e exposição acessível); 36–42 (Playwright, dados sintéticos, testes, evidência, checkpoint e Git).
+- **Não aplicáveis neste controle:** 08–11 e 13 (regras automotivas de cadastro, formulários e pesquisa não determinam exposição de histórico); 15–16 (jornadas de outros módulos); 24 (perfis/cargos não mudaram); 28–29 (tipografia, formulários e modais); 31 e 33 (responsividade e desempenho não são critérios de exposição); 34–35 (sem integração externa, relatórios ou exportação).
+- **Matriz:** total **75/168 critérios aplicáveis aprovados, 93 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). O Portal permanece NO-GO integral.
+- **Próximo controle executável:** CT-ISO-009 — negar arquivo alheio ou revogado.

@@ -272,6 +272,17 @@
 - **Escopo/aplicabilidade:** seções 01–07, 12, 14, 17–27, 30, 32 e 36–42 aplicáveis; demais seções justificadas como não aplicáveis na evidência do controle. Apenas PostgreSQL efêmero de DEV/testes foi usado.
 - **Próximo controle executável:** CT-ISO-007 — abas concorrentes não misturam contextos.
 
+### Continuidade — CT-ISO-008, dados de proprietário anterior, 07/12/2026 07:19 UTC
+
+- **Base:** CT-ISO-007 publicado em `b01fd5e5`, branch `neritech/master`.
+- **Análise:** o modelo contém `historico_proprietarios_veiculos` e o Portal lista veículos atuais. O resumo Portal consulta somente a empresa e o cliente do vínculo atual e não lê os campos de proprietário anterior.
+- **Validação:** fixture PostgreSQL válida vinculou veículo `PW12345` a cliente atual e registrou transferência desde cliente anterior com nome/e-mail marcadores. API Portal autenticada retornou HTTP 200 com o resumo atual, sem nome/e-mail, IDs de proprietário ou campos de histórico; UI também não mostrou os marcadores. Consulta posterior confirmou persistência da transferência e os dois clientes corretos.
+- **Teste:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; PostgreSQL 16/Testcontainers, Flyway V390; teste 81,77 s, Maven 1 min 29 s, Spring 28,75 s, migrations 3,09 s. `node --check` e `git diff --check` passaram.
+- **Captura/evidência:** `evidencias/ui/portal-proprietario-anterior-nao-exposto.png` e `evidencias/l2-ct-iso-008-proprietario-anterior.md`.
+- **Matriz:** CT-ISO-008 `APROVADO`; total **75/168 aplicáveis aprovados, 93 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Sem alteração de código de produção. Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 12, 14, 17–23, 25–27, 30, 32 e 36–42; justificativas das seções não aplicáveis estão no relatório do controle. PostgreSQL Testcontainers foi o único banco utilizado.
+- **Próximo controle executável:** CT-ISO-009 — negar arquivo alheio ou revogado.
+
 ### Continuidade — CT-ISO-007, isolamento de contexto entre abas, 07/12/2026 07:10 UTC
 
 - **Base:** CT-ISO-006 publicado em `5c501cd8`, branch `neritech/master`.

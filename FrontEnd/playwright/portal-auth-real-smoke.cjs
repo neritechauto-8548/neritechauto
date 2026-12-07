@@ -56,6 +56,9 @@ async function main() {
   const officeSwitchResultScreenshot = process.env.PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT;
   const officeTabsScreenshotA = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A;
   const officeTabsScreenshotB = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B;
+  const previousOwnerName = process.env.PORTAL_E2E_PREVIOUS_OWNER_NAME;
+  const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
+  const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
@@ -65,7 +68,7 @@ async function main() {
       changeEmail && changePassword && changeEmailTarget && changeEmailScreenshot && confirmationEmailToken &&
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
-      officeTabsScreenshotA && officeTabsScreenshotB,
+      officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -152,8 +155,24 @@ async function main() {
     await page.goto(`${baseURL}/veiculos`);
     await expect(page.getByRole('heading', { name: 'Meus veículos' })).toBeVisible();
     await expect(page.getByText('PW12345')).toBeVisible();
+    await expect(page.getByText(previousOwnerName)).toHaveCount(0);
+    await expect(page.getByText(previousOwnerEmail)).toHaveCount(0);
     await expect(page.locator('.portal-pagination span')).toHaveText('Página 1 de 1');
     await page.screenshot({ path: screenshot, fullPage: true });
+    await page.screenshot({ path: previousOwnerScreenshot, fullPage: true });
+    const vehicleHistoryResponse = await page.request.get(`${backendURL}/v1/portal/veiculos?page=0&size=20`, {
+      headers: { Authorization: `Bearer ${portalCredential}`, 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(vehicleHistoryResponse.status(), 200, 'The real customer API must return the current vehicle summary.');
+    const vehicleHistoryPage = await vehicleHistoryResponse.json();
+    const currentVehicle = vehicleHistoryPage.items.find(vehicle => vehicle.placa === 'PW12345');
+    assert(currentVehicle, 'The transferred vehicle must remain visible to its current owner.');
+    const currentVehicleJson = JSON.stringify(currentVehicle);
+    assert.equal(currentVehicleJson.includes(previousOwnerName), false, 'The vehicle API must not expose the previous owner name.');
+    assert.equal(currentVehicleJson.includes(previousOwnerEmail), false, 'The vehicle API must not expose the previous owner email.');
+    for (const field of ['clienteId', 'clienteAnteriorId', 'clienteNovoId', 'proprietarioAnterior', 'emailProprietarioAnterior', 'historicoProprietarios']) {
+      assert.equal(Object.hasOwn(currentVehicle, field), false, `The vehicle summary must omit ${field}.`);
+    }
 
     await page.goto(`${baseURL}/orcamentos`);
     await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible();

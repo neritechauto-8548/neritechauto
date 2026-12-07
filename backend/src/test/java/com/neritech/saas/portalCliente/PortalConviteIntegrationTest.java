@@ -1117,6 +1117,18 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         long clienteInternoCompartilhado = cliente(empresaInternaCompartilhada, oficina.email());
         String credencialInternaMesmoEmail = login(empresaInternaCompartilhada, oficina.email(), "ADMIN");
         long veiculoId = criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
+        String emailProprietarioAnterior = "proprietario-anterior-" + oficina.empresaId() + "@example.invalid";
+        String nomeProprietarioAnterior = "Dono anterior reservado " + oficina.empresaId();
+        long clienteAnteriorId = cliente(oficina.empresaId(), emailProprietarioAnterior);
+        jdbc.update("update cliente set nome_completo=? where id=?", nomeProprietarioAnterior, clienteAnteriorId);
+        long usuarioResponsavelId = usuarios.findByEmailIgnoreCaseAndEmpresaId(
+                "admin-pw-" + oficina.empresaId() + "@example.invalid", oficina.empresaId())
+                .orElseThrow().getId();
+        jdbc.update("""
+                insert into historico_proprietarios_veiculos
+                    (empresa_id, veiculo_id, cliente_anterior_id, cliente_novo_id, usuario_responsavel_id)
+                values (?, ?, ?, ?, ?)
+                """, oficina.empresaId(), veiculoId, clienteAnteriorId, oficina.clienteId(), usuarioResponsavelId);
         long orcamentoId = criarOrcamento(oficina, veiculoId, "Serviço de teste Playwright", true);
         long orcamentoEmRevisaoId = criarOrcamento(oficina, veiculoId, "Revisão em andamento Playwright", true);
         mvc.perform(post("/v1/propostas-orcamento/{id}/revisar", orcamentoEmRevisaoId)
@@ -1221,6 +1233,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeSwitchResultScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-troca-oficina-oficina-b.png");
         Path officeTabsScreenshotA = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-a.png");
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
+        Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1313,6 +1326,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT", officeSwitchResultScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A", officeTabsScreenshotA.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B", officeTabsScreenshotB.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_NAME", nomeProprietarioAnterior);
+            playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_EMAIL", emailProprietarioAnterior);
+            playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -1337,6 +1353,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(officeSwitchResultScreenshot)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotA)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
+            assertThat(Files.exists(previousOwnerScreenshot)).isTrue();
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from historico_proprietarios_veiculos
+                    where empresa_id=? and veiculo_id=? and cliente_anterior_id=? and cliente_novo_id=?
+                    """, Integer.class, oficina.empresaId(), veiculoId, clienteAnteriorId, oficina.clienteId())).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, empresaConvite, clienteConvite, placaOficinaB)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
