@@ -37,7 +37,7 @@ export type PortalVeiculosPagina = { items: PortalVeiculo[]; page: number; size:
 
 export type PortalOrcamentoStatus =
   | 'AGUARDANDO' | 'APROVADO' | 'PARCIALMENTE_APROVADO' | 'RECUSADO'
-  | 'EXPIRADO' | 'CANCELADO' | 'CONVERTIDO_OS';
+  | 'EXPIRADO' | 'CANCELADO' | 'CONVERTIDO_OS' | 'EM_REVISAO';
 
 export type PortalOrcamento = {
   id: string;
@@ -104,7 +104,7 @@ function nullableDate(value: unknown): string | null | undefined {
 
 const quoteStatuses: PortalOrcamentoStatus[] = [
   'AGUARDANDO', 'APROVADO', 'PARCIALMENTE_APROVADO', 'RECUSADO',
-  'EXPIRADO', 'CANCELADO', 'CONVERTIDO_OS',
+  'EXPIRADO', 'CANCELADO', 'CONVERTIDO_OS', 'EM_REVISAO',
 ];
 
 function normalizePortalQuote(value: unknown): PortalOrcamento | null {

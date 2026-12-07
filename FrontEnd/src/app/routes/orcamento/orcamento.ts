@@ -44,7 +44,7 @@ export class OrcamentoComponent implements OnInit {
     });
   }
   novo(): void { this.router.navigate(['/orcamento/cadastro-orcamento']); }
-  editar(p: PropostaOrcamento): void { if (p.status === 'RASCUNHO' || p.status === 'APROVADO') this.router.navigate(['/orcamento/cadastro-orcamento', p.id]); }
+  editar(p: PropostaOrcamento): void { if (p.status !== 'CANCELADO') this.router.navigate(['/orcamento/cadastro-orcamento', p.id]); }
   excluir(p: PropostaOrcamento, event: Event): void {
     event.stopPropagation();
     this.confirm.confirm({title:'Excluir orçamento', message:`Deseja excluir o rascunho ${p.numeroProposta}? Esta ação não pode ser desfeita.`, confirmText:'Excluir', cancelText:'Cancelar', type:'danger', icon:'delete'}).subscribe(ok => {
@@ -58,7 +58,7 @@ export class OrcamentoComponent implements OnInit {
     if (document.fullscreenElement) { void document.exitFullscreen(); this.telaCheia = false; return; }
     void document.documentElement.requestFullscreen?.().then(() => this.telaCheia = true);
   }
-  status(p: PropostaOrcamento): string { return p.ordemServicoId ? 'Finalizado' : p.status === 'ENVIADO' ? 'Aguardando cliente' : p.status === 'EXPIRADO' ? 'Link expirado' : p.status === 'RASCUNHO' ? 'Rascunho' : p.status; }
+  status(p: PropostaOrcamento): string { return p.ordemServicoId ? 'Finalizado' : p.status === 'ENVIADO' ? 'Aguardando cliente' : p.status === 'EM_REVISAO' ? 'Em revisão' : p.status === 'EXPIRADO' ? 'Link expirado' : p.status === 'RASCUNHO' ? 'Rascunho' : p.status; }
   iniciaisEmpresa(nome: string): string { return (nome || 'Empresa').split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase(); }
   moeda(v: number): string { return Number(v || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
   data(v?: string): string { return v ? new Date(v).toLocaleDateString('pt-BR') : '—'; }

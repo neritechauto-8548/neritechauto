@@ -8,7 +8,10 @@ async function main() {
   const screenshot = process.env.PORTAL_E2E_SCREENSHOT;
   const quoteId = process.env.PORTAL_E2E_ORCAMENTO_ID;
   const quoteScreenshot = process.env.PORTAL_E2E_QUOTE_SCREENSHOT;
-  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot, 'Portal E2E configuration is incomplete.');
+  const reviewQuoteId = process.env.PORTAL_E2E_REVIEW_ORCAMENTO_ID;
+  const reviewQuoteScreenshot = process.env.PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT;
+  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot,
+    'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '/usr/bin/chromium',
@@ -92,6 +95,17 @@ async function main() {
     await page.getByRole('button', { name: 'Registrar decisão' }).click();
     await expect(page.getByRole('status')).toContainText('Decisão registrada. Recibo:');
     await expect(page.locator('.portal-quote-status-aprovado')).toBeVisible();
+
+    await page.goto(`${baseURL}/orcamentos`);
+    await page.getByLabel('Filtrar por status').selectOption('EM_REVISAO');
+    await page.getByLabel('Buscar orçamento, veículo ou placa').fill('PW12345');
+    await page.getByRole('button', { name: 'Buscar' }).click();
+    await page.getByRole('link', { name: /Consultar orçamento/i }).click();
+    await page.waitForURL(`**/orcamentos/${reviewQuoteId}`);
+    await expect(page.getByText('Em revisão pela oficina')).toBeVisible();
+    await expect(page.getByLabel('Aprovar', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Registrar decisão' })).toHaveCount(0);
+    await page.screenshot({ path: reviewQuoteScreenshot, fullPage: true });
 
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL('**/login');

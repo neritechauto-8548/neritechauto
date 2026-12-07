@@ -114,6 +114,7 @@ export interface PropostaOrcamento {
   placa: string;
   veiculoNome: string;
   status: string;
+  numeroRevisao: number;
   problemaRelatado?: string;
   totalServicos: number;
   totalPecas: number;

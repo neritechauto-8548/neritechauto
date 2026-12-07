@@ -49,6 +49,10 @@ export class OrcamentoService {
     return this.http.post<{ token: string }>(`${this.propostaUrl}/${id}/enviar`, {});
   }
 
+  iniciarRevisao(id: number): Observable<PropostaOrcamento> {
+    return this.http.post<PropostaOrcamento>(`${this.propostaUrl}/${id}/revisar`, {});
+  }
+
   finalizarProposta(id: number, dados: {
     dataEntrada: string;
     previsaoSaida: string;

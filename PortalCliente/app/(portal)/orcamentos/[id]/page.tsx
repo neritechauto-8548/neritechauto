@@ -11,6 +11,7 @@ import { usePortalContext } from '@/components/portal-shell';
 const statusLabel: Record<PortalOrcamentoStatus, string> = {
   AGUARDANDO: 'Aguardando resposta', APROVADO: 'Aprovado', PARCIALMENTE_APROVADO: 'Aprovado parcialmente',
   RECUSADO: 'Recusado', EXPIRADO: 'Expirado', CANCELADO: 'Cancelado', CONVERTIDO_OS: 'Convertido em ordem de serviço',
+  EM_REVISAO: 'Em revisão pela oficina',
 };
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' });

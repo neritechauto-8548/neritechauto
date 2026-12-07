@@ -99,7 +99,7 @@ public class PropostaOrcamentoService {
     }
 
     public PropostaOrcamentoResponse atualizarProblema(Long id, String problemaRelatado) {
-        var p = proposta(id); exigirRascunho(p);
+        var p = propostaParaEdicao(id); exigirRascunho(p);
         p.setProblemaRelatado(problemaRelatado == null || problemaRelatado.isBlank() ? null : problemaRelatado.trim());
         return resposta(propostas.save(p));
     }
@@ -108,7 +108,7 @@ public class PropostaOrcamentoService {
     public PropostaOrcamentoResponse obter(Long id) { return resposta(proposta(id)); }
 
     public PropostaOrcamentoResponse adicionarItem(Long id, ItemPropostaRequest request) {
-        var p = proposta(id); exigirRascunho(p);
+        var p = propostaParaEdicao(id); exigirRascunho(p);
         if (request.tempoPrevistoMinutos() != null && request.tempoPrevistoMinutos() < 0) {
             throw new IllegalArgumentException("O tempo previsto não pode ser negativo.");
         }
@@ -154,11 +154,15 @@ public class PropostaOrcamentoService {
     }
 
     public PropostaOrcamentoResponse excluir(Long id) {
-        var p = proposta(id); exigirRascunho(p); propostas.delete(p); return resposta(p);
+        var p = propostaParaEdicao(id);
+        if (!"RASCUNHO".equals(p.getStatus())) {
+            throw new IllegalStateException("Uma proposta publicada não pode ser excluída; cancele ou revise a proposta.");
+        }
+        propostas.delete(p); return resposta(p);
     }
 
     public PropostaOrcamentoResponse excluirItem(Long id, Long itemId) {
-        var p = proposta(id); exigirRascunho(p);
+        var p = propostaParaEdicao(id); exigirRascunho(p);
         var item = p.getItens().stream().filter(i -> itemId.equals(i.getId())).findFirst()
                 .orElseThrow(() -> new EntityNotFoundException("Item não encontrado nesta proposta."));
         if ("SERVICO".equals(item.getTipoItem()) && p.getItens().stream().anyMatch(i -> i.getItemPai() != null && itemId.equals(i.getItemPai().getId())))
@@ -168,7 +172,7 @@ public class PropostaOrcamentoService {
     }
 
     public PropostaOrcamentoResponse atualizarItem(Long id, Long itemId, AtualizarItemPropostaRequest request) {
-        var p = proposta(id); exigirRascunho(p);
+        var p = propostaParaEdicao(id); exigirRascunho(p);
         if (request.tempoPrevistoMinutos() != null && request.tempoPrevistoMinutos() < 0) {
             throw new IllegalArgumentException("O tempo previsto não pode ser negativo.");
         }
@@ -195,7 +199,7 @@ public class PropostaOrcamentoService {
     }
 
     public String enviar(Long id) {
-        var p = proposta(id); exigirRascunho(p);
+        var p = propostaParaEdicao(id); exigirRascunho(p);
         if (p.getItens().isEmpty()) throw new IllegalArgumentException("Adicione ao menos um serviço ou peça antes de enviar.");
         byte[] bytes = new byte[32]; aleatorio.nextBytes(bytes);
         String token = HexFormat.of().formatHex(bytes);
@@ -209,6 +213,27 @@ public class PropostaOrcamentoService {
         propostas.saveAndFlush(p);
         registrarSnapshot(p, revisao, enviadoEm);
         return token;
+    }
+
+    public PropostaOrcamentoResponse iniciarRevisao(Long id) {
+        var p = propostaParaEdicao(id);
+        if ("EM_REVISAO".equals(p.getStatus())) return resposta(p);
+        if (p.getRevisaoAtual() < 1 || p.getOrdemServico() != null
+                || !List.of("ENVIADO", "EXPIRADO", "APROVADO", "REJEITADO").contains(p.getStatus())) {
+            throw new IllegalStateException("Somente uma proposta publicada e ainda sem ordem de serviço pode ser revisada.");
+        }
+        p.setStatus("EM_REVISAO");
+        p.setTokenClienteHash(null);
+        p.setTokenExpiraEm(null);
+        p.setDataResposta(null);
+        p.setAprovadoPorCliente(null);
+        p.setDocumentoCliente(null);
+        p.setIpResposta(null);
+        p.getItens().forEach(item -> {
+            item.setRespostaCliente("PENDENTE");
+            item.setMotivoRejeicao(null);
+        });
+        return resposta(propostas.save(p));
     }
 
     private void registrarSnapshot(PropostaOrcamento proposta, int revisao, LocalDateTime publicadoEm) {
@@ -395,10 +420,44 @@ public class PropostaOrcamentoService {
         p.setStatus(p.getItens().stream().anyMatch(i -> "APROVADO".equals(i.getRespostaCliente())) ? "APROVADO" : "REJEITADO");
         p.setDataResposta(LocalDateTime.now()); p.setAprovadoPorCliente(nomeCliente);
         p.setDocumentoCliente(documentoCliente.replaceAll("[./\\-\\s]", "").toUpperCase(Locale.ROOT)); p.setIpResposta(ip);
+        registrarRespostaPublica(p, nomeCliente, p.getDocumentoCliente(), ip, respostas);
         return resposta(propostas.save(p));
     }
 
     private PropostaOrcamento proposta(Long id) { return propostas.findByIdAndEmpresaId(id, TenantAccess.requireCurrent()).orElseThrow(() -> new EntityNotFoundException("Proposta não encontrada nesta empresa.")); }
+    private PropostaOrcamento propostaParaEdicao(Long id) { return propostas.buscarParaEdicao(id, TenantAccess.requireCurrent()).orElseThrow(() -> new EntityNotFoundException("Proposta não encontrada nesta empresa.")); }
+    private void exigirRascunho(PropostaOrcamento p) {
+        if (!List.of("RASCUNHO", "EM_REVISAO").contains(p.getStatus())) {
+            throw new IllegalStateException("Somente rascunhos ou propostas em revisão podem ser alterados.");
+        }
+    }
+    private void registrarRespostaPublica(PropostaOrcamento proposta, String nome, String documento, String ip,
+            Map<Long, RespostaPropostaRequest.ItemResposta> respostas) {
+        Long revisaoId = jdbc.queryForObject("""
+                SELECT id FROM public.propostas_orcamento_revisoes
+                WHERE proposta_id = ? AND numero_revisao = ?
+                """, Long.class, proposta.getId(), proposta.getRevisaoAtual());
+        List<Map<String, Object>> itens = respostas.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> Map.<String, Object>of(
+                        "itemId", entry.getKey().toString(),
+                        "aprovado", entry.getValue().aprovado(),
+                        "motivo", entry.getValue().motivo() == null ? "" : entry.getValue().motivo().trim()))
+                .toList();
+        long aprovados = respostas.values().stream().filter(RespostaPropostaRequest.ItemResposta::aprovado).count();
+        String resultado = aprovados == 0 ? "REJEITADO"
+                : aprovados == respostas.size() ? "APROVADO" : "PARCIALMENTE_APROVADO";
+        try {
+            String payload = objectMapper.writeValueAsString(Map.of("itens", itens));
+            jdbc.update("""
+                    INSERT INTO public.propostas_orcamento_respostas_publicas
+                        (revisao_id, proposta_id, empresa_id, autor_nome, autor_documento, ip_resposta, resultado, payload)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
+                    """, revisaoId, proposta.getId(), proposta.getEmpresaId(), nome, documento, ip, resultado, payload);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Não foi possível preservar a resposta pública da revisão.", e);
+        }
+    }
     private void associarTenantAteFimDaTransacao(Long empresaId) {
         Long tenantAnterior = TenantContext.getCurrentTenant();
         if (tenantAnterior != null && !tenantAnterior.equals(empresaId)) {
@@ -422,7 +481,6 @@ public class PropostaOrcamentoService {
         if (p.getTokenExpiraEm() == null || p.getTokenExpiraEm().isBefore(LocalDateTime.now())) throw new IllegalStateException("O link da proposta expirou.");
         return p;
     }
-    private void exigirRascunho(PropostaOrcamento p) { if (!"RASCUNHO".equals(p.getStatus())) throw new IllegalStateException("Somente propostas em rascunho podem ser alteradas ou excluídas."); }
     private BigDecimal nuloZero(BigDecimal n) { return n == null ? BigDecimal.ZERO : n; }
     private void recalcularItem(ItemPropostaOrcamento i) {
         BigDecimal bruto = i.getValorUnitario().multiply(i.getQuantidade());
@@ -443,6 +501,6 @@ public class PropostaOrcamentoService {
         List<PropostaOrcamentoResponse.Item> itens = p.getItens().stream().map(i -> new PropostaOrcamentoResponse.Item(i.getId(), i.getItemPai() == null ? null : i.getItemPai().getId(), i.getTipoItem(), i.getServico() == null ? null : i.getServico().getId(), i.getProduto() == null ? null : i.getProduto().getId(), i.getDescricao(), i.getQuantidade(), i.getValorUnitario(), i.getDescontoPercentual(), i.getDescontoValor(), i.getValorFinal(), i.getTempoPrevistoMinutos(), i.isTemporario(), i.getRespostaCliente(), i.getMotivoRejeicao())).toList();
         String status = "ENVIADO".equals(p.getStatus()) && p.getTokenExpiraEm() != null
                 && !p.getTokenExpiraEm().isAfter(LocalDateTime.now()) ? "EXPIRADO" : p.getStatus();
-        return new PropostaOrcamentoResponse(p.getId(), p.getNumeroProposta(), p.getCliente().getId(), p.getCliente().getNomeCompleto(), empresaNome, p.getVeiculo().getId(), p.getVeiculo().getPlaca(), veiculoNome, status, p.getProblemaRelatado(), p.getTotalServicos(), p.getTotalPecas(), p.getTotalDesconto(), p.getValorTotal(), p.getDataCadastro(), p.getDataEnvio(), p.getDataResposta(), p.getOrdemServico() == null ? null : p.getOrdemServico().getId(), p.getOrdemServico() == null ? null : p.getOrdemServico().getNumeroOS(), itens);
+        return new PropostaOrcamentoResponse(p.getId(), p.getNumeroProposta(), p.getCliente().getId(), p.getCliente().getNomeCompleto(), empresaNome, p.getVeiculo().getId(), p.getVeiculo().getPlaca(), veiculoNome, status, p.getRevisaoAtual(), p.getProblemaRelatado(), p.getTotalServicos(), p.getTotalPecas(), p.getTotalDesconto(), p.getValorTotal(), p.getDataCadastro(), p.getDataEnvio(), p.getDataResposta(), p.getOrdemServico() == null ? null : p.getOrdemServico().getId(), p.getOrdemServico() == null ? null : p.getOrdemServico().getNumeroOS(), itens);
     }
 }

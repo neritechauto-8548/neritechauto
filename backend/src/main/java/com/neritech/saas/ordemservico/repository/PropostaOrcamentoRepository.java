@@ -18,6 +18,9 @@ public interface PropostaOrcamentoRepository extends JpaRepository<PropostaOrcam
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PropostaOrcamento p where p.id = :id and p.empresaId = :empresaId")
     Optional<PropostaOrcamento> buscarParaConversao(@Param("id") Long id, @Param("empresaId") Long empresaId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PropostaOrcamento p where p.id = :id and p.empresaId = :empresaId")
+    Optional<PropostaOrcamento> buscarParaEdicao(@Param("id") Long id, @Param("empresaId") Long empresaId);
     Optional<PropostaOrcamento> findByTokenClienteHash(String tokenClienteHash);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PropostaOrcamento p where p.tokenClienteHash = :tokenHash")

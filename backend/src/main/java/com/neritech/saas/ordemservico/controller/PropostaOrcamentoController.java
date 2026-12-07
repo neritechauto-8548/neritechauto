@@ -73,6 +73,12 @@ public class PropostaOrcamentoController {
         return ResponseEntity.ok(new EnviarPropostaResponse(service.enviar(id)));
     }
 
+    @PostMapping("/{id}/revisar")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_orcamento_adicionar_orcamento')")
+    public PropostaOrcamentoResponse revisar(@PathVariable Long id) {
+        return service.iniciarRevisao(id);
+    }
+
     @PostMapping("/{id}/finalizar")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_orcamento_adicionar_orcamento')")
     public PropostaOrcamentoResponse finalizar(@PathVariable Long id, @Valid @RequestBody FinalizarPropostaOrcamentoRequest request) {

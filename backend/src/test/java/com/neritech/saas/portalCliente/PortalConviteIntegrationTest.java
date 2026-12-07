@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -523,6 +524,142 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void revisaoSubstitutaPreservaVersaoAnteriorEExigeNovaAutorizacao() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("REV");
+        long veiculo = criarVeiculo(oficina, "REV6F66", "Marca Revisão", "Modelo Revisão");
+        long propostaId = criarOrcamento(oficina, veiculo, "Serviço da revisão 1", false);
+        long itemAntigo = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?", Long.class, propostaId);
+        String tokenRevisao1 = json.readTree(mvc.perform(post("/v1/propostas-orcamento/{id}/enviar", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data").path("token").asText();
+        long revisao1 = jdbc.queryForObject("select id from propostas_orcamento_revisoes where proposta_id=? and numero_revisao=1",
+                Long.class, propostaId);
+        String hashSnapshot1 = jdbc.queryForObject("select snapshot_sha256 from propostas_orcamento_revisoes where id=?",
+                String.class, revisao1).trim();
+
+        var aprovacao1 = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", itemAntigo, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "revision-one-approve")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(aprovacao1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.numeroRevisao").value(1));
+
+        mvc.perform(post("/v1/propostas-orcamento/{id}/revisar", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("EM_REVISAO"))
+                .andExpect(jsonPath("$.data.numeroRevisao").value(1));
+        mvc.perform(get("/v1/propostas-orcamento/publico/{token}", tokenRevisao1))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/orcamentos/{id}", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orcamento.status").value("EM_REVISAO"))
+                .andExpect(jsonPath("$.orcamento.numeroRevisao").value(1))
+                .andExpect(jsonPath("$.itens[0].resposta").value("APROVADO"));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "revision-old-answer")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(aprovacao1)))
+                .andExpect(status().isConflict());
+
+        mvc.perform(delete("/v1/propostas-orcamento/{id}/itens/{itemId}", propostaId, itemAntigo)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        mvc.perform(post("/v1/propostas-orcamento/{id}/itens", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipoItem", "SERVICO", "descricao", "Serviço alterado da revisão 2",
+                                "quantidade", 1, "valorUnitario", 320, "descontoPercentual", 0,
+                                "descontoValor", 0, "temporario", true, "tempoPrevistoMinutos", 45))))
+                .andExpect(status().isCreated());
+        long itemNovo = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?", Long.class, propostaId);
+        String tokenRevisao2 = json.readTree(mvc.perform(post("/v1/propostas-orcamento/{id}/enviar", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data").path("token").asText();
+        assertThat(tokenRevisao2).isNotEqualTo(tokenRevisao1);
+        long revisao2 = jdbc.queryForObject("select id from propostas_orcamento_revisoes where proposta_id=? and numero_revisao=2",
+                Long.class, propostaId);
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_revisoes where proposta_id=?",
+                Integer.class, propostaId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select snapshot_sha256 from propostas_orcamento_revisoes where id=?",
+                String.class, revisao1).trim()).isEqualTo(hashSnapshot1);
+        assertThat(jdbc.queryForObject("select snapshot->'itens'->0->>'descricao' from propostas_orcamento_revisoes where id=?",
+                String.class, revisao1)).isEqualTo("Serviço sintético do Portal");
+        assertThat(jdbc.queryForObject("select snapshot->'itens'->0->>'descricao' from propostas_orcamento_revisoes where id=?",
+                String.class, revisao2)).isEqualTo("Serviço alterado da revisão 2");
+
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "revision-one-late")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(aprovacao1)))
+                .andExpect(status().isConflict());
+        var itemDaRevisaoAnterior = Map.of("numeroRevisao", 2,
+                "itens", java.util.List.of(Map.of("itemId", itemAntigo, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "revision-two-old-item")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(itemDaRevisaoAnterior)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/v1/portal/orcamentos/{id}", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orcamento.numeroRevisao").value(2))
+                .andExpect(jsonPath("$.orcamento.status").value("AGUARDANDO"))
+                .andExpect(jsonPath("$.itens[0].id").value(Long.toString(itemNovo)))
+                .andExpect(jsonPath("$.itens[0].descricao").value("Serviço alterado da revisão 2"))
+                .andExpect(jsonPath("$.itens[0].resposta").value("PENDENTE"));
+        var aprovacao2 = Map.of("numeroRevisao", 2,
+                "itens", java.util.List.of(Map.of("itemId", itemNovo, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "revision-two-approve")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(aprovacao2)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.numeroRevisao").value(2));
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                Integer.class, propostaId)).isEqualTo(2);
+    }
+
+    @Test
+    void respostaPublicaPermaneceVinculadaAoSnapshotEVisivelNoPortal() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("LEGACY");
+        long veiculo = criarVeiculo(oficina, "LEG7G77", "Marca Legada", "Modelo Legado");
+        long propostaId = criarOrcamento(oficina, veiculo, "Recusa pelo link público", false);
+        long itemId = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?", Long.class, propostaId);
+        String segredo = json.readTree(mvc.perform(post("/v1/propostas-orcamento/{id}/enviar", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("data").path("token").asText();
+        var resposta = Map.of("nome", "Cliente LEGACY", "documento", "529.982.247-25",
+                "itens", java.util.List.of(Map.of("itemId", itemId, "aprovado", false, "motivo", "Vou aguardar")));
+        mvc.perform(post("/v1/propostas-orcamento/publico/{token}/resposta", segredo)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(resposta)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("REJEITADO"));
+
+        assertThat(jdbc.queryForObject("select resultado from propostas_orcamento_respostas_publicas where proposta_id=?",
+                String.class, propostaId)).isEqualTo("REJEITADO");
+        assertThat(jdbc.queryForObject("select autor_documento from propostas_orcamento_respostas_publicas where proposta_id=?",
+                String.class, propostaId)).isEqualTo("52998224725");
+        mvc.perform(get("/v1/portal/orcamentos/{id}", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orcamento.status").value("RECUSADO"))
+                .andExpect(jsonPath("$.itens[0].resposta").value("REJEITADO"))
+                .andExpect(jsonPath("$.itens[0].motivoRecusa").value("Vou aguardar"));
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
@@ -530,6 +667,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         PortalLinkAtivo oficina = criarVinculoAtivo(identificador);
         long veiculoId = criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
         long orcamentoId = criarOrcamento(oficina, veiculoId, "Serviço de teste Playwright", true);
+        long orcamentoEmRevisaoId = criarOrcamento(oficina, veiculoId, "Revisão em andamento Playwright", true);
+        mvc.perform(post("/v1/propostas-orcamento/{id}/revisar", orcamentoEmRevisaoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("EM_REVISAO"));
 
         Path diretorio = Path.of("").toAbsolutePath().normalize();
         Path repositorio = Files.exists(diretorio.resolve("PortalCliente")) ? diretorio : diretorio.getParent();
@@ -538,6 +680,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path executor = frontend.resolve("playwright/portal-auth-real-smoke.cjs");
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
         Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
+        Path reviewQuoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-em-revisao.png");
         Files.createDirectories(screenshot.getParent());
 
         int frontendPort;
@@ -581,6 +724,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_SCREENSHOT", screenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_ORCAMENTO_ID", Long.toString(orcamentoId));
             playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_SCREENSHOT", quoteScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_ORCAMENTO_ID", Long.toString(orcamentoEmRevisaoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT", reviewQuoteScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -590,6 +735,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             String saida = new String(playwright.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(playwright.exitValue()).as("saída Playwright: " + saida).isZero();
             assertThat(Files.exists(screenshot)).isTrue();
+            assertThat(Files.exists(reviewQuoteScreenshot)).isTrue();
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();

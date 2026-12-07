@@ -37,6 +37,8 @@ export class CadastroPropostaComponent implements OnInit {
   niveisCombustivel = getNivelCombustivelOptions();
   token='';
   get itens():PropostaOrcamentoItem[]{return this.proposta?.itens||[];}
+  get podeEditar():boolean{return ['RASCUNHO','EM_REVISAO'].includes(this.proposta?.status||'');}
+  get podeRevisar():boolean{return !!this.proposta && !this.proposta.ordemServicoId && this.proposta.numeroRevisao>0 && ['ENVIADO','EXPIRADO','APROVADO','REJEITADO'].includes(this.proposta.status);}
   get servicosProposta():PropostaOrcamentoItem[]{return this.itens.filter(i=>i.tipoItem==='SERVICO');}
   get servicosFiltrados():ServicoResponse[]{const termo=this.buscaServico.trim().toLocaleLowerCase('pt-BR');return this.servicos.filter(s=>s.ativo&&(!termo||`${s.nome} ${s.codigo||''}`.toLocaleLowerCase('pt-BR').includes(termo))).slice(0,10);}
   get total():number{return this.proposta?.valorTotal||0;}
@@ -48,9 +50,9 @@ export class CadastroPropostaComponent implements OnInit {
     this.vehicles.list().subscribe({next:r=>this.veiculos=r,error:e=>this.erro(e)});
     this.services.list({page:0,size:500,ativo:true,sort:'nome,asc'}).subscribe({next:r=>this.servicos=r.content||[],error:e=>this.erro(e)});
     this.products.list({page:0,size:500,tipoProduto:'PECA',ativo:true,sort:'nome,asc'}).subscribe({next:r=>this.produtos=r.content||[],error:e=>this.erro(e)});
-    const id=Number(this.route.snapshot.paramMap.get('id')); if(id) this.api.obterProposta(id).subscribe({next:p=>{this.proposta=p;this.clienteId=p.clienteId;this.veiculoId=p.veiculoId;this.problema=p.problemaRelatado||'';this.step=p.status==='RASCUNHO'?2:4;this.carregarVeiculos();},error:e=>this.erro(e)});
+    const id=Number(this.route.snapshot.paramMap.get('id')); if(id) this.api.obterProposta(id).subscribe({next:p=>{this.proposta=p;this.clienteId=p.clienteId;this.veiculoId=p.veiculoId;this.problema=p.problemaRelatado||'';this.step=['RASCUNHO','EM_REVISAO'].includes(p.status)?2:4;this.carregarVeiculos(true);},error:e=>this.erro(e)});
   }
-  carregarVeiculos():void {this.veiculoId=null;if(this.clienteId)this.vehicles.list(this.clienteId).subscribe({next:r=>this.veiculos=r,error:e=>this.erro(e)});}
+  carregarVeiculos(preservarVeiculo=false):void {if(!preservarVeiculo)this.veiculoId=null;if(this.clienteId)this.vehicles.list(this.clienteId).subscribe({next:r=>this.veiculos=r,error:e=>this.erro(e)});}
   selecionarVeiculo(v:VeiculoResponse):void{this.veiculoId=v.id;this.clienteId=v.clienteId;this.buscaVeiculo=v.placa;this.tipoBuscaVeiculo='placa';}
   continuar():void {
     if(this.step===0){if(!this.clienteId||!this.veiculoId){this.messages.add({severity:'warn',summary:'Dados obrigatórios',detail:'Selecione o cliente e o veículo.'});return;} if(this.proposta){this.step++;return;}
@@ -72,7 +74,8 @@ export class CadastroPropostaComponent implements OnInit {
   }
   remover(item:PropostaOrcamentoItem):void{if(!this.proposta)return;this.api.excluirItemProposta(this.proposta.id,item.id).subscribe({next:p=>this.proposta=p,error:e=>this.erro(e)});}
   salvarItem(item:PropostaOrcamentoItem):void{if(!this.proposta)return;this.api.atualizarItemProposta(this.proposta.id,item.id,{quantidade:item.quantidade,descontoPercentual:item.descontoPercentual,descontoValor:0,tempoPrevistoMinutos:item.tempoPrevistoMinutos,itemPaiId:item.itemPaiId}).subscribe({next:p=>this.proposta=p,error:e=>this.erro(e)});}
-  enviar():void{if(!this.proposta||!this.itens.length)return;this.saving=true;this.api.enviarProposta(this.proposta.id).subscribe({next:r=>{this.token=r.token;this.saving=false;this.messages.add({severity:'success',summary:'Proposta enviada',detail:'Link público criado. Compartilhe com o cliente.'});},error:e=>{this.saving=false;this.erro(e);}});}
+  enviar():void{if(!this.proposta||!this.itens.length)return;this.saving=true;this.api.enviarProposta(this.proposta.id).subscribe({next:r=>{this.token=r.token;this.proposta={...this.proposta!,status:'ENVIADO',numeroRevisao:this.proposta!.numeroRevisao+1};this.saving=false;this.messages.add({severity:'success',summary:'Proposta enviada',detail:`Revisão ${this.proposta.numeroRevisao} publicada. Compartilhe o novo link com o cliente.`});},error:e=>{this.saving=false;this.erro(e);}});}
+  iniciarRevisao():void{if(!this.proposta||!this.podeRevisar||this.saving)return;if(!window.confirm('A revisão atual deixará de aceitar respostas. Após publicar as alterações, o cliente precisará autorizar a nova revisão. Deseja continuar?'))return;this.saving=true;this.api.iniciarRevisao(this.proposta.id).subscribe({next:p=>{this.proposta=p;this.token='';this.step=1;this.saving=false;this.messages.add({severity:'info',summary:'Revisão iniciada',detail:'A versão publicada foi preservada. Edite os dados e envie uma nova revisão para o cliente.'});},error:e=>{this.saving=false;this.erro(e);}});}
   finalizarOS(): void {
     if (!this.proposta || this.saving || this.quilometragemEntrada === null || this.quilometragemEntrada < 0) return;
     this.saving = true;

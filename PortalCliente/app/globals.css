@@ -124,3 +124,4 @@ h1,h2,h3,p{margin-top:0}h1,h2,h3{letter-spacing:-.035em}h1{font-size:clamp(1.9re
 .portal-metric-value{margin:0 0 8px!important;color:#202b34!important;font-size:28px!important;font-weight:800;letter-spacing:-.04em;line-height:1.1!important}
 .portal-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
 .portal-pagination span{min-width:112px;text-align:center;color:#5c6a78;font-size:12px}
+.portal-quote-status-em_revisao{background:#f1edff;color:#5a46a3}

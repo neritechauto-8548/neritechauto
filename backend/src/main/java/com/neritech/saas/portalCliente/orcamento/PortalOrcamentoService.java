@@ -43,7 +43,7 @@ public class PortalOrcamentoService {
         }
         String filtroStatus = status == null || status.isBlank() ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
         if (!filtroStatus.isEmpty() && !List.of("AGUARDANDO", "APROVADO", "PARCIALMENTE_APROVADO", "RECUSADO",
-                "EXPIRADO", "CANCELADO", "CONVERTIDO_OS").contains(filtroStatus)) {
+                "EXPIRADO", "CANCELADO", "CONVERTIDO_OS", "EM_REVISAO").contains(filtroStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O status informado não é válido.");
         }
         String termo = busca == null || busca.isBlank() ? "" : busca.trim();
@@ -80,8 +80,9 @@ public class PortalOrcamentoService {
                        (snap.item->>'valorTotal')::numeric AS valor_total,
                        NULLIF(snap.item->>'tempoPrevistoMinutos', '')::integer AS tempo_previsto_minutos,
                        COALESCE(CASE di.item->>'decisao' WHEN 'APROVAR' THEN 'APROVADO' WHEN 'RECUSAR' THEN 'REJEITADO' END,
+                                CASE li.item->>'aprovado' WHEN 'true' THEN 'APROVADO' WHEN 'false' THEN 'REJEITADO' END,
                                 i.resposta_cliente, 'PENDENTE') AS resposta,
-                       COALESCE(di.item->>'motivoRecusa', i.motivo_rejeicao) AS motivo_recusa
+                       COALESCE(di.item->>'motivoRecusa', li.item->>'motivo', i.motivo_rejeicao) AS motivo_recusa
                 FROM public.propostas_orcamento p
                 JOIN public.propostas_orcamento_revisoes r
                   ON r.proposta_id = p.id AND r.numero_revisao = p.revisao_atual
@@ -89,12 +90,19 @@ public class PortalOrcamentoService {
                 LEFT JOIN public.itens_proposta_orcamento i
                   ON i.id::text = snap.item->>'id' AND i.proposta_id = p.id
                 LEFT JOIN public.propostas_orcamento_decisoes_portal d ON d.revisao_id = r.id
+                LEFT JOIN public.propostas_orcamento_respostas_publicas l ON l.revisao_id = r.id
                 LEFT JOIN LATERAL (
                     SELECT x.item
                     FROM jsonb_array_elements(COALESCE(d.payload->'itens', '[]'::jsonb)) AS x(item)
                     WHERE x.item->>'itemId' = snap.item->>'id'
                     LIMIT 1
                 ) di ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT x.item
+                    FROM jsonb_array_elements(COALESCE(l.payload->'itens', '[]'::jsonb)) AS x(item)
+                    WHERE x.item->>'itemId' = snap.item->>'id'
+                    LIMIT 1
+                ) li ON TRUE
                 WHERE p.id = ? AND p.empresa_id = ? AND p.cliente_id = ?
                   AND p.status <> 'RASCUNHO'
                 ORDER BY (snap.item->>'ordem')::integer, (snap.item->>'id')::bigint
@@ -255,6 +263,7 @@ public class PortalOrcamentoService {
                 JOIN public.cliente c ON c.id = p.cliente_id AND c.empresa_id = p.empresa_id
                 JOIN public.veiculos v ON v.id = p.veiculo_id AND v.empresa_id = p.empresa_id AND v.cliente_id = p.cliente_id
                 LEFT JOIN public.propostas_orcamento_decisoes_portal d ON d.revisao_id = r.id
+                LEFT JOIN public.propostas_orcamento_respostas_publicas l ON l.revisao_id = r.id
                 WHERE p.empresa_id = ? AND p.cliente_id = ? AND p.status <> 'RASCUNHO'
                 """.formatted(select);
     }
@@ -271,7 +280,9 @@ public class PortalOrcamentoService {
         return """
                 CASE
                   WHEN p.ordem_servico_id IS NOT NULL THEN 'CONVERTIDO_OS'
-                  WHEN d.resultado IS NOT NULL THEN d.resultado
+                  WHEN p.status = 'EM_REVISAO' THEN 'EM_REVISAO'
+                  WHEN COALESCE(d.resultado, l.resultado) = 'REJEITADO' THEN 'RECUSADO'
+                  WHEN COALESCE(d.resultado, l.resultado) IS NOT NULL THEN COALESCE(d.resultado, l.resultado)
                   WHEN p.status = 'ENVIADO' AND r.expira_em IS NOT NULL AND r.expira_em <= CURRENT_TIMESTAMP THEN 'EXPIRADO'
                   WHEN p.status = 'APROVADO' AND EXISTS (SELECT 1 FROM public.itens_proposta_orcamento i WHERE i.proposta_id=p.id AND i.resposta_cliente='REJEITADO') THEN 'PARCIALMENTE_APROVADO'
                   WHEN p.status = 'APROVADO' THEN 'APROVADO'
@@ -291,7 +302,9 @@ public class PortalOrcamentoService {
                 r.snapshot->>'condicoesPagamento' AS condicoes_pagamento,
                 CASE
                   WHEN p.ordem_servico_id IS NOT NULL THEN 'CONVERTIDO_OS'
-                  WHEN d.resultado IS NOT NULL THEN d.resultado
+                  WHEN p.status = 'EM_REVISAO' THEN 'EM_REVISAO'
+                  WHEN COALESCE(d.resultado, l.resultado) = 'REJEITADO' THEN 'RECUSADO'
+                  WHEN COALESCE(d.resultado, l.resultado) IS NOT NULL THEN COALESCE(d.resultado, l.resultado)
                   WHEN p.status = 'ENVIADO' AND r.expira_em IS NOT NULL AND r.expira_em <= CURRENT_TIMESTAMP THEN 'EXPIRADO'
                   WHEN p.status = 'APROVADO' AND EXISTS (SELECT 1 FROM public.itens_proposta_orcamento i WHERE i.proposta_id=p.id AND i.resposta_cliente='REJEITADO') THEN 'PARCIALMENTE_APROVADO'
                   WHEN p.status = 'APROVADO' THEN 'APROVADO'

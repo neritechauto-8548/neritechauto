@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const size = integerParam(req.nextUrl.searchParams.get('size'), 20, 1, 50);
   const search = req.nextUrl.searchParams.get('q')?.trim() ?? '';
   const status = req.nextUrl.searchParams.get('status')?.trim().toUpperCase() ?? '';
-  const allowedStatuses = ['AGUARDANDO', 'APROVADO', 'PARCIALMENTE_APROVADO', 'RECUSADO', 'EXPIRADO', 'CANCELADO', 'CONVERTIDO_OS'];
+  const allowedStatuses = ['AGUARDANDO', 'APROVADO', 'PARCIALMENTE_APROVADO', 'RECUSADO', 'EXPIRADO', 'CANCELADO', 'CONVERTIDO_OS', 'EM_REVISAO'];
   if (page === null || size === null || search.length > 100 || (status && !allowedStatuses.includes(status))) {
     return json({ message: 'Confira os filtros informados.' }, 400);
   }

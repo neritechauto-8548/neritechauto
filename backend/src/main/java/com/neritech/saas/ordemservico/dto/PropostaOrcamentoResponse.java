@@ -6,7 +6,7 @@ import java.util.List;
 
 public record PropostaOrcamentoResponse(Long id, String numeroProposta, Long clienteId, String clienteNome,
         String empresaNome,
-        Long veiculoId, String placa, String veiculoNome, String status, String problemaRelatado,
+        Long veiculoId, String placa, String veiculoNome, String status, int numeroRevisao, String problemaRelatado,
         BigDecimal totalServicos, BigDecimal totalPecas, BigDecimal totalDesconto, BigDecimal valorTotal,
         LocalDateTime dataCadastro, LocalDateTime dataEnvio, LocalDateTime dataResposta,
         Long ordemServicoId, String numeroOS, List<Item> itens) {

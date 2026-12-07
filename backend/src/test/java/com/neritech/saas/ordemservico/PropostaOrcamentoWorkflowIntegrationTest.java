@@ -219,6 +219,10 @@ class PropostaOrcamentoWorkflowIntegrationTest extends AbstractIntegrationTest {
                 .containsEntry("status", "APROVADO")
                 .containsEntry("aprovado_por_cliente", "Cliente QA")
                 .containsEntry("documento_cliente", "52998224725");
+        assertThat(jdbc.queryForObject("select resultado from propostas_orcamento_respostas_publicas where proposta_id=?",
+                String.class, propostaId)).isEqualTo("PARCIALMENTE_APROVADO");
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_respostas_publicas where proposta_id=?",
+                Integer.class, propostaId)).isEqualTo(1);
         mvc.perform(post("/v1/propostas-orcamento/publico/{token}/resposta", tokenPublico)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("nome", "Cliente QA", "documento", "529.982.247-25", "itens", respostaValida))))

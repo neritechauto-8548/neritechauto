@@ -17,6 +17,7 @@ const statusLabel: Record<PortalOrcamentoStatus, string> = {
   EXPIRADO: 'Expirado',
   CANCELADO: 'Cancelado',
   CONVERTIDO_OS: 'Convertido em ordem de serviço',
+  EM_REVISAO: 'Em revisão pela oficina',
 };
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
