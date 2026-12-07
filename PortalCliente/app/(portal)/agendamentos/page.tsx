@@ -39,6 +39,7 @@ export default function AgendamentosPage() {
   const [dataPreferida, setDataPreferida] = useState('');
   const [periodoPreferido, setPeriodoPreferido] = useState<'MANHA' | 'TARDE'>('MANHA');
   const [observacoes, setObservacoes] = useState('');
+  const [chaveSolicitacao, setChaveSolicitacao] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
@@ -94,10 +95,13 @@ export default function AgendamentosPage() {
     setEnviando(true);
     setErro('');
     setSucesso('');
+    const idempotencyKey = chaveSolicitacao || crypto.randomUUID();
+    setChaveSolicitacao(idempotencyKey);
     try {
       const response = await fetch('/api/portal/agendamentos', {
         method: 'POST', cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'X-Portal-Vinculo': oficina.vinculoId },
+        headers: { 'Content-Type': 'application/json', 'X-Portal-Vinculo': oficina.vinculoId,
+          'Idempotency-Key': idempotencyKey },
         body: JSON.stringify({ veiculoId, servicoDesejado, dataPreferida, periodoPreferido, observacoes }),
       });
       if (response.status === 401) {
@@ -113,6 +117,7 @@ export default function AgendamentosPage() {
       setServicoDesejado('');
       setObservacoes('');
       setDataPreferida(dataHojeEmSaoPaulo());
+      setChaveSolicitacao('');
       setSucesso('Pedido enviado. A oficina precisa confirmar pelo Portal; este pedido ainda não reserva um horário.');
     } catch {
       setErro('Falha de conexão ao enviar seu pedido. Tente novamente.');
@@ -136,7 +141,7 @@ export default function AgendamentosPage() {
           <p>Escolha o veículo, o serviço, uma data e o período de preferência. Este pedido não reserva automaticamente um horário.</p>
           <form className="portal-appointment-form" onSubmit={(event) => void solicitar(event)}>
             <label htmlFor="agendamento-veiculo">Veículo autorizado</label>
-            <select id="agendamento-veiculo" required value={veiculoId} onChange={(event) => setVeiculoId(event.target.value)} disabled={carregando || veiculos.length === 0}>
+            <select id="agendamento-veiculo" required value={veiculoId} onChange={(event) => { setVeiculoId(event.target.value); setChaveSolicitacao(''); }} disabled={carregando || enviando || veiculos.length === 0}>
               {veiculos.length === 0 && <option value="">Nenhum veículo disponível</option>}
               {veiculos.map((veiculo) => (
                 <option key={veiculo.id} value={veiculo.id}>
@@ -146,19 +151,19 @@ export default function AgendamentosPage() {
             </select>
 
             <label htmlFor="agendamento-servico">Serviço desejado</label>
-            <input id="agendamento-servico" value={servicoDesejado} maxLength={500} required
-              onChange={(event) => setServicoDesejado(event.target.value)} placeholder="Ex.: revisão preventiva" />
+            <input id="agendamento-servico" value={servicoDesejado} maxLength={500} required disabled={enviando}
+              onChange={(event) => { setServicoDesejado(event.target.value); setChaveSolicitacao(''); }} placeholder="Ex.: revisão preventiva" />
 
             <div className="portal-appointment-fields">
               <div>
                 <label htmlFor="agendamento-data">Data de preferência</label>
-                <input id="agendamento-data" type="date" value={dataPreferida} min={dataHojeEmSaoPaulo()} required
-                  onChange={(event) => setDataPreferida(event.target.value)} />
+                <input id="agendamento-data" type="date" value={dataPreferida} min={dataHojeEmSaoPaulo()} required disabled={enviando}
+                  onChange={(event) => { setDataPreferida(event.target.value); setChaveSolicitacao(''); }} />
               </div>
               <div>
                 <label htmlFor="agendamento-periodo">Período</label>
-                <select id="agendamento-periodo" value={periodoPreferido}
-                  onChange={(event) => setPeriodoPreferido(event.target.value as 'MANHA' | 'TARDE')}>
+                <select id="agendamento-periodo" value={periodoPreferido} disabled={enviando}
+                  onChange={(event) => { setPeriodoPreferido(event.target.value as 'MANHA' | 'TARDE'); setChaveSolicitacao(''); }}>
                   <option value="MANHA">Manhã</option>
                   <option value="TARDE">Tarde</option>
                 </select>
@@ -166,8 +171,8 @@ export default function AgendamentosPage() {
             </div>
 
             <label htmlFor="agendamento-observacoes">Observações <span>(opcional)</span></label>
-            <textarea id="agendamento-observacoes" value={observacoes} maxLength={2000} rows={4}
-              onChange={(event) => setObservacoes(event.target.value)} placeholder="Conte algo que ajude a oficina a entender o pedido." />
+            <textarea id="agendamento-observacoes" value={observacoes} maxLength={2000} rows={4} disabled={enviando}
+              onChange={(event) => { setObservacoes(event.target.value); setChaveSolicitacao(''); }} placeholder="Conte algo que ajude a oficina a entender o pedido." />
 
             {erro && <div className="portal-error" role="alert">{erro}</div>}
             {sucesso && <p className="portal-success" role="status">{sucesso}</p>}

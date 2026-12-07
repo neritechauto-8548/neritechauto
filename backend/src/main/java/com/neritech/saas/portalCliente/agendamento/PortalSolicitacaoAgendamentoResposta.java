@@ -11,5 +11,6 @@ public record PortalSolicitacaoAgendamentoResposta(
         String servicoDesejado,
         String observacoes,
         String status,
-        LocalDateTime solicitadaEm) {
+        LocalDateTime solicitadaEm,
+        boolean repetida) {
 }

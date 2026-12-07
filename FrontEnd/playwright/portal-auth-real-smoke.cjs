@@ -230,6 +230,9 @@ async function main() {
     assert.equal(appointmentRequest.periodoPreferido, 'MANHA');
     assert.equal(appointmentRequest.servicoDesejado, appointmentRequestService);
     assert.equal(appointmentRequest.status, 'AGUARDANDO');
+    assert.equal(appointmentRequest.repetida, false);
+    const idempotencyKey = appointmentResponse.request().headers()['idempotency-key'];
+    assert.match(idempotencyKey || '', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     await expect(page.getByRole('status')).toContainText('ainda não reserva um horário');
     await expect(page.getByText(appointmentRequestService, { exact: true })).toBeVisible();
     const appointmentListResponse = await page.request.get(`${baseURL}/api/portal/agendamentos`, {
@@ -239,6 +242,21 @@ async function main() {
     const appointmentList = await appointmentListResponse.json();
     assert(appointmentList.some((item) => item.id === appointmentRequest.id),
       'The request must remain visible in the authenticated Portal list.');
+    const replayResponse = await page.request.post(`${baseURL}/api/portal/agendamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA, 'Idempotency-Key': idempotencyKey },
+      data: { veiculoId: appointmentRequestVehicleId, servicoDesejado: appointmentRequestService,
+        dataPreferida: appointmentRequestDate, periodoPreferido: 'MANHA', observacoes: 'Confirmar ruído na partida' },
+    });
+    assert.equal(replayResponse.status(), 200);
+    const replayedAppointment = await replayResponse.json();
+    assert.equal(replayedAppointment.id, appointmentRequest.id);
+    assert.equal(replayedAppointment.repetida, true);
+    const conflictingReplay = await page.request.post(`${baseURL}/api/portal/agendamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA, 'Idempotency-Key': idempotencyKey },
+      data: { veiculoId: appointmentRequestVehicleId, servicoDesejado: `${appointmentRequestService} diferente`,
+        dataPreferida: appointmentRequestDate, periodoPreferido: 'MANHA', observacoes: 'Confirmar ruído na partida' },
+    });
+    assert.equal(conflictingReplay.status(), 409);
     await page.screenshot({ path: appointmentRequestScreenshot, fullPage: true });
 
     await page.goto(`${baseURL}/servicos`);

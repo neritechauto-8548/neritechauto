@@ -784,3 +784,13 @@
 - **Matriz/evidência:** CT-AGD-001, CT-AGD-002 e CT-AGD-003 aprovados individualmente em `evidencias/l3-ct-agd-001-003-pedido-por-turno.md`. Totais: **124/168 aplicáveis aprovados; 43 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
 - **Ambiente:** banco Testcontainers efêmero; sem nova migration e sem escrita persistente DEV/HML/PRD.
 - **Próximo controle executável:** CT-AGD-004 — idempotência de solicitações repetidas.
+
+### Continuidade — CT-AGD-004, idempotência da solicitação, 07/12/2026
+
+- **Base/branch:** `neritech/master`, CT-AGD-001 a 003 publicado em `b74fb5e1`; este lote acrescenta idempotência persistente à solicitação.
+- **Implementação:** migration V395 cria o ledger idempotente ligado ao tenant, cliente, conta, vínculo e registro da lista de espera; chave UUID e SHA-256 canônico do payload; unicidade por escopo/chave e advisory transaction lock para serializar replays concorrentes. O BFF encaminha a chave, e a tela mantém a mesma chave em retry enquanto os dados não mudam.
+- **API/DB:** `PortalConviteIntegrationTest#pedidoDeAgendamentoPorTurnoUsaAgendaSemReservarHorarioEIsolaVeiculo+repeticaoDaSolicitacaoDeAgendamentoEhIdempotente` passou 2/2, sem falhas/erros; método 40,42 s, Maven 49,176 s. PostgreSQL 16.16/Testcontainers, migrations até V395. Primeira chamada 201; replay igual 200, mesmo ID e `repetida=true`; payload diferente com mesma chave 409; uma linha de lista e um registro idempotente com hash válido. CT-AGD-001 a 003 foram revalidados no mesmo lote.
+- **Playwright autenticado:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1, sem falhas/erros; método 101,9 s, Maven 1 min 46 s. Validou criação via formulário/BFF, chave enviada, releitura, replay 200 mesmo ID e colisão de payload 409. Uma solicitação permaneceu persistida; nenhum horário foi reservado.
+- **Validações:** typecheck do Portal, sintaxe do smoke Playwright e `git diff --check` passaram. Captura `evidencias/ui/portal-agendamento-pedido-real.png` inspecionada; outras capturas geradas pelo smoke foram restauradas ao baseline.
+- **Matriz/evidência:** CT-AGD-004 `APROVADO`; evidência `evidencias/l3-ct-agd-004-idempotencia.md`. CT-AGD-001 a 003 continuam aprovados e retestados após V395. Totais: **125/168 aplicáveis aprovados; 42 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Próximo controle executável:** CT-AGD-005 — confirmação real da solicitação pela equipe da oficina.

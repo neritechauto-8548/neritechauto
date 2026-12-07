@@ -15,10 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/v1/portal/agendamentos/solicitacoes")
 public class PortalAgendamentoController {
+    private static final Pattern CHAVE_IDEMPOTENCIA = Pattern.compile(
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+
     private final PortalEscopoService escopoService;
     private final PortalAgendamentoService agendamentoService;
 
@@ -39,9 +43,15 @@ public class PortalAgendamentoController {
     public ResponseEntity<PortalSolicitacaoAgendamentoResposta> solicitar(
             @AuthenticationPrincipal PortalPrincipal principal,
             @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String chaveIdempotencia,
             @Valid @RequestBody PortalSolicitacaoAgendamentoRequest request) {
+        if (chaveIdempotencia == null || !CHAVE_IDEMPOTENCIA.matcher(chaveIdempotencia).matches()) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Informe uma chave de idempotência válida.");
+        }
         var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
-        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
-                .body(agendamentoService.solicitar(escopo, principal, request));
+        var resposta = agendamentoService.solicitar(escopo, principal, chaveIdempotencia, request);
+        HttpStatus status = resposta.repetida() ? HttpStatus.OK : HttpStatus.CREATED;
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(resposta);
     }
 }

@@ -17,6 +17,7 @@
 
 - `PortalConviteIntegrationTest#pedidoDeAgendamentoPorTurnoUsaAgendaSemReservarHorarioEIsolaVeiculo`: 1/1, sem falhas/erros; método 42,47 s, Maven 53,191 s. PostgreSQL/Testcontainers com migrations até V394.
 - `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout`: 1/1, sem falhas/erros; método 104,2 s, Maven 1 min 53 s. O cenário autenticado envia a solicitação pela interface e verifica sua releitura pelo BFF.
+- **Reteste após V395:** o teste de API/DB CT-AGD-001 a 003 foi executado de novo junto do CT-AGD-004, 2/2 sem falhas/erros em PostgreSQL/Testcontainers V395; o smoke autenticado também foi repetido após a inclusão da chave idempotente e passou 1/1. Detalhes em [`l3-ct-agd-004-idempotencia.md`](l3-ct-agd-004-idempotencia.md).
 - Typecheck do Portal, `node --check FrontEnd/playwright/portal-auth-real-smoke.cjs` e `git diff --check` passaram.
 - Captura Playwright inspecionada: [`ui/portal-agendamento-pedido-real.png`](ui/portal-agendamento-pedido-real.png). As demais capturas geradas pelo smoke foram restauradas ao baseline anterior.
 - A resposta pública da solicitação inclui apenas os dados necessários à tela; email, telefone e urgência não são expostos na listagem.

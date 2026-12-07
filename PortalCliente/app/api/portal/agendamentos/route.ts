@@ -3,6 +3,7 @@ import { clearPortalSession, json, portalCredential, requestBackend, safePortalE
 import { normalizePortalPedidoAgendamento, normalizePortalPedidosAgendamento } from '@/lib/portal-contract';
 
 const endpoint = '/v1/portal/agendamentos/solicitacoes';
+const validIdempotencyKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function erroBackend(status: number) {
   const response = json({ message: safePortalError(status) }, status);
@@ -48,11 +49,15 @@ export async function POST(req: NextRequest) {
   if (!credential) return json({ message: 'Entre na sua conta para solicitar um agendamento.' }, 401);
   const vinculoId = req.headers.get('X-Portal-Vinculo');
   if (!vinculoId || !validId(vinculoId)) return json({ message: 'Selecione uma oficina válida.' }, 400);
+  const idempotencyKey = req.headers.get('Idempotency-Key');
+  if (!idempotencyKey || !validIdempotencyKey.test(idempotencyKey)) {
+    return json({ message: 'Atualize o pedido e tente novamente.' }, 400);
+  }
   const body: unknown = await req.json().catch(() => null);
   if (!dadosValidos(body)) return json({ message: 'Confira o veículo, o serviço, a data e o período informados.' }, 422);
 
   const response = await requestBackend(endpoint, {
-    method: 'POST', token: credential, vinculoId,
+    method: 'POST', token: credential, vinculoId, idempotencyKey,
     body: {
       veiculoId: body.veiculoId,
       servicoDesejado: body.servicoDesejado.trim(),
@@ -61,8 +66,8 @@ export async function POST(req: NextRequest) {
       observacoes: body.observacoes?.trim() || null,
     },
   });
-  if (response.status !== 201) return erroBackend(response.status);
+  if (response.status !== 201 && response.status !== 200) return erroBackend(response.status);
   const pedido = normalizePortalPedidoAgendamento(response.data);
   if (!pedido) return json({ message: 'A API retornou um pedido de agendamento inválido.' }, 502);
-  return json(pedido, 201);
+  return json(pedido, response.status);
 }
