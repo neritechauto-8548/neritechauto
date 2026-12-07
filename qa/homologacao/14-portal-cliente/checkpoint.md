@@ -726,3 +726,16 @@
 - **Análise de código:** consulta e DTO do histórico usam projeção explícita com placa, marca, modelo e instantes `RECEBIDA`; não foi encontrado campo/consulta de observação interna. Nenhuma alteração de produção ou migration foi necessária.
 - **Ambiente:** somente Testcontainers efêmero; sem escrita em DEV persistente, HML ou PRD.
 - **Próximo controle executável:** CT-PAT-029 — comprovante de entrada autorizado.
+
+### Continuidade — CT-PAT-029, comprovante de entrada autorizado, 07/12/2026
+
+- **Base/branch:** `neritech/master`, base remota anterior `680ad13d`; implementação publicada em `fd420993`.
+- **Critério:** somente evento real `RECEBIDA` no vínculo/cliente/veículo/empresa autorizados gera comprovante PDF; o documento identifica oficina, veículo, placa, instante e ID persistidos, sem previsão ou nota interna; acessos sem sessão/escopo são negados.
+- **Implementação:** histórico do Portal agora expõe o ID do evento físico como string. O backend gera o PDF pelo Jasper a partir da consulta escopada do evento `RECEBIDA`. A rota BFF exige sessão e vínculo e retorna anexo `application/pdf`, privado/no-store e nosniff. O link só aparece junto a uma recepção real.
+- **Validação API/DB:** `PortalConviteIntegrationTest#comprovanteEntradaPdfExigeEventoRealEVinculoAoVeiculo` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 39,70 s, Maven 48,129 s. Previsão futura não gerou entrada/comprovante; após a recepção real, o ID e timestamp da API coincidiram com PostgreSQL e o PDF identificado pelo conteúdo extraído. Dados internos e data prevista ausentes. Evento inexistente/veículo/empresa diferentes retornaram 404; sessão ausente retornou 401; headers de download e assinatura PDF passaram.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 com login real, Spring, Next e Chromium; método 98,33 s, Maven 1 min 42 s. Dois eventos reais exibiram dois links; o BFF autenticado entregou PDF e cabeçalhos esperados sem o canário de observação interna. Build isolado Next passou.
+- **Evidência:** `evidencias/l3-ct-pat-029-comprovante-entrada.md`; captura inspecionada `evidencias/ui/portal-patio-recepcao-real.png`. Capturas não relacionadas ao controle foram restauradas ao baseline.
+- **Matriz:** CT-PAT-029 `APROVADO`; **118/168 critérios aplicáveis aprovados, 49 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** PostgreSQL Testcontainers efêmero, migrations até V394; sem escrita persistente DEV/HML/PRD e sem nova migration.
+- **Publicação:** implementação no commit `fd420993`, push confirmado em `origin/neritech/master`.
+- **Próximo controle executável:** CT-PAT-030 — comprovante de entrega autorizado.
