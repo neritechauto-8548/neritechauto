@@ -1219,6 +1219,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path emailConfirmedScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-alteracao-email-confirmada.png");
         Path officeSwitchClearedScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-troca-oficina-contexto-limpo.png");
         Path officeSwitchResultScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-troca-oficina-oficina-b.png");
+        Path officeTabsScreenshotA = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-a.png");
+        Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1309,6 +1311,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_B", placaOficinaB);
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_CLEARED_SCREENSHOT", officeSwitchClearedScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT", officeSwitchResultScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A", officeTabsScreenshotA.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B", officeTabsScreenshotB.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -1331,6 +1335,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(emailConfirmedScreenshot)).isTrue();
             assertThat(Files.exists(officeSwitchClearedScreenshot)).isTrue();
             assertThat(Files.exists(officeSwitchResultScreenshot)).isTrue();
+            assertThat(Files.exists(officeTabsScreenshotA)).isTrue();
+            assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, empresaConvite, clienteConvite, placaOficinaB)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",

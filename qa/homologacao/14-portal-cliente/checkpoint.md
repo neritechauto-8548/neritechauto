@@ -271,3 +271,13 @@
 - **Tentativas:** duas execuções iniciais falharam por fixture duplicada e seletor de texto exato incompatível com o DOM; ambas foram corrigidas e o terceiro reteste passou. Não houve defeito de produto.
 - **Escopo/aplicabilidade:** seções 01–07, 12, 14, 17–27, 30, 32 e 36–42 aplicáveis; demais seções justificadas como não aplicáveis na evidência do controle. Apenas PostgreSQL efêmero de DEV/testes foi usado.
 - **Próximo controle executável:** CT-ISO-007 — abas concorrentes não misturam contextos.
+
+### Continuidade — CT-ISO-007, isolamento de contexto entre abas, 07/12/2026 07:10 UTC
+
+- **Base:** CT-ISO-006 publicado em `5c501cd8`, branch `neritech/master`.
+- **Validação:** Playwright real usou duas abas no mesmo browser context autenticado. A aba A manteve vínculo A e `PW12345`; a aba B alternou para B. Enquanto a resposta de seleção B estava retida, a aba A continuou intacta. Depois da resposta, A permaneceu isolada e B exibiu somente `PWB5`; `sessionStorage` manteve A e B separados.
+- **Teste:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; PostgreSQL 16/Testcontainers, Flyway V390; teste 81,26 s, Maven 1 min 28 s, Spring 25,91 s, migrations 2,62 s. `node --check` e `git diff --check` passaram.
+- **Capturas:** `evidencias/ui/portal-abas-concorrentes-oficina-a.png` e `evidencias/ui/portal-abas-concorrentes-oficina-b.png`; relatório `evidencias/l2-ct-iso-007-abas-concorrentes.md`.
+- **Matriz:** CT-ISO-007 `APROVADO`; total **74/168 critérios aplicáveis aprovados, 94 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Sem alteração de código de produção; Portal permanece NO-GO integral.
+- **Escopo/aplicabilidade:** seções 01–07, 12, 14, 17–27, 30, 32 e 36–42 aplicáveis; demais justificadas na evidência do controle. Apenas PostgreSQL efêmero de DEV/testes foi usado.
+- **Próximo controle executável:** CT-ISO-008 — dados do proprietário anterior não expostos.

@@ -54,6 +54,8 @@ async function main() {
   const officeSwitchPlateB = process.env.PORTAL_E2E_OFFICE_SWITCH_PLATE_B;
   const officeSwitchClearedScreenshot = process.env.PORTAL_E2E_OFFICE_SWITCH_CLEARED_SCREENSHOT;
   const officeSwitchResultScreenshot = process.env.PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT;
+  const officeTabsScreenshotA = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A;
+  const officeTabsScreenshotB = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
@@ -62,7 +64,8 @@ async function main() {
       resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot &&
       changeEmail && changePassword && changeEmailTarget && changeEmailScreenshot && confirmationEmailToken &&
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
-      officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot,
+      officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
+      officeTabsScreenshotA && officeTabsScreenshotB,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -300,6 +303,55 @@ async function main() {
     assert.equal(officeBVehiclePage.items[0].placa, officeSwitchPlateB);
     assert.equal(officeBVehiclePage.items.some(vehicle => vehicle.placa === officeSwitchPlateA), false,
       'A vehicle from the previous office must not leak into the selected office list.');
+
+    await officeSelector.selectOption(officeSwitchVinculoA);
+    await expect(officeSelector).toHaveValue(officeSwitchVinculoA);
+    await expect(page.getByText(officeSwitchPlateA)).toBeVisible();
+    await expect(page.getByText(officeSwitchPlateB)).toHaveCount(0);
+    await page.screenshot({ path: officeTabsScreenshotA, fullPage: true });
+
+    const secondOfficeTab = await context.newPage();
+    await secondOfficeTab.goto(`${baseURL}/veiculos`);
+    const secondOfficeSelector = secondOfficeTab.getByLabel('Selecionar oficina');
+    await expect(secondOfficeSelector).toBeEnabled();
+    await secondOfficeSelector.selectOption(officeSwitchVinculoA);
+    await expect(secondOfficeSelector).toHaveValue(officeSwitchVinculoA);
+    await expect(secondOfficeTab.getByText(officeSwitchPlateA)).toBeVisible();
+    await expect(secondOfficeTab.getByText(officeSwitchPlateB)).toHaveCount(0);
+
+    let releaseSecondTabSwitch;
+    let notifySecondTabSwitchPaused;
+    const secondTabSwitchPaused = new Promise(resolve => { notifySecondTabSwitchPaused = resolve; });
+    const releaseSecondTabSwitchRequest = new Promise(resolve => { releaseSecondTabSwitch = resolve; });
+    const secondTabSwitchPath = `**/api/portal/oficinas/${officeSwitchVinculoB}/selecionar`;
+    await secondOfficeTab.route(secondTabSwitchPath, async route => {
+      notifySecondTabSwitchPaused();
+      await releaseSecondTabSwitchRequest;
+      await route.continue();
+    });
+    const secondTabSwitchAction = secondOfficeSelector.selectOption(officeSwitchVinculoB);
+    await secondTabSwitchPaused;
+    try {
+      await expect(secondOfficeTab.locator('.portal-vehicle-card')).toHaveCount(0);
+      await expect(page.getByLabel('Selecionar oficina')).toHaveValue(officeSwitchVinculoA);
+      await expect(page.getByText(officeSwitchPlateA)).toBeVisible();
+      await expect(page.getByText(officeSwitchPlateB)).toHaveCount(0);
+      assert.equal(await page.evaluate(() => window.sessionStorage.getItem('portal-vinculo')), officeSwitchVinculoA,
+        'Selecting an office in a second tab must not change the first tab preference.');
+    } finally {
+      releaseSecondTabSwitch();
+      await secondTabSwitchAction;
+      await secondOfficeTab.unroute(secondTabSwitchPath);
+    }
+    await expect(secondOfficeSelector).toHaveValue(officeSwitchVinculoB);
+    await expect(secondOfficeTab.getByText(officeSwitchPlateB)).toBeVisible();
+    await expect(secondOfficeTab.getByText(officeSwitchPlateA)).toHaveCount(0);
+    await expect(page.getByLabel('Selecionar oficina')).toHaveValue(officeSwitchVinculoA);
+    await expect(page.getByText(officeSwitchPlateA)).toBeVisible();
+    await expect(page.getByText(officeSwitchPlateB)).toHaveCount(0);
+    assert.equal(await page.evaluate(() => window.sessionStorage.getItem('portal-vinculo')), officeSwitchVinculoA);
+    assert.equal(await secondOfficeTab.evaluate(() => window.sessionStorage.getItem('portal-vinculo')), officeSwitchVinculoB);
+    await secondOfficeTab.screenshot({ path: officeTabsScreenshotB, fullPage: true });
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL((url) => url.pathname === '/login');
     await page.locator('#email').fill(noInviteEmail);
