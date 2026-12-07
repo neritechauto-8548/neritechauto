@@ -1825,6 +1825,54 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 Long.class, osCustomizada, oficina.empresaId())).isEqualTo(statusCustomizado);
     }
 
+    @Test
+    void historicoDeRecepcoesPortalListaMaisRecentePrimeiro() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT27-ORDEM-HISTORICO");
+        long veiculoId = criarVeiculo(oficina, "PAT2701", "Marca Histórico", "Modelo Histórico");
+        long status = criarStatusOs(oficina.empresaId(), "PAT27");
+        long funcionario = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA histórico',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PAT27" + oficina.empresaId());
+        long atividadeAntiga = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,current_timestamp - interval '6 days',current_timestamp - interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionario, status);
+        long atividadeRecente = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,current_timestamp - interval '2 days',current_timestamp + interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionario, status);
+        for (long atividade : List.of(atividadeAntiga, atividadeRecente)) {
+            mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividade)
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                    .andExpect(status().isOk());
+        }
+        jdbc.update("update public.patio_atividade_eventos set data_cadastro=current_timestamp - interval '5 days' where empresa_id=? and atividade_id=? and tipo='RECEBIDA'",
+                oficina.empresaId(), atividadeAntiga);
+        jdbc.update("update public.patio_atividade_eventos set data_cadastro=current_timestamp - interval '1 day' where empresa_id=? and atividade_id=? and tipo='RECEBIDA'",
+                oficina.empresaId(), atividadeRecente);
+
+        var resposta = mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recepcoes", org.hamcrest.Matchers.hasSize(2)))
+                .andReturn();
+        JsonNode recepcoes = json.readTree(resposta.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("recepcoes");
+        LocalDateTime maisRecente = LocalDateTime.parse(recepcoes.get(0).path("recebidaEm").asText());
+        LocalDateTime maisAntiga = LocalDateTime.parse(recepcoes.get(1).path("recebidaEm").asText());
+        assertThat(maisRecente).isAfter(maisAntiga);
+        assertThat(maisRecente).isEqualTo(jdbc.queryForObject("select data_cadastro from public.patio_atividade_eventos where empresa_id=? and atividade_id=? and tipo='RECEBIDA'",
+                LocalDateTime.class, oficina.empresaId(), atividadeRecente));
+        assertThat(maisAntiga).isEqualTo(jdbc.queryForObject("select data_cadastro from public.patio_atividade_eventos where empresa_id=? and atividade_id=? and tipo='RECEBIDA'",
+                LocalDateTime.class, oficina.empresaId(), atividadeAntiga));
+    }
+
     private JsonNode encontrarAndamento(JsonNode andamentos, String numeroOs) {
         for (JsonNode andamento : andamentos) {
             if (numeroOs.equals(andamento.path("ordemServico").asText())) return andamento;
@@ -2696,6 +2744,20 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
                 .andExpect(status().isOk());
+        long atividadePatioAntigaId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,current_timestamp - interval '5 days',current_timestamp - interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioPatioId, statusPatioId);
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadePatioAntigaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        jdbc.update("update public.patio_atividade_eventos set data_cadastro=current_timestamp - interval '1 day' where empresa_id=? and atividade_id=? and tipo='RECEBIDA'",
+                oficina.empresaId(), atividadePatioId);
+        jdbc.update("update public.patio_atividade_eventos set data_cadastro=current_timestamp - interval '2 days' where empresa_id=? and atividade_id=? and tipo='RECEBIDA'",
+                oficina.empresaId(), atividadePatioAntigaId);
         String emailProprietarioAnterior = "proprietario-anterior-" + oficina.empresaId() + "@example.invalid";
         String nomeProprietarioAnterior = "Dono anterior reservado " + oficina.empresaId();
         long clienteAnteriorId = cliente(oficina.empresaId(), emailProprietarioAnterior);

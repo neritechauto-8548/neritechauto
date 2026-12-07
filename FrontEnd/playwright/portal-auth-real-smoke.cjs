@@ -304,7 +304,15 @@ async function main() {
     await expect(page.getByRole('heading', { name: 'Histórico de recepção' })).toBeVisible();
     await expect(page.getByText('PW12345')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Chegadas confirmadas' })).toBeVisible();
-    await expect(page.getByText('Veículo recebido pela oficina')).toBeVisible();
+    const receptionHeadings = page.getByRole('heading', { name: 'Veículo recebido pela oficina', exact: true });
+    await expect(receptionHeadings).toHaveCount(2);
+    await expect(receptionHeadings.nth(0)).toBeVisible();
+    await expect(receptionHeadings.nth(1)).toBeVisible();
+    const receptionDateTimes = await page.locator('section[aria-label="Chegadas físicas registradas"] time')
+      .evaluateAll((times) => times.map((time) => time.getAttribute('datetime')));
+    assert.equal(receptionDateTimes.length, 2, 'Both authorized physical arrivals must appear in history.');
+    assert(receptionDateTimes[0] > receptionDateTimes[1], 'The most recent physical arrival must appear first.');
+    await page.screenshot({ path: patioReceptionScreenshot, fullPage: true });
     await expect(page.getByText(patioPrivateMediaName, { exact: true })).toHaveCount(0);
     const patioMediaBff = await page.request.get(`${baseURL}/api/portal/veiculos/${patioVehicleId}/midias`, {
       headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
@@ -348,7 +356,11 @@ async function main() {
       headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
     });
     assert.equal(patioHistoryBff.status(), 200, 'The portal BFF must return the authorized reception projection.');
-    const patioProjection = JSON.stringify(await patioHistoryBff.json());
+    const patioHistoryProjection = await patioHistoryBff.json();
+    assert.equal(patioHistoryProjection.recepcoes.length, 2, 'The BFF must preserve the two authorized receipts.');
+    assert(patioHistoryProjection.recepcoes[0].recebidaEm > patioHistoryProjection.recepcoes[1].recebidaEm,
+      'The BFF must preserve newest-first reception ordering.');
+    const patioProjection = JSON.stringify(patioHistoryProjection);
     assert.equal(patioProjection.includes(patioPrivateMediaName), false, 'The Portal projection must omit private media names.');
     assert.equal(patioProjection.includes('caminho_armazenamento'), false, 'The Portal projection must omit media storage paths.');
     const privateMediaDirect = await page.request.get(
