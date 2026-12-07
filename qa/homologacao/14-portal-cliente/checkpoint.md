@@ -131,3 +131,12 @@
 - **Matriz/evidência:** CT-ORC-017 a CT-ORC-020 estão `APROVADO`, individualmente, com resultados em `evidencias/l3-ct-orc-017-020-precisao-catalogo.md`. Total: **51/170 APROVADOS; 119 PENDENTES**. A aplicabilidade das 42 seções permanece documentada em `evidencias/aplicabilidade-42-secoes.csv`; este lote consultou as seções de backend, API, PostgreSQL, qualidade, testes e checkpoint, sem ampliar o escopo.
 - **Próximo controle:** CT-ORC-023 e CT-ORC-024 — concorrência de decisões Portal e compatibilidade com canal legado.
 - **Parecer:** NO-GO integral; demais controles aplicáveis continuam pendentes.
+
+
+### Continuidade — CT-ORC-023/024 e achado CT-SEC-005, 07/12/2026 05:08 UTC
+
+- **Branch/base:** `neritech/master`; base `3e691e33`. Alterações alheias continuam preservadas e não fazem parte deste lote.
+- **Validação de concorrência:** duas chamadas HTTP reais ao backend Spring disputaram a mesma revisão Portal: 200/409 e uma linha/recibo. Em outra fixture, Portal autenticado e resposta pelo link legado foram disparados juntos: exatamente um 200; o perdedor 400/409; soma de registros Portal+legado igual a 1; detalhe Portal mostrou a decisão eficaz. Testcontainers: PostgreSQL 16, Flyway V390; 2/2 testes aprovados, Maven 46,404 s.
+- **Segurança:** durante a chamada legada, o log INFO/DEBUG do `TenantInterceptor` exibiu a URI contendo o token efêmero do link. O valor não foi copiado para evidência versionada. CT-SEC-005 foi atualizado para `REPROVADO` com reprodução em `evidencias/l3-ct-sec-005-logs.md`; correção e reteste são o próximo controle prioritário.
+- **Matriz:** CT-ORC-023/024 `APROVADO`; CT-SEC-005 `REPROVADO`. Total parcial: 53/170 aprovados, 116 pendentes, 1 reprovado. Evidência de concorrência em `evidencias/l3-ct-orc-023-024-concorrencia.md`.
+- **Parecer:** NO-GO integral até correção de segurança e execução dos controles restantes.

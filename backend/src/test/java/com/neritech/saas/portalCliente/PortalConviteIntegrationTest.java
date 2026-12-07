@@ -32,7 +32,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -566,6 +572,111 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 "quantidade", new BigDecimal(quantidade), "valorUnitario", new BigDecimal(valorUnitario),
                 "descontoPercentual", new BigDecimal(descontoPercentual),
                 "descontoValor", new BigDecimal(descontoValor), "temporario", true);
+    }
+
+    @Test
+    @Timeout(value = 45, unit = TimeUnit.SECONDS)
+    void decisoesPortalConcorrentesGeramUmaDecisaoPersistida() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ORCCONC");
+        long veiculo = criarVeiculo(oficina, "ORC5C55", "Marca Concorrencia", "Modelo Concorrencia");
+        long propostaId = criarOrcamento(oficina, veiculo, "Decisões simultâneas", true);
+        long itemId = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?",
+                Long.class, propostaId);
+        var decisao = Map.of("numeroRevisao", 1,
+                "itens", List.of(Map.of("itemId", itemId, "decisao", "APROVAR")));
+        HttpRequest primeira = requestPostJson("/v1/portal/orcamentos/" + propostaId + "/decisao", Map.of(
+                "Authorization", "Bearer " + oficina.credencial(),
+                "X-Portal-Vinculo", oficina.vinculoId(), "Idempotency-Key", "concurrent-portal-a-001"), decisao);
+        HttpRequest segunda = requestPostJson("/v1/portal/orcamentos/" + propostaId + "/decisao", Map.of(
+                "Authorization", "Bearer " + oficina.credencial(),
+                "X-Portal-Vinculo", oficina.vinculoId(), "Idempotency-Key", "concurrent-portal-b-001"), decisao);
+
+        List<HttpResponse<String>> respostas = postarEmParalelo(primeira, segunda);
+        assertThat(respostas.stream().map(HttpResponse::statusCode).toList())
+                .containsExactlyInAnyOrder(200, 409);
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                Integer.class, propostaId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where revisao_id=(select id from propostas_orcamento_revisoes where proposta_id=? and numero_revisao=1)",
+                Integer.class, propostaId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?", String.class, propostaId))
+                .isEqualTo("APROVADO");
+        String recibo = respostas.stream().filter(r -> r.statusCode() == 200).findFirst()
+                .map(r -> {
+                    try { return json.readTree(r.body()).path("recibo").asText(); }
+                    catch (Exception e) { throw new IllegalStateException(e); }
+                }).orElseThrow();
+        assertThat(jdbc.queryForObject("select recibo::text from propostas_orcamento_decisoes_portal where proposta_id=?",
+                String.class, propostaId)).isEqualTo(recibo);
+    }
+
+    @Test
+    @Timeout(value = 45, unit = TimeUnit.SECONDS)
+    void corridaEntrePortalELegadoPersisteUmaUnicaDecisaoEficaz() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ORCMIX");
+        long veiculo = criarVeiculo(oficina, "ORM4M44", "Marca Canais", "Modelo Canais");
+        long propostaId = criarOrcamento(oficina, veiculo, "Canais concorrentes", false);
+        long itemId = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?",
+                Long.class, propostaId);
+        String tokenLegado = publicarOrcamento(oficina, propostaId);
+        assertThat(tokenLegado).isNotBlank();
+        var decisaoPortal = Map.of("numeroRevisao", 1,
+                "itens", List.of(Map.of("itemId", itemId, "decisao", "APROVAR")));
+        var decisaoLegada = Map.of("nome", "Cliente Corrida", "documento", "529.982.247-25",
+                "itens", List.of(Map.of("itemId", itemId, "aprovado", true)));
+        HttpRequest portal = requestPostJson("/v1/portal/orcamentos/" + propostaId + "/decisao", Map.of(
+                "Authorization", "Bearer " + oficina.credencial(), "X-Portal-Vinculo", oficina.vinculoId(),
+                "Idempotency-Key", "portal-legacy-race-001"), decisaoPortal);
+        HttpRequest legado = requestPostJson("/v1/propostas-orcamento/publico/" + tokenLegado + "/resposta",
+                Map.of(), decisaoLegada);
+        List<HttpResponse<String>> respostas = postarEmParalelo(portal, legado);
+        List<Integer> status = respostas.stream().map(HttpResponse::statusCode).toList();
+        assertThat(status.stream().filter(code -> code == 200).count()).isEqualTo(1);
+        assertThat(status.stream().filter(code -> code >= 400).count()).isEqualTo(1);
+        assertThat(status.stream().filter(code -> code >= 400).findFirst().orElseThrow()).isIn(400, 409);
+        int decisoesPortal = jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                Integer.class, propostaId);
+        int respostasLegadas = jdbc.queryForObject("select count(*) from propostas_orcamento_respostas_publicas where proposta_id=?",
+                Integer.class, propostaId);
+        assertThat(decisoesPortal + respostasLegadas).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?", String.class, propostaId))
+                .isEqualTo("APROVADO");
+        assertThat(jdbc.queryForObject("select resposta_cliente from itens_proposta_orcamento where id=?",
+                String.class, itemId)).isEqualTo("APROVADO");
+        mvc.perform(get("/v1/portal/orcamentos/{id}", propostaId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orcamento.status").value("APROVADO"))
+                .andExpect(jsonPath("$.itens[0].resposta").value("APROVADO"));
+    }
+
+    private HttpRequest requestPostJson(String path, Map<String, String> headers, Object body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(20)).header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        headers.forEach(request::header);
+        return request.build();
+    }
+
+    private List<HttpResponse<String>> postarEmParalelo(HttpRequest primeira, HttpRequest segunda) throws Exception {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        var prontos = new CountDownLatch(2);
+        var iniciar = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var future1 = executor.submit(() -> {
+                prontos.countDown();
+                if (!iniciar.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Barreira concorrente expirou.");
+                return client.send(primeira, HttpResponse.BodyHandlers.ofString());
+            });
+            var future2 = executor.submit(() -> {
+                prontos.countDown();
+                if (!iniciar.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Barreira concorrente expirou.");
+                return client.send(segunda, HttpResponse.BodyHandlers.ofString());
+            });
+            if (!prontos.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Requisições não ficaram prontas.");
+            iniciar.countDown();
+            return List.of(future1.get(30, TimeUnit.SECONDS), future2.get(30, TimeUnit.SECONDS));
+        }
     }
 
     @Test
