@@ -1,0 +1,376 @@
+{
+  "status": "partial-technical-pass; legal and visual release pending",
+  "svg": [
+    {
+      "file": "logos/horizontal-positiva.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/vertical-positiva.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/compacta-positiva.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/wordmark-positiva.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/horizontal-negativa.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/vertical-negativa.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/compacta-negativa.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/wordmark-negativa.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/horizontal-grafite.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/vertical-grafite.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/compacta-grafite.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/wordmark-grafite.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/horizontal-preto.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/vertical-preto.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/compacta-preto.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/wordmark-preto.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/horizontal-indigo.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/vertical-indigo.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/compacta-indigo.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "logos/wordmark-indigo.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "symbols/simbolo-03c-indigo.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "symbols/simbolo-03c-grafite.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "symbols/simbolo-03c-branco.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "symbols/simbolo-03c-preto.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "masters/neritech-auto-essential-03c-master.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "icons/favicon.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "icons/app-icon.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "icons/pwa-maskable.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "icons/app-icon-grafite.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "social/avatar.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "social/capa-linkedin.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "social/card-quadrado.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "stationery/papel-timbrado-a4.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    },
+    {
+      "file": "stationery/marca-dagua.svg",
+      "xml": "pass",
+      "font_dependencies": 0
+    }
+  ],
+  "render_checks": [
+    {
+      "layout": "horizontal",
+      "width": 160,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "horizontal",
+      "width": 240,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "horizontal",
+      "width": 320,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "horizontal",
+      "width": 640,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "horizontal",
+      "width": 1280,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "vertical",
+      "width": 160,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "vertical",
+      "width": 240,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "vertical",
+      "width": 320,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "vertical",
+      "width": 640,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "vertical",
+      "width": 1280,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "compacta",
+      "width": 160,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "compacta",
+      "width": 240,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "compacta",
+      "width": 320,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "compacta",
+      "width": 640,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "compacta",
+      "width": 1280,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "wordmark",
+      "width": 160,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "wordmark",
+      "width": 240,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "wordmark",
+      "width": 320,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "wordmark",
+      "width": 640,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "wordmark",
+      "width": 1280,
+      "variants": 5,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "symbol",
+      "width": 16,
+      "variants": 4,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "symbol",
+      "width": 24,
+      "variants": 4,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "symbol",
+      "width": 32,
+      "variants": 4,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "symbol",
+      "width": 48,
+      "variants": 4,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "symbol",
+      "width": 64,
+      "variants": 4,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "symbol",
+      "width": 128,
+      "variants": 4,
+      "equal_alpha": true,
+      "no_clipping": true
+    },
+    {
+      "layout": "symbol",
+      "width": 512,
+      "variants": 4,
+      "equal_alpha": true,
+      "no_clipping": true
+    }
+  ],
+  "total_renders": 128,
+  "font_blob": "96041ef3ecc651cc46bb777945bae9e4a26baa90",
+  "manual_review": "Manual PDF e prancha inspecionados no ambiente local; exportações raster/PDF/EPS fornecidas no ZIP da conversa.",
+  "limitations": [
+    "No trademark search conclusion",
+    "No user recognition test",
+    "No CMYK/ICC proofing",
+    "No app deployment",
+    "No browser/device validation"
+  ]
+}

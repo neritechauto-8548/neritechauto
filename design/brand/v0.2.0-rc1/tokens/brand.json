@@ -1,0 +1,19 @@
+{
+  "brand": {
+    "primary": "#4F46E5",
+    "graphite": "#111827",
+    "slate": "#64748B",
+    "lavender": "#C7D2FE",
+    "white": "#FFFFFF"
+  },
+  "typography": {
+    "brand": {
+      "family": "Manrope",
+      "weight": 700
+    },
+    "ui": {
+      "family": "Inter"
+    }
+  },
+  "status": "candidate; semanticos e temas pendentes"
+}

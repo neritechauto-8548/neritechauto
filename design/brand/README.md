@@ -1,30 +1,29 @@
 # NERITECH AUTO — Identidade visual
 
-Fonte versionada de ativos de marca, separada do código das quatro aplicações. O [Design System oficial no Notion](https://app.notion.com/42501fd65a9c81ae85f6f094ace17764) continua sendo a fonte oficial de decisões e documentação.
+Fonte versionada de ativos de marca, separada das quatro aplicações. O [Design System oficial no Notion](https://app.notion.com/42501fd65a9c81ae85f6f094ace17764) permanece a fonte oficial de decisões e documentação.
 
-## Estado atual
-- Candidato visualmente aprovado: 03C — Transição, composição B — Essential.
-- Validação técnica parcial: QA-BRAND-03C-01.
-- **NO-GO para substituição dos ativos existentes.** Manrope 700 em curvas, revisão óptica, validação completa e anterioridade jurídica pendentes.
-- Este diretório não é consumido automaticamente por nenhuma aplicação.
+## Candidato atual: v0.2.0-rc1
+- [Vetor mestre em curvas](v0.2.0-rc1/masters/neritech-auto-essential-03c-master.svg): 03C — Transição / B — Essential.
+- Manrope Bold 700 real, versão 4.505, sem fallback. 34 SVGs conferidos por igualdade dos hashes Git com o pacote local; 128 renderizações comparativas executadas localmente.
+- [Manifesto](v0.2.0-rc1/manifest.json), [QA](v0.2.0-rc1/qa/validacao.json), [orientação de exportações](v0.2.0-rc1/exports/README.md), [manual — índice técnico](v0.2.0-rc1/manual/README.md).
+- **NO-GO para produção:** revisão visual do lettering final e das variações, anterioridade jurídica, testes reais nas aplicações e prova gráfica pendentes. O kit de 300 arquivos, incluindo PDF do manual e derivados binários, foi entregue na conversa; os fontes editáveis ficam no Git para evitar duplicação de exportações.
+- Versão anterior [v0.1.0-candidate](v0.1.0-candidate/) preservada integralmente. Nenhuma aplicação consome este candidato automaticamente.
 
-## Organização
+## Organização vigente
 ```
 design/brand/
   README.md
-  v0.1.0-candidate/
+  v0.1.0-candidate/  # histórico
+  v0.2.0-rc1/
+    masters/ logos/ symbols/ icons/
+    social/ stationery/ typography/ tokens/
+    exports/ manual/ qa/
+    README.md
     manifest.json
-    source/
-      symbols/       # SVGs do símbolo
-      lockups/       # composições editáveis, não homologadas
-    qa/              # evidências e verificação reproduzível
-    typography/      # instruções e licença de referência
 ```
 
-Versões futuras: após autorização e homologação, criar uma versão estável com vetor mestre em curvas, variantes, exportações digitais/impressas, ícones e tokens. Não criar pastas vazias antecipadamente. Usar versionamento explícito e revisão por commit; não sobrescrever versões históricas. Exportações PNG, pranchas e ZIPs reproduzíveis não são duplicados nesta etapa. O pacote original de 37 arquivos foi entregue na conversa.
-
 ## Integração futura
-Site (landpage), SaaS (FrontEnd), PortalCliente e Backoffice devem consumir derivados de uma mesma versão estável. Não substituir os ativos atuais sem aprovação e validação por aplicação. Sem novos logotipos, cores ou fontes por aplicação sem decisão registrada.
+Site (landpage), SaaS (FrontEnd), PortalCliente e Backoffice deverão consumir derivados de uma mesma versão estável. Não alterar ativos atuais nem promover o candidato sem aprovação, verificação jurídica e validação por aplicação. Não sobrescrever versões históricas.
 
 ## Checkpoint
-Concluir lettering Manrope 700 em curvas sem fallback, revisão óptica e anterioridade. Consultar o Notion para decisões e critérios completos.
+QA-BRAND-03C-02: vetor mestre em curvas concluído; revisar aplicação visual e jurídica antes da liberação. Consultar o Notion para decisões e critérios completos.

@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0-rc1",
+  "productionReady": false,
+  "checkpoint": "QA-BRAND-03C-02",
+  "source": "03C / Essential",
+  "font": "Manrope Bold 4.505 (700)",
+  "fontBlob": "96041ef3ecc651cc46bb777945bae9e4a26baa90",
+  "masterViewBox": "0 0 370 92",
+  "geometry": "M10 58 H29 C43 58 47 52 50 40 C54 20 65 10 90 10 V90 H10Z",
+  "localPackage": {
+    "name": "neritech-brand-kit-v0.2.0-rc1.zip",
+    "files": 300,
+    "svg": 34
+  },
+  "gitContents": "source SVGs, token files, QA and reproduction instructions; derived binary assets in local ZIP",
+  "notion": "https://app.notion.com/42501fd65a9c81ae85f6f094ace17764"
+}
