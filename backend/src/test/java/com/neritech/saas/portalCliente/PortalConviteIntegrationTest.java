@@ -28,6 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
@@ -2146,6 +2147,84 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    void midiaInternaDoPatioNaoPodeSerAcessadaPeloPortal() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT22-MIDIA-INTERNA");
+        long veiculo = criarVeiculo(oficina, "PAT2201", "Marca Mídia", "Modelo Mídia");
+        long statusId = criarStatusOs(oficina.empresaId(), "PAT22_ATENDIMENTO");
+        long funcionario = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA mídia',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PAT22" + oficina.empresaId());
+        LocalDateTime entrada = LocalDateTime.now().withNano(0);
+        var criada = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculo, "orcamentistaId", funcionario,
+                                "statusOSId", statusId, "dataEntrada", entrada,
+                                "saidaPrevista", entrada.plusHours(2), "gerarOrdemServico", false))))
+                .andExpect(status().isOk()).andReturn();
+        long atividadeId = json.readTree(criada.getResponse().getContentAsString()).path("data").path("id").asLong();
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+
+        String nomePrivado = "CTPAT22_INTERNO_" + oficina.empresaId() + ".png";
+        byte[] pngAssinatura = new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+        Long midiaId = null;
+        try {
+            var upload = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/v1/patio/atividades/{id}/midias", atividadeId)
+                            .file(new MockMultipartFile("arquivo", nomePrivado, "image/png", pngAssinatura))
+                            .param("visibilidade", "INTERNO")
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                    .andExpect(status().isOk()).andReturn();
+            JsonNode midia = json.readTree(upload.getResponse().getContentAsString()).path("data");
+            midiaId = midia.path("id").asLong();
+            assertThat(midia.path("visibilidade").asText()).isEqualTo("INTERNO");
+            assertThat(jdbc.queryForObject("select visibilidade from public.patio_atividade_midias where empresa_id=? and id=?",
+                    String.class, oficina.empresaId(), midiaId)).isEqualTo("INTERNO");
+
+            var downloadInterno = mvc.perform(get("/v1/patio/midias/{id}/arquivo", midiaId)
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                    .andExpect(status().isOk()).andReturn();
+            assertThat(downloadInterno.getResponse().getContentType()).startsWith("image/png");
+            assertThat(downloadInterno.getResponse().getContentAsByteArray()).containsExactly(pngAssinatura);
+
+            var downloadPortal = mvc.perform(get("/v1/patio/midias/{id}/arquivo", midiaId)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andReturn();
+            assertThat(downloadPortal.getResponse().getStatus()).isBetween(400, 499);
+            assertThat(new String(downloadPortal.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8))
+                    .doesNotContain(nomePrivado, "caminho_armazenamento");
+
+            var historicoPortal = mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculo)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.recepcoes.length()").value(1))
+                    .andReturn();
+            String projection = historicoPortal.getResponse().getContentAsString();
+            assertThat(projection).doesNotContain(nomePrivado, "INTERNO", "caminho_armazenamento", "midiaId");
+        } finally {
+            if (midiaId != null) {
+                mvc.perform(delete("/v1/patio/midias/{id}", midiaId)
+                                .header("Authorization", "Bearer " + oficina.adminInterno())
+                                .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                        .andExpect(status().isOk());
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_midias where empresa_id=? and nome_arquivo=?",
+                Integer.class, oficina.empresaId(), nomePrivado)).isZero();
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");
@@ -2531,6 +2610,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
+        Path patioPrivateMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-022-midias-internas-nao-expostas.png");
         Path serviceDiagnosisScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-diagnostico-publicado.png");
         Path serviceStatusScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-andamento-validado.png");
         Path privateQuoteFieldsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png");
@@ -2568,6 +2648,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         portalServerBuilder.environment().put("PORTAL_E2E_ISOLATED_BUILD", "true");
         portalServerBuilder.environment().put("PORTAL_E2E_LOCAL_HTTP", "true");
         Process portalServer = portalServerBuilder.start();
+        long patioPrivateMediaId = -1L;
         try {
             aguardarPortalPronto(portalServer, frontendPort, log);
             jdbc.update("delete from tentativas_portal where finalidade in ('LOGIN', 'RECUPERACAO')");
@@ -2739,6 +2820,19 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     select count(*) from tokens_conta_portal
                     where token_digest=? and consumido_em is null and revogado_em is null
                     """, Integer.class, portalTokens.digest(tokenConfirmacaoEmail))).isEqualTo(csrfEmailTokenActiveBefore);
+            String patioPrivateMediaName = "CTPAT22_INTERNO_" + oficina.empresaId() + ".png";
+            byte[] patioPngSignature = new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+            var patioMediaUpload = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/v1/patio/atividades/{id}/midias", atividadePatioId)
+                            .file(new MockMultipartFile("arquivo", patioPrivateMediaName, "image/png", patioPngSignature))
+                            .param("visibilidade", "INTERNO")
+                            .header("Authorization", "Bearer " + oficina.adminInterno())
+                            .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                    .andExpect(status().isOk()).andReturn();
+            patioPrivateMediaId = json.readTree(patioMediaUpload.getResponse().getContentAsString())
+                    .path("data").path("id").asLong();
+            assertThat(jdbc.queryForObject("select visibilidade from public.patio_atividade_midias where id=? and empresa_id=?",
+                    String.class, patioPrivateMediaId, oficina.empresaId())).isEqualTo("INTERNO");
             ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
                     .directory(frontend.toFile())
                     .redirectErrorStream(true);
@@ -2807,6 +2901,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_VEICULO_ID", Long.toString(veiculoId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID", Long.toString(patioPrivateMediaId));
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME", patioPrivateMediaName);
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_SCREENSHOT", patioPrivateMediaScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_DIAGNOSIS", "Diagnóstico compartilhado pela oficina via Playwright");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PRIVATE", "SEGREDO INTERNO PLAYWRIGHT");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_APPROVAL_STATUS", "Aguardando aprovação");
@@ -2843,6 +2940,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(officeTabsScreenshotA)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
             assertThat(Files.exists(previousOwnerScreenshot)).isTrue();
+            assertThat(Files.exists(patioPrivateMediaScreenshot)).isTrue();
             assertThat(Files.exists(privateQuoteFieldsScreenshot)).isTrue();
             assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
                     Integer.class, orcamentoId)).isEqualTo(1);
@@ -2962,6 +3060,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();
+            if (patioPrivateMediaId > 0) {
+                mvc.perform(delete("/v1/patio/midias/{id}", patioPrivateMediaId)
+                                .header("Authorization", "Bearer " + oficina.adminInterno())
+                                .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                        .andExpect(status().isOk());
+            }
             Files.deleteIfExists(log);
         }
     }

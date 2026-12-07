@@ -648,3 +648,13 @@
 - **Matriz:** CT-PAT-021 `APROVADO`; **110/168 critérios aplicáveis aprovados, 57 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Ambiente:** Testcontainers efêmero; sem escrita persistente em DEV/HML/PRD; nenhum código de produção alterado neste controle.
 - **Próximo controle:** CT-PAT-022 — mídia interna negada ao Portal.
+
+### Continuidade — CT-PAT-022, mídia interna não exposta, 07/12/2026
+
+- **Base/branch:** `neritech/master`, CT-PAT-021 publicado no commit `fe32f07b`.
+- **Validação API/DB:** `PortalConviteIntegrationTest#midiaInternaDoPatioNaoPodeSerAcessadaPeloPortal` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 39,26 s, Maven 47,797 s. Usuário interno baixou mídia `INTERNO`; Portal recebeu 4xx e sua projeção omitiu nome/caminho. Arquivo/registro sintético foi removido ao final.
+- **Validação Playwright:** E2E autenticado real passou 1/1; método 94,56 s, Maven 98 s. BFF omitiu os metadados, o histórico visual exibiu apenas a recepção e a rota interna de download retornou 403. Captura inspecionada em `evidencias/ui/portal-ct-pat-022-midias-internas-nao-expostas.png`; saídas antigas restauradas após o E2E.
+- **Evidência:** `evidencias/l3-ct-pat-022-midia-interna-negada.md`.
+- **Matriz:** CT-PAT-022 `APROVADO`; **111/168 critérios aplicáveis aprovados, 56 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** banco Testcontainers e build isolado; nenhuma escrita persistente em DEV/HML/PRD. O primeiro E2E revelou somente divergência na expectativa do teste (403, não 401); expectativa corrigida e reteste passou.
+- **Próximo controle executável:** CT-PAT-023 — mídia publicada autorizada.

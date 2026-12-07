@@ -67,6 +67,9 @@ async function main() {
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
   const patioVehicleId = process.env.PORTAL_E2E_PATIO_VEICULO_ID;
   const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
+  const patioPrivateMediaId = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID;
+  const patioPrivateMediaName = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME;
+  const patioPrivateMediaScreenshot = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_SCREENSHOT;
   const serviceDiagnosis = process.env.PORTAL_E2E_SERVICE_DIAGNOSIS;
   const servicePrivate = process.env.PORTAL_E2E_SERVICE_PRIVATE;
   const serviceApprovalStatus = process.env.PORTAL_E2E_SERVICE_APPROVAL_STATUS;
@@ -86,7 +89,8 @@ async function main() {
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
-      patioVehicleId && patioReceptionScreenshot && serviceDiagnosis && servicePrivate &&
+      patioVehicleId && patioReceptionScreenshot && patioPrivateMediaId && patioPrivateMediaName &&
+      patioPrivateMediaScreenshot && serviceDiagnosis && servicePrivate &&
       serviceApprovalStatus && servicePartsStatus && serviceExecutionStatus && serviceExecutionStarted &&
       serviceReadyStatus && serviceReadyAt && serviceStatusScreenshot,
     'Portal E2E configuration is incomplete.');
@@ -273,7 +277,21 @@ async function main() {
     await expect(page.getByText('PW12345')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Chegadas confirmadas' })).toBeVisible();
     await expect(page.getByText('Veículo recebido pela oficina')).toBeVisible();
-    await page.screenshot({ path: patioReceptionScreenshot, fullPage: true });
+    await expect(page.getByText(patioPrivateMediaName, { exact: true })).toHaveCount(0);
+    const patioHistoryBff = await page.request.get(`${baseURL}/api/portal/veiculos/${patioVehicleId}/recepcoes`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(patioHistoryBff.status(), 200, 'The portal BFF must return the authorized reception projection.');
+    const patioProjection = JSON.stringify(await patioHistoryBff.json());
+    assert.equal(patioProjection.includes(patioPrivateMediaName), false, 'The Portal projection must omit private media names.');
+    assert.equal(patioProjection.includes('caminho_armazenamento'), false, 'The Portal projection must omit media storage paths.');
+    const privateMediaDirect = await page.request.get(
+      `${backendURL}/v1/patio/midias/${patioPrivateMediaId}/arquivo`,
+      { headers: { Authorization: `Bearer ${portalCredential}`, 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(privateMediaDirect.status(), 403, 'A Portal credential must not authorize access to the internal media route.');
+    assert.doesNotMatch(privateMediaDirect.headers()['content-type'] || '', /^image\//i);
+    await page.screenshot({ path: patioPrivateMediaScreenshot, fullPage: true });
 
     await page.goto(`${baseURL}/orcamentos`);
     await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible();
