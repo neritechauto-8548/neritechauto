@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
 const { chromium, expect } = require('@playwright/test');
 
 async function main() {
@@ -10,7 +11,9 @@ async function main() {
   const quoteScreenshot = process.env.PORTAL_E2E_QUOTE_SCREENSHOT;
   const reviewQuoteId = process.env.PORTAL_E2E_REVIEW_ORCAMENTO_ID;
   const reviewQuoteScreenshot = process.env.PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT;
-  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot,
+  const receiptScreenshot = process.env.PORTAL_E2E_RECEIPT_SCREENSHOT;
+  const receiptPdf = process.env.PORTAL_E2E_RECEIPT_PDF;
+  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -93,8 +96,21 @@ async function main() {
     await page.getByLabel('Aprovar', { exact: true }).check();
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Registrar decisão' }).click();
-    await expect(page.getByRole('status')).toContainText('Decisão registrada. Recibo:');
+    await expect(page.getByRole('status')).toContainText('Decisão registrada. Identificador do recibo:');
     await expect(page.locator('.portal-quote-status-aprovado')).toBeVisible();
+    await page.getByRole('link', { name: 'Consultar comprovante' }).click();
+    await page.waitForURL('**/orcamentos/recibos/*');
+    await expect(page.getByRole('heading', { name: 'Comprovante da decisão' })).toBeVisible();
+    await expect(page.getByText('Serviço sintético do Portal')).toBeVisible();
+    await expect(page.getByText('Aprovado integralmente')).toBeVisible();
+    await page.screenshot({ path: receiptScreenshot, fullPage: true });
+    const pdfDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Baixar comprovante PDF' }).click();
+    const download = await pdfDownload;
+    await download.saveAs(receiptPdf);
+    const pdfBytes = await fs.readFile(receiptPdf);
+    assert.equal(pdfBytes.subarray(0, 5).toString('ascii'), '%PDF-', 'The receipt download must be a valid PDF.');
+    assert(pdfBytes.length > 1000, 'The receipt PDF must contain a rendered document.');
 
     await page.goto(`${baseURL}/orcamentos`);
     await page.getByLabel('Filtrar por status').selectOption('EM_REVISAO');

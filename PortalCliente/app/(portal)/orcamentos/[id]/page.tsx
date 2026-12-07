@@ -169,7 +169,10 @@ export default function OrcamentoDetalhePage() {
                 </button>
               </div>
             )}
-            {receipt && <p role="status">Decisão registrada. Recibo: {receipt}</p>}
+            {receipt && <div role="status" className="portal-quote-problem">
+              <p>Decisão registrada. Identificador do recibo: <code>{receipt}</code></p>
+              <Link className="portal-back-link" href={`/orcamentos/recibos/${encodeURIComponent(receipt)}`}>Consultar comprovante</Link>
+            </div>}
             <p className="portal-quote-contact">Para esclarecer itens ou valores, entre em contato com {quote.oficina}.</p>
           </CardContent></Card>
         </>

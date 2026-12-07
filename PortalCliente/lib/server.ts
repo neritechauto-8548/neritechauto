@@ -109,6 +109,44 @@ export async function requestBackend(
     return {status:response.status,data};
   } catch { return {status:503,data:null}; }
 }
+
+export async function requestBackendPdf(
+  endpointPath: string, options: { token: string; vinculoId: string }
+): Promise<{ status: number; data: Uint8Array | null }> {
+  const root = process.env.PORTAL_BACKEND_URL;
+  if (!root) return { status: 503, data: null };
+  try {
+    const rootUrl = new URL(root);
+    const local = ['localhost', '127.0.0.1'].includes(rootUrl.hostname);
+    const localHttpAllowed = process.env.NODE_ENV !== 'production' || process.env.PORTAL_E2E_LOCAL_HTTP === 'true';
+    if (rootUrl.protocol !== 'https:' && !(localHttpAllowed && local && rootUrl.protocol === 'http:')) return { status: 503, data: null };
+    if (rootUrl.username || rootUrl.password || rootUrl.search || rootUrl.hash ||
+        !endpointPath.startsWith('/') || endpointPath.startsWith('//') || !validId(options.vinculoId)) {
+      return { status: 503, data: null };
+    }
+    const basePath = rootUrl.pathname.replace(/\/$/, '');
+    const url = new URL(basePath + endpointPath, rootUrl.origin);
+    if (url.origin !== rootUrl.origin) return { status: 503, data: null };
+    const response = await fetch(url, {
+      method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(20000), redirect: 'manual',
+      headers: { Accept: 'application/pdf', Authorization: `Bearer ${options.token}`, 'X-Portal-Vinculo': options.vinculoId },
+    });
+    if (response.status >= 300 && response.status < 400) return { status: 502, data: null };
+    if (!response.ok) return { status: response.status, data: null };
+    if (response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/pdf') {
+      return { status: 502, data: null };
+    }
+    const length = Number(response.headers.get('content-length'));
+    if (Number.isFinite(length) && length > 12 * 1024 * 1024) return { status: 502, data: null };
+    const data = new Uint8Array(await response.arrayBuffer());
+    if (data.byteLength < 5 || data.byteLength > 12 * 1024 * 1024 ||
+        new TextDecoder('ascii').decode(data.subarray(0, 5)) !== '%PDF-') return { status: 502, data: null };
+    return { status: response.status, data };
+  } catch {
+    return { status: 503, data: null };
+  }
+}
+
 export async function portalCredential():Promise<string|null>{
   const cookieStore=await cookies();
   return cookieStore.get(COOKIE_NAME)?.value ?? null;

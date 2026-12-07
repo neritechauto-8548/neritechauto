@@ -76,6 +76,36 @@ export type PortalOrcamentoItem = {
 export type PortalOrcamentosPagina = { items: PortalOrcamento[]; page: number; size: number; total: number };
 export type PortalOrcamentoDetalhe = { orcamento: PortalOrcamento; itens: PortalOrcamentoItem[] };
 
+export type PortalComprovanteOrcamento = {
+  recibo: string;
+  numero: string;
+  numeroRevisao: number;
+  oficina: string;
+  veiculo: string;
+  placa: string | null;
+  problemaRelatado: string | null;
+  totalServicos: number;
+  totalPecas: number;
+  totalDesconto: number;
+  valorTotal: number;
+  resultado: 'APROVADO' | 'PARCIALMENTE_APROVADO' | 'RECUSADO';
+  decididoEm: string;
+  autorNome: string;
+  autorEmail: string;
+  snapshotSha256: string;
+  payloadSha256: string;
+  itens: Array<{
+    id: string;
+    tipo: 'SERVICO' | 'PECA';
+    descricao: string;
+    quantidade: number;
+    valorUnitario: number;
+    valorTotal: number;
+    decisao: 'APROVADO' | 'RECUSADO';
+    motivoRecusa: string | null;
+  }>;
+};
+
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -184,6 +214,58 @@ export function normalizePortalQuoteDetail(value: unknown): PortalOrcamentoDetal
       resposta: resposta as PortalOrcamentoItem['resposta'], motivoRecusa });
   }
   return { orcamento, itens };
+}
+
+export function normalizePortalQuoteReceipt(value: unknown): PortalComprovanteOrcamento | null {
+  const source = object(value);
+  if (!source) return null;
+  const recibo = nullableText(source.recibo, 36);
+  const numero = nullableText(source.numero, 30);
+  const numeroRevisao = nullableInteger(source.numeroRevisao);
+  const oficina = nullableText(source.oficina, 255);
+  const veiculo = nullableText(source.veiculo, 255);
+  const placa = nullableText(source.placa, 12);
+  const problemaRelatado = nullableText(source.problemaRelatado, 4000);
+  const totalServicos = nullableAmount(source.totalServicos);
+  const totalPecas = nullableAmount(source.totalPecas);
+  const totalDesconto = nullableAmount(source.totalDesconto);
+  const valorTotal = nullableAmount(source.valorTotal);
+  const resultado = source.resultado;
+  const decididoEm = nullableDate(source.decididoEm);
+  const autorNome = nullableText(source.autorNome, 255);
+  const autorEmail = nullableText(source.autorEmail, 254);
+  const snapshotSha256 = nullableText(source.snapshotSha256, 64);
+  const payloadSha256 = nullableText(source.payloadSha256, 64);
+  if (!recibo || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recibo) ||
+      !numero || numeroRevisao === null || numeroRevisao === undefined || numeroRevisao < 1 || !oficina ||
+      !veiculo || placa === undefined || problemaRelatado === undefined || totalServicos === null || totalServicos === undefined ||
+      totalPecas === null || totalPecas === undefined || totalDesconto === null || totalDesconto === undefined ||
+      valorTotal === null || valorTotal === undefined || !['APROVADO', 'PARCIALMENTE_APROVADO', 'RECUSADO'].includes(String(resultado)) ||
+      !decididoEm || !autorNome || !autorEmail || !snapshotSha256 || !/^[0-9a-f]{64}$/.test(snapshotSha256) ||
+      !payloadSha256 || !/^[0-9a-f]{64}$/.test(payloadSha256) || !Array.isArray(source.itens) || source.itens.length === 0) return null;
+
+  const itens: PortalComprovanteOrcamento['itens'] = [];
+  for (const raw of source.itens) {
+    const item = object(raw);
+    if (!item) return null;
+    const id = nullableText(item.id, 19);
+    const tipo = item.tipo;
+    const descricao = nullableText(item.descricao, 500);
+    const quantidade = nullableAmount(item.quantidade);
+    const valorUnitario = nullableAmount(item.valorUnitario);
+    const valorTotalItem = nullableAmount(item.valorTotal);
+    const decisao = item.decisao;
+    const motivoRecusa = nullableText(item.motivoRecusa, 1000);
+    if (!id || !validId(id) || !['SERVICO', 'PECA'].includes(String(tipo)) || !descricao ||
+        quantidade === null || quantidade === undefined || valorUnitario === null || valorUnitario === undefined ||
+        valorTotalItem === null || valorTotalItem === undefined || !['APROVADO', 'RECUSADO'].includes(String(decisao)) ||
+        motivoRecusa === undefined) return null;
+    itens.push({ id, tipo: tipo as 'SERVICO' | 'PECA', descricao, quantidade, valorUnitario,
+      valorTotal: valorTotalItem, decisao: decisao as 'APROVADO' | 'RECUSADO', motivoRecusa });
+  }
+  return { recibo, numero, numeroRevisao, oficina, veiculo, placa, problemaRelatado, totalServicos,
+    totalPecas, totalDesconto, valorTotal, resultado: resultado as PortalComprovanteOrcamento['resultado'],
+    decididoEm, autorNome, autorEmail, snapshotSha256, payloadSha256, itens };
 }
 
 function normalizePortalOffice(value: unknown): PortalOficina | null {

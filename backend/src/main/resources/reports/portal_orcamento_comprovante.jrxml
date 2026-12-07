@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="portal_orcamento_comprovante" pageWidth="595" pageHeight="842"
+              columnWidth="555" leftMargin="20" rightMargin="20" topMargin="22" bottomMargin="22"
+              uuid="f0b2b0d3-4da9-4cd1-a94f-503e09a3734f">
+  <parameter name="OFICINA" class="java.lang.String"/>
+  <parameter name="NUMERO" class="java.lang.String"/>
+  <parameter name="REVISAO" class="java.lang.String"/>
+  <parameter name="VEICULO" class="java.lang.String"/>
+  <parameter name="PLACA" class="java.lang.String"/>
+  <parameter name="RESULTADO" class="java.lang.String"/>
+  <parameter name="AUTOR_NOME" class="java.lang.String"/>
+  <parameter name="AUTOR_EMAIL" class="java.lang.String"/>
+  <parameter name="DECIDIDO_EM" class="java.lang.String"/>
+  <parameter name="RECIBO" class="java.lang.String"/>
+  <parameter name="SNAPSHOT_SHA256" class="java.lang.String"/>
+  <parameter name="PAYLOAD_SHA256" class="java.lang.String"/>
+  <parameter name="PROBLEMA" class="java.lang.String"/>
+  <parameter name="TOTAL_SERVICOS" class="java.lang.String"/>
+  <parameter name="TOTAL_PECAS" class="java.lang.String"/>
+  <parameter name="TOTAL_DESCONTO" class="java.lang.String"/>
+  <parameter name="VALOR_TOTAL" class="java.lang.String"/>
+
+  <field name="tipo" class="java.lang.String"/>
+  <field name="descricao" class="java.lang.String"/>
+  <field name="quantidade" class="java.lang.String"/>
+  <field name="valorUnitario" class="java.lang.String"/>
+  <field name="valorTotal" class="java.lang.String"/>
+  <field name="decisao" class="java.lang.String"/>
+  <field name="motivoRecusa" class="java.lang.String"/>
+
+  <title>
+    <band height="90">
+      <rectangle><reportElement x="0" y="0" width="555" height="78" backcolor="#183B8A" uuid="cf523c4c-bf32-4ab0-a12c-000000000001"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+      <staticText><reportElement x="16" y="10" width="340" height="18" forecolor="#C7D8FF" uuid="cf523c4c-bf32-4ab0-a12c-000000000002"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[NERITECH AUTO · PORTAL DO CLIENTE]]></text></staticText>
+      <textField textAdjust="StretchHeight"><reportElement x="16" y="29" width="520" height="30" forecolor="#FFFFFF" uuid="cf523c4c-bf32-4ab0-a12c-000000000003"/><textElement verticalAlignment="Middle"><font size="18" isBold="true"/></textElement><textFieldExpression><![CDATA["Comprovante de decisão"]]></textFieldExpression></textField>
+      <textField textAdjust="StretchHeight"><reportElement x="16" y="61" width="520" height="15" forecolor="#DCE7FF" uuid="cf523c4c-bf32-4ab0-a12c-000000000004"/><textElement verticalAlignment="Middle"><font size="8"/></textElement><textFieldExpression><![CDATA[$P{OFICINA} + " · Orçamento " + $P{NUMERO} + " · Revisão " + $P{REVISAO}]]></textFieldExpression></textField>
+    </band>
+  </title>
+  <pageHeader>
+    <band height="112" splitType="Stretch">
+      <staticText><reportElement x="0" y="8" width="90" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000005"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[VEÍCULO]]></text></staticText>
+      <textField isBlankWhenNull="true"><reportElement x="0" y="23" width="270" height="18" forecolor="#1F2937" uuid="cf523c4c-bf32-4ab0-a12c-000000000006"/><textElement><font size="10" isBold="true"/></textElement><textFieldExpression><![CDATA[($P{PLACA} == null ? "" : $P{PLACA} + " · ") + ($P{VEICULO} == null ? "" : $P{VEICULO})]]></textFieldExpression></textField>
+      <staticText><reportElement x="292" y="8" width="120" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000007"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[RESULTADO]]></text></staticText>
+      <textField><reportElement x="292" y="23" width="260" height="18" forecolor="#183B8A" uuid="cf523c4c-bf32-4ab0-a12c-000000000008"/><textElement><font size="10" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{RESULTADO}]]></textFieldExpression></textField>
+      <line><reportElement x="0" y="47" width="555" height="1" forecolor="#D6DEE9" uuid="cf523c4c-bf32-4ab0-a12c-000000000009"/></line>
+      <textField><reportElement x="0" y="54" width="275" height="14" forecolor="#334155" uuid="cf523c4c-bf32-4ab0-a12c-000000000010"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA["Decidido por " + $P{AUTOR_NOME}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="69" width="275" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000011"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{AUTOR_EMAIL}]]></textFieldExpression></textField>
+      <textField><reportElement x="292" y="54" width="260" height="14" forecolor="#334155" uuid="cf523c4c-bf32-4ab0-a12c-000000000012"/><textElement><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA["Registrado em " + $P{DECIDIDO_EM}]]></textFieldExpression></textField>
+      <textField><reportElement x="292" y="69" width="260" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000013"/><textElement><font size="7"/></textElement><textFieldExpression><![CDATA["Recibo " + $P{RECIBO}]]></textFieldExpression></textField>
+      <textField isBlankWhenNull="true" isStretchWithOverflow="true"><reportElement x="0" y="88" width="555" height="18" forecolor="#475569" uuid="cf523c4c-bf32-4ab0-a12c-000000000014"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{PROBLEMA} == null || $P{PROBLEMA}.isEmpty() ? "" : "Relato: " + $P{PROBLEMA}]]></textFieldExpression></textField>
+    </band>
+  </pageHeader>
+  <columnHeader>
+    <band height="22">
+      <line><reportElement x="0" y="20" width="555" height="1" forecolor="#CBD5E1" uuid="cf523c4c-bf32-4ab0-a12c-000000000015"/></line>
+      <staticText><reportElement x="0" y="3" width="360" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000016"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[ITEM DA REVISÃO]]></text></staticText>
+      <staticText><reportElement x="372" y="3" width="183" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000017"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><text><![CDATA[VALOR · DECISÃO]]></text></staticText>
+    </band>
+  </columnHeader>
+  <detail>
+    <band height="52" splitType="Stretch">
+      <textField isStretchWithOverflow="true"><reportElement x="0" y="4" width="365" height="16" forecolor="#1F2937" uuid="cf523c4c-bf32-4ab0-a12c-000000000018"/><textElement><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{descricao}]]></textFieldExpression></textField>
+      <textField><reportElement x="372" y="4" width="183" height="16" forecolor="#1F2937" uuid="cf523c4c-bf32-4ab0-a12c-000000000019"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{valorTotal}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="23" width="365" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000020"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$F{tipo} + " · " + $F{quantidade} + " × " + $F{valorUnitario}]]></textFieldExpression></textField>
+      <textField><reportElement x="372" y="23" width="183" height="14" forecolor="#183B8A" uuid="cf523c4c-bf32-4ab0-a12c-000000000021"/><textElement textAlignment="Right"><font size="8" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{decisao}]]></textFieldExpression></textField>
+      <textField isBlankWhenNull="true" isStretchWithOverflow="true"><reportElement x="0" y="38" width="555" height="12" forecolor="#8A3B3B" uuid="cf523c4c-bf32-4ab0-a12c-000000000022"/><textElement><font size="7"/></textElement><textFieldExpression><![CDATA[$F{motivoRecusa} == null || $F{motivoRecusa}.isEmpty() ? "" : "Motivo da recusa: " + $F{motivoRecusa}]]></textFieldExpression></textField>
+    </band>
+  </detail>
+  <pageFooter>
+    <band height="18">
+      <line><reportElement x="0" y="0" width="555" height="1" forecolor="#D6DEE9" uuid="cf523c4c-bf32-4ab0-a12c-000000000036"/></line>
+      <textField><reportElement x="480" y="4" width="75" height="12" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000037"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER}]]></textFieldExpression></textField>
+    </band>
+  </pageFooter>
+  <summary>
+    <band height="172" splitType="Stretch">
+      <line><reportElement x="0" y="4" width="555" height="1" forecolor="#CBD5E1" uuid="cf523c4c-bf32-4ab0-a12c-000000000023"/></line>
+      <textField><reportElement x="0" y="14" width="380" height="17" forecolor="#475569" uuid="cf523c4c-bf32-4ab0-a12c-000000000024"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["Serviços da revisão"]]></textFieldExpression></textField>
+      <textField><reportElement x="382" y="14" width="173" height="17" forecolor="#1F2937" uuid="cf523c4c-bf32-4ab0-a12c-000000000025"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[$P{TOTAL_SERVICOS}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="35" width="380" height="17" forecolor="#475569" uuid="cf523c4c-bf32-4ab0-a12c-000000000026"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["Peças e materiais"]]></textFieldExpression></textField>
+      <textField><reportElement x="382" y="35" width="173" height="17" forecolor="#1F2937" uuid="cf523c4c-bf32-4ab0-a12c-000000000027"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[$P{TOTAL_PECAS}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="56" width="380" height="17" forecolor="#475569" uuid="cf523c4c-bf32-4ab0-a12c-000000000028"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA["Descontos incluídos no snapshot"]]></textFieldExpression></textField>
+      <textField><reportElement x="382" y="56" width="173" height="17" forecolor="#1F2937" uuid="cf523c4c-bf32-4ab0-a12c-000000000029"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[$P{TOTAL_DESCONTO}]]></textFieldExpression></textField>
+      <line><reportElement x="0" y="80" width="555" height="1" forecolor="#CBD5E1" uuid="cf523c4c-bf32-4ab0-a12c-000000000030"/></line>
+      <textField><reportElement x="0" y="88" width="380" height="21" forecolor="#183B8A" uuid="cf523c4c-bf32-4ab0-a12c-000000000031"/><textElement><font size="12" isBold="true"/></textElement><textFieldExpression><![CDATA["Total da revisão"]]></textFieldExpression></textField>
+      <textField><reportElement x="382" y="88" width="173" height="21" forecolor="#183B8A" uuid="cf523c4c-bf32-4ab0-a12c-000000000032"/><textElement textAlignment="Right"><font size="12" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{VALOR_TOTAL}]]></textFieldExpression></textField>
+      <staticText><reportElement x="0" y="120" width="555" height="14" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000033"/><textElement><font size="7" isBold="true"/></textElement><text><![CDATA[HASH DO SNAPSHOT PUBLICADO]]></text></staticText>
+      <textField><reportElement x="0" y="136" width="555" height="12" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000034"/><textElement><font size="6"/></textElement><textFieldExpression><![CDATA[$P{SNAPSHOT_SHA256}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="150" width="555" height="12" forecolor="#64748B" uuid="cf523c4c-bf32-4ab0-a12c-000000000035"/><textElement><font size="6"/></textElement><textFieldExpression><![CDATA["Hash da decisão: " + $P{PAYLOAD_SHA256}]]></textFieldExpression></textField>
+    </band>
+  </summary>
+</jasperReport>

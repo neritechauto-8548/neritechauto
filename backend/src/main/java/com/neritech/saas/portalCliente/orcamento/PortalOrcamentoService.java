@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.portalCliente.auth.PortalEscopo;
 import com.neritech.saas.portalCliente.auth.PortalPrincipal;
+import com.neritech.saas.relatorios.service.JasperRelatorioService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Timestamp;
+import java.text.NumberFormat;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -21,6 +25,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -30,10 +35,12 @@ public class PortalOrcamentoService {
     private static final int TAMANHO_MAXIMO = 50;
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final JasperRelatorioService jasper;
 
-    public PortalOrcamentoService(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    public PortalOrcamentoService(JdbcTemplate jdbc, ObjectMapper objectMapper, JasperRelatorioService jasper) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
+        this.jasper = jasper;
     }
 
     @Transactional(readOnly = true)
@@ -114,6 +121,98 @@ public class PortalOrcamentoService {
                 rs.getString("resposta"), rs.getString("motivo_recusa")),
                 id, escopo.empresaId(), escopo.clienteId());
         return new PortalOrcamentoDetalheResposta(resumo, itens);
+    }
+
+    @Transactional(readOnly = true)
+    public PortalComprovanteOrcamentoResposta comprovante(PortalEscopo escopo, PortalPrincipal principal, UUID recibo) {
+        ReciboPersistido persistido = jdbc.query("""
+                SELECT d.recibo::text, r.numero_revisao, r.snapshot::text AS snapshot,
+                       r.snapshot_sha256, d.payload::text AS payload, d.payload_sha256,
+                       d.resultado, d.decidido_em, d.autor_nome, d.autor_email
+                FROM public.propostas_orcamento_decisoes_portal d
+                JOIN public.propostas_orcamento_revisoes r ON r.id = d.revisao_id
+                WHERE d.recibo = ? AND d.empresa_id = ? AND d.conta_portal_id = ? AND d.vinculo_id = ?
+                """, (rs, row) -> new ReciboPersistido(rs.getString("recibo"), rs.getInt("numero_revisao"),
+                rs.getString("snapshot"), rs.getString("snapshot_sha256"), rs.getString("payload"),
+                rs.getString("payload_sha256"), rs.getString("resultado"), rs.getTimestamp("decidido_em").toInstant(),
+                rs.getString("autor_nome"), rs.getString("autor_email")), recibo, escopo.empresaId(),
+                principal.contaId(), escopo.vinculoId()).stream().findFirst().orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Comprovante não encontrado neste vínculo."));
+
+        try {
+            JsonNode snapshot = objectMapper.readTree(persistido.snapshot());
+            JsonNode payload = objectMapper.readTree(persistido.payload());
+            Map<String, JsonNode> decisoes = new HashMap<>();
+            for (JsonNode item : payload.path("itens")) {
+                decisoes.put(item.path("itemId").asText(), item);
+            }
+            List<PortalComprovanteOrcamentoResposta.Item> itens = new ArrayList<>();
+            JsonNode itensSnapshot = snapshot.path("itens");
+            if (!itensSnapshot.isArray() || itensSnapshot.isEmpty() || decisoes.size() != itensSnapshot.size()) {
+                throw new IllegalStateException("A decisão não corresponde ao snapshot publicado.");
+            }
+            for (JsonNode item : itensSnapshot) {
+                String id = item.path("id").asText();
+                JsonNode decisao = decisoes.get(id);
+                if (decisao == null) throw new IllegalStateException("A decisão não corresponde ao snapshot publicado.");
+                itens.add(new PortalComprovanteOrcamentoResposta.Item(id, item.path("tipo").asText(),
+                        item.path("descricao").asText(), item.path("quantidade").decimalValue(),
+                        item.path("valorUnitario").decimalValue(), item.path("valorTotal").decimalValue(),
+                        "APROVAR".equals(decisao.path("decisao").asText()) ? "APROVADO" : "RECUSADO",
+                        textOrNull(decisao.get("motivoRecusa"))));
+            }
+            String resultado = "REJEITADO".equals(persistido.resultado()) ? "RECUSADO" : persistido.resultado();
+            return new PortalComprovanteOrcamentoResposta(persistido.recibo(), snapshot.path("numero").asText(),
+                    persistido.numeroRevisao(), snapshot.path("oficina").asText(), snapshot.path("veiculo").asText(),
+                    textOrNull(snapshot.get("placa")), textOrNull(snapshot.get("problemaRelatado")),
+                    snapshot.path("totalServicos").decimalValue(), snapshot.path("totalPecas").decimalValue(),
+                    snapshot.path("totalDesconto").decimalValue(), snapshot.path("valorTotal").decimalValue(),
+                    resultado, persistido.decididoEm(), persistido.autorNome(), persistido.autorEmail(),
+                    persistido.snapshotSha256().trim(), persistido.payloadSha256().trim(), itens);
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "O conteúdo imutável do comprovante está inconsistente.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] comprovantePdf(PortalEscopo escopo, PortalPrincipal principal, UUID recibo) {
+        PortalComprovanteOrcamentoResposta comprovante = comprovante(escopo, principal, recibo);
+        NumberFormat moeda = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"));
+        DateTimeFormatter data = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+                .withZone(ZoneId.of("America/Sao_Paulo"));
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("OFICINA", comprovante.oficina());
+        parametros.put("NUMERO", comprovante.numero());
+        parametros.put("REVISAO", Integer.toString(comprovante.numeroRevisao()));
+        parametros.put("VEICULO", comprovante.veiculo());
+        parametros.put("PLACA", comprovante.placa());
+        parametros.put("RESULTADO", comprovante.resultado());
+        parametros.put("AUTOR_NOME", comprovante.autorNome());
+        parametros.put("AUTOR_EMAIL", comprovante.autorEmail());
+        parametros.put("DECIDIDO_EM", data.format(comprovante.decididoEm()));
+        parametros.put("RECIBO", comprovante.recibo());
+        parametros.put("SNAPSHOT_SHA256", comprovante.snapshotSha256());
+        parametros.put("PAYLOAD_SHA256", comprovante.payloadSha256());
+        parametros.put("PROBLEMA", java.util.Objects.toString(comprovante.problemaRelatado(), ""));
+        parametros.put("TOTAL_SERVICOS", moeda.format(comprovante.totalServicos()));
+        parametros.put("TOTAL_PECAS", moeda.format(comprovante.totalPecas()));
+        parametros.put("TOTAL_DESCONTO", moeda.format(comprovante.totalDesconto()));
+        parametros.put("VALOR_TOTAL", moeda.format(comprovante.valorTotal()));
+        List<Map<String, Object>> linhas = comprovante.itens().stream().map(item -> {
+            Map<String, Object> linha = new LinkedHashMap<>();
+            linha.put("tipo", item.tipo());
+            linha.put("descricao", item.descricao());
+            linha.put("quantidade", item.quantidade().stripTrailingZeros().toPlainString());
+            linha.put("valorUnitario", moeda.format(item.valorUnitario()));
+            linha.put("valorTotal", moeda.format(item.valorTotal()));
+            linha.put("decisao", item.decisao());
+            linha.put("motivoRecusa", item.motivoRecusa());
+            return linha;
+        }).toList();
+        parametros.put(net.sf.jasperreports.engine.JRParameter.REPORT_LOCALE, Locale.forLanguageTag("pt-BR"));
+        return jasper.gerarRelatorioPdf("portal_orcamento_comprovante", parametros, linhas);
     }
 
     @Transactional
@@ -369,6 +468,10 @@ public class PortalOrcamentoService {
         return motivo == null || motivo.isBlank() ? null : motivo.trim();
     }
 
+    private String textOrNull(JsonNode node) {
+        return node == null || node.isNull() || node.asText().isBlank() ? null : node.asText();
+    }
+
     private String sha256(String texto) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -390,4 +493,7 @@ public class PortalOrcamentoService {
     private record DecisaoPersistida(String recibo, String numero, int numeroRevisao, String resultado,
                                      Instant decididoEm, String autorNome, String autorEmail,
                                      String chave, String payloadHash, long contaId, long vinculoId) {}
+    private record ReciboPersistido(String recibo, int numeroRevisao, String snapshot, String snapshotSha256,
+                                    String payload, String payloadSha256, String resultado, Instant decididoEm,
+                                    String autorNome, String autorEmail) {}
 }

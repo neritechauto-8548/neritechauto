@@ -1,6 +1,8 @@
 package com.neritech.saas.portalCliente;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.TestDataBuilder;
 import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
@@ -396,6 +398,48 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.repetida").value(false)).andReturn();
         String recibo = json.readTree(primeira.getResponse().getContentAsString()).path("recibo").asText();
 
+        mvc.perform(get("/v1/portal/orcamentos/recibos/{recibo}", recibo)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.recibo").value(recibo))
+                .andExpect(jsonPath("$.numero").value(org.hamcrest.Matchers.notNullValue()))
+                .andExpect(jsonPath("$.numeroRevisao").value(1))
+                .andExpect(jsonPath("$.resultado").value("APROVADO"))
+                .andExpect(jsonPath("$.autorNome").value("Cliente ODC"))
+                .andExpect(jsonPath("$.autorEmail").value(oficina.email()))
+                .andExpect(jsonPath("$.itens[0].descricao").value("Serviço sintético do Portal"))
+                .andExpect(jsonPath("$.itens[0].decisao").value("APROVADO"))
+                .andExpect(jsonPath("$.snapshotSha256").value(org.hamcrest.Matchers.matchesPattern("[0-9a-f]{64}")))
+                .andExpect(jsonPath("$.payloadSha256").value(org.hamcrest.Matchers.matchesPattern("[0-9a-f]{64}")));
+        var comprovantePdf = mvc.perform(get("/v1/portal/orcamentos/recibos/{recibo}/pdf", recibo)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff")).andReturn();
+        byte[] pdfBytes = comprovantePdf.getResponse().getContentAsByteArray();
+        assertThat(new String(pdfBytes, 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        assertThat(pdfBytes.length).isGreaterThan(1000);
+        PdfReader leitorPdf = new PdfReader(pdfBytes);
+        String textoPdf;
+        try {
+            textoPdf = new PdfTextExtractor(leitorPdf).getTextFromPage(1);
+        } finally {
+            leitorPdf.close();
+        }
+        assertThat(textoPdf).contains("Comprovante de decisão", "Orçamento", "Serviço sintético do Portal",
+                "APROVADO", "HASH DO SNAPSHOT PUBLICADO", "Hash da decisão", recibo);
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-RECIBO");
+        mvc.perform(get("/v1/portal/orcamentos/recibos/{recibo}", recibo)
+                        .header("Authorization", "Bearer " + outraOficina.credencial())
+                        .header("X-Portal-Vinculo", outraOficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/orcamentos/recibos/{recibo}/pdf", recibo)
+                        .header("Authorization", "Bearer " + outraOficina.credencial())
+                        .header("X-Portal-Vinculo", outraOficina.vinculoId()))
+                .andExpect(status().isNotFound());
+
         mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaId)
                         .header("Authorization", "Bearer " + oficina.credencial())
                         .header("X-Portal-Vinculo", oficina.vinculoId())
@@ -681,6 +725,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
         Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
         Path reviewQuoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-em-revisao.png");
+        Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
+        Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
 
         int frontendPort;
@@ -726,6 +772,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_SCREENSHOT", quoteScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_ORCAMENTO_ID", Long.toString(orcamentoEmRevisaoId));
             playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT", reviewQuoteScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_SCREENSHOT", receiptScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_PDF", receiptPdf.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -736,6 +784,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(playwright.exitValue()).as("saída Playwright: " + saida).isZero();
             assertThat(Files.exists(screenshot)).isTrue();
             assertThat(Files.exists(reviewQuoteScreenshot)).isTrue();
+            assertThat(Files.exists(receiptScreenshot)).isTrue();
+            assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();
@@ -850,10 +900,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long empresa(String nome) {
+        String cnpjSintetico = "QA" + Long.toString(System.nanoTime(), 36);
         long id = jdbc.queryForObject("""
                 insert into empresa(cnpj,nome_fantasia,razao_social,ativo,data_cadastro,empresa_principal)
                 values (?, ?, ?, true, now(), false) returning id
-                """, Long.class, nome + "-" + Long.toString(System.nanoTime(), 36), "Oficina " + nome, "Oficina " + nome);
+                """, Long.class, cnpjSintetico, "Oficina " + nome, "Oficina " + nome);
         int assinatura = jdbc.update("""
                 insert into assinaturas_empresas(empresa_id,plano_id,data_inicio,data_fim,valor_mensal,status)
                 select ?, id, current_date, current_date + 30, 0, 'ATIVO'

@@ -5,6 +5,8 @@ import com.neritech.saas.portalCliente.auth.PortalPrincipal;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.UUID;
 import jakarta.validation.Valid;
 
 @RestController
@@ -60,5 +63,28 @@ public class PortalOrcamentoController {
         var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
         return ResponseEntity.status(HttpStatus.OK).cacheControl(CacheControl.noStore())
                 .body(orcamentoService.decidir(escopo, principal, id, chaveIdempotencia, request));
+    }
+
+    @GetMapping("/recibos/{recibo}")
+    public ResponseEntity<PortalComprovanteOrcamentoResposta> comprovante(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @PathVariable UUID recibo) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(orcamentoService.comprovante(escopo, principal, recibo));
+    }
+
+    @GetMapping(value = "/recibos/{recibo}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> comprovantePdf(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @PathVariable UUID recibo) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        byte[] pdf = orcamentoService.comprovantePdf(escopo, principal, recibo);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=portal-orcamento-" + recibo + ".pdf")
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
     }
 }

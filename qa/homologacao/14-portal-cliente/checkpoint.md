@@ -98,3 +98,15 @@
 - **Matriz:** CT-ORC-011, CT-ORC-016 e CT-ORC-028 aprovados com critérios verificáveis e evidência em `evidencias/l3-ct-orc-011-016-028-revisao.md`. Total: **43/170 APROVADOS**, 127 PENDENTES; homologação integral continua NO-GO.
 - **Próximo controle:** implementar comprovante durável da decisão vinculado ao snapshot (CT-ORC-026) e gerar/validar PDF legível sob vínculo autorizado (CT-ORC-027). Continuar depois com controles pendentes da tela de orçamento antes de avançar para os lotes Portal seguintes.
 - **Limites:** expiração/cancelamento, precisão monetária, concorrência e compatibilização simultânea dos canais público/Portal, comprovante/PDF e demais telas permanecem pendentes. Nenhum resultado HML/PRD foi alegado.
+
+
+### Continuidade — comprovante durável e PDF autenticado, 07/12/2026 04:35 UTC
+
+- **Branch/base:** `neritech/master`, sobre `b06450a4`. Incremento cobre os CT-ORC-026/027 pendentes; alterações pré-existentes de OS, Relatórios, Compras e outras áreas permanecem fora do escopo.
+- **Implementação:** recibo consultável usa snapshot/decisão persistidos e exige escopo ativo (empresa, conta e vínculo); JSON e PDF usam `no-store`. BFF mantém a credencial no servidor, valida vínculo e UUID, valida assinatura/tamanho do PDF e entrega download. A tela mostra itens, decisões, autor, totais e hashes.
+- **PostgreSQL/API/PDF:** `decisaoPortalFicaVinculadaARevisaoAutoriaEChaveIdempotente` passou 1/1 (Maven 48,045 s; teste 41,97 s). Valida decisão persistida, recibo, hashes, autoria, item, headers e 404 para outro vínculo; extrai texto do PDF e confere título, orçamento, item, resultado, recibo e hashes. Testcontainers aplicou migrations até V390 em PostgreSQL efêmero.
+- **Playwright real:** `playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 (Maven 52,766 s; teste 48,99 s). Exercitou autenticação real, decisão, recibo, download PDF, tela de revisão sem ação e logout revogado. Evidências de interface/PDF: `evidencias/ui/portal-orcamento-recibo-real.png`, `.pdf` e `-pdf-render.png`. PDF conferido também por extração e renderização independentes.
+- **Diagnóstico e correções:** corrigida ordem de bandas do Jasper; fixture sintético passou a respeitar o limite do CNPJ; cabeçalho ausente foi corrigido e incluído na asserção textual; legenda do subtotal foi esclarecida. Não houve alteração estrutural do banco.
+- **Matriz:** CT-ORC-026 e CT-ORC-027 aprovados com critério e evidência individual em `evidencias/l3-ct-orc-026-027-comprovante.md`. Total: **45/170 APROVADOS**, 125 PENDENTES; homologação integral continua NO-GO.
+- **Próximo passo:** retomar controles pendentes de orçamento — expiração/cancelamento, revisão e condições monetárias — sem repetir CT aprovados sem mudança de código que os afete. Regressão completa segue reservada ao marco final.
+- **Ambientes:** somente PostgreSQL Testcontainers efêmero foi usado. DEV persistente, HML e PRD não foram alterados nem usados para teste.
