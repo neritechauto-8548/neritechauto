@@ -18,8 +18,12 @@ import com.neritech.saas.veiculo.repository.VeiculoRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.AuditorAware;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -38,16 +42,21 @@ public class DiagnosticoService {
     private final ProdutoRepository produtoRepository;
     private final DiagnosticoMapper mapper;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbc;
+    private final AuditorAware<Long> auditorAware;
 
     public DiagnosticoService(DiagnosticoRepository repository, OrdemServicoRepository ordemServicoRepository,
                               VeiculoRepository veiculoRepository, ProdutoRepository produtoRepository,
-                              DiagnosticoMapper mapper, ObjectMapper objectMapper) {
+                              DiagnosticoMapper mapper, ObjectMapper objectMapper,
+                              JdbcTemplate jdbc, AuditorAware<Long> auditorAware) {
         this.repository = repository;
         this.ordemServicoRepository = ordemServicoRepository;
         this.veiculoRepository = veiculoRepository;
         this.produtoRepository = produtoRepository;
         this.mapper = mapper;
         this.objectMapper = objectMapper;
+        this.jdbc = jdbc;
+        this.auditorAware = auditorAware;
     }
 
     public DiagnosticoResponse create(DiagnosticoRequest request) {
@@ -98,6 +107,7 @@ public class DiagnosticoService {
                 ? null : validarPecas(request.pecasNecessarias(), empresaId);
         Diagnostico entity = repository.findByIdAndEmpresaId(id, empresaId)
                 .orElseThrow(() -> new EntityNotFoundException("Diagnostico nao encontrado."));
+        boolean publicada = Boolean.TRUE.equals(entity.getPortalPublicado());
         mapper.updateEntityFromRequest(request, entity);
         if (pecasValidadas != null) entity.setPecasNecessarias(pecasValidadas);
         if (request.veiculoId() != null) {
@@ -106,7 +116,58 @@ public class DiagnosticoService {
             entity.setVeiculoId(veiculo.getId());
             entity.setClienteId(veiculo.getCliente().getId());
         }
+        if (publicada) {
+            Long ator = auditorAware.getCurrentAuditor().orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.FORBIDDEN, "Usuário autenticado não identificado para auditoria."));
+            entity.setPortalPublicado(false);
+            entity.setPortalPublicadoEm(null);
+            entity.setPortalPublicadoPor(null);
+            jdbc.update("""
+                    insert into public.diagnosticos_portal_auditoria (empresa_id, diagnostico_id, ator_id, acao)
+                    values (?, ?, ?, 'REVOGADO_POR_EDICAO')
+                    """, empresaId, entity.getId(), ator);
+        }
         return mapper.toResponse(repository.save(entity));
+    }
+
+    public DiagnosticoResponse atualizarPublicacaoPortal(Long id, boolean publicar) {
+        Long empresaId = TenantAccess.requireCurrent();
+        Diagnostico entity = repository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new EntityNotFoundException("Diagnostico nao encontrado."));
+        boolean publicada = Boolean.TRUE.equals(entity.getPortalPublicado());
+        if (publicar == publicada) return mapper.toResponse(entity);
+
+        Long ator = auditorAware.getCurrentAuditor().orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.FORBIDDEN, "Usuário autenticado não identificado para auditoria."));
+        if (publicar) {
+            if (entity.getOrdemServico() == null || entity.getVeiculoId() == null || entity.getClienteId() == null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Vincule o diagnóstico a uma ordem de serviço, cliente e veículo antes de publicar.");
+            }
+            if (entity.getProblemaIdentificado() == null || entity.getProblemaIdentificado().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Informe o diagnóstico que será apresentado ao cliente antes de publicar.");
+            }
+            if (entity.getProblemaIdentificado().length() > 4000
+                    || entity.getSolucaoRecomendada() != null && entity.getSolucaoRecomendada().length() > 4000
+                    || entity.getComponenteEspecifico() != null && entity.getComponenteEspecifico().length() > 255) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Revise o tamanho do conteúdo que será apresentado ao cliente antes de publicar.");
+            }
+            entity.setPortalPublicado(true);
+            entity.setPortalPublicadoEm(LocalDateTime.now());
+            entity.setPortalPublicadoPor(ator);
+        } else {
+            entity.setPortalPublicado(false);
+            entity.setPortalPublicadoEm(null);
+            entity.setPortalPublicadoPor(null);
+        }
+        Diagnostico salvo = repository.save(entity);
+        jdbc.update("""
+                insert into public.diagnosticos_portal_auditoria (empresa_id, diagnostico_id, ator_id, acao)
+                values (?, ?, ?, ?)
+                """, empresaId, salvo.getId(), ator, publicar ? "PUBLICADO" : "REVOGADO");
+        return mapper.toResponse(salvo);
     }
 
     public void delete(Long id) {

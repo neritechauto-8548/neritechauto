@@ -58,6 +58,14 @@ public class DiagnosticoController {
         return ResponseEntity.ok(service.update(id, request));
     }
 
+    @PutMapping("/{id}/portal-publicacao")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_diagnostico_editar_diagnostico')")
+    @Operation(summary = "Publicar ou retirar o diagnóstico do Portal do Cliente")
+    public ResponseEntity<DiagnosticoResponse> atualizarPublicacaoPortal(@PathVariable Long id,
+            @Valid @RequestBody DiagnosticoPortalPublicacaoRequest request) {
+        return ResponseEntity.ok(service.atualizarPublicacaoPortal(id, request.publicado()));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('perm_diagnostico_excluir_diagnostico')")
     @Operation(summary = "Excluir diagnostico")

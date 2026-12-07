@@ -103,6 +103,15 @@ public class Diagnostico extends BaseEntity {
     @Column(name = "observacoes", columnDefinition = "TEXT")
     private String observacoes;
 
+    @Column(name = "portal_publicado", nullable = false)
+    private Boolean portalPublicado = false;
+
+    @Column(name = "portal_publicado_em")
+    private LocalDateTime portalPublicadoEm;
+
+    @Column(name = "portal_publicado_por")
+    private Long portalPublicadoPor;
+
     // Getters and Setters
     public Long getEmpresaId() { return empresaId; }
     public void setEmpresaId(Long empresaId) { this.empresaId = empresaId; }
@@ -297,4 +306,11 @@ public class Diagnostico extends BaseEntity {
     public void setObservacoes(String observacoes) {
         this.observacoes = observacoes;
     }
+
+    public Boolean getPortalPublicado() { return portalPublicado; }
+    public void setPortalPublicado(Boolean portalPublicado) { this.portalPublicado = portalPublicado; }
+    public LocalDateTime getPortalPublicadoEm() { return portalPublicadoEm; }
+    public void setPortalPublicadoEm(LocalDateTime portalPublicadoEm) { this.portalPublicadoEm = portalPublicadoEm; }
+    public Long getPortalPublicadoPor() { return portalPublicadoPor; }
+    public void setPortalPublicadoPor(Long portalPublicadoPor) { this.portalPublicadoPor = portalPublicadoPor; }
 }

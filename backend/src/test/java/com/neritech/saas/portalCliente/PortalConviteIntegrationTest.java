@@ -1198,6 +1198,139 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void diagnosticoSoFicaVisivelAposPublicacaoExplicitaEComProjecaoMinima() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("DIAG-PUBLICADO");
+        long veiculoId = criarVeiculo(oficina, "DGP1234", "Marca QA", "Modelo QA");
+        long ordemId = jdbc.queryForObject("""
+                insert into public.ordens_servico
+                    (empresa_id, numero_os, cliente_id, veiculo_id, tipo_os, valor_total, observacoes_internas,
+                     custo_total_real, margem_lucro_realizada)
+                values (?, ?, ?, ?, 'DIAGNOSTICO', 0, 'NOTA INTERNA NÃO EXPOR', 193.25, 48.5)
+                returning id
+                """, Long.class, oficina.empresaId(), "DGP-" + oficina.empresaId(), oficina.clienteId(), veiculoId);
+        long diagnosticoId = jdbc.queryForObject("""
+                insert into public.diagnosticos
+                    (empresa_id, cliente_id, veiculo_id, ordem_servico_id, data_entrada, data_diagnostico,
+                     sistema_veiculo, componente_especifico, problema_identificado, causa_provavel,
+                     solucao_recomendada, urgencia, impacto_seguranca, impacto_dirigibilidade, custo_estimado,
+                     ferramentas_necessarias, pecas_necessarias, evidencias_encontradas, testes_realizados,
+                     codigo_erro, fotos_diagnostico, videos_diagnostico, observacoes)
+                values (?, ?, ?, ?, current_timestamp, current_timestamp,
+                        'MOTOR', 'Sistema de ignição', 'Falha de ignição identificada',
+                        'CAUSA PRIVADA: desgaste interno', 'Verificar e substituir a vela defeituosa',
+                        'ALTA', true, false, 419.90, 'SEGREDO FERRAMENTAS', jsonb_build_array(jsonb_build_object('descricao','SEGREDO PEÇA')),
+                        'SEGREDO EVIDÊNCIA INTERNA', 'SEGREDO TESTE INTERNO', 'P0420', '[]'::jsonb,
+                        '[]'::jsonb, 'OBSERVAÇÃO INTERNA CONFIDENCIAL')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, ordemId);
+        long diagnosticoSemOSId = jdbc.queryForObject("""
+                insert into public.diagnosticos (empresa_id, cliente_id, veiculo_id, data_entrada, problema_identificado)
+                values (?, ?, ?, current_timestamp, 'Diagnóstico não associado a atendimento') returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId);
+
+        mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoSemOSId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":true}"))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select portal_publicado from public.diagnosticos where id=?", Boolean.class,
+                diagnosticoSemOSId)).isFalse();
+
+        mvc.perform(get("/v1/portal/servicos/diagnosticos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+
+        mvc.perform(get("/v1/portal/servicos/veiculos/{id}/diagnosticos", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+
+        mvc.perform(get("/v1/portal/servicos/veiculos/{id}/diagnosticos", veiculoId)
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+
+        String leitor = login(oficina.empresaId(), "leitor-publicacao-" + oficina.empresaId() + "@example.invalid", "LEITOR");
+        mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoId)
+                        .header("Authorization", "Bearer " + leitor)
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":true}"))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select portal_publicado from public.diagnosticos where id=?", Boolean.class,
+                diagnosticoId)).isFalse();
+
+        mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.portalPublicado").value(true));
+
+        var resposta = mvc.perform(get("/v1/portal/servicos/veiculos/{id}/diagnosticos", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].ordemServico").value("DGP-" + oficina.empresaId()))
+                .andExpect(jsonPath("$[0].problema").value("Falha de ignição identificada"))
+                .andExpect(jsonPath("$[0].orientacao").value("Verificar e substituir a vela defeituosa"))
+                .andExpect(jsonPath("$[0].impactoSeguranca").value(true))
+                .andExpect(jsonPath("$[0].causaProvavel").doesNotExist())
+                .andExpect(jsonPath("$[0].custoEstimado").doesNotExist())
+                .andExpect(jsonPath("$[0].ferramentasNecessarias").doesNotExist())
+                .andExpect(jsonPath("$[0].pecasNecessarias").doesNotExist())
+                .andExpect(jsonPath("$[0].evidenciasEncontradas").doesNotExist())
+                .andExpect(jsonPath("$[0].testesRealizados").doesNotExist())
+                .andExpect(jsonPath("$[0].codigoErro").doesNotExist())
+                .andExpect(jsonPath("$[0].fotosDiagnostico").doesNotExist())
+                .andExpect(jsonPath("$[0].videosDiagnostico").doesNotExist())
+                .andExpect(jsonPath("$[0].observacoes").doesNotExist())
+                .andReturn();
+        String conteudoPortal = resposta.getResponse().getContentAsString();
+        assertThat(conteudoPortal).doesNotContain("NOTA INTERNA", "CAUSA PRIVADA", "SEGREDO", "CONFIDENCIAL", "P0420", "419.90");
+        assertThat(jdbc.queryForObject("select count(*) from public.diagnosticos_portal_auditoria where diagnostico_id=? and acao='PUBLICADO'",
+                Integer.class, diagnosticoId)).isEqualTo(1);
+
+        mvc.perform(put("/v1/diagnosticos/{id}", diagnosticoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("veiculoId", veiculoId,
+                                "problemaIdentificado", "Diagnóstico alterado após revisão técnica"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.portalPublicado").value(false));
+        mvc.perform(get("/v1/portal/servicos/diagnosticos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+        assertThat(jdbc.queryForObject("select count(*) from public.diagnosticos_portal_auditoria where diagnostico_id=? and acao='REVOGADO_POR_EDICAO'",
+                Integer.class, diagnosticoId)).isEqualTo(1);
+
+        mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.portalPublicado").value(true));
+
+        mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.portalPublicado").value(false));
+        mvc.perform(get("/v1/portal/servicos/diagnosticos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+        assertThat(jdbc.queryForObject("select count(*) from public.diagnosticos_portal_auditoria where diagnostico_id=?",
+                Integer.class, diagnosticoId)).isEqualTo(4);
+
+        long outroVeiculo = criarVeiculo(criarVinculoAtivo("DIAG-OUTRO"), "DGP9999", "Marca B", "Modelo B");
+        mvc.perform(get("/v1/portal/servicos/veiculos/{id}/diagnosticos", outroVeiculo)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {
@@ -1220,6 +1353,26 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         long clienteInternoCompartilhado = cliente(empresaInternaCompartilhada, oficina.email());
         String credencialInternaMesmoEmail = login(empresaInternaCompartilhada, oficina.email(), "ADMIN");
         long veiculoId = criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
+        long ordemDiagnosticoPortalId = jdbc.queryForObject("""
+                insert into public.ordens_servico
+                    (empresa_id, numero_os, cliente_id, veiculo_id, tipo_os, valor_total, observacoes_internas)
+                values (?, ?, ?, ?, 'DIAGNOSTICO', 0, 'NOTA INTERNA PLAYWRIGHT NÃO EXPOR') returning id
+                """, Long.class, oficina.empresaId(), "PW-DIAG-" + oficina.empresaId(), oficina.clienteId(), veiculoId);
+        long diagnosticoPortalId = jdbc.queryForObject("""
+                insert into public.diagnosticos
+                    (empresa_id, cliente_id, veiculo_id, ordem_servico_id, data_entrada, data_diagnostico,
+                     sistema_veiculo, problema_identificado, solucao_recomendada, urgencia, observacoes,
+                     causa_provavel, custo_estimado, ferramentas_necessarias, codigo_erro)
+                values (?, ?, ?, ?, current_timestamp, current_timestamp, 'MOTOR',
+                        'Diagnóstico compartilhado pela oficina via Playwright', 'Reparo será confirmado pela oficina',
+                        'MEDIA', 'SEGREDO INTERNO PLAYWRIGHT', 'CAUSA PRIVADA PLAYWRIGHT', 299.99,
+                        'FERRAMENTA PRIVADA PLAYWRIGHT', 'DTCPRIVADO') returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, ordemDiagnosticoPortalId);
+        mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoPortalId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.portalPublicado").value(true));
         long funcionarioPatioId = jdbc.queryForObject("""
                 insert into funcionarios(empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
                 values (?,?,'Funcionário QA recepção',current_date,'ATIVO',now(),0) returning id
@@ -1430,6 +1583,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
+        Path serviceDiagnosisScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-diagnostico-publicado.png");
         Path privateQuoteFieldsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
@@ -1704,6 +1858,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_VEICULO_ID", Long.toString(veiculoId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_DIAGNOSIS", "Diagnóstico compartilhado pela oficina via Playwright");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_PRIVATE", "SEGREDO INTERNO PLAYWRIGHT");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_SCREENSHOT", serviceDiagnosisScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {

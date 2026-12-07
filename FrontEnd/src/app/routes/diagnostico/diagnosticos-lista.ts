@@ -81,6 +81,30 @@ export class DiagnosticosLista implements OnInit {
 
   abrir(linha: LinhaDiagnostico): void { void this.router.navigate(['/diagnostico', linha.registro.id]); }
 
+  alternarPublicacaoPortal(event: Event, linha: LinhaDiagnostico): void {
+    event.stopPropagation();
+    const publicar = !linha.registro.portalPublicado;
+    this.confirm.confirm({
+      title: publicar ? 'Disponibilizar no Portal' : 'Retirar do Portal',
+      message: publicar
+        ? `O diagnóstico de <strong>${linha.clienteNome}</strong> ficará visível para o cliente vinculado a esta OS.`
+        : `O diagnóstico de <strong>${linha.clienteNome}</strong> deixará de aparecer no Portal.`,
+      confirmText: publicar ? 'Disponibilizar' : 'Retirar', cancelText: 'Cancelar', type: publicar ? 'warning' : 'danger', icon: 'visibility',
+    }).subscribe(ok => {
+      if (!ok) return;
+      this.api.atualizarPublicacaoPortal(linha.registro.id, publicar).subscribe({
+        next: registro => {
+          this.linhas = this.linhas.map(item => item.registro.id === registro.id ? { ...item, registro } : item);
+          this.cdr.markForCheck();
+          this.messages.add({ severity: 'success', summary: publicar ? 'Diagnóstico disponibilizado' : 'Publicação retirada' });
+        },
+        error: () => {
+          this.messages.add({ severity: 'error', summary: 'Não foi possível alterar a publicação', detail: 'Confirme se o diagnóstico está vinculado a uma OS e possui um problema descrito.' });
+        },
+      });
+    });
+  }
+
   excluir(event: Event, linha: LinhaDiagnostico): void {
     event.stopPropagation();
     this.confirm.confirm({

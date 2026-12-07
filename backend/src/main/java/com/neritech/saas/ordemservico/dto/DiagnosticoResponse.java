@@ -37,5 +37,7 @@ public record DiagnosticoResponse(
         String observacoes,
         LocalDateTime dataCadastro,
         LocalDateTime dataAtualizacao,
+        Boolean portalPublicado,
+        LocalDateTime portalPublicadoEm,
         Integer versao) {
 }

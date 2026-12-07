@@ -17,6 +17,8 @@ export interface Diagnostico {
   solucaoRecomendada?: string;
   urgencia?: string;
   aprovadoCliente?: boolean;
+  portalPublicado?: boolean;
+  portalPublicadoEm?: string | null;
   pecasNecessarias?: string;
   observacoes?: string;
 }
@@ -61,6 +63,9 @@ export class DiagnosticoApi {
   obter(id: number): Observable<Diagnostico> { return this.http.get<Diagnostico>(`${this.base}/${id}`); }
   criar(request: DiagnosticoRequest): Observable<Diagnostico> { return this.http.post<Diagnostico>(this.base, request); }
   atualizar(id: number, request: DiagnosticoRequest): Observable<Diagnostico> { return this.http.put<Diagnostico>(`${this.base}/${id}`, request); }
+  atualizarPublicacaoPortal(id: number, publicado: boolean): Observable<Diagnostico> {
+    return this.http.put<Diagnostico>(`${this.base}/${id}/portal-publicacao`, { publicado });
+  }
   excluir(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}`); }
   relatorioPdf(id: number): Observable<Blob> {
     return this.http.get(`${environment.baseUrl}/v1/relatorios/diagnostico/${id}`, { responseType: 'blob' });

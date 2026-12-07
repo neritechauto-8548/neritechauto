@@ -67,6 +67,9 @@ async function main() {
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
   const patioVehicleId = process.env.PORTAL_E2E_PATIO_VEICULO_ID;
   const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
+  const serviceDiagnosis = process.env.PORTAL_E2E_SERVICE_DIAGNOSIS;
+  const servicePrivate = process.env.PORTAL_E2E_SERVICE_PRIVATE;
+  const serviceScreenshot = process.env.PORTAL_E2E_SERVICE_SCREENSHOT;
   assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
@@ -77,7 +80,7 @@ async function main() {
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
-      patioVehicleId && patioReceptionScreenshot,
+      patioVehicleId && patioReceptionScreenshot && serviceDiagnosis && servicePrivate && serviceScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -173,6 +176,13 @@ async function main() {
     assert.equal(session.conta.email, email, 'The authenticated account does not match the invited account.');
     assert.equal(Object.hasOwn(session, 'credencial'), false, 'The browser response must not expose the opaque credential.');
 
+    await page.goto(`${baseURL}/servicos`);
+    await expect(page.getByRole('heading', { name: 'Meus serviços' })).toBeVisible();
+    await expect(page.getByText(serviceDiagnosis, { exact: false })).toBeVisible();
+    assert.equal(await page.getByText(servicePrivate, { exact: false }).count(), 0,
+      'Internal diagnosis notes must not appear in the authenticated Portal screen.');
+    await page.screenshot({ path: serviceScreenshot, fullPage: true });
+
     const portalCredentialOnInternalApi = await page.request.get(`${backendURL}/v1/clientes/${internalClientId}`, {
       headers: { Authorization: `Bearer ${portalCredential}`, 'X-Tenant-Id': internalTenantId },
     });
@@ -196,6 +206,7 @@ async function main() {
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
       if (route === '/veiculos') await expect(page.getByText('PW12345')).toBeVisible();
       if (route === '/orcamentos') await expect(page.locator('.portal-quote-card').first()).toBeVisible();
+      if (route === '/servicos') await expect(page.getByText(serviceDiagnosis, { exact: false })).toBeVisible();
       const dimensions = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
       assert(dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,
         `${route} must not create horizontal page overflow at ${width}px: ${JSON.stringify(dimensions)}`);
@@ -203,9 +214,11 @@ async function main() {
     await verifyResponsiveRoute(390, '/veiculos', 'Meus veículos');
     await page.screenshot({ path: mobileScreenshot, fullPage: true });
     await verifyResponsiveRoute(390, '/orcamentos', 'Orçamentos');
+    await verifyResponsiveRoute(390, '/servicos', 'Meus serviços');
     await verifyResponsiveRoute(640, '/veiculos', 'Meus veículos');
     await page.screenshot({ path: zoomScreenshot, fullPage: true });
     await verifyResponsiveRoute(640, '/orcamentos', 'Orçamentos');
+    await verifyResponsiveRoute(640, '/servicos', 'Meus serviços');
     await page.setViewportSize(desktopViewport);
 
     await page.goto(`${baseURL}/inicio`);

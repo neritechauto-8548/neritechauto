@@ -17,11 +17,16 @@ public interface DiagnosticoMapper {
     @Mapping(target = "versao", ignore = true)
     @Mapping(target = "dataDiagnostico", ignore = true)
     @Mapping(target = "dataAprovacaoCliente", ignore = true)
+    @Mapping(target = "portalPublicado", ignore = true)
+    @Mapping(target = "portalPublicadoEm", ignore = true)
+    @Mapping(target = "portalPublicadoPor", ignore = true)
     @Mapping(target = "empresaId", ignore = true)
     @Mapping(target = "clienteId", ignore = true)
     Diagnostico toEntity(DiagnosticoRequest request);
 
     @Mapping(source = "ordemServico.id", target = "ordemServicoId")
+    @Mapping(source = "portalPublicado", target = "portalPublicado")
+    @Mapping(source = "portalPublicadoEm", target = "portalPublicadoEm")
     DiagnosticoResponse toResponse(Diagnostico entity);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -34,6 +39,9 @@ public interface DiagnosticoMapper {
     @Mapping(target = "versao", ignore = true)
     @Mapping(target = "dataDiagnostico", ignore = true)
     @Mapping(target = "dataAprovacaoCliente", ignore = true)
+    @Mapping(target = "portalPublicado", ignore = true)
+    @Mapping(target = "portalPublicadoEm", ignore = true)
+    @Mapping(target = "portalPublicadoPor", ignore = true)
     @Mapping(target = "empresaId", ignore = true)
     @Mapping(target = "clienteId", ignore = true)
     void updateEntityFromRequest(DiagnosticoRequest request, @MappingTarget Diagnostico entity);

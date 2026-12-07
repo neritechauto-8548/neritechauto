@@ -41,6 +41,22 @@ export type PortalHistoricoRecepcoes = {
   recepcoes: Array<{ recebidaEm: string }>;
 };
 
+export type PortalDiagnostico = {
+  id: string;
+  ordemServico: string;
+  placa: string | null;
+  veiculo: string | null;
+  sistema: string | null;
+  componente: string | null;
+  problema: string;
+  orientacao: string | null;
+  urgencia: string | null;
+  impactoSeguranca: boolean | null;
+  impactoDirigibilidade: boolean | null;
+  diagnosticadoEm: string | null;
+  publicadoEm: string;
+};
+
 export type PortalOrcamentoStatus =
   | 'AGUARDANDO' | 'APROVADO' | 'PARCIALMENTE_APROVADO' | 'RECUSADO'
   | 'EXPIRADO' | 'CANCELADO' | 'CONVERTIDO_OS' | 'EM_REVISAO';
@@ -385,4 +401,35 @@ export function normalizePortalRecepcoes(value: unknown): PortalHistoricoRecepco
     recepcoes.push({ recebidaEm });
   }
   return { placa, marca, modelo, recepcoes };
+}
+
+export function normalizePortalDiagnosticos(value: unknown): PortalDiagnostico[] | null {
+  if (!Array.isArray(value) || value.length > 100) return null;
+  const diagnosticos: PortalDiagnostico[] = [];
+  for (const raw of value) {
+    const item = object(raw);
+    if (!item) return null;
+    const id = nullableText(item.id, 19);
+    const ordemServico = nullableText(item.ordemServico, 30);
+    const placa = nullableText(item.placa, 12);
+    const veiculo = nullableText(item.veiculo, 255);
+    const sistema = nullableText(item.sistema, 30);
+    const componente = nullableText(item.componente, 255);
+    const problema = nullableText(item.problema, 4000);
+    const orientacao = nullableText(item.orientacao, 4000);
+    const urgencia = nullableText(item.urgencia, 20);
+    const diagnosticadoEm = nullableDate(item.diagnosticadoEm);
+    const publicadoEm = nullableDate(item.publicadoEm);
+    const impactoSeguranca = item.impactoSeguranca;
+    const impactoDirigibilidade = item.impactoDirigibilidade;
+    if (!id || !validId(id) || !ordemServico || !problema || !publicadoEm ||
+        placa === undefined || veiculo === undefined || sistema === undefined || componente === undefined ||
+        orientacao === undefined || urgencia === undefined || diagnosticadoEm === undefined ||
+        (impactoSeguranca !== null && typeof impactoSeguranca !== 'boolean') ||
+        (impactoDirigibilidade !== null && typeof impactoDirigibilidade !== 'boolean')) return null;
+    diagnosticos.push({ id, ordemServico, placa, veiculo, sistema, componente, problema, orientacao, urgencia,
+      impactoSeguranca: impactoSeguranca as boolean | null,
+      impactoDirigibilidade: impactoDirigibilidade as boolean | null, diagnosticadoEm, publicadoEm });
+  }
+  return diagnosticos;
 }
