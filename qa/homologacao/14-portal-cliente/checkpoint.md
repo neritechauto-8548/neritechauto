@@ -888,3 +888,11 @@
 - **Evidência/matriz:** `evidencias/l3-ct-proj-004-imagem-ausente.md`; CT-PROJ-004 `APROVADO`. Totais: **136/168 aplicáveis aprovados, 31 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral continua NO-GO.
 - **Persistência/publicação:** não houve alteração de produção nem escrita nova no banco. Próximo lote será documental, com a evidência e atualização da matriz/checkpoint.
 - **Próximo controle executável:** CT-PROJ-005 — privacidade na transferência de proprietário.
+
+### Continuidade — CT-PROJ-005, privacidade após transferência, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit anterior `e5044b31`. Foi acrescentado um teste de integração direcionado; nenhuma implementação de produção mudou.
+- **Teste:** `aposTransferenciaVeiculoFicaVisivelSomenteAoProprietarioAtualDoPortal` passou 1/1 (método 35,57 s; Maven 44,895 s), em Spring Boot real + PostgreSQL 16/Testcontainers com Flyway V400. Duas contas Portal foram ativadas por convite na mesma empresa. Um administrador transferiu o veículo pelo `PUT /v1/veiculos/{id}`; PostgreSQL confirmou novo proprietário e linha de histórico. O endpoint Portal do novo proprietário retornou o veículo; o vínculo ativo do anterior retornou total 0/lista vazia. A resposta do atual não expôs nome/e-mail ou atributos de histórico antigos.
+- **Evidência/matriz:** `evidencias/l3-ct-proj-005-transferencia-privacidade.md`; CT-PROJ-005 `APROVADO`. Totais: **137/168 aplicáveis aprovados, 30 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral continua NO-GO.
+- **Ambiente/publicação:** dados somente em Testcontainers; DEV persistente, HML e PRD sem escrita. Próximo commit incluirá o novo teste, relatório, matriz e checkpoint.
+- **Próximo controle executável:** CT-PROJ-006 — quilometragem padrão zero não prova medição.

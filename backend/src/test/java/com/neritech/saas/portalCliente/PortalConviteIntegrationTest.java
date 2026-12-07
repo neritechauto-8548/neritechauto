@@ -140,6 +140,62 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aposTransferenciaVeiculoFicaVisivelSomenteAoProprietarioAtualDoPortal() throws Exception {
+        long empresaId = empresa("PROJ-TRANSFERENCIA");
+        String adminEmail = "admin-proj-transferencia-" + empresaId + "@example.invalid";
+        String admin = login(empresaId, adminEmail, "ADMIN");
+        String emailAnterior = "proprietario-anterior-proj-" + empresaId + "@example.invalid";
+        String emailAtual = "proprietario-atual-proj-" + empresaId + "@example.invalid";
+        String nomeAnterior = "Nome anterior confidencial " + empresaId;
+        long clienteAnteriorId = cliente(empresaId, emailAnterior);
+        long clienteAtualId = cliente(empresaId, emailAtual);
+        jdbc.update("update cliente set nome_completo=? where id=?", nomeAnterior, clienteAnteriorId);
+        String vinculoAnterior = emitirConvite(admin, empresaId, clienteAnteriorId, emailAnterior);
+        String vinculoAtual = emitirConvite(admin, empresaId, clienteAtualId, emailAtual);
+        String credencialAnterior = ativarVinculoPortal(vinculoAnterior, "Proprietário anterior", "frase antiga 2026");
+        String credencialAtual = ativarVinculoPortal(vinculoAtual, "Proprietário atual", "frase atual 2026");
+        String placa = "PRJ" + Long.toString(empresaId, 36).toUpperCase();
+        long veiculoId = jdbc.queryForObject("""
+                insert into public.veiculos
+                    (empresa_id, cliente_id, placa, marca_informada, modelo_informado,
+                     versao_informada, ano_fabricacao_informado, ano_modelo_informado,
+                     quilometragem_atual, status, data_cadastro)
+                values (?, ?, ?, 'Marca Transferida', 'Modelo Transferido', 'Versão QA',
+                        2020, 2021, 1000, 'ATIVO', current_timestamp)
+                returning id
+                """, Long.class, empresaId, clienteAnteriorId, placa);
+
+        mvc.perform(put("/v1/veiculos/{id}", veiculoId)
+                        .header("Authorization", "Bearer " + admin)
+                        .header("X-Tenant-Id", Long.toString(empresaId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", clienteAtualId, "placa", placa,
+                                "quilometragemAtual", 1000))))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("select cliente_id from veiculos where empresa_id=? and id=?",
+                Long.class, empresaId, veiculoId)).isEqualTo(clienteAtualId);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from historico_proprietarios_veiculos
+                where empresa_id=? and veiculo_id=? and cliente_anterior_id=? and cliente_novo_id=?
+                """, Integer.class, empresaId, veiculoId, clienteAnteriorId, clienteAtualId)).isEqualTo(1);
+
+        var atual = mvc.perform(get("/v1/portal/veiculos")
+                        .header("Authorization", "Bearer " + credencialAtual)
+                        .header("X-Portal-Vinculo", vinculoAtual))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].placa").value(placa)).andReturn();
+        String respostaAtual = atual.getResponse().getContentAsString();
+        assertThat(respostaAtual).doesNotContain(nomeAnterior, emailAnterior, "clienteAnteriorId", "historicoProprietarios");
+
+        mvc.perform(get("/v1/portal/veiculos")
+                        .header("Authorization", "Bearer " + credencialAnterior)
+                        .header("X-Portal-Vinculo", vinculoAnterior))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
     void emissaoExigePermissaoVinculoDoTenantVersaoEEmailPrincipal() throws Exception {
         long empresaA = empresa("A");
         long empresaB = empresa("B");
@@ -5248,6 +5304,14 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     catch (Exception ignored) { return false; }
                 }).findFirst().orElseThrow();
         return json.readTree(payload).path("url").asText().split("#token=")[1];
+    }
+
+    private String ativarVinculoPortal(String vinculoId, String nome, String senha) throws Exception {
+        var ativado = mvc.perform(post("/v1/portal/auth/ativar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", tokenOutbox(Long.parseLong(vinculoId)),
+                                "nome", nome, "senha", senha, "aceite", true))))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(ativado.getResponse().getContentAsString()).path("credencial").asText();
     }
 
     private String loginPortal(String email, String password) throws Exception {
