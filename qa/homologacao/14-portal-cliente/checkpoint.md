@@ -504,4 +504,5 @@
 - **Evidência:** `evidencias/l3-ct-pat-007-execucao-real.md`.
 - **Matriz:** CT-PAT-007 `APROVADO`; total **96/168 aplicáveis aprovados, 71 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** sem migration ou escrita persistente; Testcontainers efêmero.
+- **Git:** código, testes e evidências publicados no commit `170961a5` em `neritech/master`.
 - **Próximo controle independente:** CT-PAT-008 — etapas não aplicáveis omitidas.
