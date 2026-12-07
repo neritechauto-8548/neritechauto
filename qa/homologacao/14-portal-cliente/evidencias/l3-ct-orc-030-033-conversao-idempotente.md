@@ -2,7 +2,7 @@
 
 - Data: 2026-12-07 UTC; branch `neritech/master`.
 - Execução: `JAVA_HOME=/workspace/neritechauto-homologacao/.dev/tools/openjdk21/usr/lib/jvm/java-21-openjdk-amd64 bash scripts/dev/test-backend.sh -Dtest=PropostaOrcamentoWorkflowIntegrationTest`.
-- Resultado Surefire: 1 teste integrado, 0 falhas, 0 erros, 0 ignorados; teste 39,81 s e execução Maven 45,197 s. PostgreSQL efêmero Testcontainers com Flyway até V388. O PostgreSQL DEV permaneceu fora do teste.
+- Resultado Surefire na última execução: 2 testes integrados, 0 falhas, 0 erros, 0 ignorados; classe 42,65 s e execução Maven 48,069 s. PostgreSQL efêmero Testcontainers com Flyway até V388. O PostgreSQL DEV permaneceu fora do teste.
 
 ## Critérios validados no mesmo cenário integrado
 
@@ -10,6 +10,8 @@
 - **CT-ORC-031 — somente aprovados:** a OS contém o serviço aprovado e a peça aprovada; a peça recusada não foi inserida. Os totais da OS correspondem aos itens aprovados.
 - **CT-ORC-032 — replay:** chamada repetida para a mesma proposta retorna HTTP 200 com o mesmo identificador de OS. A OS continua única.
 - **CT-ORC-033 — concorrência:** duas conversões liberadas simultaneamente para a mesma proposta retornaram o mesmo identificador de OS; consulta ao PostgreSQL confirmou somente uma OS. `buscarParaConversao` mantém bloqueio pessimista no agregado durante a transação.
+
+O segundo teste da classe exercita rollback, ausência de efeitos laterais para item de catálogo e recusa integral; seus resultados estão detalhados em `l3-ct-orc-034-036-integridade.md`.
 
 ## Implementação relacionada
 

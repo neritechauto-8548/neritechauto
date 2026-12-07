@@ -116,8 +116,13 @@ class PropostaOrcamentoWorkflowIntegrationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(servicoComPai)))
                 .andExpect(status().isBadRequest());
 
+        long produtoCatalogoId = criarProdutoCatalogo(empresaA, "Material avulso CT-ORC-035");
+        jdbc.update("insert into estoques (empresa_id, produto_id, quantidade_atual, status, data_cadastro) "
+                + "values (?, ?, 12.00, 'ATIVO', now())", empresaA, produtoCatalogoId);
         long pecaAprovadaId = adicionarItem(empresaA, tokenA, propostaId,
-                item("PECA", "Material avulso", "1", "20.00", "0", null, null));
+                Map.of("tipoItem", "PECA", "produtoId", produtoCatalogoId, "descricao", "Material avulso CT-ORC-035",
+                        "quantidade", new BigDecimal("1"), "descontoPercentual", BigDecimal.ZERO,
+                        "descontoValor", BigDecimal.ZERO, "temporario", false));
         mvc.perform(auth(get("/v1/propostas-orcamento/{id}", propostaId), empresaA, tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.problemaRelatado").value("Ruído ao frear e vibração."))
@@ -235,6 +240,13 @@ class PropostaOrcamentoWorkflowIntegrationTest extends AbstractIntegrationTest {
 
         String dadosEntrada = json.writeValueAsString(Map.of("dataEntrada", hoje,
                 "previsaoSaida", hoje.plusDays(2), "quilometragemEntrada", 120000));
+        int movimentosAntesDaConversao = jdbc.queryForObject(
+                "select count(*) from movimentacoes_estoque where empresa_id = ?", Integer.class, empresaA);
+        int titulosAntesDaConversao = jdbc.queryForObject(
+                "select count(*) from fin_contas_receber where empresa_id = ?", Integer.class, empresaA);
+        BigDecimal saldoProdutoAntesDaConversao = jdbc.queryForObject(
+                "select coalesce(sum(quantidade_atual), 0) from estoques where empresa_id = ? and produto_id = ?",
+                BigDecimal.class, empresaA, produtoCatalogoId);
         var iniciarConversao = new CountDownLatch(1);
         long osId;
         try (var executor = Executors.newFixedThreadPool(2)) {
@@ -279,6 +291,79 @@ class PropostaOrcamentoWorkflowIntegrationTest extends AbstractIntegrationTest {
         long replayOs = finalizar(propostaId, empresaA, tokenA, dadosEntrada);
         assertThat(jdbc.queryForObject("select count(*) from ordens_servico where id = ?", Integer.class, osId)).isEqualTo(1);
         assertThat(replayOs).isEqualTo(osId);
+        assertThat(jdbc.queryForObject("select count(*) from movimentacoes_estoque where empresa_id = ?", Integer.class, empresaA))
+                .isEqualTo(movimentosAntesDaConversao);
+        assertThat(jdbc.queryForObject("select count(*) from fin_contas_receber where empresa_id = ?", Integer.class, empresaA))
+                .isEqualTo(titulosAntesDaConversao);
+        assertThat(jdbc.queryForObject(
+                "select coalesce(sum(quantidade_atual), 0) from estoques where empresa_id = ? and produto_id = ?",
+                BigDecimal.class, empresaA, produtoCatalogoId)).isEqualByComparingTo(saldoProdutoAntesDaConversao);
+    }
+
+    @Test
+    void falhaIntermediariaReverteConversaoERecusaNaoAbreOrdem() throws Exception {
+        long empresa = empresa("ROLLBACK");
+        long cliente = cliente(empresa, "Cliente QA rollback orçamento");
+        long veiculo = veiculo(empresa, cliente);
+        String token = login(empresa, "orcamento-rollback-" + empresa + "@qa.test");
+        LocalDate hoje = LocalDate.now();
+        String entrada = json.writeValueAsString(Map.of("dataEntrada", hoje,
+                "previsaoSaida", hoje.plusDays(2), "quilometragemEntrada", 50000));
+
+        String marcadorFalha = "CT-ORC-034-falha-intermediaria";
+        long propostaFalha = criarProposta(empresa, token, cliente, veiculo, marcadorFalha);
+        long itemFalha = adicionarItem(empresa, token, propostaFalha,
+                item("SERVICO", marcadorFalha, "1", "50.00", "0", 15, null));
+        String tokenFalha = enviar(empresa, token, propostaFalha);
+        mvc.perform(post("/v1/propostas-orcamento/publico/{token}/resposta", tokenFalha)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("nome", "Cliente QA", "documento", "529.982.247-25",
+                                "itens", List.of(Map.of("itemId", itemFalha, "aprovado", true))))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("APROVADO"));
+
+        jdbc.execute("""
+                CREATE OR REPLACE FUNCTION public.qa_ct_orc_034_fail_item() RETURNS trigger AS $$
+                BEGIN
+                  IF NEW.descricao = 'CT-ORC-034-falha-intermediaria' THEN
+                    RAISE EXCEPTION 'falha sintética CT-ORC-034';
+                  END IF;
+                  RETURN NEW;
+                END;
+                $$ LANGUAGE plpgsql
+                """);
+        jdbc.execute("CREATE TRIGGER qa_ct_orc_034_fail_item BEFORE INSERT ON public.itens_os_servicos "
+                + "FOR EACH ROW EXECUTE FUNCTION public.qa_ct_orc_034_fail_item()");
+        try {
+            mvc.perform(auth(post("/v1/propostas-orcamento/{id}/finalizar", propostaFalha), empresa, token)
+                            .contentType(MediaType.APPLICATION_JSON).content(entrada))
+                    .andExpect(status().isInternalServerError());
+        } finally {
+            jdbc.execute("DROP TRIGGER IF EXISTS qa_ct_orc_034_fail_item ON public.itens_os_servicos");
+            jdbc.execute("DROP FUNCTION IF EXISTS public.qa_ct_orc_034_fail_item()");
+        }
+        assertThat(jdbc.queryForObject("select count(*) from ordens_servico where empresa_id = ? and problema_relatado = ?",
+                Integer.class, empresa, marcadorFalha)).isZero();
+        assertThat(jdbc.queryForObject("select ordem_servico_id from propostas_orcamento where id = ?",
+                Long.class, propostaFalha)).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from itens_os_servicos where descricao = ?",
+                Integer.class, marcadorFalha)).isZero();
+
+        String marcadorRecusa = "CT-ORC-036-proposta-recusada";
+        long propostaRecusada = criarProposta(empresa, token, cliente, veiculo, marcadorRecusa);
+        long itemRecusado = adicionarItem(empresa, token, propostaRecusada,
+                item("SERVICO", marcadorRecusa, "1", "40.00", "0", 10, null));
+        String tokenRecusado = enviar(empresa, token, propostaRecusada);
+        mvc.perform(post("/v1/propostas-orcamento/publico/{token}/resposta", tokenRecusado)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("nome", "Cliente QA", "documento", "529.982.247-25",
+                                "itens", List.of(Map.of("itemId", itemRecusado, "aprovado", false,
+                                        "motivo", "Não autorizo o serviço"))))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("REJEITADO"));
+        mvc.perform(auth(post("/v1/propostas-orcamento/{id}/finalizar", propostaRecusada), empresa, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(entrada))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from ordens_servico where empresa_id = ? and problema_relatado = ?",
+                Integer.class, empresa, marcadorRecusa)).isZero();
     }
 
     private long finalizar(long propostaId, long empresa, String token, String dadosEntrada) throws Exception {
@@ -347,6 +432,16 @@ class PropostaOrcamentoWorkflowIntegrationTest extends AbstractIntegrationTest {
                 insert into cliente (empresa_id, tipo_cliente, nome_completo, data_cadastro)
                 values (?, 'PESSOA_FISICA', ?, now()) returning id
                 """, Long.class, empresa, nome);
+    }
+
+    private long criarProdutoCatalogo(long empresa, String nome) {
+        return jdbc.queryForObject("""
+                insert into produtos
+                    (empresa_id, codigo_interno, nome, preco_custo, preco_venda, tipo_produto,
+                     disponivel_diagnostico, ativo, data_cadastro)
+                values (?, ?, ?, 10.00, 20.00, 'PECA', false, true, now())
+                returning id
+                """, Long.class, empresa, "QA-" + Long.toString(System.nanoTime(), 36), nome);
     }
 
     private long veiculo(long empresa, long cliente) {
