@@ -602,3 +602,11 @@
 - **Matriz:** CT-PAT-016 `APROVADO`; **105/168 aplicáveis aprovados, 62 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD.
 - **Próximo controle executável:** CT-PAT-017 — recepção e entrega repetidas sem duplicar.
+
+### Continuidade — CT-PAT-017, recepção/entrega idempotentes, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto `a7b2e485`.
+- **Validação reaproveitada sem repetir testes:** CT-PAT-001 confirmou que repetir recepção mantém o mesmo instante e um evento. O reteste CT-PAT-012 confirmou que repetir entrega mantém o mesmo instante e um evento. V391/V394 mantêm índices parciais únicos; não houve mudanças posteriores nesses métodos/índices. Evidência consolidada em `evidencias/l3-ct-pat-017-repeticao-idempotente.md`.
+- **Matriz:** CT-PAT-017 `APROVADO`; **106/168 aplicáveis aprovados, 61 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** evidências obtidas em PostgreSQL 16 efêmero Testcontainers; nenhuma escrita persistente em DEV/HML/PRD.
+- **Próximo controle executável:** CT-PAT-018 — concorrência e versão antiga tratadas.
