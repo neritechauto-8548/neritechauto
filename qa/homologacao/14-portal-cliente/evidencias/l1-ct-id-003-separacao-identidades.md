@@ -15,3 +15,7 @@
 ## Resultado
 
 - **Status: APROVADO.** O teste comprova isolamento em ambas as direções e preserva a autoridade própria do usuário interno.
+
+## Reuso da evidência — CT-ID-030
+
+Em 07/12/2026, a evidência acima também foi vinculada a CT-ID-030: o objetivo e o critério são o mesmo isolamento de credenciais entre os dois aplicativos. Desde a execução original, `PortalSessionAuthenticationFilter` não mudou; a alteração posterior em `SecurityConfig` apenas permitiu o endpoint público de confirmação de e-mail e não altera a validação de `/v1/clientes/**` ou `/v1/portal/sessao`. O comportamento foi aprovado sem repetir o E2E.

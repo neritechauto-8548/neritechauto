@@ -243,3 +243,11 @@
 - **Matriz/evidência:** CT-ID-028 `APROVADO`, evidência `evidencias/l1-ct-id-028-expiracao-sessao.md`. Total: **71/170 APROVADOS, 99 PENDENTES, 0 REPROVADOS**.
 - **Aplicabilidade:** resumo das seções aplicáveis/não aplicáveis e justificativas consta na evidência deste controle; validação limitada ao backend e banco que compõem a camada API + DB registrada na matriz.
 - **Próximo controle executável:** CT-ID-030 — credencial de outro aplicativo é negada; CT-ID-029 já está aprovado e será mantido sem repetição. O Portal permanece NO-GO integral.
+
+### Continuidade — CT-ID-030, isolamento entre aplicativos, 07/12/2026 06:50 UTC
+
+- **Base:** commit publicado `d4e91ef8`, branch `neritech/master`.
+- **Validação reaproveitada:** CT-ID-003 já comprovou no backend real, banco e Playwright: sessão Portal recebeu 403 na API interna; JWT interno recebeu 401 no Portal e manteve 200 em seu próprio tenant. O filtro de sessão Portal não mudou desde aquela execução; a única mudança posterior de configuração expôs o endpoint de confirmação de e-mail e não afeta esses caminhos.
+- **Matriz/evidência:** CT-ID-030 `APROVADO`, sem repetir teste válido; evidência `evidencias/l1-ct-id-003-separacao-identidades.md`. Total: **72/170 APROVADOS, 98 PENDENTES, 0 REPROVADOS**.
+- **Aplicabilidade:** apenas autenticação de API, segurança e reuso de evidência foram necessários; critérios visuais, automotivos e de exportação não se aplicam a isolamento entre credenciais.
+- **Próximo controle:** CT-ISO-002 — negar detalhe de veículo de outro cliente na mesma empresa. O Portal permanece NO-GO integral.
