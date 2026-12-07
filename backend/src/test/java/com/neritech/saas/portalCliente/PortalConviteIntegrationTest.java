@@ -10,6 +10,9 @@ import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -22,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.net.ServerSocket;
@@ -648,6 +652,37 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orcamento.status").value("APROVADO"))
                 .andExpect(jsonPath("$.itens[0].resposta").value("APROVADO"));
+    }
+
+    @Test
+    void tokenDoLinkPublicoNaoApareceNosLogsDoInterceptor() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ORCLOG");
+        long veiculo = criarVeiculo(oficina, "ORL9L99", "Marca Logs", "Modelo Logs");
+        long propostaId = criarOrcamento(oficina, veiculo, "Token não deve aparecer no log", false);
+        long itemId = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?",
+                Long.class, propostaId);
+        String token = publicarOrcamento(oficina, propostaId);
+
+        Logger logger = (Logger) LoggerFactory.getLogger(com.neritech.saas.common.tenancy.TenantInterceptor.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            mvc.perform(get("/v1/propostas-orcamento/publico/{token}", token))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/v1/propostas-orcamento/publico/{token}/resposta", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("nome", "Cliente Log", "documento", "529.982.247-25",
+                                    "itens", List.of(Map.of("itemId", itemId, "aprovado", true))))))
+                    .andExpect(status().isOk());
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+        List<String> mensagens = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        assertThat(mensagens).isNotEmpty().allSatisfy(mensagem -> assertThat(mensagem).doesNotContain(token));
+        assertThat(mensagens).anyMatch(mensagem ->
+                mensagem.contains("/v1/propostas-orcamento/publico/[redacted]/resposta"));
     }
 
     private HttpRequest requestPostJson(String path, Map<String, String> headers, Object body) throws Exception {

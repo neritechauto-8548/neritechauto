@@ -37,6 +37,22 @@ class TenantInterceptorTest {
     }
 
     @Test
+    void mascaraTokensDeLinksPublicosSomenteNaUriDeLog() {
+        String token = "a".repeat(64);
+        String uriProposta = "/v1/propostas-orcamento/publico/" + token + "/resposta";
+        String uriInspecao = "/v1/checklists/inspecoes/publico/" + token + "/resposta";
+
+        assertThat(TenantInterceptor.uriLogavel(uriProposta))
+                .isEqualTo("/v1/propostas-orcamento/publico/[redacted]/resposta")
+                .doesNotContain(token);
+        assertThat(TenantInterceptor.uriLogavel(uriInspecao))
+                .isEqualTo("/v1/checklists/inspecoes/publico/[redacted]/resposta")
+                .doesNotContain(token);
+        assertThat(TenantInterceptor.uriLogavel("/v1/clientes/42"))
+                .isEqualTo("/v1/clientes/42");
+    }
+
+    @Test
     void allowsGlobalBackofficeWithinApiContext() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/backoffice/dashboard/metrics");
         request.setContextPath("/api");

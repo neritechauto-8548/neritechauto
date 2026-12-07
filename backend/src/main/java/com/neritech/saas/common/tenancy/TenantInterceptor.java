@@ -32,16 +32,21 @@ public class TenantInterceptor implements HandlerInterceptor {
         this.usuarioRepository = usuarioRepository;
     }
 
+    static String uriLogavel(String requestUri) {
+        return requestUri.replaceAll("(/v1/(?:propostas-orcamento|checklists/inspecoes)/publico/)[^/]+", "$1[redacted]");
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         String requestURI = request.getRequestURI();
-        log.info("TenantInterceptor processing request: {}", requestURI);
-        log.debug("TenantInterceptor processing request: {}", requestURI);
+        String uriLogavel = uriLogavel(requestURI);
+        log.info("TenantInterceptor processing request: {}", uriLogavel);
+        log.debug("TenantInterceptor processing request: {}", uriLogavel);
         
         // O Backoffice global usa sua própria autenticação e autorização.
         boolean rotaBackoffice = requestURI.startsWith(request.getContextPath() + "/v1/backoffice/");
         if (rotaBackoffice || requestURI.contains("/public/") || requestURI.contains("/checklists/inspecoes/publico/") || requestURI.contains("/propostas-orcamento/publico/") || requestURI.contains("/error") || requestURI.contains("/auth/") || requestURI.contains("/usuarios/me") || requestURI.contains("/logo")) {
-            log.info("Public, Auth or Error request detected, skipping tenant check and filter: {}", requestURI);
+            log.info("Public, Auth or Error request detected, skipping tenant check and filter: {}", uriLogavel);
             return true;
         }
 
@@ -58,18 +63,18 @@ public class TenantInterceptor implements HandlerInterceptor {
             tenantValue = (tenantParam != null && !tenantParam.isEmpty()) ? tenantParam : empresaParam;
             tenantSource = (tenantParam != null && !tenantParam.isEmpty()) ? "param" : "empresaParam";
             if ("param".equals(tenantSource)) {
-                log.warn("Missing X-Tenant-Id header for request: {}. Using tenantId from query param.", requestURI);
+                log.warn("Missing X-Tenant-Id header for request: {}. Using tenantId from query param.", uriLogavel);
             } else {
-                log.warn("Missing X-Tenant-Id header for request: {}. Using empresaId from query param.", requestURI);
+                log.warn("Missing X-Tenant-Id header for request: {}. Using empresaId from query param.", uriLogavel);
             }
         } else {
             Long currentFromJwt = TenantContext.getCurrentTenant();
             if (currentFromJwt != null) {
                 tenantValue = currentFromJwt.toString();
                 tenantSource = "jwt";
-                log.info("Resolved tenant from JWT claims for request: {}", requestURI);
+                log.info("Resolved tenant from JWT claims for request: {}", uriLogavel);
             } else {
-                log.warn("Missing X-Tenant-Id header for request: {}", requestURI);
+                log.warn("Missing X-Tenant-Id header for request: {}", uriLogavel);
                 response.sendError(HttpStatus.BAD_REQUEST.value(), "Cabeçalho X-Tenant-Id é obrigatório (ou informe ?tenantId=..., ou use JWT com empresaId)");
                 return false;
             }

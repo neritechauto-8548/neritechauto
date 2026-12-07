@@ -140,3 +140,12 @@
 - **Segurança:** durante a chamada legada, o log INFO/DEBUG do `TenantInterceptor` exibiu a URI contendo o token efêmero do link. O valor não foi copiado para evidência versionada. CT-SEC-005 foi atualizado para `REPROVADO` com reprodução em `evidencias/l3-ct-sec-005-logs.md`; correção e reteste são o próximo controle prioritário.
 - **Matriz:** CT-ORC-023/024 `APROVADO`; CT-SEC-005 `REPROVADO`. Total parcial: 53/170 aprovados, 116 pendentes, 1 reprovado. Evidência de concorrência em `evidencias/l3-ct-orc-023-024-concorrencia.md`.
 - **Parecer:** NO-GO integral até correção de segurança e execução dos controles restantes.
+
+
+### Continuidade — correção CT-SEC-005, 07/12/2026 05:15 UTC
+
+- **Base:** commit publicado `93556091`, branch `neritech/master`.
+- **Causa/correção:** o interceptor de tenant registrava `getRequestURI()` bruto, expondo links públicos com token em INFO/DEBUG. Agora o roteamento continua usando o URI original e todos os logs usam uma cópia que mascara tokens dos links públicos de propostas e inspeções como `[redacted]`.
+- **Validação:** Testcontainers PostgreSQL 16, Flyway V390. Reteste direcionado do `TenantInterceptorTest` e da pipeline Spring GET/POST do link público passou 2/2, sem falhas/erros; Maven 42,413 s, classe integrada 36,24 s. Captura do logger confirmou ausência do token bruto. A busca de endpoints `@PathVariable token` confirmou as duas famílias cobertas. Nenhuma escrita/migration em DEV persistente, HML ou PRD.
+- **Matriz/evidência:** CT-SEC-005 alterado de `REPROVADO` para `APROVADO`, com histórico da reprodução e reteste em `evidencias/l3-ct-sec-005-logs.md`. Total parcial: **54/170 APROVADOS, 116 PENDENTES, 0 REPROVADOS**.
+- **Próxima pendência:** retomar o restante do lote Orçamentos e então avançar às telas e controles Portal ainda pendentes; o Portal continua NO-GO integral.
