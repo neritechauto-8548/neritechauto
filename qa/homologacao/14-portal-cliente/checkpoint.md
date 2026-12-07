@@ -514,4 +514,5 @@
 - **Evidências reaproveitadas sem repetição:** CT-PAT-006 API 1/1 (exatamente dois estados válidos; status sem prova/customizado e tenant cruzado omitidos); CT-PAT-007 API 1/1 (cronômetro ausente/finalizado e tenant cruzado omitidos); Playwright autenticado 1/1 (somente estados respaldados, viewport 390/640 sem overflow). Nenhuma alteração posterior afetou esses resultados.
 - **Evidência:** `evidencias/l3-ct-pat-008-etapas-nao-aplicaveis.md` e captura `evidencias/ui/portal-servicos-andamento-validado.png`.
 - **Matriz:** CT-PAT-008 `APROVADO`; total **97/168 aplicáveis aprovados, 70 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Git:** reaproveitamento das evidências e atualização da matriz publicados no commit `7e9bc13e` em `neritech/master`.
 - **Próximo controle executável:** CT-PAT-009 — conclusão técnica não equivale a entrega.
