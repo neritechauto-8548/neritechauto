@@ -41,7 +41,7 @@ export interface PatioActivity {
   numeroOS: string | null; dataEntrada: string; saidaPrevista: string; saidaReal: string | null;
   observacaoInicial: string | null; estado: string; versao: number; cliente: string; placa: string;
   modelo: string | null; orcamentista: string; statusNome: string; statusCodigo: string;
-  situacaoNome: string | null; situacaoCor: string | null; servicosTotal: number;
+  situacaoNome: string | null; situacaoCor: string | null; recepcaoRealEm: string | null; servicosTotal: number;
 }
 export interface PatioSituation { id: number; nome: string; cor: string; ordemExibicao: number; padrao: boolean; versao: number; }
 export interface PatioDiary { id: number; data: string; estado: 'ABERTO' | 'FECHADO'; versao: number; }
@@ -179,6 +179,7 @@ export class PatioService {
     nivelCombustivelEntrada?: NivelCombustivel | null;
   }) { return this.http.post<PatioActivity | {data:PatioActivity}>(`${this.base}/atividades`,body).pipe(map(r=>this.payload(r))); }
   updateActivity(id:number,body:Partial<PatioActivity>) { return this.http.put<PatioActivity | {data:PatioActivity}>(`${this.base}/atividades/${id}`,body).pipe(map(r=>this.payload(r))); }
+  registerReception(id:number) { return this.http.put<PatioActivity | {data:PatioActivity}>(`${this.base}/atividades/${id}/recepcao`,{}).pipe(map(r=>this.payload(r))); }
   cancelActivity(id:number,versao:number) { return this.http.delete<void>(`${this.base}/atividades/${id}`,{params:{versao}}); }
   situations() { return this.http.get<PatioSituation[] | {data:PatioSituation[]}>(`${this.base}/situacoes`).pipe(map(r=>this.payload(r))); }
   createSituation(nome:string,cor:string) { return this.http.post<PatioSituation | {data:PatioSituation}>(`${this.base}/situacoes`,{nome,cor}).pipe(map(r=>this.payload(r))); }

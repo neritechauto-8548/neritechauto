@@ -65,6 +65,8 @@ async function main() {
   const previousOwnerName = process.env.PORTAL_E2E_PREVIOUS_OWNER_NAME;
   const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
+  const patioVehicleId = process.env.PORTAL_E2E_PATIO_VEICULO_ID;
+  const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
   assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
@@ -74,7 +76,8 @@ async function main() {
       changeEmail && changePassword && changeEmailTarget && changeEmailScreenshot && confirmationEmailToken &&
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
-      officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot,
+      officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
+      patioVehicleId && patioReceptionScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -228,6 +231,13 @@ async function main() {
     for (const field of ['clienteId', 'clienteAnteriorId', 'clienteNovoId', 'proprietarioAnterior', 'emailProprietarioAnterior', 'historicoProprietarios']) {
       assert.equal(Object.hasOwn(currentVehicle, field), false, `The vehicle summary must omit ${field}.`);
     }
+
+    await page.goto(`${baseURL}/veiculos/${patioVehicleId}`);
+    await expect(page.getByRole('heading', { name: 'Histórico de recepção' })).toBeVisible();
+    await expect(page.getByText('PW12345')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chegadas confirmadas' })).toBeVisible();
+    await expect(page.getByText('Veículo recebido pela oficina')).toBeVisible();
+    await page.screenshot({ path: patioReceptionScreenshot, fullPage: true });
 
     await page.goto(`${baseURL}/orcamentos`);
     await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible();

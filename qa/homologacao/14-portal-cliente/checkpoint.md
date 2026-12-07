@@ -455,3 +455,16 @@
 - **Matriz:** CT-ID-025 `APROVADO`; total **89/168 aplicáveis aprovados, 78 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 09, 11–12, 14–27, 29–30, 34 e 36–42 aplicáveis; 08, 10, 13, 16, 28, 31–33 e 35 não aplicáveis a este controle.
 - **Próximo controle independente:** CT-PAT-001 — recepção real exibida.
+
+### Continuidade — CT-PAT-001 a CT-PAT-004, recepção e origem da custódia, 07/12/2026 09:54 UTC
+
+- **Base:** CT-ID-025 publicado em `d2b14081`; branch `neritech/master`. Nenhuma alteração preexistente de outros módulos foi incluída neste lote.
+- **Causa e decisão:** `patio_atividades.data_entrada` é uma previsão editável e não comprova chegada física. O Portal agora consulta evento explícito `RECEBIDA`; não houve backfill de registros históricos. Uma OS isolada sem atividade também não prova custódia.
+- **Implementação:** migration V391 adiciona unicidade parcial por empresa/atividade para recepção; API interna registra evento de forma transacional/idempotente e exige ADMIN ou `OS_EDITAR`; API/BFF do Portal exige sessão e vínculo ativo, valida empresa/cliente/veículo e limita o retorno ao veículo e instantes confirmados. Tela do Portal lista chegadas confirmadas; Pátio distingue previsão da recepção real.
+- **Validação:** CT-PAT-001/002/004, `recepcaoFisicaNaoUsaEntradaPlanejadaEPortalExibeSomenteEventoConfirmado`, 1/1; teste 39,51 s, Maven 46,800 s, Flyway V391 3,002 s. CT-PAT-003, `ordemDeServicoSemAtividadeDePatioNaoCriaRecepcaoNoPortal`, 1/1; teste 37,91 s, Maven 45,137 s, Flyway V391 3,226 s. Ambos usaram PostgreSQL 16.16/Testcontainers e perfil Spring `test`, sem gravação no PostgreSQL DEV ou HML/PRD.
+- **Playwright e builds reutilizados:** execução autenticada real registrada no checkpoint anterior: 1/1, método 98,03 s, Maven 1m42s; abriu `/veiculos/{id}` e confirmou a chegada. Captura [`evidencias/ui/portal-patio-recepcao-real.png`](evidencias/ui/portal-patio-recepcao-real.png) inspecionada visualmente nesta retomada. `PortalCliente` typecheck/build e Angular development build passaram após as mudanças correspondentes; não repeti builds sem nova alteração de produção.
+- **Evidências:** `evidencias/l3-ct-pat-001-002-004-recepcao-confirmada.md` e `evidencias/l3-ct-pat-003-os-sem-custodia.md`.
+- **Matriz:** CT-PAT-001, 002, 003 e 004 `APROVADO`; total **93/168 aplicáveis aprovados, 74 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** 01–08, 11–12, 14–27, 29–32 e 36–42 aplicáveis para regras, persistência, autorização/isolamento, UX e testes do lote. 09–10, 13, 28, 33–35 não aplicáveis neste lote: sem formulário/campos/documentos, pesquisa/filtros, critério tipográfico específico, benchmark de carga, integração externa ou relatório/exportação. CT-PAT-003 também não executa ciclo operacional completo (seção 16). As exclusões não se estendem automaticamente aos próximos controles.
+- **Git:** mudanças próprias preparadas para commit isolado; alterações de Backoffice, relatórios, OS e artefatos preexistentes permanecem fora do stage.
+- **Próximo controle independente:** CT-PAT-005 — diagnóstico exibido somente quando registrado.

@@ -81,6 +81,34 @@ public class PatioAtividadeService {
     }
 
     @Transactional
+    public Atividade registrarRecepcao(long id) {
+        long empresa = TenantAccess.requireCurrent();
+        long usuarioId = usuarioAtual(empresa).getId();
+        List<String> estados = jdbc.query("select estado from patio_atividades where empresa_id=? and id=? for update",
+                (rs, row) -> rs.getString("estado"), empresa, id);
+        if (estados.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Atividade não encontrada");
+        }
+
+        Integer confirmada = jdbc.queryForObject("""
+                select count(*) from patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='RECEBIDA'
+                """, Integer.class, empresa, id);
+        if (confirmada == null || confirmada == 0) {
+            if (!"ATIVA".equals(estados.getFirst())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Somente uma atividade ativa pode registrar uma nova recepção");
+            }
+            jdbc.update("""
+                    insert into patio_atividade_eventos (empresa_id,atividade_id,usuario_id,tipo,descricao)
+                    values (?,?,?,'RECEBIDA','Recepção física do veículo registrada')
+                    on conflict (empresa_id,atividade_id) where tipo='RECEBIDA' do nothing
+                    """, empresa, id, usuarioId);
+        }
+        return buscar(id);
+    }
+
+    @Transactional
     public Atividade criar(CriarAtividade request) {
         long empresa = TenantAccess.requireCurrent(); long usuarioId = usuarioAtual(empresa).getId();
         validarReferencias(empresa, request.clienteId(), request.veiculoId(), request.orcamentistaId(), request.statusOSId());
@@ -358,6 +386,9 @@ public class PatioAtividadeService {
                 a.observacao_inicial,a.estado,a.versao,c.nome_completo as cliente,v.placa,m.nome as modelo,
                 f.nome_completo as orcamentista,s.nome as status_nome,s.codigo as status_codigo,
                 ps.nome as situacao_nome,ps.cor as situacao_cor,
+                (select e.data_cadastro from patio_atividade_eventos e
+                    where e.empresa_id=a.empresa_id and e.atividade_id=a.id and e.tipo='RECEBIDA'
+                    order by e.data_cadastro,e.id limit 1) as recepcao_real_em,
                 (select count(*) from patio_atividade_servicos x where x.empresa_id=a.empresa_id and x.atividade_id=a.id) as servicos_total
             from patio_atividades a
             join cliente c on c.id=a.cliente_id and c.empresa_id=a.empresa_id
@@ -377,7 +408,9 @@ public class PatioAtividadeService {
                 rs.getTimestamp("saida_real") == null ? null : rs.getTimestamp("saida_real").toLocalDateTime(),
                 rs.getString("observacao_inicial"),rs.getString("estado"),rs.getInt("versao"),rs.getString("cliente"),
                 rs.getString("placa"),rs.getString("modelo"),rs.getString("orcamentista"),rs.getString("status_nome"),
-                rs.getString("status_codigo"),rs.getString("situacao_nome"),rs.getString("situacao_cor"),rs.getInt("servicos_total"));
+                rs.getString("status_codigo"),rs.getString("situacao_nome"),rs.getString("situacao_cor"),
+                rs.getTimestamp("recepcao_real_em") == null ? null : rs.getTimestamp("recepcao_real_em").toLocalDateTime(),
+                rs.getInt("servicos_total"));
     }
 
     public record CriarAtividade(Long clienteId, Long veiculoId, Long orcamentistaId, Long statusOSId,
@@ -391,7 +424,7 @@ public class PatioAtividadeService {
             Long situacaoId,Long diarioId,Long ordemServicoId,String numeroOS,LocalDateTime dataEntrada,
             LocalDateTime saidaPrevista,LocalDateTime saidaReal,String observacaoInicial,String estado,int versao,
             String cliente,String placa,String modelo,String orcamentista,String statusNome,String statusCodigo,
-            String situacaoNome,String situacaoCor,int servicosTotal) {}
+            String situacaoNome,String situacaoCor,LocalDateTime recepcaoRealEm,int servicosTotal) {}
     public record Situacao(Long id,String nome,String cor,int ordemExibicao,boolean padrao,int versao) {}
     public record Diario(Long id,LocalDate data,String estado,int versao) {}
     public record Observacao(Long id,String texto,LocalDateTime dataCadastro,String autor) {}

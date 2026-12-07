@@ -7,6 +7,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { MessageService } from 'primeng/api';
+import { NgxPermissionsService } from 'ngx-permissions';
 import { forkJoin, of } from 'rxjs';
 import { ConfirmationService } from '@shared/services/confirmation.service';
 import { PatioActivity, PatioActivityEvent, PatioActivityMedia, PatioActivityNote, PatioActivityService, PatioBoard, PatioDiary, PatioService, PatioSituation, PatioWorkspaceOptions } from './patio.service';
@@ -28,6 +29,7 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   @ViewChild('detailDrawer') detailDrawer?: TemplateRef<unknown>;
   private readonly api=inject(PatioService); private readonly dialog=inject(Dialog); private readonly overlay=inject(Overlay); private readonly messages=inject(MessageService);
   private readonly confirmations=inject(ConfirmationService);
+  private readonly permissions=inject(NgxPermissionsService);
   private dialogRef:DialogRef<unknown>|null=null;
   view:WorkspaceView='kanban'; scale:CalendarScale='mes'; cursor=new Date(); eventKind:'entrada'|'entrega'='entrada';
   options:PatioWorkspaceOptions|null=null; activities:PatioActivity[]=[]; board:PatioBoard|null=null;
@@ -68,6 +70,7 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   get columns(){return this.options?.status??[];}
   get filteredVehicles(){return (this.options?.veiculos??[]).filter(v=>v.clienteId===this.selectedClientId);}
   get selectedDiary(){return this.diaries.find(d=>d.id===this.selectedDiaryId)??null;}
+  get podeRegistrarRecepcao():boolean{return !!(this.permissions.getPermission('ADMIN')||this.permissions.getPermission('OS_EDITAR'));}
   get currentTitle():string {return this.view==='calendario'?'Calendário':this.view==='diario'?'Diário':'Gestão de Pátio';}
   private localStamp(date:Date):string {const pad=(n:number)=>String(n).padStart(2,'0');return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;}
   private serverStamp(value:string):string {return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)?`${value}:00`:value;}
@@ -95,6 +98,7 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   legacyOrdersForStatus(id:number){return (this.board?.cards??[]).filter(c=>c.statusId===id&&!this.linkedOrderId(c.osId));}
   showActivity(a:PatioActivity):void {this.clearMediaPreviews();this.detail=a;this.detailTab='servicos';this.loadDetailData();this.dialogRef=this.dialog.open(this.detailDrawer!,{ariaLabel:`Detalhe da atividade ${a.numeroOS??a.placa}`,width:'min(94vw,980px)',maxWidth:'94vw',height:'100dvh',maxHeight:'100dvh',positionStrategy:this.overlay.position().global().top('0').right('0'),panelClass:['patio-workspace-drawer','patio-workspace-detail'],backdropClass:'patio-workspace-backdrop',autoFocus:'first-tabbable',restoreFocus:true});}
   openActivity(a:PatioActivity):void {this.showActivity(a);}
+  registrarRecepcao():void {if(!this.detail||this.detail.recepcaoRealEm||this.busy)return;this.busy=true;this.api.registerReception(this.detail.id).subscribe({next:activity=>{this.busy=false;this.detail=activity;this.loadDetailData();this.messages.add({severity:'success',summary:'Recepção registrada',detail:'A chegada física foi salva no histórico.'});},error:e=>{this.busy=false;this.messages.add({severity:'error',summary:'Não foi possível registrar a recepção',detail:e.status===403?'Seu perfil não pode registrar chegadas.':e.status===409?'A atividade não está ativa. Atualize os dados antes de tentar novamente.':(e.error?.message||'Tente novamente.')});}});}
   private loadDetailData():void {if(!this.detail)return;const id=this.detail.id;forkJoin({services:this.api.activityServices(id),notes:this.api.activityNotes(id),media:this.api.activityMedia(id),events:this.api.activityEvents(id)}).subscribe({next:r=>{this.detailServices=r.services;this.detailNotes=r.notes;this.detailMedia=r.media;this.detailEvents=r.events;if(this.detailTab==='midias')this.loadMediaPreviews(r.media);},error:()=>this.messages.add({severity:'warn',summary:'Não foi possível carregar o detalhe'})});}
   selectDetailTab(tab:ActivityTab):void {this.detailTab=tab;if(tab==='midias')this.loadMediaPreviews(this.detailMedia);}
   addNote():void {if(!this.detail||!this.newNote.trim())return;this.api.addActivityNote(this.detail.id,this.newNote).subscribe({next:notes=>{this.detailNotes=notes;this.newNote='';this.loadDetailData();this.messages.add({severity:'success',summary:'Observação salva'});},error:e=>this.messages.add({severity:'error',summary:'Erro ao salvar observação',detail:e.error?.message||'Não foi possível salvar a observação.'})});}

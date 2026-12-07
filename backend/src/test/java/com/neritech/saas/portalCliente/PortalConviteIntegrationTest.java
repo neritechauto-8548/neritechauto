@@ -51,6 +51,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @AutoConfigureMockMvc(print = org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
@@ -349,6 +350,108 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/v1/portal/veiculos").header("Authorization", "Bearer " + oficinaB.credencial())
                         .header("X-Portal-Vinculo", oficinaB.vinculoId()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void recepcaoFisicaNaoUsaEntradaPlanejadaEPortalExibeSomenteEventoConfirmado() throws Exception {
+        PortalLinkAtivo oficinaA = criarVinculoAtivo("PAT-A");
+        PortalLinkAtivo oficinaB = criarVinculoAtivo("PAT-B");
+        long veiculoA = criarVeiculo(oficinaA, "PAT1A11", "Marca A", "Modelo A");
+        long veiculoB = criarVeiculo(oficinaB, "PAT2B22", "Marca B", "Modelo B");
+        long funcionarioId = jdbc.queryForObject("""
+                insert into funcionarios(empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA pátio',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficinaA.empresaId(), "PAT" + oficinaA.empresaId());
+        long statusId = jdbc.queryForObject("""
+                insert into status_os(empresa_id,nome,codigo,finaliza_os,cancela_os,ativo,data_cadastro)
+                values (?,'Em andamento QA','PAT_QA',false,false,true,now()) returning id
+                """, Long.class, oficinaA.empresaId());
+        java.time.LocalDateTime entradaPlanejada = java.time.LocalDateTime.now().plusDays(2).withNano(0);
+        var criado = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficinaA.clienteId(),
+                                "veiculoId", veiculoA, "orcamentistaId", funcionarioId,
+                                "statusOSId", statusId, "dataEntrada", entradaPlanejada,
+                                "saidaPrevista", entradaPlanejada.plusHours(2), "gerarOrdemServico", false))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.recepcaoRealEm").doesNotExist())
+                .andReturn();
+        long atividadeId = json.readTree(criado.getResponse().getContentAsString()).path("data").path("id").asLong();
+        assertThat(jdbc.queryForObject("select count(*) from patio_atividades where empresa_id=? and id=? and ordem_servico_id is null",
+                Integer.class, oficinaA.empresaId(), atividadeId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from ordens_servico where empresa_id=? and veiculo_id=?",
+                Integer.class, oficinaA.empresaId(), veiculoA)).isZero();
+
+        mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoA)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.placa").value("PAT1A11"))
+                .andExpect(jsonPath("$.recepcoes").isEmpty());
+        mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoA)
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoA)
+                        .header("Authorization", "Bearer " + oficinaB.credencial())
+                        .header("X-Portal-Vinculo", oficinaB.vinculoId()))
+                .andExpect(status().isNotFound());
+
+        String somenteLeitura = login(oficinaA.empresaId(),
+                "leitor-patio-" + oficinaA.empresaId() + "@example.invalid", "LEITOR");
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + somenteLeitura)
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId())))
+                .andExpect(status().isForbidden());
+
+        var recepcao = mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.recepcaoRealEm").isNotEmpty())
+                .andReturn();
+        String instanteRecebido = json.readTree(recepcao.getResponse().getContentAsString())
+                .path("data").path("recepcaoRealEm").asText();
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficinaA.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficinaA.empresaId())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.recepcaoRealEm").value(instanteRecebido));
+        assertThat(jdbc.queryForObject("""
+                select count(*) from patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='RECEBIDA'
+                """, Integer.class, oficinaA.empresaId(), atividadeId)).isEqualTo(1);
+
+        String respostaPortal = mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoA)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.placa").value("PAT1A11"))
+                .andExpect(jsonPath("$.recepcoes.length()").value(1))
+                .andExpect(jsonPath("$.recepcoes[0].recebidaEm").value(instanteRecebido))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(respostaPortal).doesNotContain("dataEntrada", "saidaPrevista", "observacaoInicial", "empresaId",
+                "atividadeId", "numeroOS", "ordemServicoId", "ordens_servico");
+        assertThat(instanteRecebido).isNotEqualTo(entradaPlanejada.toString());
+    }
+
+    @Test
+    void ordemDeServicoSemAtividadeDePatioNaoCriaRecepcaoNoPortal() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT-OS");
+        long veiculoId = criarVeiculo(oficina, "POS3S33", "Marca OS", "Modelo OS");
+        String numeroOs = "PATOS-" + oficina.empresaId();
+        long osId = jdbc.queryForObject("""
+                insert into ordens_servico(empresa_id,numero_os,cliente_id,veiculo_id,tipo_os,valor_total,data_cadastro)
+                values (?,?,?,?,'MANUTENCAO',10,now()) returning id
+                """, Long.class, oficina.empresaId(), numeroOs, oficina.clienteId(), veiculoId);
+        assertThat(jdbc.queryForObject("select count(*) from ordens_servico where id=?", Integer.class, osId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from patio_atividades where empresa_id=? and veiculo_id=?",
+                Integer.class, oficina.empresaId(), veiculoId)).isZero();
+
+        String resposta = mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.placa").value("POS3S33"))
+                .andExpect(jsonPath("$.recepcoes").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(resposta).doesNotContain(numeroOs, "dataAbertura", "dataEntrada", "numeroOS");
     }
 
     @Test
@@ -1117,6 +1220,30 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         long clienteInternoCompartilhado = cliente(empresaInternaCompartilhada, oficina.email());
         String credencialInternaMesmoEmail = login(empresaInternaCompartilhada, oficina.email(), "ADMIN");
         long veiculoId = criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
+        long funcionarioPatioId = jdbc.queryForObject("""
+                insert into funcionarios(empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA recepção',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PWPAT" + oficina.empresaId());
+        long statusPatioId = jdbc.queryForObject("""
+                insert into status_os(empresa_id,nome,codigo,finaliza_os,cancela_os,ativo,data_cadastro)
+                values (?,'Em andamento QA','PWPAT',false,false,true,now()) returning id
+                """, Long.class, oficina.empresaId());
+        java.time.LocalDateTime entradaPlanejadaPatio = java.time.LocalDateTime.now().plusDays(1).withNano(0);
+        var atividadePatioCriada = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculoId, "orcamentistaId", funcionarioPatioId,
+                                "statusOSId", statusPatioId, "dataEntrada", entradaPlanejadaPatio,
+                                "saidaPrevista", entradaPlanejadaPatio.plusHours(3), "gerarOrdemServico", false))))
+                .andExpect(status().isOk()).andReturn();
+        long atividadePatioId = json.readTree(atividadePatioCriada.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadePatioId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
         String emailProprietarioAnterior = "proprietario-anterior-" + oficina.empresaId() + "@example.invalid";
         String nomeProprietarioAnterior = "Dono anterior reservado " + oficina.empresaId();
         long clienteAnteriorId = cliente(oficina.empresaId(), emailProprietarioAnterior);
@@ -1302,6 +1429,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeTabsScreenshotA = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-a.png");
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
+        Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
         Path privateQuoteFieldsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
@@ -1574,6 +1702,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_NAME", nomeProprietarioAnterior);
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_EMAIL", emailProprietarioAnterior);
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_VEICULO_ID", Long.toString(veiculoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {

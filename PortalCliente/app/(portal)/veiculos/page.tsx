@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CarFront, Search } from 'lucide-react';
+import { ArrowRight, CarFront, Search } from 'lucide-react';
+import Link from 'next/link';
 import type { PortalVeiculosPagina } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -99,6 +100,9 @@ export default function VeiculosPage() {
                     <p>{veiculo.placa ?? 'Placa indisponível'}{veiculo.anoModelo ? ` · ${veiculo.anoModelo}` : ''}</p>
                   </div>
                   {veiculo.quilometragem !== null && <span className="portal-vehicle-km">{veiculo.quilometragem.toLocaleString('pt-BR')} km</span>}
+                  <Link className="portal-card-link" href={`/veiculos/${veiculo.id}`} aria-label={`Ver recepções de ${veiculo.placa ?? 'veículo'}`}>
+                    Recepções <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
                 </CardContent>
               </Card>
             ))}

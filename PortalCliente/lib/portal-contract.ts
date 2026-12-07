@@ -34,6 +34,12 @@ export type PortalVeiculo = {
 };
 
 export type PortalVeiculosPagina = { items: PortalVeiculo[]; page: number; size: number; total: number };
+export type PortalHistoricoRecepcoes = {
+  placa: string | null;
+  marca: string | null;
+  modelo: string | null;
+  recepcoes: Array<{ recebidaEm: string }>;
+};
 
 export type PortalOrcamentoStatus =
   | 'AGUARDANDO' | 'APROVADO' | 'PARCIALMENTE_APROVADO' | 'RECUSADO'
@@ -362,4 +368,21 @@ export function normalizePortalVehicles(value: unknown): PortalVeiculosPagina | 
     });
   }
   return { items, page: source.page, size: source.size, total: source.total };
+}
+
+export function normalizePortalRecepcoes(value: unknown): PortalHistoricoRecepcoes | null {
+  const source = object(value);
+  if (!source || !Array.isArray(source.recepcoes) || source.recepcoes.length > 100) return null;
+  const placa = nullableText(source.placa, 12);
+  const marca = nullableText(source.marca, 255);
+  const modelo = nullableText(source.modelo, 255);
+  if (placa === undefined || marca === undefined || modelo === undefined) return null;
+  const recepcoes: Array<{ recebidaEm: string }> = [];
+  for (const raw of source.recepcoes) {
+    const item = object(raw);
+    const recebidaEm = item ? nullableText(item.recebidaEm, 40) : undefined;
+    if (typeof recebidaEm !== 'string' || recebidaEm.trim() === '' || !Number.isFinite(Date.parse(recebidaEm))) return null;
+    recepcoes.push({ recebidaEm });
+  }
+  return { placa, marca, modelo, recepcoes };
 }

@@ -1,0 +1,36 @@
+package com.neritech.saas.portalCliente.custodia;
+
+import com.neritech.saas.portalCliente.auth.PortalEscopoService;
+import com.neritech.saas.portalCliente.auth.PortalPrincipal;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/v1/portal/veiculos")
+public class PortalCustodiaController {
+    private final PortalEscopoService escopoService;
+    private final PortalCustodiaService custodiaService;
+
+    public PortalCustodiaController(PortalEscopoService escopoService, PortalCustodiaService custodiaService) {
+        this.escopoService = escopoService;
+        this.custodiaService = custodiaService;
+    }
+
+    @GetMapping("/{veiculoId}/recepcoes")
+    public ResponseEntity<PortalHistoricoRecepcoesResposta> listarRecepcoes(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @PathVariable long veiculoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(custodiaService.listarRecepcoes(escopo, veiculoId));
+    }
+}
