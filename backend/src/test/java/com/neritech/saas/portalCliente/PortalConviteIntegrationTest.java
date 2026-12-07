@@ -1279,6 +1279,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path executor = frontend.resolve("playwright/portal-auth-real-smoke.cjs");
         Path rateLimitExecutor = frontend.resolve("playwright/portal-rate-limit-smoke.cjs");
         Path neutralResponseExecutor = frontend.resolve("playwright/portal-neutral-response-smoke.cjs");
+        Path csrfExecutor = frontend.resolve("playwright/portal-csrf-smoke.cjs");
         Path rateLimitScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-login-rate-limit.png");
         Path neutralResponseScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-login-resposta-neutra.png");
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
@@ -1415,6 +1416,96 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("select count(*) from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
                     Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", emailRespostaNeutraInexistente))).isZero();
             jdbc.update("delete from tentativas_portal where finalidade in ('LOGIN', 'RECUPERACAO')");
+            long csrfSessionsBefore = jdbc.queryForObject("select count(*) from sessoes_portal", Long.class);
+            long csrfOfficeSessionsBefore = jdbc.queryForObject("""
+                    select count(*) from sessoes_portal s join contas_portal c on c.id=s.conta_id
+                    where c.email_normalizado=? and s.revogada_em is null
+                    """, Long.class, oficina.email());
+            long csrfAccountsBefore = jdbc.queryForObject("select count(*) from contas_portal", Long.class);
+            long csrfTokensBefore = jdbc.queryForObject("select count(*) from tokens_conta_portal", Long.class);
+            long csrfOutboxBefore = jdbc.queryForObject("select count(*) from outbox_portal", Long.class);
+            long csrfLinksBefore = jdbc.queryForObject("select count(*) from vinculos_portal", Long.class);
+            long csrfProposalDecisionsBefore = jdbc.queryForObject(
+                    "select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?", Long.class, orcamentoId);
+            String csrfProposalStatusBefore = jdbc.queryForObject(
+                    "select status from propostas_orcamento where id=?", String.class, orcamentoId);
+            int csrfPendingItemsBefore = jdbc.queryForObject(
+                    "select count(*) from itens_proposta_orcamento where proposta_id=? and resposta_cliente='PENDENTE'",
+                    Integer.class, orcamentoId);
+            String csrfOfficeEmailBefore = jdbc.queryForObject(
+                    "select email_normalizado from contas_portal where email_normalizado=?", String.class, oficina.email());
+            String csrfConfirmationEmailBefore = jdbc.queryForObject(
+                    "select email_normalizado from contas_portal where id=?", String.class, contaConfirmacaoEmailId);
+            String csrfInviteStateBefore = jdbc.queryForObject(
+                    "select estado from vinculos_portal where id=?", String.class, Long.parseLong(vinculoConvite));
+            String csrfActivationStateBefore = jdbc.queryForObject(
+                    "select estado from vinculos_portal where id=?", String.class, Long.parseLong(vinculoAtivacaoA));
+            int csrfRecoveryTokenActiveBefore = jdbc.queryForObject("""
+                    select count(*) from tokens_conta_portal
+                    where token_digest=? and consumido_em is null and revogado_em is null
+                    """, Integer.class, portalTokens.digest(tokenRecuperacaoValido));
+            int csrfEmailTokenActiveBefore = jdbc.queryForObject("""
+                    select count(*) from tokens_conta_portal
+                    where token_digest=? and consumido_em is null and revogado_em is null
+                    """, Integer.class, portalTokens.digest(tokenConfirmacaoEmail));
+            ProcessBuilder csrfBuilder = new ProcessBuilder("node", csrfExecutor.toString())
+                    .directory(frontend.toFile())
+                    .redirectErrorStream(true);
+            csrfBuilder.environment().put("PORTAL_E2E_BASE_URL", "http://127.0.0.1:" + frontendPort);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_EMAIL", oficina.email());
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_PASSWORD", oficina.senha());
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_LOGIN_ATTACK_EMAIL", emailRespostaNeutra);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_LOGIN_ATTACK_PASSWORD", senhaLimiteTentativas);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_RECOVERY_EMAIL", emailRespostaNeutra);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_OFFICE_LINK_ID", oficina.vinculoId());
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_QUOTE_ID", Long.toString(orcamentoId));
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_ITEM_IDS",
+                    String.join(",", itensOrcamentoPortal.stream().map(String::valueOf).toList()));
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_INVITE_TOKEN", tokenConvite);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_ACTIVATION_TOKEN", tokenAtivacaoA);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_RESET_TOKEN", tokenRecuperacaoValido);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_EMAIL_CONFIRM_TOKEN", tokenConfirmacaoEmail);
+            csrfBuilder.environment().put("PORTAL_E2E_CSRF_QUOTE_REVISION", "1");
+            Process csrfSmoke = csrfBuilder.start();
+            if (!csrfSmoke.waitFor(45, TimeUnit.SECONDS)) {
+                csrfSmoke.destroyForcibly();
+                throw new AssertionError("Playwright de rejeição CSRF não terminou em 45 segundos.");
+            }
+            String csrfOutput = new String(csrfSmoke.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(csrfSmoke.exitValue()).as("saída Playwright CSRF: " + csrfOutput).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from sessoes_portal", Long.class)).isEqualTo(csrfSessionsBefore + 1);
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from sessoes_portal s join contas_portal c on c.id=s.conta_id
+                    where c.email_normalizado=? and s.revogada_em is null
+                    """, Long.class, oficina.email())).isEqualTo(csrfOfficeSessionsBefore + 1);
+            assertThat(jdbc.queryForObject("select count(*) from sessoes_portal where conta_id=?",
+                    Long.class, contaRespostaNeutraId)).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from contas_portal", Long.class)).isEqualTo(csrfAccountsBefore);
+            assertThat(jdbc.queryForObject("select count(*) from tokens_conta_portal", Long.class)).isEqualTo(csrfTokensBefore);
+            assertThat(jdbc.queryForObject("select count(*) from outbox_portal", Long.class)).isEqualTo(csrfOutboxBefore);
+            assertThat(jdbc.queryForObject("select count(*) from vinculos_portal", Long.class)).isEqualTo(csrfLinksBefore);
+            assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                    Long.class, orcamentoId)).isEqualTo(csrfProposalDecisionsBefore);
+            assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?",
+                    String.class, orcamentoId)).isEqualTo(csrfProposalStatusBefore);
+            assertThat(jdbc.queryForObject("select count(*) from itens_proposta_orcamento where proposta_id=? and resposta_cliente='PENDENTE'",
+                    Integer.class, orcamentoId)).isEqualTo(csrfPendingItemsBefore);
+            assertThat(jdbc.queryForObject("select email_normalizado from contas_portal where email_normalizado=?",
+                    String.class, oficina.email())).isEqualTo(csrfOfficeEmailBefore);
+            assertThat(jdbc.queryForObject("select email_normalizado from contas_portal where id=?",
+                    String.class, contaConfirmacaoEmailId)).isEqualTo(csrfConfirmationEmailBefore);
+            assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?",
+                    String.class, Long.parseLong(vinculoConvite))).isEqualTo(csrfInviteStateBefore);
+            assertThat(jdbc.queryForObject("select estado from vinculos_portal where id=?",
+                    String.class, Long.parseLong(vinculoAtivacaoA))).isEqualTo(csrfActivationStateBefore);
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from tokens_conta_portal
+                    where token_digest=? and consumido_em is null and revogado_em is null
+                    """, Integer.class, portalTokens.digest(tokenRecuperacaoValido))).isEqualTo(csrfRecoveryTokenActiveBefore);
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from tokens_conta_portal
+                    where token_digest=? and consumido_em is null and revogado_em is null
+                    """, Integer.class, portalTokens.digest(tokenConfirmacaoEmail))).isEqualTo(csrfEmailTokenActiveBefore);
             ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
                     .directory(frontend.toFile())
                     .redirectErrorStream(true);

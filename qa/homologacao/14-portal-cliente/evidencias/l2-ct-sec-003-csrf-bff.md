@@ -1,0 +1,18 @@
+# Evidência L2 — CT-SEC-003: proteção CSRF nas rotas BFF
+
+- **Data:** 07/12/2026 UTC.
+- **Branch/base:** `neritech/master`, commit publicado `5b2101c6`.
+- **Objetivo:** confirmar que requisições cross-site não podem executar operações POST do BFF com uma sessão Portal válida.
+- **Critério de aceitação:** todas as rotas POST verificadas retornam HTTP 403 para `Origin: https://attacker.invalid` e também para requisições sem `Origin`/`Referer` com `Sec-Fetch-Site: cross-site`, mesmo quando enviadas com o cookie de sessão válido. A sessão e dados persistidos permanecem sem alteração.
+- **Controle positivo:** Playwright fez login real same-origin com a conta sintética e recebeu HTTP 200; `/api/portal/sessao` permaneceu HTTP 200 antes e depois das tentativas. O cookie HttpOnly `nt_portal_session` permaneceu igual.
+- **Rotas examinadas:** `/consulta`, `/login`, `/logout`, `/recuperacao`, `/recuperacao/redefinir`, `/convites/validar`, `/convites/ativar`, `/convites/aceitar`, `/oficinas/{id}/selecionar`, `/conta/email`, `/conta/email/confirmar`, `/orcamentos/{id}/decisao`, `/os/{id}/decision` e `/shared-checklist/{token}`.
+- **Vetores:** o Playwright enviou às 14 rotas payloads JSON válidos com Origin atacante; em seguida, Node `fetch` (sem adicionar Origin ou Referer) enviou formulário cross-site com `Sec-Fetch-Site: cross-site` e o mesmo cookie. As 28 respostas foram HTTP 403. As tentativas incluíram sessão, reset, ativação/aceite de convite, seleção de oficina, alteração/confirmação de e-mail, decisão de orçamento e resposta a checklist compartilhado.
+- **Persistência:** PostgreSQL confirmou que não houve sessão além da criada pelo login de controle; contas, tokens, outbox e vínculos mantiveram suas contagens. O token de recuperação e o de confirmação de e-mail continuaram ativos; o convite permaneceu pendente, o e-mail não mudou, e o orçamento permaneceu `ENVIADO`, com itens `PENDENTE` e nenhuma decisão.
+- **Primeira execução:** uma consulta da fixture tentou ler `numero_revisao` de `propostas_orcamento`, coluna que não existe nessa tabela. A execução encerrou antes do teste CSRF; a fixture foi corrigida para usar a revisão `1`, já usada pela prova API do mesmo orçamento. Não houve defeito de produto nem mutação pela execução interrompida.
+- **Reteste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — **1 teste passou, 0 falhas/erros**. PostgreSQL 16/Testcontainers; Flyway 9.22.3 aplicou 35 migrations até V390. Maven: 120 s; suíte: 113,376 s; método: 77,704 s; inicialização Spring: 29,406 s; migrations: 2,884 s. `node --check` e `git diff --check` passaram.
+- **Ambiente:** apenas PostgreSQL efêmero de DEV/Testcontainers; nenhuma configuração HML/PRD foi acessada ou alterada.
+- **Resultado:** CT-SEC-003 `APROVADO`; as 14 rotas POST BFF rejeitam os dois vetores cross-site testados sem mutações persistidas.
+- **Seções aplicáveis:** 01–07 (rastreabilidade, critério e evidência); 17–23 e 25–27 (sessão, CSRF, autorização e persistência); 36–42 (Playwright, banco sintético, reteste, evidência e checkpoint).
+- **Não aplicáveis neste controle:** 08–16 (cadastro/regras automotivas não alteram a barreira de origem); 24 (perfis internos não autorizam requisições cross-site do Portal); 28–35 (layout, relatórios e documentos não mudam a validação de origem).
+- **Matriz:** total **82/168 critérios aplicáveis aprovados, 86 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). O Portal permanece NO-GO integral.
+- **Próximo controle executável:** CT-SEC-006 — proxy HML preserva controles.

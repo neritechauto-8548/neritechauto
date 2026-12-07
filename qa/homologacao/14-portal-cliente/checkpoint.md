@@ -358,3 +358,14 @@
 - **Matriz:** CT-SEC-002 `APROVADO`; total **81/168 aplicáveis aprovados, 87 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 17–23, 25–27, 29, 34 e 36–42 aplicáveis; 08–16, 24, 28, 30–33 e 35 não se aplicam à neutralidade de respostas.
 - **Próximo controle executável:** CT-SEC-003 — mutações sem origem/CSRF válido negadas.
+
+### Continuidade — CT-SEC-003, proteção CSRF nas rotas BFF, 07/12/2026 08:34 UTC
+
+- **Base:** CT-SEC-002 publicado em `5b2101c6`, branch `neritech/master`.
+- **Validação:** Playwright autenticado enviou Origin atacante e Fetch Metadata cross-site sem Origin/Referer às 14 rotas POST BFF. As 28 respostas foram HTTP 403; o cookie e sessão same-origin permaneceram válidos. PostgreSQL confirmou contagens/estados inalterados em contas, tokens, outbox, vínculos, e-mail, recuperação e decisão de orçamento.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; PostgreSQL 16/Testcontainers, Flyway V390; Maven 120 s, suíte 113,376 s, método 77,704 s, Spring 29,406 s, migrations 2,884 s. `node --check` e `git diff --check` passaram.
+- **Tentativa:** execução inicial parou na fixture por consulta a coluna `numero_revisao` inexistente em `propostas_orcamento`; substituída pela revisão 1 conhecida. O erro ocorreu antes de executar o teste CSRF. Reteste final passou sem nova correção.
+- **Evidência:** `evidencias/l2-ct-sec-003-csrf-bff.md`.
+- **Matriz:** CT-SEC-003 `APROVADO`; total **82/168 aplicáveis aprovados, 86 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 17–23, 25–27 e 36–42 aplicáveis; 08–16, 24 e 28–35 não se aplicam à validação de origem das operações Portal.
+- **Próximo controle executável:** CT-SEC-006 — proxy HML preserva controles.
