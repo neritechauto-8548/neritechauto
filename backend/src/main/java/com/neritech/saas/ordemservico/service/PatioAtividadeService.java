@@ -283,6 +283,24 @@ public class PatioAtividadeService {
     @Transactional
     public void cancelar(long id, int versao) {
         long empresa = TenantAccess.requireCurrent(); long usuarioId = usuarioAtual(empresa).getId();
+        List<CancelamentoContexto> atividades = jdbc.query("""
+                select estado, versao from patio_atividades
+                where empresa_id=? and id=?
+                for update
+                """, (rs, row) -> new CancelamentoContexto(rs.getString("estado"), rs.getInt("versao")),
+                empresa, id);
+        if (atividades.isEmpty() || !"ATIVA".equals(atividades.getFirst().estado())
+                || atividades.getFirst().versao() != versao) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A atividade mudou ou já foi cancelada");
+        }
+        Integer eventosCustodia = jdbc.queryForObject("""
+                select count(*) from patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo in ('RECEBIDA','ENTREGUE')
+                """, Integer.class, empresa, id);
+        if (eventosCustodia != null && eventosCustodia > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Não é possível cancelar enquanto houver registro de custódia; registre a entrega real do veículo.");
+        }
         int n = jdbc.update("""
                 update patio_atividades set estado='CANCELADA',versao=versao+1,atualizado_por=?,
                     data_atualizacao=current_timestamp where empresa_id=? and id=? and estado='ATIVA' and versao=?
@@ -521,6 +539,7 @@ public class PatioAtividadeService {
     public record Evento(Long id,String tipo,String descricao,LocalDateTime dataCadastro,String autor) {}
     private record EntregaContexto(String estado, Long ordemServicoId, LocalDateTime saidaReal,
             LocalDateTime dataEntrega, String ordemStatusCodigo) {}
+    private record CancelamentoContexto(String estado, int versao) {}
     public record ClienteOpcao(Long id,String nome){}
     public record VeiculoOpcao(Long id,Long clienteId,String placa,String modelo){}
     public record StatusOpcao(Long id,String nome,String cor,String codigo){}

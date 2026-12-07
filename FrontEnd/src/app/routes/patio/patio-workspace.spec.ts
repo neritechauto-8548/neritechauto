@@ -238,6 +238,14 @@ describe('PatioWorkspaceComponent', () => {
     }));
   });
 
+  it('não oferece cancelamento depois que a recepção física põe o veículo sob custódia', () => {
+    component.detail = { ...activity, estado: 'ATIVA', recepcaoRealEm: '2026-12-07T10:00:00' };
+    expect(component.podeCancelarAtividade).toBeFalse();
+
+    component.detail = { ...activity, estado: 'ATIVA', recepcaoRealEm: null };
+    expect(component.podeCancelarAtividade).toBeTrue();
+  });
+
   it('só remove mídia após confirmação global e apresenta o resultado', () => {
     component.detailMedia = [media];
     component.deleteMedia(media);

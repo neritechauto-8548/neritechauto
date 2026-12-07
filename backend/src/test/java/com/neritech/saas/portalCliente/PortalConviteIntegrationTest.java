@@ -1610,6 +1610,75 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cancelamentoDeAtividadeComVeiculoRecebidoPreservaCustodia() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT13-CANCELAMENTO");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT1301", "Marca Custódia", "Modelo Custódia");
+        long statusAtividade = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA custódia',current_date,'ATIVO',current_timestamp,0)
+                returning id
+                """, Long.class, oficina.empresaId(), "PAT13" + oficina.empresaId());
+        long atividadeRecebida = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,current_timestamp,current_timestamp + interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId, statusAtividade);
+        long atividadeSemRecepcao = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,current_timestamp,current_timestamp + interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId, statusAtividade);
+
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeRecebida)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/v1/patio/atividades/{id}", atividadeRecebida)
+                        .param("versao", "0")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select estado from public.patio_atividades where empresa_id=? and id=?",
+                String.class, oficina.empresaId(), atividadeRecebida)).isEqualTo("ATIVA");
+        assertThat(jdbc.queryForObject("select saida_real is null from public.patio_atividades where id=?",
+                Boolean.class, atividadeRecebida)).isTrue();
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='RECEBIDA'
+                """, Integer.class, oficina.empresaId(), atividadeRecebida)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo in ('CANCELADA','ENTREGUE')
+                """, Integer.class, oficina.empresaId(), atividadeRecebida)).isZero();
+        mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recepcoes.length()").value(1));
+
+        mvc.perform(delete("/v1/patio/atividades/{id}", atividadeSemRecepcao)
+                        .param("versao", "0")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select estado from public.patio_atividades where empresa_id=? and id=?",
+                String.class, oficina.empresaId(), atividadeSemRecepcao)).isEqualTo("CANCELADA");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='CANCELADA'
+                """, Integer.class, oficina.empresaId(), atividadeSemRecepcao)).isEqualTo(1);
+    }
+
+    @Test
     void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
         long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");

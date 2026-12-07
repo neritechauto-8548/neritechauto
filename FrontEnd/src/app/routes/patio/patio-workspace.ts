@@ -72,6 +72,7 @@ export class PatioWorkspaceComponent implements OnInit, OnDestroy {
   get selectedDiary(){return this.diaries.find(d=>d.id===this.selectedDiaryId)??null;}
   get podeRegistrarRecepcao():boolean{return !!(this.permissions.getPermission('ADMIN')||this.permissions.getPermission('OS_EDITAR'));}
   get podeRegistrarEntrega():boolean {const activity=this.detail;return this.podeRegistrarRecepcao&&!!activity&&activity.estado==='ATIVA'&&!!activity.recepcaoRealEm&&!activity.saidaReal&&(activity.ordemServicoId==null||activity.ordemStatusCodigo==='PRONTO_RETIRADA');}
+  get podeCancelarAtividade():boolean {return !!this.detail&&this.detail.estado==='ATIVA'&&!this.detail.recepcaoRealEm;}
   get currentTitle():string {return this.view==='calendario'?'Calendário':this.view==='diario'?'Diário':'Gestão de Pátio';}
   private localStamp(date:Date):string {const pad=(n:number)=>String(n).padStart(2,'0');return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;}
   private serverStamp(value:string):string {return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)?`${value}:00`:value;}

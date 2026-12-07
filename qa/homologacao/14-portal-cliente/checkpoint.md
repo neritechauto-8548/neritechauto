@@ -562,3 +562,14 @@
 - **Matriz:** CT-PAT-012 `APROVADO`; **101/168 aplicáveis aprovados, 66 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Ambiente:** API/DB executados em PostgreSQL Testcontainers efêmero; sem escrita em DEV persistente, HML ou PRD.
 - **Próximo controle executável:** CT-PAT-013 — cancelamento sob custódia preserva guarda.
+
+### Continuidade — CT-PAT-013, cancelamento sob custódia preserva guarda, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto `83b6b831`; alterações locais legítimas de outros módulos continuam preservadas e fora deste lote.
+- **Regra/correção:** a causa era o `DELETE` de atividade ativa atualizar o estado para `CANCELADA` sem consultar eventos de custódia. Agora a operação bloqueia a linha e rejeita cancelamento quando existe evento `RECEBIDA` ou `ENTREGUE`, serializando a checagem com os fluxos de recepção e entrega. A tela não oferece cancelamento enquanto o veículo está sob custódia e orienta a registrar a entrega real.
+- **Validação API/DB:** `PortalConviteIntegrationTest#cancelamentoDeAtividadeComVeiculoRecebidoPreservaCustodia` passou 1/1 em PostgreSQL 16.16/Testcontainers e Flyway V394; método 45,56 s, Maven 1m05s. Cancelar após recepção retornou 409 sem alterar estado/saída/evento; a recepção permaneceu visível no endpoint Portal. Atividade ainda não recebida foi cancelada normalmente e auditada.
+- **Validação frontend:** teste de componente do Pátio passou 14/14; build Angular completo passou em 71,177 s, com avisos de Sass e orçamento de estilos existentes em outras áreas.
+- **Evidência:** `evidencias/l3-ct-pat-013-cancelamento-custodia.md`.
+- **Matriz:** CT-PAT-013 `APROVADO`; **102/168 aplicáveis aprovados, 65 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** integração Testcontainers efêmera; sem escrita persistente em DEV/HML/PRD. Nenhuma migration adicionada neste controle.
+- **Próximo controle executável:** CT-PAT-014 — saída prevista não é saída real.
