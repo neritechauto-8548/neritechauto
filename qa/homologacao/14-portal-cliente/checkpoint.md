@@ -752,3 +752,13 @@
 - **Ambiente:** Testcontainers descartável, migrations até V394; nenhuma escrita persistente DEV/HML/PRD, sem migration nova.
 - **Publicação:** implementação e teste no commit `735c5db3`, push confirmado em `origin/neritech/master`.
 - **Próximo controle executável:** CT-PAT-031 — Jasper sem dados de outras empresas.
+
+### Continuidade — CT-PAT-031, Jasper sem dados de outras empresas, 07/12/2026
+
+- **Base/branch:** `neritech/master`, implementação CT-PAT-030 publicada em `735c5db3`; checkpoint documental remoto `ceca02d8`.
+- **Critério:** o comprovante Jasper de uma entrega contém somente dados da oficina, cliente, veículo e evento autorizados; canários persistidos de outra empresa não podem aparecer no documento.
+- **Validação API/DB:** `PortalConviteIntegrationTest#comprovanteEntregaPdfExigeEventoDeSaidaRealEVinculoAoVeiculo` passou 1/1, sem falhas/erros, em PostgreSQL 16.16/Testcontainers; método 43,88 s, Maven 52,839 s; Flyway V394. Uma segunda oficina foi criada com nome e veículo-canário. O texto extraído do comprovante autorizado não continha nenhum dos canários. A consulta de produção escopa os dados por empresa, cliente, veículo e evento `ENTREGUE`, e o Jasper recebe parâmetros explícitos. Evento inexistente, veículo não vinculado e empresa diferente retornaram 404; sessão ausente retornou 401.
+- **Playwright:** evidência autenticada do CT-PAT-030 foi reutilizada: login Portal real, backend Spring, Next.js/Chromium e download do PDF via BFF. O controle CT-PAT-031 alterou somente o cenário/as afirmações do teste de integração, sem modificar API, BFF, tela ou template; por isso repetir o E2E não acrescentaria cobertura útil.
+- **Evidência/matriz:** `evidencias/l3-ct-pat-031-jasper-sem-dados-alheios.md`; captura do fluxo BFF já inspecionada em `evidencias/ui/portal-ct-pat-030-entrega-real.png`. CT-PAT-031 `APROVADO`; **120/168 aplicáveis aprovados, 47 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** somente PostgreSQL Testcontainers descartável, migrations até V394; nenhuma escrita persistente em DEV/HML/PRD.
+- **Próximo controle executável:** CT-PAT-032 — fluxo mobile com login real.

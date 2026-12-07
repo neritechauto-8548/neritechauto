@@ -2043,6 +2043,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.entregas", org.hamcrest.Matchers.hasSize(1)))
                 .andExpect(jsonPath("$.entregas[0].id").value(Long.toString(eventoId)))
                 .andExpect(jsonPath("$.entregas[0].entregueEm").value(entregueEm.toString()));
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-PAT31-JASPER");
+        String canarioEmpresaAlheia = "CTPAT31_EMPRESA_ALHEIA_" + outraOficina.empresaId();
+        String canarioVeiculoAlheio = "CTPAT31_VEICULO_ALHEIO_" + outraOficina.empresaId();
+        jdbc.update("update public.empresa set nome_fantasia=?,razao_social=? where id=?",
+                canarioEmpresaAlheia, canarioEmpresaAlheia, outraOficina.empresaId());
+        criarVeiculo(outraOficina, "PAT31OUT", canarioVeiculoAlheio, "Modelo de outra empresa");
         var respostaPdf = mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
                         veiculoId, eventoId)
                         .header("Authorization", "Bearer " + oficina.credencial())
@@ -2067,7 +2073,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 "Documento emitido a partir do evento físico de entrega registrado pela oficina.",
                 "Oficina", "PAT3001", "Marca Entrega Modelo Entrega",
                 formatoComprovante.format(entregueEm), Long.toString(eventoId));
-        assertThat(texto).doesNotContain(previsaoFutura.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        assertThat(texto).doesNotContain(previsaoFutura.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                canarioEmpresaAlheia, canarioVeiculoAlheio, "Modelo de outra empresa");
 
         mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
                         veiculoId, Long.MAX_VALUE)
@@ -2079,7 +2086,6 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + oficina.credencial())
                         .header("X-Portal-Vinculo", oficina.vinculoId()))
                 .andExpect(status().isNotFound());
-        PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-PAT30-COMPROVANTE");
         mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
                         veiculoId, eventoId)
                         .header("Authorization", "Bearer " + outraOficina.credencial())
