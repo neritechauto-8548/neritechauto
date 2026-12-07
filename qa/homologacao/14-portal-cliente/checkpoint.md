@@ -260,3 +260,14 @@
 - **Totais:** **72/168 critérios aplicáveis APROVADOS; 96 PENDENTES; 2 NÃO APLICÁVEIS** (170 controles canônicos). O Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 05–07, 15, 17, 19–23, 37–42 foram usadas para inventário de rota, rastreabilidade, escopo, isolamento, segurança e documentação; seções de detalhe visual/fluxo ficam fora por não haver recurso de detalhe.
 - **Próximo controle executável:** CT-ISO-006 — troca de oficina limpa os dados visíveis na UI.
+
+### Continuidade — CT-ISO-006, troca de oficina limpa dados da UI, 07/12/2026 07:06 UTC
+
+- **Base:** commit publicado `7d7e1958`, branch `neritech/master`.
+- **Validação:** Playwright real autenticou uma conta com duas oficinas, selecionou A, reteve a resposta de seleção B e confirmou que a área principal, o título e o veículo A foram removidos do DOM durante a transição. Depois da resposta, somente o veículo da oficina B foi exibido. BFF retornou HTTP 200 com total 1 e a placa B; PostgreSQL confirmou os dois veículos sob suas respectivas empresas e clientes.
+- **Teste:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; PostgreSQL 16/Testcontainers, Flyway V390; teste 70,35 s, Maven 1 min 14 s, Spring 29,03 s, migrations 2,95 s. `node --check`, `git diff --check` e `npm run typecheck` passaram.
+- **Capturas:** `evidencias/ui/portal-troca-oficina-contexto-limpo.png` e `evidencias/ui/portal-troca-oficina-oficina-b.png`; detalhes em `evidencias/l2-ct-iso-006-troca-oficina.md`.
+- **Matriz:** CT-ISO-006 `APROVADO`; total **73/168 aplicáveis aprovados, 95 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Sem mudança em código de produção. O Portal permanece NO-GO integral.
+- **Tentativas:** duas execuções iniciais falharam por fixture duplicada e seletor de texto exato incompatível com o DOM; ambas foram corrigidas e o terceiro reteste passou. Não houve defeito de produto.
+- **Escopo/aplicabilidade:** seções 01–07, 12, 14, 17–27, 30, 32 e 36–42 aplicáveis; demais seções justificadas como não aplicáveis na evidência do controle. Apenas PostgreSQL efêmero de DEV/testes foi usado.
+- **Próximo controle executável:** CT-ISO-007 — abas concorrentes não misturam contextos.

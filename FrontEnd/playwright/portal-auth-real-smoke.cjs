@@ -48,6 +48,12 @@ async function main() {
   const confirmationEmailToken = process.env.PORTAL_E2E_CONFIRM_EMAIL_TOKEN;
   const confirmationEmailOldCredential = process.env.PORTAL_E2E_CONFIRM_EMAIL_OLD_CREDENTIAL;
   const confirmationEmailScreenshot = process.env.PORTAL_E2E_CONFIRM_EMAIL_SCREENSHOT;
+  const officeSwitchVinculoA = process.env.PORTAL_E2E_OFFICE_SWITCH_VINCULO_A;
+  const officeSwitchVinculoB = process.env.PORTAL_E2E_OFFICE_SWITCH_VINCULO_B;
+  const officeSwitchPlateA = process.env.PORTAL_E2E_OFFICE_SWITCH_PLATE_A;
+  const officeSwitchPlateB = process.env.PORTAL_E2E_OFFICE_SWITCH_PLATE_B;
+  const officeSwitchClearedScreenshot = process.env.PORTAL_E2E_OFFICE_SWITCH_CLEARED_SCREENSHOT;
+  const officeSwitchResultScreenshot = process.env.PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
@@ -55,7 +61,8 @@ async function main() {
       recoveryEmail && recoveryUnknownEmail && recoveryOldCredential && resetValidToken && resetExpiredToken && resetPassword &&
       resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot &&
       changeEmail && changePassword && changeEmailTarget && changeEmailScreenshot && confirmationEmailToken &&
-      confirmationEmailOldCredential && confirmationEmailScreenshot,
+      confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
+      officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -246,7 +253,53 @@ async function main() {
     }
     const acceptedInviteSession = await page.request.get(`${baseURL}/api/portal/sessao`);
     assert.equal(acceptedInviteSession.status(), 200, 'Accepting an existing-account invitation must establish an authenticated Portal session.');
-    assert.equal((await acceptedInviteSession.json()).conta.email, inviteEmail, 'The accepted invitation must belong to the invited identity.');
+    const acceptedSessionData = await acceptedInviteSession.json();
+    assert.equal(acceptedSessionData.conta.email, inviteEmail, 'The accepted invitation must belong to the invited identity.');
+    assert.deepEqual(acceptedSessionData.oficinas.map(office => office.vinculoId).sort(),
+      [officeSwitchVinculoA, officeSwitchVinculoB].sort(), 'The authenticated customer must have both active office links.');
+    const officeSelector = page.getByLabel('Selecionar oficina');
+    await expect(officeSelector).toBeVisible();
+    await officeSelector.selectOption(officeSwitchVinculoA);
+    await expect(officeSelector).toHaveValue(officeSwitchVinculoA);
+    await page.goto(`${baseURL}/veiculos`);
+    await expect(page.getByText(officeSwitchPlateA)).toBeVisible();
+    await expect(page.getByText(officeSwitchPlateB)).toHaveCount(0);
+
+    let releaseOfficeSwitch;
+    let notifyOfficeSwitchPaused;
+    const officeSwitchPaused = new Promise(resolve => { notifyOfficeSwitchPaused = resolve; });
+    const releaseOfficeSwitchRequest = new Promise(resolve => { releaseOfficeSwitch = resolve; });
+    const officeSwitchPath = `**/api/portal/oficinas/${officeSwitchVinculoB}/selecionar`;
+    await page.route(officeSwitchPath, async route => {
+      notifyOfficeSwitchPaused();
+      await releaseOfficeSwitchRequest;
+      await route.continue();
+    });
+    const officeSwitchAction = officeSelector.selectOption(officeSwitchVinculoB);
+    await officeSwitchPaused;
+    try {
+      await expect(page.locator('.portal-vehicle-card')).toHaveCount(0);
+      await expect(page.getByText(officeSwitchPlateA)).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Meus veículos' })).toHaveCount(0);
+      await page.screenshot({ path: officeSwitchClearedScreenshot, fullPage: true });
+    } finally {
+      releaseOfficeSwitch();
+      await officeSwitchAction;
+      await page.unroute(officeSwitchPath);
+    }
+    await expect(officeSelector).toHaveValue(officeSwitchVinculoB);
+    await expect(page.getByText(officeSwitchPlateB)).toBeVisible();
+    await expect(page.getByText(officeSwitchPlateA)).toHaveCount(0);
+    await page.screenshot({ path: officeSwitchResultScreenshot, fullPage: true });
+    const officeBVehicles = await page.request.get(`${baseURL}/api/portal/veiculos?page=0&size=20`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(officeBVehicles.status(), 200, 'The selected office vehicle list must remain available through the authenticated BFF.');
+    const officeBVehiclePage = await officeBVehicles.json();
+    assert.equal(officeBVehiclePage.total, 1, 'The selected office must return only its own synthetic vehicle.');
+    assert.equal(officeBVehiclePage.items[0].placa, officeSwitchPlateB);
+    assert.equal(officeBVehiclePage.items.some(vehicle => vehicle.placa === officeSwitchPlateA), false,
+      'A vehicle from the previous office must not leak into the selected office list.');
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await page.waitForURL((url) => url.pathname === '/login');
     await page.locator('#email').fill(noInviteEmail);

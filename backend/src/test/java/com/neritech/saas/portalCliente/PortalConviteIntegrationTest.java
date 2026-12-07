@@ -1128,6 +1128,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String adminConvite = login(empresaConvite, "admin-convite-pw-" + empresaConvite + "@example.invalid", "ADMIN");
         String vinculoConvite = emitirConvite(adminConvite, empresaConvite, clienteConvite, oficina.email());
         String tokenConvite = tokenOutbox(Long.parseLong(vinculoConvite));
+        String placaOficinaA = "PW12345";
+        String placaOficinaB = "PWB" + Long.toString(empresaConvite, 36).toUpperCase();
+        criarVeiculo(new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite, oficina.email(), oficina.senha(),
+                oficina.credencial(), adminConvite), placaOficinaB, "Marca Escritório B", "Modelo Escritório B");
         String emailIdentidadeDiferente = "outra-identidade-pw-" + empresaConvite + "@example.invalid";
         String senhaIdentidadeDiferente = "frase externa de identidade diferente 2026";
         jdbc.update("""
@@ -1213,6 +1217,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path recoveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-recuperacao-resposta-neutra.png");
         Path emailChangeScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-alteracao-email-reautenticacao.png");
         Path emailConfirmedScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-alteracao-email-confirmada.png");
+        Path officeSwitchClearedScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-troca-oficina-contexto-limpo.png");
+        Path officeSwitchResultScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-troca-oficina-oficina-b.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1297,6 +1303,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_CONFIRM_EMAIL_TOKEN", tokenConfirmacaoEmail);
             playwrightBuilder.environment().put("PORTAL_E2E_CONFIRM_EMAIL_OLD_CREDENTIAL", sessaoAnteriorEmailConfirmacao);
             playwrightBuilder.environment().put("PORTAL_E2E_CONFIRM_EMAIL_SCREENSHOT", emailConfirmedScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_VINCULO_A", oficina.vinculoId());
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_VINCULO_B", vinculoConvite);
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_A", placaOficinaA);
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_B", placaOficinaB);
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_CLEARED_SCREENSHOT", officeSwitchClearedScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT", officeSwitchResultScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -1317,6 +1329,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(recoveryScreenshot)).isTrue();
             assertThat(Files.exists(emailChangeScreenshot)).isTrue();
             assertThat(Files.exists(emailConfirmedScreenshot)).isTrue();
+            assertThat(Files.exists(officeSwitchClearedScreenshot)).isTrue();
+            assertThat(Files.exists(officeSwitchResultScreenshot)).isTrue();
+            assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
+                    Integer.class, empresaConvite, clienteConvite, placaOficinaB)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
+                    Integer.class, oficina.empresaId(), oficina.clienteId(), placaOficinaA)).isEqualTo(1);
             assertThat(Files.exists(receiptScreenshot)).isTrue();
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
             assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
