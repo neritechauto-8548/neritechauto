@@ -506,3 +506,12 @@
 - **Ambiente:** sem migration ou escrita persistente; Testcontainers efêmero.
 - **Git:** código, testes e evidências publicados no commit `170961a5` em `neritech/master`.
 - **Próximo controle independente:** CT-PAT-008 — etapas não aplicáveis omitidas.
+
+### Continuidade — CT-PAT-008, omissão de etapas sem evidência, 07/12/2026
+
+- **Base/branch:** checkpoint `531be0fd`, branch `neritech/master`.
+- **Critério:** estados não aplicáveis à lista não podem ser inferidos: aprovação expirada/ausente, ausência de produto aprovado, status customizado apesar de aprovação registrada, execução sem cronômetro e execução finalizada são omitidos. Fallback de status desconhecido `EM_ATENDIMENTO` fica rastreado separadamente no CT-PAT-026.
+- **Evidências reaproveitadas sem repetição:** CT-PAT-006 API 1/1 (exatamente dois estados válidos; status sem prova/customizado e tenant cruzado omitidos); CT-PAT-007 API 1/1 (cronômetro ausente/finalizado e tenant cruzado omitidos); Playwright autenticado 1/1 (somente estados respaldados, viewport 390/640 sem overflow). Nenhuma alteração posterior afetou esses resultados.
+- **Evidência:** `evidencias/l3-ct-pat-008-etapas-nao-aplicaveis.md` e captura `evidencias/ui/portal-servicos-andamento-validado.png`.
+- **Matriz:** CT-PAT-008 `APROVADO`; total **97/168 aplicáveis aprovados, 70 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Próximo controle executável:** CT-PAT-009 — conclusão técnica não equivale a entrega.
