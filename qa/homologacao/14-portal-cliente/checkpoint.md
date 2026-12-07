@@ -681,3 +681,14 @@
 - **Matriz:** CT-PAT-024 `APROVADO`; **113/168 critérios aplicáveis aprovados, 54 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente DEV/HML/PRD. Sem alteração de produção ou migration.
 - **Próximo controle executável:** CT-PAT-025 — previsão ausente/atrasada fiel ao estado real.
+
+### Continuidade — CT-PAT-025, previsão ausente/atrasada fiel, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após CT-PAT-024; Portal continua em DEV isolado.
+- **Análise/implementação:** a decisão oficial da tela Meus serviços permite previsão somente quando informada e proíbe inventar prazo ou percentual. A API agora projeta `ordens_servico.data_promessa`; o contrato BFF valida valor opcional; a tela identifica a previsão informada e comunica claramente quando ela não existe.
+- **Validação API/DB:** `PortalConviteIntegrationTest#previsaoAusenteOuAtrasadaPermaneceFielAoRegistroDaOs` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 40,33 s, Maven 48,561 s. Duas OS PRONTO_RETIRADA mantiveram `data_entrega` nula; `data_promessa` nula continuou nula e a data vencida retornou sem alteração. O Portal não mudou status nem criou evento de entrega.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 com sessão real, Spring, Next.js e Chromium; método 98,23 s, Maven 102 s. Previsão vencida e cenário sem previsão apareceram em Meus serviços; viewports 390 px e 640 px passaram. Captura inspecionada.
+- **Evidência:** `evidencias/l3-ct-pat-025-previsao-fiel.md` e `evidencias/ui/portal-servicos-andamento-validado.png`.
+- **Matriz:** CT-PAT-025 `APROVADO`; **114/168 critérios aplicáveis aprovados, 53 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Ambiente:** somente PostgreSQL/Testcontainers efêmero; sem escrita persistente DEV/HML/PRD e sem migration.
+- **Próximo controle executável:** CT-PAT-026 — status customizado sem mapeamento não inventa etapa.

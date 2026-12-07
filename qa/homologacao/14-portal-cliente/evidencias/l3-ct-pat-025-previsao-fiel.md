@@ -1,0 +1,9 @@
+# CT-PAT-025 — previsão de entrega ausente ou vencida
+
+- **Status:** APROVADO.
+- **Critério verificável:** para `ordens_servico.data_promessa` nula, a tela informa que a oficina ainda não registrou uma previsão; quando a data persistida está no passado, o Portal apresenta essa mesma data. A previsão não cria evento de entrega nem altera o status real.
+- **Implementação:** `PortalServicoService` inclui `os.data_promessa` na projeção autorizada de andamentos. O contrato do BFF valida a data local opcional; “Meus serviços” mostra “Previsão informada pela oficina” ou “A oficina ainda não informou uma previsão de entrega.” Nenhuma data é calculada ou substituída no Portal.
+- **API/PostgreSQL:** `PortalConviteIntegrationTest#previsaoAusenteOuAtrasadaPermaneceFielAoRegistroDaOs` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 40,33 s, Maven 48,561 s. Duas OS `PRONTO_RETIRADA` mantiveram `data_entrega` nula: uma sem `data_promessa`, outra com data um dia vencida. A resposta do Portal preservou `null` e a data original; ambas permaneceram `PRONTO_RETIRADA`. PostgreSQL confirmou os mesmos valores.
+- **Playwright autenticado:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1 com sessão real, backend Spring, Next.js e Chromium; método 98,23 s, Maven 102 s. O cenário validou a data vencida e a ausência de previsão na tela, além dos estados de aprovação, peças, execução e retirada. A mesma tela passou as verificações nos viewports 390 px e 640 px.
+- **Evidência visual:** `evidencias/ui/portal-servicos-andamento-validado.png`, captura do Playwright inspecionada. Capturas preexistentes foram restauradas após a execução; esta captura registra o estado atualizado da tela.
+- **Ambiente:** somente PostgreSQL/Testcontainers efêmero com dados sintéticos; nenhuma escrita em DEV persistente, HML ou PRD. Sem migration nova.
