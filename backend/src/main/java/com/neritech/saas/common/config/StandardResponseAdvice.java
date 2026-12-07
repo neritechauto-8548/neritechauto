@@ -18,6 +18,7 @@ public class StandardResponseAdvice implements ResponseBodyAdvice<Object> {
     private final List<String> exclusions = List.of(
             "/v3/api-docs",
             "/swagger-ui",
+            "/v1/portal",
             "/auth",
             "/v1/assinatura/webhook",
             "/v1/ordens-servico/nfe",

@@ -3,6 +3,7 @@ package com.neritech.saas.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -25,9 +26,11 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.core.annotation.Order;
 import com.neritech.saas.backoffice.security.BackofficeSessionFilter;
+import com.neritech.saas.portalCliente.auth.PortalSessionAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.util.Arrays;
@@ -42,11 +45,45 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final UserDetailsService userDetailsService;
     private final BackofficeSessionFilter backofficeSessionFilter;
+    private final PortalSessionAuthenticationFilter portalSessionAuthenticationFilter;
     @Value("${neritech.cors.allowed-origins:}")
     private String corsAllowedOrigins;
 
     @Bean
     @Order(1)
+    public SecurityFilterChain portalSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher("/v1/portal/**")
+            .csrf(AbstractHttpConfigurer::disable)
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(
+                    "/v1/portal/auth/login",
+                    "/v1/portal/auth/convite/validar",
+                    "/v1/portal/auth/ativar",
+                    "/v1/portal/auth/recuperar",
+                    "/v1/portal/auth/redefinir"
+                ).permitAll()
+                .anyRequest().authenticated()
+            )
+            .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(portalSessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
+
+    @Bean
+    public FilterRegistrationBean<PortalSessionAuthenticationFilter> portalSessionFilterRegistration(
+            PortalSessionAuthenticationFilter filter) {
+        FilterRegistrationBean<PortalSessionAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain backofficeSecurityFilterChain(HttpSecurity http) throws Exception {
         http
             .securityMatcher("/v1/backoffice/**")
@@ -65,7 +102,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    @Order(2)
+    @Order(3)
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -133,6 +170,7 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Primary
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);
     }
@@ -146,7 +184,7 @@ public class SecurityConfig {
             .filter(origin -> !origin.isEmpty())
             .toList());
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "X-Tenant-Id", "X-Tenant-Header", "X-Importacao-Arquivo"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin", "X-Tenant-Id", "X-Tenant-Header", "X-Portal-Vinculo", "X-Importacao-Arquivo"));
         configuration.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition", "X-Tenant-Id"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

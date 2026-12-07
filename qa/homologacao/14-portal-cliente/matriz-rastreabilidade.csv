@@ -25,7 +25,7 @@
 "CT-ID-024","CA-PORT-ID-07","RF-PORT-ID-005","D11 / 01","API + DB + E2E","Concorrência não duplica e-mail","PENDENTE","",""
 "CT-ID-025","CA-PORT-ID-07","RF-PORT-ID-005","D11 / 01","API + DB + E2E","Canal anterior notificado e credenciais pertinentes invalidadas","PENDENTE","",""
 "CT-ID-026","CA-PORT-ID-07","RF-PORT-ID-005","D11 / 01","API + DB + E2E","Senha atual incorreta é negada","PENDENTE","",""
-"CT-ID-027","CA-PORT-ID-08","RN-PORT-ID-003","D01/D11 / 01","API + DB","Logout revoga sessão no servidor","PENDENTE","",""
+"CT-ID-027","CA-PORT-ID-08","RN-PORT-ID-003","D01/D11 / 01","API + DB","Logout revoga sessão no servidor","APROVADO","Logout revogou a sessão no banco e a credencial deixou de autorizar GET /sessao.","evidencias/l1a-auth-api.md"
 "CT-ID-028","CA-PORT-ID-08","RN-PORT-ID-003","D01/D11 / 01","API + DB","Expiração absoluta e por inatividade é aplicada","PENDENTE","",""
 "CT-ID-029","CA-PORT-ID-08","RN-PORT-ID-003","D01/D11 / 01","API + DB","Contexto revogado não autoriza dados","PENDENTE","",""
 "CT-ID-030","CA-PORT-ID-08","RN-PORT-ID-003","D01/D11 / 01","API + DB","Credencial de outro aplicativo é negada","PENDENTE","",""

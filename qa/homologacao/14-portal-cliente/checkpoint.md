@@ -25,3 +25,14 @@
 | Data | Lote | Resultado |
 | --- | --- | --- |
 | 06/12/2026 | L0 | Fonte e baseline confirmadas; ambiente DEV identificado; matriz 170 CT e catálogo de aplicabilidade 42 registrados. |
+| 07/12/2026 | L1-A | Implementada base isolada de sessão, login, logout, limitação de tentativas e V387 aditiva; 3 testes MockMvc/PostgreSQL Testcontainers aprovados; CT-ID-027 aprovado. Banco DEV não migrado. |
+
+## Checkpoint atual — 07/12/2026
+
+- **Branch/HEAD:** `neritech/master`, commit-base `35ad9967`; alterações do Portal L1-A estão em lote incremental no worktree.
+- **Ambiente após retomada:** PostgreSQL DEV continua em `127.0.0.1:5434/nerisys`, V386, saudável. O backend Spring, Angular e Portal estavam parados após o reinício do executor. Nenhum serviço foi iniciado nesta etapa e nenhuma migration foi aplicada no DEV.
+- **V387 isolada:** aplicada com sucesso pelo Flyway no PostgreSQL efêmero Testcontainers. Ela cria as tabelas de conta, vínculo, convite, sessão, tokens, tentativas, auditoria e outbox. Nenhum dado de cliente DEV foi consultado ou alterado.
+- **Código L1-A:** cadeia `/v1/portal/**` independente do JWT interno; sessão opaque de 256 bits com apenas digest persistido; autenticação com Argon2id dedicado; BCrypt interno mantido como encoder primário; resposta de API sem envelope para preservar o contrato do Portal; contador de falhas usa transação separada para persistir mesmo quando login retorna 401; tenant interceptor exclui a API Portal.
+- **Testes/evidências:** `evidencias/l1a-auth-api.md`; execução `bash scripts/dev/test-backend.sh -Dtest=PortalAuthIntegrationTest` passou com 3/3. CT-ID-027 aprovado. Os demais CT permanecem pendentes porque seus critérios completos (incluindo E2E, conta inativa, convites, recuperação e bloqueio de tentativas) ainda não foram provados.
+- **Próxima etapa:** implementar emissão/validação/consumo de convites, ativação e sessão para conta existente; endpoint de convite interno deverá validar permissão de colaborador, tenant e contato selecionado. Não expor nenhum dado de oficina antes de testar o gate L2.
+- **Status global:** NO-GO integral; 1/170 CT aprovado, 169 pendentes. Nenhum bloqueio permanente identificado.

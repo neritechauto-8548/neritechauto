@@ -55,6 +55,7 @@ public class TenantFilterConfiguration implements WebMvcConfigurer {
                         "/api-docs/**",
                         "/v1/assinatura/webhook",
                         "/api/v1/assinatura/webhook",
+                        "/v1/portal/**",
                         "/v1/ordens-servico/fotos/*/download",
                         "/api/v1/ordens-servico/fotos/*/download"
                 );
