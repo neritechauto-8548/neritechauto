@@ -67,6 +67,7 @@ async function main() {
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
   const patioVehicleId = process.env.PORTAL_E2E_PATIO_VEICULO_ID;
   const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
+  const patioDeliveryScreenshot = process.env.PORTAL_E2E_PATIO_ENTREGA_SCREENSHOT;
   const patioPrivateObservation = process.env.PORTAL_E2E_PATIO_PRIVATE_OBSERVATION;
   const patioPrivateMediaId = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID;
   const patioPrivateMediaName = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME;
@@ -100,7 +101,7 @@ async function main() {
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
-      patioVehicleId && patioReceptionScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
+      patioVehicleId && patioReceptionScreenshot && patioDeliveryScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
       patioPrivateMediaScreenshot && patioPublishedMediaId && patioPublishedMediaName && patioPublishedMediaScreenshot &&
       patioAdminCredential && patioTenantId && patioClientId &&
       serviceDiagnosis && servicePrivate &&
@@ -306,13 +307,14 @@ async function main() {
     await expect(page.getByText('PW12345')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Chegadas confirmadas' })).toBeVisible();
     const receptionHeadings = page.getByRole('heading', { name: 'Veículo recebido pela oficina', exact: true });
-    await expect(receptionHeadings).toHaveCount(2);
+    await expect(receptionHeadings).toHaveCount(3);
     await expect(receptionHeadings.nth(0)).toBeVisible();
     await expect(receptionHeadings.nth(1)).toBeVisible();
+    await expect(receptionHeadings.nth(2)).toBeVisible();
     await expect(page.getByText(patioPrivateObservation, { exact: true })).toHaveCount(0);
     await expect(page.getByText('NOTA INTERNA PLAYWRIGHT NÃO EXPOR', { exact: true })).toHaveCount(0);
     const patioReceiptLinks = page.getByRole('link', { name: 'Baixar comprovante de entrada (PDF)' });
-    await expect(patioReceiptLinks).toHaveCount(2);
+    await expect(patioReceiptLinks).toHaveCount(3);
     const receiptHref = await patioReceiptLinks.first().getAttribute('href');
     assert.match(receiptHref || '', new RegExp(`/api/portal/veiculos/${patioVehicleId}/recepcoes/\\d+/comprovante\\?vinculo=`),
       'A tela deve vincular o download a um evento real e ao vínculo selecionado.');
@@ -327,10 +329,28 @@ async function main() {
     assert(patioReceiptBytes.length > 1000, 'The authorized entry receipt must contain a generated PDF.');
     assert.equal(patioReceiptBytes.toString('latin1').includes(patioPrivateObservation), false,
       'The generated receipt must not disclose internal workshop observations.');
+    const deliveryHeadings = page.getByRole('heading', { name: 'Veículo entregue pela oficina', exact: true });
+    await expect(deliveryHeadings).toHaveCount(1);
+    const deliveryLink = page.getByRole('link', { name: 'Baixar comprovante de entrega (PDF)' });
+    await expect(deliveryLink).toHaveCount(1);
+    const deliveryHref = await deliveryLink.getAttribute('href');
+    assert.match(deliveryHref || '', new RegExp(`/api/portal/veiculos/${patioVehicleId}/entregas/\\d+/comprovante\\?vinculo=`),
+      'A entrega deve vincular o download ao evento real e vínculo selecionado.');
+    const deliveryResponse = await page.request.get(new URL(deliveryHref, baseURL).toString());
+    assert.equal(deliveryResponse.status(), 200, 'The authenticated Portal BFF must issue the authorized delivery receipt.');
+    assert.match(deliveryResponse.headers()['content-type'] || '', /application\/pdf/i);
+    assert.match(deliveryResponse.headers()['cache-control'] || '', /no-store.*private|private.*no-store/i);
+    assert.equal(deliveryResponse.headers()['x-content-type-options'], 'nosniff');
+    assert.match(deliveryResponse.headers()['content-disposition'] || '', /attachment; filename="comprovante-entrega-\d+\.pdf"/);
+    const deliveryBytes = await deliveryResponse.body();
+    assert.equal(deliveryBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+    assert(deliveryBytes.length > 1000, 'The authorized delivery receipt must contain a generated PDF.');
+    await page.screenshot({ path: patioDeliveryScreenshot, fullPage: true });
     const receptionDateTimes = await page.locator('section[aria-label="Chegadas físicas registradas"] time')
       .evaluateAll((times) => times.map((time) => time.getAttribute('datetime')));
-    assert.equal(receptionDateTimes.length, 2, 'Both authorized physical arrivals must appear in history.');
-    assert(receptionDateTimes[0] > receptionDateTimes[1], 'The most recent physical arrival must appear first.');
+    assert.equal(receptionDateTimes.length, 3, 'All authorized physical arrivals must appear in history.');
+    assert(receptionDateTimes[0] > receptionDateTimes[1] && receptionDateTimes[1] > receptionDateTimes[2],
+      'Physical arrivals must appear newest first.');
     await page.screenshot({ path: patioReceptionScreenshot, fullPage: true });
     await expect(page.getByText(patioPrivateMediaName, { exact: true })).toHaveCount(0);
     const patioMediaBff = await page.request.get(`${baseURL}/api/portal/veiculos/${patioVehicleId}/midias`, {
@@ -376,7 +396,7 @@ async function main() {
     });
     assert.equal(patioHistoryBff.status(), 200, 'The portal BFF must return the authorized reception projection.');
     const patioHistoryProjection = await patioHistoryBff.json();
-    assert.equal(patioHistoryProjection.recepcoes.length, 2, 'The BFF must preserve the two authorized receipts.');
+    assert.equal(patioHistoryProjection.recepcoes.length, 3, 'The BFF must preserve the three authorized receipts.');
     assert(patioHistoryProjection.recepcoes[0].recebidaEm > patioHistoryProjection.recepcoes[1].recebidaEm,
       'The BFF must preserve newest-first reception ordering.');
     const patioProjection = JSON.stringify(patioHistoryProjection);
@@ -389,6 +409,15 @@ async function main() {
       assert.equal(Object.hasOwn(patioHistoryProjection, privateField), false,
         `The Portal history projection must omit ${privateField}.`);
     }
+    const patioDeliveriesBff = await page.request.get(`${baseURL}/api/portal/veiculos/${patioVehicleId}/entregas`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(patioDeliveriesBff.status(), 200, 'The Portal BFF must return the authorized physical-delivery projection.');
+    assert.match(patioDeliveriesBff.headers()['cache-control'] || '', /no-store/);
+    const patioDeliveriesProjection = await patioDeliveriesBff.json();
+    assert.equal(patioDeliveriesProjection.entregas.length, 1, 'Only the actual delivered event may be listed.');
+    assert.match(patioDeliveriesProjection.entregas[0].id, /^[1-9]\d{0,18}$/);
+    assert(Number.isFinite(Date.parse(patioDeliveriesProjection.entregas[0].entregueEm)));
     const privateMediaDirect = await page.request.get(
       `${backendURL}/v1/patio/midias/${patioPrivateMediaId}/arquivo`,
       { headers: { Authorization: `Bearer ${portalCredential}`, 'X-Portal-Vinculo': officeSwitchVinculoA } },

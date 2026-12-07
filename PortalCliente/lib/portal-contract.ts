@@ -40,6 +40,12 @@ export type PortalHistoricoRecepcoes = {
   modelo: string | null;
   recepcoes: Array<{ id: string; recebidaEm: string }>;
 };
+export type PortalHistoricoEntregas = {
+  placa: string | null;
+  marca: string | null;
+  modelo: string | null;
+  entregas: Array<{ id: string; entregueEm: string }>;
+};
 export type PortalVeiculoMidia = {
   id: string;
   nomeArquivo: string;
@@ -419,6 +425,25 @@ export function normalizePortalRecepcoes(value: unknown): PortalHistoricoRecepco
     recepcoes.push({ id, recebidaEm });
   }
   return { placa, marca, modelo, recepcoes };
+}
+
+export function normalizePortalEntregas(value: unknown): PortalHistoricoEntregas | null {
+  const source = object(value);
+  if (!source || !Array.isArray(source.entregas) || source.entregas.length > 100) return null;
+  const placa = nullableText(source.placa, 12);
+  const marca = nullableText(source.marca, 255);
+  const modelo = nullableText(source.modelo, 255);
+  if (placa === undefined || marca === undefined || modelo === undefined) return null;
+  const entregas: Array<{ id: string; entregueEm: string }> = [];
+  for (const raw of source.entregas) {
+    const item = object(raw);
+    const id = item ? nullableText(item.id, 19) : undefined;
+    const entregueEm = item ? nullableText(item.entregueEm, 40) : undefined;
+    if (!id || !validId(id) || typeof entregueEm !== 'string' || entregueEm.trim() === '' ||
+        !Number.isFinite(Date.parse(entregueEm))) return null;
+    entregas.push({ id, entregueEm });
+  }
+  return { placa, marca, modelo, entregas };
 }
 
 export function normalizePortalMidias(value: unknown): PortalVeiculoMidia[] | null {

@@ -1978,6 +1978,120 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void comprovanteEntregaPdfExigeEventoDeSaidaRealEVinculoAoVeiculo() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT30-COMPROVANTE-ENTREGA");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT3001", "Marca Entrega", "Modelo Entrega");
+        long outroVeiculoId = criarVeiculo(oficina, "PAT3002", "Marca Outro", "Modelo Outro");
+        long statusPronto = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long ordemId = criarOsComStatus(oficina, veiculoId, "PAT30-" + oficina.empresaId(), statusPronto);
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA comprovante de entrega',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PAT30" + oficina.empresaId());
+        LocalDateTime previsaoFutura = LocalDateTime.now().plusDays(19).withNano(0);
+        long atividadeId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,ordem_servico_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,?,current_timestamp,?,'ATIVA') returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId,
+                statusPronto, ordemId, previsaoFutura);
+
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_eventos where empresa_id=? and atividade_id=? and tipo='ENTREGUE'",
+                Integer.class, oficina.empresaId(), atividadeId)).isZero();
+        mvc.perform(get("/v1/portal/veiculos/{id}/entregas", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.entregas", org.hamcrest.Matchers.hasSize(0)));
+
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        long eventoId = jdbc.queryForObject("""
+                select id from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='ENTREGUE'
+                """, Long.class, oficina.empresaId(), atividadeId);
+        LocalDateTime entregueEm = jdbc.queryForObject("""
+                select data_cadastro from public.patio_atividade_eventos
+                where empresa_id=? and id=? and tipo='ENTREGUE'
+                """, LocalDateTime.class, oficina.empresaId(), eventoId);
+        assertThat(jdbc.queryForObject("""
+                select a.saida_real=os.data_entrega and a.saida_real=e.data_cadastro
+                from public.patio_atividades a
+                join public.ordens_servico os on os.id=a.ordem_servico_id and os.empresa_id=a.empresa_id
+                join public.patio_atividade_eventos e on e.atividade_id=a.id and e.empresa_id=a.empresa_id
+                    and e.tipo='ENTREGUE'
+                where a.empresa_id=? and a.id=?
+                """, Boolean.class, oficina.empresaId(), atividadeId)).isTrue();
+
+        mvc.perform(get("/v1/portal/veiculos/{id}/entregas", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.entregas", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.entregas[0].id").value(Long.toString(eventoId)))
+                .andExpect(jsonPath("$.entregas[0].entregueEm").value(entregueEm.toString()));
+        var respostaPdf = mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
+                        veiculoId, eventoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(Long.toString(eventoId))))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andReturn();
+        byte[] pdf = respostaPdf.getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        PdfReader leitor = new PdfReader(pdf);
+        String texto;
+        try {
+            texto = new PdfTextExtractor(leitor).getTextFromPage(1);
+        } finally {
+            leitor.close();
+        }
+        DateTimeFormatter formatoComprovante = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        assertThat(texto).contains("NERITECH AUTO", "SAÍDA FÍSICA REGISTRADA EM",
+                "Documento emitido a partir do evento físico de entrega registrado pela oficina.",
+                "Oficina", "PAT3001", "Marca Entrega Modelo Entrega",
+                formatoComprovante.format(entregueEm), Long.toString(eventoId));
+        assertThat(texto).doesNotContain(previsaoFutura.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
+                        veiculoId, Long.MAX_VALUE)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
+                        outroVeiculoId, eventoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-PAT30-COMPROVANTE");
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
+                        veiculoId, eventoId)
+                        .header("Authorization", "Bearer " + outraOficina.credencial())
+                        .header("X-Portal-Vinculo", outraOficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/entregas/{eventoId}/comprovante.pdf",
+                        veiculoId, eventoId)
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void observacoesInternasDePatioEOrdemNaoSaoExpostasNoHistoricoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT28-OBSERVACOES-INTERNAS");
         long veiculoId = criarVeiculo(oficina, "PAT2801", "Marca Privacidade", "Modelo Privacidade");
@@ -2908,6 +3022,24 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 oficina.empresaId(), atividadePatioId);
         jdbc.update("update public.patio_atividade_eventos set data_cadastro=current_timestamp - interval '2 days' where empresa_id=? and atividade_id=? and tipo='RECEBIDA'",
                 oficina.empresaId(), atividadePatioAntigaId);
+        long osEntregaHistoricoId = criarOsComStatus(oficina, veiculoId,
+                "PW30E-" + oficina.empresaId(), statusProntoRetiradaPortal);
+        long atividadeEntregaHistoricoId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,ordem_servico_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,?,current_timestamp,current_timestamp + interval '1 day','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioPatioId,
+                statusPatioId, osEntregaHistoricoId);
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeEntregaHistoricoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeEntregaHistoricoId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
         String emailProprietarioAnterior = "proprietario-anterior-" + oficina.empresaId() + "@example.invalid";
         String nomeProprietarioAnterior = "Dono anterior reservado " + oficina.empresaId();
         long clienteAnteriorId = cliente(oficina.empresaId(), emailProprietarioAnterior);
@@ -3094,6 +3226,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
+        Path patioDeliveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-030-entrega-real.png");
         Path patioPrivateMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-022-midias-internas-nao-expostas.png");
         Path patioPublishedMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-023-midia-publicada-autorizada.png");
         Path serviceDiagnosisScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-diagnostico-publicado.png");
@@ -3392,6 +3525,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_VEICULO_ID", Long.toString(veiculoId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_ENTREGA_SCREENSHOT", patioDeliveryScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_OBSERVATION", observacaoPatioInterna);
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID", Long.toString(patioPrivateMediaId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME", patioPrivateMediaName);

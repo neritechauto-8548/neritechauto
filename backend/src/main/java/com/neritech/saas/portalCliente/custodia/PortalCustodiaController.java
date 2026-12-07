@@ -36,6 +36,16 @@ public class PortalCustodiaController {
                 .body(custodiaService.listarRecepcoes(escopo, veiculoId));
     }
 
+    @GetMapping("/{veiculoId}/entregas")
+    public ResponseEntity<PortalHistoricoEntregasResposta> listarEntregas(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @PathVariable long veiculoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(custodiaService.listarEntregas(escopo, veiculoId));
+    }
+
     @GetMapping(value = "/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<byte[]> comprovanteEntradaPdf(
             @AuthenticationPrincipal PortalPrincipal principal,
@@ -47,6 +57,21 @@ public class PortalCustodiaController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=portal-comprovante-entrada-" + eventoId + ".pdf")
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
+    }
+
+    @GetMapping(value = "/{veiculoId}/entregas/{eventoId}/comprovante.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> comprovanteEntregaPdf(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @PathVariable long veiculoId,
+            @PathVariable long eventoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        byte[] pdf = custodiaService.gerarComprovanteEntrega(escopo, veiculoId, eventoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=portal-comprovante-entrega-" + eventoId + ".pdf")
                 .header("X-Content-Type-Options", "nosniff")
                 .contentType(MediaType.APPLICATION_PDF).body(pdf);
     }
