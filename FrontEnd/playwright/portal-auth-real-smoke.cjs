@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { chromium, expect } = require('@playwright/test');
+const { chromium, expect, request } = require('@playwright/test');
 
 async function main() {
   const baseURL = process.env.PORTAL_E2E_BASE_URL;
@@ -8,6 +8,7 @@ async function main() {
   const password = process.env.PORTAL_E2E_PASSWORD;
   const screenshot = process.env.PORTAL_E2E_SCREENSHOT;
   const quoteId = process.env.PORTAL_E2E_ORCAMENTO_ID;
+  const quoteItemIds = process.env.PORTAL_E2E_QUOTE_ITEM_IDS?.split(',').filter(Boolean) || [];
   const quoteScreenshot = process.env.PORTAL_E2E_QUOTE_SCREENSHOT;
   const privateQuoteFieldsScreenshot = process.env.PORTAL_E2E_PRIVATE_FIELDS_SCREENSHOT;
   const privateQuoteObservation = process.env.PORTAL_E2E_PRIVATE_OBSERVATION;
@@ -62,7 +63,7 @@ async function main() {
   const previousOwnerName = process.env.PORTAL_E2E_PREVIOUS_OWNER_NAME;
   const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
-  assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
+  assert(baseURL && email && password && screenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
@@ -79,6 +80,23 @@ async function main() {
     args: ['--no-sandbox'],
   });
   try {
+    const anonymousRequest = await request.newContext();
+    try {
+      const deniedDecision = await anonymousRequest.post(`${baseURL}/api/portal/orcamentos/${quoteId}/decisao`, {
+        headers: { 'X-Portal-Vinculo': officeSwitchVinculoA, 'Idempotency-Key': 'portal-anonymous-smoke-01' },
+        data: {
+          numeroRevisao: 1,
+          itens: quoteItemIds.map(itemId => ({ itemId, decisao: 'APROVAR' })),
+        },
+      });
+      assert.equal(deniedDecision.status(), 401, 'The BFF must reject an unauthenticated quote decision.');
+      assert.match(deniedDecision.headers()['content-type'] || '', /application\/json/i,
+        'An unauthenticated decision must return a JSON error.');
+      assert.equal((await deniedDecision.text()).includes(String(quoteId)), false,
+        'The unauthenticated error must not disclose the quote identifier.');
+    } finally {
+      await anonymousRequest.dispose();
+    }
     const context = await browser.newContext({ locale: 'pt-BR' });
     const page = await context.newPage();
     await page.goto(`${baseURL}/veiculos`);

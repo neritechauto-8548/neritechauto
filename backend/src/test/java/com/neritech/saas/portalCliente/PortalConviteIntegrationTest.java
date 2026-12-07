@@ -1159,6 +1159,24 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String jsonDetalheApiPortal = detalheApiPortal.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(jsonDetalheApiPortal).doesNotContain(observacaoInternaCatalogo, "37.41", "\"custo\"",
                 "instrucoesExecucao", "observacoesInternas", "precoCusto");
+        List<Long> itensOrcamentoPortal = jdbc.query(
+                "select id from itens_proposta_orcamento where proposta_id=? order by ordem, id",
+                (rs, row) -> rs.getLong("id"), orcamentoId);
+        List<Map<String, Object>> itensDecisaoNaoAutorizada = itensOrcamentoPortal.stream()
+                .map(itemId -> Map.<String, Object>of("itemId", itemId, "decisao", "APROVAR")).toList();
+        String payloadDecisaoValido = json.writeValueAsString(Map.of("numeroRevisao", 1,
+                "itens", itensDecisaoNaoAutorizada));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", orcamentoId)
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "portal-unauthenticated-01")
+                        .contentType(MediaType.APPLICATION_JSON).content(payloadDecisaoValido))
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                Integer.class, orcamentoId)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from itens_proposta_orcamento where proposta_id=? and resposta_cliente <> 'PENDENTE'",
+                Integer.class, orcamentoId)).isZero();
+        assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?", String.class, orcamentoId))
+                .isEqualTo("ENVIADO");
         long orcamentoEmRevisaoId = criarOrcamento(oficina, veiculoId, "Revisão em andamento Playwright", true);
         mvc.perform(post("/v1/propostas-orcamento/{id}/revisar", orcamentoEmRevisaoId)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
@@ -1308,6 +1326,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PASSWORD", oficina.senha());
             playwrightBuilder.environment().put("PORTAL_E2E_SCREENSHOT", screenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_ORCAMENTO_ID", Long.toString(orcamentoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_ITEM_IDS",
+                    String.join(",", itensOrcamentoPortal.stream().map(String::valueOf).toList()));
             playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_SCREENSHOT", quoteScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PRIVATE_FIELDS_SCREENSHOT", privateQuoteFieldsScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PRIVATE_OBSERVATION", observacaoInternaCatalogo);
@@ -1388,6 +1408,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
             assertThat(Files.exists(previousOwnerScreenshot)).isTrue();
             assertThat(Files.exists(privateQuoteFieldsScreenshot)).isTrue();
+            assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                    Integer.class, orcamentoId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from itens_proposta_orcamento where proposta_id=? and resposta_cliente='APROVADO'",
+                    Integer.class, orcamentoId)).isEqualTo(itensOrcamentoPortal.size());
             assertThat(jdbc.queryForObject("""
                     select count(*) from historico_proprietarios_veiculos
                     where empresa_id=? and veiculo_id=? and cliente_anterior_id=? and cliente_novo_id=?

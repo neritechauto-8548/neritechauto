@@ -318,6 +318,16 @@
 - **Aplicabilidade:** seções 01–07, 17–23, 25–27, 30, 32 e 36–42 aplicáveis; 08–16, 24, 28–29, 31 e 33–35 não se aplicam à validação de exposição de dados internos em orçamento.
 - **Próximo controle executável:** CT-ISO-012 — decisão sem autorização negada.
 
+### Continuidade — CT-ISO-012, decisão sem autorização negada, 07/12/2026 07:51 UTC
+
+- **Base:** CT-ISO-011 publicado em `949981f4`, branch `neritech/master`.
+- **Validação:** API direta e BFF receberam payload válido com vínculo, mas sem sessão, e responderam HTTP 401. PostgreSQL confirmou zero decisões, itens ainda `PENDENTE` e proposta `ENVIADO`. Depois da autenticação pelo Portal real, uma única decisão válida persistiu e os dois itens foram aprovados.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou, 0 falhas/erros; PostgreSQL 16/Testcontainers, Flyway 9.22.3 até V390; suíte Maven 79,042 s (comando 1 min 26 s), método 43,889 s, Spring 28,425 s, migrations 2,925 s. `node --check` e `git diff --check` passaram.
+- **Evidência:** `evidencias/l2-ct-iso-012-decisao-sem-autorizacao.md`.
+- **Matriz:** CT-ISO-012 `APROVADO`; total **79/168 aplicáveis aprovados, 89 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Sem alteração de código de produção; Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 17–23, 25–27 e 36–42 aplicáveis; 08–16, 24 e 28–35 não se aplicam à autorização da mutação.
+- **Próximo controle executável:** CT-SEC-001 — limites de tentativas efetivos.
+
 ### Continuidade — CT-ISO-007, isolamento de contexto entre abas, 07/12/2026 07:10 UTC
 
 - **Base:** CT-ISO-006 publicado em `5c501cd8`, branch `neritech/master`.
