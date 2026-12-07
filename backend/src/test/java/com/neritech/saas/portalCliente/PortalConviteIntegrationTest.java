@@ -1978,6 +1978,84 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void pedidoDeAgendamentoPorTurnoUsaAgendaSemReservarHorarioEIsolaVeiculo() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("AGD01-PORTAL");
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("AGD01-OUTRA-OFICINA");
+        long veiculoAutorizado = criarVeiculo(oficina, "AGD01A01", "Marca QA", "Modelo autorizado");
+        long veiculoDeTerceiro = criarVeiculo(outraOficina, "AGD01B02", "Marca QA", "Modelo alheio");
+        var dataPreferida = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(3);
+        int agendamentosAntes = jdbc.queryForObject(
+                "select count(*) from public.agd_agendamentos where empresa_id=?", Integer.class, oficina.empresaId());
+        int pedidosAntes = jdbc.queryForObject(
+                "select count(*) from public.agd_lista_espera where empresa_id=? and cliente_id=?",
+                Integer.class, oficina.empresaId(), oficina.clienteId());
+        var body = Map.of("veiculoId", veiculoAutorizado, "servicoDesejado", "Revisão preventiva",
+                "dataPreferida", dataPreferida.toString(), "periodoPreferido", "MANHA",
+                "observacoes", "Verificar ruído ao ligar");
+
+        var criado = mvc.perform(post("/v1/portal/agendamentos/solicitacoes")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.status").value("AGUARDANDO"))
+                .andExpect(jsonPath("$.periodoPreferido").value("MANHA"))
+                .andExpect(jsonPath("$.dataPreferida").value(dataPreferida.toString()))
+                .andExpect(jsonPath("$.veiculoId").value(Long.toString(veiculoAutorizado)))
+                .andExpect(jsonPath("$.servicoDesejado").value("Revisão preventiva"))
+                .andReturn();
+        String id = json.readTree(criado.getResponse().getContentAsString()).path("id").asText();
+        assertThat(id).matches("[1-9][0-9]{0,18}");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.agd_lista_espera
+                where id=? and empresa_id=? and cliente_id=? and veiculo_id=?
+                  and data_preferida=? and periodo_preferido='MANHA'
+                  and servicos_desejados='Revisão preventiva' and status='AGUARDANDO'
+                  and email_contato=? and telefone_contato=''
+                """, Integer.class, Long.parseLong(id), oficina.empresaId(), oficina.clienteId(),
+                veiculoAutorizado, java.sql.Date.valueOf(dataPreferida), oficina.email())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from public.agd_agendamentos where empresa_id=?", Integer.class, oficina.empresaId()))
+                .isEqualTo(agendamentosAntes);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from public.agd_lista_espera where empresa_id=? and cliente_id=?",
+                Integer.class, oficina.empresaId(), oficina.clienteId())).isEqualTo(pedidosAntes + 1);
+
+        mvc.perform(post("/v1/portal/agendamentos/solicitacoes")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("veiculoId", veiculoAutorizado,
+                                "servicoDesejado", "Serviço no passado", "dataPreferida", dataPreferida.minusDays(5).toString(),
+                                "periodoPreferido", "TARDE", "observacoes", ""))))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/v1/portal/agendamentos/solicitacoes")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("veiculoId", veiculoDeTerceiro,
+                                "servicoDesejado", "Serviço de terceiro", "dataPreferida", dataPreferida.toString(),
+                                "periodoPreferido", "TARDE", "observacoes", ""))))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/agendamentos/solicitacoes")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[0].emailContato").doesNotExist())
+                .andExpect(jsonPath("$[0].telefoneContato").doesNotExist())
+                .andExpect(jsonPath("$[0].urgencia").doesNotExist());
+        mvc.perform(post("/v1/portal/agendamentos/solicitacoes")
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(body)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void comprovanteEntregaPdfExigeEventoDeSaidaRealEVinculoAoVeiculo() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT30-COMPROVANTE-ENTREGA");
         statusOSProvisioner.provisionar(oficina.empresaId());
@@ -2915,6 +2993,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         long clienteInternoCompartilhado = cliente(empresaInternaCompartilhada, oficina.email());
         String credencialInternaMesmoEmail = login(empresaInternaCompartilhada, oficina.email(), "ADMIN");
         long veiculoId = criarVeiculo(oficina, "PW12345", "Marca Playwright", "Modelo de teste");
+        java.time.LocalDate dataPreferidaAgendamentoPortal = java.time.LocalDate.now(
+                java.time.ZoneId.of("America/Sao_Paulo")).plusDays(3);
+        String servicoAgendamentoPortal = "Revisão preventiva Playwright";
+        int agendamentosPortalAntes = jdbc.queryForObject(
+                "select count(*) from public.agd_agendamentos where empresa_id=?", Integer.class, oficina.empresaId());
         long ordemDiagnosticoPortalId = jdbc.queryForObject("""
                 insert into public.ordens_servico
                     (empresa_id, numero_os, cliente_id, veiculo_id, tipo_os, valor_total, observacoes_internas)
@@ -3232,6 +3315,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
+        Path appointmentRequestScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-agendamento-pedido-real.png");
         Path patioDeliveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-030-entrega-real.png");
         Path patioMobileDeliveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-032-mobile-entrega.png");
         Path patioPrivateMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-022-midias-internas-nao-expostas.png");
@@ -3531,6 +3615,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_EMAIL", emailProprietarioAnterior);
             playwrightBuilder.environment().put("PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT", previousOwnerScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_VEICULO_ID", Long.toString(veiculoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_AGD_VEICULO_ID", Long.toString(veiculoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_AGD_DATA_PREFERIDA", dataPreferidaAgendamentoPortal.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_AGD_SERVICO", servicoAgendamentoPortal);
+            playwrightBuilder.environment().put("PORTAL_E2E_AGD_SCREENSHOT", appointmentRequestScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_ENTREGA_SCREENSHOT", patioDeliveryScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_MOBILE_ENTREGA_SCREENSHOT", patioMobileDeliveryScreenshot.toString());
@@ -3568,6 +3656,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             String saida = new String(playwright.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(playwright.exitValue()).as("saída Playwright: " + saida).isZero();
             assertThat(Files.exists(screenshot)).isTrue();
+            assertThat(Files.exists(appointmentRequestScreenshot)).isTrue();
             assertThat(Files.exists(mobileScreenshot)).isTrue();
             assertThat(Files.exists(zoomScreenshot)).isTrue();
             assertThat(Files.exists(reviewQuoteScreenshot)).isTrue();
@@ -3601,6 +3690,14 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     Integer.class, empresaConvite, clienteConvite, placaOficinaB)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, oficina.empresaId(), oficina.clienteId(), placaOficinaA)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("""
+                    select count(*) from public.agd_lista_espera
+                    where empresa_id=? and cliente_id=? and veiculo_id=? and data_preferida=?
+                      and periodo_preferido='MANHA' and servicos_desejados=? and status='AGUARDANDO'
+                    """, Integer.class, oficina.empresaId(), oficina.clienteId(), veiculoId,
+                    java.sql.Date.valueOf(dataPreferidaAgendamentoPortal), servicoAgendamentoPortal)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from public.agd_agendamentos where empresa_id=?",
+                    Integer.class, oficina.empresaId())).isEqualTo(agendamentosPortalAntes);
             assertThat(Files.exists(receiptScreenshot)).isTrue();
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
             assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,

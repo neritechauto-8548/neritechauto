@@ -34,6 +34,16 @@ export type PortalVeiculo = {
 };
 
 export type PortalVeiculosPagina = { items: PortalVeiculo[]; page: number; size: number; total: number };
+export type PortalPedidoAgendamento = {
+  id: string;
+  veiculoId: string;
+  dataPreferida: string;
+  periodoPreferido: 'MANHA' | 'TARDE' | 'NOITE' | 'QUALQUER';
+  servicoDesejado: string;
+  observacoes: string | null;
+  status: 'AGUARDANDO' | 'NOTIFICADO' | 'AGENDADO' | 'CANCELADO' | 'EXPIRADO';
+  solicitadaEm: string;
+};
 export type PortalHistoricoRecepcoes = {
   placa: string | null;
   marca: string | null;
@@ -406,6 +416,38 @@ export function normalizePortalVehicles(value: unknown): PortalVeiculosPagina | 
     });
   }
   return { items, page: source.page, size: source.size, total: source.total };
+}
+
+export function normalizePortalPedidoAgendamento(value: unknown): PortalPedidoAgendamento | null {
+  const item = object(value);
+  if (!item) return null;
+  const id = nullableText(item.id, 19);
+  const veiculoId = nullableText(item.veiculoId, 19);
+  const dataPreferida = nullableText(item.dataPreferida, 10);
+  const periodoPreferido = item.periodoPreferido;
+  const servicoDesejado = nullableText(item.servicoDesejado, 500);
+  const observacoes = nullableText(item.observacoes, 2000);
+  const status = item.status;
+  const solicitadaEm = nullableText(item.solicitadaEm, 40);
+  if (!id || !validId(id) || !veiculoId || !validId(veiculoId) || !dataPreferida ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dataPreferida) ||
+      !['MANHA', 'TARDE', 'NOITE', 'QUALQUER'].includes(String(periodoPreferido)) ||
+      !servicoDesejado || !servicoDesejado.trim() || observacoes === undefined ||
+      !['AGUARDANDO', 'NOTIFICADO', 'AGENDADO', 'CANCELADO', 'EXPIRADO'].includes(String(status)) ||
+      !solicitadaEm || !Number.isFinite(Date.parse(solicitadaEm))) return null;
+  return { id, veiculoId, dataPreferida, periodoPreferido: periodoPreferido as PortalPedidoAgendamento['periodoPreferido'],
+    servicoDesejado, observacoes, status: status as PortalPedidoAgendamento['status'], solicitadaEm };
+}
+
+export function normalizePortalPedidosAgendamento(value: unknown): PortalPedidoAgendamento[] | null {
+  if (!Array.isArray(value) || value.length > 100) return null;
+  const pedidos: PortalPedidoAgendamento[] = [];
+  for (const item of value) {
+    const pedido = normalizePortalPedidoAgendamento(item);
+    if (!pedido) return null;
+    pedidos.push(pedido);
+  }
+  return pedidos;
 }
 
 export function normalizePortalRecepcoes(value: unknown): PortalHistoricoRecepcoes | null {

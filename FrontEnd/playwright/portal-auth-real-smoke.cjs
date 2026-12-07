@@ -66,6 +66,10 @@ async function main() {
   const previousOwnerEmail = process.env.PORTAL_E2E_PREVIOUS_OWNER_EMAIL;
   const previousOwnerScreenshot = process.env.PORTAL_E2E_PREVIOUS_OWNER_SCREENSHOT;
   const patioVehicleId = process.env.PORTAL_E2E_PATIO_VEICULO_ID;
+  const appointmentRequestVehicleId = process.env.PORTAL_E2E_AGD_VEICULO_ID;
+  const appointmentRequestDate = process.env.PORTAL_E2E_AGD_DATA_PREFERIDA;
+  const appointmentRequestService = process.env.PORTAL_E2E_AGD_SERVICO;
+  const appointmentRequestScreenshot = process.env.PORTAL_E2E_AGD_SCREENSHOT;
   const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
   const patioDeliveryScreenshot = process.env.PORTAL_E2E_PATIO_ENTREGA_SCREENSHOT;
   const patioMobileDeliveryScreenshot = process.env.PORTAL_E2E_PATIO_MOBILE_ENTREGA_SCREENSHOT;
@@ -102,7 +106,8 @@ async function main() {
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
-      patioVehicleId && patioReceptionScreenshot && patioDeliveryScreenshot && patioMobileDeliveryScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
+      patioVehicleId && appointmentRequestVehicleId && appointmentRequestDate && appointmentRequestService && appointmentRequestScreenshot &&
+      patioReceptionScreenshot && patioDeliveryScreenshot && patioMobileDeliveryScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
       patioPrivateMediaScreenshot && patioPublishedMediaId && patioPublishedMediaName && patioPublishedMediaScreenshot &&
       patioAdminCredential && patioTenantId && patioClientId &&
       serviceDiagnosis && servicePrivate &&
@@ -203,6 +208,38 @@ async function main() {
     const session = await sessionResponse.json();
     assert.equal(session.conta.email, email, 'The authenticated account does not match the invited account.');
     assert.equal(Object.hasOwn(session, 'credencial'), false, 'The browser response must not expose the opaque credential.');
+
+    await page.goto(`${baseURL}/agendamentos`);
+    await expect(page.getByRole('heading', { name: 'Agendamentos' })).toBeVisible();
+    await expect(page.getByText('Este pedido não reserva automaticamente um horário.')).toBeVisible();
+    await page.locator('#agendamento-veiculo').selectOption(appointmentRequestVehicleId);
+    await page.locator('#agendamento-servico').fill(appointmentRequestService);
+    await page.locator('#agendamento-data').fill(appointmentRequestDate);
+    await page.locator('#agendamento-periodo').selectOption('MANHA');
+    await page.locator('#agendamento-observacoes').fill('Confirmar ruído na partida');
+    const [appointmentResponse] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/api/portal/agendamentos' &&
+        response.request().method() === 'POST'),
+      page.getByRole('button', { name: 'Enviar pedido' }).click(),
+    ]);
+    assert.equal(appointmentResponse.status(), 201, 'The authenticated Portal BFF must accept the appointment request.');
+    const appointmentRequest = await appointmentResponse.json();
+    assert.match(appointmentRequest.id || '', /^[1-9]\d{0,18}$/);
+    assert.equal(appointmentRequest.veiculoId, appointmentRequestVehicleId);
+    assert.equal(appointmentRequest.dataPreferida, appointmentRequestDate);
+    assert.equal(appointmentRequest.periodoPreferido, 'MANHA');
+    assert.equal(appointmentRequest.servicoDesejado, appointmentRequestService);
+    assert.equal(appointmentRequest.status, 'AGUARDANDO');
+    await expect(page.getByRole('status')).toContainText('ainda não reserva um horário');
+    await expect(page.getByText(appointmentRequestService, { exact: true })).toBeVisible();
+    const appointmentListResponse = await page.request.get(`${baseURL}/api/portal/agendamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(appointmentListResponse.status(), 200);
+    const appointmentList = await appointmentListResponse.json();
+    assert(appointmentList.some((item) => item.id === appointmentRequest.id),
+      'The request must remain visible in the authenticated Portal list.');
+    await page.screenshot({ path: appointmentRequestScreenshot, fullPage: true });
 
     await page.goto(`${baseURL}/servicos`);
     await expect(page.getByRole('heading', { name: 'Meus serviços' })).toBeVisible();

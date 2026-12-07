@@ -1,0 +1,209 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { CalendarDays, Clock3, Wrench } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { usePortalContext } from '@/components/portal-shell';
+import type { PortalPedidoAgendamento, PortalVeiculo, PortalVeiculosPagina } from '@/lib/portal-contract';
+
+function dataHojeEmSaoPaulo() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${value('year')}-${value('month')}-${value('day')}`;
+}
+
+function formatarData(data: string) {
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+const statusLabel: Record<PortalPedidoAgendamento['status'], string> = {
+  AGUARDANDO: 'Aguardando confirmação da oficina',
+  NOTIFICADO: 'Disponibilidade informada pela oficina',
+  AGENDADO: 'Agendamento realizado',
+  CANCELADO: 'Pedido cancelado',
+  EXPIRADO: 'Pedido expirado',
+};
+
+export default function AgendamentosPage() {
+  const router = useRouter();
+  const { oficina } = usePortalContext();
+  const [veiculos, setVeiculos] = useState<PortalVeiculo[]>([]);
+  const [pedidos, setPedidos] = useState<PortalPedidoAgendamento[]>([]);
+  const [veiculoId, setVeiculoId] = useState('');
+  const [servicoDesejado, setServicoDesejado] = useState('');
+  const [dataPreferida, setDataPreferida] = useState('');
+  const [periodoPreferido, setPeriodoPreferido] = useState<'MANHA' | 'TARDE'>('MANHA');
+  const [observacoes, setObservacoes] = useState('');
+  const [carregando, setCarregando] = useState(true);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [sucesso, setSucesso] = useState('');
+
+  useEffect(() => setDataPreferida(dataHojeEmSaoPaulo()), []);
+
+  useEffect(() => {
+    if (!oficina) return;
+    const controller = new AbortController();
+    async function carregar() {
+      setCarregando(true);
+      setErro('');
+      const headers = { 'X-Portal-Vinculo': oficina!.vinculoId };
+      try {
+        const [pedidosResponse, veiculosResponse] = await Promise.all([
+          fetch('/api/portal/agendamentos', { cache: 'no-store', signal: controller.signal, headers }),
+          fetch('/api/portal/veiculos?page=0&size=100', { cache: 'no-store', signal: controller.signal, headers }),
+        ]);
+        if (pedidosResponse.status === 401 || veiculosResponse.status === 401) {
+          router.replace(`/login?next=${encodeURIComponent('/agendamentos')}`);
+          return;
+        }
+        const [pedidosBody, veiculosBody] = await Promise.all([
+          pedidosResponse.json().catch(() => null), veiculosResponse.json().catch(() => null),
+        ]);
+        if (!pedidosResponse.ok || !Array.isArray(pedidosBody)) {
+          setErro(typeof pedidosBody?.message === 'string' ? pedidosBody.message : 'Não foi possível carregar seus pedidos.');
+          return;
+        }
+        if (!veiculosResponse.ok || !Array.isArray(veiculosBody?.items)) {
+          setErro(typeof veiculosBody?.message === 'string' ? veiculosBody.message : 'Não foi possível carregar seus veículos.');
+          return;
+        }
+        const disponiveis = (veiculosBody as PortalVeiculosPagina).items;
+        setPedidos(pedidosBody as PortalPedidoAgendamento[]);
+        setVeiculos(disponiveis);
+        setVeiculoId((current) => current || disponiveis[0]?.id || '');
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === 'AbortError') return;
+        setErro('Falha de conexão ao carregar seus agendamentos. Tente novamente.');
+      } finally {
+        if (!controller.signal.aborted) setCarregando(false);
+      }
+    }
+    void carregar();
+    return () => controller.abort();
+  }, [oficina, router]);
+
+  async function solicitar(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!oficina || enviando) return;
+    setEnviando(true);
+    setErro('');
+    setSucesso('');
+    try {
+      const response = await fetch('/api/portal/agendamentos', {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Portal-Vinculo': oficina.vinculoId },
+        body: JSON.stringify({ veiculoId, servicoDesejado, dataPreferida, periodoPreferido, observacoes }),
+      });
+      if (response.status === 401) {
+        router.replace(`/login?next=${encodeURIComponent('/agendamentos')}`);
+        return;
+      }
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErro(typeof body?.message === 'string' ? body.message : 'Não foi possível enviar seu pedido. Confira os dados.');
+        return;
+      }
+      setPedidos((anteriores) => [body as PortalPedidoAgendamento, ...anteriores]);
+      setServicoDesejado('');
+      setObservacoes('');
+      setDataPreferida(dataHojeEmSaoPaulo());
+      setSucesso('Pedido enviado. A oficina precisa confirmar pelo Portal; este pedido ainda não reserva um horário.');
+    } catch {
+      setErro('Falha de conexão ao enviar seu pedido. Tente novamente.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className="portal-page">
+      <div className="portal-page-heading">
+        <p className="eyebrow">{oficina?.nome}</p>
+        <h1>Agendamentos</h1>
+        <p className="portal-page-intro">Peça um horário de preferência e acompanhe a resposta da oficina. O horário só é confirmado depois da análise da equipe.</p>
+      </div>
+
+      <Card aria-labelledby="appointment-request-heading" className="portal-empty-card">
+        <CardContent>
+          <span className="portal-icon-tile"><CalendarDays size={20} aria-hidden="true" /></span>
+          <h2 id="appointment-request-heading">Solicitar agendamento</h2>
+          <p>Escolha o veículo, o serviço, uma data e o período de preferência. Este pedido não reserva automaticamente um horário.</p>
+          <form className="portal-appointment-form" onSubmit={(event) => void solicitar(event)}>
+            <label htmlFor="agendamento-veiculo">Veículo autorizado</label>
+            <select id="agendamento-veiculo" required value={veiculoId} onChange={(event) => setVeiculoId(event.target.value)} disabled={carregando || veiculos.length === 0}>
+              {veiculos.length === 0 && <option value="">Nenhum veículo disponível</option>}
+              {veiculos.map((veiculo) => (
+                <option key={veiculo.id} value={veiculo.id}>
+                  {[veiculo.placa, veiculo.marca, veiculo.modelo].filter(Boolean).join(' · ') || 'Veículo autorizado'}
+                </option>
+              ))}
+            </select>
+
+            <label htmlFor="agendamento-servico">Serviço desejado</label>
+            <input id="agendamento-servico" value={servicoDesejado} maxLength={500} required
+              onChange={(event) => setServicoDesejado(event.target.value)} placeholder="Ex.: revisão preventiva" />
+
+            <div className="portal-appointment-fields">
+              <div>
+                <label htmlFor="agendamento-data">Data de preferência</label>
+                <input id="agendamento-data" type="date" value={dataPreferida} min={dataHojeEmSaoPaulo()} required
+                  onChange={(event) => setDataPreferida(event.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="agendamento-periodo">Período</label>
+                <select id="agendamento-periodo" value={periodoPreferido}
+                  onChange={(event) => setPeriodoPreferido(event.target.value as 'MANHA' | 'TARDE')}>
+                  <option value="MANHA">Manhã</option>
+                  <option value="TARDE">Tarde</option>
+                </select>
+              </div>
+            </div>
+
+            <label htmlFor="agendamento-observacoes">Observações <span>(opcional)</span></label>
+            <textarea id="agendamento-observacoes" value={observacoes} maxLength={2000} rows={4}
+              onChange={(event) => setObservacoes(event.target.value)} placeholder="Conte algo que ajude a oficina a entender o pedido." />
+
+            {erro && <div className="portal-error" role="alert">{erro}</div>}
+            {sucesso && <p className="portal-success" role="status">{sucesso}</p>}
+            <Button type="submit" disabled={carregando || enviando || veiculos.length === 0 || !dataPreferida}>
+              {enviando ? 'Enviando pedido…' : 'Enviar pedido'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <section className="portal-appointment-list" aria-labelledby="appointment-history-heading">
+        <h2 id="appointment-history-heading">Pedidos enviados</h2>
+        {carregando && <p className="portal-status" role="status">Carregando pedidos…</p>}
+        {!carregando && !erro && pedidos.length === 0 && <p>Nenhum pedido de agendamento enviado para esta oficina.</p>}
+        {!carregando && pedidos.length > 0 && (
+          <div className="portal-vehicle-list" role="list">
+            {pedidos.map((pedido) => {
+              const veiculo = veiculos.find((item) => item.id === pedido.veiculoId);
+              return (
+                <Card key={pedido.id} role="listitem" aria-label={`Pedido ${formatarData(pedido.dataPreferida)}`}>
+                  <CardContent>
+                    <span className="portal-icon-tile"><Wrench size={20} aria-hidden="true" /></span>
+                    <div className="portal-vehicle-copy">
+                      <h3>{pedido.servicoDesejado}</h3>
+                      <p>{[veiculo?.marca, veiculo?.modelo, veiculo?.placa].filter(Boolean).join(' · ') || 'Veículo autorizado'}</p>
+                      <p><time dateTime={pedido.dataPreferida}>Preferência: {formatarData(pedido.dataPreferida)} · {pedido.periodoPreferido === 'MANHA' ? 'Manhã' : pedido.periodoPreferido === 'TARDE' ? 'Tarde' : 'Outro período'}</time></p>
+                      {pedido.observacoes && <p>{pedido.observacoes}</p>}
+                      <p><Clock3 size={14} aria-hidden="true" /> {statusLabel[pedido.status]}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

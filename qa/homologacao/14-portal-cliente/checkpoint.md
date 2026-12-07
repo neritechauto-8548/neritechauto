@@ -772,3 +772,15 @@
 - **Matriz:** CT-PAT-032 `APROVADO`; **121/168 aplicáveis aprovados, 46 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
 - **Ambiente:** exclusivamente banco Testcontainers efêmero e dados de QA; nenhuma escrita persistente em DEV/HML/PRD, sem alterações de produção ou migrations.
 - **Próximo controle executável:** CT-AGD-001 — pedido de agendamento por turno sem reserva.
+
+### Continuidade — CT-AGD-001 a CT-AGD-003, solicitação de agendamento, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após CT-PAT-032 em `e4b1ca9c`; nenhuma alteração alheia ao Portal foi incluída.
+- **Fonte/critério:** decisão 06 do Portal: o cliente informa oficina/vínculo autorizado, veículo autorizado, serviço e preferência de data e turno; a equipe da oficina analisa a solicitação. O pedido não reserva horário automaticamente.
+- **Implementação:** nova tela `/agendamentos`, BFF Portal com sessão/vínculo/CSRF, endpoint GET/POST com `no-store`, DTO restrito e persistência na `agd_lista_espera`. Veículo é validado por ID, empresa e cliente do vínculo ativo; data passada e turnos fora de manhã/tarde são recusados. Nenhuma escrita em `agd_agendamentos`.
+- **Teste API/DB:** `PortalConviteIntegrationTest#pedidoDeAgendamentoPorTurnoUsaAgendaSemReservarHorarioEIsolaVeiculo` passou 1/1, sem falhas/erros; método 42,47 s, Maven 53,191 s. PostgreSQL 16.16/Testcontainers, Flyway V394. Pedido válido persistiu com cliente/empresa/veículo corretos e status `AGUARDANDO`; email ficou restrito à coluna operacional, e email/telefone/urgência não aparecem no DTO. A contagem de horários reservados não mudou. Data passada retornou 422; veículo de terceiro 404; ausência de sessão 401.
+- **Teste UI autenticado:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1, sem falhas/erros; método 104,2 s, Maven 1 min 53 s. Login real, preenchimento/envio da tela, HTTP 201, status mostrado e releitura pela listagem BFF foram verificados.
+- **Validações:** `PortalCliente` typecheck, `node --check FrontEnd/playwright/portal-auth-real-smoke.cjs` e `git diff --check` passaram. Captura da tela inspecionada em `evidencias/ui/portal-agendamento-pedido-real.png`; capturas preexistentes foram restauradas ao baseline.
+- **Matriz/evidência:** CT-AGD-001, CT-AGD-002 e CT-AGD-003 aprovados individualmente em `evidencias/l3-ct-agd-001-003-pedido-por-turno.md`. Totais: **124/168 aplicáveis aprovados; 43 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Ambiente:** banco Testcontainers efêmero; sem nova migration e sem escrita persistente DEV/HML/PRD.
+- **Próximo controle executável:** CT-AGD-004 — idempotência de solicitações repetidas.
