@@ -377,3 +377,13 @@
 - **Bloqueio:** o controle depende de runtime HML, enquanto esta retomada está autorizada somente em DEV e veda acesso/alteração de HML/PRD. Nenhuma chamada a HML/PRD foi feita. Evidência parcial de DEV não foi promovida a aprovação.
 - **Status da matriz:** CT-SEC-006 `BLOQUEADO`; total **82/168 aplicáveis aprovados, 85 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Próximo controle independente:** CT-QA-001 — migrations em banco limpo, executável com PostgreSQL Testcontainers.
+
+### Continuidade — CT-QA-001, migrations em banco limpo, 07/12/2026 08:35 UTC
+
+- **Base:** CT-SEC-006 bloqueado e publicado em `f5a2663b`, branch `neritech/master`.
+- **Validação:** evidência da execução CT-SEC-003 reutilizada; não houve alteração de migrations. PostgreSQL 16.16/Testcontainers iniciou em `<< Empty Schema >>`; Flyway 9.22.3 validou 35 migrations e aplicou todas até V390. Spring inicializou e o teste integrado passou 1/1.
+- **Medição:** migrations 2,884 s; Spring 29,406 s; método 77,704 s; suíte 113,376 s; comando Maven 120 s.
+- **Evidência:** `evidencias/l2-ct-qa-001-migrations-limpo.md`.
+- **Matriz:** CT-QA-001 `APROVADO`; total **83/168 aplicáveis aprovados, 84 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 19–23, 25–27 e 36–42 aplicáveis; 08–18, 24 e 28–35 não se aplicam à reconstrução limpa do schema.
+- **Próximo controle executável:** CT-QA-002 — upgrade sintético.
