@@ -3233,6 +3233,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
         Path patioReceptionScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-patio-recepcao-real.png");
         Path patioDeliveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-030-entrega-real.png");
+        Path patioMobileDeliveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-032-mobile-entrega.png");
         Path patioPrivateMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-022-midias-internas-nao-expostas.png");
         Path patioPublishedMediaScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-pat-023-midia-publicada-autorizada.png");
         Path serviceDiagnosisScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-servicos-diagnostico-publicado.png");
@@ -3532,6 +3533,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_VEICULO_ID", Long.toString(veiculoId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT", patioReceptionScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_ENTREGA_SCREENSHOT", patioDeliveryScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_PATIO_MOBILE_ENTREGA_SCREENSHOT", patioMobileDeliveryScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_OBSERVATION", observacaoPatioInterna);
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID", Long.toString(patioPrivateMediaId));
             playwrightBuilder.environment().put("PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME", patioPrivateMediaName);

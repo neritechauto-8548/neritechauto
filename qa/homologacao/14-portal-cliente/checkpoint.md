@@ -762,3 +762,13 @@
 - **Evidência/matriz:** `evidencias/l3-ct-pat-031-jasper-sem-dados-alheios.md`; captura do fluxo BFF já inspecionada em `evidencias/ui/portal-ct-pat-030-entrega-real.png`. CT-PAT-031 `APROVADO`; **120/168 aplicáveis aprovados, 47 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Ambiente:** somente PostgreSQL Testcontainers descartável, migrations até V394; nenhuma escrita persistente em DEV/HML/PRD.
 - **Próximo controle executável:** CT-PAT-032 — fluxo mobile com login real.
+
+### Continuidade — CT-PAT-032, fluxo mobile com login real, 07/12/2026
+
+- **Base/branch:** `neritech/master`, CT-PAT-031 publicado em `288872d5`.
+- **Critério:** cliente autentica pelo Portal real em viewport mobile, abre o histórico autorizado, visualiza entrega física e baixa o comprovante protegido pelo BFF sem overflow horizontal.
+- **Validação Playwright:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` passou 1/1, sem falhas; método 106,4 s, Maven 1 min 55 s. PostgreSQL 16.16/Testcontainers, Spring Boot, Next.js e Chromium reais; Flyway V394. O novo contexto Playwright usou 390 × 844, emulação mobile, toque e escala 2. Login foi realizado no formulário com credenciais sintéticas da fixture; heading/link da entrega ficaram visíveis, larguras de `document` e `body` couberam no viewport, e o toque no link iniciou download do PDF pelo BFF. Assinatura, tamanho e nome do arquivo foram validados.
+- **Evidência:** `evidencias/l3-ct-pat-032-mobile-comprovante-entrega.md`; captura mobile inspecionada `evidencias/ui/portal-ct-pat-032-mobile-entrega.png`. As capturas anteriores foram restauradas ao baseline; somente a captura CT-PAT-032 foi mantida.
+- **Matriz:** CT-PAT-032 `APROVADO`; **121/168 aplicáveis aprovados, 46 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral permanece NO-GO.
+- **Ambiente:** exclusivamente banco Testcontainers efêmero e dados de QA; nenhuma escrita persistente em DEV/HML/PRD, sem alterações de produção ou migrations.
+- **Próximo controle executável:** CT-AGD-001 — pedido de agendamento por turno sem reserva.

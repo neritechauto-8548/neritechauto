@@ -68,6 +68,7 @@ async function main() {
   const patioVehicleId = process.env.PORTAL_E2E_PATIO_VEICULO_ID;
   const patioReceptionScreenshot = process.env.PORTAL_E2E_PATIO_RECEPCAO_SCREENSHOT;
   const patioDeliveryScreenshot = process.env.PORTAL_E2E_PATIO_ENTREGA_SCREENSHOT;
+  const patioMobileDeliveryScreenshot = process.env.PORTAL_E2E_PATIO_MOBILE_ENTREGA_SCREENSHOT;
   const patioPrivateObservation = process.env.PORTAL_E2E_PATIO_PRIVATE_OBSERVATION;
   const patioPrivateMediaId = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_ID;
   const patioPrivateMediaName = process.env.PORTAL_E2E_PATIO_PRIVATE_MEDIA_NAME;
@@ -101,7 +102,7 @@ async function main() {
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
       officeSwitchPlateA && officeSwitchPlateB && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
       officeTabsScreenshotA && officeTabsScreenshotB && previousOwnerName && previousOwnerEmail && previousOwnerScreenshot &&
-      patioVehicleId && patioReceptionScreenshot && patioDeliveryScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
+      patioVehicleId && patioReceptionScreenshot && patioDeliveryScreenshot && patioMobileDeliveryScreenshot && patioPrivateObservation && patioPrivateMediaId && patioPrivateMediaName &&
       patioPrivateMediaScreenshot && patioPublishedMediaId && patioPublishedMediaName && patioPublishedMediaScreenshot &&
       patioAdminCredential && patioTenantId && patioClientId &&
       serviceDiagnosis && servicePrivate &&
@@ -346,6 +347,47 @@ async function main() {
     assert.equal(deliveryBytes.subarray(0, 5).toString('ascii'), '%PDF-');
     assert(deliveryBytes.length > 1000, 'The authorized delivery receipt must contain a generated PDF.');
     await page.screenshot({ path: patioDeliveryScreenshot, fullPage: true });
+
+    const mobileContext = await browser.newContext({
+      locale: 'pt-BR',
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      deviceScaleFactor: 2,
+    });
+    try {
+      const mobilePage = await mobileContext.newPage();
+      await mobilePage.goto(`${baseURL}/login`);
+      await mobilePage.locator('#email').fill(email);
+      await mobilePage.locator('#password').fill(password);
+      await mobilePage.getByRole('button', { name: /entrar na minha conta/i }).tap();
+      await mobilePage.waitForURL('**/inicio', { timeout: 30_000 });
+      await mobilePage.goto(`${baseURL}/veiculos/${patioVehicleId}`);
+      await expect(mobilePage.getByRole('heading', { name: 'Histórico de recepção' })).toBeVisible();
+      await expect(mobilePage.getByRole('heading', { name: 'Veículo entregue pela oficina', exact: true })).toBeVisible();
+      const mobileDeliveryLink = mobilePage.getByRole('link', { name: 'Baixar comprovante de entrega (PDF)' });
+      await expect(mobileDeliveryLink).toBeVisible();
+      const mobileDimensions = await mobilePage.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+      }));
+      assert(mobileDimensions.document <= mobileDimensions.viewport + 1 &&
+        mobileDimensions.body <= mobileDimensions.viewport + 1,
+      `The authenticated delivery history must fit a 390px mobile viewport: ${JSON.stringify(mobileDimensions)}`);
+      await mobilePage.screenshot({ path: patioMobileDeliveryScreenshot, fullPage: true });
+      const [mobileDownload] = await Promise.all([
+        mobilePage.waitForEvent('download'),
+        mobileDeliveryLink.tap(),
+      ]);
+      const mobilePdf = await fs.readFile(await mobileDownload.path());
+      assert.equal(mobilePdf.subarray(0, 5).toString('ascii'), '%PDF-',
+        'The authenticated mobile flow must download a PDF through the Portal BFF.');
+      assert(mobilePdf.length > 1000, 'The mobile delivery receipt must contain the generated PDF.');
+      assert.match(mobileDownload.suggestedFilename(), /^comprovante-entrega-\d+\.pdf$/);
+    } finally {
+      await mobileContext.close();
+    }
     const receptionDateTimes = await page.locator('section[aria-label="Chegadas físicas registradas"] time')
       .evaluateAll((times) => times.map((time) => time.getAttribute('datetime')));
     assert.equal(receptionDateTimes.length, 3, 'All authorized physical arrivals must appear in history.');
