@@ -1459,6 +1459,49 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT09-CONCLUSAO");
+        long veiculoId = criarVeiculo(oficina, "PAT9009", "Marca Conclusão", "Modelo Conclusão");
+        long statusConcluido = jdbc.queryForObject("""
+                insert into public.status_os
+                    (empresa_id, nome, codigo, finaliza_os, cancela_os, sistema, ativo, data_cadastro)
+                values (?, 'Concluída tecnicamente', 'CONCLUIDO', true, false, true, true, current_timestamp)
+                returning id
+                """, Long.class, oficina.empresaId());
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "PAT9-C-" + oficina.empresaId(), statusConcluido);
+        jdbc.update("update public.ordens_servico set data_fim_execucao=current_timestamp where id=? and empresa_id=?",
+                ordemServico, oficina.empresaId());
+        jdbc.update("""
+                insert into public.itens_os_servicos
+                    (empresa_id, ordem_servico_id, descricao, quantidade, valor_unitario, valor_total,
+                     valor_final, aprovado_cliente, data_aprovacao_cliente, status_execucao, data_inicio_execucao,
+                     data_fim_execucao)
+                values (?, ?, 'Serviço técnico concluído', 1, 120, 120, 120, true, current_timestamp,
+                        'CONCLUIDO', current_timestamp - interval '30 minutes', current_timestamp)
+                """, oficina.empresaId(), ordemServico);
+
+        mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+
+        assertThat(jdbc.queryForObject("select data_fim_execucao is not null from public.ordens_servico where id=? and empresa_id=?",
+                Boolean.class, ordemServico, oficina.empresaId())).isTrue();
+        assertThat(jdbc.queryForObject("select data_entrega is null from public.ordens_servico where id=? and empresa_id=?",
+                Boolean.class, ordemServico, oficina.empresaId())).isTrue();
+        assertThat(jdbc.queryForObject("select status_execucao from public.itens_os_servicos where ordem_servico_id=? and empresa_id=?",
+                String.class, ordemServico, oficina.empresaId())).isEqualTo("CONCLUIDO");
+        assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_eventos where empresa_id=? and tipo='ENTREGUE'",
+                Integer.class, oficina.empresaId())).isZero();
+
+        mvc.perform(get("/v1/portal/servicos/andamentos").header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {

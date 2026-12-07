@@ -516,3 +516,13 @@
 - **Matriz:** CT-PAT-008 `APROVADO`; total **97/168 aplicáveis aprovados, 70 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Git:** reaproveitamento das evidências e atualização da matriz publicados no commit `7e9bc13e` em `neritech/master`.
 - **Próximo controle executável:** CT-PAT-009 — conclusão técnica não equivale a entrega.
+
+### Continuidade — CT-PAT-009, conclusão técnica não equivale a entrega, 07/12/2026
+
+- **Base/branch:** checkpoint `32859a48`, branch `neritech/master`.
+- **Análise:** a fonte de conclusão técnica é distinta da fonte de custódia: `itens_os_servicos.data_fim_execucao/status_execucao` e `ordens_servico.data_fim_execucao` não comprovam `ordens_servico.data_entrega` nem evento real de saída.
+- **Validação:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#conclusaoTecnicaDaOsNaoGeraEntregaNemEtapaEntregueNoPortal'` — 1/1 passou em PostgreSQL 16.16/Testcontainers/Flyway V392; método 37,87 s, Maven 45,835 s. OS/item foram concluídos tecnicamente, `data_entrega` ficou nula, nenhum evento `ENTREGUE` foi criado e API autenticada do Portal não retornou uma etapa de entrega; sessão ausente recebeu 401.
+- **Evidência:** `evidencias/l3-ct-pat-009-conclusao-nao-entrega.md`. Não houve alteração de produção.
+- **Matriz:** CT-PAT-009 `APROVADO`; total **98/168 aplicáveis aprovados, 69 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal segue NO-GO integral.
+- **Ambiente:** Testcontainers efêmero; nenhuma escrita persistente em DEV/HML/PRD.
+- **Próximo controle independente:** CT-PAT-010 — fechamento financeiro não equivale a entrega.
