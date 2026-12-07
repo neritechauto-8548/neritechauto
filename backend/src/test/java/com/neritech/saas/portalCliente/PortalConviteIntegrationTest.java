@@ -1793,6 +1793,38 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 Boolean.class, osSemPrevisao, osPrevisaoPassada, oficina.empresaId())).isTrue();
     }
 
+    @Test
+    void statusCustomizadoSemMapeamentoNaoInventaEtapaNoPortal() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT26-STATUS-CUSTOM");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT2601", "Marca Status", "Modelo Status");
+        long statusProntoRetirada = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long statusCustomizado = jdbc.queryForObject("""
+                insert into public.status_os(empresa_id,nome,codigo,sistema,ativo,data_cadastro)
+                values (?,'Etapa customizada CT-PAT-026','PAT26_CUSTOM',false,true,current_timestamp) returning id
+                """, Long.class, oficina.empresaId());
+        String ordemConhecida = "P26R" + oficina.empresaId();
+        String ordemCustomizada = "P26C" + oficina.empresaId();
+        criarOsComStatus(oficina, veiculoId, ordemConhecida, statusProntoRetirada);
+        long osCustomizada = criarOsComStatus(oficina, veiculoId, ordemCustomizada, statusCustomizado);
+
+        var resposta = mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(1)))
+                .andReturn();
+        JsonNode andamentos = json.readTree(resposta.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        JsonNode etapaConhecida = encontrarAndamento(andamentos, ordemConhecida);
+        assertThat(etapaConhecida.path("etapa").asText()).isEqualTo("PRONTO_RETIRADA");
+        assertThat(andamentos.toString()).doesNotContain(ordemCustomizada, "PAT26_CUSTOM", "Etapa customizada CT-PAT-026");
+        assertThat(jdbc.queryForObject("select codigo from public.status_os where id=? and empresa_id=?",
+                String.class, statusCustomizado, oficina.empresaId())).isEqualTo("PAT26_CUSTOM");
+        assertThat(jdbc.queryForObject("select status_id from public.ordens_servico where id=? and empresa_id=?",
+                Long.class, osCustomizada, oficina.empresaId())).isEqualTo(statusCustomizado);
+    }
+
     private JsonNode encontrarAndamento(JsonNode andamentos, String numeroOs) {
         for (JsonNode andamento : andamentos) {
             if (numeroOs.equals(andamento.path("ordemServico").asText())) return andamento;
@@ -2622,6 +2654,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 values (?, ?, ?, 'EXECUCAO', current_timestamp - interval '18 minutes',
                         'EM_EXECUCAO', 1080, current_timestamp)
                 """, oficina.empresaId(), osExecucaoPortal, itemExecucaoPortal);
+        long statusCustomPortal = jdbc.queryForObject("""
+                insert into public.status_os(empresa_id,nome,codigo,sistema,ativo,data_cadastro)
+                values (?,'Etapa personalizada sem mapeamento','PW_CUSTOM',false,true,current_timestamp) returning id
+                """, Long.class, oficina.empresaId());
+        String ordemStatusCustomPortal = "PW-CUSTOM-" + oficina.empresaId();
+        criarOsComStatus(oficina, veiculoId, ordemStatusCustomPortal, statusCustomPortal);
         statusOSProvisioner.provisionar(oficina.empresaId());
         long statusProntoRetiradaPortal = jdbc.queryForObject("""
                 select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
@@ -3163,6 +3201,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     "Previsão informada pela oficina: " + previsaoPortalAtrasada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")));
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_FORECAST_MISSING",
                     "A oficina ainda não informou uma previsão de entrega.");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_UNMAPPED_ORDER", ordemStatusCustomPortal);
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_UNMAPPED_STATUS", "Etapa personalizada sem mapeamento");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_STATUS_SCREENSHOT", serviceStatusScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);

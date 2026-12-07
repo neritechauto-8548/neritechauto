@@ -86,6 +86,8 @@ async function main() {
   const serviceReadyAt = process.env.PORTAL_E2E_SERVICE_READY_AT;
   const serviceForecast = process.env.PORTAL_E2E_SERVICE_FORECAST;
   const serviceForecastMissing = process.env.PORTAL_E2E_SERVICE_FORECAST_MISSING;
+  const serviceUnmappedOrder = process.env.PORTAL_E2E_SERVICE_UNMAPPED_ORDER;
+  const serviceUnmappedStatus = process.env.PORTAL_E2E_SERVICE_UNMAPPED_STATUS;
   const serviceStatusScreenshot = process.env.PORTAL_E2E_SERVICE_STATUS_SCREENSHOT;
   assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
@@ -102,7 +104,8 @@ async function main() {
       patioAdminCredential && patioTenantId && patioClientId &&
       serviceDiagnosis && servicePrivate &&
       serviceApprovalStatus && servicePartsStatus && serviceExecutionStatus && serviceExecutionStarted &&
-      serviceReadyStatus && serviceReadyAt && serviceForecast && serviceForecastMissing && serviceStatusScreenshot,
+      serviceReadyStatus && serviceReadyAt && serviceForecast && serviceForecastMissing &&
+      serviceUnmappedOrder && serviceUnmappedStatus && serviceStatusScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -210,6 +213,17 @@ async function main() {
     await expect(page.getByText(serviceReadyAt, { exact: false })).toBeVisible();
     await expect(page.getByText(serviceForecast, { exact: false })).toBeVisible();
     await expect(page.getByText(serviceForecastMissing, { exact: false }).first()).toBeVisible();
+    const serviceProjection = await page.request.get(`${baseURL}/api/portal/servicos/andamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(serviceProjection.status(), 200);
+    const serviceProjectionJson = JSON.stringify(await serviceProjection.json());
+    assert.equal(serviceProjectionJson.includes(serviceUnmappedOrder), false,
+      'An unmapped internal status must not be projected as a Portal stage.');
+    assert.equal(serviceProjectionJson.includes(serviceUnmappedStatus), false,
+      'An unmapped internal status name must not leak into the Portal response.');
+    await expect(page.locator('body')).not.toContainText(serviceUnmappedOrder);
+    await expect(page.locator('body')).not.toContainText(serviceUnmappedStatus);
     assert.equal(await page.getByText(servicePrivate, { exact: false }).count(), 0,
       'Internal diagnosis notes must not appear in the authenticated Portal screen.');
     await page.screenshot({ path: serviceStatusScreenshot, fullPage: true });
