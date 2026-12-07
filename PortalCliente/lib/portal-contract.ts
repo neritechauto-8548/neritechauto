@@ -38,7 +38,7 @@ export type PortalHistoricoRecepcoes = {
   placa: string | null;
   marca: string | null;
   modelo: string | null;
-  recepcoes: Array<{ recebidaEm: string }>;
+  recepcoes: Array<{ id: string; recebidaEm: string }>;
 };
 export type PortalVeiculoMidia = {
   id: string;
@@ -409,12 +409,14 @@ export function normalizePortalRecepcoes(value: unknown): PortalHistoricoRecepco
   const marca = nullableText(source.marca, 255);
   const modelo = nullableText(source.modelo, 255);
   if (placa === undefined || marca === undefined || modelo === undefined) return null;
-  const recepcoes: Array<{ recebidaEm: string }> = [];
+  const recepcoes: Array<{ id: string; recebidaEm: string }> = [];
   for (const raw of source.recepcoes) {
     const item = object(raw);
+    const id = item ? nullableText(item.id, 19) : undefined;
     const recebidaEm = item ? nullableText(item.recebidaEm, 40) : undefined;
-    if (typeof recebidaEm !== 'string' || recebidaEm.trim() === '' || !Number.isFinite(Date.parse(recebidaEm))) return null;
-    recepcoes.push({ recebidaEm });
+    if (!id || !validId(id) || typeof recebidaEm !== 'string' || recebidaEm.trim() === '' ||
+        !Number.isFinite(Date.parse(recebidaEm))) return null;
+    recepcoes.push({ id, recebidaEm });
   }
   return { placa, marca, modelo, recepcoes };
 }

@@ -1874,6 +1874,110 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void comprovanteEntradaPdfExigeEventoRealEVinculoAoVeiculo() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT29-COMPROVANTE-ENTRADA");
+        long veiculoId = criarVeiculo(oficina, "PAT2901", "Marca Comprovante", "Modelo Comprovante");
+        long outroVeiculoId = criarVeiculo(oficina, "PAT2902", "Marca Outro", "Modelo Outro");
+        long statusId = criarStatusOs(oficina.empresaId(), "PAT29");
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA comprovante',current_date,'ATIVO',now(),0) returning id
+                """, Long.class, oficina.empresaId(), "PAT29" + oficina.empresaId());
+        LocalDateTime previsaoFutura = LocalDateTime.now().plusDays(17).withNano(0);
+        String observacaoInterna = "CTPAT29_OBSERVACAO_INTERNA_NAO_INCLUIR_" + oficina.empresaId();
+        var atividadeCriada = mvc.perform(post("/v1/patio/atividades")
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("clienteId", oficina.clienteId(),
+                                "veiculoId", veiculoId, "orcamentistaId", funcionarioId,
+                                "statusOSId", statusId, "dataEntrada", previsaoFutura,
+                                "saidaPrevista", previsaoFutura.plusHours(3),
+                                "observacaoInicial", observacaoInterna, "gerarOrdemServico", false))))
+                .andExpect(status().isOk()).andReturn();
+        long atividadeId = json.readTree(atividadeCriada.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        var historicoPrevisto = mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recepcoes", org.hamcrest.Matchers.hasSize(0)))
+                .andReturn();
+        assertThat(historicoPrevisto.getResponse().getContentAsString()).doesNotContain(observacaoInterna);
+
+        mvc.perform(put("/v1/patio/atividades/{id}/recepcao", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk());
+        long eventoId = jdbc.queryForObject("""
+                select id from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='RECEBIDA'
+                """, Long.class, oficina.empresaId(), atividadeId);
+        LocalDateTime recebidaEm = jdbc.queryForObject("""
+                select data_cadastro from public.patio_atividade_eventos
+                where empresa_id=? and id=? and tipo='RECEBIDA'
+                """, LocalDateTime.class, oficina.empresaId(), eventoId);
+
+        var historicoReal = mvc.perform(get("/v1/portal/veiculos/{id}/recepcoes", veiculoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recepcoes", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.recepcoes[0].id").value(Long.toString(eventoId)))
+                .andExpect(jsonPath("$.recepcoes[0].recebidaEm").value(recebidaEm.toString()))
+                .andReturn();
+        assertThat(historicoReal.getResponse().getContentAsString()).doesNotContain(observacaoInterna);
+
+        var respostaPdf = mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
+                        veiculoId, eventoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(Long.toString(eventoId))))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andReturn();
+        byte[] pdf = respostaPdf.getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        assertThat(pdf.length).isGreaterThan(1000);
+        PdfReader leitor = new PdfReader(pdf);
+        String texto;
+        try {
+            texto = new PdfTextExtractor(leitor).getTextFromPage(1);
+        } finally {
+            leitor.close();
+        }
+        DateTimeFormatter formatoComprovante = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        assertThat(texto).contains("NERITECH AUTO", "ENTRADA FÍSICA REGISTRADA EM",
+                "Documento emitido a partir do evento físico de recepção registrado pela oficina.",
+                "Oficina", "PAT2901", "Marca Comprovante Modelo Comprovante",
+                formatoComprovante.format(recebidaEm), Long.toString(eventoId));
+        assertThat(texto).doesNotContain(observacaoInterna, previsaoFutura.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
+                        veiculoId, Long.MAX_VALUE)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
+                        outroVeiculoId, eventoId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-PAT29-COMPROVANTE");
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
+                        veiculoId, eventoId)
+                        .header("Authorization", "Bearer " + outraOficina.credencial())
+                        .header("X-Portal-Vinculo", outraOficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
+                        veiculoId, eventoId)
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void observacoesInternasDePatioEOrdemNaoSaoExpostasNoHistoricoPortal() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT28-OBSERVACOES-INTERNAS");
         long veiculoId = criarVeiculo(oficina, "PAT2801", "Marca Privacidade", "Modelo Privacidade");

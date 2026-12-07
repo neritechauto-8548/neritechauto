@@ -311,6 +311,22 @@ async function main() {
     await expect(receptionHeadings.nth(1)).toBeVisible();
     await expect(page.getByText(patioPrivateObservation, { exact: true })).toHaveCount(0);
     await expect(page.getByText('NOTA INTERNA PLAYWRIGHT NÃO EXPOR', { exact: true })).toHaveCount(0);
+    const patioReceiptLinks = page.getByRole('link', { name: 'Baixar comprovante de entrada (PDF)' });
+    await expect(patioReceiptLinks).toHaveCount(2);
+    const receiptHref = await patioReceiptLinks.first().getAttribute('href');
+    assert.match(receiptHref || '', new RegExp(`/api/portal/veiculos/${patioVehicleId}/recepcoes/\\d+/comprovante\\?vinculo=`),
+      'A tela deve vincular o download a um evento real e ao vínculo selecionado.');
+    const patioReceiptResponse = await page.request.get(new URL(receiptHref, baseURL).toString());
+    assert.equal(patioReceiptResponse.status(), 200, 'The authenticated Portal BFF must issue the authorized entry receipt.');
+    assert.match(patioReceiptResponse.headers()['content-type'] || '', /application\/pdf/i);
+    assert.match(patioReceiptResponse.headers()['cache-control'] || '', /no-store.*private|private.*no-store/i);
+    assert.equal(patioReceiptResponse.headers()['x-content-type-options'], 'nosniff');
+    assert.match(patioReceiptResponse.headers()['content-disposition'] || '', /attachment; filename="comprovante-entrada-\d+\.pdf"/);
+    const patioReceiptBytes = await patioReceiptResponse.body();
+    assert.equal(patioReceiptBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+    assert(patioReceiptBytes.length > 1000, 'The authorized entry receipt must contain a generated PDF.');
+    assert.equal(patioReceiptBytes.toString('latin1').includes(patioPrivateObservation), false,
+      'The generated receipt must not disclose internal workshop observations.');
     const receptionDateTimes = await page.locator('section[aria-label="Chegadas físicas registradas"] time')
       .evaluateAll((times) => times.map((time) => time.getAttribute('datetime')));
     assert.equal(receptionDateTimes.length, 2, 'Both authorized physical arrivals must appear in history.');

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="portal_patio_comprovante_entrada" pageWidth="595" pageHeight="842"
+              columnWidth="555" leftMargin="20" rightMargin="20" topMargin="22" bottomMargin="22"
+              whenNoDataType="AllSectionsNoDetail"
+              uuid="e73874d1-3ef2-45f1-9fe9-c2fb3c60d528">
+  <parameter name="OFICINA" class="java.lang.String"/>
+  <parameter name="PLACA" class="java.lang.String"/>
+  <parameter name="VEICULO" class="java.lang.String"/>
+  <parameter name="RECEBIDA_EM" class="java.lang.String"/>
+  <parameter name="EVENTO_ID" class="java.lang.String"/>
+  <title>
+    <band height="104">
+      <rectangle><reportElement x="0" y="0" width="555" height="88" backcolor="#183B8A" uuid="137309bb-08b6-4868-92a0-3b08af13b5da"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+      <staticText><reportElement x="16" y="13" width="520" height="16" forecolor="#C7D8FF" uuid="559ef22c-874e-461c-bb8f-beb4f493bf03"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[NERITECH AUTO · PORTAL DO CLIENTE]]></text></staticText>
+      <textField><reportElement x="16" y="67" width="520" height="14" forecolor="#DCE7FF" uuid="e14bb88b-6340-45a4-807e-6672de924fd3"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{OFICINA}]]></textFieldExpression></textField>
+    </band>
+  </title>
+  <detail><band height="1"/></detail>
+  <pageFooter>
+    <band height="30">
+      <line><reportElement x="0" y="0" width="555" height="1" forecolor="#D6DEE9" uuid="14d1adef-8908-4777-b24d-c27a941273e7"/></line>
+      <staticText><reportElement x="0" y="8" width="555" height="12" forecolor="#64748B" uuid="4e646ef2-f5eb-4dd7-88bb-3d0b1400f124"/><textElement><font size="7"/></textElement><text><![CDATA[Documento emitido a partir do evento físico de recepção registrado pela oficina.]]></text></staticText>
+    </band>
+  </pageFooter>
+  <summary>
+    <band height="214">
+      <staticText><reportElement x="0" y="0" width="555" height="22" forecolor="#183B8A" uuid="b413b481-6dd8-4a6e-83e5-d43c41ca9d0e"/><textElement><font size="16" isBold="true"/></textElement><text><![CDATA[Comprovante de entrada]]></text></staticText>
+      <staticText><reportElement x="0" y="32" width="120" height="14" forecolor="#64748B" uuid="6506f430-94c7-4d59-a7ab-8726b0d7c8a0"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[VEÍCULO]]></text></staticText>
+      <textField><reportElement x="0" y="50" width="555" height="20" forecolor="#1F2937" uuid="6674030a-5e1d-4502-9557-36419653196d"/><textElement><font size="12" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{VEICULO}]]></textFieldExpression></textField>
+      <staticText><reportElement x="0" y="82" width="120" height="14" forecolor="#64748B" uuid="4ad2ddfa-6536-46c7-85da-fcf9154626e6"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[PLACA]]></text></staticText>
+      <textField><reportElement x="0" y="100" width="555" height="20" forecolor="#1F2937" uuid="6f9bc75d-0216-4f71-bf3a-0f6f900c7c4d"/><textElement><font size="12" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{PLACA}]]></textFieldExpression></textField>
+      <line><reportElement x="0" y="134" width="555" height="1" forecolor="#D6DEE9" uuid="845662e9-00e6-470d-a75a-88d82017568a"/></line>
+      <staticText><reportElement x="0" y="146" width="220" height="14" forecolor="#64748B" uuid="51213b23-e4a7-4f93-a7a7-841a0631be9b"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[ENTRADA FÍSICA REGISTRADA EM]]></text></staticText>
+      <textField><reportElement x="0" y="165" width="555" height="22" forecolor="#183B8A" uuid="638fa1ae-24c9-4482-9298-75f1c8e38e0a"/><textElement><font size="13" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{RECEBIDA_EM}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="193" width="555" height="12" forecolor="#64748B" uuid="8c9e4967-2d8c-44fc-835a-d8ce706314dc"/><textElement><font size="7"/></textElement><textFieldExpression><![CDATA["Identificador do evento: " + $P{EVENTO_ID}]]></textFieldExpression></textField>
+    </band>
+  </summary>
+</jasperReport>

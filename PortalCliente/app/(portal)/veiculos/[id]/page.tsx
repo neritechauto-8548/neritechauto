@@ -86,17 +86,24 @@ export default function HistoricoRecepcoesPage() {
           <p>A oficina ainda não confirmou a chegada física deste veículo.</p>
         </CardContent></Card>
       )}
-      {!loading && !error && historico && historico.recepcoes.length > 0 && (
+      {!loading && !error && historico && oficina && historico.recepcoes.length > 0 && (
         <section aria-label="Chegadas físicas registradas">
           <h2>Chegadas confirmadas</h2>
           <div className="portal-vehicle-list" role="list">
             {historico.recepcoes.map((recepcao, index) => (
-              <div key={`${recepcao.recebidaEm}-${index}`} role="listitem">
+              <div key={recepcao.id} role="listitem">
                 <Card className="portal-vehicle-card"><CardContent>
                   <span className="portal-icon-tile"><CarFront size={20} aria-hidden="true" /></span>
                   <div className="portal-vehicle-copy">
                     <h3>Veículo recebido pela oficina</h3>
                     <p><time dateTime={recepcao.recebidaEm}>{dateTime.format(new Date(recepcao.recebidaEm))}</time></p>
+                    <p>
+                      <a className="portal-card-link"
+                        href={`/api/portal/veiculos/${id}/recepcoes/${recepcao.id}/comprovante?vinculo=${encodeURIComponent(oficina.vinculoId)}`}
+                        download>
+                        Baixar comprovante de entrada (PDF)
+                      </a>
+                    </p>
                   </div>
                 </CardContent></Card>
               </div>

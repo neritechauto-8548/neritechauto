@@ -3,6 +3,8 @@ package com.neritech.saas.portalCliente.custodia;
 import com.neritech.saas.portalCliente.auth.PortalEscopoService;
 import com.neritech.saas.portalCliente.auth.PortalPrincipal;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,5 +34,20 @@ public class PortalCustodiaController {
         var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(custodiaService.listarRecepcoes(escopo, veiculoId));
+    }
+
+    @GetMapping(value = "/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> comprovanteEntradaPdf(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @PathVariable long veiculoId,
+            @PathVariable long eventoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        byte[] pdf = custodiaService.gerarComprovanteEntrada(escopo, veiculoId, eventoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=portal-comprovante-entrada-" + eventoId + ".pdf")
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
     }
 }
