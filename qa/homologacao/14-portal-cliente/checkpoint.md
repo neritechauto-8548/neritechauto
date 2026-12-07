@@ -444,3 +444,14 @@
 - **Matriz:** CT-QA-006 `APROVADO`; total **88/168 aplicáveis aprovados, 79 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 27–32 e 36–42 aplicáveis; 08–26 e 33–35 não aplicáveis ao critério restrito de teclado/reflow. A aprovação não representa auditoria WCAG completa nem medição de zoom dos controles do browser.
 - **Próximo controle independente:** CT-ID-025 — invalidação do canal anterior após alteração de credenciais.
+
+### Continuidade — CT-ID-025, aviso ao endereço anterior, 07/12/2026 09:25 UTC
+
+- **Base:** CT-QA-006 publicado em `51b68e46`, branch `neritech/master`.
+- **Análise:** evidência anterior comprovava somente o evento cifrado no outbox; não havia consumidor que submetesse o alerta ao SMTP. O controle não podia ser aprovado apenas com a linha `PENDENTE`.
+- **Implementação:** novo `PortalOutboxDispatcher` processa exclusivamente o alerta de troca de e-mail do Portal; valida tipo e digest do destinatário, reserva com `SKIP LOCKED`, usa `Message-ID` determinístico, marca `ENVIADA` somente após aceite SMTP e limita retentativas. Perfis operacionais; sem remetente configurado, mantém evento pendente. Nenhuma migration ou alteração de configuração HML/PRD foi feita.
+- **Validação:** `bash scripts/dev/test-backend.sh '-Dtest=PortalOutboxDispatcherIntegrationTest'` — 1/1 passou; PostgreSQL 16.16/Testcontainers, 35 migrations até V390 (2,953 s), Spring 27,375 s, teste 37,46 s, Maven 43,455 s. E-mail sintético aceito por SMTP falso de loopback; nenhuma mensagem real enviada.
+- **Evidência:** `evidencias/l2-ct-id-025-aviso-email-anterior.md`. O primeiro ciclo detectou uma assertion incorreta da fila do teste após leitura; contador corrigido e reteste direcionado passou.
+- **Matriz:** CT-ID-025 `APROVADO`; total **89/168 aplicáveis aprovados, 78 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 09, 11–12, 14–27, 29–30, 34 e 36–42 aplicáveis; 08, 10, 13, 16, 28, 31–33 e 35 não aplicáveis a este controle.
+- **Próximo controle independente:** CT-PAT-001 — recepção real exibida.

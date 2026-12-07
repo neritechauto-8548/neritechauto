@@ -30,3 +30,7 @@ Não aplicáveis neste lote: 08 (nenhuma regra de operação automotiva mudou); 
 Backend expõe solicitação autenticada e confirmação pública por token. A senha atual é validada antes de criar token; a conta é bloqueada durante a solicitação; tokens anteriores são revogados; o destino é protegido pelo índice único existente; uma colisão concorrente retorna 409; a confirmação marca o e-mail verificado, audita a mudança, revoga sessões e enfileira aviso cifrado ao endereço anterior. BFF valida origem, limita payload e mantém o token no fragmento até a leitura no browser.
 
 Nenhuma migration foi necessária: `contas_portal`, `tokens_conta_portal` e `outbox_portal` já suportam o fluxo.
+
+## Atualização posterior de CT-ID-025
+
+O estado acima registra a execução anterior e permanece como evidência histórica. Depois, o `PortalOutboxDispatcher` foi implementado e exercitado com SMTP local falso; CT-ID-025 foi aprovado para submissão SMTP e invalidação de credenciais. Consulte `l2-ct-id-025-aviso-email-anterior.md`. O teste não comprova entrega em caixa postal externa.
