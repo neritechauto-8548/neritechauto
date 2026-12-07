@@ -1245,6 +1245,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 values (?, 'Cliente Portal limite QA', ?, 'ATIVA', current_timestamp)
                 returning id
                 """, Long.class, emailLimiteTentativas, senhaPortal.encode(senhaLimiteTentativas));
+        String emailRespostaNeutra = "portal-neutral-response-" + System.nanoTime() + "@example.invalid";
+        String emailRespostaNeutraInexistente = "portal-neutral-missing-" + System.nanoTime() + "@example.invalid";
+        long contaRespostaNeutraId = jdbc.queryForObject("""
+                insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                values (?, 'Cliente Portal resposta neutra QA', ?, 'ATIVA', current_timestamp)
+                returning id
+                """, Long.class, emailRespostaNeutra, senhaPortal.encode(senhaLimiteTentativas));
         String emailRecuperacaoApi = "cliente-reset-api-" + System.nanoTime() + "@example.invalid";
         jdbc.update("""
                 insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
@@ -1271,7 +1278,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path frontend = repositorio.resolve("FrontEnd");
         Path executor = frontend.resolve("playwright/portal-auth-real-smoke.cjs");
         Path rateLimitExecutor = frontend.resolve("playwright/portal-rate-limit-smoke.cjs");
+        Path neutralResponseExecutor = frontend.resolve("playwright/portal-neutral-response-smoke.cjs");
         Path rateLimitScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-login-rate-limit.png");
+        Path neutralResponseScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-login-resposta-neutra.png");
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-auth-real.png");
         Path quoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamentos-real.png");
         Path reviewQuoteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-em-revisao.png");
@@ -1366,6 +1375,45 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     Integer.class, contaLimiteTentativasId)).isEqualTo(3);
             assertThat(jdbc.queryForObject("select count(*) from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
                     Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", emailLimiteTentativas))).isEqualTo(3);
+            jdbc.update("delete from tentativas_portal where finalidade in ('LOGIN', 'RECUPERACAO')");
+            ProcessBuilder neutralResponseBuilder = new ProcessBuilder("node", neutralResponseExecutor.toString())
+                    .directory(frontend.toFile())
+                    .redirectErrorStream(true);
+            neutralResponseBuilder.environment().put("PORTAL_E2E_BASE_URL", "http://127.0.0.1:" + frontendPort);
+            neutralResponseBuilder.environment().put("PORTAL_E2E_NEUTRAL_EMAIL", emailRespostaNeutra);
+            neutralResponseBuilder.environment().put("PORTAL_E2E_NEUTRAL_UNKNOWN_EMAIL", emailRespostaNeutraInexistente);
+            neutralResponseBuilder.environment().put("PORTAL_E2E_NEUTRAL_WRONG_PASSWORD", senhaLimiteTentativas + "-incorreta");
+            neutralResponseBuilder.environment().put("PORTAL_E2E_NEUTRAL_SCREENSHOT", neutralResponseScreenshot.toString());
+            Process neutralResponseSmoke = neutralResponseBuilder.start();
+            if (!neutralResponseSmoke.waitFor(30, TimeUnit.SECONDS)) {
+                neutralResponseSmoke.destroyForcibly();
+                throw new AssertionError("Playwright de respostas neutras não terminou em 30 segundos.");
+            }
+            String neutralResponseOutput = new String(neutralResponseSmoke.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(neutralResponseSmoke.exitValue()).as("saída Playwright neutral response: " + neutralResponseOutput).isZero();
+            assertThat(Files.exists(neutralResponseScreenshot)).isTrue();
+            for (String digest : List.of(portalTokens.hmac("LOGIN_EMAIL", emailRespostaNeutra),
+                    portalTokens.hmac("LOGIN_EMAIL", emailRespostaNeutraInexistente))) {
+                assertThat(jdbc.queryForObject("select tentativas from tentativas_portal where finalidade='LOGIN' and sujeito_digest=?",
+                        Integer.class, digest)).isEqualTo(1);
+            }
+            assertThat(jdbc.queryForObject("select tentativas from tentativas_portal where finalidade='LOGIN' and sujeito_digest=?",
+                    Integer.class, portalTokens.hmac("LOGIN_IP", "127.0.0.1"))).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from sessoes_portal where conta_id=?",
+                    Integer.class, contaRespostaNeutraId)).isZero();
+            for (String digest : List.of(portalTokens.hmac("RECUPERACAO_EMAIL", emailRespostaNeutra),
+                    portalTokens.hmac("RECUPERACAO_EMAIL", emailRespostaNeutraInexistente))) {
+                assertThat(jdbc.queryForObject("select tentativas from tentativas_portal where finalidade='RECUPERACAO' and sujeito_digest=?",
+                        Integer.class, digest)).isEqualTo(1);
+            }
+            assertThat(jdbc.queryForObject("select tentativas from tentativas_portal where finalidade='RECUPERACAO' and sujeito_digest=?",
+                    Integer.class, portalTokens.hmac("RECUPERACAO_IP", "127.0.0.1"))).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from tokens_conta_portal where conta_id=? and finalidade='RECUPERACAO'",
+                    Integer.class, contaRespostaNeutraId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
+                    Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", emailRespostaNeutra))).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
+                    Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", emailRespostaNeutraInexistente))).isZero();
             jdbc.update("delete from tentativas_portal where finalidade in ('LOGIN', 'RECUPERACAO')");
             ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
                     .directory(frontend.toFile())

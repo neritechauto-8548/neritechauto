@@ -348,3 +348,13 @@
 - **Matriz:** CT-SEC-001 `APROVADO`; total **80/168 aplicáveis aprovados, 88 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 17–23, 25–27 e 36–42 aplicáveis; 08–16, 24 e 28–35 não se aplicam aos limites de autenticação e recuperação.
 - **Próximo controle executável:** CT-SEC-002 — respostas neutras.
+
+### Continuidade — CT-SEC-002, respostas neutras, 07/12/2026 08:18 UTC
+
+- **Base:** CT-SEC-001 publicado em `aded6698`, branch `neritech/master`.
+- **Validação:** Playwright comparou e-mail existente/inexistente. Login retornou HTTP 401 com JSON e mensagem de UI idênticos, sem cookie; recuperação retornou HTTP 202 com JSON e mensagem de UI idênticos. PostgreSQL confirmou tentativas de ambos, sem sessão; somente a conta existente gerou token e outbox.
+- **Teste direcionado (reteste final após asserção de sessão no banco):** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou; PostgreSQL 16/Testcontainers, Flyway V390; Maven 96 s, suíte 89,243 s, método 53,178 s, Spring 28,937 s, migrations 3,083 s. Os dois smoke scripts passaram `node --check`; `git diff --check` passou.
+- **Evidência:** `evidencias/l2-ct-sec-002-respostas-neutras.md` e `evidencias/ui/portal-login-resposta-neutra.png`; evidência anterior CT-ID-018 foi reutilizada e revalidada após a alteração do limitador.
+- **Matriz:** CT-SEC-002 `APROVADO`; total **81/168 aplicáveis aprovados, 87 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 17–23, 25–27, 29, 34 e 36–42 aplicáveis; 08–16, 24, 28, 30–33 e 35 não se aplicam à neutralidade de respostas.
+- **Próximo controle executável:** CT-SEC-003 — mutações sem origem/CSRF válido negadas.
