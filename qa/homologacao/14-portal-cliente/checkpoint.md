@@ -369,3 +369,11 @@
 - **Matriz:** CT-SEC-003 `APROVADO`; total **82/168 aplicáveis aprovados, 86 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 17–23, 25–27 e 36–42 aplicáveis; 08–16, 24 e 28–35 não se aplicam à validação de origem das operações Portal.
 - **Próximo controle executável:** CT-SEC-006 — proxy HML preserva controles.
+
+### Continuidade — CT-SEC-006, proxy HML, bloqueio de infraestrutura, 07/12/2026 08:34 UTC
+
+- **Base:** CT-SEC-003 publicado em `dff32bc7`, branch `neritech/master`.
+- **Verificação segura:** `next.config.ts` não declara proxy/rewrite HML; `.env.example` documenta backend localhost de desenvolvimento e o BFF exige HTTPS fora de localhost. Não há endpoint ou configuração HML verificável neste workspace.
+- **Bloqueio:** o controle depende de runtime HML, enquanto esta retomada está autorizada somente em DEV e veda acesso/alteração de HML/PRD. Nenhuma chamada a HML/PRD foi feita. Evidência parcial de DEV não foi promovida a aprovação.
+- **Status da matriz:** CT-SEC-006 `BLOQUEADO`; total **82/168 aplicáveis aprovados, 85 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). Portal permanece NO-GO integral.
+- **Próximo controle independente:** CT-QA-001 — migrations em banco limpo, executável com PostgreSQL Testcontainers.
