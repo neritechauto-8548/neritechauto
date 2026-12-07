@@ -1,0 +1,10 @@
+NERITECH AUTO — Essential / 03C — validação parcial, 07/12/2026
+
+APROVAÇÃO: composição B e símbolo 03C registrados no Notion.
+GEOMETRIA: caminho SVG idêntico à fonte aprovada.
+VALIDAÇÃO: 4 versões cromáticas x 7 dimensões = 28 renderizações; máscara alfa idêntica para cada tamanho; 1 componente conectado em cada máscara (limiar alfa >=128). Não mede reconhecimento humano ou acessibilidade integral.
+LETRAMENTO: composição SVG original editável, Manrope 700 especificada, mas não disponível localmente; tentativa de download falhou. Não converter em curvas com outra fonte.
+LICENÇA: https://github.com/google/fonts/blob/main/ofl/manrope/OFL.txt
+JURÍDICO: pesquisa de anterioridade nominativa e figurativa pendente. https://www.gov.br/inpi/pt-br/servicos/marcas
+PARECER: GO para revisão do símbolo isolado; NO-GO para homologação integral e substituição de ativos.
+Nenhum código foi alterado.

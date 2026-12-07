@@ -1,0 +1,338 @@
+[
+  {
+    "variante": "indigo",
+    "px": 16,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 99,
+    "bbox_alpha": [
+      1,
+      1,
+      15,
+      15
+    ]
+  },
+  {
+    "variante": "indigo",
+    "px": 24,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 263,
+    "bbox_alpha": [
+      2,
+      2,
+      22,
+      22
+    ]
+  },
+  {
+    "variante": "indigo",
+    "px": 32,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 454,
+    "bbox_alpha": [
+      3,
+      3,
+      29,
+      29
+    ]
+  },
+  {
+    "variante": "indigo",
+    "px": 48,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 974,
+    "bbox_alpha": [
+      4,
+      4,
+      44,
+      44
+    ]
+  },
+  {
+    "variante": "indigo",
+    "px": 64,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 1816,
+    "bbox_alpha": [
+      6,
+      6,
+      58,
+      58
+    ]
+  },
+  {
+    "variante": "indigo",
+    "px": 128,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 7025,
+    "bbox_alpha": [
+      12,
+      12,
+      116,
+      116
+    ]
+  },
+  {
+    "variante": "indigo",
+    "px": 512,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 113257,
+    "bbox_alpha": [
+      51,
+      51,
+      461,
+      461
+    ]
+  },
+  {
+    "variante": "grafite",
+    "px": 16,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 99,
+    "bbox_alpha": [
+      1,
+      1,
+      15,
+      15
+    ]
+  },
+  {
+    "variante": "grafite",
+    "px": 24,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 263,
+    "bbox_alpha": [
+      2,
+      2,
+      22,
+      22
+    ]
+  },
+  {
+    "variante": "grafite",
+    "px": 32,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 454,
+    "bbox_alpha": [
+      3,
+      3,
+      29,
+      29
+    ]
+  },
+  {
+    "variante": "grafite",
+    "px": 48,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 974,
+    "bbox_alpha": [
+      4,
+      4,
+      44,
+      44
+    ]
+  },
+  {
+    "variante": "grafite",
+    "px": 64,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 1816,
+    "bbox_alpha": [
+      6,
+      6,
+      58,
+      58
+    ]
+  },
+  {
+    "variante": "grafite",
+    "px": 128,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 7025,
+    "bbox_alpha": [
+      12,
+      12,
+      116,
+      116
+    ]
+  },
+  {
+    "variante": "grafite",
+    "px": 512,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 113257,
+    "bbox_alpha": [
+      51,
+      51,
+      461,
+      461
+    ]
+  },
+  {
+    "variante": "branco",
+    "px": 16,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 99,
+    "bbox_alpha": [
+      1,
+      1,
+      15,
+      15
+    ]
+  },
+  {
+    "variante": "branco",
+    "px": 24,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 263,
+    "bbox_alpha": [
+      2,
+      2,
+      22,
+      22
+    ]
+  },
+  {
+    "variante": "branco",
+    "px": 32,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 454,
+    "bbox_alpha": [
+      3,
+      3,
+      29,
+      29
+    ]
+  },
+  {
+    "variante": "branco",
+    "px": 48,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 974,
+    "bbox_alpha": [
+      4,
+      4,
+      44,
+      44
+    ]
+  },
+  {
+    "variante": "branco",
+    "px": 64,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 1816,
+    "bbox_alpha": [
+      6,
+      6,
+      58,
+      58
+    ]
+  },
+  {
+    "variante": "branco",
+    "px": 128,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 7025,
+    "bbox_alpha": [
+      12,
+      12,
+      116,
+      116
+    ]
+  },
+  {
+    "variante": "branco",
+    "px": 512,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 113257,
+    "bbox_alpha": [
+      51,
+      51,
+      461,
+      461
+    ]
+  },
+  {
+    "variante": "preto",
+    "px": 16,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 99,
+    "bbox_alpha": [
+      1,
+      1,
+      15,
+      15
+    ]
+  },
+  {
+    "variante": "preto",
+    "px": 24,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 263,
+    "bbox_alpha": [
+      2,
+      2,
+      22,
+      22
+    ]
+  },
+  {
+    "variante": "preto",
+    "px": 32,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 454,
+    "bbox_alpha": [
+      3,
+      3,
+      29,
+      29
+    ]
+  },
+  {
+    "variante": "preto",
+    "px": 48,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 974,
+    "bbox_alpha": [
+      4,
+      4,
+      44,
+      44
+    ]
+  },
+  {
+    "variante": "preto",
+    "px": 64,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 1816,
+    "bbox_alpha": [
+      6,
+      6,
+      58,
+      58
+    ]
+  },
+  {
+    "variante": "preto",
+    "px": 128,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 7025,
+    "bbox_alpha": [
+      12,
+      12,
+      116,
+      116
+    ]
+  },
+  {
+    "variante": "preto",
+    "px": 512,
+    "componentes_conectados": 1,
+    "pixels_opacos_ou_semicobertos": 113257,
+    "bbox_alpha": [
+      51,
+      51,
+      461,
+      461
+    ]
+  }
+]

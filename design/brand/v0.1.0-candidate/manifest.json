@@ -1,0 +1,54 @@
+{
+  "project": "NERITECH AUTO",
+  "version": "0.1.0-candidate",
+  "date": "2026-12-07",
+  "status": "visual-approved-technical-partial",
+  "productionReady": false,
+  "checkpoint": "QA-BRAND-03C-01",
+  "concept": "Transformação + Progresso",
+  "symbol": "03C — Transição",
+  "composition": "B — Essential",
+  "geometry": {
+    "viewBox": "0 0 100 100",
+    "path": "M10 58 H29 C43 58 47 52 50 40 C54 20 65 10 90 10 V90 H10Z"
+  },
+  "palette": {
+    "primary": "#4F46E5",
+    "graphite": "#111827",
+    "slate": "#64748B",
+    "lavender": "#C7D2FE",
+    "white": "#FFFFFF"
+  },
+  "typography": {
+    "brand": {
+      "family": "Manrope",
+      "weight": 700,
+      "outlined": false
+    },
+    "ui": "Inter"
+  },
+  "notion": "https://app.notion.com/42501fd65a9c81ae85f6f094ace17764",
+  "checks": {
+    "symbolRenders": 28,
+    "symbolGeometry": "pass",
+    "fullLockup": "pending",
+    "trademarkClearance": "pending"
+  },
+  "sourceSha256": {
+    "simbolo-03c-indigo.svg": "136898ea1888d3bcd782f9beb5f0dcd9971e78ff15cc54040f17852cfd4e0cd6",
+    "simbolo-03c-grafite.svg": "c818a8294a0c9d3c99024a95bc43187d47c0c5050d0cb6a20bcabed47ef95ac3",
+    "simbolo-03c-branco.svg": "55b76d728360f91763b5f81c84b2cd49667b2f50641e0648c8ccd629ec1a9541",
+    "simbolo-03c-preto.svg": "bf304fd927040cfdd0bf0fd49a11a4e6453b6d4b61350542f35f22227555a0da",
+    "composicao-essential-positiva-EDITAVEL.svg": "e3781b84ae4b83b6471e5aa3332ccc4fa5eb4e0b8f9f7e7040eb1538d97594b9",
+    "composicao-essential-negativa-EDITAVEL.svg": "a80e829ce774c5b1b30540c168959c9216a47ea37d45b9830b50e6edd05f3762",
+    "resultados-reducao.json": "c1c1011c04c970bf92d6b99fc6519ead135d5313f591089abb7b7972fb6433fd"
+  },
+  "pending": [
+    "Manrope 700 real em curvas, sem fallback",
+    "Revisão óptica e teste do logotipo completo",
+    "Pesquisa nominativa e figurativa INPI",
+    "BRAND-07 variações",
+    "Manual e Brand Kit",
+    "Integração autorizada"
+  ]
+}
