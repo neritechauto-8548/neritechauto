@@ -834,3 +834,16 @@
 - **Ambiente:** V399 foi aplicada somente em PostgreSQL Testcontainers. Nenhuma escrita persistente em DEV, HML ou PRD.
 - **Publicação:** `01078d6b` publicado em `origin/neritech/master`; evidência, matriz e checkpoint serão publicados em commit documental incremental.
 - **Próximo controle executável:** CT-AGD-011 — pedido de cancelamento distinto do cancelamento efetivo.
+
+### Continuidade — CT-AGD-011, pedido de cancelamento separado do efetivo, 07/12/2026
+
+- **Base/branch:** `neritech/master`, após implementação CT-AGD-010. Código do CT-AGD-011 publicado no commit `e5ac0a3b`; alterações locais alheias preservadas e excluídas.
+- **Regra vigente:** D06 permite solicitar cancelamento, mas o pedido não altera o compromisso. A oficina responde; confirmação cancela, recusa mantém reservado. Histórico fica consultável no Portal.
+- **Implementação:** V400 cria tabela específica, escopada por empresa/cliente/veículo/agenda/conta/vínculo, preserva histórico e impede pedidos abertos duplicados. API/BFF exige autenticação e vínculo ativo; fila interna exige permissões da Agenda. Confirmar cancela o compromisso e resolve o pedido na mesma transação; recusar conserva o status anterior. Rotas internas legadas sincronizam pedidos Portal. Cancelamento e reagendamento em análise são mutuamente exclusivos.
+- **API/DB:** sete testes de integração passaram em PostgreSQL 16/Testcontainers com Flyway V400: pedido mantém status/reserva; duplicidade, outro tenant e fluxo oposto são bloqueados; confirmação cancela; recusa mantém o agendamento e permite novo pedido; sincronização por endpoint interno e pelo fluxo legado. O método de sincronização foi expandido e retestado isoladamente, 1/1.
+- **Interfaces:** regressão focada da Agenda `solicitacoes.spec.ts` passou 16/16; `PortalCliente/npm run typecheck` passou. Playwright real passou 1/1: login Portal, reagendamento confirmado, pedido de cancelamento mantendo a reserva, decisão interna autenticada, histórico atualizado e estado confirmado no banco. Captura final inspecionada em `evidencias/ui/portal-agendamento-reagendamento-real.png`.
+- **Evidência/matriz:** `evidencias/l3-ct-agd-011-cancelamento.md`; CT-AGD-011 `APROVADO`. Totais: **132/168 aplicáveis aprovados, 35 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** V400 e dados de teste somente em PostgreSQL Testcontainers. Nenhuma escrita persistente em DEV/HML/PRD.
+- **Publicação:** commit de código `e5ac0a3b` publicado em `origin/neritech/master`; evidência/matriz/checkpoint aguardam commit documental incremental.
+- **Sincronização externa:** tentativa de atualização da página canônica do Notion foi rejeitada pela revisão automática por classificar status, commits e caminhos internos de evidência como saída sensível. Nenhuma alternativa foi tentada; fonte local permanece atualizada.
+- **Próximo controle executável:** CT-AGD-012 — concluído e não compareceu somente por fonte interna.
