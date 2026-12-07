@@ -658,3 +658,15 @@
 - **Matriz:** CT-PAT-022 `APROVADO`; **111/168 critérios aplicáveis aprovados, 56 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** banco Testcontainers e build isolado; nenhuma escrita persistente em DEV/HML/PRD. O primeiro E2E revelou somente divergência na expectativa do teste (403, não 401); expectativa corrigida e reteste passou.
 - **Próximo controle executável:** CT-PAT-023 — mídia publicada autorizada.
+
+### Continuidade — CT-PAT-023, mídia publicada autorizada, 07/12/2026
+
+- **Branch/SHA:** `neritech/master`; implementação validada e publicada em `faca019b6abc52192201d2ceaf5c976674dec80e`.
+- **Resultado:** CT-PAT-023 `APROVADO`. API filtra mídia publicada no servidor pelo vínculo ativo, empresa, cliente, veículo e estado da atividade. Download verifica MIME, tamanho, caminho sob raiz e arquivo; BFF usa stream limitado, autenticação, `no-store`/`nosniff`. Histórico de recepção exibe imagem/vídeo apenas para mídias `TODOS`.
+- **Testes API/DB:** `PortalConviteIntegrationTest#midiaPublicadaDoPatioEExibidaSomenteAoVinculoAutorizado`, 1/1, PostgreSQL 16.16/Testcontainers, Flyway V394, método 38,21 s/Maven 46,926 s. Mídia INTERNO e mídia consultada por outro veículo retornaram 404; listagem alheia vazia; o arquivo publicado preservou `image/png` e bytes sintéticos originais. Registros foram removidos e a consulta final confirmou zero resíduos na tabela.
+- **Playwright real:** `PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout`, 1/1, autenticação Portal real, backend Spring, Next.js e Chromium; método 101,3 s/Maven 1 min 45 s. BFF/API coincidiram na projeção; browser carregou a imagem publicada e não apresentou a mídia interna. Build Next executado pelo harness E2E.
+- **Evidências:** `evidencias/l3-ct-pat-023-midia-publicada-autorizada.md` e `evidencias/ui/portal-ct-pat-023-midia-publicada-autorizada.png`; captura inspecionada. Capturas preexistentes foram restauradas depois do E2E.
+- **Matriz:** **112/168 aplicáveis aprovados, 55 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral continua NO-GO.
+- **Ambiente:** somente Testcontainers efêmero com fixtures sintéticas; Flyway V394 executado apenas nele. Nenhuma escrita em DEV persistente, HML ou PRD.
+- **Documentação oficial:** atualização no Notion foi rejeitada pela revisão automática por conflito com instrução anterior de não usar Notion/Trello; página canônica permanece sem este registro. Evidência, matriz e checkpoint locais estão atualizados; sincronização externa fica pendente.
+- **Próximo controle executável:** CT-PAT-024 — revogação do vínculo bloqueia download imediatamente.
