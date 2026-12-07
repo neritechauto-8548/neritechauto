@@ -110,3 +110,13 @@
 - **Matriz:** CT-ORC-026 e CT-ORC-027 aprovados com critério e evidência individual em `evidencias/l3-ct-orc-026-027-comprovante.md`. Total: **45/170 APROVADOS**, 125 PENDENTES; homologação integral continua NO-GO.
 - **Próximo passo:** retomar controles pendentes de orçamento — expiração/cancelamento, revisão e condições monetárias — sem repetir CT aprovados sem mudança de código que os afete. Regressão completa segue reservada ao marco final.
 - **Ambientes:** somente PostgreSQL Testcontainers efêmero foi usado. DEV persistente, HML e PRD não foram alterados nem usados para teste.
+
+
+### Continuidade — expiração e cancelamento de orçamento, 07/12/2026 04:46 UTC
+
+- **Branch/base:** `neritech/master`, após `4c8c977a`. Incremento trata CT-ORC-014/015.
+- **Correção:** a validade do link público usava comparação estrita `isBefore`, permitindo igualdade exata. Consulta pública, resposta pública e status agora usam regra comum: nulo ou instante menor/igual ao atual está expirado.
+- **Validação PostgreSQL/Testcontainers:** `expiracaoNoLimiteECancelamentoImpedemDecisaoPortalELegada` e `PropostaOrcamentoServiceTest#instanteDeExpiracaoJaNaoEValido` passaram 2/2, sem falhas/erros; Maven 42,599 s. Prazo vencido negou GET/POST públicos (400) e decisão Portal (410), sem gravação. Estado cancelado negou resposta pública (400) e decisão Portal (409), sem gravação. Revisão publicada foi mantida imutável.
+- **Matriz:** CT-ORC-014 e CT-ORC-015 aprovados individualmente, com evidência em `evidencias/l3-ct-orc-014-015-expiracao-cancelamento.md`. Total: **47/170 APROVADOS**, 123 PENDENTES; homologação integral segue NO-GO.
+- **Próximo passo:** analisar CT-ORC-017/018/019/020 para precisão, arredondamento, descontos e consistência dos totais; depois abordar CT-ORC-023/024 de concorrência e canal legado.
+- **Ambientes:** apenas PostgreSQL Testcontainers efêmero; DEV persistente, HML e PRD não foram alterados nem testados.

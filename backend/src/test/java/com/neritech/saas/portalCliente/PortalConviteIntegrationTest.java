@@ -363,6 +363,74 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void expiracaoNoLimiteECancelamentoImpedemDecisaoPortalELegada() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("ORCSTATE");
+        long veiculo = criarVeiculo(oficina, "ORS8S88", "Marca Estado", "Modelo Estado");
+
+        long propostaExpirada = criarOrcamento(oficina, veiculo, "Orçamento expira no limite", false);
+        long itemExpirado = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?",
+                Long.class, propostaExpirada);
+        String tokenExpirado = publicarOrcamento(oficina, propostaExpirada);
+        var limiteExpiracao = java.time.LocalDateTime.now();
+        jdbc.update("update propostas_orcamento set token_expira_em=? where id=?",
+                java.sql.Timestamp.valueOf(limiteExpiracao), propostaExpirada);
+        assertThat(jdbc.queryForObject("select token_expira_em from propostas_orcamento where id=?",
+                java.time.LocalDateTime.class, propostaExpirada)).isBefore(java.time.LocalDateTime.now());
+        var decisaoExpirada = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", itemExpirado, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaExpirada)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "expired-boundary-0001")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(decisaoExpirada)))
+                .andExpect(status().isGone());
+        mvc.perform(get("/v1/propostas-orcamento/publico/{token}", tokenExpirado)).andExpect(status().isBadRequest());
+        var respostaExpirada = Map.of("nome", "Cliente ORCSTATE", "documento", "529.982.247-25",
+                "itens", java.util.List.of(Map.of("itemId", itemExpirado, "aprovado", true)));
+        mvc.perform(post("/v1/propostas-orcamento/publico/{token}/resposta", tokenExpirado)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(respostaExpirada)))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                Integer.class, propostaExpirada)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_respostas_publicas where proposta_id=?",
+                Integer.class, propostaExpirada)).isZero();
+
+        long propostaCancelada = criarOrcamento(oficina, veiculo, "Orçamento cancelado", false);
+        long itemCancelado = jdbc.queryForObject("select id from itens_proposta_orcamento where proposta_id=?",
+                Long.class, propostaCancelada);
+        String tokenCancelado = publicarOrcamento(oficina, propostaCancelada);
+        jdbc.update("update propostas_orcamento set status='CANCELADO' where id=?", propostaCancelada);
+        mvc.perform(get("/v1/portal/orcamentos").header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()).param("status", "CANCELADO"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(Long.toString(propostaCancelada)))
+                .andExpect(jsonPath("$.items[0].status").value("CANCELADO"));
+        mvc.perform(get("/v1/portal/orcamentos/{id}", propostaCancelada)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orcamento.status").value("CANCELADO"));
+        var decisaoCancelada = Map.of("numeroRevisao", 1,
+                "itens", java.util.List.of(Map.of("itemId", itemCancelado, "decisao", "APROVAR")));
+        mvc.perform(post("/v1/portal/orcamentos/{id}/decisao", propostaCancelada)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId())
+                        .header("Idempotency-Key", "cancelled-quote-0001")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(decisaoCancelada)))
+                .andExpect(status().isConflict());
+        var respostaCancelada = Map.of("nome", "Cliente ORCSTATE", "documento", "529.982.247-25",
+                "itens", java.util.List.of(Map.of("itemId", itemCancelado, "aprovado", true)));
+        mvc.perform(post("/v1/propostas-orcamento/publico/{token}/resposta", tokenCancelado)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(respostaCancelada)))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_decisoes_portal where proposta_id=?",
+                Integer.class, propostaCancelada)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento_respostas_publicas where proposta_id=?",
+                Integer.class, propostaCancelada)).isZero();
+        assertThat(jdbc.queryForObject("select status from propostas_orcamento where id=?", String.class,
+                propostaCancelada)).isEqualTo("CANCELADO");
+    }
+
+    @Test
     void decisaoPortalFicaVinculadaARevisaoAutoriaEChaveIdempotente() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("ODC");
         long veiculo = criarVeiculo(oficina, "ODC3C33", "Marca Decisão", "Modelo Decisão");
@@ -860,6 +928,16 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     .andExpect(status().isOk());
         }
         return propostaId;
+    }
+
+    private String publicarOrcamento(PortalLinkAtivo oficina, long propostaId) throws Exception {
+        var resposta = mvc.perform(post("/v1/propostas-orcamento/{id}/enviar", propostaId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId())))
+                .andExpect(status().isOk()).andReturn();
+        String token = json.readTree(resposta.getResponse().getContentAsString()).path("data").path("token").asText();
+        assertThat(token).isNotBlank();
+        return token;
     }
 
     private long criarOrcamentoComServicoEPeca(PortalLinkAtivo oficina, long veiculoId) throws Exception {

@@ -398,7 +398,7 @@ public class PropostaOrcamentoService {
     public PropostaOrcamentoResponse responder(String token, RespostaPropostaRequest request, String ip) {
         var p = propostas.buscarParaResposta(hash(token))
                 .orElseThrow(() -> new EntityNotFoundException("Link da proposta inválido."));
-        if (p.getTokenExpiraEm() == null || p.getTokenExpiraEm().isBefore(LocalDateTime.now())) {
+        if (expiradoNoInstante(p.getTokenExpiraEm(), LocalDateTime.now())) {
             throw new IllegalStateException("O link da proposta expirou.");
         }
         if (!"ENVIADO".equals(p.getStatus())) throw new IllegalStateException("Esta proposta não está aguardando resposta.");
@@ -478,8 +478,11 @@ public class PropostaOrcamentoService {
 
     private PropostaOrcamento propostaPorToken(String token) {
         var p = propostas.findByTokenClienteHash(hash(token)).orElseThrow(() -> new EntityNotFoundException("Link da proposta inválido."));
-        if (p.getTokenExpiraEm() == null || p.getTokenExpiraEm().isBefore(LocalDateTime.now())) throw new IllegalStateException("O link da proposta expirou.");
+        if (expiradoNoInstante(p.getTokenExpiraEm(), LocalDateTime.now())) throw new IllegalStateException("O link da proposta expirou.");
         return p;
+    }
+    static boolean expiradoNoInstante(LocalDateTime expiraEm, LocalDateTime instante) {
+        return expiraEm == null || !expiraEm.isAfter(instante);
     }
     private BigDecimal nuloZero(BigDecimal n) { return n == null ? BigDecimal.ZERO : n; }
     private void recalcularItem(ItemPropostaOrcamento i) {
@@ -499,8 +502,8 @@ public class PropostaOrcamentoService {
         String veiculoNome = java.util.stream.Stream.of(p.getVeiculo().getMarca() == null ? null : p.getVeiculo().getMarca().getNome(), p.getVeiculo().getModelo() == null ? null : p.getVeiculo().getModelo().getNome()).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(" "));
         String empresaNome = empresas.findById(p.getEmpresaId()).map(e -> java.util.Objects.toString(e.getNomeFantasia(), java.util.Objects.toString(e.getRazaoSocial(), "Empresa"))).orElse("Empresa");
         List<PropostaOrcamentoResponse.Item> itens = p.getItens().stream().map(i -> new PropostaOrcamentoResponse.Item(i.getId(), i.getItemPai() == null ? null : i.getItemPai().getId(), i.getTipoItem(), i.getServico() == null ? null : i.getServico().getId(), i.getProduto() == null ? null : i.getProduto().getId(), i.getDescricao(), i.getQuantidade(), i.getValorUnitario(), i.getDescontoPercentual(), i.getDescontoValor(), i.getValorFinal(), i.getTempoPrevistoMinutos(), i.isTemporario(), i.getRespostaCliente(), i.getMotivoRejeicao())).toList();
-        String status = "ENVIADO".equals(p.getStatus()) && p.getTokenExpiraEm() != null
-                && !p.getTokenExpiraEm().isAfter(LocalDateTime.now()) ? "EXPIRADO" : p.getStatus();
+        String status = "ENVIADO".equals(p.getStatus()) && expiradoNoInstante(p.getTokenExpiraEm(), LocalDateTime.now())
+                ? "EXPIRADO" : p.getStatus();
         return new PropostaOrcamentoResponse(p.getId(), p.getNumeroProposta(), p.getCliente().getId(), p.getCliente().getNomeCompleto(), empresaNome, p.getVeiculo().getId(), p.getVeiculo().getPlaca(), veiculoNome, status, p.getRevisaoAtual(), p.getProblemaRelatado(), p.getTotalServicos(), p.getTotalPecas(), p.getTotalDesconto(), p.getValorTotal(), p.getDataCadastro(), p.getDataEnvio(), p.getDataResposta(), p.getOrdemServico() == null ? null : p.getOrdemServico().getId(), p.getOrdemServico() == null ? null : p.getOrdemServico().getNumeroOS(), itens);
     }
 }
