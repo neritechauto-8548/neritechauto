@@ -10,6 +10,7 @@ import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
+import com.neritech.saas.portalCliente.auth.PortalTokens;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -68,6 +69,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     @Autowired PasswordEncoder senhaInterna;
     @Autowired @Qualifier("portalPasswordEncoder") PasswordEncoder senhaPortal;
     @Autowired DocumentoSegurancaService protecao;
+    @Autowired PortalTokens portalTokens;
 
     @Test
     void colaboradorAutorizadoEmiteConviteOpacoEAtivacaoCriaSessaoExterna() throws Exception {
@@ -1138,6 +1140,47 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String adminAtivacaoB = login(empresaAtivacaoB, "admin-ativacao-b-" + empresaAtivacaoB + "@example.invalid", "ADMIN");
         String vinculoAtivacaoB = emitirConvite(adminAtivacaoB, empresaAtivacaoB, clienteAtivacaoB, emailAtivacaoConcorrente);
         String tokenAtivacaoB = tokenOutbox(Long.parseLong(vinculoAtivacaoB));
+        String emailRecuperacao = oficina.email();
+        String senhaRecuperada = "nova frase recuperada do Portal 2026";
+        String emailRecuperacaoInexistente = "sem-conta-recuperacao@example.invalid";
+        String tokenRecuperacaoValido = portalTokens.gerar();
+        String tokenRecuperacaoExpirado = portalTokens.gerar();
+        String tokenOutraFinalidade = portalTokens.gerar();
+        long contaRecuperacaoId = jdbc.queryForObject(
+                "select id from contas_portal where email_normalizado=?", Long.class, emailRecuperacao);
+        String senhaHashOriginal = jdbc.queryForObject(
+                "select senha_hash from contas_portal where id=?", String.class, contaRecuperacaoId);
+        String sessaoAnteriorRecuperacao = loginPortal(emailRecuperacao, oficina.senha());
+        jdbc.update("""
+                insert into tokens_conta_portal(conta_id,finalidade,email_destino_normalizado,token_digest,criado_em,expira_em)
+                values (?,'RECUPERACAO',null,?,current_timestamp,current_timestamp + interval '30 minutes'),
+                       (?,'RECUPERACAO',null,?,current_timestamp - interval '2 minutes',current_timestamp - interval '1 minute'),
+                       (?,'ALTERACAO_EMAIL',?, ?,current_timestamp,current_timestamp + interval '30 minutes')
+                """, contaRecuperacaoId, portalTokens.digest(tokenRecuperacaoValido),
+                contaRecuperacaoId, portalTokens.digest(tokenRecuperacaoExpirado),
+                contaRecuperacaoId, "novo-email-" + contaRecuperacaoId + "@example.invalid",
+                portalTokens.digest(tokenOutraFinalidade));
+        assertThat(jdbc.queryForObject("select count(*) from tokens_conta_portal where conta_id=? and finalidade='RECUPERACAO' and token_digest=? and expira_em > current_timestamp",
+                Integer.class, contaRecuperacaoId, portalTokens.digest(tokenRecuperacaoValido))).isEqualTo(1);
+        String emailRecuperacaoApi = "cliente-reset-api-" + System.nanoTime() + "@example.invalid";
+        jdbc.update("""
+                insert into contas_portal(email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                values (?, 'Cliente reset API', ?, 'ATIVA', current_timestamp)
+                """, emailRecuperacaoApi, senhaPortal.encode("senha original do reset API 2026"));
+        long contaRecuperacaoApiId = jdbc.queryForObject(
+                "select id from contas_portal where email_normalizado=?", Long.class, emailRecuperacaoApi);
+        String tokenRecuperacaoApi = portalTokens.gerar();
+        jdbc.update("""
+                insert into tokens_conta_portal(conta_id,finalidade,token_digest,expira_em)
+                values (?,'RECUPERACAO',?,current_timestamp + interval '30 minutes')
+                """, contaRecuperacaoApiId, portalTokens.digest(tokenRecuperacaoApi));
+        String senhaApiRedefinida = "senha nova de reset API 2026 com frase";
+        mvc.perform(post("/v1/portal/auth/redefinir").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", tokenRecuperacaoApi,
+                                "novaSenha", senhaApiRedefinida))))
+                .andExpect(status().isNoContent());
+        assertThat(senhaPortal.matches(senhaApiRedefinida, jdbc.queryForObject(
+                "select senha_hash from contas_portal where id=?", String.class, contaRecuperacaoApiId))).isTrue();
 
         Path diretorio = Path.of("").toAbsolutePath().normalize();
         Path repositorio = Files.exists(diretorio.resolve("PortalCliente")) ? diretorio : diretorio.getParent();
@@ -1151,6 +1194,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path noInviteScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-sem-convite-real.png");
         Path concurrentActivationScreenshotA = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ativacao-concorrente-a.png");
         Path concurrentActivationScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ativacao-concorrente-b.png");
+        Path recoveryExpiredScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-recuperacao-expirada.png");
+        Path recoverySuccessScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-senha-redefinida.png");
+        Path recoveryReplayScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-recuperacao-reutilizada.png");
+        Path recoveryScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-recuperacao-resposta-neutra.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Files.createDirectories(screenshot.getParent());
@@ -1218,6 +1265,16 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_CONCURRENT_INVITE_EMAIL", emailAtivacaoConcorrente);
             playwrightBuilder.environment().put("PORTAL_E2E_CONCURRENT_INVITE_SCREENSHOT_A", concurrentActivationScreenshotA.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_CONCURRENT_INVITE_SCREENSHOT_B", concurrentActivationScreenshotB.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_RECOVERY_EMAIL", emailRecuperacao);
+            playwrightBuilder.environment().put("PORTAL_E2E_RECOVERY_UNKNOWN_EMAIL", emailRecuperacaoInexistente);
+            playwrightBuilder.environment().put("PORTAL_E2E_RECOVERY_OLD_CREDENTIAL", sessaoAnteriorRecuperacao);
+            playwrightBuilder.environment().put("PORTAL_E2E_RESET_VALID_TOKEN", tokenRecuperacaoValido);
+            playwrightBuilder.environment().put("PORTAL_E2E_RESET_EXPIRED_TOKEN", tokenRecuperacaoExpirado);
+            playwrightBuilder.environment().put("PORTAL_E2E_RESET_PASSWORD", senhaRecuperada);
+            playwrightBuilder.environment().put("PORTAL_E2E_RESET_EXPIRED_SCREENSHOT", recoveryExpiredScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_RESET_SUCCESS_SCREENSHOT", recoverySuccessScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_RESET_REPLAY_SCREENSHOT", recoveryReplayScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_RECOVERY_SCREENSHOT", recoveryScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
             if (!terminou) {
@@ -1232,6 +1289,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(noInviteScreenshot)).isTrue();
             assertThat(Files.exists(concurrentActivationScreenshotA)).isTrue();
             assertThat(Files.exists(concurrentActivationScreenshotB)).isTrue();
+            assertThat(Files.exists(recoveryExpiredScreenshot)).isTrue();
+            assertThat(Files.exists(recoverySuccessScreenshot)).isTrue();
+            assertThat(Files.exists(recoveryReplayScreenshot)).isTrue();
+            assertThat(Files.exists(recoveryScreenshot)).isTrue();
             assertThat(Files.exists(receiptScreenshot)).isTrue();
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
             assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
@@ -1250,6 +1311,45 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(jdbc.query("select estado from vinculos_portal where id in (?, ?)",
                     (rs, row) -> rs.getString("estado"), Long.parseLong(vinculoAtivacaoA), Long.parseLong(vinculoAtivacaoB)))
                     .containsExactlyInAnyOrder("ATIVO", "PENDENTE_ACEITE");
+
+            assertThat(jdbc.queryForObject("select senha_hash from contas_portal where id=?", String.class, contaRecuperacaoId))
+                    .isNotEqualTo(senhaHashOriginal);
+            assertThat(senhaPortal.matches(senhaRecuperada,
+                    jdbc.queryForObject("select senha_hash from contas_portal where id=?", String.class, contaRecuperacaoId))).isTrue();
+            assertThat(jdbc.queryForObject("select revogada_em is not null from sessoes_portal where credencial_digest=?",
+                    Boolean.class, portalTokens.digest(sessaoAnteriorRecuperacao))).isTrue();
+            assertThat(jdbc.queryForObject("select consumido_em is not null from tokens_conta_portal where token_digest=?",
+                    Boolean.class, portalTokens.digest(tokenRecuperacaoValido))).isTrue();
+            assertThat(jdbc.queryForObject("select consumido_em is null from tokens_conta_portal where token_digest=?",
+                    Boolean.class, portalTokens.digest(tokenRecuperacaoExpirado))).isTrue();
+            assertThat(jdbc.queryForObject("select count(*) from auditoria_portal where conta_id=? and acao='SENHA_REDEFINIDA'",
+                    Integer.class, contaRecuperacaoId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from contas_portal where email_normalizado=?",
+                    Integer.class, emailRecuperacaoInexistente)).isZero();
+            String digestDestinatario = portalTokens.hmac("OUTBOX_DESTINATARIO", emailRecuperacao);
+            assertThat(jdbc.queryForObject("select count(*) from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
+                    Integer.class, digestDestinatario)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
+                    Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", emailRecuperacaoInexistente))).isZero();
+            String payloadRecuperacaoCifrado = jdbc.queryForObject(
+                    "select payload_cifrado from outbox_portal where tipo_evento='RECUPERACAO_CONTA_PORTAL' and destinatario_digest=?",
+                    String.class, digestDestinatario);
+            assertThat(payloadRecuperacaoCifrado).doesNotContain(tokenRecuperacaoValido, tokenRecuperacaoExpirado);
+            String payloadRecuperacao = protecao.decifrar(payloadRecuperacaoCifrado);
+            String urlRecuperacao = json.readTree(payloadRecuperacao).path("url").asText();
+            String tokenEnviado = urlRecuperacao.substring(urlRecuperacao.lastIndexOf("#token=") + "#token=".length());
+            assertThat(tokenEnviado).hasSize(43);
+            assertThat(jdbc.queryForObject("select count(*) from tokens_conta_portal where conta_id=? and finalidade='RECUPERACAO' and token_digest=?",
+                    Integer.class, contaRecuperacaoId, portalTokens.digest(tokenEnviado))).isEqualTo(1);
+
+            String hashDepoisDaRecuperacao = jdbc.queryForObject(
+                    "select senha_hash from contas_portal where id=?", String.class, contaRecuperacaoId);
+            mvc.perform(post("/v1/portal/auth/redefinir").contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("token", tokenOutraFinalidade,
+                                    "novaSenha", "uma senha nova que nao sera aplicada 2026"))))
+                    .andExpect(status().isGone());
+            assertThat(jdbc.queryForObject("select senha_hash from contas_portal where id=?", String.class, contaRecuperacaoId))
+                    .isEqualTo(hashDepoisDaRecuperacao);
         } finally {
             portalServer.destroy();
             if (!portalServer.waitFor(5, TimeUnit.SECONDS)) portalServer.destroyForcibly();

@@ -19,12 +19,14 @@ public class PortalAuthController {
     private final PortalAuthService authService;
     private final PortalConviteService conviteService;
     private final PortalEscopoService escopoService;
+    private final PortalRecuperacaoService recuperacaoService;
 
     public PortalAuthController(PortalAuthService authService, PortalConviteService conviteService,
-                                PortalEscopoService escopoService) {
+                                PortalEscopoService escopoService, PortalRecuperacaoService recuperacaoService) {
         this.authService = authService;
         this.conviteService = conviteService;
         this.escopoService = escopoService;
+        this.recuperacaoService = recuperacaoService;
     }
 
     @PostMapping("/auth/login")
@@ -45,6 +47,19 @@ public class PortalAuthController {
     public ResponseEntity<PortalLoginServidorResposta> ativar(
             @Valid @RequestBody PortalAtivacaoRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(conviteService.ativar(request));
+    }
+
+    @PostMapping("/auth/recuperar")
+    public ResponseEntity<Void> solicitarRecuperacao(@Valid @RequestBody PortalRecuperacaoRequest request,
+                                                       jakarta.servlet.http.HttpServletRequest httpRequest) {
+        recuperacaoService.solicitar(request, httpRequest.getRemoteAddr());
+        return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
+    }
+
+    @PostMapping("/auth/redefinir")
+    public ResponseEntity<Void> redefinirSenha(@Valid @RequestBody PortalRedefinicaoSenhaRequest request) {
+        recuperacaoService.redefinir(request);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping("/convites/aceitar")

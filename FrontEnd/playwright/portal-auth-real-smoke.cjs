@@ -31,10 +31,22 @@ async function main() {
   const concurrentInviteEmail = process.env.PORTAL_E2E_CONCURRENT_INVITE_EMAIL;
   const concurrentInviteScreenshotA = process.env.PORTAL_E2E_CONCURRENT_INVITE_SCREENSHOT_A;
   const concurrentInviteScreenshotB = process.env.PORTAL_E2E_CONCURRENT_INVITE_SCREENSHOT_B;
+  const recoveryEmail = process.env.PORTAL_E2E_RECOVERY_EMAIL;
+  const recoveryUnknownEmail = process.env.PORTAL_E2E_RECOVERY_UNKNOWN_EMAIL;
+  const recoveryOldCredential = process.env.PORTAL_E2E_RECOVERY_OLD_CREDENTIAL;
+  const resetValidToken = process.env.PORTAL_E2E_RESET_VALID_TOKEN;
+  const resetExpiredToken = process.env.PORTAL_E2E_RESET_EXPIRED_TOKEN;
+  const resetPassword = process.env.PORTAL_E2E_RESET_PASSWORD;
+  const resetExpiredScreenshot = process.env.PORTAL_E2E_RESET_EXPIRED_SCREENSHOT;
+  const resetSuccessScreenshot = process.env.PORTAL_E2E_RESET_SUCCESS_SCREENSHOT;
+  const resetReplayScreenshot = process.env.PORTAL_E2E_RESET_REPLAY_SCREENSHOT;
+  const recoveryScreenshot = process.env.PORTAL_E2E_RECOVERY_SCREENSHOT;
   assert(baseURL && email && password && screenshot && quoteId && quoteScreenshot && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
-      concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB,
+      concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
+      recoveryEmail && recoveryUnknownEmail && recoveryOldCredential && resetValidToken && resetExpiredToken && resetPassword &&
+      resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot,
     'Portal E2E configuration is incomplete.');
 
   const browser = await chromium.launch({
@@ -303,6 +315,70 @@ async function main() {
     } finally {
       await Promise.all([activationContextA.close(), activationContextB.close()]);
     }
+
+    await page.goto(`${baseURL}/redefinir-senha#token=${resetExpiredToken}`);
+    await expect(page.locator('#reset-password')).toBeEnabled();
+    await page.locator('#reset-password').fill(resetPassword);
+    await page.locator('#reset-confirmation').fill(resetPassword);
+    const expiredResetResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/recuperacao/redefinir');
+    await page.getByRole('button', { name: /Atualizar senha/ }).click();
+    assert.equal((await expiredResetResponse).status(), 410, 'An expired recovery token must be rejected.');
+    await expect(page.locator('.alert-error')).toContainText(/inválido ou expirou/i);
+    await page.screenshot({ path: resetExpiredScreenshot, fullPage: true });
+
+    await page.goto(`${baseURL}/redefinir-senha#token=${resetValidToken}`);
+    await expect(page.locator('#reset-password')).toBeEnabled();
+    await page.locator('#reset-password').fill(resetPassword);
+    await page.locator('#reset-confirmation').fill(resetPassword);
+    const validResetRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/portal/recuperacao/redefinir');
+    const successfulResetResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/recuperacao/redefinir');
+    await page.getByRole('button', { name: /Atualizar senha/ }).click();
+    const [requestToken, resetResponse] = await Promise.all([validResetRequest, successfulResetResponse]);
+    assert.equal(requestToken.postDataJSON().token, resetValidToken, 'The reset form must submit the token from the email fragment.');
+    assert.equal(resetResponse.status(), 204, `The valid one-time token must reset the password: ${await resetResponse.text()}`);
+    await expect(page.getByRole('status')).toContainText(/Senha atualizada/i);
+    assert.equal(new URL(page.url()).hash, '', 'The recovery token must not remain in the browser URL.');
+    await page.screenshot({ path: resetSuccessScreenshot, fullPage: true });
+
+    await page.goto(`${baseURL}/redefinir-senha#token=${resetValidToken}`);
+    await expect(page.locator('#reset-password')).toBeEnabled();
+    await page.locator('#reset-password').fill(resetPassword);
+    await page.locator('#reset-confirmation').fill(resetPassword);
+    const replayedResetResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/recuperacao/redefinir');
+    await page.getByRole('button', { name: /Atualizar senha/ }).click();
+    assert.equal((await replayedResetResponse).status(), 410, 'A consumed recovery token must not be reused.');
+    await expect(page.locator('.alert-error')).toContainText(/inválido ou expirou/i);
+    await page.screenshot({ path: resetReplayScreenshot, fullPage: true });
+
+    const oldRecoverySession = await page.request.get(`${backendURL}/v1/portal/sessao`, {
+      headers: { Authorization: `Bearer ${recoveryOldCredential}` },
+    });
+    assert.equal(oldRecoverySession.status(), 401, 'Password recovery must revoke existing Portal sessions.');
+    await page.goto(`${baseURL}/login`);
+    await page.locator('#email').fill(recoveryEmail);
+    await page.locator('#password').fill(resetPassword);
+    await page.getByRole('button', { name: /entrar na minha conta/i }).click();
+    await page.waitForURL(url => url.pathname === '/inicio', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await page.waitForURL(url => url.pathname === '/login');
+
+    await page.goto(`${baseURL}/recuperar-senha`);
+    await page.locator('#recovery-email').fill(recoveryEmail);
+    const existingRecoveryResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/recuperacao');
+    await page.getByRole('button', { name: /Enviar instruções/ }).click();
+    const existingResponse = await existingRecoveryResponse;
+    assert.equal(existingResponse.status(), 202);
+    await expect(page.getByRole('status')).toBeVisible();
+    const existingMessage = await page.getByRole('status').innerText();
+    await page.screenshot({ path: recoveryScreenshot, fullPage: true });
+
+    await page.locator('#recovery-email').fill(recoveryUnknownEmail);
+    const unknownRecoveryResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/recuperacao');
+    await page.getByRole('button', { name: /Enviar instruções/ }).click();
+    const unknownResponse = await unknownRecoveryResponse;
+    assert.equal(unknownResponse.status(), 202);
+    await expect(page.getByRole('status')).toHaveText(existingMessage);
+    await context.close();
     await context.close();
   } finally {
     await browser.close();

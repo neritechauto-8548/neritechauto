@@ -44,4 +44,26 @@ public class PortalOutboxService {
                 ON CONFLICT (chave_idempotencia) DO NOTHING
                 """, idempotency, recipientDigest, encryptedPayload);
     }
+
+    public void enfileirarRecuperacao(long tokenId, String email, String url) {
+        String idempotency = tokens.hmac("OUTBOX_IDEMPOTENCIA", "RECUPERACAO:" + tokenId);
+        String recipientDigest = tokens.hmac("OUTBOX_DESTINATARIO", email);
+        String encryptedPayload;
+        try {
+            encryptedPayload = protecao.cifrar(json.writeValueAsString(Map.of(
+                    "tokenId", tokenId,
+                    "destinatario", email,
+                    "url", url,
+                    "tipo", "RECUPERACAO_CONTA_PORTAL")));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Não foi possível preparar a recuperação do Portal.", e);
+        }
+        jdbc.update("""
+                INSERT INTO public.outbox_portal
+                    (chave_idempotencia, tipo_evento, destinatario_digest, payload_cifrado, estado,
+                     tentativas, criada_em, proxima_tentativa_em)
+                VALUES (?, 'RECUPERACAO_CONTA_PORTAL', ?, ?, 'PENDENTE', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT (chave_idempotencia) DO NOTHING
+                """, idempotency, recipientDigest, encryptedPayload);
+    }
 }

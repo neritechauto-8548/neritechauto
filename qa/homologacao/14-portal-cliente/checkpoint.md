@@ -204,7 +204,6 @@
 - **Próximo controle:** CT-ID-013 — dois convites simultâneos não duplicam conta. Homologação integral do Portal permanece NO-GO.
 - **Ambientes:** somente PostgreSQL efêmero/Testcontainers; DEV persistente, HML e PRD não foram usados.
 
-
 ### Continuidade — CT-ID-013, ativação concorrente, 07/12/2026 05:55 UTC
 
 - **Cenário:** dois convites independentes, de empresas diferentes, para o mesmo e-mail foram abertos em contextos isolados de navegador e enviados simultaneamente pela rota BFF real.
@@ -212,4 +211,14 @@
 - **Validação:** Testcontainers PostgreSQL 16.16, Flyway V390; Playwright integrado 1/1 passou, teste 54,693 s, Maven 58,188 s. `npm run typecheck`, `node --check` e `git diff --check` passaram. A primeira tentativa falhou só na expectativa de texto: o BFF retorna erro neutro; a asserção foi alinhada ao contrato e o reteste passou.
 - **Evidência/matriz:** CT-ID-013 `APROVADO`, `evidencias/l1-ct-id-013-ativacao-concorrente.md`, capturas `evidencias/ui/portal-ativacao-concorrente-a.png` e `...-b.png`. Total **62/170 APROVADOS, 108 PENDENTES, 0 REPROVADOS**.
 - **Próxima pendência:** CT-ID-018 — recuperação de conta existente e inexistente retorna resposta neutra. Homologação integral do Portal permanece NO-GO.
+- **Ambientes:** somente PostgreSQL efêmero/Testcontainers; DEV persistente, HML e PRD não foram usados.
+
+### Continuidade — CT-ID-018 a CT-ID-021, recuperação de conta, 07/12/2026 06:16 UTC
+
+- **Implementação:** solicitação de recuperação Portal com resposta neutra, rate limit por identidade/IP, token de uso único por 30 minutos (hash no banco) e outbox cifrado. A tela de redefinição remove o token do fragmento, atualiza a senha, registra auditoria e revoga sessões existentes.
+- **Correção:** o reteste encontrou que a tela não atualizava o token quando o fragmento mudava sem mudança de rota. Agora observa `hashchange`; Playwright confirma o conteúdo do token enviado.
+- **Validação:** e-mail existente e inexistente receberam mesmo HTTP 202/mensagem; só a conta ativa criou token/outbox. Token vencido, consumido e de finalidade `ALTERACAO_EMAIL` receberam 410. Reset válido retornou 204, revogou sessão antiga (401) e permitiu novo login. PostgreSQL 16.16/Testcontainers, Flyway V390; Playwright 1/1, teste 60,932 s, Maven ~64 s. Um teste direto adicional validou o endpoint no backend.
+- **Evidência/matriz:** CT-ID-018 a CT-ID-021 `APROVADO`, individualmente, em `evidencias/l1-ct-id-018-021-recuperacao.md`. Total **66/170 APROVADOS, 104 PENDENTES, 0 REPROVADOS**.
+- **Integração de e-mail:** nenhum SMTP foi acionado. O evento fica cifrado e pendente no outbox; o despacho e sua falha/retry continuam controles próprios `CT-NOT`.
+- **Próxima pendência:** CT-ID-022 — ação sensível exige reautenticação. Homologação integral do Portal permanece NO-GO.
 - **Ambientes:** somente PostgreSQL efêmero/Testcontainers; DEV persistente, HML e PRD não foram usados.

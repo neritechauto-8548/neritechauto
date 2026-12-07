@@ -28,6 +28,6 @@ export function LoginForm(){
     </div>
     {error&&<p className="alert alert-error" role="alert"><Info size={18}/>{error}</p>}
     <button className="btn btn-primary full" disabled={loading} type="submit">{loading?'Validando acesso…':'Entrar na minha conta'} <ArrowRight size={17}/></button>
-    <p className="hint centered-text">O cadastro de acesso é fornecido pela oficina. Para recuperar sua senha, entre em contato com ela.</p>
+    <p className="hint centered-text">O cadastro de acesso é fornecido pela oficina. <Link href="/recuperar-senha">Esqueci minha senha</Link></p>
   </form></div><p className="auth-bottom">Tem um código de consulta? <Link href="/consulta">Consultar OS</Link></p></>;
 }

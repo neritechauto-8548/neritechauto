@@ -41,7 +41,7 @@ h1,h2,h3,p{margin-top:0}h1,h2,h3{letter-spacing:-.035em}h1{font-size:clamp(1.9re
 .field input::placeholder,.field textarea::placeholder{color:#a0abb5}
 .password-box{position:relative}.password-box input{padding-right:52px}.password-toggle{position:absolute;top:3px;right:4px;border:0;background:transparent;color:#717f8f;width:40px;height:38px;display:grid;place-items:center}
 .alert{display:flex;align-items:flex-start;gap:10px;padding:12px 13px;border:1px solid;border-radius:9px;font-size:12px;line-height:1.55}
-.alert svg{flex:none}.alert-error{color:#a23b38;background:#fff5f4;border-color:#f2d1cd}
+.alert svg{flex:none}.alert-error{color:#a23b38;background:#fff5f4;border-color:#f2d1cd}.alert-success{color:#246b47;background:#f0faf4;border-color:#cae9d5}
 .auth-aux{display:flex;align-items:center;justify-content:center;gap:9px;font-size:11px;color:#7c8893;margin:20px 0}
 .auth-bottom{text-align:center;color:#657381;font-size:13px;margin:23px 0 0}.auth-bottom a{font-weight:800;color:var(--brand-dark)}.auth-bottom a:hover{text-decoration:underline}
 .result-card{margin-top:24px;background:white;border:1px solid #e0e5ea;border-radius:14px;padding:22px;box-shadow:0 6px 22px #14213208}
