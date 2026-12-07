@@ -18,7 +18,7 @@ public class PortalServicoService {
     @Transactional(readOnly = true)
     public List<PortalServicoAndamentoResposta> listarAndamentosPendentes(PortalEscopo escopo) {
         return jdbc.query("""
-                select os.numero_os, v.placa,
+                select os.numero_os, v.placa, os.data_promessa as previsao_entrega,
                        concat_ws(' ', nullif(btrim(v.marca_informada), ''), nullif(btrim(v.modelo_informado), '')) as veiculo,
                        case when s.codigo='PRONTO_RETIRADA' then 'PRONTO_RETIRADA' else s.codigo end as etapa,
                        execucao.execucao_em,
@@ -74,7 +74,8 @@ public class PortalServicoService {
                 rs.getString("numero_os"), rs.getString("placa"), rs.getString("veiculo"),
                 PortalServicoAndamentoResposta.Etapa.valueOf(rs.getString("etapa")),
                 rs.getTimestamp("execucao_em") == null ? null : rs.getTimestamp("execucao_em").toLocalDateTime(),
-                rs.getTimestamp("pronto_retirada_em") == null ? null : rs.getTimestamp("pronto_retirada_em").toLocalDateTime()),
+                rs.getTimestamp("pronto_retirada_em") == null ? null : rs.getTimestamp("pronto_retirada_em").toLocalDateTime(),
+                rs.getTimestamp("previsao_entrega") == null ? null : rs.getTimestamp("previsao_entrega").toLocalDateTime()),
                 escopo.empresaId(), escopo.clienteId());
     }
 

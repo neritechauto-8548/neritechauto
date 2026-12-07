@@ -70,6 +70,7 @@ export type PortalServicoAndamento = {
   etapa: 'AGUARDANDO_APROVACAO' | 'AGUARDANDO_PECAS' | 'EM_EXECUCAO' | 'PRONTO_RETIRADA';
   execucaoIniciadaEm: string | null;
   prontoRetiradaEm: string | null;
+  previsaoEntrega: string | null;
 };
 
 export type PortalOrcamentoStatus =
@@ -478,10 +479,12 @@ export function normalizePortalServicosAndamentos(value: unknown): PortalServico
     const etapa = item.etapa;
     const execucaoIniciadaEm = nullableText(item.execucaoIniciadaEm, 40);
     const prontoRetiradaEm = nullableText(item.prontoRetiradaEm, 40);
+    const previsaoEntrega = nullableText(item.previsaoEntrega, 40);
     const dataLocalValida = (data: string | null) => data === null ||
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(data);
     if (!ordemServico || placa === undefined || veiculo === undefined ||
-        execucaoIniciadaEm === undefined || prontoRetiradaEm === undefined ||
+        execucaoIniciadaEm === undefined || prontoRetiradaEm === undefined || previsaoEntrega === undefined ||
+        (previsaoEntrega !== null && !dataLocalValida(previsaoEntrega)) ||
         !['AGUARDANDO_APROVACAO', 'AGUARDANDO_PECAS', 'EM_EXECUCAO', 'PRONTO_RETIRADA'].includes(String(etapa)) ||
         (etapa === 'EM_EXECUCAO' && (!execucaoIniciadaEm ||
           !dataLocalValida(execucaoIniciadaEm))) ||
@@ -489,7 +492,7 @@ export function normalizePortalServicosAndamentos(value: unknown): PortalServico
         (etapa === 'PRONTO_RETIRADA' && (!prontoRetiradaEm || !dataLocalValida(prontoRetiradaEm))) ||
         (etapa !== 'PRONTO_RETIRADA' && prontoRetiradaEm !== null)) return null;
     andamentos.push({ ordemServico, placa, veiculo,
-      etapa: etapa as PortalServicoAndamento['etapa'], execucaoIniciadaEm, prontoRetiradaEm });
+      etapa: etapa as PortalServicoAndamento['etapa'], execucaoIniciadaEm, prontoRetiradaEm, previsaoEntrega });
   }
   return andamentos;
 }

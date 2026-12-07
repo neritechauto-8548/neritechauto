@@ -8,7 +8,8 @@ public record PortalServicoAndamentoResposta(
         String veiculo,
         Etapa etapa,
         LocalDateTime execucaoIniciadaEm,
-        LocalDateTime prontoRetiradaEm) {
+        LocalDateTime prontoRetiradaEm,
+        LocalDateTime previsaoEntrega) {
 
     public enum Etapa {
         AGUARDANDO_APROVACAO,

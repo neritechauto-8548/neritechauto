@@ -105,6 +105,13 @@ export default function ServicosPage() {
                         Liberado para retirada em {formatarDataHora(andamento.prontoRetiradaEm)}
                       </time></p>
                     )}
+                    {andamento.previsaoEntrega ? (
+                      <p><time dateTime={andamento.previsaoEntrega}>
+                        Previsão informada pela oficina: {formatarDataHora(andamento.previsaoEntrega)}
+                      </time></p>
+                    ) : (
+                      <p>A oficina ainda não informou uma previsão de entrega.</p>
+                    )}
                   </div>
                 </CardContent></Card>
               </div>

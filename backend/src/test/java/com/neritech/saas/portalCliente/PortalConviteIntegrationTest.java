@@ -41,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -1754,6 +1755,52 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void previsaoAusenteOuAtrasadaPermaneceFielAoRegistroDaOs() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT25-PREVISAO-PORTAL");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT2501", "Marca Previsão", "Modelo Previsão");
+        long statusProntoRetirada = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        String ordemSemPrevisao = "P25N" + oficina.empresaId();
+        String ordemPrevisaoAtrasada = "P25A" + oficina.empresaId();
+        long osSemPrevisao = criarOsComStatus(oficina, veiculoId, ordemSemPrevisao, statusProntoRetirada);
+        LocalDateTime previsaoPassada = LocalDateTime.now().minusDays(1).withNano(0);
+        long osPrevisaoPassada = criarOsComStatus(oficina, veiculoId, ordemPrevisaoAtrasada, statusProntoRetirada);
+        jdbc.update("update public.ordens_servico set data_promessa=null where empresa_id=? and id=?",
+                oficina.empresaId(), osSemPrevisao);
+        jdbc.update("update public.ordens_servico set data_promessa=? where empresa_id=? and id=?",
+                previsaoPassada, oficina.empresaId(), osPrevisaoPassada);
+
+        var resposta = mvc.perform(get("/v1/portal/servicos/andamentos")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control",
+                        org.hamcrest.Matchers.containsString("no-store")))
+                .andReturn();
+        JsonNode andamentos = json.readTree(resposta.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        JsonNode semPrevisao = encontrarAndamento(andamentos, ordemSemPrevisao);
+        JsonNode atrasada = encontrarAndamento(andamentos, ordemPrevisaoAtrasada);
+        assertThat(semPrevisao.path("etapa").asText()).isEqualTo("PRONTO_RETIRADA");
+        assertThat(semPrevisao.path("previsaoEntrega").isNull()).isTrue();
+        assertThat(atrasada.path("etapa").asText()).isEqualTo("PRONTO_RETIRADA");
+        assertThat(atrasada.path("previsaoEntrega").asText()).isEqualTo(previsaoPassada.toString());
+        assertThat(jdbc.queryForObject("select data_promessa is null from public.ordens_servico where id=? and empresa_id=?",
+                Boolean.class, osSemPrevisao, oficina.empresaId())).isTrue();
+        assertThat(jdbc.queryForObject("select data_promessa from public.ordens_servico where id=? and empresa_id=?",
+                LocalDateTime.class, osPrevisaoPassada, oficina.empresaId())).isEqualTo(previsaoPassada);
+        assertThat(jdbc.queryForObject("select bool_and(data_entrega is null) from public.ordens_servico where id in (?,?) and empresa_id=?",
+                Boolean.class, osSemPrevisao, osPrevisaoPassada, oficina.empresaId())).isTrue();
+    }
+
+    private JsonNode encontrarAndamento(JsonNode andamentos, String numeroOs) {
+        for (JsonNode andamento : andamentos) {
+            if (numeroOs.equals(andamento.path("ordemServico").asText())) return andamento;
+        }
+        throw new AssertionError("Andamento não encontrado para OS " + numeroOs);
+    }
+
+    @Test
     void correcaoDaAtividadeRegistraCamposVersaoAutorEInstanteNoHistorico() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT16-CORRECAO");
         statusOSProvisioner.provisionar(oficina.empresaId());
@@ -2525,6 +2572,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     (empresa_id, numero_os, cliente_id, veiculo_id, tipo_os, valor_total, observacoes_internas)
                 values (?, ?, ?, ?, 'DIAGNOSTICO', 0, 'NOTA INTERNA PLAYWRIGHT NÃO EXPOR') returning id
                 """, Long.class, oficina.empresaId(), "PW-DIAG-" + oficina.empresaId(), oficina.clienteId(), veiculoId);
+        jdbc.update("update public.ordens_servico set data_promessa=null where empresa_id=? and id=?",
+                oficina.empresaId(), ordemDiagnosticoPortalId);
         long diagnosticoPortalId = jdbc.queryForObject("""
                 insert into public.diagnosticos
                     (empresa_id, cliente_id, veiculo_id, ordem_servico_id, data_entrada, data_diagnostico,
@@ -2562,6 +2611,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         long statusExecucaoPortal = criarStatusOs(oficina.empresaId(), "EM_EXECUCAO");
         long osExecucaoPortal = criarOsComStatus(oficina, veiculoId,
                 "PW-EXEC-" + oficina.empresaId(), statusExecucaoPortal);
+        LocalDateTime previsaoPortalAtrasada = LocalDateTime.now().minusDays(1).withSecond(0).withNano(0);
+        jdbc.update("update public.ordens_servico set data_promessa=? where empresa_id=? and id=?",
+                previsaoPortalAtrasada, oficina.empresaId(), osExecucaoPortal);
         long itemExecucaoPortal = criarItemServicoEmExecucao(oficina.empresaId(), osExecucaoPortal, true);
         jdbc.update("""
                 insert into public.tempos_execucao
@@ -3107,6 +3159,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_EXECUTION_STARTED", "Execução iniciada em");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_READY_STATUS", "Pronto para retirada");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_READY_AT", "Liberado para retirada em");
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_FORECAST",
+                    "Previsão informada pela oficina: " + previsaoPortalAtrasada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")));
+            playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_FORECAST_MISSING",
+                    "A oficina ainda não informou uma previsão de entrega.");
             playwrightBuilder.environment().put("PORTAL_E2E_SERVICE_STATUS_SCREENSHOT", serviceStatusScreenshot.toString());
             Process playwright = playwrightBuilder.start();
             boolean terminou = playwright.waitFor(120, TimeUnit.SECONDS);
