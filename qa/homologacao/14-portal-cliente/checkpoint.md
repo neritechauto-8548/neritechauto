@@ -295,6 +295,17 @@
 - **Aplicabilidade:** seções 01–07, 17–23, 25–27, 34–35 e 36–42 aplicáveis; 08–16, 24 e 28–33 não se aplicam ao controle de autorização de download. A evidência CT-ORC-027 cobre o formato/legibilidade sem repetição do teste.
 - **Próximo controle executável:** CT-ISO-010 — negar orçamento de terceiro.
 
+### Continuidade — CT-ISO-010, orçamento de terceiro negado, 07/12/2026 07:36 UTC
+
+- **Base:** CT-ISO-009 publicado em `223d1492`, branch `neritech/master`.
+- **Análise/reuso:** CT-ORC-004 já prova isolamento na API direta: orçamento próprio consultável em A, ID de B recebe 404 e cada lista retorna somente sua oficina. O serviço continua restringindo por proposta, empresa e cliente; nenhum código de produção relacionado mudou.
+- **Validação E2E/BFF:** Playwright autenticado com os vínculos A e B pediu o orçamento de A pelo BFF usando vínculo B. Recebeu HTTP 404 JSON, sem ID nem item marcador; a mesma sessão já havia consultado o orçamento próprio de A.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh -Dportal.playwright.enabled=true '-Dtest=PortalConviteIntegrationTest#playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout'` — 1/1 passou, 0 falhas/erros; PostgreSQL 16/Testcontainers, Flyway 9.22.3 até V390; suíte Maven 82,813 s (comando 1 min 27 s), método 47,501 s, Spring 28,169 s, migrations 3,023 s. `node --check` e `git diff --check` passaram.
+- **Evidência:** `evidencias/l2-ct-iso-010-orcamento-terceiro-negado.md`; API direta reutilizada de `evidencias/l3-ct-orc-001-004-listagem.md`.
+- **Matriz:** CT-ISO-010 `APROVADO`; total **77/168 aplicáveis aprovados, 91 pendentes, 2 não aplicáveis, 0 reprovados e 0 bloqueados** (170 controles canônicos). Sem alteração de código de produção; Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 17–23, 25–27 e 36–42 aplicáveis; 08–16, 24 e 28–35 não se aplicam à autorização de detalhe. O teste anterior de API segue válido, sem alteração de serviço.
+- **Próximo controle executável:** CT-ISO-011 — observações e custos internos ausentes.
+
 ### Continuidade — CT-ISO-007, isolamento de contexto entre abas, 07/12/2026 07:10 UTC
 
 - **Base:** CT-ISO-006 publicado em `5c501cd8`, branch `neritech/master`.

@@ -282,6 +282,17 @@ async function main() {
     assert.equal(acceptedSessionData.conta.email, inviteEmail, 'The accepted invitation must belong to the invited identity.');
     assert.deepEqual(acceptedSessionData.oficinas.map(office => office.vinculoId).sort(),
       [officeSwitchVinculoA, officeSwitchVinculoB].sort(), 'The authenticated customer must have both active office links.');
+    const foreignOfficeQuote = await page.request.get(`${baseURL}/api/portal/orcamentos/${quoteId}`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(foreignOfficeQuote.status(), 404,
+      'An active link to another office must not read a quote issued to the first office.');
+    assert.match(foreignOfficeQuote.headers()['content-type'] || '', /application\/json/i,
+      'A denied quote detail must return a safe JSON error.');
+    const foreignQuoteError = await foreignOfficeQuote.text();
+    assert.equal(foreignQuoteError.includes(String(quoteId)), false, 'The denial response must not echo the quote identifier.');
+    assert.equal(foreignQuoteError.includes('Serviço sintético do Portal'), false,
+      'The denial response must not expose quote items.');
     const foreignOfficeReceipt = await page.request.get(
       `${baseURL}/api/portal/orcamentos/recibos/${receiptId}/pdf`,
       { headers: { 'X-Portal-Vinculo': officeSwitchVinculoB } },
