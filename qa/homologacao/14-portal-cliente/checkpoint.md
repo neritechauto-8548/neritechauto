@@ -870,3 +870,12 @@
 - **Persistência/publicação:** somente PostgreSQL efêmero Testcontainers; DEV persistente, HML e PRD sem escrita. O `git diff --check` direcionado passou; a checagem global acusa espaços finais em offsets do PDF de orçamento já modificado fora deste lote, preservado e excluído. Próximo commit incluirá apenas os testes, evidência, matriz, checkpoint e quatro capturas deste controle; nenhuma credencial ou sessão será versionada.
 - **Sincronização documental externa:** não realizada nesta execução; a Skill de engenharia vigente orienta não consultar Notion ou Trello. O checkpoint e a matriz locais são a fonte desta retomada.
 - **Próximo controle executável:** CT-PROJ-003 — veículo atual autorizado.
+
+### Continuidade — CT-PROJ-003, veículo atual autorizado, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit anterior `4b7e4032`. O serviço/controlador de veículos seguem sem alterações desde `74313339`; tela de lista/histórico foi revalidada pelo E2E real após as mudanças recentes.
+- **Critério:** apenas veículos pertencentes à empresa e ao cliente do vínculo ativo podem ser listados; vínculo de terceiro, ausente, suspenso ou revogado não libera dados. Dados identificadores do proprietário anterior não aparecem na conta atual.
+- **Evidências reutilizadas:** `evidencias/l2-vinculo-veiculos.md` registra o teste API/PostgreSQL de dois clientes, escopo por empresa/cliente, vínculo indevido e bloqueio de estados inativos. `evidencias/l2-ct-iso-008-proprietario-anterior.md` registra transferência e privacidade. O teste amplo `playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout` acabou de passar 1/1 após CT-PROJ-002, confirmou o veículo atual via API e UI e não encontrou campos ou marcadores do proprietário anterior. A captura revisada foi atualizada. Testes anteriores foram reutilizados porque o código de autorização/listagem e o critério permanecem equivalentes; nenhuma repetição adicional foi necessária.
+- **Evidência/matriz:** `evidencias/l3-ct-proj-003-veiculo-atual-autorizado.md`; CT-PROJ-003 `APROVADO`. Totais: **135/168 aplicáveis aprovados, 32 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Homologação integral segue NO-GO.
+- **Persistência/publicação:** nenhuma alteração de produção; evidência baseada em PostgreSQL 16/Testcontainers das execuções citadas. Próximo commit inclui somente relatório, matriz, checkpoint e a captura atualizada `portal-proprietario-anterior-nao-exposto.png`.
+- **Próximo controle executável:** CT-PROJ-004 — imagem ausente sem dado fictício.
