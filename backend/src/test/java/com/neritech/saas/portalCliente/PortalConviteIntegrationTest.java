@@ -830,6 +830,16 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 mensagem.contains("/v1/propostas-orcamento/publico/[redacted]/resposta"));
     }
 
+    private HttpRequest requestPutJson(String path, String token, long empresaId, Object body) throws Exception {
+        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + serverPort + path))
+                .timeout(Duration.ofSeconds(20))
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-Id", Long.toString(empresaId))
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .PUT(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                .build();
+    }
+
     private HttpRequest requestPostJson(String path, Map<String, String> headers, Object body) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + serverPort + path))
                 .timeout(Duration.ofSeconds(20)).header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
@@ -1798,6 +1808,102 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 where empresa_id=? and atividade_id=? and tipo='ATUALIZADA'
                   and usuario_id is not null and data_cadastro is not null
                 """, Integer.class, oficina.empresaId(), atividadeId)).isEqualTo(1);
+    }
+
+    @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    void recepcaoEntregaConcorrentesEAtualizacaoComVersaoAntigaSaoTratadas() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PAT18-CONCORRENCIA");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "PAT1801", "Marca Concorrência", "Modelo Concorrência");
+        long statusProntoRetirada = jdbc.queryForObject("""
+                select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true
+                """, Long.class, oficina.empresaId());
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "PAT18-R-" + oficina.empresaId(), statusProntoRetirada);
+        long funcionarioId = jdbc.queryForObject("""
+                insert into public.funcionarios
+                    (empresa_id,matricula,nome_completo,data_admissao,status,data_cadastro,versao)
+                values (?,?,'Funcionário QA concorrência',current_date,'ATIVO',current_timestamp,0)
+                returning id
+                """, Long.class, oficina.empresaId(), "PAT18" + oficina.empresaId());
+        long atividadeId = jdbc.queryForObject("""
+                insert into public.patio_atividades
+                    (empresa_id,cliente_id,veiculo_id,orcamentista_id,status_os_id,ordem_servico_id,
+                     data_entrada,saida_prevista,estado)
+                values (?,?,?,?,?,?,current_timestamp - interval '2 hours',
+                        current_timestamp + interval '2 hours','ATIVA')
+                returning id
+                """, Long.class, oficina.empresaId(), oficina.clienteId(), veiculoId, funcionarioId,
+                statusProntoRetirada, ordemServico);
+
+        String pathRecepcao = "/v1/patio/atividades/" + atividadeId + "/recepcao";
+        var recepcoes = postarEmParalelo(
+                requestPutJson(pathRecepcao, oficina.adminInterno(), oficina.empresaId(), Map.of()),
+                requestPutJson(pathRecepcao, oficina.adminInterno(), oficina.empresaId(), Map.of()));
+        assertThat(recepcoes).extracting(HttpResponse::statusCode).containsOnly(200);
+        String recepcaoA = json.readTree(recepcoes.get(0).body()).path("data").path("recepcaoRealEm").asText();
+        String recepcaoB = json.readTree(recepcoes.get(1).body()).path("data").path("recepcaoRealEm").asText();
+        assertThat(recepcaoA).isNotBlank().isEqualTo(recepcaoB);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='RECEBIDA'
+                """, Integer.class, oficina.empresaId(), atividadeId)).isEqualTo(1);
+
+        String dataEntrada = jdbc.queryForObject("""
+                select replace(to_char(current_timestamp - interval '1 hour','YYYY-MM-DD HH24:MI:SS'),' ','T')
+                """, String.class);
+        String previsaoVigente = jdbc.queryForObject("""
+                select replace(to_char(current_timestamp + interval '3 hours','YYYY-MM-DD HH24:MI:SS'),' ','T')
+                """, String.class);
+        String previsaoAntiga = jdbc.queryForObject("""
+                select replace(to_char(current_timestamp + interval '4 hours','YYYY-MM-DD HH24:MI:SS'),' ','T')
+                """, String.class);
+        var correcaoAtual = Map.of("clienteId", oficina.clienteId(), "veiculoId", veiculoId,
+                "orcamentistaId", funcionarioId, "statusOSId", statusProntoRetirada,
+                "dataEntrada", dataEntrada, "saidaPrevista", previsaoVigente,
+                "observacaoInicial", "Previsão atual", "versao", 0);
+        mvc.perform(put("/v1/patio/atividades/{id}", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(correcaoAtual)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.versao").value(1));
+        var correcaoObsoleta = Map.of("clienteId", oficina.clienteId(), "veiculoId", veiculoId,
+                "orcamentistaId", funcionarioId, "statusOSId", statusProntoRetirada,
+                "dataEntrada", dataEntrada, "saidaPrevista", previsaoAntiga,
+                "observacaoInicial", "Previsão obsoleta", "versao", 0);
+        mvc.perform(put("/v1/patio/atividades/{id}", atividadeId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(correcaoObsoleta)))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select versao from public.patio_atividades where id=?",
+                Integer.class, atividadeId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                select replace(to_char(saida_prevista,'YYYY-MM-DD HH24:MI:SS'),' ','T')
+                from public.patio_atividades where id=?
+                """, String.class, atividadeId)).isEqualTo(previsaoVigente);
+
+        String pathEntrega = "/v1/patio/atividades/" + atividadeId + "/entrega";
+        var entregas = postarEmParalelo(
+                requestPutJson(pathEntrega, oficina.adminInterno(), oficina.empresaId(), Map.of()),
+                requestPutJson(pathEntrega, oficina.adminInterno(), oficina.empresaId(), Map.of()));
+        assertThat(entregas).extracting(HttpResponse::statusCode).containsOnly(200);
+        String saidaA = json.readTree(entregas.get(0).body()).path("data").path("saidaReal").asText();
+        String saidaB = json.readTree(entregas.get(1).body()).path("data").path("saidaReal").asText();
+        assertThat(saidaA).isNotBlank().isEqualTo(saidaB);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from public.patio_atividade_eventos
+                where empresa_id=? and atividade_id=? and tipo='ENTREGUE'
+                """, Integer.class, oficina.empresaId(), atividadeId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                select estado from public.patio_atividades where empresa_id=? and id=?
+                """, String.class, oficina.empresaId(), atividadeId)).isEqualTo("CONCLUIDA");
+        assertThat(jdbc.queryForObject("""
+                select s.codigo from public.ordens_servico os
+                join public.status_os s on s.id=os.status_id and s.empresa_id=os.empresa_id
+                where os.empresa_id=? and os.id=?
+                """, String.class, oficina.empresaId(), ordemServico)).isEqualTo("ENTREGUE");
     }
 
     @Test

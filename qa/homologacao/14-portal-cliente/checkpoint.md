@@ -610,3 +610,12 @@
 - **Matriz:** CT-PAT-017 `APROVADO`; **106/168 aplicáveis aprovados, 61 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Ambiente:** evidências obtidas em PostgreSQL 16 efêmero Testcontainers; nenhuma escrita persistente em DEV/HML/PRD.
 - **Próximo controle executável:** CT-PAT-018 — concorrência e versão antiga tratadas.
+
+### Continuidade — CT-PAT-018, concorrência e versão antiga tratadas, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto `f26622f6`.
+- **Validação:** `PortalConviteIntegrationTest#recepcaoEntregaConcorrentesEAtualizacaoComVersaoAntigaSaoTratadas` passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 37,39 s, Maven 45,373 s. Requisições HTTP simultâneas de recepção e entrega retornaram instantes iguais e mantiveram um evento de cada tipo. Atualização versão 0→1 persistiu; versão 0 obsoleta recebeu 409 e não sobrescreveu data/versão. Atividade/OS foram concluídas em estado coerente.
+- **Evidência:** `evidencias/l3-ct-pat-018-concorrencia-versao.md`.
+- **Matriz:** CT-PAT-018 `APROVADO`; **107/168 aplicáveis aprovados, 60 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
+- **Ambiente:** backend Spring Boot de teste e PostgreSQL efêmero; nenhuma escrita persistente DEV/HML/PRD. Nenhum build repetido, pois o controle só reutilizou endpoints compilados.
+- **Próximo controle executável:** CT-PAT-019 — falha de sincronização deve reverter todas as gravações.
