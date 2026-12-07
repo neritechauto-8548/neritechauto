@@ -399,3 +399,14 @@
 - **Matriz:** CT-QA-002 `APROVADO`; total **84/168 aplicáveis aprovados, 83 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 21 e 37–42 aplicáveis; 08–20 e 22–36 não se aplicam ao upgrade da migration. A seção 39 foi usada para o reteste corretivo da asserção; sem regressão ampla, pois só mudou a fixture do novo teste.
 - **Próximo controle executável:** CT-QA-003 — FK cruzada rejeitada.
+
+### Continuidade — CT-QA-003, FK composta revisão/proposta, 07/12/2026 08:51 UTC
+
+- **Base:** CT-QA-002 publicado em `fe26d7a0`, branch `neritech/master`.
+- **Análise/escopo:** a FK `fk_propostas_orcamento_resposta_publica_revisao` vincula o par `(revisao_id, proposta_id)`. O controle testa essa restrição relacional diretamente; não exige inicializar Spring nem expandir para outros vínculos de tela.
+- **Validação:** PostgreSQL 16.16/Testcontainers migrou até V390. A inserção do par válido foi aceita; combinar revisão da proposta A com proposta B recebeu SQLSTATE 23503 e identificou a FK composta. A consulta final confirmou uma linha válida e nenhuma linha cruzada.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh '-Dtest=PortalForeignKeyIntegrityTest'` — 1/1 passou; 35 migrations validadas/aplicadas em 3,068 s, teste 10,63 s, Maven 15,354 s.
+- **Evidência:** `evidencias/l2-ct-qa-003-fk-cruzada.md`.
+- **Matriz:** CT-QA-003 `APROVADO`; total **85/168 aplicáveis aprovados, 82 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles canônicos). Portal permanece NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 21 e 37–42 aplicáveis; 08–20 e 22–36 não se aplicam à constraint composta isolada.
+- **Próximo controle executável:** CT-QA-004 — unicidade concorrente.
