@@ -1587,6 +1587,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 where a.empresa_id=? and a.id=? and os.id=?
                 """, Boolean.class, oficina.empresaId(), atividadeId, ordemServico)).isTrue();
         assertThat(jdbc.queryForObject("""
+                select r.data_cadastro <= e.data_cadastro
+                from public.patio_atividade_eventos r
+                join public.patio_atividade_eventos e
+                  on e.empresa_id=r.empresa_id and e.atividade_id=r.atividade_id and e.tipo='ENTREGUE'
+                where r.empresa_id=? and r.atividade_id=? and r.tipo='RECEBIDA'
+                """, Boolean.class, oficina.empresaId(), atividadeId)).isTrue();
+        assertThat(jdbc.queryForObject("""
                 select s.codigo from public.ordens_servico os
                 join public.status_os s on s.id=os.status_id and s.empresa_id=os.empresa_id
                 where os.empresa_id=? and os.id=?

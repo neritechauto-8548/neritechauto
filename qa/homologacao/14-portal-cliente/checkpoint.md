@@ -582,3 +582,12 @@
 - **Matriz:** CT-PAT-014 `APROVADO`; **103/168 aplicáveis aprovados, 64 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal permanece NO-GO integral.
 - **Ambiente:** banco efêmero Testcontainers; nenhuma escrita persistente DEV/HML/PRD.
 - **Próximo controle executável:** CT-PAT-015 — evento cronologicamente inválido negado.
+
+### Continuidade — CT-PAT-015, evento cronologicamente inválido negado, 07/12/2026
+
+- **Base/branch:** `neritech/master`, commit remoto `892bc660`.
+- **Evidência reaproveitada com asserção adicional:** o teste de CT-PAT-012 foi retestado após incluir comparação temporal RECEBIDA ≤ ENTREGUE. Passou 1/1 em PostgreSQL 16.16/Testcontainers, Flyway V394; método 40,69 s, Maven 47,966 s. Entrega anterior à recepção retornou 409 sem mutação; a sequência aceita ficou cronológica e os instantes de saída/entrega/evento coincidiram.
+- **Evidência:** `evidencias/l3-ct-pat-015-cronologia-eventos.md`.
+- **Matriz:** CT-PAT-015 `APROVADO`; **104/168 aplicáveis aprovados, 63 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). CT-PAT-012 segue aprovado com a asserção acrescida. Portal permanece NO-GO integral.
+- **Ambiente:** Testcontainers efêmero; nenhum dado persistente em DEV/HML/PRD foi alterado.
+- **Próximo controle executável:** CT-PAT-016 — correção auditada.
