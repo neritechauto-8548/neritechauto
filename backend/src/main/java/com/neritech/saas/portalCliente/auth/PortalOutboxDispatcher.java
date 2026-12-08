@@ -19,10 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-/**
- * Delivers the Portal security notice to the address that was replaced.
- * Other Portal outbox event types are deliberately outside this processor.
- */
+/** Delivers essential account-security and preference-controlled operational Portal messages. */
 @Component
 @Profile({"dev", "hml", "prd"})
 public class PortalOutboxDispatcher {
@@ -30,6 +27,9 @@ public class PortalOutboxDispatcher {
     private static final int MAX_TENTATIVAS = 5;
     private static final int TAMANHO_LOTE = 20;
     private static final String TIPO_AVISO_EMAIL_ALTERADO = "ALERTA_EMAIL_ALTERADO_PORTAL";
+    private static final String TIPO_NOTIFICACAO_OPERACIONAL = "NOTIFICACAO_OPERACIONAL_EMAIL";
+    private static final java.util.Set<String> FINALIDADES_OPERACIONAIS = java.util.Set.of(
+            "AGENDAMENTO", "ORCAMENTO", "SERVICO", "RETIRADA", "MANUTENCAO");
 
     private final JdbcTemplate jdbc;
     private final PortalTokens tokens;
@@ -58,13 +58,16 @@ public class PortalOutboxDispatcher {
         }
     }
 
-    /** Processes one eligible security notice; exposed for focused integration checks. */
+    /** Processes one eligible message; exposed for focused integration checks. */
     public boolean processarUmEventoDisponivel() {
         if (remetente.isBlank()) return false;
         Evento evento = reservarProximoEvento();
         if (evento == null) return false;
         try {
-            enviar(evento);
+            if (!enviar(evento)) {
+                cancelar(evento, "OPERACIONAL_NAO_ELEGIVEL");
+                return true;
+            }
             int atualizadas = jdbc.update("""
                     UPDATE public.outbox_portal
                     SET estado='ENVIADA', processada_em=CURRENT_TIMESTAMP, ultimo_erro_codigo=NULL
@@ -84,11 +87,11 @@ public class PortalOutboxDispatcher {
                 WITH candidato AS (
                     SELECT id
                     FROM public.outbox_portal
-                    WHERE tipo_evento=?
+                    WHERE tipo_evento IN (?, ?)
                       AND estado IN ('PENDENTE','FALHA','PROCESSANDO')
                       AND proxima_tentativa_em <= CURRENT_TIMESTAMP
                       AND tentativas < ?
-                    ORDER BY id
+                    ORDER BY CASE WHEN tipo_evento=? THEN 0 ELSE 1 END, id
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED
                 )
@@ -98,22 +101,36 @@ public class PortalOutboxDispatcher {
                     processada_em=NULL
                 FROM candidato c
                 WHERE o.id=c.id
-                RETURNING o.id, o.chave_idempotencia, o.destinatario_digest, o.payload_cifrado, o.tentativas
-                """, this::mapearEvento, TIPO_AVISO_EMAIL_ALTERADO, MAX_TENTATIVAS)
+                RETURNING o.id, o.chave_idempotencia, o.tipo_evento, o.destinatario_digest,
+                          o.payload_cifrado, o.tentativas
+                """, this::mapearEvento, TIPO_AVISO_EMAIL_ALTERADO, TIPO_NOTIFICACAO_OPERACIONAL,
+                MAX_TENTATIVAS, TIPO_AVISO_EMAIL_ALTERADO)
                 .stream().findFirst().orElse(null);
     }
 
-    private void enviar(Evento evento) throws Exception {
+    private boolean enviar(Evento evento) throws Exception {
         JsonNode payload;
         try {
             payload = json.readTree(protecao.decifrar(evento.payloadCifrado()));
         } catch (Exception invalida) {
             throw new CargaInvalidaException(invalida);
         }
+        String tipo = texto(payload, "tipo");
+        if (TIPO_AVISO_EMAIL_ALTERADO.equals(tipo) && TIPO_AVISO_EMAIL_ALTERADO.equals(evento.tipoEvento())) {
+            enviarAvisoEmailAlterado(evento, payload);
+            return true;
+        }
+        if (TIPO_NOTIFICACAO_OPERACIONAL.equals(tipo)
+                && TIPO_NOTIFICACAO_OPERACIONAL.equals(evento.tipoEvento())) {
+            return enviarNotificacaoOperacional(evento, payload);
+        }
+        throw new CargaInvalidaException(null);
+    }
+
+    private void enviarAvisoEmailAlterado(Evento evento, JsonNode payload) throws Exception {
         String destinatario = texto(payload, "destinatario");
         String emailNovo = texto(payload, "emailNovo");
-        if (!TIPO_AVISO_EMAIL_ALTERADO.equals(texto(payload, "tipo"))
-                || !tokens.hmac("OUTBOX_DESTINATARIO", destinatario).equals(evento.destinatarioDigest())) {
+        if (!tokens.hmac("OUTBOX_DESTINATARIO", destinatario).equals(evento.destinatarioDigest())) {
             throw new CargaInvalidaException(null);
         }
         validarEndereco(destinatario);
@@ -129,6 +146,71 @@ public class PortalOutboxDispatcher {
                 + emailNovo + ". Se voce nao solicitou essa alteracao, entre em contato com a oficina para proteger o acesso.", false);
         mensagem.setHeader("Message-ID", "<portal-outbox-" + evento.chaveIdempotencia().trim() + "@neritech.invalid>");
         mailSender.send(mensagem);
+    }
+
+    private boolean enviarNotificacaoOperacional(Evento evento, JsonNode payload) throws Exception {
+        long vinculoId = numeroPositivo(payload, "vinculoId");
+        long contaId = numeroPositivo(payload, "contaId");
+        String finalidade = texto(payload, "finalidade");
+        String destinatario = texto(payload, "destinatario");
+        String titulo = texto(payload, "titulo");
+        String textoMensagem = texto(payload, "mensagem");
+        if (!FINALIDADES_OPERACIONAIS.contains(finalidade) || titulo.length() > 160
+                || textoMensagem.length() > 1000
+                || !tokens.hmac("OUTBOX_DESTINATARIO", destinatario).equals(evento.destinatarioDigest())) {
+            throw new CargaInvalidaException(null);
+        }
+        validarEndereco(destinatario);
+        validarEndereco(remetente);
+
+        String emailAtual = jdbc.query("""
+                SELECT c.email_normalizado
+                FROM public.vinculos_portal v
+                JOIN public.contas_portal c ON c.id=v.conta_id
+                JOIN public.empresa e ON e.id=v.empresa_id
+                WHERE v.id=? AND v.conta_id=? AND v.estado='ATIVO' AND c.estado='ATIVA' AND e.ativo
+                """, (rs, row) -> rs.getString("email_normalizado"), vinculoId, contaId)
+                .stream().findFirst().orElse(null);
+        if (emailAtual == null || !emailAtual.equals(destinatario)
+                || !preferenciaEmailHabilitada(contaId, finalidade)) return false;
+
+        MimeMessage mensagem = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(mensagem, false, StandardCharsets.UTF_8.name());
+        helper.setFrom(remetente);
+        helper.setTo(emailAtual);
+        helper.setSubject("Notificação da oficina");
+        helper.setText(titulo + "\n\n" + textoMensagem, false);
+        mensagem.setHeader("Message-ID", "<portal-outbox-" + evento.chaveIdempotencia().trim() + "@neritech.invalid>");
+        mailSender.send(mensagem);
+        return true;
+    }
+
+    private boolean preferenciaEmailHabilitada(long contaId, String finalidade) {
+        Long quantidade = jdbc.queryForObject(
+                "SELECT count(*) FROM public.preferencias_portal WHERE conta_id=?", Long.class, contaId);
+        if (quantidade == null || quantidade == 0) return true;
+        if (quantidade != 10) return false;
+        Boolean habilitada = jdbc.queryForObject("""
+                SELECT habilitada FROM public.preferencias_portal
+                WHERE conta_id=? AND finalidade=? AND canal='EMAIL'
+                """, Boolean.class, contaId, finalidade);
+        return Boolean.TRUE.equals(habilitada);
+    }
+
+    private long numeroPositivo(JsonNode payload, String campo) {
+        JsonNode valor = payload == null ? null : payload.get(campo);
+        if (valor == null || !valor.isIntegralNumber() || !valor.canConvertToLong() || valor.longValue() < 1) {
+            throw new CargaInvalidaException(null);
+        }
+        return valor.longValue();
+    }
+
+    private void cancelar(Evento evento, String codigo) {
+        jdbc.update("""
+                UPDATE public.outbox_portal
+                SET estado='CANCELADA', processada_em=NULL, ultimo_erro_codigo=?
+                WHERE id=? AND estado='PROCESSANDO'
+                """, codigo, evento.id());
     }
 
     private void registrarFalha(Evento evento, String codigo, boolean permanente) {
@@ -163,11 +245,11 @@ public class PortalOutboxDispatcher {
     }
 
     private Evento mapearEvento(ResultSet rs, int row) throws SQLException {
-        return new Evento(rs.getLong("id"), rs.getString("chave_idempotencia"),
+        return new Evento(rs.getLong("id"), rs.getString("chave_idempotencia"), rs.getString("tipo_evento"),
                 rs.getString("destinatario_digest"), rs.getString("payload_cifrado"), rs.getInt("tentativas"));
     }
 
-    private record Evento(long id, String chaveIdempotencia, String destinatarioDigest,
+    private record Evento(long id, String chaveIdempotencia, String tipoEvento, String destinatarioDigest,
                           String payloadCifrado, int tentativas) { }
 
     private static final class CargaInvalidaException extends RuntimeException {

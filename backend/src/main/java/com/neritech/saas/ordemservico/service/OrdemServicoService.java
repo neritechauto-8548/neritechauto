@@ -20,6 +20,7 @@ import com.neritech.saas.ordemservico.dto.VendaDiretaIndicadorResponse;
 import com.neritech.saas.ordemservico.dto.VendaDiretaListaResponse;
 import com.neritech.saas.rh.domain.enums.StatusFuncionario;
 import com.neritech.saas.rh.repository.FuncionarioRepository;
+import com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -73,6 +74,7 @@ public class OrdemServicoService {
     private final com.neritech.saas.financeiro.repository.FormaPagamentoRepository formasPagamento;
     private final NamedParameterJdbcTemplate jdbc;
     private final IntegridadeItensOrdem integridadeItens;
+    private final PortalNotificacoesService notificacoesPortal;
 
     public record Responsavel(Long id, String nome) {}
     public record OpcoesAbertura(String empresa, List<Responsavel> responsaveis,
@@ -499,7 +501,17 @@ public class OrdemServicoService {
         }
         ordem.setStatus(status);
         if (Boolean.TRUE.equals(status.getNotificaCliente())) {
-            notificacaoClienteService.enviarNotificacaoOS(ordem, status.getTemplateNotificacaoId());
+            boolean emailGerenciadoPeloPortal = ordem.getClienteId() != null
+                    && notificacoesPortal.possuiVinculoAtivo(ordem.getEmpresaId(), ordem.getClienteId());
+            notificacaoClienteService.enviarNotificacaoOS(ordem, status.getTemplateNotificacaoId(),
+                    emailGerenciadoPeloPortal);
+            if (ordem.getClienteId() != null) {
+                notificacoesPortal.registrarEventoOperacional(ordem.getEmpresaId(), ordem.getClienteId(), "SERVICO",
+                        "ORDEM_SERVICO:" + ordem.getId() + ":STATUS:" + status.getId() + ":VERSAO:" + (ordem.getVersao() + 1),
+                        "Atualização do serviço",
+                        "A ordem " + ordem.getNumeroOS() + " foi atualizada para " + status.getNome() + ".",
+                        "ORDEM_SERVICO", Long.toString(ordem.getId()));
+            }
         }
     }
 

@@ -1,0 +1,43 @@
+Seção;Nome;Aplicabilidade neste lote;Justificativa
+01;Identificação da atividade;APLICÁVEL;L10 retoma CT-NOT-005 e CT-NOT-007 do checkpoint L9.
+02;Perfil profissional;APLICÁVEL;Análise combinou engenharia Portal, APIs Spring, transações, PostgreSQL, segurança, UX e QA.
+03;Diretrizes de execução;APLICÁVEL;Evidências anteriores foram preservadas e testes reexecutados somente após mudanças relacionadas.
+04;Verificação e inicialização do ambiente DEV;APLICÁVEL;Backend e PostgreSQL foram isolados por Spring test profile e Testcontainers; Next serviu o bundle construído; HML/PRD não foram usados.
+05;Engenharia reversa completa da tela;APLICÁVEL;Inspecionados feed, preferências, BFF, dispatcher, produtores de agenda, orçamento, OS e pátio.
+06;Inventário de funcionalidades;APLICÁVEL;Mapeados feed por vínculo, filtros, leitura, paginação, produtores operacionais e envio por e-mail.
+07;Matriz de rastreabilidade;APLICÁVEL;Resultados e evidências foram reconciliados por controle independente.
+08;Regras de negócio de oficinas mecânicas;APLICÁVEL;Transições de agenda, publicação de orçamento, status da OS e entrega do veículo geram eventos definidos.
+09;Validação individual de todos os campos;NÃO APLICÁVEL;Nenhum campo cadastral nem formulário foi alterado neste lote.
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;Não há máscaras ou documentos editáveis no fluxo de notificações.
+11;Validação completa do CRUD;NÃO APLICÁVEL;O lote acrescenta eventos de domínio e leitura, não um CRUD genérico de cadastro.
+12;Validação de todos os botões e ações;APLICÁVEL;Ações de filtro, paginação e marcar como lida são verificadas na interface e no backend.
+13;Pesquisa, filtros e tabelas;APLICÁVEL;Filtros todas/não lidas e paginação por página/limite foram testados; feed não contém busca textual nem tabela.
+14;Status e ciclo de vida dos registros;APLICÁVEL;Estados não lida/lida, idempotência, vínculo ativo/revogado e outbox pendente/enviada/cancelada foram exercitados.
+15;Fluxos relacionados entre módulos;APLICÁVEL;Eventos vêm de agenda, orçamento, ordem de serviço e entrega física do pátio.
+16;Jornadas operacionais de ponta a ponta;APLICÁVEL;A jornada autenticada percorre publicação/atualização até o feed e marcação de leitura.
+17;Impactos em módulos dependentes;APLICÁVEL;Produtores reutilizam transições existentes e respeitam sessão, vínculo, preferências e outbox.
+18;Integridade transacional;APLICÁVEL;Eventos são persistidos junto da transação de domínio e idempotência impede duplicação em repetição.
+19;Validação do backend;APLICÁVEL;Serviços e controladores Spring são exercitados por integração.
+20;Validação das APIs;APLICÁVEL;GET, filtro, paginação e POST de leitura foram validados por API; BFF normaliza e aplica no-store.
+21;PostgreSQL e Flyway;APLICÁVEL;PostgreSQL 16 Testcontainers aplicou e validou as 48 migrations até V403.
+22;Arquitetura e qualidade de código;APLICÁVEL;Implementação mantém outbox transacional, HMAC idempotente, dados de e-mail cifrados e BFF autenticado.
+23;Segurança da informação;APLICÁVEL;Testadas sessão real, vínculo ativo, isolamento do identificador, revogação, no-store e ausência de e-mail em texto claro.
+24;Usuários, cargos e permissões;APLICÁVEL;A mudança de status usa autenticação interna autorizada e a leitura exige sessão Portal válida.
+25;Isolamento multiempresa;APLICÁVEL;Duas oficinas/vínculos da mesma conta mantêm feeds separados; revogar A não remove acesso de B.
+26;LGPD e auditoria;APLICÁVEL;Fixtures usam dados sintéticos, a outbox cifra destinatário/carga e a consulta depende do vínculo vigente.
+27;UX/UI e Design System;APLICÁVEL;Feed, mensagens, estados e paginação reutilizam Button/Card e tokens; capturas desktop/mobile foram revisadas sem declarar DS integral.
+28;Tipografia e utilização de negrito;NÃO APLICÁVEL;Nenhuma regra tipográfica ou hierarquia de negrito foi alterada.
+29;Formulários, modais e drawers;NÃO APLICÁVEL;O lote não contém formulário, modal ou drawer.
+30;Feedback e estados da interface;APLICÁVEL;Loading, erro, vazio, filtros, leitura e paginação têm feedback semântico.
+31;Responsividade;APLICÁVEL;Playwright verifica viewport mobile de 390 px sem overflow e gera captura mobile.
+32;Acessibilidade;APLICÁVEL;Verificados rótulos, aria-live, regiões, botões com nomes e contraste do título/mensagem; não substitui zoom/reader/forced-colors pendentes.
+33;Performance;NÃO APLICÁVEL;Não houve profiling ou critério de desempenho modificado; testes de performance permanecem no controle próprio.
+34;Integrações externas;APLICÁVEL;Despacho foi testado contra SMTP local sintético; nenhum provedor externo ou credencial real foi usado.
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;Notificações não geram relatórios, PDFs ou exportações.
+36;Playwright — autenticação e organização;APLICÁVEL;Chromium percorre as rotas com sessão real emitida pelo backend de teste.
+37;Seleção de testes automatizados;APLICÁVEL;Foram escolhidos métodos focados em feed, revogação, produtores, dispatcher, UI e build.
+38;Massa de dados e cenários negativos;APLICÁVEL;Oficinas, clientes, notificações, revogação e destinatários SMTP são sintéticos; canais habilitados/desabilitados foram comparados.
+39;Ciclo de correção e regressão;APLICÁVEL;Corrigidos assertions MIME e fixture E2E para a segunda notificação real; testes focados foram retestados sem ciclo aberto.
+40;Evidências e relatórios;APLICÁVEL;Relatório L10, matriz e capturas Playwright documentam o resultado e limites.
+41;Critérios de homologação e checkpoint;APLICÁVEL;Status parcial, totais, bloqueios e próximo controle foram gravados no checkpoint.
+42;Relatório final, parecer técnico e commit;APLICÁVEL;Lote será commitado e publicado sem incluir trabalho alheio; DEV permanece distinto de HML/PRD.

@@ -39,6 +39,31 @@ public class PortalPreferenciasService {
         return resposta(estado(principal.contaId()));
     }
 
+    @Transactional(readOnly = true)
+    public boolean habilitada(long contaId, String finalidade, String canal) {
+        Chave chave;
+        try {
+            chave = new Chave(Finalidade.valueOf(finalidade), Canal.valueOf(canal));
+        } catch (IllegalArgumentException invalida) {
+            throw new IllegalArgumentException("Finalidade/canal de preferência operacional inválido.", invalida);
+        }
+        if (!CATALOGO.contains(chave)) {
+            throw new IllegalArgumentException("Finalidade/canal de preferência operacional inválido.");
+        }
+        Long quantidade = jdbc.queryForObject(
+                "SELECT count(*) FROM public.preferencias_portal WHERE conta_id=?", Long.class, contaId);
+        if (quantidade == null || quantidade == 0) return true;
+        if (quantidade != CATALOGO.size()) {
+            throw new IllegalStateException("Preferências do Portal inconsistentes para a conta.");
+        }
+        Boolean habilitada = jdbc.queryForObject("""
+                SELECT habilitada FROM public.preferencias_portal
+                WHERE conta_id=? AND finalidade=? AND canal=?
+                """, Boolean.class, contaId, finalidade, canal);
+        if (habilitada == null) throw new IllegalStateException("Preferência operacional não encontrada.");
+        return habilitada;
+    }
+
     @Transactional
     public PortalPreferenciasResposta alterar(PortalPrincipal principal, JsonNode requisicao) {
         Pedido pedido = validar(requisicao);

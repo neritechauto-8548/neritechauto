@@ -1,6 +1,6 @@
 # Competências e disponibilidade do executor — lote L4
 
-Verificação realizada em 08/12/2026. `skills__list` do executor não retornou skills globais. As skills abaixo estavam carregadas a partir do repositório, com suas fontes/versões registradas; isso não equivale a instalação global do executor.
+Verificação realizada em 08/12/2026. O executor não listou skills globais de implementação; o catálogo Cloud expôs skills de Notion, Supabase, Pages e Sites, sem os runtimes especializados de design pedidos. As skills de engenharia abaixo estavam carregadas do repositório, com fontes/versões registradas; isso não equivale a instalação global do executor.
 
 | Competência solicitada | Disponibilidade | Uso nesta etapa / limite |
 |---|---|---|
@@ -33,4 +33,20 @@ As quatro skills oficiais locais complementares e a skill OpenAI acima são rast
 | Figma | Plugin conectado e ferramentas disponíveis | Nenhum arquivo/link Figma foi fornecido; comparação com arquivo Figma não se aplica ao lote. |
 | Acessibilidade / qualidade web | Sem skill standalone do executor; Vercel guidelines e metodologia local disponíveis | Contraste Playwright e inspeção visual parciais; zoom nativo 200%, leitor de tela e `forced-colors` continuam pendentes. |
 
-`skills__list` do executor retornou zero skills globais. Os guias listados como locais estão disponíveis somente no checkout do repositório; essa distinção não foi tratada como instalação global.
+Os guias listados como locais estão disponíveis somente no checkout do repositório; essa distinção não foi tratada como instalação global.
+
+## Revalidação L10 — Portal do Cliente, 08/12/2026
+
+| Competência | Disponibilidade confirmada | Uso e limite nesta execução |
+|---|---|---|
+| `$neritech-portal` v2.0.0 / `$neritech-design` v1.1.0 / `$neritech-auto` v1.3.1 | Lidas no checkout; não retornadas por `skills__list` global | Contratos de notificação, preferência, vínculo, idempotência e fluxo de 42 seções; o lote não declara adoção integral do Design System. |
+| OpenAI Build Web Apps — `frontend-testing-debugging` v0.1.2 | Skill local disponível | Orientou smoke Playwright com Chromium e diagnóstico de fixtures; nenhum runtime Browser separado estava exposto. |
+| shadcn/ui | Skill e Button/Card existentes no checkout | Feed reutiliza `Button`, `Card`, `CardHeader`, `CardContent` e `CardTitle`; nenhum CLI remoto ou dependência extra. |
+| Vercel React Best Practices v1.0.0 | Skill local disponível | Revisão do estado assíncrono/fetch e da paginação com dependências explícitas. |
+| Vercel Web Interface Guidelines | Skill local disponível | Revisão visual da nova tela em desktop e 390 px, feedback e nomes acessíveis. |
+| OpenAI Product Design | Plugin catalogado, `installed:false`; runtime não disponível | Nenhum uso de runtime foi alegado; conexão já havia sido sugerida em 08/12, sem repetir o pedido. |
+| Frontend Design, UX Research, Design Audit e Design QA | Runtimes não aparecem no executor nem no catálogo conectado desta sessão | Limitação mantida explícita; análise seguiu `$neritech-design` e capturas Playwright. Não houve entrevistas ou pesquisa com usuários. |
+| Figma | Ferramentas Figma disponíveis | Não havia arquivo ou URL Figma para revisão; não foi necessário criar design para esta correção. |
+| Acessibilidade/qualidade web | Sem skill standalone global; checklist local e regras Vercel disponíveis | Capturas, contraste seletivo e navegação da tela foram verificados; não equivale a auditoria WCAG 2.2 AA completa. |
+
+Os guias complementares indisponíveis não bloquearam os testes focados. Esta matriz distingue skills locais carregadas de runtimes globais efetivamente instalados.

@@ -24,6 +24,14 @@ public class NotificacaoClienteService {
      * Envia notificação automática para o cliente baseada em um template.
      */
     public void enviarNotificacaoOS(OrdemServico os, Long templateId) {
+        enviarNotificacaoOS(os, templateId, false);
+    }
+
+    /**
+     * Sends the legacy message to non-Portal clients. For linked Portal clients, operational
+     * e-mail delivery belongs to the preference-aware Portal outbox to avoid bypasses/duplicates.
+     */
+    public void enviarNotificacaoOS(OrdemServico os, Long templateId, boolean emailGerenciadoPeloPortal) {
         if (templateId == null) return;
 
         templateRepository.findById(templateId).ifPresent(template -> {
@@ -35,7 +43,10 @@ public class NotificacaoClienteService {
             
             // Disparo por tipo de canal
             if (template.getTipoTemplate() == com.neritech.saas.comunicacao.domain.enums.TipoTemplate.EMAIL) {
-                if (cliente.getEmail() != null && !cliente.getEmail().isBlank()) {
+                if (emailGerenciadoPeloPortal) {
+                    log.debug("E-mail operacional será entregue pela outbox de preferências do Portal para a OS {}.",
+                            os.getNumeroOS());
+                } else if (cliente.getEmail() != null && !cliente.getEmail().isBlank()) {
                     emailSenderService.sendEmail(cliente.getEmail(), assunto, conteudo);
                 } else {
                     log.warn("Cliente {} não possui e-mail cadastrado para receber notificação.", cliente.getNomeCompleto());

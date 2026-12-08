@@ -3,9 +3,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { IconCalendar, IconCar, IconFileText, IconFiles, IconHome, IconLogout, IconRefresh, IconUser, IconTool } from '@tabler/icons-react';
+import { IconBell, IconCalendar, IconCar, IconFileText, IconFiles, IconHome, IconLogout, IconRefresh, IconUser, IconTool } from '@tabler/icons-react';
 import type { PortalOficina, PortalSessao } from '@/lib/portal-contract';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { ThemeSelect } from '@/components/theme-select';
 
 type PortalContextValue = {
@@ -155,6 +156,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 </select>
               </label>
             )}
+            <Link href="/notificacoes" aria-label="Notificações"
+              aria-current={pathname === '/notificacoes' ? 'page' : undefined}
+              className={cn(buttonVariants({ variant: 'ghost' }), 'portal-notification-link')}>
+              <IconBell size={18} aria-hidden="true"/><span>Notificações</span>
+            </Link>
             <span className="portal-account-name" title={sessao?.conta.email}>{sessao?.conta.nome ?? ''}</span>
             <Button variant="ghost" className="portal-logout" onClick={() => void sair()} aria-label="Sair da conta">
               <IconLogout size={17} aria-hidden="true" /><span>Sair</span>

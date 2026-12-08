@@ -4,6 +4,7 @@ import com.neritech.saas.common.tenancy.TenantAccess;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.ordemservico.domain.enums.TipoOS;
+import com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService;
 import com.neritech.saas.ordemservico.domain.enums.NivelCombustivel;
 import com.neritech.saas.ordemservico.dto.OrdemServicoRequest;
 import com.neritech.saas.ordemservico.dto.OrdemServicoResponse;
@@ -29,11 +30,14 @@ public class PatioAtividadeService {
     private final JdbcTemplate jdbc;
     private final UsuarioRepository usuarios;
     private final OrdemServicoService ordens;
+    private final PortalNotificacoesService notificacoesPortal;
 
-    public PatioAtividadeService(JdbcTemplate jdbc, UsuarioRepository usuarios, OrdemServicoService ordens) {
+    public PatioAtividadeService(JdbcTemplate jdbc, UsuarioRepository usuarios, OrdemServicoService ordens,
+                                 PortalNotificacoesService notificacoesPortal) {
         this.jdbc = jdbc;
         this.usuarios = usuarios;
         this.ordens = ordens;
+        this.notificacoesPortal = notificacoesPortal;
     }
 
     @Transactional(readOnly = true)
@@ -115,14 +119,14 @@ public class PatioAtividadeService {
         long empresa = TenantAccess.requireCurrent();
         long usuarioId = usuarioAtual(empresa).getId();
         List<EntregaContexto> contextos = jdbc.query("""
-                select a.estado, a.ordem_servico_id, a.saida_real, os.data_entrega,
+                select a.estado, a.cliente_id, a.ordem_servico_id, a.saida_real, os.data_entrega,
                        status_os.codigo as ordem_status_codigo
                 from patio_atividades a
                 left join ordens_servico os on os.id=a.ordem_servico_id and os.empresa_id=a.empresa_id
                 left join status_os on status_os.id=os.status_id and status_os.empresa_id=os.empresa_id
                 where a.empresa_id=? and a.id=?
                 for update of a
-                """, (rs, row) -> new EntregaContexto(rs.getString("estado"),
+                """, (rs, row) -> new EntregaContexto(rs.getString("estado"), rs.getLong("cliente_id"),
                 rs.getObject("ordem_servico_id", Long.class),
                 rs.getTimestamp("saida_real") == null ? null : rs.getTimestamp("saida_real").toLocalDateTime(),
                 rs.getTimestamp("data_entrega") == null ? null : rs.getTimestamp("data_entrega").toLocalDateTime(),
@@ -192,6 +196,9 @@ public class PatioAtividadeService {
                 insert into patio_atividade_eventos (empresa_id,atividade_id,usuario_id,tipo,descricao)
                 values (?, ?, ?, 'ENTREGUE', 'Saída física do veículo registrada')
                 """, empresa, id, usuarioId);
+        notificacoesPortal.registrarEventoOperacional(empresa, contexto.clienteId(), "RETIRADA",
+                "RETIRADA:" + id, "Veículo entregue", "A oficina registrou a entrega do seu veículo.",
+                "RETIRADA", Long.toString(id));
         return buscar(id);
     }
 
@@ -580,7 +587,7 @@ public class PatioAtividadeService {
     public record ServicoAtividade(Long id,Long servicoId,String nome,Long funcionarioId,String funcionario,
             String situacao,int minutosPrevistos,int ordem) {}
     public record Evento(Long id,String tipo,String descricao,LocalDateTime dataCadastro,String autor) {}
-    private record EntregaContexto(String estado, Long ordemServicoId, LocalDateTime saidaReal,
+    private record EntregaContexto(String estado, Long clienteId, Long ordemServicoId, LocalDateTime saidaReal,
             LocalDateTime dataEntrega, String ordemStatusCodigo) {}
     private record CancelamentoContexto(String estado, int versao) {}
     private record OrdemAssociada(Long clienteId, Long veiculoId) {}

@@ -5,6 +5,7 @@ import com.neritech.saas.agendamento.domain.enums.StatusAgendamento;
 import com.neritech.saas.agendamento.service.AgendamentoService;
 import com.neritech.saas.agendamento.dto.AgendamentoRequest;
 import com.neritech.saas.common.tenancy.TenantAccess;
+import com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
@@ -47,11 +49,16 @@ public class PortalAgendamentoOficinaService {
 
     private final JdbcTemplate jdbc;
     private final AgendamentoService agendamentoService;
+    private final PortalNotificacoesService notificacoes;
     private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Sao_Paulo");
+    private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
 
-    public PortalAgendamentoOficinaService(JdbcTemplate jdbc, AgendamentoService agendamentoService) {
+    public PortalAgendamentoOficinaService(JdbcTemplate jdbc, AgendamentoService agendamentoService,
+                                           PortalNotificacoesService notificacoes) {
         this.jdbc = jdbc;
         this.agendamentoService = agendamentoService;
+        this.notificacoes = notificacoes;
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +110,12 @@ public class PortalAgendamentoOficinaService {
                 where id=? and empresa_id=? and cliente_id=? and status='AGUARDANDO'
                 """, agendamento.id(), solicitacaoId, empresaId, pedido.clienteId());
         if (alteradas != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta solicitação já foi tratada.");
+        notificacoes.registrarEventoOperacional(empresaId, pedido.clienteId(), "AGENDAMENTO",
+                "SOLICITACAO_CONFIRMADA:" + solicitacaoId + ":" + (pedido.versao() + 1),
+                "Agendamento confirmado", "Agendamento confirmado para " + FORMATO_DATA.format(request.dataAgendamento())
+                        + ", das " + FORMATO_HORA.format(request.horaInicio()) + " às "
+                        + FORMATO_HORA.format(request.horaFim()) + ".",
+                "AGENDAMENTO", Long.toString(agendamento.id()));
         return obter(solicitacaoId, empresaId);
     }
 
@@ -119,6 +132,11 @@ public class PortalAgendamentoOficinaService {
                 where id=? and empresa_id=? and cliente_id=? and status='AGUARDANDO'
                 """, solicitacaoId, empresaId, pedido.clienteId());
         if (alteradas != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta solicitação já foi tratada.");
+        notificacoes.registrarEventoOperacional(empresaId, pedido.clienteId(), "AGENDAMENTO",
+                "SOLICITACAO_RECUSADA:" + solicitacaoId + ":" + (pedido.versao() + 1),
+                "Solicitação de agendamento atualizada",
+                "A oficina não conseguiu confirmar a data solicitada. Entre em contato com a oficina para combinar outra opção.",
+                "SOLICITACAO_AGENDAMENTO", Long.toString(solicitacaoId));
         return obter(solicitacaoId, empresaId);
     }
 
@@ -143,6 +161,13 @@ public class PortalAgendamentoOficinaService {
         if (alteradas != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A solicitação mudou enquanto era atualizada.");
         }
+        notificacoes.registrarEventoOperacional(empresaId, pedido.clienteId(), "AGENDAMENTO",
+                "CONTRAPROPOSTA:" + solicitacaoId + ":" + (pedido.versao() + 1),
+                "Nova opção para seu agendamento",
+                "A oficina sugeriu " + FORMATO_DATA.format(request.dataAgendamento()) + ", das "
+                        + FORMATO_HORA.format(request.horaInicio()) + " às "
+                        + FORMATO_HORA.format(request.horaFim()) + ". Acesse Agendamentos para responder.",
+                "SOLICITACAO_AGENDAMENTO", Long.toString(solicitacaoId));
         return obter(solicitacaoId, empresaId);
     }
 
@@ -150,7 +175,8 @@ public class PortalAgendamentoOficinaService {
         return jdbc.query(CONSULTA + " for update of w",
                 (rs, row) -> new PedidoPendente(rs.getLong("cliente_id"), rs.getLong("veiculo_id"),
                         rs.getObject("data_preferida", java.time.LocalDate.class), rs.getString("periodo_preferido"),
-                        rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status")),
+                        rs.getString("servicos_desejados"), rs.getString("observacoes"), rs.getString("status"),
+                        rs.getInt("versao")),
                 id, empresaId).stream().findFirst().orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação do Portal não encontrada."));
     }
@@ -195,5 +221,6 @@ public class PortalAgendamentoOficinaService {
     }
 
     private record PedidoPendente(long clienteId, long veiculoId, java.time.LocalDate dataPreferida,
-                                  String periodoPreferido, String servicoDesejado, String observacoes, String status) {}
+                                  String periodoPreferido, String servicoDesejado, String observacoes, String status,
+                                  int versao) {}
 }

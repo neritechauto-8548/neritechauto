@@ -756,6 +756,47 @@ async function main() {
     await page.getByRole('button', { name: 'Buscar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Nenhum veículo encontrado' })).toBeVisible({ timeout: 15_000 });
     console.log('Recovery verified: the same search completes after network restoration.');
+
+    await page.goto(`${baseURL}/notificacoes`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Notificações', exact: true })).toBeVisible();
+    const notificacao = page.locator('.portal-notification-card');
+    await expect(notificacao).toHaveCount(2);
+    const notificacaoAgendamento = notificacao.filter({
+      has: page.getByRole('heading', { name: 'Agendamento atualizado pelo Portal', exact: true }),
+    });
+    const notificacaoOrcamento = notificacao.filter({
+      has: page.getByRole('heading', { name: 'Novo orçamento disponível', exact: true }),
+    });
+    await expect(notificacaoAgendamento).toBeVisible();
+    await expect(notificacaoAgendamento).toContainText('A oficina confirmou uma nova atualização para seu agendamento.');
+    await expect(notificacaoOrcamento).toBeVisible();
+    await assertTextContrast(notificacaoAgendamento.getByRole('heading', { name: 'Agendamento atualizado pelo Portal' }),
+      'notification title');
+    await assertTextContrast(notificacaoAgendamento.locator('.portal-notification-content p'), 'notification message');
+    await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-notificacoes-operacionais-real.png'));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(documentWidth <= 390, `Notifications overflow the 390px viewport: ${documentWidth}px.`);
+    await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-notificacoes-operacionais-mobile-390.png'));
+    const marcarLida = page.getByRole('button', { name: 'Marcar “Agendamento atualizado pelo Portal” como lida' });
+    await expect(marcarLida).toBeVisible();
+    await marcarLida.click();
+    await page.getByRole('button', { name: 'Marcar “Novo orçamento disponível” como lida' }).click();
+    await expect(page.getByRole('button', { name: /Marcar .* como lida/ })).toHaveCount(0);
+    const lidas = await page.evaluate(async () => {
+      const vinculo = window.sessionStorage.getItem('portal-vinculo');
+      const response = await fetch('/api/portal/notificacoes?page=0&size=20&lida=true', {
+        cache: 'no-store', headers: { 'X-Portal-Vinculo': vinculo || '' },
+      });
+      return { status: response.status, cacheControl: response.headers.get('cache-control'), data: await response.json() };
+    });
+    assert.equal(lidas.status, 200, 'The authenticated BFF did not return read notifications.');
+    assert.match(lidas.cacheControl || '', /no-store/i, 'Notifications must not be cached.');
+    assert.equal(lidas.data.total, 2, 'The read state must persist in PostgreSQL.');
+    await page.getByRole('button', { name: 'Não lidas', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Nenhuma notificação', exact: true })).toBeVisible();
+    console.log('Notification feed verified with authenticated API, persisted read action, and desktop/mobile screenshots.');
     await context.close();
   } finally {
     await browser.close();

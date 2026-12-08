@@ -56,12 +56,12 @@ class PropostaOrcamentoServiceItemRulesTest {
                 servicos, produtos, mock(OrdemServicoService.class), mock(ItemOSServicoService.class),
                 mock(ItemOSProdutoService.class), mock(OrdemServicoRepository.class), mock(EmpresaRepository.class),
                 mock(JasperRelatorioService.class), mock(PoliticasGeraisService.class), mock(JdbcTemplate.class),
-                new ObjectMapper());
+                new ObjectMapper(), mock(com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService.class));
         proposta = mock(PropostaOrcamento.class);
         when(proposta.getEmpresaId()).thenReturn(EMPRESA_ID);
         when(proposta.getStatus()).thenReturn("RASCUNHO");
         when(proposta.getItens()).thenReturn(new ArrayList<>());
-        when(propostas.findByIdAndEmpresaId(PROPOSTA_ID, EMPRESA_ID)).thenReturn(Optional.of(proposta));
+        when(propostas.buscarParaEdicao(PROPOSTA_ID, EMPRESA_ID)).thenReturn(Optional.of(proposta));
     }
 
     @AfterEach

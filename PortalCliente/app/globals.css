@@ -213,3 +213,22 @@ h1,h2,h3,p{margin-top:0}h1,h2,h3{letter-spacing:-.035em}h1{font-size:clamp(1.9re
 :root[data-theme="dark"] .fineprint,:root[data-theme="dark"] .field small{color:var(--ds-text-tertiary)}
 @media(max-width:680px){.theme-select-field{min-height:40px;padding:0 8px;gap:5px}.theme-select-field select{min-height:38px;max-width:100px;font-size:11px}}
 .portal-app input::placeholder,.portal-app textarea::placeholder{color:var(--ds-text-placeholder);opacity:1}
+.portal-notification-link{min-height:44px;gap:8px;white-space:nowrap}
+.portal-notification-filters{display:flex;flex-wrap:wrap;gap:var(--ds-space-2);margin:0 0 var(--ds-space-4)}
+.portal-notification-list{display:grid;gap:var(--ds-space-3)}
+.portal-notification-card{min-width:0}
+.portal-notification-card.is-unread{border-inline-start:4px solid var(--ds-action-primary)}
+.portal-notification-header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ds-space-3)}
+.portal-notification-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ds-space-2);min-width:0}
+.portal-notification-unread{color:var(--ds-action-tertiary);font-size:12px;font-weight:700}
+.portal-notification-date,.portal-notification-count{color:var(--ds-text-secondary);font-size:12px;line-height:1.5}
+.portal-notification-date{flex:none}
+.portal-notification-content{display:grid;gap:var(--ds-space-3)}
+.portal-notification-content p,.portal-notification-empty p{margin:0;color:var(--ds-text-secondary);line-height:1.6;overflow-wrap:anywhere}
+.portal-notification-content .ui-button{justify-self:start;min-height:44px}
+.portal-notification-empty{margin-top:var(--ds-space-2)}
+.portal-notification-empty .ui-card-header{display:flex;align-items:center;gap:var(--ds-space-2)}
+.portal-notification-count{margin:0}
+.portal-notification-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--ds-space-3);margin-block-start:var(--ds-space-2)}
+.portal-notification-pagination .ui-button{min-height:44px}
+@media(max-width:560px){.portal-notification-header{flex-direction:column;gap:var(--ds-space-1)}.portal-notification-date{flex:auto}.portal-notification-content .ui-button{width:100%}.portal-notification-link span{display:none}}

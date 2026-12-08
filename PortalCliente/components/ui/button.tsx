@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-const buttonVariants = cva('ui-button', {
+export const buttonVariants = cva('ui-button', {
   variants: {
     variant: {
       primary: 'ui-button-primary',

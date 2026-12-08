@@ -38,6 +38,7 @@ import com.neritech.saas.empresa.repository.EmpresaRepository;
 import com.neritech.saas.empresa.service.PoliticasGeraisService;
 import com.neritech.saas.relatorios.service.JasperRelatorioService;
 import com.neritech.saas.util.DocumentoValidator;
+import com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -60,20 +61,22 @@ public class PropostaOrcamentoService {
     private final PoliticasGeraisService politicasEmpresa;
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final PortalNotificacoesService notificacoesPortal;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public PropostaOrcamentoService(PropostaOrcamentoRepository propostas, ClienteRepository clientes,
             VeiculoRepository veiculos, ServicoRepository servicos, ProdutoRepository produtos,
             OrdemServicoService ordens, ItemOSServicoService itensServicoOS, ItemOSProdutoService itensProdutoOS,
             OrdemServicoRepository ordensRepositorio, EmpresaRepository empresas, JasperRelatorioService jasper,
-            PoliticasGeraisService politicasEmpresa, JdbcTemplate jdbc, ObjectMapper objectMapper) {
+            PoliticasGeraisService politicasEmpresa, JdbcTemplate jdbc, ObjectMapper objectMapper,
+            PortalNotificacoesService notificacoesPortal) {
         this.propostas = propostas; this.clientes = clientes; this.veiculos = veiculos;
         this.servicos = servicos; this.produtos = produtos;
         this.ordens = ordens; this.itensServicoOS = itensServicoOS; this.itensProdutoOS = itensProdutoOS;
         this.ordensRepositorio = ordensRepositorio;
         this.empresas = empresas; this.jasper = jasper;
         this.politicasEmpresa = politicasEmpresa;
-        this.jdbc = jdbc; this.objectMapper = objectMapper;
+        this.jdbc = jdbc; this.objectMapper = objectMapper; this.notificacoesPortal = notificacoesPortal;
     }
 
     public PropostaOrcamentoResponse criar(PropostaOrcamentoRequest request) {
@@ -214,6 +217,11 @@ public class PropostaOrcamentoService {
         p.setRevisaoAtual(revisao);
         propostas.saveAndFlush(p);
         registrarSnapshot(p, revisao, enviadoEm);
+        notificacoesPortal.registrarEventoOperacional(p.getEmpresaId(), p.getCliente().getId(), "ORCAMENTO",
+                "ORCAMENTO_PUBLICADO:" + p.getId() + ":" + revisao,
+                "Novo orçamento disponível", "A oficina publicou um orçamento para seu veículo. "
+                        + "Acesse o Portal para revisar os detalhes.",
+                "ORCAMENTO", Long.toString(p.getId()));
         return token;
     }
 

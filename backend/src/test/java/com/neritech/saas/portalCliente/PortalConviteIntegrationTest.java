@@ -12,6 +12,8 @@ import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
 import com.neritech.saas.portalCliente.auth.PortalTokens;
+import com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService;
+import com.neritech.saas.comunicacao.service.EmailSenderService;
 import com.neritech.saas.empresa.service.StatusOSProvisioner;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -81,6 +83,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     @Autowired @Qualifier("portalPasswordEncoder") PasswordEncoder senhaPortal;
     @Autowired DocumentoSegurancaService protecao;
     @Autowired PortalTokens portalTokens;
+    @Autowired PortalNotificacoesService notificacoes;
+    @org.springframework.boot.test.mock.mockito.SpyBean EmailSenderService emailSender;
     @Autowired StatusOSProvisioner statusOSProvisioner;
 
     @Test
@@ -1611,6 +1615,33 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 """, Long.class, oficina.empresaId());
         long ordemServico = criarOsComStatus(oficina, veiculoId,
                 "PAT11-R-" + oficina.empresaId(), statusExecucao);
+        long contaPortal = jdbc.queryForObject("select conta_id from public.vinculos_portal where id=?",
+                Long.class, Long.parseLong(oficina.vinculoId()));
+        jdbc.update("""
+                INSERT INTO public.preferencias_portal (conta_id, finalidade, canal, habilitada, versao)
+                SELECT ?, finalidade, canal, true, 1
+                FROM (VALUES ('AGENDAMENTO'), ('ORCAMENTO'), ('SERVICO'), ('RETIRADA'), ('MANUTENCAO')) f(finalidade)
+                CROSS JOIN (VALUES ('PORTAL'), ('EMAIL')) c(canal)
+                """, contaPortal);
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=false
+                WHERE conta_id=? AND finalidade='SERVICO' AND canal='EMAIL'
+                """, contaPortal);
+        long templateStatus = jdbc.queryForObject("""
+                INSERT INTO public.com_templates_comunicacao
+                    (empresa_id,nome,tipo_template,categoria,assunto,conteudo,data_cadastro)
+                VALUES (?, 'Status de serviço Portal QA', 'EMAIL', 'STATUS_OS', 'Status {{STATUS}}',
+                        'A ordem {{OS_NUMERO}} foi atualizada para {{STATUS}}.', CURRENT_TIMESTAMP)
+                RETURNING id
+                """, Long.class, oficina.empresaId());
+        jdbc.update("""
+                UPDATE public.status_os SET notifica_cliente=true, template_notificacao_id=?
+                WHERE empresa_id=? AND id=?
+                """, templateStatus, oficina.empresaId(), statusProntoRetirada);
+        org.mockito.Mockito.clearInvocations(emailSender);
+        org.mockito.Mockito.doThrow(new AssertionError("O e-mail do Portal deve respeitar a preferência operacional."))
+                .when(emailSender).sendEmail(org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
 
         mvc.perform(put("/v1/ordens-servico/{id}/status", ordemServico)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
@@ -1619,6 +1650,18 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .content(json.writeValueAsString(Map.of("statusId", statusProntoRetirada, "versao", 0))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.statusId").value(statusProntoRetirada));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='SERVICO' AND recurso_tipo='ORDEM_SERVICO' AND recurso_id=?
+                """, Integer.class, Long.parseLong(oficina.vinculoId()), Long.toString(ordemServico))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.outbox_portal
+                WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL' AND destinatario_digest=?
+                """, Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", oficina.email()))).isZero();
+        org.mockito.Mockito.verify(emailSender, org.mockito.Mockito.never()).sendEmail(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
 
         mvc.perform(get("/v1/portal/servicos/andamentos")
                         .header("Authorization", "Bearer " + oficina.credencial())
@@ -1736,6 +1779,15 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 join public.status_os s on s.id=os.status_id and s.empresa_id=os.empresa_id
                 where os.empresa_id=? and os.id=?
                 """, String.class, oficina.empresaId(), ordemServico)).isEqualTo("ENTREGUE");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='RETIRADA' AND recurso_tipo='RETIRADA'
+                  AND recurso_id=? AND titulo='Veículo entregue'
+                """, Integer.class, Long.parseLong(oficina.vinculoId()), Long.toString(atividadeId))).isEqualTo(1);
+        mvc.perform(get("/v1/portal/notificacoes").header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].titulo").value("Veículo entregue"));
 
         mvc.perform(put("/v1/patio/atividades/{id}/entrega", atividadeId)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
@@ -1744,6 +1796,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.saidaReal").value(saidaReal));
         assertThat(jdbc.queryForObject("select count(*) from public.patio_atividade_eventos where empresa_id=? and atividade_id=? and tipo='ENTREGUE'",
                 Integer.class, oficina.empresaId(), atividadeId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='RETIRADA' AND recurso_id=?
+                """, Integer.class, Long.parseLong(oficina.vinculoId()), Long.toString(atividadeId))).isEqualTo(1);
         mvc.perform(get("/v1/portal/servicos/andamentos")
                         .header("Authorization", "Bearer " + oficina.credencial())
                         .header("X-Portal-Vinculo", oficina.vinculoId()))
@@ -2395,6 +2451,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         long agendamentoId = json.readTree(confirmado).path("data").path("agendamentoId").asLong();
         assertThat(agendamentoId).isPositive();
         assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND recurso_tipo='AGENDAMENTO' AND recurso_id=?
+                  AND titulo='Agendamento confirmado'
+                """, Integer.class, Long.parseLong(oficina.vinculoId()), Long.toString(agendamentoId))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
                 select count(*) from public.agd_lista_espera
                 where id=? and empresa_id=? and cliente_id=? and status='AGENDADO' and agendamento_gerado_id=?
                 """, Integer.class, pedidoId, oficina.empresaId(), oficina.clienteId(), agendamentoId)).isEqualTo(1);
@@ -2428,6 +2489,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 select count(*) from public.agd_lista_espera
                 where id=? and empresa_id=? and status='RECUSADO' and agendamento_gerado_id is null
                 """, Integer.class, pedidoParaRecusar, oficina.empresaId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='AGENDAMENTO'
+                """, Integer.class, Long.parseLong(oficina.vinculoId()))).isEqualTo(2);
         mvc.perform(patch("/v1/agendamentos/solicitacoes-portal/{id}/recusar", pedidoParaRecusar)
                         .header("Authorization", "Bearer " + oficina.adminInterno())
                         .header("X-Tenant-Id", oficina.empresaId()))
@@ -3187,6 +3252,177 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String credencialNova = loginPortal(novoEmailPortal, vinculo.senha());
         mvc.perform(get("/v1/portal/oficinas").header("Authorization", "Bearer " + credencialNova))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].estado").value("ATIVO"));
+    }
+
+    @Test
+    void publicacaoDeOrcamentoGeraNotificacaoPortalEOutboxCifrados() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("NOTIF-ORCAMENTO");
+        long veiculo = criarVeiculo(oficina, "NTF0001", "Marca QA", "Modelo orçamento");
+        long orcamentoId = criarOrcamento(oficina, veiculo, "Revisão preventiva publicada", true);
+        long vinculoId = Long.parseLong(oficina.vinculoId());
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='ORCAMENTO' AND recurso_tipo='ORCAMENTO'
+                  AND recurso_id=? AND titulo='Novo orçamento disponível'
+                """, Integer.class, vinculoId, Long.toString(orcamentoId))).isEqualTo(1);
+        String digest = portalTokens.hmac("OUTBOX_DESTINATARIO", oficina.email());
+        String cargaCifrada = jdbc.queryForObject("""
+                SELECT payload_cifrado FROM public.outbox_portal
+                WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL' AND destinatario_digest=?
+                """, String.class, digest);
+        assertThat(cargaCifrada).doesNotContain(oficina.email());
+        assertThat(protecao.decifrar(cargaCifrada)).contains("Novo orçamento disponível")
+                .contains(Long.toString(orcamentoId));
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.propostas_orcamento_revisoes r
+                JOIN public.propostas_orcamento_documentos d ON d.revisao_id=r.id
+                WHERE r.proposta_id=? AND d.tipo='ORCAMENTO_PUBLICADO'
+                """, Integer.class, orcamentoId)).isEqualTo(1);
+    }
+
+    @Test
+    void notificacoesOperacionaisRespeitamCanaisIdempotenciaERevogacaoPorVinculo() throws Exception {
+        PortalLinkAtivo oficinaA = criarVinculoAtivo("NOTIF-A");
+        long contaId = jdbc.queryForObject("SELECT conta_id FROM public.vinculos_portal WHERE id=?",
+                Long.class, Long.parseLong(oficinaA.vinculoId()));
+
+        long empresaB = empresa("NOTIF-B");
+        long clienteB = cliente(empresaB, oficinaA.email());
+        String adminB = login(empresaB, "admin-notif-b-" + empresaB + "@example.invalid", "ADMIN");
+        String vinculoB = emitirConvite(adminB, empresaB, clienteB, oficinaA.email());
+        mvc.perform(post("/v1/portal/convites/aceitar")
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", tokenOutbox(Long.parseLong(vinculoB))))))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM public.vinculos_portal WHERE conta_id=? AND estado='ATIVO'",
+                Integer.class, contaId)).isEqualTo(2);
+
+        notificacoes.registrarEventoOperacional(oficinaA.empresaId(), oficinaA.clienteId(), "AGENDAMENTO",
+                "NOTIF_A_INICIAL", "Agendamento confirmado", "A oficina confirmou seu agendamento.",
+                "AGENDAMENTO", "1001");
+        notificacoes.registrarEventoOperacional(empresaB, clienteB, "AGENDAMENTO",
+                "NOTIF_B_INICIAL", "Agendamento atualizado", "A oficina atualizou seu agendamento.",
+                "AGENDAMENTO", "2001");
+        String notificacaoA = jdbc.queryForObject("""
+                SELECT id::text FROM public.notificacoes_portal WHERE vinculo_id=?
+                """, String.class, Long.parseLong(oficinaA.vinculoId()));
+        String notificacaoB = jdbc.queryForObject("""
+                SELECT id::text FROM public.notificacoes_portal WHERE vinculo_id=?
+                """, String.class, Long.parseLong(vinculoB));
+
+        jdbc.update("""
+                INSERT INTO public.preferencias_portal (conta_id, finalidade, canal, habilitada, versao)
+                SELECT ?, finalidade, canal, true, 1
+                FROM (VALUES ('AGENDAMENTO'), ('ORCAMENTO'), ('SERVICO'), ('RETIRADA'), ('MANUTENCAO')) f(finalidade)
+                CROSS JOIN (VALUES ('PORTAL'), ('EMAIL')) c(canal)
+                """, contaId);
+
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=false
+                WHERE conta_id=? AND finalidade='AGENDAMENTO' AND canal='PORTAL'
+                """, contaId);
+        notificacoes.registrarEventoOperacional(oficinaA.empresaId(), oficinaA.clienteId(), "AGENDAMENTO",
+                "NOTIF_A_EMAIL_ONLY", "Nova contraproposta", "A oficina enviou outra opção de horário.",
+                "AGENDAMENTO", "1002");
+        notificacoes.registrarEventoOperacional(oficinaA.empresaId(), oficinaA.clienteId(), "AGENDAMENTO",
+                "NOTIF_A_EMAIL_ONLY", "Nova contraproposta", "A oficina enviou outra opção de horário.",
+                "AGENDAMENTO", "1002");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM public.notificacoes_portal WHERE vinculo_id=?",
+                Integer.class, Long.parseLong(oficinaA.vinculoId()))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.outbox_portal WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL'
+                  AND destinatario_digest=?
+                """, Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", oficinaA.email()))).isEqualTo(3);
+
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=true
+                WHERE conta_id=? AND finalidade='AGENDAMENTO' AND canal='PORTAL'
+                """, contaId);
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=false
+                WHERE conta_id=? AND finalidade='AGENDAMENTO' AND canal='EMAIL'
+                """, contaId);
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=false
+                WHERE conta_id=? AND finalidade='SERVICO' AND canal='EMAIL'
+                """, contaId);
+        notificacoes.registrarEventoOperacional(oficinaA.empresaId(), oficinaA.clienteId(), "SERVICO",
+                "NOTIF_A_PORTAL_ONLY", "Serviço em andamento", "A oficina iniciou o serviço do veículo.",
+                "SERVICO", "3001");
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=false
+                WHERE conta_id=? AND finalidade='SERVICO' AND canal='PORTAL'
+                """, contaId);
+        notificacoes.registrarEventoOperacional(oficinaA.empresaId(), oficinaA.clienteId(), "SERVICO",
+                "NOTIF_A_DISABLED", "Atualização sem envio", "Os dois canais estão desabilitados.",
+                "SERVICO", "3002");
+
+        mvc.perform(get("/v1/portal/notificacoes").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("lida", "false"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.total").value(2)).andExpect(jsonPath("$.items.length()").value(2));
+        String primeiraPaginaId = json.readTree(mvc.perform(get("/v1/portal/notificacoes")
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "0").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1)).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1)).andReturn().getResponse().getContentAsString())
+                .path("items").get(0).path("id").asText();
+        String segundaPaginaId = json.readTree(mvc.perform(get("/v1/portal/notificacoes")
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("page", "1").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(1)).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1)).andReturn().getResponse().getContentAsString())
+                .path("items").get(0).path("id").asText();
+        assertThat(primeiraPaginaId).isNotEqualTo(segundaPaginaId);
+        mvc.perform(get("/v1/portal/notificacoes").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", vinculoB))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(notificacaoB));
+        mvc.perform(post("/v1/portal/notificacoes/{id}/ler", notificacaoA)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", vinculoB))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post("/v1/portal/notificacoes/{id}/ler", notificacaoA)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/v1/portal/notificacoes/{id}/ler", notificacaoA)
+                        .header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/v1/portal/notificacoes").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()).param("lida", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].lida").value(true));
+
+        jdbc.update("""
+                UPDATE public.vinculos_portal SET estado='REVOGADO', revogado_em=CURRENT_TIMESTAMP,
+                    motivo_revogacao='Revogação sintética para teste de isolamento', versao=versao+1
+                WHERE id=?
+                """, Long.parseLong(oficinaA.vinculoId()));
+        mvc.perform(get("/v1/portal/notificacoes").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", oficinaA.vinculoId()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/v1/portal/notificacoes").header("Authorization", "Bearer " + oficinaA.credencial())
+                        .header("X-Portal-Vinculo", vinculoB))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get("/v1/portal/sessao").header("Authorization", "Bearer " + oficinaA.credencial()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.oficinas.length()").value(1))
+                .andExpect(jsonPath("$.oficinas[0].vinculoId").value(vinculoB));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM public.notificacoes_portal WHERE vinculo_id=?",
+                Integer.class, Long.parseLong(oficinaA.vinculoId()))).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.outbox_portal
+                WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL'
+                  AND estado='PENDENTE' AND payload_cifrado LIKE ?
+                """, Integer.class, "%" + oficinaA.email() + "%")).isZero();
     }
 
     @Test
@@ -4368,6 +4604,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightClienteAlteraPreferenciaOperacionalComAutenticacaoReal() throws Exception {
         PortalLinkAtivo conta = criarVinculoAtivo("PW-PREFERENCIAS");
+        notificacoes.registrarEventoOperacional(conta.empresaId(), conta.clienteId(), "AGENDAMENTO",
+                "PW_NOTIFICACAO:" + conta.vinculoId(), "Agendamento atualizado pelo Portal",
+                "A oficina confirmou uma nova atualização para seu agendamento.", "AGENDAMENTO", "99001");
         jdbc.update("UPDATE public.empresa SET telefone=? WHERE id=?", "+55 11 99999-0000", conta.empresaId());
         long veiculoInicio = criarVeiculo(conta, "PWKBD01", "Marca Teclado", "Modelo Contraste");
         long statusEntregue = criarStatusOs(conta.empresaId(), "ENTREGUE");
@@ -4387,6 +4626,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 "qa/homologacao/14-portal-cliente/evidencias/ui/portal-preferencias-operacionais-real.png");
         Path screenshotMobile = repositorio.resolve(
                 "qa/homologacao/14-portal-cliente/evidencias/ui/portal-preferencias-operacionais-mobile-390.png");
+        Path screenshotNotificacoes = repositorio.resolve(
+                "qa/homologacao/14-portal-cliente/evidencias/ui/portal-notificacoes-operacionais-real.png");
+        Path screenshotNotificacoesMobile = repositorio.resolve(
+                "qa/homologacao/14-portal-cliente/evidencias/ui/portal-notificacoes-operacionais-mobile-390.png");
         assertThat(Files.isRegularFile(executor)).isTrue();
 
         int frontendPort;
@@ -4424,6 +4667,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(playwright.exitValue()).as("saída do Playwright: " + playwrightLog).isZero();
             assertThat(Files.isRegularFile(screenshotDesktop)).isTrue();
             assertThat(Files.isRegularFile(screenshotMobile)).isTrue();
+            assertThat(Files.isRegularFile(screenshotNotificacoes)).isTrue();
+            assertThat(Files.isRegularFile(screenshotNotificacoesMobile)).isTrue();
 
             long contaId = jdbc.queryForObject("SELECT id FROM public.contas_portal WHERE email_normalizado=?",
                     Long.class, conta.email());

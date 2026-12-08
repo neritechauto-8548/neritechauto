@@ -3,9 +3,15 @@ package com.neritech.saas.portalCliente;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
+import com.neritech.saas.TestDataBuilder;
+import com.neritech.saas.gestaoUsuarios.domain.GrupoUsuario;
+import com.neritech.saas.gestaoUsuarios.domain.Usuario;
+import com.neritech.saas.gestaoUsuarios.repository.GrupoUsuarioRepository;
+import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
 import com.neritech.saas.portalCliente.auth.PortalOutboxDispatcher;
 import com.neritech.saas.portalCliente.auth.PortalOutboxService;
 import com.neritech.saas.portalCliente.auth.PortalTokens;
+import com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -24,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -35,6 +42,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -67,9 +75,13 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
     @Autowired @org.springframework.beans.factory.annotation.Qualifier("portalPasswordEncoder") PasswordEncoder senhaPortal;
     @Autowired PortalTokens tokens;
     @Autowired PortalOutboxService outbox;
+    @Autowired PortalNotificacoesService notificacoes;
     @Autowired DocumentoSegurancaService protecao;
     @Autowired JavaMailSender mailSender;
     @Autowired PlatformTransactionManager transactionManager;
+    @Autowired GrupoUsuarioRepository grupos;
+    @Autowired UsuarioRepository usuarios;
+    @Autowired PasswordEncoder senhaInterna;
 
     @DynamicPropertySource
     static void propriedadesSmtp(DynamicPropertyRegistry registry) {
@@ -274,6 +286,130 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
                   AND destinatario_digest=?
                 """, String.class, tokens.hmac("OUTBOX_DESTINATARIO", emailAnterior))).isEqualTo("ENVIADA");
     }
+
+    @Test
+    void emailOperacionalUsaPreferenciaERevalidaAntesDoDespacho() throws Exception {
+        VinculoOperacional vinculo = criarVinculoOperacional(email("operacional"));
+        int mensagensAntes = SMTP.quantidadeMensagens();
+        notificacoes.registrarEventoOperacional(vinculo.empresaId(), vinculo.clienteId(), "SERVICO",
+                "OS:QA:STATUS:1", "Serviço iniciado", "A oficina iniciou o serviço do veículo.",
+                "ORDEM_SERVICO", "qa-1");
+
+        String digest = tokens.hmac("OUTBOX_DESTINATARIO", vinculo.email());
+        Map<String, Object> pendente = jdbc.queryForMap("""
+                SELECT id, estado, payload_cifrado FROM public.outbox_portal
+                WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL' AND destinatario_digest=?
+                """, digest);
+        assertThat(pendente.get("estado")).isEqualTo("PENDENTE");
+        String payload = (String) pendente.get("payload_cifrado");
+        assertThat(payload).doesNotContain(vinculo.email(), "Serviço iniciado");
+        assertThat(json.readTree(protecao.decifrar(payload)).path("titulo").asText())
+                .isEqualTo("Serviço iniciado");
+
+        PortalOutboxDispatcher dispatcher = novoDispatcher();
+        String mensagemEnviada = despacharAte(dispatcher, ((Number) pendente.get("id")).longValue(), digest,
+                "ENVIADA", mensagensAntes);
+        var mime = new jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(new Properties()),
+                new ByteArrayInputStream(mensagemEnviada.getBytes(StandardCharsets.UTF_8)));
+        assertThat(mime.getRecipients(jakarta.mail.Message.RecipientType.TO)[0].toString()).contains(vinculo.email());
+        assertThat(mime.getSubject()).isEqualTo("Notificação da oficina");
+        assertThat(mime.getContent().toString()).contains("Serviço iniciado")
+                .contains("A oficina iniciou o serviço do veículo.");
+
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=true
+                WHERE conta_id=? AND finalidade='SERVICO' AND canal='EMAIL'
+                """, vinculo.contaId());
+        notificacoes.registrarEventoOperacional(vinculo.empresaId(), vinculo.clienteId(), "SERVICO",
+                "OS:QA:STATUS:2", "Serviço atualizado", "A oficina atualizou o serviço do veículo.",
+                "ORDEM_SERVICO", "qa-2");
+        long segundoId = jdbc.queryForObject("""
+                SELECT id FROM public.outbox_portal
+                WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL' AND destinatario_digest=?
+                  AND chave_idempotencia<>?
+                ORDER BY id DESC LIMIT 1
+                """, Long.class, digest, jdbc.queryForObject("""
+                        SELECT chave_idempotencia FROM public.outbox_portal WHERE id=?
+                        """, String.class, ((Number) pendente.get("id")).longValue()));
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=false
+                WHERE conta_id=? AND finalidade='SERVICO' AND canal='EMAIL'
+                """, vinculo.contaId());
+        int mensagensDepoisDaPrimeira = SMTP.quantidadeMensagens();
+        String mensagemCancelada = despacharAte(dispatcher, segundoId, digest, "CANCELADA", mensagensDepoisDaPrimeira);
+        assertThat(mensagemCancelada).isEmpty();
+    }
+
+    private String despacharAte(PortalOutboxDispatcher dispatcher, long eventoId, String digest,
+                                String estadoFinal, int mensagensLidas) throws Exception {
+        String mensagemDoEvento = "";
+        int mensagensConsumidas = mensagensLidas;
+        for (int tentativa = 0; tentativa < 20; tentativa++) {
+            String estado = jdbc.queryForObject("SELECT estado FROM public.outbox_portal WHERE id=?",
+                    String.class, eventoId);
+            if (estadoFinal.equals(estado)) return mensagemDoEvento;
+            assertThat(dispatcher.processarUmEventoDisponivel()).as("há eventos elegíveis até processar o evento-alvo")
+                    .isTrue();
+            while (SMTP.quantidadeMensagens() > mensagensConsumidas) {
+                String mensagem = SMTP.proximaMensagem();
+                mensagensConsumidas++;
+                if (mensagem.contains(digest) || mensagem.contains(destinatarioDoDigest(eventoId))) {
+                    mensagemDoEvento = mensagem;
+                }
+            }
+        }
+        throw new AssertionError("Evento operacional não atingiu o estado esperado " + estadoFinal + ".");
+    }
+
+    private String destinatarioDoDigest(long eventoId) {
+        String payload = jdbc.queryForObject("SELECT payload_cifrado FROM public.outbox_portal WHERE id=?",
+                String.class, eventoId);
+        try {
+            return json.readTree(protecao.decifrar(payload)).path("destinatario").asText();
+        } catch (Exception erro) {
+            throw new AssertionError("Não foi possível ler a carga cifrada do evento de teste.", erro);
+        }
+    }
+
+    private VinculoOperacional criarVinculoOperacional(String email) {
+        String cnpj = "QA" + Long.toString(System.nanoTime(), 36).toUpperCase(Locale.ROOT);
+        long empresaId = jdbc.queryForObject("""
+                INSERT INTO public.empresa (cnpj,nome_fantasia,razao_social,ativo,data_cadastro,empresa_principal)
+                VALUES (?, 'Oficina outbox QA', 'Oficina outbox QA', true, CURRENT_TIMESTAMP, false)
+                RETURNING id
+                """, Long.class, cnpj);
+        comAssinaturaAtiva(jdbc, empresaId);
+        GrupoUsuario grupo = grupos.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresaId)
+                .comNome("ADMIN").build());
+        Usuario usuario = usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresaId)
+                .comEmail(email("admin-operacional")).comSenha(senhaInterna.encode("senha interna de teste"))
+                .comGrupo(grupo).build());
+        long clienteId = jdbc.queryForObject("""
+                INSERT INTO public.cliente (empresa_id,tipo_cliente,nome_completo,email,status,data_cadastro,versao)
+                VALUES (?, 'PESSOA_FISICA', 'Cliente outbox QA', ?, 'ATIVO', CURRENT_TIMESTAMP, 0)
+                RETURNING id
+                """, Long.class, empresaId, email);
+        long contaId = jdbc.queryForObject("""
+                INSERT INTO public.contas_portal (email_normalizado,nome,senha_hash,estado,email_verificado_em)
+                VALUES (?, 'Cliente outbox QA', 'hash de teste não usado', 'ATIVA', CURRENT_TIMESTAMP)
+                RETURNING id
+                """, Long.class, email);
+        long vinculoId = jdbc.queryForObject("""
+                INSERT INTO public.vinculos_portal (conta_id,empresa_id,cliente_id,email_destino_normalizado,
+                    estado,autorizado_por,aceito_em)
+                VALUES (?, ?, ?, ?, 'ATIVO', ?, CURRENT_TIMESTAMP)
+                RETURNING id
+                """, Long.class, contaId, empresaId, clienteId, email, usuario.getId());
+        jdbc.update("""
+                INSERT INTO public.preferencias_portal (conta_id,finalidade,canal,habilitada,versao)
+                SELECT ?, finalidade, canal, true, 1
+                FROM (VALUES ('AGENDAMENTO'), ('ORCAMENTO'), ('SERVICO'), ('RETIRADA'), ('MANUTENCAO')) f(finalidade)
+                CROSS JOIN (VALUES ('PORTAL'), ('EMAIL')) c(canal)
+                """, contaId);
+        return new VinculoOperacional(empresaId, clienteId, contaId, vinculoId, email);
+    }
+
+    private record VinculoOperacional(long empresaId, long clienteId, long contaId, long vinculoId, String email) { }
 
     private PortalOutboxDispatcher novoDispatcher() {
         return new PortalOutboxDispatcher(jdbc, tokens, protecao, json, mailSender, "portal-sender@example.invalid");
