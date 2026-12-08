@@ -15,20 +15,45 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'pt-BR' });
     const pageErrors = [];
+    const consoleErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
 
     const api = await page.request.get(`${baseURL}/api/portal/shared-checklist/${token}`);
     assert.equal(api.status(), 200, 'The real public checklist BFF must return its synthetic Testcontainers record.');
     assert.match(api.headers()['cache-control'] || '', /no-store/i, 'Public checklist data must not be cached.');
+    const apiPayload = await api.json();
+    assert.ok(apiPayload && typeof apiPayload === 'object' && apiPayload.inspecao,
+      `The public checklist BFF must return the inspection contract; top-level keys: ${Object.keys(apiPayload || {}).join(', ')}`);
+    assert.ok(Array.isArray(apiPayload.itens),
+      `The public checklist BFF must return an items array; top-level keys: ${Object.keys(apiPayload || {}).join(', ')}`);
 
     const checklistRequest = page.waitForResponse(response =>
       new URL(response.url()).pathname === `/api/portal/shared-checklist/${token}`);
     const route = await page.goto(`${baseURL}/shared-checklist/${token}`);
     assert.equal(route?.status(), 200, 'The shared checklist route must load successfully.');
     const checklistResponse = await checklistRequest;
+    const browserBody = await checklistResponse.text();
     assert.equal(checklistResponse.status(), 200,
-      `The browser must load the real public checklist BFF: ${await checklistResponse.text()}`);
-    await expect(page.getByRole('heading', { name: 'Dados gerais', exact: true })).toBeVisible({ timeout: 15_000 });
+      `The browser must load the real public checklist BFF: ${browserBody}`);
+    const browserPayload = JSON.parse(browserBody);
+    assert.deepEqual(Object.keys(browserPayload).sort(), Object.keys(apiPayload).sort(),
+      'The browser checklist response must preserve the public inspection contract.');
+    try {
+      await expect(page.getByRole('heading', { name: 'Dados gerais', exact: true })).toBeVisible({ timeout: 15_000 });
+    } catch (error) {
+      const bodyText = await page.locator('body').innerText().catch(() => '<body unavailable>');
+      const inspectionKeys = Object.keys(browserPayload.inspecao || {}).join(', ');
+      throw new Error([
+        error.message,
+        `Browser checklist contract: top-level=[${Object.keys(browserPayload).join(', ')}], inspection=[${inspectionKeys}], items=${browserPayload.itens?.length ?? 'invalid'}.`,
+        `Rendered body: ${bodyText.slice(0, 1200)}`,
+        `pageerror: ${pageErrors.join(' | ') || 'none'}`,
+        `console.error: ${consoleErrors.join(' | ') || 'none'}`,
+      ].join('\n'));
+    }
 
     const opener = page.getByRole('button', { name: 'Autorizar', exact: true });
     await opener.focus();

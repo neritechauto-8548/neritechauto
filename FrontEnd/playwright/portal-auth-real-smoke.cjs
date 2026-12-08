@@ -1202,12 +1202,21 @@ async function main() {
       {
         slug: 'documentos', route: '/documentos', heading: 'Documentos',
         verifyA: async () => {
-          await expect(page.getByText(approvalDocument.numero, { exact: false })).toBeVisible();
+          const approvalDocumentPath = `/api/portal/documentos/${encodeURIComponent(approvalDocument.id)}/pdf`;
+          const approvalDocumentCard = page.locator('.portal-document-card').filter({
+            has: page.locator(`a[href^="${approvalDocumentPath}"]`),
+          });
+          await expect(approvalDocumentCard).toHaveCount(1);
+          await expect(approvalDocumentCard.getByText(approvalDocument.numero, { exact: false })).toBeVisible();
           await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toHaveCount(0);
         },
         verifyB: async () => {
           await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toBeVisible();
-          await expect(page.getByText(approvalDocument.numero, { exact: false })).toHaveCount(0);
+          const approvalDocumentPath = `/api/portal/documentos/${encodeURIComponent(approvalDocument.id)}/pdf`;
+          const approvalDocumentCard = page.locator('.portal-document-card').filter({
+            has: page.locator(`a[href^="${approvalDocumentPath}"]`),
+          });
+          await expect(approvalDocumentCard).toHaveCount(0);
         },
       },
       {
