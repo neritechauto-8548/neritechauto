@@ -21,9 +21,14 @@ async function main() {
     assert.equal(api.status(), 200, 'The real public checklist BFF must return its synthetic Testcontainers record.');
     assert.match(api.headers()['cache-control'] || '', /no-store/i, 'Public checklist data must not be cached.');
 
+    const checklistRequest = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/portal/shared-checklist/${token}`);
     const route = await page.goto(`${baseURL}/shared-checklist/${token}`);
     assert.equal(route?.status(), 200, 'The shared checklist route must load successfully.');
-    await expect(page.getByRole('heading', { name: 'Dados gerais', exact: true })).toBeVisible();
+    const checklistResponse = await checklistRequest;
+    assert.equal(checklistResponse.status(), 200,
+      `The browser must load the real public checklist BFF: ${await checklistResponse.text()}`);
+    await expect(page.getByRole('heading', { name: 'Dados gerais', exact: true })).toBeVisible({ timeout: 15_000 });
 
     const opener = page.getByRole('button', { name: 'Autorizar', exact: true });
     await opener.focus();

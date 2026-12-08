@@ -1181,7 +1181,9 @@ async function main() {
         verifyA: async () => await expect(page.getByText(serviceDiagnosis, { exact: false })).toBeVisible(),
         verifyB: async () => {
           await expect(page.getByText(officeSwitchServiceB, { exact: false })).toBeVisible();
-          await expect(page.getByText(officeSwitchServiceOrderBNumber, { exact: false })).toBeVisible();
+          await expect(page.getByRole('heading', {
+            name: `Ordem de serviço ${officeSwitchServiceOrderBNumber}`, exact: true,
+          })).toBeVisible();
           await expect(page.getByText(serviceDiagnosis, { exact: false })).toHaveCount(0);
         },
       },
