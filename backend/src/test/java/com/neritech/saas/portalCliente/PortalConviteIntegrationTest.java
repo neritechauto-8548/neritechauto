@@ -5088,12 +5088,17 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     """, byte[].class, orcamentoId);
             byte[] pdfBaixado = Files.readAllBytes(documentsVersionPdf);
             assertThat(pdfBaixado).containsExactly(pdfPersistido);
-            String hashPersistido = jdbc.queryForObject("""
-                    SELECT d.sha256
+            Map<String, Object> metadadosPdf = jdbc.queryForMap("""
+                    SELECT d.nome_arquivo, d.mime_type, d.tamanho_bytes, d.sha256
                     FROM public.propostas_orcamento_documentos d
                     JOIN public.propostas_orcamento_revisoes r ON r.id=d.revisao_id
                     WHERE d.proposta_id=? AND d.tipo='ORCAMENTO_PUBLICADO' AND r.numero_revisao=1
-                    """, String.class, orcamentoId);
+                    """, orcamentoId);
+            assertThat(metadadosPdf.get("mime_type")).isEqualTo("application/pdf");
+            assertThat(metadadosPdf.get("nome_arquivo").toString())
+                    .matches("orcamento-[A-Za-z0-9._-]+-revisao-1\\.pdf");
+            assertThat(((Number) metadadosPdf.get("tamanho_bytes")).longValue()).isEqualTo(pdfPersistido.length);
+            String hashPersistido = metadadosPdf.get("sha256").toString();
             String hashCalculado = java.util.HexFormat.of().formatHex(
                     java.security.MessageDigest.getInstance("SHA-256").digest(pdfPersistido));
             assertThat(hashPersistido.trim()).isEqualTo(hashCalculado);

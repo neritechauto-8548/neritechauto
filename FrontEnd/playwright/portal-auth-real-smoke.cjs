@@ -736,6 +736,9 @@ async function main() {
     assert.equal(versionPdfResponse.status(), 200, 'The published version PDF must be available through the authenticated BFF.');
     assert.match(versionPdfResponse.headers()['content-type'] || '', /application\/pdf/i);
     assert.match(versionPdfResponse.headers()['content-disposition'] || '', /attachment/i);
+    const expectedVersionPdfName = `orcamento-versao-${publishedQuoteDocument.id.slice(2)}.pdf`;
+    assert.equal(versionPdfResponse.headers()['content-disposition'], `attachment; filename="${expectedVersionPdfName}"`,
+      'The published PDF download must use the sanitized version filename.');
     assert.match(versionPdfResponse.headers()['cache-control'] || '', /no-store/);
     const versionPdfBytes = await versionPdfResponse.body();
     assert.equal(versionPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
