@@ -2,6 +2,49 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { chromium, expect } = require('@playwright/test');
 
+async function assertTextContrast(locator, label, minimum = 4.5, pseudo = null) {
+  await expect(locator).toBeVisible();
+  const contrast = await locator.evaluate((element, pseudoElement) => {
+    const channels = (value) => {
+      const numbers = value.match(/[\d.]+/g)?.map(Number) || [];
+      if (numbers.length < 3) return null;
+      return { r: numbers[0], g: numbers[1], b: numbers[2], a: numbers.length > 3 ? numbers[3] : 1 };
+    };
+    const style = window.getComputedStyle(element, pseudoElement);
+    const foreground = channels(style.color);
+    let effectiveOpacity = Number(style.opacity || 1);
+    let background = null;
+    for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor !== element) effectiveOpacity *= Number(window.getComputedStyle(ancestor).opacity || 1);
+      const candidate = channels(window.getComputedStyle(ancestor).backgroundColor);
+      if (candidate && candidate.a >= 0.99) {
+        background = candidate;
+        break;
+      }
+    }
+    const luminance = ({ r, g, b }) => {
+      const linear = [r, g, b].map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const foregroundLum = luminance(foreground);
+    const backgroundLum = luminance(background);
+    return {
+      foreground: style.color,
+      background: `rgb(${background.r}, ${background.g}, ${background.b})`,
+      opacity: effectiveOpacity,
+      ratio: (Math.max(foregroundLum, backgroundLum) + 0.05)
+        / (Math.min(foregroundLum, backgroundLum) + 0.05),
+    };
+  }, pseudo);
+  assert.ok(contrast.ratio >= minimum,
+    `${label} contrast ${contrast.ratio.toFixed(2)}:1 is below ${minimum}:1 (${contrast.foreground} on ${contrast.background}).`);
+  assert.ok(contrast.opacity >= 0.99, `${label} effective opacity is ${contrast.opacity}.`);
+  console.log(`Contrast verified: ${label}, ${contrast.ratio.toFixed(2)}:1.`);
+}
+
 async function verifyKeyboardFocusOrder(page, route) {
   const targets = await page.evaluate(() => {
     const selector = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -72,6 +115,9 @@ async function main() {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'pt-BR' });
     const page = await context.newPage();
     await page.goto(`${baseURL}/login?next=%2Fconta`);
+    await assertTextContrast(page.locator('.fineprint'), 'login fineprint');
+    await assertTextContrast(page.locator('.hint').first(), 'login hint');
+    await assertTextContrast(page.locator('#email'), 'email placeholder', 4.5, '::placeholder');
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);
     await Promise.all([
@@ -171,6 +217,18 @@ async function main() {
         await page.goto(`${baseURL}${destination.href}`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('.portal-page-heading h1')).toBeVisible();
         await expect(page.locator('.portal-status')).toHaveCount(0, { timeout: 10_000 });
+        if (width === 1440 && destination.href === '/inicio') {
+          await assertTextContrast(page.locator('.portal-context-note'), 'office context note');
+          await assertTextContrast(page.locator('.portal-context-note strong'), 'office context name');
+        }
+        if (width === 1440 && destination.href === '/veiculos') {
+          await expect(page.getByText('PWKBD01', { exact: false })).toBeVisible();
+          await assertTextContrast(page.locator('.portal-vehicle-copy h2').first(), 'vehicle title');
+          await assertTextContrast(page.locator('.portal-vehicle-copy p').first(), 'vehicle plate and year');
+          await assertTextContrast(page.locator('.portal-search>label'), 'vehicle search label');
+          await assertTextContrast(page.locator('.portal-search-input input'), 'vehicle search placeholder', 4.5, '::placeholder');
+          await assertTextContrast(page.locator('.portal-vehicle-card .portal-card-link'), 'vehicle history link');
+        }
         const current = page.getByRole('navigation', { name: 'Navegação do Portal' })
           .getByRole('link', { name: destination.label, exact: true });
         await expect(current).toHaveAttribute('aria-current', 'page');
@@ -180,8 +238,23 @@ async function main() {
           document: document.documentElement.scrollWidth,
           body: document.body.scrollWidth,
         }));
+        const overflowingElements = Math.max(dimensions.document, dimensions.body) > dimensions.viewport
+          ? await page.evaluate(() => Array.from(document.querySelectorAll('body *')).map((element) => {
+            const rect = element.getBoundingClientRect();
+            return {
+              tag: element.tagName.toLowerCase(),
+              id: element.id,
+              className: typeof element.className === 'string' ? element.className : '',
+              left: Math.round(rect.left),
+              right: Math.round(rect.right),
+              width: Math.round(rect.width),
+              scrollWidth: element.scrollWidth,
+            };
+          }).filter((element) => element.left < -1 || element.right > document.documentElement.clientWidth + 1)
+            .slice(0, 12))
+          : [];
         assert.ok(Math.max(dimensions.document, dimensions.body) <= dimensions.viewport,
-          `Horizontal overflow on ${destination.href} at ${width}px: ${JSON.stringify(dimensions)}`);
+          `Horizontal overflow on ${destination.href} at ${width}px: ${JSON.stringify({ dimensions, overflowingElements })}`);
       }
       if (width === 320 || width === 768) {
         const viewportScreenshot = mobileScreenshot.replace(/mobile-390\.png$/i, `${width}.png`);
@@ -189,6 +262,28 @@ async function main() {
         await page.screenshot({ path: viewportScreenshot, fullPage: true });
       }
     }
+
+    await page.goto(`${baseURL}/conta`, { waitUntil: 'domcontentloaded' });
+    await theme.selectOption('dark');
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    await page.goto(`${baseURL}/inicio`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.portal-context-note')).toBeVisible();
+    await assertTextContrast(page.locator('.portal-context-note'), 'dark office context note');
+    await assertTextContrast(page.locator('.portal-context-note strong'), 'dark office context name');
+    await page.goto(`${baseURL}/veiculos`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('PWKBD01', { exact: false })).toBeVisible();
+    await assertTextContrast(page.locator('.portal-vehicle-copy h2').first(), 'dark vehicle title');
+    await assertTextContrast(page.locator('.portal-vehicle-copy p').first(), 'dark vehicle plate and year');
+    await assertTextContrast(page.locator('.portal-search>label'), 'dark vehicle search label');
+    await assertTextContrast(page.locator('.portal-search-input input'), 'dark vehicle search placeholder', 4.5, '::placeholder');
+    await assertTextContrast(page.locator('.portal-vehicle-card .portal-card-link'), 'dark vehicle history link');
+    const darkVehicleScreenshot = desktopScreenshot.replace(/\.png$/i, '-veiculos-dark.png');
+    await fs.mkdir(require('node:path').dirname(darkVehicleScreenshot), { recursive: true });
+    await page.screenshot({ path: darkVehicleScreenshot, fullPage: true });
+    await page.goto(`${baseURL}/conta`, { waitUntil: 'domcontentloaded' });
+    await theme.selectOption('system');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-theme', 'light');
 
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto(`${baseURL}/inicio`, { waitUntil: 'domcontentloaded' });

@@ -11,3 +11,11 @@
 - **Separação de critérios:** CT-UI-005 cobre reflow e toque. A adoção shadcn/ui por tela permanece na decisão DS-12 dentro das 128 combinações; o resultado de CT-UI-005 não aumenta essa cobertura.
 - **Limite:** este CT não homologa contraste, zoom 200%, leitor de tela, estilos de cada componente nem responsividade de todos os modais auxiliares. CT-UI-006/007 e a matriz DS continuam separados.
 - **Aplicabilidade das 42 seções:** aplicáveis 01–07, 27–32 e 36–42 para escopo, interface, responsividade, acessibilidade, Playwright e evidência; não aplicáveis a este critério restrito: 08–26 (domínio/persistência), 33–35 (integrações, relatórios e desempenho).
+
+## Reteste com veículo persistido na fixture — 08/12/2026
+
+- **Motivo:** o fixture vazio não exercitava a largura real do cartão de veículo. Ao criar um veículo sintético para medir contraste, a primeira execução encontrou `/veiculos` com `document/body.scrollWidth = 352 px` em viewport de 320 px.
+- **Correção:** em viewports até 520 px, o cartão do veículo agora usa grade de duas colunas, com dados, quilometragem e ação em linhas próprias. O conteúdo do domínio não foi alterado.
+- **Resultado final:** o mesmo Playwright percorreu novamente as 21 combinações rota/largura (sete rotas × 320/768/1440 px), agora incluindo a linha sintética de veículo; todas terminaram sem overflow. A sequência móvel por toque também completou `/inicio` → `/conta`.
+- **Reteste DEV:** 1/1 passou, 0 falhas/erros/skips; método 47,58 s; Maven 51,056 s; login real, PostgreSQL 16.16/Testcontainers e Flyway V402. A falha pré-correção foi registrada como diagnóstico, não como resultado final.
+- **Fonte:** teste `PortalConviteIntegrationTest#playwrightClienteAlteraPreferenciaOperacionalComAutenticacaoReal`; o screenshot geral salvo ao final mostra Minha conta, não o cartão de veículo. A captura do estado escuro populado está vinculada a CT-UI-007 e não é necessária para provar o gesto de toque.
