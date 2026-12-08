@@ -41,11 +41,11 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
         var codigos = jdbc.queryForList(
                 "select codigo from status_os where empresa_id=? order by ordem_exibicao", String.class, empresa);
         assertThat(codigos).containsExactly("ABERTA", "DIAGNOSTICO", "AGUARDANDO_APROVACAO", "APROVADA",
-                "EM_EXECUCAO", "AGUARDANDO_PECAS", "CONCLUIDA", "ENTREGUE", "CANCELADA");
+                "EM_EXECUCAO", "AGUARDANDO_PECAS", "CONCLUIDA", "ENTREGUE", "CANCELADA", "PRONTO_RETIRADA");
 
         statusOSProvisioner.provisionar(empresa);
         assertThat(jdbc.queryForObject("select count(*) from status_os where empresa_id=?", Integer.class, empresa))
-                .isEqualTo(9);
+                .isEqualTo(10);
     }
 
     @Test
@@ -256,7 +256,7 @@ class OrdemServicoTenantIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
                 .andReturn();
         assertThat(extrairTextoPdf(relatorio.getResponse().getContentAsByteArray()))
-                .contains("VD-QA-PDF-01", "Cliente teste", "Produto comprovante QA", "15.00");
+                .contains("VD-QA-PDF-01", "Cliente teste", "Produto comprovante QA", "R$ 15,00");
         mvc.perform(get("/v1/relatorios/venda-direta/pdf")
                         .header("Authorization", semPermissao)
                         .param("dataInicio", java.time.LocalDate.now().toString())

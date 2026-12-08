@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class GrupoUsuarioControllerTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
+    @MockBean private com.neritech.saas.portalCliente.auth.PortalAuthService portalAuthService;
     @MockBean private GrupoUsuarioService servico;
     @MockBean private JwtAuthenticationFilter jwtAuthenticationFilter;
 

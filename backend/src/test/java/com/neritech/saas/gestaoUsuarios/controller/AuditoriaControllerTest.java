@@ -27,6 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuditoriaControllerTest {
 
     @MockBean
+    private com.neritech.saas.portalCliente.auth.PortalAuthService portalAuthService;
+
+    @MockBean
     private com.neritech.saas.empresa.service.AutorizacaoAssinaturaService autorizacaoAssinaturaService;
 
     @Autowired

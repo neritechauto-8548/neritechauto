@@ -192,7 +192,8 @@ class EntregaMateriaisTenantIntegrationTest extends AbstractIntegrationTest {
         assertThat(textoPdf(pdfDireto))
                 .contains("Oficina QA", "Entrega de material");
         assertThat(textoPdf(pdf.getResponse().getContentAsByteArray()))
-                .contains("Oficina QA", "Entrega de material", "Colaborador QA", "Recebedor QA", "2026-12-03", "Material");
+                .contains("Oficina QA", "Entrega de material", "Colaborador QA", "Recebedor QA",
+                        LocalDate.now().toString(), "Material");
 
         JsonNode listaOutraEmpresa = dados(mvc.perform(get("/v1/entregas-materiais")
                 .header("Authorization", "Bearer " + outraEmpresa.token()).header("X-Tenant-Id", outraEmpresa.empresaId()))

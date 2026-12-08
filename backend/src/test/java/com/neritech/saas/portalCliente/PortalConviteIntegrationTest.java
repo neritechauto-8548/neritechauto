@@ -108,8 +108,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String vinculoId = json.readTree(criado.getResponse().getContentAsString()).path("data").path("vinculoId").asText();
         long conviteId = jdbc.queryForObject("select id from convites_portal where vinculo_id=?", Long.class,
                 Long.parseLong(vinculoId));
-        String cifrado = jdbc.queryForObject("select payload_cifrado from outbox_portal where tipo_evento='CONVITE_PORTAL'",
-                String.class);
+        String chaveIdempotenciaConvite = portalTokens.hmac("OUTBOX_IDEMPOTENCIA", "CONVITE:" + conviteId);
+        String cifrado = jdbc.queryForObject("select payload_cifrado from outbox_portal where chave_idempotencia=?",
+                String.class, chaveIdempotenciaConvite);
         assertThat(cifrado).doesNotContain(email);
         var payload = json.readTree(protecao.decifrar(cifrado));
         String link = payload.path("url").asText();
