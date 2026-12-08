@@ -1,0 +1,43 @@
+Seção;Tema;Aplicabilidade;Justificativa
+01;Identificação da atividade;APLICÁVEL;Reavaliação do CT-UI-003 a partir de checkpoint e evidências multi-oficina publicadas.
+02;Perfil profissional;APLICÁVEL;Portal, React, sessão, vínculos, isolamento, Playwright e QA são o escopo das evidências.
+03;Diretrizes de execução;APLICÁVEL;Evidências equivalentes aprovadas foram reutilizadas; nenhum teste duplicado foi executado.
+04;Ambiente DEV;APLICÁVEL;As evidências de origem usaram backend de teste e banco Testcontainers isolado.
+05;Engenharia reversa;APLICÁVEL;Revisados os handlers de troca, chave do main, seletor e assertions publicadas.
+06;Inventário de funcionalidades;APLICÁVEL;Transição, estado pendente, conteúdo posterior, resumo e abas mapeados.
+07;Rastreabilidade;APLICÁVEL;CT-UI-003 foi relacionado às evidências aprovadas CT-ISO-006/CT-PROJ-002.
+08;Regras de negócio automotivas;NÃO APLICÁVEL;Nenhuma regra automotiva participa da troca de contexto.
+09;Campos e validações;NÃO APLICÁVEL;Nenhum campo de domínio ou validação foi alterado.
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;Nenhuma máscara ou documento editável está envolvido.
+11;CRUD;NÃO APLICÁVEL;Não houve alteração de dados de domínio ou operações CRUD.
+12;Botões e ações;APLICÁVEL;A troca pelo seletor de oficina é a ação sob validação.
+13;Pesquisa, filtros e tabelas;NÃO APLICÁVEL;Não houve mudança de pesquisa, filtro ou tabela.
+14;Status e ciclo de vida;APLICÁVEL;Estado de seleção pendente e vínculo ativo após confirmação foram provados.
+15;Fluxos relacionados;NÃO APLICÁVEL;Jornadas operacionais de agendamento/OS/orçamento não foram alteradas.
+16;Jornadas operacionais ponta a ponta;NÃO APLICÁVEL;O critério cobre troca de contexto de UI e isolamento da projeção, não fluxo operacional.
+17;Impactos em módulos dependentes;APLICÁVEL;A seleção condiciona as projeções do Início e veículos, verificadas nas duas oficinas.
+18;Integridade transacional;APLICÁVEL PARCIALMENTE;A chamada autenticada e o vínculo selecionado foram exercitados, sem nova escrita de negócio.
+19;Backend;APLICÁVEL;O BFF e backend reais do fixture autenticado serviram a seleção e consultas.
+20;APIs;APLICÁVEL;POST de seleção e GET de projeções foram validados no cenário publicado.
+21;PostgreSQL e Flyway;APLICÁVEL PARCIALMENTE;Dados sintéticos e relações empresa/cliente foram conferidos no PostgreSQL; sem migration nova.
+22;Arquitetura e qualidade;APLICÁVEL;A chave do main e o fluxo Portal/BFF existentes dão o limite de montagem por vínculo.
+23;Segurança;APLICÁVEL;A prova usa autenticação real e troca somente entre vínculos ativos.
+24;Usuários, cargos e permissões;NÃO APLICÁVEL;Papéis e permissões não mudaram.
+25;Isolamento multiempresa;APLICÁVEL;Veículos e resumos A/B não vazam entre vínculos e abas.
+26;LGPD e auditoria;APLICÁVEL PARCIALMENTE;Somente massa sintética é usada e não há dados da oficina anterior na projeção B.
+27;UX/UI e Design System;APLICÁVEL;A área em transição e a tela final B foram revistas visualmente.
+28;Tipografia e negrito;NÃO APLICÁVEL;Tipografia não define nem foi alterada para este critério.
+29;Formulários, modais e drawers;NÃO APLICÁVEL;Nenhum formulário, modal ou drawer é usado na troca.
+30;Feedback e estados;APLICÁVEL;Estado vazio durante seleção e conteúdo após confirmação foram provados.
+31;Responsividade;NÃO APLICÁVEL;O critério não mede viewport; CT-UI-005 cobre reflow e toque.
+32;Acessibilidade;APLICÁVEL PARCIALMENTE;O seletor tem label acessível e sua interação foi testada; sem auditoria WCAG integral.
+33;Performance;NÃO APLICÁVEL;Nenhuma medição de desempenho é necessária para este controle.
+34;Integrações externas;NÃO APLICÁVEL;Não há integração externa neste fluxo.
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;Nenhum relatório ou exportação está envolvido.
+36;Playwright e autenticação;APLICÁVEL;Playwright usou login real e duas oficinas/abas autenticadas.
+37;Testes automatizados;APLICÁVEL;Os testes publicados incluem assertions da transição, projeção e abas.
+38;Massa de dados e cenários negativos;APLICÁVEL;Fixtures sintéticas distinguem placas e contagens entre A e B.
+39;Correção e regressão;APLICÁVEL PARCIALMENTE;Trechos de produção/teste relevantes foram comparados; nenhum reteste foi repetido.
+40;Evidências;APLICÁVEL;Relatórios e capturas anteriores foram revisados e citados.
+41;Checkpoint e status;APLICÁVEL;Matriz e checkpoint atualizados sem alterar evidências anteriores.
+42;Relatório e entrega Git;APLICÁVEL;Reclassificação objetiva, evidências e próxima pendência serão commitadas/públicadas.

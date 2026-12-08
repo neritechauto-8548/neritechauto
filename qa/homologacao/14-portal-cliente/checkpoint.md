@@ -1177,3 +1177,12 @@
 - **Evidência:** `evidencias/l7-ct-ui-008-estados.md`, `evidencias/aplicabilidade-l7-42-secoes.csv` e `evidencias/ui/portal-ct-ui-008-*.png`. `CT-UI-008` passou a `APROVADO`.
 - **Totais:** 158/169 controles aplicáveis aprovados (93,5%), 10 pendentes, 1 bloqueado, 2 N/A, 0 reprovados; 171 controles. Design System 8/128 (6,3%); 0/7 telas integralmente homologadas; parecer integral DEV NO-GO. HML/PRD não usados.
 - **Próximo controle independente:** `CT-UI-003` — trocar contexto e verificar limpeza/isolamento dos dados. Reutilizar testes multi-oficina já aprovados onde o código não mudar; não repetir o contraste L6. Zoom real/overlays e cobertura WCAG integral continuam pendentes em CT-UI-007/006.
+
+### L8 — CT-UI-003, reconciliação de evidência multi-oficina, 08/12/2026
+
+- **Retomada:** branch `neritech/master`, baseline publicada `2877a5da`; CT-UI-003 era o próximo controle pendente.
+- **Reuso sem duplicação:** CT-ISO-006 já validou a área de conteúdo limpa enquanto a resposta de seleção B está pendente e somente os dados de B após a resposta. CT-PROJ-002 ampliou a prova ao resumo A=1/B=2, retorno à oficina A e independência entre duas abas. Ambos foram aprovados nos respectivos checkpoints e têm relatórios/capturas versionados.
+- **Revalidação do histórico:** comparei os trechos exatos do handler `trocarOficina` e das assertions Playwright desde o commit que registrou a prova multi-oficina; estão inalterados. Alterações posteriores do shell são ícones/tema/skip link, e L7 alterou somente repetição de busca em Veículos. Nenhuma pode invalidar o resultado da transição. A revisão visual das capturas versionadas confirmou conteúdo vazio durante seleção e apenas os veículos sintéticos B depois.
+- **Resultado:** `CT-UI-003 APROVADO` por equivalência direta de critério, sem retestar ou duplicar dados. Relatório: `evidencias/l8-ct-ui-003-reconciliacao.md`; mapa de aplicabilidade: `evidencias/aplicabilidade-l8-42-secoes.csv`.
+- **Totais:** 159/169 controles aplicáveis aprovados (94,1%), 9 pendentes, 1 bloqueado, 2 N/A, 0 reprovados; 171 controles. Design System 8/128 (6,3%); 0/7 telas integrais; DEV geral NO-GO. HML/PRD não acessados.
+- **Próximo controle:** `CT-UI-004` — aprovação parcial e resposta HTTP 409; procurar provas existentes da divergência e retestar somente se a evidência não cobrir o critério.
