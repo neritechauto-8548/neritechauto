@@ -1,0 +1,144 @@
+name: NERITECH Control Center - Notion
+on:
+  push:
+    branches: [neritech/master]
+    paths:
+      - 'qa/homologacao/14-portal-cliente/matriz-rastreabilidade.csv'
+      - 'qa/homologacao/14-portal-cliente/matriz-acompanhamento-telas.csv'
+      - '.github/workflows/neritech-control-center-notion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: neritech-control-center-notion
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/neritech/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout official branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: neritech/master
+          persist-credentials: false
+      - name: Synchronize verified counters
+        env:
+          NOTION_TOKEN: ${{ secrets.NERITECH_NOTION_TOKEN }}
+          NOTION_DATA_SOURCE: ${{ secrets.NERITECH_NOTION_DATA_SOURCE }}
+        run: |
+          python3 - <<'PY'
+          import csv, re, os, json, subprocess, time
+          from collections import Counter
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+          
+          BASE = Path("qa/homologacao/14-portal-cliente")
+          CT = BASE / "matriz-rastreabilidade.csv"
+          SUMMARY = BASE / "matriz-acompanhamento-telas.csv"
+          TOKEN = os.environ.get("NOTION_TOKEN", "")
+          DS = os.environ.get("NOTION_DATA_SOURCE", "")
+          if not TOKEN or not re.fullmatch(r"[0-9a-fA-F-]{32,36}", DS):
+              raise SystemExit("Configure os secrets NERITECH_NOTION_TOKEN e NERITECH_NOTION_DATA_SOURCE antes de sincronizar.")
+          SHA = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          NOW = datetime.now(timezone.utc).isoformat(timespec="seconds")
+          REPO = "https://github.com/neritechauto-8548/neritechauto/blob/" + SHA + "/"
+          def read_csv(path):
+              with path.open(encoding="utf-8-sig", newline="") as f:
+                  return list(csv.DictReader(f))
+          rows = read_csv(CT)
+          ids = [r["CT"] for r in rows]
+          if not ids or any(not i.startswith("CT-") for i in ids) or len(set(ids)) != len(ids):
+              raise SystemExit("Matriz CT vazia ou com IDs inválidos/duplicados.")
+          counts = Counter(r["Status"].strip().upper() for r in rows)
+          allowed = {"APROVADO", "PENDENTE", "BLOQUEADO", "REPROVADO", "NÃO APLICÁVEL"}
+          if set(counts) - allowed:
+              raise SystemExit("Status CT desconhecido; revisar contrato.")
+          passed = counts["APROVADO"]
+          applicable = len(rows) - counts["NÃO APLICÁVEL"]
+          summaries = [r for r in read_csv(SUMMARY) if r["Tela"] == "Consolidado geral"]
+          if len(summaries) != 1:
+              raise SystemExit("Consolidado ausente ou duplicado.")
+          s = summaries[0]
+          def ratios(field):
+              out = [(int(a), int(b)) for a, b in re.findall(r"(\d+)\s*/\s*(\d+)", s[field])]
+              if not out or any(b <= 0 or a > b for a,b in out):
+                  raise SystemExit("Contadores inválidos: " + field)
+              return out
+          if applicable <= 0 or (passed, applicable) != ratios("Testes CT diretos aprovados")[0]:
+              raise SystemExit("Matrizes divergentes: nenhum indicador atualizado.")
+          functional = ratios("Implementação funcional (RF/RN completos)")
+          if len(functional) != 2:
+              raise SystemExit("Esperados dois denominadores RF/RN e RF/RN/RNF.")
+          ct_obs = (f'{counts["PENDENTE"]} pendentes; {counts["BLOQUEADO"]} bloqueados; '
+                    f'{counts["NÃO APLICÁVEL"]} N/A; {counts["REPROVADO"]} reprovados. Não equivale à prontidão PRD.')
+          data = {
+              "PORT-CT": ((passed, applicable), CT, ct_obs),
+              "PORT-RF": (functional[0], SUMMARY, "RF/RN demonstrados; não é homologação integral."),
+              "PORT-RNF": (functional[1], SUMMARY, "RF/RN/RNF demonstrados."),
+              "PORT-RN": (ratios("Regras de negócio (RN completos)")[0], SUMMARY, "RN demonstradas."),
+              "PORT-DS": (ratios("Design System totalmente verificado")[0], SUMMARY, "Cobertura visual conforme matriz."),
+              "PORT-TELAS": (ratios("Homologação integral")[0], SUMMARY, "Homologação integral das telas, não do produto."),
+          }
+          def api(method, path, body=None):
+              payload = None if body is None else json.dumps(body, ensure_ascii=False).encode()
+              req = Request("https://api.notion.com/v1/" + path, data=payload, method=method, headers={
+                  "Authorization": "Bearer " + TOKEN,
+                  "Notion-Version": "2025-09-03",
+                  "Content-Type": "application/json",
+              })
+              for attempt in range(4):
+                  time.sleep(0.4)
+                  try:
+                      with urlopen(req, timeout=30) as res:
+                          return json.load(res)
+                  except HTTPError as e:
+                      if e.code == 429 and attempt < 3:
+                          time.sleep(min(30, int(e.headers.get("Retry-After", "2"))))
+                          continue
+                      raise SystemExit(f"Notion HTTP {e.code}; revisar acesso e esquema. Nenhum segredo exibido.")
+          def query(code):
+              result = api("POST", f"data_sources/{DS}/query", {
+                  "filter": {"property": "Código", "rich_text": {"equals": code}},
+                  "page_size": 2,
+              })
+              if result.get("has_more") or len(result["results"]) > 1:
+                  raise SystemExit("Código duplicado no painel: " + code)
+              return result["results"]
+          def rich(value):
+              return {"rich_text": [{"text": {"content": value}}]}
+          def props(a,b,path,obs,status):
+              return {
+                  "Aprovados": {"number": a}, "Aplicáveis": {"number": b},
+                  "Observação": rich(obs), "SHA": rich(SHA),
+                  "Referência": {"url": REPO + path.as_posix()},
+                  "Atualizado em": {"date": {"start": NOW}},
+                  "Situação": {"select": {"name": status}},
+              }
+          # Pré-validar todos os destinos antes de escrever; não alterar métricas PRD.
+          destinations = {}
+          for code in data:
+              found = query(code)
+              if len(found) != 1 or found[0]["properties"]["Grupo"]["select"]["name"] != "Evidência técnica":
+                  raise SystemExit("Destino ausente ou grupo incorreto: " + code)
+              destinations[code] = found[0]
+          old = destinations["PORT-CT"]["properties"]
+          previous = (old["Aprovados"]["number"], old["Aplicáveis"]["number"])
+          if previous != (passed, applicable):
+              history_code = "H-PORT-" + SHA[:16]
+              if not query(history_code):
+                  hp = props(passed, applicable, CT, ct_obs, "Histórico")
+                  hp.update({
+                      "Indicador": {"title": [{"text": {"content": "Portal · CT — " + NOW + " · " + SHA[:7]}}]},
+                      "Código": rich(history_code),
+                      "Grupo": {"select": {"name": "Histórico"}},
+                  })
+                  api("POST", "pages", {"parent": {"type": "data_source_id", "data_source_id": DS}, "properties": hp})
+          for code, ((a,b), path, obs) in data.items():
+              status = "Bloqueado" if code == "PORT-CT" and (counts["BLOQUEADO"] or counts["REPROVADO"]) else "Parcial"
+              api("PATCH", "pages/" + destinations[code]["id"], {"properties": props(a,b,path,obs,status)})
+          print("Sincronização dos seis indicadores técnicos do Portal concluída. PRD não alterado.")
+          PY
