@@ -12,6 +12,7 @@ async function assertTextContrast(locator, label, minimum = 4.5, pseudo = null) 
     };
     const style = window.getComputedStyle(element, pseudoElement);
     const foreground = channels(style.color);
+    if (!foreground) throw new Error(`${element.tagName} has no measurable computed foreground color.`);
     let effectiveOpacity = Number(style.opacity || 1);
     let background = null;
     for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
@@ -22,6 +23,7 @@ async function assertTextContrast(locator, label, minimum = 4.5, pseudo = null) 
         break;
       }
     }
+    if (!background) throw new Error(`${element.tagName} has no opaque background ancestor for contrast measurement.`);
     const luminance = ({ r, g, b }) => {
       const linear = [r, g, b].map((channel) => {
         const value = channel / 255;
@@ -33,6 +35,7 @@ async function assertTextContrast(locator, label, minimum = 4.5, pseudo = null) 
     const backgroundLum = luminance(background);
     return {
       foreground: style.color,
+      foregroundAlpha: foreground.a,
       background: `rgb(${background.r}, ${background.g}, ${background.b})`,
       opacity: effectiveOpacity,
       ratio: (Math.max(foregroundLum, backgroundLum) + 0.05)
@@ -42,6 +45,8 @@ async function assertTextContrast(locator, label, minimum = 4.5, pseudo = null) 
   assert.ok(contrast.ratio >= minimum,
     `${label} contrast ${contrast.ratio.toFixed(2)}:1 is below ${minimum}:1 (${contrast.foreground} on ${contrast.background}).`);
   assert.ok(contrast.opacity >= 0.99, `${label} effective opacity is ${contrast.opacity}.`);
+  assert.ok(contrast.foregroundAlpha >= 0.99,
+    `${label} foreground alpha is ${contrast.foregroundAlpha}; translucent text is not scored without compositing.`);
   console.log(`Contrast verified: ${label}, ${contrast.ratio.toFixed(2)}:1.`);
 }
 

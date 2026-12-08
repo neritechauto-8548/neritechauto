@@ -1122,3 +1122,10 @@
 - **42 seções:** aplicáveis ao lote: 01–07, 22, 27–32 e 36–42. Não aplicáveis à correção de contraste/reflow: 08–21 (regras/CRUD/integrações de domínio), 23–26 (segurança por recurso/tenant/LGPD não alterada) e 33–35 (performance, integrações externas e relatórios). Aplicabilidade restrita a este lote.
 - **Totais inalterados:** 156/168 CT aplicáveis `APROVADO` (92,9%), 11 `PENDENTE`, 1 `BLOQUEADO`, 2 `NÃO APLICÁVEL`, 0 `REPROVADO`; 170 CT. RF/RN 36/40 (90,0%), RN 17/19 (89,5%), RNF 0/4; Design System 8/128 (6,3%); 0/7 telas homologadas integralmente. Parecer geral continua NO-GO.
 - **Próxima ação:** continuar o inventário e medição de cores diretas em orçamentos/detalhes, documentos, serviços, mídia e estados semânticos; depois executar zoom real 200% e revisar contraste/foco restante. CT-UI-008 (estados) permanece independente.
+
+### Continuidade — revisão de alpha do verificador de contraste, 08/12/2026
+
+- **Skills consultadas:** `$neritech-portal` e `$neritech-design` v1.1.0 agora estão disponíveis em `.agents/skills/`. A revisão exige considerar alpha dos pares reais; o teste já limitava opacidade CSS e fundo opaco, mas não rejeitava explicitamente alpha do texto.
+- **Ajuste:** o helper de CT-UI-007 agora falha se não encontrar cor computada/fundo opaco e exige alpha do texto >=0,99 antes de atribuir razão. Texto translúcido não pode ser considerado aprovado sem composição explícita.
+- **Reteste DEV:** `node --check` e o cenário Playwright autenticado passaram, 1/1 sem falhas/erros/skips; método 47,29 s, Maven 51,205 s; PostgreSQL 16.16/Testcontainers, 47 migrations validadas e aplicadas até V402. `npm run build` permanece válido do lote imediatamente anterior; fontes do app não mudaram.
+- **Status:** CT-UI-007 continua pendente por cobertura parcial de telas/estados/zoom; contagem da matriz não mudou. Próximo lote: cores/estados restantes e zoom real 200%, sem reexecutar esta medição sem alterações relevantes.
