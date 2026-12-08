@@ -988,3 +988,11 @@
 - **Verificação de contrato:** `PortalDocumentoService` tem allowlist apenas para `ORCAMENTO_PUBLICADO`, `COMPROVANTE_APROVACAO`, `COMPROVANTE_ENTRADA` e `COMPROVANTE_ENTREGA`; não existe origem financeira na listagem ou rota de download do Portal.
 - **Resultado:** CT-DOC-007 marcado **NÃO APLICÁVEL**, com justificativa em `evidencias/l3-ct-doc-007-na-financeiro-fora-do-escopo.md`. Após essa decisão, o total aplicável passa de 168 para 167; permanecem **146 aprovados, 20 pendentes, 1 bloqueado, 3 não aplicáveis e 0 reprovados** (170 controles).
 - **Próximo controle executável:** CT-DOC-008 — recibos de entrada/entrega usam dados locais e não globais.
+
+### Continuidade — CT-DOC-008, recibos de entrada/entrega sem dados globais, 08/12/2026
+
+- **Critério:** os PDFs de recepção e entrega incluem somente a oficina, o evento físico e o veículo autorizados, sem observações privadas ou dados de outra empresa.
+- **Teste direcionado de entrada:** `PortalConviteIntegrationTest#comprovanteEntradaPdfExigeEventoRealEVinculoAoVeiculo` passou **1/1**, 0 falhas/erros/skips; método 38,57 s, Maven 47,644 s. Em PostgreSQL 16/Testcontainers e Flyway V401, inseriu canários no nome de outra empresa e no veículo externo. O PDF extraído identificou o evento real da oficina autorizada e não continha nenhum canário, observação privada ou data prevista. Evento inexistente/veículo não vinculado/outra empresa sem acesso e ausência de sessão foram recusados.
+- **Evidências reutilizadas para entrega:** CT-PAT-030 e CT-PAT-031 já comprovaram entrega física válida e extração de PDF Jasper sem nome/marca/modelo de outra empresa. `PortalCustodiaService`, controller e templates não foram alterados desde esses testes; as evidências seguem válidas.
+- **Resultado/matriz:** `evidencias/l3-ct-doc-008-recibos-sem-dados-globais.md`; CT-DOC-008 `APROVADO`. Totais: **147/167 critérios aplicáveis aprovados, 19 pendentes, 1 bloqueado, 3 não aplicáveis e 0 reprovados** (170 controles). Portal ainda NO-GO integral.
+- **Próximo controle executável:** CT-NOT-001 — evento de notificação só fica disponível após commit.

@@ -1985,6 +1985,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.recepcoes[0].recebidaEm").value(recebidaEm.toString()))
                 .andReturn();
         assertThat(historicoReal.getResponse().getContentAsString()).doesNotContain(observacaoInterna);
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-PAT29-COMPROVANTE");
+        String canarioEmpresaGlobal = "CTDOC008_EMPRESA_GLOBAL_" + outraOficina.empresaId();
+        String canarioVeiculoGlobal = "CTDOC008_VEICULO_GLOBAL_" + outraOficina.empresaId();
+        jdbc.update("update public.empresa set nome_fantasia=?,razao_social=? where id=?",
+                canarioEmpresaGlobal, canarioEmpresaGlobal, outraOficina.empresaId());
+        criarVeiculo(outraOficina, "DOC008OUT", canarioVeiculoGlobal, "Modelo de outra oficina");
 
         var respostaPdf = mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
                         veiculoId, eventoId)
@@ -2011,7 +2017,9 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 "Documento emitido a partir do evento físico de recepção registrado pela oficina.",
                 "Oficina", "PAT2901", "Marca Comprovante Modelo Comprovante",
                 formatoComprovante.format(recebidaEm), Long.toString(eventoId));
-        assertThat(texto).doesNotContain(observacaoInterna, previsaoFutura.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        assertThat(texto).doesNotContain(observacaoInterna,
+                previsaoFutura.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                canarioEmpresaGlobal, canarioVeiculoGlobal, "Modelo de outra oficina");
 
         mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
                         veiculoId, Long.MAX_VALUE)
@@ -2023,7 +2031,6 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + oficina.credencial())
                         .header("X-Portal-Vinculo", oficina.vinculoId()))
                 .andExpect(status().isNotFound());
-        PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-PAT29-COMPROVANTE");
         mvc.perform(get("/v1/portal/veiculos/{veiculoId}/recepcoes/{eventoId}/comprovante.pdf",
                         veiculoId, eventoId)
                         .header("Authorization", "Bearer " + outraOficina.credencial())
