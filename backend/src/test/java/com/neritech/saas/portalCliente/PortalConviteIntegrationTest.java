@@ -4408,6 +4408,22 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select instrucoes_execucao from servicos where id=?", String.class,
                 servicoCatalogoPortalId)).isEqualTo(observacaoInternaCatalogo);
         publicarOrcamento(oficina, orcamentoId);
+        long revisaoLegadaSemPdfId = jdbc.queryForObject("""
+                INSERT INTO public.propostas_orcamento_revisoes
+                    (proposta_id, empresa_id, numero_revisao, publicado_em, expira_em, snapshot, snapshot_sha256)
+                SELECT proposta_id, empresa_id, 999, publicado_em, expira_em, snapshot, snapshot_sha256
+                FROM public.propostas_orcamento_revisoes
+                WHERE proposta_id=? AND numero_revisao=1
+                RETURNING id
+                """, Long.class, orcamentoId);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.propostas_orcamento_documentos
+                WHERE revisao_id=? AND tipo='ORCAMENTO_PUBLICADO'
+                """, Integer.class, revisaoLegadaSemPdfId)).isZero();
+        mvc.perform(get("/v1/portal/documentos/revisoes/{revisaoId}/pdf", revisaoLegadaSemPdfId)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isNotFound());
         var detalheApiPortal = mvc.perform(get("/v1/portal/orcamentos/{id}", orcamentoId)
                         .header("Authorization", "Bearer " + oficina.credencial())
                         .header("X-Portal-Vinculo", oficina.vinculoId()))
@@ -4832,6 +4848,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_DOCS_SCREENSHOT", documentsScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_DOCS_PDF", documentsPdf.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_DOCS_VERSION_PDF", documentsVersionPdf.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_LEGACY_VERSION_ID", Long.toString(revisaoLegadaSemPdfId));
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_TOKEN", tokenConvite);
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_EMAIL", oficina.email());
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_SCREENSHOT", inviteScreenshot.toString());

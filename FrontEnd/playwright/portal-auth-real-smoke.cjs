@@ -22,6 +22,7 @@ async function main() {
   const documentsScreenshot = process.env.PORTAL_E2E_DOCS_SCREENSHOT;
   const documentsPdf = process.env.PORTAL_E2E_DOCS_PDF;
   const documentsVersionPdf = process.env.PORTAL_E2E_DOCS_VERSION_PDF;
+  const legacyVersionId = process.env.PORTAL_E2E_LEGACY_VERSION_ID;
   const inviteToken = process.env.PORTAL_E2E_INVITE_TOKEN;
   const inviteEmail = process.env.PORTAL_E2E_INVITE_EMAIL;
   const inviteScreenshot = process.env.PORTAL_E2E_INVITE_SCREENSHOT;
@@ -117,7 +118,7 @@ async function main() {
   const serviceStatusScreenshot = process.env.PORTAL_E2E_SERVICE_STATUS_SCREENSHOT;
   assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf && documentsScreenshot && documentsPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
-      documentsVersionPdf && internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
+      documentsVersionPdf && legacyVersionId && internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
       recoveryEmail && recoveryUnknownEmail && recoveryOldCredential && resetValidToken && resetExpiredToken && resetPassword &&
       resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot &&
@@ -639,6 +640,8 @@ async function main() {
     assert.match(documentsResponse.headers()['cache-control'] || '', /no-store/);
     const documents = await documentsResponse.json();
     const documentTypes = documents.items.map(item => item.tipo);
+    assert(!documents.items.some(item => item.id === `V-${legacyVersionId}`),
+      'A legacy published revision without a stored PDF must not be listed as a downloadable document.');
     for (const type of ['ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA']) {
       assert(documentTypes.includes(type), `The document hub must include the issued ${type} artifact.`);
     }
@@ -735,6 +738,20 @@ async function main() {
     assert.equal(versionPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
     assert(versionPdfBytes.length > 1000);
     await fs.writeFile(documentsVersionPdf, versionPdfBytes);
+    const unavailableLegacyBffPdf = await page.request.get(
+      `${baseURL}/api/portal/documentos/V-${encodeURIComponent(legacyVersionId)}/pdf?download=1`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(unavailableLegacyBffPdf.status(), 404,
+      'The BFF must return not found for a legacy revision that has no stored PDF.');
+    assert.doesNotMatch(unavailableLegacyBffPdf.headers()['content-type'] || '', /application\/pdf/i);
+    const unavailableLegacyApiPdf = await page.request.get(
+      `${backendURL}/v1/portal/documentos/revisoes/${encodeURIComponent(legacyVersionId)}/pdf`,
+      { headers: { Authorization: `Bearer ${portalCredential}`, 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(unavailableLegacyApiPdf.status(), 404,
+      'The real Portal API must return not found for a legacy revision that has no stored PDF.');
+    assert.doesNotMatch(unavailableLegacyApiPdf.headers()['content-type'] || '', /application\/pdf/i);
 
     await page.goto(`${baseURL}/orcamentos`);
     await page.getByLabel('Filtrar por status').selectOption('EM_REVISAO');
