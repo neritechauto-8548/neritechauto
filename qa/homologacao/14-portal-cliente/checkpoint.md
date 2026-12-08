@@ -1081,3 +1081,11 @@
 - **CT-UI-005 continua PENDENTE:** screenshot mobile revisto após a execução mantém apenas três destinos visíveis no enquadramento inicial. Foi provada navegação por teclado a 1440 px, não o gesto de toque/rolagem horizontal em mobile; os viewports contratuais 320/768/1440 e o gate de componentes por tela continuam pendentes. As três tentativas anteriores da affordance por setas estão documentadas separadamente; não foram repetidas.
 - **Matriz recalculada:** 155/168 critérios aplicáveis `APROVADO` (92,3%), 12 `PENDENTE`, 1 `BLOQUEADO`, 2 `NÃO APLICÁVEL`, 0 `REPROVADO`; 170 CT. RF/RN 36/40, RN 17/19, RNF 0/4; DS 8/128 (6,3%); telas integralmente homologadas 0/7. Estado geral continua NO-GO.
 - **Próximo lote:** inventariar interações internas de cada tela para CT-UI-006 e CT-UI-008 e avaliar o próximo controle independente com evidência reaproveitável. CT-UI-005 não será repetido até existir hipótese de layout nova e assertiva.
+
+### Continuidade — comportamento de temas DS-16 no Portal, 08/12/2026
+
+- **Teste direcionado:** o Playwright autenticado validou Sistema, Claro e Escuro em Minha conta. O modo Sistema respondeu a Claro/Escuro simulado; as escolhas manuais ignoraram a mudança do SO e persistiram após reload. Execução 1/1 (método 43,01 s; Maven 48,306 s), Testcontainers PostgreSQL 16.16 e Flyway V402.
+- **Revisão visual:** capturas de Minha conta em Escuro manual desktop e Sistema/Escuro mobile 390 px revisadas. A revisão confirma a aplicação do tema Slate escuro no conteúdo visível, mas não mede contraste nem homologa todas as telas.
+- **Escopo:** comportamento DS-16 provado parcialmente; nenhum critério adicional foi aprovado por inferência. DS-16/16.1 e CT-UI-007 continuam pendentes até auditoria de contraste/foco, zoom/reflow e componentes nas telas; DS permanece 8/128 (6,3%). Evidência `evidencias/l3-ds16-temas-preferencia-parcial.md`.
+- **Totais gerais inalterados:** 155/168 CT aplicáveis aprovados (92,3%), 12 pendentes, 1 bloqueado, 2 N/A, 0 reprovados; 170 CT. 0/7 telas integralmente homologadas; NO-GO.
+- **Próxima etapa:** mapear a matriz Slate Premium normativa para superfícies, textos, controles e estados de cada rota; avaliar pares de contraste reais e foco nos temas; priorizar componentes fora da Minha conta sem repetir o teste de preferência já aprovado.

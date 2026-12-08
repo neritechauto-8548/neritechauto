@@ -51,6 +51,34 @@ async function main() {
     assert.equal(saved.itens.some((item) => item.finalidade === 'SEGURANCA'), false,
       'Security communications must not be configurable.');
 
+    const theme = page.getByRole('combobox', { name: 'Tema da interface' });
+    const root = page.locator('html');
+    await expect(theme).toHaveValue('system');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    await theme.selectOption('dark');
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    const manualDarkScreenshot = desktopScreenshot.replace(/\.png$/i, '-manual-dark.png');
+    await fs.mkdir(require('node:path').dirname(manualDarkScreenshot), { recursive: true });
+    await page.screenshot({ path: manualDarkScreenshot, fullPage: true });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(theme).toHaveValue('dark');
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    await theme.selectOption('light');
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    await page.reload();
+    await expect(theme).toHaveValue('light');
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    await theme.selectOption('system');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-theme', 'light');
+
     const navigation = page.getByRole('navigation', { name: 'Navegação do Portal' });
     await expect(navigation.getByRole('link')).toHaveCount(7);
     const destinations = [
@@ -88,6 +116,13 @@ async function main() {
     }));
     assert.ok(dimensions.content <= dimensions.viewport,
       `Mobile layout overflows horizontally: ${JSON.stringify(dimensions)}`);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    const systemDarkScreenshot = mobileScreenshot.replace(/\.png$/i, '-system-dark.png');
+    await fs.mkdir(require('node:path').dirname(systemDarkScreenshot), { recursive: true });
+    await page.screenshot({ path: systemDarkScreenshot, fullPage: true });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-theme', 'light');
     await fs.mkdir(require('node:path').dirname(mobileScreenshot), { recursive: true });
     await page.screenshot({ path: mobileScreenshot, fullPage: true });
     await context.close();
