@@ -1,0 +1,10 @@
+# CT-NOT-008 — e-mail do perfil não altera cadastro comercial
+
+- **Status:** APROVADO no DEV para o fluxo de troca de e-mail do acesso Portal.
+- **Branch/base da execução:** `neritech/master`, `3860039b` (antes deste ajuste de teste); PostgreSQL 16.16/Testcontainers, Flyway validou e aplicou 47 migrations até V402.
+- **Critério objetivo:** confirmar a troca de e-mail modifica `contas_portal.email_normalizado`, preserva `cliente.email` do vínculo comercial e mantém o vínculo ativo acessível usando a identidade Portal atualizada.
+- **Teste direcionado:** `bash scripts/dev/test-backend.sh '-Dtest=PortalConviteIntegrationTest#alterarEmailPortalNaoAlteraEmailDoCadastroComercial'` — 1/1 aprovado, 0 falhas, 0 erros e 0 ignorados; método 38,71 s; Maven 49,399 s.
+- **Evidência PostgreSQL/API:** o teste criou oficina, cliente, convite e sessão reais no backend de teste; leu `cliente.email` antes; solicitou e confirmou o novo e-mail pelos endpoints autenticados/públicos do Portal; verificou que `contas_portal.email_normalizado` mudou e que `cliente.email` permaneceu byte a byte igual ao valor inicial; autenticou com o novo e-mail e confirmou o vínculo `ATIVO` por `/v1/portal/oficinas`.
+- **Evidência E2E reutilizada:** `l1-ct-id-022-026-alteracao-email.md` e `FrontEnd/playwright/portal-auth-real-smoke.cjs` cobrem a interação real do formulário Minha conta, reautenticação, solicitação, confirmação no navegador e invalidação da sessão anterior. O código de produção do perfil/UI não mudou desde essa execução; esta alteração acrescenta somente uma asserção de isolamento persistente.
+- **Tentativa não considerada:** um método Playwright de autenticação que cobre diversos fluxos do Portal não retornou resultado após quase oito minutos e foi encerrado como processo de teste isolado (exit 137). Nenhum resultado parcial desse comando foi usado para aprovação; a prova nova veio do teste direcionado acima e a prova browser anterior foi reutilizada.
+- **Limite:** aprovação restrita ao fluxo de troca de e-mail do perfil Portal e ao cadastro `cliente` associado. Não implica homologação de todos os campos de Minha conta, nem entrega SMTP externa.

@@ -3082,6 +3082,51 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 90, unit = TimeUnit.SECONDS)
+    void alterarEmailPortalNaoAlteraEmailDoCadastroComercial() throws Exception {
+        PortalLinkAtivo vinculo = criarVinculoAtivo("NOT008-PERFIL");
+        String emailComercialAntes = jdbc.queryForObject("""
+                SELECT email FROM public.cliente WHERE empresa_id=? AND id=?
+                """, String.class, vinculo.empresaId(), vinculo.clienteId());
+        assertThat(emailComercialAntes).isEqualTo(vinculo.email());
+
+        String novoEmailPortal = "perfil-not008-" + System.nanoTime() + "@example.invalid";
+        mvc.perform(post("/v1/portal/auth/alteracao-email/solicitar")
+                        .header("Authorization", "Bearer " + vinculo.credencial())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("novoEmail", novoEmailPortal,
+                                "senhaAtual", vinculo.senha()))))
+                .andExpect(status().isAccepted());
+
+        long contaId = jdbc.queryForObject("SELECT conta_id FROM vinculos_portal WHERE id=?",
+                Long.class, Long.parseLong(vinculo.vinculoId()));
+        long tokenId = jdbc.queryForObject("""
+                SELECT id FROM tokens_conta_portal WHERE conta_id=? AND finalidade='ALTERACAO_EMAIL'
+                ORDER BY id DESC LIMIT 1
+                """, Long.class, contaId);
+        String idempotencia = portalTokens.hmac("OUTBOX_IDEMPOTENCIA", "ALTERACAO_EMAIL:" + tokenId);
+        String payloadCifrado = jdbc.queryForObject("""
+                SELECT payload_cifrado FROM outbox_portal WHERE chave_idempotencia=?
+                """, String.class, idempotencia);
+        String urlConfirmacao = json.readTree(protecao.decifrar(payloadCifrado)).path("url").asText();
+        String token = urlConfirmacao.substring(urlConfirmacao.indexOf("#token=") + "#token=".length());
+        assertThat(token).isNotBlank();
+
+        mvc.perform(post("/v1/portal/auth/alteracao-email/confirmar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token))))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT email_normalizado FROM contas_portal WHERE id=?",
+                String.class, contaId)).isEqualTo(novoEmailPortal);
+        assertThat(jdbc.queryForObject("SELECT email FROM public.cliente WHERE empresa_id=? AND id=?",
+                String.class, vinculo.empresaId(), vinculo.clienteId())).isEqualTo(emailComercialAntes);
+        String credencialNova = loginPortal(novoEmailPortal, vinculo.senha());
+        mvc.perform(get("/v1/portal/oficinas").header("Authorization", "Bearer " + credencialNova))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].estado").value("ATIVO"));
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightClienteSolicitaReagendamentoECancelamentoComBackendReal() throws Exception {

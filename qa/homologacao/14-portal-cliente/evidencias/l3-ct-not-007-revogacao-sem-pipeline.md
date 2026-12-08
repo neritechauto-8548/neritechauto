@@ -1,0 +1,9 @@
+# CT-NOT-007 — revogação e notificações operacionais
+
+- **Status:** PENDENTE.
+- **Critério catalogado:** uma notificação operacional associada a um vínculo revogado deixa de ser visível ao cliente daquele vínculo.
+- **Inspeção do código:** em 08/12/2026, a única rota externa relacionada a notificações é a leitura/gravação de preferências (`/v1/portal/preferencias`). Não existe rota/feed de notificações operacionais no pacote `portalCliente`. `PortalOutboxDispatcher` reserva exclusivamente `ALERTA_EMAIL_ALTERADO_PORTAL`, aviso essencial de segurança, e não associa o evento a `vinculo_id`. Os cinco pares finalidade/canal do catálogo de preferências ainda não têm produtores nem consumidores operacionais.
+- **Limite da evidência:** sem evento operacional associado a oficina/vínculo e sem superfície de listagem, não há objeto que o teste possa criar e verificar como oculto. Desabilitar ou revogar a conta Portal inteira não satisfaz o critério e poderia bloquear outros vínculos ativos da mesma conta.
+- **Controles relacionados já aprovados, sem equivalência a este critério:** `CT-PAT-024` prova que a sessão continua ativa após revogação enquanto listagem/download de mídia do vínculo retornam 403; `CT-DOC-005` prova o mesmo limite para documentos. Esses resultados verificam autorização de recursos, não visibilidade de notificações.
+- **Próximo passo:** quando a funcionalidade de notificações operacionais por vínculo for implementada a partir do contrato já aprovado, adicionar um caso que crie evento para vínculo A, confirme sua visibilidade com A ativo, revogue A, confirme ausência para A e preserve eventos/acesso de outro vínculo ativo B; então testar API, BFF e PostgreSQL em DEV.
+- **Ambientes:** investigação estática e reuso de evidências do Testcontainers; nenhuma escrita em DEV persistente, HML ou PRD nesta verificação. Nenhuma aprovação foi inferida.
