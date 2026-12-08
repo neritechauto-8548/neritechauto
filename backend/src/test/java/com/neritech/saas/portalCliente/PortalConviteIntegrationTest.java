@@ -3525,6 +3525,10 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 "--port", Integer.toString(frontendPort))
                 .directory(portal.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
         serverBuilder.environment().put("PORTAL_BACKEND_URL", "http://127.0.0.1:" + serverPort);
+        serverBuilder.environment().put("PORTAL_SHARED_CHECKLIST_ENDPOINT",
+                "/v1/checklists/inspecoes/publico/{token}");
+        serverBuilder.environment().put("PORTAL_SHARED_CHECKLIST_REPLY_ENDPOINT",
+                "/v1/checklists/inspecoes/publico/{token}/resposta");
         serverBuilder.environment().put("NEXT_TELEMETRY_DISABLED", "1");
         serverBuilder.environment().put("PORTAL_E2E_LOCAL_HTTP", "true");
         Process portalServer = serverBuilder.start();
@@ -3714,6 +3718,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path screenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-agenda-oficina-contraproposta-real.png");
         Path playwrightLog = repositorio.resolve(".dev/portal-agenda-office-playwright.log");
         Files.createDirectories(screenshot.getParent());
+        Files.createDirectories(playwrightLog.getParent());
 
         int frontendPort = -1;
         for (int candidato : List.of(4200, 4201, 3000, 3001, 3002, 5173, 5174)) {
@@ -5174,16 +5179,22 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String numeroOrdemServicoB = "PW-AB-SERVICO-" + empresaConvite;
         long ordemServicoBId = criarOsComStatus(oficinaBPortal, veiculoOficinaBId, numeroOrdemServicoB, statusProntoRetiradaB);
         String diagnosticoPublicadoB = "Diagnóstico público isolado da oficina B " + empresaConvite;
-        jdbc.update("""
+        long diagnosticoOficinaBId = jdbc.queryForObject("""
                 insert into public.diagnosticos
                     (empresa_id, cliente_id, veiculo_id, ordem_servico_id, data_entrada, data_diagnostico,
                      sistema_veiculo, problema_identificado, solucao_recomendada, urgencia, observacoes,
-                     causa_provavel, custo_estimado, ferramentas_necessarias, codigo_erro,
-                     portal_publicado, portal_publicado_em)
+                     causa_provavel, custo_estimado, ferramentas_necessarias, codigo_erro)
                 values (?, ?, ?, ?, current_timestamp, current_timestamp, 'MOTOR', ?,
                         'Reparo de diagnóstico sintético da oficina B', 'MEDIA', 'Observação pública de teste A/B',
-                        'Causa sintética da oficina B', 125.00, 'Ferramenta sintética', 'CTOPS003B', true, current_timestamp)
-                """, empresaConvite, clienteConvite, veiculoOficinaBId, ordemServicoBId, diagnosticoPublicadoB);
+                        'Causa sintética da oficina B', 125.00, 'Ferramenta sintética', 'CTOPS003B')
+                returning id
+                """, Long.class, empresaConvite, clienteConvite, veiculoOficinaBId, ordemServicoBId,
+                diagnosticoPublicadoB);
+        mvc.perform(put("/v1/diagnosticos/{id}/portal-publicacao", diagnosticoOficinaBId)
+                        .header("Authorization", "Bearer " + oficinaBPortal.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(empresaConvite))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"publicado\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.portalPublicado").value(true));
         long orcamentoOficinaBId = criarOrcamento(oficinaBPortal, veiculoOficinaBId,
                 "Orçamento sintético isolado da oficina B " + empresaConvite, true);
         String numeroOrcamentoOficinaB = jdbc.queryForObject(
