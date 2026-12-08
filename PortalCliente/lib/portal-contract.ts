@@ -175,6 +175,12 @@ export type PortalServicoAndamento = {
   previsaoEntrega: string | null;
 };
 
+export type PortalUltimoServico = {
+  placa: string | null;
+  veiculo: string | null;
+  realizadoEm: string;
+};
+
 export type PortalOrcamentoStatus =
   | 'AGUARDANDO' | 'APROVADO' | 'PARCIALMENTE_APROVADO' | 'RECUSADO'
   | 'EXPIRADO' | 'CANCELADO' | 'CONVERTIDO_OS' | 'EM_REVISAO';
@@ -847,6 +853,19 @@ export function normalizePortalServicosAndamentos(value: unknown): PortalServico
       etapa: etapa as PortalServicoAndamento['etapa'], execucaoIniciadaEm, prontoRetiradaEm, previsaoEntrega });
   }
   return andamentos;
+}
+
+export function normalizePortalUltimoServico(value: unknown): PortalUltimoServico | null | undefined {
+  if (value === null) return null;
+  const item = object(value);
+  if (!item) return undefined;
+  const placa = nullableText(item.placa, 12);
+  const veiculo = nullableText(item.veiculo, 255);
+  const realizadoEm = nullableText(item.realizadoEm, 40);
+  if (placa === undefined || veiculo === undefined || !realizadoEm ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(realizadoEm) ||
+      !Number.isFinite(Date.parse(realizadoEm))) return undefined;
+  return { placa, veiculo, realizadoEm };
 }
 
 export function normalizePortalDocumentosPage(value: unknown): PortalDocumentosPagina | null {

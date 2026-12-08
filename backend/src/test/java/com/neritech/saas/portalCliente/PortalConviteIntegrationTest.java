@@ -1408,6 +1408,69 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void ultimoServicoExigeVinculoAtivoEIsolaClienteEmpresa() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("PORTAL-ULTIMO-A");
+        long veiculoAntigo = criarVeiculo(oficina, "ULT1001", "Marca antiga", "Modelo antigo");
+        long veiculoMaisRecente = criarVeiculo(oficina, "ULT2002", "Marca recente", "Modelo recente");
+        long status = criarStatusOs(oficina.empresaId(), "ENTREGUE");
+
+        mvc.perform(get("/v1/portal/servicos/ultimo")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(content().string(""));
+
+        long servicoAntigo = criarOsComStatus(oficina, veiculoAntigo,
+                "ULT-ANTIGO-" + oficina.empresaId(), status);
+        long ultimoServico = criarOsComStatus(oficina, veiculoMaisRecente,
+                "ULT-RECENTE-" + oficina.empresaId(), status);
+        long orcamento = criarOsComStatus(oficina, veiculoMaisRecente,
+                "ULT-ORCAMENTO-" + oficina.empresaId(), status);
+        long vendaProduto = criarOsComStatus(oficina, veiculoMaisRecente,
+                "ULT-VENDA-" + oficina.empresaId(), status);
+        jdbc.update("update public.ordens_servico set data_entrega=? where empresa_id=? and id=?",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2025, 5, 10, 10, 0)), oficina.empresaId(), servicoAntigo);
+        jdbc.update("update public.ordens_servico set data_entrega=? where empresa_id=? and id=?",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2025, 8, 11, 16, 30)), oficina.empresaId(), ultimoServico);
+        jdbc.update("update public.ordens_servico set tipo_os='ORCAMENTO', data_entrega=? where empresa_id=? and id=?",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2026, 1, 12, 12, 0)), oficina.empresaId(), orcamento);
+        jdbc.update("update public.ordens_servico set tipo_os='VENDA_PRODUTO', data_entrega=? where empresa_id=? and id=?",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2026, 2, 12, 12, 0)), oficina.empresaId(), vendaProduto);
+
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("PORTAL-ULTIMO-B");
+        long veiculoOutraOficina = criarVeiculo(outraOficina, "ULT3003", "Marca alheia", "Modelo alheio");
+        long statusOutraOficina = criarStatusOs(outraOficina.empresaId(), "ENTREGUE");
+        long servicoOutraOficina = criarOsComStatus(outraOficina, veiculoOutraOficina,
+                "ULT-OUTRA-" + outraOficina.empresaId(), statusOutraOficina);
+        jdbc.update("update public.ordens_servico set data_entrega=? where empresa_id=? and id=?",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2027, 3, 13, 12, 0)),
+                outraOficina.empresaId(), servicoOutraOficina);
+
+        String payload = mvc.perform(get("/v1/portal/servicos/ultimo")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.placa").value("ULT2002"))
+                .andExpect(jsonPath("$.veiculo").value("Marca recente Modelo recente"))
+                .andExpect(jsonPath("$.realizadoEm").value("2025-08-11T16:30:00"))
+                .andExpect(jsonPath("$.ordemServico").doesNotExist())
+                .andExpect(jsonPath("$.numero_os").doesNotExist())
+                .andExpect(jsonPath("$.observacoesInternas").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(payload).doesNotContain("ULT-RECENTE-", "NOTA INTERNA", "ULT1001", "ULT3003");
+
+        mvc.perform(get("/v1/portal/servicos/ultimo")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", outraOficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/servicos/ultimo")
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void etapaDeEsperaSoEExibidaQuandoHaRegistroAtivoDeAprovacaoOuPeca() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT06-ESPERA");
         long veiculoId = criarVeiculo(oficina, "PAT6006", "Marca Espera", "Modelo Espera");
@@ -4306,7 +4369,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     void playwrightClienteAlteraPreferenciaOperacionalComAutenticacaoReal() throws Exception {
         PortalLinkAtivo conta = criarVinculoAtivo("PW-PREFERENCIAS");
         jdbc.update("UPDATE public.empresa SET telefone=? WHERE id=?", "+55 11 99999-0000", conta.empresaId());
-        criarVeiculo(conta, "PWKBD01", "Marca Teclado", "Modelo Contraste");
+        long veiculoInicio = criarVeiculo(conta, "PWKBD01", "Marca Teclado", "Modelo Contraste");
+        long statusEntregue = criarStatusOs(conta.empresaId(), "ENTREGUE");
+        long ultimoServicoInicio = criarOsComStatus(conta, veiculoInicio,
+                "PW-ULTIMO-" + conta.empresaId(), statusEntregue);
+        jdbc.update("update public.ordens_servico set data_entrega=? where empresa_id=? and id=?",
+                java.sql.Timestamp.valueOf(LocalDateTime.of(2026, 11, 25, 16, 30)),
+                conta.empresaId(), ultimoServicoInicio);
         Path repositorio = Path.of("").toAbsolutePath().normalize();
         if (!Files.exists(repositorio.resolve("PortalCliente"))) repositorio = repositorio.getParent();
         Path portal = repositorio.resolve("PortalCliente");

@@ -8,6 +8,7 @@ import {
   IconCalendarEvent as CalendarDays,
   IconCar as CarFront,
   IconFileText as FileText,
+  IconHistory as History,
   IconPhone as Phone,
   IconShieldCheck as ShieldCheck,
   IconTool as Wrench,
@@ -19,6 +20,7 @@ import type {
   PortalAgendamentoCompromisso,
   PortalOrcamentosPagina,
   PortalServicoAndamento,
+  PortalUltimoServico,
   PortalVeiculosPagina,
 } from '@/lib/portal-contract';
 
@@ -31,6 +33,7 @@ type ResumoInicio = {
   veiculos: ResultadoResumo<number>;
   compromissos: ResultadoResumo<PortalAgendamentoCompromisso[]>;
   servicos: ResultadoResumo<PortalServicoAndamento[]>;
+  ultimoServico: ResultadoResumo<PortalUltimoServico | null>;
   orcamentos: ResultadoResumo<number>;
 };
 
@@ -40,6 +43,7 @@ const resumoCarregando: ResumoInicio = {
   veiculos: { estado: 'carregando' },
   compromissos: { estado: 'carregando' },
   servicos: { estado: 'carregando' },
+  ultimoServico: { estado: 'carregando' },
   orcamentos: { estado: 'carregando' },
 };
 
@@ -62,6 +66,16 @@ function listaServicos(value: unknown): value is PortalServicoAndamento[] {
   return Array.isArray(value) && value.every((item) => objeto(item)
     && typeof item.ordemServico === 'string'
     && typeof item.etapa === 'string');
+}
+
+function ultimoServico(value: unknown): value is PortalUltimoServico | null {
+  if (value === null) return true;
+  return objeto(value)
+    && (value.placa === null || typeof value.placa === 'string')
+    && (value.veiculo === null || typeof value.veiculo === 'string')
+    && typeof value.realizadoEm === 'string'
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value.realizadoEm)
+    && Number.isFinite(Date.parse(value.realizadoEm));
 }
 
 function paginaOrcamentos(value: unknown): value is PortalOrcamentosPagina {
@@ -89,7 +103,7 @@ async function requisitarResumo<T>(
 }
 
 function dataCurta(data: string) {
-  const [ano, mes, dia] = data.split('-').map(Number);
+  const [ano, mes, dia] = data.slice(0, 10).split('-').map(Number);
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' })
     .format(new Date(Date.UTC(ano, mes - 1, dia, 12)));
 }
@@ -115,15 +129,17 @@ export default function InicioPage() {
     setResumo(resumoCarregando);
     const headers = { 'X-Portal-Vinculo': oficina.vinculoId };
 
-    const [veiculos, compromissos, servicos, orcamentos] = await Promise.all([
+    const [veiculos, compromissos, servicos, ultimoServicoConcluido, orcamentos] = await Promise.all([
       requisitarResumo('/api/portal/veiculos?page=0&size=1', headers, signal, paginaVeiculos),
       requisitarResumo('/api/portal/agendamentos/compromissos', headers, signal, listaCompromissos),
       requisitarResumo('/api/portal/servicos/andamentos', headers, signal, listaServicos),
+      requisitarResumo('/api/portal/servicos/ultimo', headers, signal, ultimoServico),
       requisitarResumo('/api/portal/orcamentos?page=0&size=1&status=AGUARDANDO', headers, signal, paginaOrcamentos),
     ]);
 
     if (signal.aborted) return;
-    if ([veiculos, compromissos, servicos, orcamentos].some((resultado) => resultado.estado === 'sessao-expirada')) {
+    if ([veiculos, compromissos, servicos, ultimoServicoConcluido, orcamentos]
+      .some((resultado) => resultado.estado === 'sessao-expirada')) {
       router.replace('/login?next=/inicio');
       return;
     }
@@ -132,6 +148,7 @@ export default function InicioPage() {
       veiculos: veiculos.estado === 'pronto' ? { estado: 'pronto', valor: veiculos.valor.total } : estadoResumo(veiculos),
       compromissos: estadoResumo(compromissos),
       servicos: estadoResumo(servicos),
+      ultimoServico: estadoResumo(ultimoServicoConcluido),
       orcamentos: orcamentos.estado === 'pronto' ? { estado: 'pronto', valor: orcamentos.valor.total } : estadoResumo(orcamentos),
     });
   }, [oficina, router]);
@@ -147,6 +164,7 @@ export default function InicioPage() {
       || a.horaInicio.localeCompare(b.horaInicio))[0]
     : null;
   const servicoAtivo = resumo.servicos.estado === 'pronto' ? resumo.servicos.valor[0] : null;
+  const servicoAnterior = resumo.ultimoServico.estado === 'pronto' ? resumo.ultimoServico.valor : null;
   const telefoneOficina = oficina?.telefoneWhatsApp?.trim() || null;
   const telefoneDigitos = telefoneOficina?.replace(/\D/g, '').length ?? 0;
   const telefoneLink = telefoneOficina && /^\+?[\d\s().-]+$/.test(telefoneOficina)
@@ -228,6 +246,23 @@ export default function InicioPage() {
               : resumo.orcamentos.estado === 'pronto' && resumo.orcamentos.valor === 0
                 ? 'Nenhum orçamento precisa da sua resposta agora.' : 'Consulte os orçamentos compartilhados pela oficina.'}</p>
             <Link href="/orcamentos" className="portal-card-link">Ver orçamentos <ArrowRight size={16} aria-hidden="true" /></Link>
+          </CardContent>
+        </Card>
+
+        <Card className="portal-summary-card">
+          <CardHeader>
+            <span className="portal-icon-tile"><History size={20} aria-hidden="true" /></span>
+            <CardTitle>Último serviço</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="portal-summary-value" aria-live="polite">
+              {resumo.ultimoServico.estado === 'carregando' ? 'Carregando…'
+                : resumo.ultimoServico.estado === 'erro' ? 'Indisponível'
+                  : servicoAnterior ? dataCurta(servicoAnterior.realizadoEm) : 'Nenhum serviço concluído'}
+            </p>
+            {servicoAnterior && <p>{[servicoAnterior.veiculo, servicoAnterior.placa ? `Placa ${servicoAnterior.placa}` : null]
+              .filter(Boolean).join(' · ')}</p>}
+            {resumo.ultimoServico.estado === 'erro' && <p>Não foi possível consultar o último serviço agora.</p>}
           </CardContent>
         </Card>
 

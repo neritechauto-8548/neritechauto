@@ -33,6 +33,15 @@ public class PortalServicoController {
                 .body(servicoService.listarAndamentosPendentes(escopo));
     }
 
+    @GetMapping("/ultimo")
+    public ResponseEntity<PortalUltimoServicoResposta> consultarUltimoServico(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(servicoService.consultarUltimoServico(escopo));
+    }
+
     @GetMapping("/diagnosticos")
     public ResponseEntity<List<PortalDiagnosticoResposta>> listarDiagnosticos(
             @AuthenticationPrincipal PortalPrincipal principal,

@@ -1,0 +1,43 @@
+Seção;Tema;Aplicabilidade;Justificativa
+01;Identificação da atividade;APLICÁVEL;Continuidade do Portal a partir do checkpoint L4 publicado; lote focado na cláusula final de RF-PORT-INI-001.
+02;Perfil profissional;APLICÁVEL;Next.js, React, Spring Boot, SQL, autorização, UX e QA foram alterados ou verificados.
+03;Diretrizes de execução;APLICÁVEL;Implementação incremental; falha do primeiro E2E registrada e corrigida com reteste direcionado.
+04;Ambiente DEV;APLICÁVEL;Somente ambiente local/DEV; backend de teste e PostgreSQL efêmero via Testcontainers.
+05;Engenharia reversa;APLICÁVEL;Inspecionados endpoint de andamentos, fluxo de entrega, vínculo, DTO e apresentação da tela antes da mudança.
+06;Inventário de funcionalidades;APLICÁVEL;Reconciliação da oitava cláusula de RF-PORT-INI-001 e estados sem histórico.
+07;Rastreabilidade;APLICÁVEL;Nova cláusula rastreada em RF CSV, CT-PROJ-009, evidência e matriz por tela.
+08;Regras de negócio automotivas;APLICÁVEL PARCIALMENTE;Seleciona OS com entrega registrada e exclui orçamento/venda/perda total; demais regras do ciclo de OS não foram revalidadas.
+09;Campos e validações;NÃO APLICÁVEL;Não há campo editável no resumo de último serviço.
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;O resumo usa data e placa existentes, sem criar ou editar documento ou máscara.
+11;CRUD;NÃO APLICÁVEL;A funcionalidade é somente leitura; nenhuma operação de escrita foi criada.
+12;Botões e ações;APLICÁVEL PARCIALMENTE;Cartão e navegação foram revisados; nenhuma nova ação transacional foi adicionada.
+13;Pesquisa, filtros e tabelas;NÃO APLICÁVEL;Nenhum filtro, pesquisa ou tabela foi alterado neste lote.
+14;Status e ciclo de vida;APLICÁVEL PARCIALMENTE;Entrega persistida é a condição de conclusão; outros estados da OS não foram alterados.
+15;Fluxos relacionados;APLICÁVEL;Início consome BFF autenticado; origem é ordem entregue associada a cliente, veículo e oficina.
+16;Jornadas operacionais ponta a ponta;APLICÁVEL PARCIALMENTE;Playwright real comparou API/BFF/UI; fluxos internos de criação e entrega da OS não foram reexecutados.
+17;Impactos em módulos dependentes;NÃO APLICÁVEL;A implementação se limita ao pacote Portal Cliente e consulta leitura do schema existente.
+18;Integridade transacional;NÃO APLICÁVEL;Não há escrita, concorrência ou transação de negócio nova.
+19;Backend;APLICÁVEL;Controller, service, DTO e consulta SQL do endpoint Portal foram implementados.
+20;APIs;APLICÁVEL;Novo contrato GET autenticado foi validado com sessão, vínculo, body mínimo e cache controlado.
+21;PostgreSQL e Flyway;APLICÁVEL PARCIALMENTE;Consulta e persistência sintética testadas; 47 migrations validadas; nenhuma migration foi criada.
+22;Arquitetura e qualidade;APLICÁVEL;Camada Portal existente, BFF, Next App Router e composição paralela foram preservados.
+23;Segurança;APLICÁVEL PARCIALMENTE;Escopo obtido de PortalEscopo; ausência de sessão e vínculo cruzado testados; não substitui auditoria integral.
+24;Usuários, cargos e permissões;APLICÁVEL PARCIALMENTE;Exige autenticação de cliente e vínculo ativo; não alterou papéis ou permissões internos.
+25;Isolamento multiempresa;APLICÁVEL;Teste confirmou empresa/cliente ativos e descartou ordem de outra oficina com data mais recente.
+26;LGPD e auditoria;APLICÁVEL PARCIALMENTE;DTO não revela identificador da OS ou observações; fixture e capturas usam dados sintéticos.
+27;UX/UI e Design System;APLICÁVEL;Card adicionado com shadcn, ícone Tabler, estados e tokens existentes; capturas claro/escuro revisadas.
+28;Tipografia e negrito;APLICÁVEL PARCIALMENTE;Data e texto de veículo revisados visualmente; tipografia global não foi alterada.
+29;Formulários, modais e drawers;NÃO APLICÁVEL;Nenhum formulário, diálogo ou drawer foi alterado.
+30;Feedback e estados;APLICÁVEL PARCIALMENTE;Loading, indisponibilidade e ausência têm representação; E2E cobriu dado disponível e API cobriu ausência, não indisponibilidade visual.
+31;Responsividade;APLICÁVEL;Playwright percorreu sete rotas a 320/768/1440 px e não encontrou overflow; card mantém grid responsivo existente.
+32;Acessibilidade;APLICÁVEL PARCIALMENTE;Leitura visual e asserts de contraste >=4,5:1 no texto do cartão claro/escuro; leitores de tela e zoom seguem pendentes.
+33;Performance;APLICÁVEL PARCIALMENTE;Consulta limitada a um resultado e paralela às demais; não houve teste de carga.
+34;Integrações externas;NÃO APLICÁVEL;Nenhum serviço externo ou integração de terceiros foi invocado.
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;Nenhum relatório, impressão ou exportação foi alterado.
+36;Playwright e autenticação;APLICÁVEL;Teste Chromium fez login real por convite/ativação no backend de teste e consultou o novo BFF.
+37;Testes automatizados;APLICÁVEL;Typecheck, build, syntax-check, teste de API/PostgreSQL e E2E direcionado executados.
+38;Massa de dados e cenários negativos;APLICÁVEL;Fixtures sintéticas verificaram vazio, exclusões, oficina externa mais recente, vínculo indevido e sessão ausente.
+39;Correção e regressão;APLICÁVEL;Defeito de parsing encontrado no primeiro E2E corrigido; build e percurso completo retestados.
+40;Evidências;APLICÁVEL;Capturas, comando/resultados, tempo, Flyway, defeito e percentuais registrados.
+41;Checkpoint e status;APLICÁVEL;Matrizes e checkpoint atualizados; próximo controle identificado sem repetir CT aprovado.
+42;Relatório e entrega Git;APLICÁVEL;Lote será commitado e publicado por fast-forward em neritech/master; sem force-push.

@@ -233,14 +233,18 @@ async function main() {
           await assertTextContrast(page.locator('.portal-context-note'), 'office context note');
           await assertTextContrast(page.locator('.portal-context-note strong'), 'office context name');
           await assertTextContrast(page.locator('.portal-metric-value'), 'home vehicle metric');
-          await expect(page.locator('.portal-summary-card')).toHaveCount(6);
+          await expect(page.locator('.portal-summary-card')).toHaveCount(7);
           const shortcutTargets = ['/veiculos', '/agendamentos', '/servicos', '/orcamentos'];
           for (const [index, target] of shortcutTargets.entries()) {
             await expect(page.locator('.portal-summary-card').nth(index).getByRole('link'))
               .toHaveAttribute('href', target);
           }
-          await assertTextContrast(page.locator('.portal-summary-card').nth(5).locator('.portal-summary-value'), 'office phone');
-          await assertTextContrast(page.locator('.portal-summary-card').nth(5).getByRole('link'), 'office phone action');
+          await assertTextContrast(page.locator('.portal-summary-card').nth(4).locator('.portal-summary-value'),
+            'latest service date');
+          await assertTextContrast(page.locator('.portal-summary-card').nth(4).locator('.ui-card-content p').nth(1),
+            'latest service vehicle');
+          await assertTextContrast(page.locator('.portal-summary-card').nth(6).locator('.portal-summary-value'), 'office phone');
+          await assertTextContrast(page.locator('.portal-summary-card').nth(6).getByRole('link'), 'office phone action');
           const vinculoId = await page.evaluate(() => window.sessionStorage.getItem('portal-vinculo'));
           assert.ok(vinculoId, 'The authenticated Portal must retain the selected office context in this tab.');
           const homeData = await page.evaluate(async (vinculo) => {
@@ -249,13 +253,14 @@ async function main() {
               '/api/portal/veiculos?page=0&size=1',
               '/api/portal/agendamentos/compromissos',
               '/api/portal/servicos/andamentos',
+              '/api/portal/servicos/ultimo',
               '/api/portal/orcamentos?page=0&size=1&status=AGUARDANDO',
             ];
             const responses = await Promise.all(urls.map((url) => fetch(url, { cache: 'no-store', headers })));
             if (responses.some((response) => !response.ok)) {
               throw new Error(`Home summary APIs returned ${responses.map((response) => response.status).join(',')}.`);
             }
-            const [vehicles, appointments, services, budgets] = await Promise.all(responses.map((response) => response.json()));
+            const [vehicles, appointments, services, latestService, budgets] = await Promise.all(responses.map((response) => response.json()));
             const nextAppointment = [...appointments].sort((a, b) => a.dataAgendamento.localeCompare(b.dataAgendamento)
               || a.horaInicio.localeCompare(b.horaInicio))[0] || null;
             return {
@@ -265,6 +270,7 @@ async function main() {
                 time: nextAppointment.horaInicio.slice(0, 5),
               },
               service: services[0] && { number: services[0].ordemServico, stage: services[0].etapa },
+              latestService,
               pendingBudgets: budgets.total,
             };
           }, vinculoId);
@@ -288,14 +294,24 @@ async function main() {
             homeData.service ? stages[homeData.service.stage] : 'Nenhum serviço em andamento');
           assert.equal(await homeCards.nth(3).locator('.portal-summary-value').innerText(),
             homeData.pendingBudgets.toLocaleString('pt-BR'));
+          const latestServiceValue = homeCards.nth(4).locator('.portal-summary-value');
+          if (homeData.latestService) {
+            const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' })
+              .format(new Date(`${homeData.latestService.realizadoEm.slice(0, 10)}T12:00:00Z`));
+            await expect(latestServiceValue).toHaveText(date);
+            await expect(homeCards.nth(4)).toContainText(homeData.latestService.placa);
+            await expect(homeCards.nth(4)).toContainText(homeData.latestService.veiculo);
+          } else {
+            await expect(latestServiceValue).toHaveText('Nenhum serviço concluído');
+          }
           const sessionResponse = await page.request.get(`${baseURL}/api/portal/sessao`);
           assert.equal(sessionResponse.status(), 200, 'The authenticated session did not expose office context.');
           const session = await sessionResponse.json();
           const selectedOffice = session.oficinas.find((office) => office.vinculoId === vinculoId);
           assert.ok(selectedOffice, 'The selected office must belong to the authenticated session.');
           assert.equal(selectedOffice.telefoneWhatsApp, '+55 11 99999-0000');
-          assert.equal(await homeCards.nth(5).locator('.portal-summary-value').innerText(), selectedOffice.telefoneWhatsApp);
-          await expect(homeCards.nth(5).getByRole('link', { name: /ligar para a oficina/i }))
+          assert.equal(await homeCards.nth(6).locator('.portal-summary-value').innerText(), selectedOffice.telefoneWhatsApp);
+          await expect(homeCards.nth(6).getByRole('link', { name: /ligar para a oficina/i }))
             .toHaveAttribute('href', 'tel:+5511999990000');
         }
         if (width === 1440 && destination.href === '/veiculos') {
@@ -384,9 +400,16 @@ async function main() {
     await assertTextContrast(page.locator('.portal-context-note'), 'dark office context note');
     await assertTextContrast(page.locator('.portal-context-note strong'), 'dark office context name');
     await assertTextContrast(page.locator('.portal-metric-value'), 'dark home vehicle metric');
-    await expect(page.locator('.portal-summary-card')).toHaveCount(6);
-    await assertTextContrast(page.locator('.portal-summary-card').nth(5).locator('.portal-summary-value'), 'dark office phone');
-    await assertTextContrast(page.locator('.portal-summary-card').nth(5).getByRole('link'), 'dark office phone action');
+    await expect(page.locator('.portal-summary-card')).toHaveCount(7);
+    await expect(page.locator('.portal-summary-card').nth(4).locator('.portal-summary-value'))
+      .toHaveText(new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' })
+        .format(new Date('2026-11-25T12:00:00Z')));
+    await assertTextContrast(page.locator('.portal-summary-card').nth(4).locator('.portal-summary-value'),
+      'dark latest service date');
+    await assertTextContrast(page.locator('.portal-summary-card').nth(4).locator('.ui-card-content p').nth(1),
+      'dark latest service vehicle');
+    await assertTextContrast(page.locator('.portal-summary-card').nth(6).locator('.portal-summary-value'), 'dark office phone');
+    await assertTextContrast(page.locator('.portal-summary-card').nth(6).getByRole('link'), 'dark office phone action');
     await page.goto(`${baseURL}/veiculos`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('PWKBD01', { exact: false })).toBeVisible();
     await assertTextContrast(page.locator('.portal-vehicle-copy h2').first(), 'dark vehicle title');

@@ -4,6 +4,6 @@ RF-PORT-INI-001,Veículo e quantidade vinculada,IMPLEMENTADO,evidencias/l4-inici
 RF-PORT-INI-001,Serviço,IMPLEMENTADO,evidencias/l4-inicio-resumo-contato.md,Mostra andamento atual autorizado
 RF-PORT-INI-001,Próximos agendamentos,IMPLEMENTADO,evidencias/l4-inicio-resumo-contato.md,Mostra próximo compromisso autorizado ou estado vazio
 RF-PORT-INI-001,Orçamentos pendentes,IMPLEMENTADO,evidencias/l4-inicio-resumo-contato.md,Contagem comparada com BFF AGUARDANDO
-RF-PORT-INI-001,Último serviço,PENDENTE,,API atual lista somente serviços em andamento; fonte de histórico não disponível
+RF-PORT-INI-001,Último serviço,IMPLEMENTADO,evidencias/l5-ultimo-servico.md,GET autenticado usa ordens de serviço entregues no escopo ativo; API e UI comparadas ao PostgreSQL em teste real
 RF-PORT-INI-001,Atalhos,IMPLEMENTADO,evidencias/l4-inicio-resumo-contato.md,Playwright valida as quatro rotas
 RF-PORT-INI-001,Contato disponível,IMPLEMENTADO,evidencias/l4-inicio-resumo-contato.md,Usa telefone público já fornecido pela sessão do vínculo ativo

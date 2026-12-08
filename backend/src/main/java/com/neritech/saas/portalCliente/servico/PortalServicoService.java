@@ -80,6 +80,28 @@ public class PortalServicoService {
     }
 
     @Transactional(readOnly = true)
+    public PortalUltimoServicoResposta consultarUltimoServico(PortalEscopo escopo) {
+        return jdbc.query("""
+                select nullif(btrim(v.placa), '') as placa,
+                       concat_ws(' ',
+                           coalesce(nullif(btrim(v.marca_informada), ''), nullif(btrim(m.nome), '')),
+                           coalesce(nullif(btrim(v.modelo_informado), ''), nullif(btrim(md.nome), ''))) as veiculo,
+                       os.data_entrega as realizado_em
+                from public.ordens_servico os
+                join public.veiculos v
+                  on v.id=os.veiculo_id and v.empresa_id=os.empresa_id and v.cliente_id=os.cliente_id
+                left join public.marcas_veiculos m on m.id=v.marca_id
+                left join public.modelos_veiculos md on md.id=v.modelo_id and md.empresa_id=v.empresa_id
+                where os.empresa_id=? and os.cliente_id=? and os.data_entrega is not null
+                  and os.tipo_os not in ('ORCAMENTO','VENDA_PRODUTO','PERDA_TOTAL')
+                order by os.data_entrega desc, os.id desc
+                limit 1
+                """, (rs, row) -> new PortalUltimoServicoResposta(rs.getString("placa"),
+                rs.getString("veiculo"), rs.getTimestamp("realizado_em").toLocalDateTime()),
+                escopo.empresaId(), escopo.clienteId()).stream().findFirst().orElse(null);
+    }
+
+    @Transactional(readOnly = true)
     public List<PortalDiagnosticoResposta> listarDiagnosticos(PortalEscopo escopo) {
         return consultarDiagnosticos(escopo, null);
     }
