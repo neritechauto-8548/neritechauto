@@ -1082,6 +1082,15 @@
 - **Matriz recalculada:** 155/168 critérios aplicáveis `APROVADO` (92,3%), 12 `PENDENTE`, 1 `BLOQUEADO`, 2 `NÃO APLICÁVEL`, 0 `REPROVADO`; 170 CT. RF/RN 36/40, RN 17/19, RNF 0/4; DS 8/128 (6,3%); telas integralmente homologadas 0/7. Estado geral continua NO-GO.
 - **Próximo lote:** inventariar interações internas de cada tela para CT-UI-006 e CT-UI-008 e avaliar o próximo controle independente com evidência reaproveitável. CT-UI-005 não será repetido até existir hipótese de layout nova e assertiva.
 
+### Continuidade — CT-UI-005 responsividade/toque, 08/12/2026
+
+- **Critério reconciliado:** CT-UI-005 agora mede exclusivamente reflow das sete rotas a 320/768/1440 px e acesso por toque ao destino final no menu móvel. A adoção shadcn/ui por tela fica rastreada na matriz DS-12×8, sem duplicar decisão em dois controles.
+- **Resultado APROVADO:** Playwright autenticado carregou as sete rotas em 21 combinações rota/largura, aguardou heading e fim de loading, confirmou `aria-current=page` e mediu `document/body.scrollWidth <= viewport`. Em 320 px, eventos de toque Chromium rolaram nativamente a faixa horizontal, revelaram Minha conta e ativaram `/conta`.
+- **Validação final/reteste de captura:** 1/1 passou, método 49,27 s, Maven 53,830 s, PostgreSQL 16.16/Testcontainers, Flyway V402. O primeiro sucesso usou viewport móvel ao salvar a captura desktop; corrigido o tamanho antes da captura, o cenário completo foi retestado e passou. Capturas 320, 320 com nav rolada, 768 e 1440 px revisadas.
+- **Histórico de eficiência:** limite de três execuções da hipótese de setas documentado; o código experimental foi removido. A verificação atual usa o comportamento nativo aprovado pelo contrato, sem setas artificiais.
+- **Matriz:** 156/168 critérios aplicáveis `APROVADO` (92,9%), 11 `PENDENTE`, 1 `BLOQUEADO`, 2 `NÃO APLICÁVEL`, 0 `REPROVADO`; 170 CT. RF/RN 36/40, RN 17/19, RNF 0/4; Design System 8/128 (6,3%); telas integralmente homologadas 0/7. NO-GO integral.
+- **Pendências próximas:** CT-UI-006 teclado/foco nos controles internos; CT-UI-007 contraste/zoom; CT-UI-008 estados de dados; DS-12 componentes shadcn/ui por tela e demais decisões visuais. Evidência `evidencias/l3-ct-ui-005-navegacao-mobile.md`.
+
 ### Continuidade — comportamento de temas DS-16 no Portal, 08/12/2026
 
 - **Teste direcionado:** o Playwright autenticado validou Sistema, Claro e Escuro em Minha conta. O modo Sistema respondeu a Claro/Escuro simulado; as escolhas manuais ignoraram a mudança do SO e persistiram após reload. Execução 1/1 (método 43,01 s; Maven 48,306 s), Testcontainers PostgreSQL 16.16 e Flyway V402.
