@@ -352,6 +352,30 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
         int mensagensDepoisDaPrimeira = SMTP.quantidadeMensagens();
         String mensagemCancelada = despacharAte(dispatcher, segundoId, digest, "CANCELADA", mensagensDepoisDaPrimeira);
         assertThat(mensagemCancelada).isEmpty();
+
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=true
+                WHERE conta_id=? AND finalidade='MANUTENCAO' AND canal='EMAIL'
+                """, vinculo.contaId());
+        int mensagensAntesDaManutencao = SMTP.quantidadeMensagens();
+        notificacoes.registrarEventoOperacional(vinculo.empresaId(), vinculo.clienteId(), "MANUTENCAO",
+                "OS:QA:MANUTENCAO:3", "Manutenção atualizada", "A oficina atualizou a manutenção do veículo.",
+                "ORDEM_SERVICO", "qa-3");
+        long manutencaoId = jdbc.queryForObject("""
+                SELECT id FROM public.outbox_portal
+                WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL' AND destinatario_digest=?
+                ORDER BY id DESC LIMIT 1
+                """, Long.class, digest);
+        String mensagemManutencao = despacharAte(dispatcher, manutencaoId, digest, "ENVIADA",
+                mensagensAntesDaManutencao);
+        var mimeManutencao = new jakarta.mail.internet.MimeMessage(
+                jakarta.mail.Session.getInstance(new Properties()),
+                new ByteArrayInputStream(mensagemManutencao.getBytes(StandardCharsets.UTF_8)));
+        assertThat(mimeManutencao.getContent().toString()).contains("Manutenção atualizada")
+                .contains("A oficina atualizou a manutenção do veículo.");
+        assertThat(jdbc.queryForObject("SELECT estado FROM public.outbox_portal WHERE id=?",
+                String.class, manutencaoId)).isEqualTo("ENVIADA");
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntesDaManutencao + 1);
     }
 
     private String despacharAte(PortalOutboxDispatcher dispatcher, long eventoId, String digest,
