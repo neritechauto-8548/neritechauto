@@ -1257,3 +1257,11 @@
 - **CT-OPS-003:** reconciliada a evidência L10, que cobre isolamento entre dois vínculos no feed de notificações, leitura cruzada negada e vínculo B acessível após revogar A. Isso não cobre o isolamento nas sete telas/fluxos e não satisfaz o controle amplo; permanece PENDENTE. CT-OPS-004 também PENDENTE por cleanup/validação integral e smoke HML; CT-SEC-006 BLOQUEADO por ausência de proxy HML verificável.
 - **Matriz:** nenhum status foi promovido. Totais conferidos diretamente: 162/169 aplicáveis aprovados (95,9%), 6 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados; 171 controles. Design System 8/128 (6,3%); 0/7 telas integrais. CT-UI-006/007 seguem pendentes por cobertura incompleta. DEV permanece **NO-GO**; HML/PRD não homologados.
 - **Evidência detalhada:** `evidencias/l15-backend-ci-e-controles-pendentes.md`.
+
+### L16 — CT-UI-006, foco nas rotas públicas de autenticação, 08/12/2026
+
+- **Execução DEV:** Playwright Chromium local abriu `/login` e `/recuperar-senha` em 390 × 844 px; ambas HTTP 200. Tab percorreu todos os controles visíveis na ordem do DOM: 7 no login e 4 na recuperação. Cada um apresentou `:focus-visible`; ambas sem overflow horizontal.
+- **Integridade:** não foram preenchidas credenciais nem enviados formulários; não houve criação de sessão, solicitação de recuperação, alteração de banco, Docker ou acesso HML/PRD.
+- **Capturas revisadas:** `evidencias/ui/portal-local-dev-login-focus-email-390.png` e `portal-local-dev-recovery-focus-email-390.png`, com foco visível nos campos de e-mail. O runner temporário ficou em `.dev/cache` e foi removido ao final.
+- **Matriz:** CT-UI-006 permanece PENDENTE; a nova prova cobre duas rotas públicas e complementa as sete telas/notificações já validadas. Faltam overlays/estados auxiliares e confirmação integral das demais superfícies. Totais sem mudança: 162/169 aprovados (95,9%), 6 pendentes, 1 bloqueado, 2 N/A; Design System 8/128 (6,3%); 0/7 telas integrais. Parecer DEV **NO-GO**.
+- **Evidência detalhada:** `evidencias/l16-ct-ui-006-foco-auth-390.md`.
