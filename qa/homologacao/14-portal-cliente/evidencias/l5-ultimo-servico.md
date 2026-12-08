@@ -2,6 +2,7 @@
 
 - **Data:** 08/12/2026.
 - **Branch:** `neritech/master`; continuidade a partir do commit L4 `7420b0e1`.
+- **Commit L5:** [631e4323f5d945da7f3a7a57d7e95449630f1dac](https://github.com/neritechauto-8548/neritechauto/commit/631e4323f5d945da7f3a7a57d7e95449630f1dac).
 - **Ambiente:** DEV local com autenticação real do Portal, Spring Boot, PostgreSQL 16.16/Testcontainers, Flyway V402, Next.js e Chromium.
 - **Escopo:** completar a oitava cláusula de `RF-PORT-INI-001` e comprovar isolamento do novo resumo. Sem HML/PRD ou dados reais.
 - **Skills utilizadas:** `$neritech-portal` v2.0.0 para continuidade e rastreabilidade; `$neritech-design` v1.1.0 para manter tokens, Tabler, shadcn/ui, acessibilidade e revisão dos temas. Competências complementares e limites do executor permanecem documentados em `competencias-disponibilidade.md`.
