@@ -5,6 +5,7 @@ import {useRouter} from 'next/navigation';
 import {IconArrowLeft as ArrowLeft, IconCar as CarFront, IconCalendarEvent as CalendarDays, IconCircleCheck as CheckCircle2, IconClipboardList as ClipboardList, IconInfoCircle as Info, IconPackage as Package, IconPrinter as Printer, IconTool as Wrench, IconShieldCheck as ShieldCheck} from '@tabler/icons-react';
 import {money,dateBr,statusLabel} from '@/lib/format';
 import {StatusBadge} from './status-badge';
+import {AccessibleDialog} from './accessible-dialog';
 import type {Order} from '@/lib/types';
 
 export function OrderDetail({id}:{id:string}){
@@ -86,14 +87,16 @@ export function OrderDetail({id}:{id:string}){
         </aside>
       </div>
     </>}
-    {dialog&&<div className="modal-overlay" role="presentation"><div role="dialog" aria-modal="true" aria-labelledby="decision-title" className="modal">
+    {dialog&&<AccessibleDialog overlayClassName="modal-overlay" className="modal" titleId="decision-title"
+      descriptionId="decision-description" busy={actionLoading}
+      onClose={()=>{if(!actionLoading)setDialog(null);}}>
       <div className="modal-head"><h2 id="decision-title">{dialog==='APROVAR'?'Confirmar aprovação do orçamento':'Solicitar revisão do orçamento'}</h2></div>
-      <p>{dialog==='APROVAR'?'Confira os valores apresentados. Ao confirmar, a decisão será enviada para a oficina.':'Descreva o que deseja alterar antes de encaminhar sua solicitação.'}</p>
+      <p id="decision-description">{dialog==='APROVAR'?'Confira os valores apresentados. Ao confirmar, a decisão será enviada para a oficina.':'Descreva o que deseja alterar antes de encaminhar sua solicitação.'}</p>
       {dialog==='REVISAR'&&<div className="field"><label htmlFor="reason">Motivo da revisão</label>
         <textarea id="reason" value={motivo} onChange={e=>setMotivo(e.target.value)} maxLength={1000} rows={4} placeholder="Explique o que deseja revisar." /></div>}
       {actionError&&<p className="alert alert-error" role="alert"><Info size={17}/>{actionError}</p>}
       <div className="modal-actions"><button className="btn btn-outline" type="button" disabled={actionLoading} onClick={()=>setDialog(null)}>Cancelar</button>
         <button className="btn btn-primary" type="button" disabled={actionLoading} onClick={decide}>{actionLoading?'Enviando…':dialog==='APROVAR'?'Confirmar aprovação':'Enviar revisão'}</button></div>
-    </div></div>}
+    </AccessibleDialog>}
   </main>;
 }

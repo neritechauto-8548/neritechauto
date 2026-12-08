@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const path = require('node:path');
 const { chromium, expect, request } = require('@playwright/test');
 
 async function main() {
@@ -66,6 +67,11 @@ async function main() {
   const confirmationEmailScreenshot = process.env.PORTAL_E2E_CONFIRM_EMAIL_SCREENSHOT;
   const officeSwitchVinculoA = process.env.PORTAL_E2E_OFFICE_SWITCH_VINCULO_A;
   const officeSwitchVinculoB = process.env.PORTAL_E2E_OFFICE_SWITCH_VINCULO_B;
+  const officeSwitchVehicleBId = process.env.PORTAL_E2E_OFFICE_SWITCH_VEHICLE_B_ID;
+  const officeSwitchServiceB = process.env.PORTAL_E2E_OFFICE_SWITCH_SERVICE_B;
+  const officeSwitchServiceOrderBNumber = process.env.PORTAL_E2E_OFFICE_SWITCH_SERVICE_ORDER_B;
+  const officeSwitchQuoteBId = process.env.PORTAL_E2E_OFFICE_SWITCH_QUOTE_B_ID;
+  const officeSwitchQuoteBNumber = process.env.PORTAL_E2E_OFFICE_SWITCH_QUOTE_B_NUMBER;
   const officeSwitchPlateA = process.env.PORTAL_E2E_OFFICE_SWITCH_PLATE_A;
   const officeSwitchPlateB = process.env.PORTAL_E2E_OFFICE_SWITCH_PLATE_B;
   const officeSwitchPlateB2 = process.env.PORTAL_E2E_OFFICE_SWITCH_PLATE_B2;
@@ -73,6 +79,7 @@ async function main() {
   const officeSwitchResultScreenshot = process.env.PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT;
   const officeTabsScreenshotA = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A;
   const officeTabsScreenshotB = process.env.PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B;
+  const officeAbEvidenceDirectory = process.env.PORTAL_E2E_OFFICE_AB_EVIDENCE_DIR;
   const unmeasuredKmPlate = process.env.PORTAL_E2E_KM_UNMEASURED_PLATE;
   const measuredZeroKmPlate = process.env.PORTAL_E2E_KM_MEASURED_ZERO_PLATE;
   const mileageScreenshot = process.env.PORTAL_E2E_KM_SCREENSHOT;
@@ -130,7 +137,9 @@ async function main() {
       resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot &&
       changeEmail && changePassword && changeEmailTarget && changeEmailScreenshot && confirmationEmailToken &&
       confirmationEmailOldCredential && confirmationEmailScreenshot && officeSwitchVinculoA && officeSwitchVinculoB &&
-      officeSwitchPlateA && officeSwitchPlateB && officeSwitchPlateB2 && officeSwitchClearedScreenshot && officeSwitchResultScreenshot &&
+      officeSwitchPlateA && officeSwitchPlateB && officeSwitchPlateB2 && officeSwitchVehicleBId && officeSwitchServiceB &&
+      officeSwitchServiceOrderBNumber && officeSwitchQuoteBId && officeSwitchQuoteBNumber && officeSwitchClearedScreenshot &&
+      officeSwitchResultScreenshot && officeAbEvidenceDirectory &&
       officeTabsScreenshotA && officeTabsScreenshotB && unmeasuredKmPlate && measuredZeroKmPlate && mileageScreenshot &&
       internalPrivacyCpf && internalPrivacyClientObservation && internalPrivacyVehicleObservation &&
       internalPrivacyCommissionedName && internalPrivacyScreenshot &&
@@ -988,6 +997,237 @@ async function main() {
       [officeSwitchPlateB, officeSwitchPlateB2].sort(), 'Only the two vehicles linked to office B may be returned.');
     assert.equal(officeBVehiclePage.items.some(vehicle => vehicle.placa === officeSwitchPlateA), false,
       'A vehicle from the previous office must not leak into the selected office list.');
+
+    await page.goto(`${baseURL}/agendamentos`);
+    await expect(page.getByRole('heading', { name: 'Agendamentos', exact: true })).toBeVisible();
+    const officeBAppointmentService = `Pedido de revisão isolado da oficina B ${officeSwitchVinculoB}`;
+    await page.locator('#agendamento-veiculo').selectOption(officeSwitchVehicleBId);
+    await page.locator('#agendamento-servico').fill(officeBAppointmentService);
+    await page.locator('#agendamento-data').fill(appointmentRequestDate);
+    await page.locator('#agendamento-periodo').selectOption('TARDE');
+    await page.locator('#agendamento-observacoes').fill('Solicitação sintética A/B da oficina B');
+    const [officeBAppointmentResponse] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/agendamentos' &&
+        response.request().method() === 'POST'),
+      page.getByRole('button', { name: 'Enviar pedido' }).click(),
+    ]);
+    assert.equal(officeBAppointmentResponse.status(), 201,
+      'The customer must be able to create an appointment request scoped to office B.');
+    const officeBAppointment = await officeBAppointmentResponse.json();
+    assert.equal(officeBAppointment.veiculoId, officeSwitchVehicleBId);
+    assert.equal(officeBAppointment.servicoDesejado, officeBAppointmentService);
+    await expect(page.getByText(officeBAppointmentService, { exact: true })).toBeVisible();
+
+    await page.goto(`${baseURL}/orcamentos/${officeSwitchQuoteBId}`);
+    await expect(page.getByRole('heading', { name: `Orçamento ${officeSwitchQuoteBNumber}`, exact: true })).toBeVisible();
+    const officeBApprovalChoices = page.getByLabel('Aprovar', { exact: true });
+    await expect(officeBApprovalChoices).toHaveCount(1);
+    await officeBApprovalChoices.check();
+    page.once('dialog', dialog => dialog.accept());
+    const [officeBDecisionResponse] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname ===
+        `/api/portal/orcamentos/${officeSwitchQuoteBId}/decisao`),
+      page.getByRole('button', { name: 'Registrar decisão' }).click(),
+    ]);
+    assert.equal(officeBDecisionResponse.status(), 200,
+      'The real Portal must persist the decision for the quote issued by office B.');
+    await expect(page.getByRole('status')).toContainText('Decisão registrada. Identificador do recibo:');
+    await page.getByRole('link', { name: 'Consultar comprovante' }).click();
+    await page.waitForURL('**/orcamentos/recibos/*');
+    const officeBReceiptId = new URL(page.url()).pathname.split('/').at(-1);
+    assert.match(officeBReceiptId || '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      'The office B decision must issue its own receipt.');
+
+    const appointmentsA = await page.request.get(`${baseURL}/api/portal/agendamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    const appointmentsB = await page.request.get(`${baseURL}/api/portal/agendamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(appointmentsA.status(), 200);
+    assert.equal(appointmentsB.status(), 200);
+    const appointmentsAItems = await appointmentsA.json();
+    const appointmentsBItems = await appointmentsB.json();
+    assert(appointmentsAItems.some(item => item.id === appointmentRequest.id),
+      'Office A must retain its real appointment request in the scoped list.');
+    assert.equal(appointmentsAItems.some(item => item.id === officeBAppointment.id), false,
+      'Office A must not receive the appointment request created for office B.');
+    assert(appointmentsBItems.some(item => item.id === officeBAppointment.id),
+      'Office B must retain its real appointment request in the scoped list.');
+    assert.equal(appointmentsBItems.some(item => item.id === appointmentRequest.id), false,
+      'Office B must not receive the appointment request created for office A.');
+
+    const diagnosesA = await page.request.get(`${baseURL}/api/portal/servicos/diagnosticos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    const diagnosesB = await page.request.get(`${baseURL}/api/portal/servicos/diagnosticos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(diagnosesA.status(), 200);
+    assert.equal(diagnosesB.status(), 200);
+    const diagnosesAJson = JSON.stringify(await diagnosesA.json());
+    const diagnosesBJson = JSON.stringify(await diagnosesB.json());
+    assert(diagnosesAJson.includes(serviceDiagnosis), 'Office A must retain its own public service diagnosis.');
+    assert(diagnosesBJson.includes(officeSwitchServiceB), 'Office B must retain its own public service diagnosis.');
+    assert.equal(diagnosesBJson.includes(serviceDiagnosis), false,
+      'The service diagnosis published by office A must not enter office B service projections.');
+    assert.equal(diagnosesAJson.includes(officeSwitchServiceB), false,
+      'The service diagnosis published by office B must not enter office A service projections.');
+    const serviceStagesA = await page.request.get(`${baseURL}/api/portal/servicos/andamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    const serviceStagesB = await page.request.get(`${baseURL}/api/portal/servicos/andamentos`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(serviceStagesA.status(), 200);
+    assert.equal(serviceStagesB.status(), 200);
+    assert.equal(JSON.stringify(await serviceStagesA.json()).includes(officeSwitchServiceOrderBNumber), false,
+      'Office A must not receive the order number created for office B.');
+    assert(JSON.stringify(await serviceStagesB.json()).includes(officeSwitchServiceOrderBNumber),
+      'Office B must receive the service stage for its own order.');
+
+    const quoteA = await page.request.get(`${baseURL}/api/portal/orcamentos/${quoteId}`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    const officeAQuoteFromB = await page.request.get(`${baseURL}/api/portal/orcamentos/${quoteId}`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(quoteA.status(), 200, 'Office A must retain access to its own published quote.');
+    assert.equal(officeAQuoteFromB.status(), 404, 'Office B must not read a quote issued by office A.');
+    const quoteB = await page.request.get(`${baseURL}/api/portal/orcamentos/${officeSwitchQuoteBId}`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    const officeBQuoteFromA = await page.request.get(`${baseURL}/api/portal/orcamentos/${officeSwitchQuoteBId}`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(quoteB.status(), 200, 'Office B must retain access to its own published quote.');
+    assert.equal(officeBQuoteFromA.status(), 404, 'Office A must not read a quote issued by office B.');
+
+    assert(documents.items.some(item => item.id === approvalDocument.id),
+      'Office A must retain its issued decision receipt in the document hub.');
+    const documentsB = await page.request.get(`${baseURL}/api/portal/documentos?size=50`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(documentsB.status(), 200);
+    const documentsBItems = (await documentsB.json()).items;
+    const approvalDocumentB = documentsBItems.find(item =>
+      item.tipo === 'COMPROVANTE_APROVACAO' && item.numero === officeSwitchQuoteBNumber);
+    assert(approvalDocumentB, 'The office B decision must be published as its own document.');
+    assert.equal(documentsBItems.some(item => item.id === approvalDocument.id), false,
+      'Office B must not list office A decision receipts.');
+    assert.equal(documents.items.some(item => item.numero === officeSwitchQuoteBNumber), false,
+      'Office A must not list documents issued by office B.');
+    const officeBReceiptPdf = await page.request.get(
+      `${baseURL}/api/portal/documentos/${encodeURIComponent(approvalDocumentB.id)}/pdf?download=1`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoB } },
+    );
+    assert.equal(officeBReceiptPdf.status(), 200, 'Office B must download its own decision receipt.');
+    assert.equal((await officeBReceiptPdf.body()).subarray(0, 5).toString('ascii'), '%PDF-');
+    const officeBCrossReceiptPdf = await page.request.get(
+      `${baseURL}/api/portal/documentos/${encodeURIComponent(approvalDocumentB.id)}/pdf?download=1`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(officeBCrossReceiptPdf.status(), 404,
+      'Office A must not download a decision receipt issued by office B.');
+
+    let officeAccountPreferenceSnapshot;
+    const officeAbScreens = [
+      {
+        slug: 'inicio', route: '/inicio', heading: null,
+        verifyA: async () => await expect(page.locator('.portal-metric-value')).toHaveText('1'),
+        verifyB: async () => await expect(page.locator('.portal-metric-value')).toHaveText('2'),
+      },
+      {
+        slug: 'agendamentos', route: '/agendamentos', heading: 'Agendamentos',
+        verifyA: async () => await expect(page.getByText(appointmentRequestService, { exact: true })).toBeVisible(),
+        verifyB: async () => {
+          await expect(page.getByText(officeBAppointmentService, { exact: true })).toBeVisible();
+          await expect(page.getByText(appointmentRequestService, { exact: true })).toHaveCount(0);
+        },
+      },
+      {
+        slug: 'veiculos', route: '/veiculos', heading: 'Meus veículos',
+        verifyA: async () => {
+          await expect(page.getByText(officeSwitchPlateA)).toBeVisible();
+          await expect(page.getByText(officeSwitchPlateB)).toHaveCount(0);
+          await expect(page.getByText(officeSwitchPlateB2)).toHaveCount(0);
+        },
+        verifyB: async () => {
+          await expect(page.getByText(officeSwitchPlateB)).toBeVisible();
+          await expect(page.getByText(officeSwitchPlateB2)).toBeVisible();
+          await expect(page.getByText(officeSwitchPlateA)).toHaveCount(0);
+        },
+      },
+      {
+        slug: 'servicos', route: '/servicos', heading: 'Meus serviços',
+        verifyA: async () => await expect(page.getByText(serviceDiagnosis, { exact: false })).toBeVisible(),
+        verifyB: async () => {
+          await expect(page.getByText(officeSwitchServiceB, { exact: false })).toBeVisible();
+          await expect(page.getByText(officeSwitchServiceOrderBNumber, { exact: false })).toBeVisible();
+          await expect(page.getByText(serviceDiagnosis, { exact: false })).toHaveCount(0);
+        },
+      },
+      {
+        slug: 'orcamentos', route: '/orcamentos', heading: 'Orçamentos',
+        verifyA: async () => {
+          await expect(page.locator('.portal-quote-card').first()).toBeVisible();
+          await expect(page.getByText(quoteNumber, { exact: false })).toBeVisible();
+          await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toHaveCount(0);
+        },
+        verifyB: async () => {
+          await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toBeVisible();
+          await expect(page.getByText(quoteNumber, { exact: false })).toHaveCount(0);
+        },
+      },
+      {
+        slug: 'documentos', route: '/documentos', heading: 'Documentos',
+        verifyA: async () => {
+          await expect(page.getByText(approvalDocument.numero, { exact: false })).toBeVisible();
+          await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toHaveCount(0);
+        },
+        verifyB: async () => {
+          await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toBeVisible();
+          await expect(page.getByText(approvalDocument.numero, { exact: false })).toHaveCount(0);
+        },
+      },
+      {
+        slug: 'conta', route: '/conta', heading: 'Minha conta',
+        verifyA: async () => {
+          await expect(page.getByText(email, { exact: true })).toBeVisible();
+          await expect(page.locator('.portal-pref-form input[type="checkbox"]')).toHaveCount(10);
+          officeAccountPreferenceSnapshot = await page.locator('.portal-pref-form input[type="checkbox"]')
+            .evaluateAll(inputs => inputs.map(input => input.checked));
+        },
+        verifyB: async () => {
+          await expect(page.getByText(email, { exact: true })).toBeVisible();
+          await expect(page.locator('.portal-pref-form input[type="checkbox"]')).toHaveCount(10);
+          const preferences = await page.locator('.portal-pref-form input[type="checkbox"]')
+            .evaluateAll(inputs => inputs.map(input => input.checked));
+          assert.deepEqual(preferences, officeAccountPreferenceSnapshot,
+            'The account-scoped communication preferences must remain identical while switching office context.');
+        },
+      },
+    ];
+    await fs.mkdir(officeAbEvidenceDirectory, { recursive: true });
+    for (const screen of officeAbScreens) {
+      for (const [officeId, context, verify] of [
+        [officeSwitchVinculoA, 'A', screen.verifyA],
+        [officeSwitchVinculoB, 'B', screen.verifyB],
+      ]) {
+        if (await officeSelector.inputValue() !== officeId) {
+          await officeSelector.selectOption(officeId);
+          await expect(officeSelector).toHaveValue(officeId);
+        }
+        await page.goto(`${baseURL}${screen.route}`);
+        if (screen.heading) await expect(page.getByRole('heading', { name: screen.heading, exact: true })).toBeVisible();
+        else await expect(page.locator('h1')).toContainText('Olá,');
+        await verify();
+        await page.screenshot({
+          path: path.join(officeAbEvidenceDirectory, `portal-ct-ops-003-${screen.slug}-${context}.png`),
+          fullPage: true,
+        });
+      }
+    }
 
     await page.goto(`${baseURL}/inicio`);
     await expect(page.locator('.portal-metric-value')).toHaveText('2');

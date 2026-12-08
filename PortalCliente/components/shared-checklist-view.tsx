@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {IconAlertTriangle as AlertTriangle, IconCheck as Check, IconClock as Clock3, IconRotate as RotateCcw, IconShieldCheck as ShieldCheck, IconX as X} from '@tabler/icons-react';
+import { AccessibleDialog } from './accessible-dialog';
 
 type Inspecao = {
   inspecao: { id: number; veiculoPlaca: string; veiculoModelo: string; checklist: string; status: string; dataCadastro: string; cliente: string };
@@ -69,6 +70,18 @@ export default function SharedChecklistView({ token }: { token: string }) {
       {data.exibirValores && <section className="share-values"><div><small>Total serviços</small><strong>{money(data.itens.reduce((total,item)=>total+(item.quantidadeServico||0)*(item.valorServico||0),0))}</strong></div><div><small>Total peças</small><strong>{money(data.itens.reduce((total,item)=>total+(item.quantidadeProduto||0)*(item.valorProduto||0),0))}</strong></div><div><small>Valor final</small><strong>{money(data.itens.reduce((total,item)=>total+(item.quantidadeServico||0)*(item.valorServico||0)+(item.quantidadeProduto||0)*(item.valorProduto||0),0))}</strong></div></section>}
     </div>
     {error && <p className="share-page-error" role="alert">{error}</p>}
-    {decision && <div className="share-modal-backdrop" role="presentation"><section className="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-decision-title"><h2 id="share-decision-title">{decision === 'APROVADO' ? 'Autorizar checklist' : 'Recusar checklist'}</h2><p>{decision === 'APROVADO' ? 'Confirme a autorização dos itens analisados.' : 'Confirme a recusa do checklist.'} A assinatura é opcional.</p><label className="signature-label">Assinatura opcional</label><canvas className="signature-pad" ref={canvasRef} width={640} height={160} onPointerDown={point} onPointerMove={point} onPointerUp={point} onPointerCancel={point} aria-label="Assinatura opcional do cliente"/><button className="signature-clear" type="button" onClick={clearSignature}><RotateCcw size={14}/>Limpar assinatura</button><footer><button className="btn btn-outline" type="button" onClick={() => setDecision(null)}>Cancelar</button><button className="btn btn-primary" type="button" disabled={sending} onClick={sendDecision}>{sending ? 'Registrando…' : decision === 'APROVADO' ? 'Autorizar checklist' : 'Confirmar recusa'}</button></footer></section></div>}
+    {decision && <AccessibleDialog overlayClassName="share-modal-backdrop" className="share-modal"
+      titleId="share-decision-title" descriptionId="share-decision-description" busy={sending}
+      onClose={() => { if (!sending) setDecision(null); }}>
+      <h2 id="share-decision-title">{decision === 'APROVADO' ? 'Autorizar checklist' : 'Recusar checklist'}</h2>
+      <p id="share-decision-description">{decision === 'APROVADO' ? 'Confirme a autorização dos itens analisados.' : 'Confirme a recusa do checklist.'} A assinatura é opcional.</p>
+      <p className="signature-label" id="signature-note">Assinatura opcional. Você também pode continuar sem desenhar assinatura.</p>
+      <canvas className="signature-pad" ref={canvasRef} width={640} height={160}
+        onPointerDown={point} onPointerMove={point} onPointerUp={point} onPointerCancel={point}
+        role="img" aria-label="Área opcional para desenhar a assinatura" aria-describedby="signature-note" />
+      <button className="signature-clear" type="button" disabled={sending} onClick={clearSignature}><RotateCcw size={14}/>Limpar assinatura</button>
+      <footer><button className="btn btn-outline" type="button" disabled={sending} onClick={() => setDecision(null)}>Cancelar</button>
+        <button className="btn btn-primary" type="button" disabled={sending} onClick={sendDecision}>{sending ? 'Registrando…' : decision === 'APROVADO' ? 'Autorizar checklist' : 'Confirmar recusa'}</button></footer>
+    </AccessibleDialog>}
   </main>;
 }

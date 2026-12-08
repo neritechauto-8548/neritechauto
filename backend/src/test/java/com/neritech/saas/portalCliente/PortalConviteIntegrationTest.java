@@ -3483,6 +3483,87 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
+    void playwrightDialogChecklistPublicoMantemFocoDeTeclado() throws Exception {
+        PortalLinkAtivo conta = criarVinculoAtivo("PW-DIALOG");
+        long veiculoId = criarVeiculo(conta, "PWDLG01", "Marca QA", "Modelo Acessibilidade");
+        long checklistId = jdbc.queryForObject("""
+                insert into public.checklist
+                    (id_empresa, ds_checklist, versao, tipo_veiculo, exibir_valores_compartilhamento)
+                values (?, 'Checklist sintético de acessibilidade', 1, 'CARRO', false)
+                returning id
+                """, Long.class, conta.empresaId());
+        String tokenCompartilhamento = java.util.UUID.randomUUID().toString();
+        long inspecaoId = jdbc.queryForObject("""
+                insert into public.inspecoes_veiculos
+                    (empresa_id, veiculo_id, checklist_id, nome_checklist_snapshot, versao_template,
+                     origem, status, prioridade, inspetor, visibilidade, token_compartilhamento,
+                     token_expira_em)
+                values (?, ?, ?, 'Checklist sintético de acessibilidade', 1,
+                        'VEICULO', 'PENDENTE', 'NORMAL', 'Teste DEV', 'CLIENTE_APOS_REVISAO',
+                        ?::uuid, current_timestamp + interval '24 hours')
+                returning id
+                """, Long.class, conta.empresaId(), veiculoId, checklistId, tokenCompartilhamento);
+
+        Path repositorio = Path.of("").toAbsolutePath().normalize();
+        if (!Files.exists(repositorio.resolve("PortalCliente"))) repositorio = repositorio.getParent();
+        Path portal = repositorio.resolve("PortalCliente");
+        Path frontend = repositorio.resolve("FrontEnd");
+        Path executor = frontend.resolve("playwright/portal-accessible-dialog-smoke.cjs");
+        Path screenshot = repositorio.resolve(
+                "qa/homologacao/14-portal-cliente/evidencias/ui/portal-checklist-dialog-foco-390.png");
+        assertThat(Files.isRegularFile(executor)).isTrue();
+
+        int frontendPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            frontendPort = socket.getLocalPort();
+        }
+        Path log = Files.createTempFile("portal-dialog-e2e-", ".log");
+        String nextBin = portal.resolve("node_modules/next/dist/bin/next").toString();
+        ProcessBuilder serverBuilder = new ProcessBuilder("node", nextBin, "start", "--hostname", "127.0.0.1",
+                "--port", Integer.toString(frontendPort))
+                .directory(portal.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+        serverBuilder.environment().put("PORTAL_BACKEND_URL", "http://127.0.0.1:" + serverPort);
+        serverBuilder.environment().put("NEXT_TELEMETRY_DISABLED", "1");
+        serverBuilder.environment().put("PORTAL_E2E_LOCAL_HTTP", "true");
+        Process portalServer = serverBuilder.start();
+        try {
+            aguardarPortalPronto(portalServer, frontendPort, log);
+            ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
+                    .directory(frontend.toFile()).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()));
+            playwrightBuilder.environment().put("PORTAL_E2E_BASE_URL", "http://127.0.0.1:" + frontendPort);
+            playwrightBuilder.environment().put("PORTAL_E2E_CHECKLIST_TOKEN", tokenCompartilhamento);
+            playwrightBuilder.environment().put("PORTAL_E2E_DIALOG_SCREENSHOT", screenshot.toString());
+            playwrightBuilder.environment().put("PLAYWRIGHT_CHROMIUM_EXECUTABLE",
+                    System.getenv().getOrDefault("CHROME_BIN", "/usr/bin/chromium"));
+            Process playwright = playwrightBuilder.start();
+            if (!playwright.waitFor(90, TimeUnit.SECONDS)) {
+                playwright.destroyForcibly();
+                throw new AssertionError("Playwright do diálogo do checklist não terminou em 90 segundos.");
+            }
+            String playwrightLog = Files.readString(log);
+            assertThat(playwright.exitValue()).as("saída do Playwright: " + playwrightLog).isZero();
+            assertThat(Files.isRegularFile(screenshot)).isTrue();
+            assertThat(jdbc.queryForObject("select status from public.inspecoes_veiculos where id=?",
+                    String.class, inspecaoId)).isEqualTo("PENDENTE");
+            assertThat(jdbc.queryForObject("select resposta_cliente from public.inspecoes_veiculos where id=?",
+                    String.class, inspecaoId)).isNull();
+            assertThat(jdbc.queryForObject("select token_compartilhamento::text from public.inspecoes_veiculos where id=?",
+                    String.class, inspecaoId)).isEqualTo(tokenCompartilhamento);
+            Files.deleteIfExists(log);
+        } finally {
+            portalServer.destroy();
+            if (!portalServer.waitFor(10, TimeUnit.SECONDS)) portalServer.destroyForcibly();
+            if (portalServer.isAlive()) portalServer.destroyForcibly();
+            if (Files.exists(log) && Files.size(log) > 0) {
+                System.err.println("Log temporário do diálogo Portal preservado para diagnóstico: " + log);
+            }
+        }
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightClienteSolicitaReagendamentoECancelamentoComBackendReal() throws Exception {
@@ -5075,6 +5156,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         String placaOficinaA = "PW12345";
         String placaOficinaB = "PWB" + Long.toString(empresaConvite, 36).toUpperCase();
         String placaOficinaB2 = "PW2B" + Long.toString(empresaConvite, 36).toUpperCase();
+        PortalLinkAtivo oficinaBPortal = new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite,
+                oficina.email(), oficina.senha(), oficina.credencial(), adminConvite);
         String placaKmSemMedicao = "KMA0B00";
         String placaKmZeroMedida = "KMA0B01";
         assertThat(jdbc.update("""
@@ -5082,10 +5165,29 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 set proxima_revisao_km=20000, proxima_revisao_data=DATE '2027-05-01'
                 where id=? and empresa_id=? and cliente_id=?
                 """, veiculoId, oficina.empresaId(), oficina.clienteId())).isEqualTo(1);
-        criarVeiculo(new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite, oficina.email(), oficina.senha(),
-                oficina.credencial(), adminConvite), placaOficinaB, "Marca Escritório B", "Modelo Escritório B");
-        criarVeiculo(new PortalLinkAtivo(empresaConvite, clienteConvite, vinculoConvite, oficina.email(), oficina.senha(),
-                oficina.credencial(), adminConvite), placaOficinaB2, "Marca Escritório B", "Segundo veículo B");
+        long veiculoOficinaBId = criarVeiculo(oficinaBPortal, placaOficinaB, "Marca Escritório B", "Modelo Escritório B");
+        long veiculoOficinaB2Id = criarVeiculo(oficinaBPortal, placaOficinaB2, "Marca Escritório B", "Segundo veículo B");
+        statusOSProvisioner.provisionar(empresaConvite);
+        long statusProntoRetiradaB = jdbc.queryForObject(
+                "select id from public.status_os where empresa_id=? and codigo='PRONTO_RETIRADA' and ativo=true",
+                Long.class, empresaConvite);
+        String numeroOrdemServicoB = "PW-AB-SERVICO-" + empresaConvite;
+        long ordemServicoBId = criarOsComStatus(oficinaBPortal, veiculoOficinaBId, numeroOrdemServicoB, statusProntoRetiradaB);
+        String diagnosticoPublicadoB = "Diagnóstico público isolado da oficina B " + empresaConvite;
+        jdbc.update("""
+                insert into public.diagnosticos
+                    (empresa_id, cliente_id, veiculo_id, ordem_servico_id, data_entrada, data_diagnostico,
+                     sistema_veiculo, problema_identificado, solucao_recomendada, urgencia, observacoes,
+                     causa_provavel, custo_estimado, ferramentas_necessarias, codigo_erro,
+                     portal_publicado, portal_publicado_em)
+                values (?, ?, ?, ?, current_timestamp, current_timestamp, 'MOTOR', ?,
+                        'Reparo de diagnóstico sintético da oficina B', 'MEDIA', 'Observação pública de teste A/B',
+                        'Causa sintética da oficina B', 125.00, 'Ferramenta sintética', 'CTOPS003B', true, current_timestamp)
+                """, empresaConvite, clienteConvite, veiculoOficinaBId, ordemServicoBId, diagnosticoPublicadoB);
+        long orcamentoOficinaBId = criarOrcamento(oficinaBPortal, veiculoOficinaBId,
+                "Orçamento sintético isolado da oficina B " + empresaConvite, true);
+        String numeroOrcamentoOficinaB = jdbc.queryForObject(
+                "select numero_proposta from public.propostas_orcamento where id=?", String.class, orcamentoOficinaBId);
         String emailIdentidadeDiferente = "outra-identidade-pw-" + empresaConvite + "@example.invalid";
         String senhaIdentidadeDiferente = "frase externa de identidade diferente 2026";
         jdbc.update("""
@@ -5196,6 +5298,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path officeSwitchResultScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-troca-oficina-oficina-b.png");
         Path officeTabsScreenshotA = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-a.png");
         Path officeTabsScreenshotB = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-abas-concorrentes-oficina-b.png");
+        Path officeAbEvidenceDirectory = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/ct-ops-003");
         Path mileageScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-quilometragem-zero-sem-medicao.png");
         Path internalPrivacyScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-proj-008-dados-internos-ausentes.png");
         Path previousOwnerScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-proprietario-anterior-nao-exposto.png");
@@ -5509,6 +5612,11 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_CONFIRM_EMAIL_SCREENSHOT", emailConfirmedScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_VINCULO_A", oficina.vinculoId());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_VINCULO_B", vinculoConvite);
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_VEHICLE_B_ID", Long.toString(veiculoOficinaBId));
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_SERVICE_B", diagnosticoPublicadoB);
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_SERVICE_ORDER_B", numeroOrdemServicoB);
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_QUOTE_B_ID", Long.toString(orcamentoOficinaBId));
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_QUOTE_B_NUMBER", numeroOrcamentoOficinaB);
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_A", placaOficinaA);
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_B", placaOficinaB);
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_PLATE_B2", placaOficinaB2);
@@ -5516,6 +5624,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_SWITCH_RESULT_SCREENSHOT", officeSwitchResultScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_A", officeTabsScreenshotA.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_TABS_SCREENSHOT_B", officeTabsScreenshotB.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_OFFICE_AB_EVIDENCE_DIR", officeAbEvidenceDirectory.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_KM_UNMEASURED_PLATE", placaKmSemMedicao);
             playwrightBuilder.environment().put("PORTAL_E2E_KM_MEASURED_ZERO_PLATE", placaKmZeroMedida);
             playwrightBuilder.environment().put("PORTAL_E2E_KM_SCREENSHOT", mileageScreenshot.toString());
@@ -5605,6 +5714,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.exists(officeSwitchResultScreenshot)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotA)).isTrue();
             assertThat(Files.exists(officeTabsScreenshotB)).isTrue();
+            for (String screen : List.of("inicio", "agendamentos", "veiculos", "servicos", "orcamentos", "documentos", "conta")) {
+                for (String context : List.of("A", "B")) {
+                    Path evidence = officeAbEvidenceDirectory.resolve("portal-ct-ops-003-" + screen + "-" + context + ".png");
+                    assertThat(Files.exists(evidence)).as("captura CT-OPS-003 " + screen + " oficina " + context).isTrue();
+                }
+            }
             assertThat(Files.exists(mileageScreenshot)).isTrue();
             assertThat(Files.exists(internalPrivacyScreenshot)).isTrue();
             assertThat(Files.exists(previousOwnerScreenshot)).isTrue();
@@ -5623,6 +5738,12 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     Integer.class, empresaConvite, clienteConvite, placaOficinaB)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, empresaConvite, clienteConvite, placaOficinaB2)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from ordens_servico where empresa_id=? and id=? and numero_os=?",
+                    Integer.class, empresaConvite, ordemServicoBId, numeroOrdemServicoB)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from diagnosticos where empresa_id=? and ordem_servico_id=? and problema_identificado=?",
+                    Integer.class, empresaConvite, ordemServicoBId, diagnosticoPublicadoB)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from propostas_orcamento where empresa_id=? and id=? and numero_proposta=? and status='APROVADO'",
+                    Integer.class, empresaConvite, orcamentoOficinaBId, numeroOrcamentoOficinaB)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select count(*) from veiculos where empresa_id=? and cliente_id=? and placa=?",
                     Integer.class, oficina.empresaId(), oficina.clienteId(), placaOficinaA)).isEqualTo(1);
             assertThat(jdbc.queryForObject("select proxima_revisao_km from veiculos where id=?",

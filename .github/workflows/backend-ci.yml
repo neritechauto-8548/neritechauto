@@ -5,11 +5,15 @@ on:
     branches: [master, 'neritech/master']
     paths:
       - 'backend/**'
+      - 'PortalCliente/**'
+      - 'FrontEnd/playwright/**'
       - '.github/workflows/backend-ci.yml'
   push:
     branches: [master, 'neritech/master']
     paths:
       - 'backend/**'
+      - 'PortalCliente/**'
+      - 'FrontEnd/playwright/**'
       - '.github/workflows/backend-ci.yml'
   workflow_dispatch:
 
@@ -29,5 +33,44 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: PortalCliente/package-lock.json
+      - name: Instalar dependências do Portal
+        working-directory: PortalCliente
+        run: npm ci --no-audit --no-fund
+      - name: Build do Portal para os E2E autenticados
+        working-directory: PortalCliente
+        run: npm run build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+          cache-dependency-path: FrontEnd/yarn.lock
+      - name: Instalar Playwright do conjunto E2E
+        working-directory: FrontEnd
+        run: |
+          corepack enable
+          yarn install --frozen-lockfile
+          yarn playwright install --with-deps chromium
+      - name: Exportar o Chromium instalado pelo Playwright
+        working-directory: FrontEnd
+        run: echo "CHROME_BIN=$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')" >> "$GITHUB_ENV"
       - name: Compilar e executar testes do backend
-        run: mvn -B -f backend/pom.xml verify
+        run: mvn -B -f backend/pom.xml verify -Dportal.playwright.enabled=true
+      - name: Publicar captura de foco do diálogo do Portal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-dialog-accessibility-${{ github.run_id }}
+          if-no-files-found: warn
+          path: qa/homologacao/14-portal-cliente/evidencias/ui/portal-checklist-dialog-foco-390.png
+      - name: Publicar evidências de isolamento A/B das sete telas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-ct-ops-003-isolamento-ab-${{ github.run_id }}
+          if-no-files-found: warn
+          path: qa/homologacao/14-portal-cliente/evidencias/ui/ct-ops-003/*.png
