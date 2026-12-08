@@ -14,6 +14,7 @@ import com.neritech.saas.portalCliente.auth.PortalTokens;
 import com.neritech.saas.portalCliente.notificacao.PortalNotificacoesService;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -82,6 +83,19 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
     @Autowired GrupoUsuarioRepository grupos;
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder senhaInterna;
+
+    @BeforeEach
+    void adiarEventosPendentesDeOutrosTestes() {
+        // AbstractIntegrationTest compartilha o PostgreSQL efêmero entre classes; não deixe
+        // eventos sintéticos anteriores ocuparem a fila que cada cenário deste teste exercita.
+        jdbc.update("""
+                UPDATE public.outbox_portal
+                SET proxima_tentativa_em=CURRENT_TIMESTAMP + INTERVAL '1 hour'
+                WHERE tipo_evento IN ('ALERTA_EMAIL_ALTERADO_PORTAL', 'NOTIFICACAO_OPERACIONAL_EMAIL')
+                  AND estado IN ('PENDENTE', 'FALHA', 'PROCESSANDO')
+                  AND proxima_tentativa_em < CURRENT_TIMESTAMP + INTERVAL '1 hour'
+                """);
+    }
 
     @DynamicPropertySource
     static void propriedadesSmtp(DynamicPropertyRegistry registry) {
