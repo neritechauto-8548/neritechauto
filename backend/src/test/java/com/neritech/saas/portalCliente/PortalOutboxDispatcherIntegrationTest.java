@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neritech.saas.AbstractIntegrationTest;
 import com.neritech.saas.portalCliente.auth.PortalOutboxDispatcher;
+import com.neritech.saas.portalCliente.auth.PortalOutboxService;
 import com.neritech.saas.portalCliente.auth.PortalTokens;
 import com.neritech.saas.trial.service.DocumentoSegurancaService;
 import org.junit.jupiter.api.AfterAll;
@@ -13,6 +14,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
@@ -36,6 +40,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -61,8 +66,10 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired @org.springframework.beans.factory.annotation.Qualifier("portalPasswordEncoder") PasswordEncoder senhaPortal;
     @Autowired PortalTokens tokens;
+    @Autowired PortalOutboxService outbox;
     @Autowired DocumentoSegurancaService protecao;
     @Autowired JavaMailSender mailSender;
+    @Autowired PlatformTransactionManager transactionManager;
 
     @DynamicPropertySource
     static void propriedadesSmtp(DynamicPropertyRegistry registry) {
@@ -80,6 +87,7 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void enviaAvisoAoEmailAnteriorDepoisDeRevogarTodasAsSessoes() throws Exception {
+        int mensagensAntes = SMTP.quantidadeMensagens();
         String emailAnterior = email("anterior");
         String emailNovo = email("novo");
         String senha = "frase segura atual para email portal 2026";
@@ -115,8 +123,7 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
                 WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=? AND estado='PENDENTE'
                 """, Integer.class, tokens.hmac("OUTBOX_DESTINATARIO", emailAnterior))).isEqualTo(1);
 
-        PortalOutboxDispatcher dispatcher = new PortalOutboxDispatcher(jdbc, tokens, protecao, json, mailSender,
-                "portal-sender@example.invalid");
+        PortalOutboxDispatcher dispatcher = novoDispatcher();
         assertThat(dispatcher.processarUmEventoDisponivel()).isTrue();
 
         String mensagem = SMTP.proximaMensagem();
@@ -129,7 +136,7 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
                 WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
                 """, String.class, tokens.hmac("OUTBOX_DESTINATARIO", emailAnterior));
         assertThat(mensagem).contains("portal-outbox-" + chaveIdempotencia.trim() + "@neritech.invalid");
-        assertThat(SMTP.quantidadeMensagens()).isEqualTo(1);
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes + 1);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM public.outbox_portal
                 WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
@@ -144,6 +151,50 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
         assertThat(sessaoRevogada(sessaoUm)).isTrue();
         assertThat(sessaoRevogada(sessaoDois)).isTrue();
+    }
+
+    @Test
+    void eventoSoFicaDisponivelParaDespachoDepoisDoCommit() throws Exception {
+        String emailAnterior = email("commit-anterior");
+        String emailNovo = email("commit-novo");
+        String digest = tokens.hmac("OUTBOX_DESTINATARIO", emailAnterior);
+        long tokenId = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+        int mensagensAntes = SMTP.quantidadeMensagens();
+        PortalOutboxDispatcher dispatcher = novoDispatcher();
+
+        TransactionTemplate transacaoPrincipal = new TransactionTemplate(transactionManager);
+        Boolean despachadoAntesDoCommit = transacaoPrincipal.execute(status -> {
+            outbox.enfileirarAvisoEmailAlterado(tokenId, emailAnterior, emailNovo);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM public.outbox_portal
+                    WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=? AND estado='PENDENTE'
+                    """, Integer.class, digest)).isEqualTo(1);
+
+            TransactionTemplate transacaoIndependente = new TransactionTemplate(transactionManager);
+            transacaoIndependente.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            return transacaoIndependente.execute(statusIndependente -> dispatcher.processarUmEventoDisponivel());
+        });
+
+        assertThat(despachadoAntesDoCommit).isFalse();
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes);
+        assertThat(jdbc.queryForObject("""
+                SELECT estado FROM public.outbox_portal
+                WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
+                """, String.class, digest)).isEqualTo("PENDENTE");
+
+        assertThat(dispatcher.processarUmEventoDisponivel()).isTrue();
+        String mensagem = SMTP.proximaMensagem();
+        assertThat(mensagem).contains(emailAnterior).contains(emailNovo);
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes + 1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.outbox_portal
+                WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
+                  AND estado='ENVIADA' AND processada_em IS NOT NULL
+                """, Integer.class, digest)).isEqualTo(1);
+    }
+
+    private PortalOutboxDispatcher novoDispatcher() {
+        return new PortalOutboxDispatcher(jdbc, tokens, protecao, json, mailSender, "portal-sender@example.invalid");
     }
 
     private long criarConta(String email, String senha) {

@@ -996,3 +996,12 @@
 - **Evidências reutilizadas para entrega:** CT-PAT-030 e CT-PAT-031 já comprovaram entrega física válida e extração de PDF Jasper sem nome/marca/modelo de outra empresa. `PortalCustodiaService`, controller e templates não foram alterados desde esses testes; as evidências seguem válidas.
 - **Resultado/matriz:** `evidencias/l3-ct-doc-008-recibos-sem-dados-globais.md`; CT-DOC-008 `APROVADO`. Totais: **147/167 critérios aplicáveis aprovados, 19 pendentes, 1 bloqueado, 3 não aplicáveis e 0 reprovados** (170 controles). Portal ainda NO-GO integral.
 - **Próximo controle executável:** CT-NOT-001 — evento de notificação só fica disponível após commit.
+
+### Continuidade — CT-NOT-001, evento de notificação após commit, 08/12/2026
+
+- **Base/branch:** commit `cf7bbc0f` em `neritech/master`; as alterações locais de outros módulos e artefatos continuam preservadas e fora deste lote.
+- **Critério e cobertura:** o registro cifrado no outbox participa da transação de negócio. Enquanto a transação ainda está aberta, uma transação independente não pode reservar nem enviar o evento; após commit, o dispatcher pode enviá-lo e persistir o resultado aceito.
+- **Teste/resultado:** `bash scripts/dev/test-backend.sh '-Dtest=PortalOutboxDispatcherIntegrationTest#eventoSoFicaDisponivelParaDespachoDepoisDoCommit'` passou 1/1, 0 falhas/erros/ignorados. Spring Boot + PostgreSQL 16.16/Testcontainers; Flyway validou/aplicou 46 migrations até V401 em 2,874 s. A execução completa de teste levou 32,82 s; Maven 37,462 s. Antes do commit o dispatcher independente não viu o evento e o SMTP de loopback não recebeu mensagem; após o commit, o mesmo evento foi enviado e a linha persistiu `ENVIADA` com `processada_em`. Nenhuma mensagem real foi enviada.
+- **Evidência/matriz:** `evidencias/l3-ct-not-001-evento-apos-commit.md`; CT-NOT-001 `APROVADO`. Totais agora: **148/167 aplicáveis aprovados (88,6%), 18 pendentes, 1 bloqueado, 3 não aplicáveis e 0 reprovados** (170 controles). Portal ainda NO-GO integral.
+- **Aplicabilidade:** seções 01–07, 18–21, 23, 26, 34 e 36–42 aplicáveis; 08–17, 22, 24–25, 27–33 e 35 não aplicáveis a este controle, com justificativa na evidência.
+- **Próximo controle executável:** CT-NOT-002 — retry não duplica o evento ou mensagem.
