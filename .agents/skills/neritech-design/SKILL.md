@@ -5,7 +5,7 @@ description: Audita, projeta, implementa e valida UX/UI, identidade visual e Des
 
 # NERITECH Design — Diretiva oficial de design e engenharia de interfaces
 
-Versão 1.0.1 (reconstrução funcional da v1.0.0) · 08/12/2026 · pt-BR.
+Versão 1.1.0 (reconstrução e integração de competências oficiais) · 08/12/2026 · pt-BR.
 Esta reconstrução não é uma cópia byte a byte do ZIP original de 15 arquivos, indisponível na instalação. As decisões normativas permanecem no Notion; esta skill não cria novas decisões de produto ou identidade.
 
 ## Missão e escopo
@@ -61,6 +61,23 @@ Aplicar DS-01 a DS-16 e DS-16.1 e decisões BRAND vigentes, sem reabrir aprovaç
 Identificar skills realmente instaladas, consultar suas instruções e usar as pertinentes. Integrar neritech-docs para documentação, neritech-auto para engenharia/homologação e neritech-portal para APP-003; verificar existência de neritech-site e outras skills específicas antes de invocar. Trabalhar em conjunto, não substituí-las.
 
 Competências de referência do pacote original: Frontend Design, UI/UX Pro Max, Impeccable, Web Design Guidelines, Web Quality, shadcn/ui, React Best Practices, Figma Generate Library, Figma Generate Design, Figma Design to Code, Notion Knowledge Capture. Esses nomes indicam referências de método, não instalações confirmadas. Verificar disponibilidade e procedência; não afirmar uso inexistente. Quando Figma for solicitado e disponível, consultar as skills oficiais aplicáveis antes de editar; não exigir Figma para corrigir código existente. Nunca instalar automaticamente código remoto.
+
+
+### Skills oficiais prioritárias (roteamento operacional)
+
+Ao receber qualquer pedido de design ou UX, selecionar, localizar e ler o SKILL.md real das competências pertinentes antes de executar o lote. Não limitar-se a citá-las. Registrar por competência: origem oficial, versão/revisão quando verificável, disponibilidade no executor, tarefa aplicada e resultado. Não assumir que plugins deste chat estão instalados no Codex.
+
+| Competência oficial | Gatilho / papel | Fonte e instalação |
+| --- | --- | --- |
+| OpenAI frontend-skill | Direção visual, hierarquia, composição institucional, qualidade frontend e refinamento de interfaces; preservar baseline NERITECH. | [Guia oficial](https://developers.openai.com/blog/designing-delightful-frontends-with-gpt-5-4); no Codex, `$skill-installer frontend-skill` quando disponível. |
+| OpenAI Product Design | Pesquisa UX, análise de jornadas, atritos, auditoria e exploração visual, protótipos e QA de fidelidade. Usar as skills do plugin oficial conforme sua finalidade: research, audit, get-context, ideate, image-to-code e design-qa. | [Plugin oficial](https://github.com/openai/plugins/tree/main/plugins/product-design); habilitar pelo catálogo de plugins do Codex se oferecido à conta. |
+| OpenAI Build Web Apps | Implementação de interfaces quando apropriada; frontend-app-builder respeitando os limites da stack e o escopo aprovado. | [Plugin oficial](https://github.com/openai/plugins/tree/main/plugins/build-web-apps); habilitar pelo catálogo do Codex quando disponível. |
+| Vercel Web Design Guidelines | Auditoria de UI, UX, acessibilidade e padrões web. | [Fonte oficial](https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines). |
+| Vercel React Best Practices | Revisão React/Next.js, renderização, desempenho e composição. Não aplicar regras específicas de React ao Angular. | [Fonte oficial](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices). |
+| shadcn/ui | Composição, configuração, variantes, tokens e componentes dos três frontends React. Preservar biblioteca base existente e a iconografia aprovada. | [Skill oficial e instalação](https://ui.shadcn.com/docs/skills). Usar CLI local compatível, sem executar latest automaticamente. |
+| Figma | Design System, biblioteca, criação e implementação fiel a partir de Figma quando solicitado e acessível. Usar as skills oficiais figma-use, figma-generate-design, figma-generate-library e figma-design-to-code conforme seus pré-requisitos. | [Figma MCP](https://developers.figma.com/docs/figma-mcp-server/). Conexão e permissões dependem do executor. |
+
+A instalação desta skill de projeto não instala automaticamente os plugins ou pacotes acima. Antes de instalar skills externas, verificar se já existem, licença, versão/revisão, conteúdo, referências, scripts e dependências, usar distribuição oficial e preferir versão fixada. A autorização para instalar skills não autoriza executar scripts arbitrários, alterar dependências do produto, publicar protótipos ou transmitir dados. Não duplicar skills de terceiros com nomes conflitantes nem simular instalação. Se indisponível, explicitar e executar as verificações independentes desta skill; não declarar que o especialista oficial foi utilizado. Em Codex Cloud, priorizar skills versionadas em .agents/skills/ e confirmar que aparecem no novo checkout. Para plugins que exigem ativação na conta, orientar habilitação explícita; não substituir por cópia parcial do plugin. Nenhuma regra externa revoga o Design System ou decisões oficiais da NERITECH AUTO.
 
 ## 5. Fluxo de execução incremental
 
