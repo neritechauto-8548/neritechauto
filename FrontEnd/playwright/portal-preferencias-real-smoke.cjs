@@ -51,6 +51,75 @@ async function assertTextContrast(locator, label, minimum = 4.5, pseudo = null) 
   console.log(`Contrast verified: ${label}, ${contrast.ratio.toFixed(2)}:1.`);
 }
 
+async function auditVisibleTextContrast(page, label) {
+  const result = await page.evaluate(() => {
+    const parse = (value) => {
+      const channels = value.match(/[\d.]+/g)?.map(Number) || [];
+      if (channels.length < 3) return null;
+      return { r: channels[0], g: channels[1], b: channels[2], a: channels.length > 3 ? channels[3] : 1 };
+    };
+    const composite = (foreground, background) => ({
+      r: foreground.r * foreground.a + background.r * (1 - foreground.a),
+      g: foreground.g * foreground.a + background.g * (1 - foreground.a),
+      b: foreground.b * foreground.a + background.b * (1 - foreground.a),
+      a: 1,
+    });
+    const luminance = ({ r, g, b }) => {
+      const linear = [r, g, b].map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const failures = [];
+    let measured = 0;
+    for (const element of document.querySelectorAll('body *')) {
+      if (['OPTION', 'SCRIPT', 'STYLE', 'SVG'].includes(element.tagName)
+          || element.closest('[aria-hidden="true"]')
+          || element.closest(':disabled,[aria-disabled="true"]')) continue;
+      const text = Array.from(element.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent.trim()).filter(Boolean).join(' ');
+      if (!text) continue;
+      const bounds = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden' || bounds.width <= 0 || bounds.height <= 0) continue;
+      let background = { r: 255, g: 255, b: 255, a: 1 };
+      let backgroundImage = false;
+      const ancestors = [];
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) ancestors.push(ancestor);
+      for (const ancestor of ancestors.reverse()) {
+        const ancestorStyle = getComputedStyle(ancestor);
+        if (ancestorStyle.backgroundImage !== 'none') backgroundImage = true;
+        const layer = parse(ancestorStyle.backgroundColor);
+        if (layer && layer.a > 0) background = composite(layer, background);
+      }
+      const foreground = parse(style.color);
+      if (!foreground || backgroundImage || foreground.a < 0.99) {
+        failures.push({ kind: 'unmeasurable', text: text.slice(0, 70), selector: `${element.tagName.toLowerCase()}.${String(element.className || '').trim().replace(/\s+/g, '.')}` });
+        continue;
+      }
+      const opacity = ancestors.reduce((value, ancestor) => value * Number(getComputedStyle(ancestor).opacity || 1), 1);
+      if (opacity < 0.99) {
+        failures.push({ kind: 'opacity', opacity, text: text.slice(0, 70) });
+        continue;
+      }
+      const fontSize = Number.parseFloat(style.fontSize) || 14;
+      const fontWeight = Number.parseInt(style.fontWeight, 10) || 400;
+      const minimum = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700) ? 3 : 4.5;
+      const foregroundLuminance = luminance(foreground);
+      const backgroundLuminance = luminance(background);
+      const ratio = (Math.max(foregroundLuminance, backgroundLuminance) + 0.05)
+        / (Math.min(foregroundLuminance, backgroundLuminance) + 0.05);
+      measured++;
+      if (ratio < minimum) failures.push({ kind: 'contrast', ratio: Number(ratio.toFixed(2)), minimum, text: text.slice(0, 70), foreground: style.color, background: `rgb(${Math.round(background.r)}, ${Math.round(background.g)}, ${Math.round(background.b)})` });
+    }
+    return { measured, failures };
+  });
+  assert.equal(result.failures.length, 0,
+    `${label}: visible text contrast audit found ${result.failures.length} issues among ${result.measured} text nodes: ${JSON.stringify(result.failures.slice(0, 40))}`);
+  console.log(`Visible text contrast audit passed: ${label}, ${result.measured} visible text nodes.`);
+}
+
 async function verifyKeyboardFocusOrder(page, route) {
   const targets = await page.evaluate(() => {
     const selector = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -107,12 +176,15 @@ async function main() {
   const baseURL = process.env.PORTAL_E2E_BASE_URL;
   const email = process.env.PORTAL_E2E_EMAIL;
   const password = process.env.PORTAL_E2E_PASSWORD;
+  const expectedBudgetId = process.env.PORTAL_E2E_EXPECTED_BUDGET_ID;
   const desktopScreenshot = process.env.PORTAL_E2E_DESKTOP_SCREENSHOT;
   const mobileScreenshot = process.env.PORTAL_E2E_MOBILE_SCREENSHOT;
-  for (const [name, value] of Object.entries({ baseURL, email, password, desktopScreenshot, mobileScreenshot })) {
+  for (const [name, value] of Object.entries({ baseURL, email, password, expectedBudgetId, desktopScreenshot, mobileScreenshot })) {
     assert.ok(value, `Missing required environment value: ${name}`);
   }
   const screenEvidenceDirectory = path.dirname(desktopScreenshot);
+  const screenshotOutputDirectory = process.env.PORTAL_E2E_SCREENSHOT_DIR || screenEvidenceDirectory;
+  const captureScreenshots = process.env.PORTAL_E2E_CAPTURE_SCREENSHOTS !== 'false';
 
   const browser = await chromium.launch({
     headless: true,
@@ -121,15 +193,18 @@ async function main() {
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'pt-BR' });
     const page = await context.newPage();
+    async function captureScreenshot(target) {
+      if (!captureScreenshots) return;
+      const output = screenshotOutputDirectory === screenEvidenceDirectory
+        ? target : path.join(screenshotOutputDirectory, path.basename(target));
+      await fs.mkdir(path.dirname(output), { recursive: true });
+      await page.screenshot({ path: output, fullPage: true });
+    }
     await page.goto(`${baseURL}/login?next=%2Fconta`);
     await assertTextContrast(page.locator('.fineprint'), 'login fineprint');
     await assertTextContrast(page.locator('.hint').first(), 'login hint');
     await assertTextContrast(page.locator('#email'), 'email placeholder', 4.5, '::placeholder');
-    await fs.mkdir(screenEvidenceDirectory, { recursive: true });
-    await page.screenshot({
-      path: path.join(screenEvidenceDirectory, 'portal-screen-login-light-1440.png'),
-      fullPage: true,
-    });
+    await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-screen-login-light-1440.png'));
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);
     await Promise.all([
@@ -178,8 +253,7 @@ async function main() {
     await theme.selectOption('dark');
     await expect(root).toHaveAttribute('data-theme', 'dark');
     const manualDarkScreenshot = desktopScreenshot.replace(/\.png$/i, '-manual-dark.png');
-    await fs.mkdir(require('node:path').dirname(manualDarkScreenshot), { recursive: true });
-    await page.screenshot({ path: manualDarkScreenshot, fullPage: true });
+    await captureScreenshot(manualDarkScreenshot);
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveAttribute('data-theme', 'dark');
     await page.reload();
@@ -229,6 +303,15 @@ async function main() {
         await page.goto(`${baseURL}${destination.href}`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('.portal-page-heading h1')).toBeVisible();
         await expect(page.locator('.portal-status')).toHaveCount(0, { timeout: 10_000 });
+        if (width === 1440) {
+          await auditVisibleTextContrast(page, `${destination.href} light theme`);
+          const placeholders = page.locator('input[placeholder]:visible');
+          for (let index = 0; index < await placeholders.count(); index++) {
+            const input = placeholders.nth(index);
+            const value = await input.getAttribute('placeholder');
+            if (value?.trim()) await assertTextContrast(input, `${destination.href} light placeholder ${index}`, 4.5, '::placeholder');
+          }
+        }
         if (width === 1440 && destination.href === '/inicio') {
           await assertTextContrast(page.locator('.portal-context-note'), 'office context note');
           await assertTextContrast(page.locator('.portal-context-note strong'), 'office context name');
@@ -322,15 +405,26 @@ async function main() {
           await assertTextContrast(page.locator('.portal-search-input input'), 'vehicle search placeholder', 4.5, '::placeholder');
           await assertTextContrast(page.locator('.portal-vehicle-card .portal-card-link'), 'vehicle history link');
         }
+        if (width === 1440 && destination.href === '/orcamentos') {
+          const quoteCard = page.locator('.portal-quote-card').filter({
+            has: page.locator(`a[href="/orcamentos/${expectedBudgetId}"]`),
+          });
+          await expect(quoteCard).toHaveCount(1);
+          await expect(quoteCard).toContainText('Aguardando resposta');
+        }
+        if (width === 1440 && destination.href === '/documentos') {
+          const documentCard = page.locator('.portal-document-card');
+          await expect(documentCard).toHaveCount(1);
+          await expect(documentCard).toContainText('Orçamento publicado');
+          await expect(documentCard.getByRole('link', { name: /visualizar/i })).toBeVisible();
+          await expect(documentCard.getByRole('link', { name: /baixar pdf/i })).toBeVisible();
+        }
         const current = page.getByRole('navigation', { name: 'Navegação do Portal' })
           .getByRole('link', { name: destination.label, exact: true });
         await expect(current).toHaveAttribute('aria-current', 'page');
         if (width === 1440) {
           const screen = destination.href.slice(1);
-          await page.screenshot({
-            path: path.join(screenEvidenceDirectory, `portal-screen-${screen}-light-1440.png`),
-            fullPage: true,
-          });
+          await captureScreenshot(path.join(screenEvidenceDirectory, `portal-screen-${screen}-light-1440.png`));
         }
         if (width === 1440) await verifyKeyboardFocusOrder(page, destination.href);
         const dimensions = await page.evaluate(() => ({
@@ -358,8 +452,7 @@ async function main() {
       }
       if (width === 320 || width === 768) {
         const viewportScreenshot = mobileScreenshot.replace(/mobile-390\.png$/i, `${width}.png`);
-        await fs.mkdir(require('node:path').dirname(viewportScreenshot), { recursive: true });
-        await page.screenshot({ path: viewportScreenshot, fullPage: true });
+        await captureScreenshot(viewportScreenshot);
       }
     }
 
@@ -370,7 +463,19 @@ async function main() {
       await page.goto(`${baseURL}${destination.href}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('.portal-page-heading h1')).toBeVisible();
       await expect(page.locator('.portal-status')).toHaveCount(0, { timeout: 10_000 });
+      await auditVisibleTextContrast(page, `${destination.href} dark theme`);
+      const placeholders = page.locator('input[placeholder]:visible');
+      for (let index = 0; index < await placeholders.count(); index++) {
+        const input = placeholders.nth(index);
+        const value = await input.getAttribute('placeholder');
+        if (value?.trim()) await assertTextContrast(input, `${destination.href} dark placeholder ${index}`, 4.5, '::placeholder');
+      }
       if (destination.href === '/orcamentos') {
+        const quoteCard = page.locator('.portal-quote-card').filter({
+          has: page.locator(`a[href="/orcamentos/${expectedBudgetId}"]`),
+        });
+        await expect(quoteCard).toHaveCount(1);
+        await expect(quoteCard).toContainText('Aguardando resposta');
         const filters = page.locator('.portal-quote-filters');
         const expectedSurface = await page.evaluate(() => {
           const probe = document.createElement('div');
@@ -389,11 +494,15 @@ async function main() {
         await assertTextContrast(filters.locator('input'), 'dark budget search placeholder', 4.5, '::placeholder');
         await assertTextContrast(filters.locator('select'), 'dark budget status text');
       }
+      if (destination.href === '/documentos') {
+        const documentCard = page.locator('.portal-document-card');
+        await expect(documentCard).toHaveCount(1);
+        await expect(documentCard).toContainText('Orçamento publicado');
+        await expect(documentCard.getByRole('link', { name: /visualizar/i })).toBeVisible();
+        await expect(documentCard.getByRole('link', { name: /baixar pdf/i })).toBeVisible();
+      }
       const screen = destination.href.slice(1);
-      await page.screenshot({
-        path: path.join(screenEvidenceDirectory, `portal-screen-${screen}-dark-1440.png`),
-        fullPage: true,
-      });
+      await captureScreenshot(path.join(screenEvidenceDirectory, `portal-screen-${screen}-dark-1440.png`));
     }
     await page.goto(`${baseURL}/inicio`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.portal-context-note')).toBeVisible();
@@ -418,8 +527,7 @@ async function main() {
     await assertTextContrast(page.locator('.portal-search-input input'), 'dark vehicle search placeholder', 4.5, '::placeholder');
     await assertTextContrast(page.locator('.portal-vehicle-card .portal-card-link'), 'dark vehicle history link');
     const darkVehicleScreenshot = desktopScreenshot.replace(/\.png$/i, '-veiculos-dark.png');
-    await fs.mkdir(require('node:path').dirname(darkVehicleScreenshot), { recursive: true });
-    await page.screenshot({ path: darkVehicleScreenshot, fullPage: true });
+    await captureScreenshot(darkVehicleScreenshot);
     await page.goto(`${baseURL}/conta`, { waitUntil: 'domcontentloaded' });
     await theme.selectOption('system');
     await page.emulateMedia({ colorScheme: 'light' });
@@ -479,13 +587,11 @@ async function main() {
     await page.waitForURL((url) => url.pathname === '/conta', { timeout: 15_000 });
     await expect(finalDestination).toHaveAttribute('aria-current', 'page');
     const scrolledNavigationScreenshot = mobileScreenshot.replace(/mobile-390\.png$/i, 'mobile-320-nav-scrolled.png');
-    await fs.mkdir(require('node:path').dirname(scrolledNavigationScreenshot), { recursive: true });
-    await page.screenshot({ path: scrolledNavigationScreenshot, fullPage: true });
+    await captureScreenshot(scrolledNavigationScreenshot);
     await touch.detach();
 
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await fs.mkdir(require('node:path').dirname(desktopScreenshot), { recursive: true });
-    await page.screenshot({ path: desktopScreenshot, fullPage: true });
+    await captureScreenshot(desktopScreenshot);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Preferências de comunicação', exact: true })).toBeVisible();
@@ -499,12 +605,10 @@ async function main() {
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(root).toHaveAttribute('data-theme', 'dark');
     const systemDarkScreenshot = mobileScreenshot.replace(/\.png$/i, '-system-dark.png');
-    await fs.mkdir(require('node:path').dirname(systemDarkScreenshot), { recursive: true });
-    await page.screenshot({ path: systemDarkScreenshot, fullPage: true });
+    await captureScreenshot(systemDarkScreenshot);
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveAttribute('data-theme', 'light');
-    await fs.mkdir(require('node:path').dirname(mobileScreenshot), { recursive: true });
-    await page.screenshot({ path: mobileScreenshot, fullPage: true });
+    await captureScreenshot(mobileScreenshot);
     await context.close();
   } finally {
     await browser.close();

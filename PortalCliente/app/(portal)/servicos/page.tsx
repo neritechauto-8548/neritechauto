@@ -81,14 +81,14 @@ export default function ServicosPage() {
       )}
       {!loading && !error && andamentos.length > 0 && (
         <section aria-labelledby="service-status-heading" className="mb-6">
-          <h2 id="service-status-heading" className="mb-3 text-lg font-semibold text-slate-900">Etapas registradas pela oficina</h2>
+          <h2 id="service-status-heading" className="mb-3 text-lg font-semibold text-[var(--ds-text-primary)]">Etapas registradas pela oficina</h2>
           <div className="portal-vehicle-list" role="list">
             {andamentos.map((andamento) => (
               <div key={`${andamento.ordemServico}-${andamento.etapa}`} role="listitem">
                 <Card className="portal-vehicle-card"><CardContent>
                   <span className="portal-icon-tile"><Wrench size={20} aria-hidden="true" /></span>
                   <div className="portal-vehicle-copy">
-                    <h3 className="font-semibold text-slate-900">
+                    <h3 className="font-semibold text-[var(--ds-text-primary)]">
                       {andamento.etapa === 'AGUARDANDO_APROVACAO' ? 'Aguardando aprovação'
                         : andamento.etapa === 'AGUARDANDO_PECAS' ? 'Aguardando peças'
                           : andamento.etapa === 'EM_EXECUCAO' ? 'Em execução' : 'Pronto para retirada'}

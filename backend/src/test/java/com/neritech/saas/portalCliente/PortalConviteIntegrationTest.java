@@ -4376,6 +4376,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update public.ordens_servico set data_entrega=? where empresa_id=? and id=?",
                 java.sql.Timestamp.valueOf(LocalDateTime.of(2026, 11, 25, 16, 30)),
                 conta.empresaId(), ultimoServicoInicio);
+        long orcamentoVisual = criarOrcamento(conta, veiculoInicio,
+                "Revisão sintética para auditoria visual", true);
         Path repositorio = Path.of("").toAbsolutePath().normalize();
         if (!Files.exists(repositorio.resolve("PortalCliente"))) repositorio = repositorio.getParent();
         Path portal = repositorio.resolve("PortalCliente");
@@ -4410,6 +4412,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_PASSWORD", conta.senha());
             playwrightBuilder.environment().put("PORTAL_E2E_DESKTOP_SCREENSHOT", screenshotDesktop.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_MOBILE_SCREENSHOT", screenshotMobile.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_EXPECTED_BUDGET_ID", Long.toString(orcamentoVisual));
             playwrightBuilder.environment().put("PLAYWRIGHT_CHROMIUM_EXECUTABLE",
                     System.getenv().getOrDefault("CHROME_BIN", "/usr/bin/chromium"));
             Process playwright = playwrightBuilder.start();

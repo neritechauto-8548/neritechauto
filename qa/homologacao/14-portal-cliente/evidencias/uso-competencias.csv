@@ -5,3 +5,11 @@ L4,Teste de frontend,frontend-testing-debugging,OpenAI Build Web Apps oficial MI
 L4,Componentes React,shadcn,shadcn-ui/ui c666d3cf934de461faf5ebfb24717cf06ab3bbd5; MIT,snapshot upstream,consulta/reuso sem CLI remoto,aplicada,evidencias/l4-inicio-resumo-contato.md
 L4,Práticas React,Vercel React Best Practices,vercel-labs/agent-skills 5a37a6329fbad3666c3207392a6a7c0110e92efb; MIT,1.0.0,regra async-parallel,aplicada,evidencias/l4-inicio-resumo-contato.md
 L4,Interface web,Vercel Web Interface Guidelines,vercel-labs/web-interface-guidelines 434b7f91364665f2f733b310ec54809bf8f37937; MIT,snapshot oficial,review visual e tokens,aplicada,evidencias/l4-inicio-resumo-contato.md
+L6,Metodologia Portal,neritech-portal,local do repositório,2.0.0,retomada da CT-UI-007 e smoke autenticado,aplicada,evidencias/l6-ct-ui-007-contraste-populado.md
+L6,Design System,neritech-design,local do repositório,1.1.0,contraste temático e revisão de capturas,aplicada,evidencias/l6-ct-ui-007-contraste-populado.md
+L6,Engenharia e homologação,neritech-auto,local do repositório,1.3.1,seleção de seções aplicáveis e checkpoint,aplicada,evidencias/l6-ct-ui-007-contraste-populado.md
+L6,Interface web,Vercel Web Design Guidelines,vercel-labs/web-interface-guidelines 434b7f91364665f2f733b310ec54809bf8f37937; MIT,1.0.0,revisão visual clara/escura,aplicada,evidencias/l6-ct-ui-007-contraste-populado.md
+L6,Práticas React,Vercel React Best Practices,vercel-labs/agent-skills 5a37a6329fbad3666c3207392a6a7c0110e92efb; MIT,1.0.0,confirmação de chamadas paralelas,aplicada sem alteração de lógica,evidencias/l6-ct-ui-007-contraste-populado.md
+L6,Componentes React,shadcn,shadcn-ui/ui c666d3cf934de461faf5ebfb24717cf06ab3bbd5; MIT,snapshot upstream,token semântico nos estilos de componente,aplicada,evidencias/l6-ct-ui-007-contraste-populado.md
+L6,Teste de frontend,frontend-testing-debugging,OpenAI Build Web Apps oficial MIT; cópia local,0.1.2,Playwright real com fallback pois Browser não está disponível,aplicada,evidencias/l6-ct-ui-007-contraste-populado.md
+L6,Product Design,OpenAI Product Design,catálogo oficial do plugin,disponível mas desconectado,conexão sugerida; runtime não invocado,pendente conexão,evidencias/competencias-disponibilidade.md

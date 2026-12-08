@@ -18,3 +18,19 @@ Verificação realizada em 08/12/2026. `skills__list` do executor não retornou 
 | Acessibilidade / qualidade web | Sem skill standalone global; checklist WCAG 2.2 AA local e regras Next/Vercel disponíveis | Smoke cobre foco/rotas e contraste seletivo, não leitura de tela, forced-colors ou zoom 200%; CT-UI-006/007 continuam pendentes. |
 
 As quatro skills oficiais locais complementares e a skill OpenAI acima são rastreadas em `uso-competencias.csv`. A ausência de alguns runtimes não bloqueou a correção, mas também não foi disfarçada como instalação ou validação deles.
+
+## Revalidação L6 — Portal, 08/12/2026
+
+| Competência | Estado confirmado nesta execução | Uso e limite |
+|---|---|---|
+| `$neritech-portal` v2.0.0 / `$neritech-design` v1.1.0 / `$neritech-auto` v1.3.1 | Skills locais presentes e lidas no checkout | Retomada do checkpoint e decisões DS; metodologia 42 seções aplicada ao controle do lote. |
+| Vercel Web Design Guidelines v1.0.0 | Skill local presente; upstream fixado no commit `434b7f91364665f2f733b310ec54809bf8f37937`; `references/command.md` lido | Revisão visual dos sete destinos nos dois temas e critério de foco/contraste. |
+| Vercel React Best Practices v1.0.0 | Skill local presente; `rules/async-parallel.md` lido | Confirmado que requisições independentes do Início permanecem paralelas; sem mudança de lógica React neste lote. |
+| shadcn/ui | Skill local e componentes locais presentes; guia de estilo lido | Correção CSS utiliza token semântico existente; nenhum CLI ou dependência remota foi executado. |
+| OpenAI Build Web Apps / frontend testing-debugging v0.1.2 | Skill local copiada de fonte oficial disponível; runtime/plugin Browser não apareceu na sessão | E2E em Chromium/Playwright foi a alternativa prevista e ficou registrada. |
+| OpenAI Product Design | Plugin oficial encontrado no catálogo como disponível, `installed:false` | Sugestão de conexão necessária exibida porque o responsável pediu sua instalação. O runtime ainda não está disponível; não foi alegado seu uso. |
+| OpenAI Frontend Design; UX Research; Design Audit; Design QA | Skills/runtimes separados não apareceram no executor | Guias e inspeção da `$neritech-design` foram usados; nenhuma pesquisa com usuários foi simulada. |
+| Figma | Plugin conectado e ferramentas disponíveis | Nenhum arquivo/link Figma foi fornecido; comparação com arquivo Figma não se aplica ao lote. |
+| Acessibilidade / qualidade web | Sem skill standalone do executor; Vercel guidelines e metodologia local disponíveis | Contraste Playwright e inspeção visual parciais; zoom nativo 200%, leitor de tela e `forced-colors` continuam pendentes. |
+
+`skills__list` do executor retornou zero skills globais. Os guias listados como locais estão disponíveis somente no checkout do repositório; essa distinção não foi tratada como instalação global.
