@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { chromium, expect } = require('playwright');
+const { chromium, expect } = require('@playwright/test');
 
 async function main() {
   const baseURL = process.env.PORTAL_E2E_BASE_URL;

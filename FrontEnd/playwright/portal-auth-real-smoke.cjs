@@ -779,12 +779,30 @@ async function main() {
     await page.getByLabel('Disponibilizado a partir de').fill('2020-01-01');
     await page.getByLabel('Disponibilizado até').fill('2035-12-31');
     await page.getByLabel('Buscar documento, número, veículo ou placa').fill(approvalDocument.numero);
-    await page.getByRole('button', { name: 'Buscar' }).click();
-    await expect(page.getByRole('heading', { name: 'Comprovante de aprovação do orçamento' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Visualizar Comprovante de aprovação do orçamento' })).toBeVisible();
+    const [filteredDocumentsResponse] = await Promise.all([
+      page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/portal/documentos' && url.searchParams.get('veiculoId') === patioVehicleId &&
+          url.searchParams.get('tipo') === 'COMPROVANTE_APROVACAO' && url.searchParams.get('q') === approvalDocument.numero;
+      }),
+      page.getByRole('button', { name: 'Buscar' }).click(),
+    ]);
+    assert.equal(filteredDocumentsResponse.status(), 200, 'The document screen filter must return authorized documents.');
+    const filteredDocuments = await filteredDocumentsResponse.json();
+    await expect(page.locator('.portal-document-card')).toHaveCount(filteredDocuments.items.length);
+    const approvalDocumentCard = page.locator('.portal-document-card').filter({ hasText: approvalDocument.numero });
+    await expect(approvalDocumentCard).toHaveCount(1);
+    await expect(approvalDocumentCard.getByRole('heading', {
+      name: 'Comprovante de aprovação do orçamento', exact: true,
+    })).toBeVisible();
+    await expect(approvalDocumentCard.getByRole('link', {
+      name: 'Visualizar Comprovante de aprovação do orçamento', exact: true,
+    })).toBeVisible();
     await page.screenshot({ path: documentsScreenshot, fullPage: true });
     const hubDownload = page.waitForEvent('download');
-    await page.getByRole('link', { name: 'Baixar Comprovante de aprovação do orçamento' }).click();
+    await approvalDocumentCard.getByRole('link', {
+      name: 'Baixar Comprovante de aprovação do orçamento', exact: true,
+    }).click();
     const hubPdfDownload = await hubDownload;
     await hubPdfDownload.saveAs(documentsPdf);
     const hubPdfBytes = await fs.readFile(documentsPdf);
