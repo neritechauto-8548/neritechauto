@@ -17,6 +17,7 @@ export default function VeiculosPage() {
   const [termo, setTermo] = useState('');
   const [busca, setBusca] = useState('');
   const [paginaAtual, setPaginaAtual] = useState(0);
+  const [tentativaBusca, setTentativaBusca] = useState(0);
   const [pagina, setPagina] = useState<PortalVeiculosPagina | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -49,7 +50,7 @@ export default function VeiculosPage() {
     } finally {
       if (!signal.aborted) setCarregando(false);
     }
-  }, [busca, oficina, paginaAtual, router]);
+  }, [busca, oficina, paginaAtual, router, tentativaBusca]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,6 +63,7 @@ export default function VeiculosPage() {
     setPagina(null);
     setPaginaAtual(0);
     setBusca(termo.trim());
+    setTentativaBusca((tentativa) => tentativa + 1);
   }
 
   return (

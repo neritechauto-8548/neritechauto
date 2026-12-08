@@ -1,0 +1,43 @@
+Seção;Tema;Aplicabilidade;Justificativa
+01;Identificação da atividade;APLICÁVEL;Retomada do checkpoint para CT-UI-008, estados da interface nas sete telas aprovadas.
+02;Perfil profissional;APLICÁVEL;Next.js, React, BFF, Playwright, UX e QA usados para estados e recuperação.
+03;Diretrizes de execução;APLICÁVEL;Lote incremental, falhas de teste distinguidas de defeito de produto e causa corrigida antes do reteste.
+04;Ambiente DEV;APLICÁVEL;Teste autenticado em Spring Boot e PostgreSQL efêmero Testcontainers; sem HML/PRD.
+05;Engenharia reversa;APLICÁVEL;Inspecionados estados, dependências de sessão/oficina e submissão repetida de pesquisa.
+06;Inventário de funcionalidades;APLICÁVEL;Carregamento, vazio, falha de rede e recuperação mapeados por rota.
+07;Rastreabilidade;APLICÁVEL;CT-UI-008 atualizado com resultado, evidências, status e checkpoint.
+08;Regras de negócio automotivas;NÃO APLICÁVEL;Nenhuma regra operacional/automotiva foi alterada.
+09;Campos e validações;NÃO APLICÁVEL;Nenhum contrato de validação de campo mudou; reenvio do filtro mantém o mesmo termo.
+10;Máscaras e documentos brasileiros;NÃO APLICÁVEL;Nenhuma máscara ou documento foi alterado.
+11;CRUD;NÃO APLICÁVEL;Sem novas operações de criação, leitura de domínio, edição ou exclusão.
+12;Botões e ações;APLICÁVEL PARCIALMENTE;A ação Buscar repetida após recuperação foi exercitada; demais ações não foram alteradas.
+13;Pesquisa, filtros e tabelas;APLICÁVEL PARCIALMENTE;Consultas sem resultado em veículos/orçamentos/documentos e reenvio após falha; sem alterar filtros.
+14;Status e ciclo de vida;NÃO APLICÁVEL;Nenhum ciclo de agendamento, OS, orçamento ou convite foi alterado.
+15;Fluxos relacionados;APLICÁVEL PARCIALMENTE;Sessão, seleção da oficina e BFF reais sustentam as rotas; jornadas de domínio não foram alteradas.
+16;Jornadas operacionais ponta a ponta;NÃO APLICÁVEL;A cobertura deste controle é estado da interface, não jornada operacional de oficina.
+17;Impactos em módulos dependentes;NÃO APLICÁVEL;Somente a tela Veículos e o smoke Portal foram modificados.
+18;Integridade transacional;NÃO APLICÁVEL;Não há gravação ou transação de negócio nesta mudança.
+19;Backend;APLICÁVEL PARCIALMENTE;Backend real serviu a E2E; nenhum código backend foi modificado.
+20;APIs;APLICÁVEL PARCIALMENTE;BFF autenticado usado com respostas reais; contrato e endpoints não mudaram.
+21;PostgreSQL e Flyway;APLICÁVEL PARCIALMENTE;PostgreSQL efêmero e 47 migrations foram validados até V402; sem migration nova.
+22;Arquitetura e qualidade;APLICÁVEL;A correção usa estado local React e o efeito de carregamento existente, sem contornar BFF.
+23;Segurança;APLICÁVEL PARCIALMENTE;Sessão real preservada e bootstrap da oficina excluído da simulação de falha; sem nova auditoria.
+24;Usuários, cargos e permissões;NÃO APLICÁVEL;Papéis e permissões não mudaram.
+25;Isolamento multiempresa;NÃO APLICÁVEL;A mudança não alterou escopo do vínculo; CT de isolamento é independente.
+26;LGPD e auditoria;NÃO APLICÁVEL;Nenhum dado real, dado pessoal novo ou evento auditável foi introduzido.
+27;UX/UI e Design System;APLICÁVEL;Estados visuais e componentes foram revisados em capturas autenticadas.
+28;Tipografia e negrito;APLICÁVEL PARCIALMENTE;Texto e legibilidade observados; tipografia não foi modificada.
+29;Formulários, modais e drawers;APLICÁVEL PARCIALMENTE;Formulários de busca sustentam vazios e repetição; sem modal/drawer.
+30;Feedback e estados;APLICÁVEL;Carregamento, vazio, erro e recuperação comprovados nas telas aplicáveis.
+31;Responsividade;APLICÁVEL PARCIALMENTE;Capturas deste lote são 1440 px; CT-UI-005 contém o gate de viewport separado.
+32;Acessibilidade;APLICÁVEL PARCIALMENTE;roles status/alert e mensagem contextual assertiva testados; sem auditoria WCAG integral.
+33;Performance;NÃO APLICÁVEL;Sem alteração de consulta, backend ou infraestrutura de desempenho.
+34;Integrações externas;NÃO APLICÁVEL;Nenhum serviço externo foi usado; a rede offline foi simulada no Chromium.
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;Nenhum relatório ou exportação foi alterado.
+36;Playwright e autenticação;APLICÁVEL;E2E Chromium autenticado com convite/login reais do fixture.
+37;Testes automatizados;APLICÁVEL;Build Next, syntax-check e teste Spring/Playwright focal executados.
+38;Massa de dados e cenários negativos;APLICÁVEL;Fixture sintética, filtros sem resultado, falhas de API e rede offline/online.
+39;Correção e regressão;APLICÁVEL;Reenvio de termo igual corrigido; reteste completo aprovado.
+40;Evidências;APLICÁVEL;Capturas de loading, vazios e erros adicionadas com relatório reprodutível.
+41;Checkpoint e status;APLICÁVEL;Matriz, totais e próximo controle atualizados.
+42;Relatório e entrega Git;APLICÁVEL;Commit incremental em neritech/master previsto sem force-push; apenas arquivos deste lote no stage.

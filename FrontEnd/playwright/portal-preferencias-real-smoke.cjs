@@ -283,6 +283,24 @@ async function main() {
       { href: '/documentos', label: 'Documentos' },
       { href: '/conta', label: 'Minha conta' },
     ];
+    const loadingTextByRoute = {
+      '/inicio': 'Carregando…',
+      '/agendamentos': 'Carregando agendamentos…',
+      '/veiculos': 'Carregando veículos…',
+      '/servicos': 'Carregando serviços…',
+      '/orcamentos': 'Carregando orçamentos…',
+      '/documentos': 'Carregando documentos…',
+      '/conta': 'Carregando preferências…',
+    };
+    const errorTextByRoute = {
+      '/inicio': 'Não foi possível consultar seus agendamentos agora.',
+      '/agendamentos': 'Falha de conexão ao carregar seus agendamentos. Tente novamente.',
+      '/veiculos': 'Falha de conexão ao carregar os veículos. Tente novamente.',
+      '/servicos': 'Falha de conexão ao consultar seus serviços. Tente novamente.',
+      '/orcamentos': 'Falha de conexão ao carregar os orçamentos. Tente novamente.',
+      '/documentos': 'Falha de conexão ao carregar os documentos. Tente novamente.',
+      '/conta': 'Falha de conexão ao carregar as preferências.',
+    };
     await page.locator('.portal-logout').focus();
     for (const destination of destinations) {
       await page.keyboard.press('Tab');
@@ -609,6 +627,135 @@ async function main() {
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveAttribute('data-theme', 'light');
     await captureScreenshot(mobileScreenshot);
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    for (const destination of destinations) {
+      let unblockRequests;
+      const requestsHeld = new Promise((resolve) => { unblockRequests = resolve; });
+      const requestedPaths = new Set();
+      const heldHandlers = new Set();
+      const holdApi = async (route) => {
+        const pathname = new URL(route.request().url()).pathname;
+        if (pathname === '/api/portal/sessao' || /\/api\/portal\/oficinas\/[^/]+\/selecionar$/.test(pathname)) {
+          return route.continue();
+        }
+        requestedPaths.add(pathname);
+        const continuation = (async () => {
+          await requestsHeld;
+          await route.continue();
+        })();
+        heldHandlers.add(continuation);
+        try {
+          await continuation;
+        } finally {
+          heldHandlers.delete(continuation);
+        }
+      };
+      const loading = destination.href === '/inicio'
+        ? page.getByText(loadingTextByRoute[destination.href], { exact: true }).first()
+        : page.getByRole('status').filter({ hasText: loadingTextByRoute[destination.href] });
+      try {
+        await page.route('**/api/portal/**', holdApi);
+        console.log(`Loading state: navigating to ${destination.href}.`);
+        await page.goto(`${baseURL}${destination.href}`, { waitUntil: 'domcontentloaded' });
+        await expect.poll(() => requestedPaths.size, { timeout: 10_000 })
+          .toBeGreaterThan(0, { message: `No Portal BFF request was held at ${destination.href}; browser URL: ${page.url()}` });
+        await expect(loading).toBeVisible({ timeout: 15_000 });
+        if (destination.href === '/servicos') {
+          await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-ct-ui-008-loading-servicos-1440.png'));
+        }
+        console.log(`Loading state verified: ${destination.href}, ${requestedPaths.size} real BFF request(s) held.`);
+      } finally {
+        unblockRequests();
+        await Promise.allSettled([...heldHandlers]);
+        await page.unroute('**/api/portal/**', holdApi);
+      }
+      await expect(loading).toHaveCount(0, { timeout: 15_000 });
+    }
+
+    const emptyAssertions = [
+      { href: '/inicio', text: 'Nenhum agendamento confirmado' },
+      { href: '/agendamentos', text: 'Nenhum próximo agendamento confirmado para esta oficina.' },
+      { href: '/servicos', text: 'Nenhuma atualização disponível' },
+    ];
+    for (const item of emptyAssertions) {
+      await page.goto(`${baseURL}${item.href}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByText(item.text, { exact: true })).toBeVisible();
+      if (item.href !== '/inicio') {
+        await captureScreenshot(path.join(screenEvidenceDirectory,
+          `portal-ct-ui-008-empty-${item.href.slice(1)}-1440.png`));
+      }
+      console.log(`Empty state verified: ${item.href}, from real DEV test fixture.`);
+    }
+
+    await page.goto(`${baseURL}/veiculos`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#busca-veiculo').fill('PLACA-SEM-RESULTADO');
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Nenhum veículo encontrado' })).toBeVisible();
+    await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-ct-ui-008-empty-veiculos-1440.png'));
+
+    await page.goto(`${baseURL}/orcamentos`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.portal-quote-filters input').fill('ORCAMENTO-SEM-RESULTADO');
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Nenhum orçamento corresponde aos filtros' })).toBeVisible();
+    await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-ct-ui-008-empty-orcamentos-1440.png'));
+
+    await page.goto(`${baseURL}/documentos`, { waitUntil: 'domcontentloaded' });
+    await page.getByPlaceholder('Ex.: orçamento, placa ou modelo').fill('DOCUMENTO-SEM-RESULTADO');
+    await page.getByRole('button', { name: 'Buscar' }).click();
+    await expect(page.getByRole('heading', { name: 'Nenhum documento corresponde aos filtros' })).toBeVisible();
+    await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-ct-ui-008-empty-documentos-1440.png'));
+    await page.goto(`${baseURL}/conta`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Preferências de comunicação' })).toBeVisible();
+    await expect(page.getByRole('checkbox')).toHaveCount(10);
+    console.log('Account has populated account/preferences state; an empty content-list state is not applicable.');
+
+    for (const destination of destinations) {
+      const failApi = async (route) => {
+        const pathname = new URL(route.request().url()).pathname;
+        if (pathname === '/api/portal/sessao' || /\/api\/portal\/oficinas\/[^/]+\/selecionar$/.test(pathname)) {
+          return route.continue();
+        }
+        await route.abort('failed');
+      };
+      await page.route('**/api/portal/**', failApi);
+      try {
+        await page.goto(`${baseURL}${destination.href}`, { waitUntil: 'domcontentloaded' });
+        const error = destination.href === '/inicio'
+          ? page.getByText(errorTextByRoute[destination.href], { exact: true })
+          : page.getByRole('alert').filter({ hasText: errorTextByRoute[destination.href] });
+        await expect(error).toBeVisible({ timeout: 15_000 });
+        if (destination.href === '/documentos') {
+          await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-ct-ui-008-error-documentos-1440.png'));
+        }
+        console.log(`Network failure state verified: ${destination.href}.`);
+      } finally {
+        await page.unroute('**/api/portal/**', failApi);
+      }
+    }
+
+    await page.goto(`${baseURL}/veiculos`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.portal-page-heading h1')).toHaveText('Meus veículos');
+    await expect(page.locator('.portal-status')).toHaveCount(0, { timeout: 15_000 });
+    const preOfflineAlerts = await page.locator('[role="alert"]:not(#__next-route-announcer__)').allInnerTexts();
+    assert.deepEqual(preOfflineAlerts, [],
+      'The online vehicle view must be healthy before taking the browser offline.');
+    await context.setOffline(true);
+    try {
+      assert.equal(await page.evaluate(() => navigator.onLine), false,
+        'The browser must report offline before the offline retry scenario.');
+      await page.locator('#busca-veiculo').fill('BUSCA-DURANTE-OFFLINE');
+      await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+      await expect(page.getByRole('alert').filter({ hasText: 'Falha de conexão ao carregar os veículos.' }))
+        .toBeVisible({ timeout: 15_000 });
+      await captureScreenshot(path.join(screenEvidenceDirectory, 'portal-ct-ui-008-error-offline-veiculos-1440.png'));
+      console.log('Offline state verified: the browser lost connectivity during a real BFF search request.');
+    } finally {
+      await context.setOffline(false);
+    }
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Nenhum veículo encontrado' })).toBeVisible({ timeout: 15_000 });
+    console.log('Recovery verified: the same search completes after network restoration.');
     await context.close();
   } finally {
     await browser.close();
