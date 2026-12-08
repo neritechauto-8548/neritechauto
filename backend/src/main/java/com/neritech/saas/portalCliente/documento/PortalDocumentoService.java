@@ -19,7 +19,7 @@ import java.util.Set;
 public class PortalDocumentoService {
     private static final int TAMANHO_MAXIMO = 50;
     private static final Set<String> TIPOS = Set.of(
-            "COMPROVANTE_APROVACAO", "COMPROVANTE_ENTRADA", "COMPROVANTE_ENTREGA");
+            "ORCAMENTO_PUBLICADO", "COMPROVANTE_APROVACAO", "COMPROVANTE_ENTRADA", "COMPROVANTE_ENTREGA");
     private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Sao_Paulo");
 
     private static final String DOCUMENTOS = """
@@ -41,6 +41,23 @@ public class PortalDocumentoService {
                 JOIN public.veiculos v
                   ON v.id=p.veiculo_id AND v.empresa_id=p.empresa_id AND v.cliente_id=p.cliente_id
                 WHERE d.empresa_id=:empresaId AND d.conta_portal_id=:contaId AND d.vinculo_id=:vinculoId
+
+                UNION ALL
+
+                SELECT 'V-' || d.revisao_id::text,
+                       'ORCAMENTO_PUBLICADO', 'PDF do orçamento (versão ' || r.numero_revisao::text || ')',
+                       r.snapshot->>'numero', p.veiculo_id::text,
+                       COALESCE(NULLIF(BTRIM(r.snapshot->>'veiculo'), ''), 'Veículo'),
+                       NULLIF(BTRIM(r.snapshot->>'placa'), ''), d.publicado_em
+                FROM public.propostas_orcamento_documentos d
+                JOIN public.propostas_orcamento_revisoes r
+                  ON r.id=d.revisao_id AND r.proposta_id=d.proposta_id AND r.empresa_id=d.empresa_id
+                JOIN public.propostas_orcamento p
+                  ON p.id=d.proposta_id AND p.empresa_id=d.empresa_id
+                 AND p.cliente_id=:clienteId AND p.veiculo_id IS NOT NULL
+                JOIN public.veiculos v
+                  ON v.id=p.veiculo_id AND v.empresa_id=p.empresa_id AND v.cliente_id=p.cliente_id
+                WHERE d.empresa_id=:empresaId AND d.tipo='ORCAMENTO_PUBLICADO'
 
                 UNION ALL
 
@@ -141,6 +158,26 @@ public class PortalDocumentoService {
                     rs.getString("veiculo"), rs.getString("placa"), momento.atZone(ZONA_NEGOCIO).toInstant(), "PDF");
         });
         return new PortalDocumentosPaginaResposta(items, page, size, total == null ? 0 : total);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] pdfVersaoPublicada(PortalEscopo escopo, long revisaoId) {
+        return jdbc.query("""
+                SELECT d.conteudo
+                FROM public.propostas_orcamento_documentos d
+                JOIN public.propostas_orcamento p
+                  ON p.id=d.proposta_id AND p.empresa_id=d.empresa_id AND p.cliente_id=:clienteId
+                JOIN public.propostas_orcamento_revisoes r
+                  ON r.id=d.revisao_id AND r.proposta_id=d.proposta_id AND r.empresa_id=d.empresa_id
+                JOIN public.veiculos v
+                  ON v.id=p.veiculo_id AND v.empresa_id=p.empresa_id AND v.cliente_id=p.cliente_id
+                WHERE d.revisao_id=:revisaoId AND d.empresa_id=:empresaId AND d.tipo='ORCAMENTO_PUBLICADO'
+                """, new MapSqlParameterSource()
+                .addValue("clienteId", escopo.clienteId())
+                .addValue("revisaoId", revisaoId)
+                .addValue("empresaId", escopo.empresaId()),
+                (rs, row) -> rs.getBytes("conteudo")).stream().findFirst().orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Documento não encontrado neste vínculo."));
     }
 
     public static boolean tipoValido(String tipo) {

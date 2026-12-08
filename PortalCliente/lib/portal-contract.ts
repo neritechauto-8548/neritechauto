@@ -36,7 +36,7 @@ export type PortalVeiculo = {
 };
 
 export type PortalVeiculosPagina = { items: PortalVeiculo[]; page: number; size: number; total: number };
-export type PortalDocumentoTipo = 'COMPROVANTE_APROVACAO' | 'COMPROVANTE_ENTRADA' | 'COMPROVANTE_ENTREGA';
+export type PortalDocumentoTipo = 'ORCAMENTO_PUBLICADO' | 'COMPROVANTE_APROVACAO' | 'COMPROVANTE_ENTRADA' | 'COMPROVANTE_ENTREGA';
 export type PortalDocumento = {
   id: string;
   tipo: PortalDocumentoTipo;
@@ -856,7 +856,7 @@ export function normalizePortalDocumentosPage(value: unknown): PortalDocumentosP
       !Number.isSafeInteger(source.size) || (source.size as number) < 1 || (source.size as number) > 50 ||
       !Number.isSafeInteger(source.total) || (source.total as number) < 0) return null;
   const tipos = new Set<PortalDocumentoTipo>([
-    'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA',
+    'ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA',
   ]);
   const items: PortalDocumento[] = [];
   for (const raw of source.items) {
@@ -873,6 +873,7 @@ export function normalizePortalDocumentosPage(value: unknown): PortalDocumentosP
     const formato = item.formato;
     const recursoValido = typeof id === 'string' && (
       /^A-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
+      /^V-[1-9]\d{0,18}$/.test(id) ||
       /^[RE]-[1-9]\d{0,18}-[1-9]\d{0,18}$/.test(id));
     if (!recursoValido || typeof tipo !== 'string' || !tipos.has(tipo as PortalDocumentoTipo) ||
         !nome || numero === undefined || !veiculoId || !validId(veiculoId) ||

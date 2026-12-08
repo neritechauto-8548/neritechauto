@@ -4585,6 +4585,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
         Path documentsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-doc-001-filtros.png");
         Path documentsPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-doc-001-comprovante.pdf");
+        Path documentsVersionPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-doc-002-versao-original.pdf");
         Files.createDirectories(screenshot.getParent());
 
         int frontendPort;
@@ -4830,6 +4831,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_PDF", receiptPdf.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_DOCS_SCREENSHOT", documentsScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_DOCS_PDF", documentsPdf.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_DOCS_VERSION_PDF", documentsVersionPdf.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_TOKEN", tokenConvite);
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_EMAIL", oficina.email());
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_SCREENSHOT", inviteScreenshot.toString());
@@ -5041,6 +5043,29 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
             assertThat(Files.exists(documentsScreenshot)).isTrue();
             assertThat(Files.size(documentsPdf)).isGreaterThan(1000);
+            assertThat(Files.size(documentsVersionPdf)).isGreaterThan(1000);
+            byte[] pdfPersistido = jdbc.queryForObject("""
+                    SELECT d.conteudo
+                    FROM public.propostas_orcamento_documentos d
+                    JOIN public.propostas_orcamento_revisoes r
+                      ON r.id=d.revisao_id AND r.proposta_id=d.proposta_id AND r.empresa_id=d.empresa_id
+                    WHERE d.proposta_id=? AND d.tipo='ORCAMENTO_PUBLICADO' AND r.numero_revisao=1
+                    """, byte[].class, orcamentoId);
+            byte[] pdfBaixado = Files.readAllBytes(documentsVersionPdf);
+            assertThat(pdfBaixado).containsExactly(pdfPersistido);
+            String hashPersistido = jdbc.queryForObject("""
+                    SELECT d.sha256
+                    FROM public.propostas_orcamento_documentos d
+                    JOIN public.propostas_orcamento_revisoes r ON r.id=d.revisao_id
+                    WHERE d.proposta_id=? AND d.tipo='ORCAMENTO_PUBLICADO' AND r.numero_revisao=1
+                    """, String.class, orcamentoId);
+            String hashCalculado = java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(pdfPersistido));
+            assertThat(hashPersistido.trim()).isEqualTo(hashCalculado);
+            assertThatThrownBy(() -> jdbc.update("""
+                    UPDATE public.propostas_orcamento_documentos
+                    SET conteudo=decode('00','hex') WHERE proposta_id=? AND tipo='ORCAMENTO_PUBLICADO'
+                    """, orcamentoId)).hasRootCauseMessage("ERROR: Documentos de revisão publicada são imutáveis");
             assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
                     tokensDigest(tokenConvite))).isEqualTo("CONSUMIDO");
             assertThat(jdbc.queryForObject("select count(*) from vinculos_portal where empresa_id=? and cliente_id=? and email_destino_normalizado=?",

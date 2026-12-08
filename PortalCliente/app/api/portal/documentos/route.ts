@@ -3,7 +3,7 @@ import { clearPortalSession, json, portalCredential, requestBackend, safePortalE
 import { normalizePortalDocumentosPage, type PortalDocumentoTipo } from '@/lib/portal-contract';
 
 const tipos: PortalDocumentoTipo[] = [
-  'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA',
+  'ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA',
 ];
 
 function integerParam(value: string | null, fallback: number, minimum: number, maximum: number): number | null {

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { usePortalContext } from '@/components/portal-shell';
 
 const tipos: Record<PortalDocumentoTipo, string> = {
+  ORCAMENTO_PUBLICADO: 'Orçamento publicado',
   COMPROVANTE_APROVACAO: 'Comprovante de aprovação',
   COMPROVANTE_ENTRADA: 'Comprovante de entrada',
   COMPROVANTE_ENTREGA: 'Comprovante de entrega',
@@ -131,7 +132,7 @@ export default function DocumentosPage() {
       <div className="portal-page-heading">
         <p className="eyebrow">{oficina?.nome}</p>
         <h1>Documentos</h1>
-        <p className="portal-page-intro">Consulte os comprovantes que a oficina disponibilizou para seus veículos.</p>
+        <p className="portal-page-intro">Consulte os documentos que a oficina disponibilizou para seus veículos.</p>
       </div>
 
       <form className="portal-document-filters" onSubmit={submit}>
@@ -172,7 +173,7 @@ export default function DocumentosPage() {
           <span className="portal-icon-tile"><FileText size={20} /></span>
           <h2>{filters.veiculoId || filters.tipo || filters.dataDe || filters.dataAte || filters.q
             ? 'Nenhum documento corresponde aos filtros' : 'Nenhum documento disponível'}</h2>
-          <p>Comprovantes autorizados aparecerão aqui quando forem emitidos pela oficina.</p>
+          <p>Documentos autorizados aparecerão aqui quando forem publicados pela oficina.</p>
         </CardContent></Card>
       )}
       {!loading && !error && documents && documents.items.length > 0 && (

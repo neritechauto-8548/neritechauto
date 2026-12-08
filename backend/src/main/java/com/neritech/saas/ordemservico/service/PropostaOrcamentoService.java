@@ -39,9 +39,11 @@ import com.neritech.saas.empresa.service.PoliticasGeraisService;
 import com.neritech.saas.relatorios.service.JasperRelatorioService;
 import com.neritech.saas.util.DocumentoValidator;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.ArrayList;
 @Service @Transactional
 public class PropostaOrcamentoService {
     private final PropostaOrcamentoRepository propostas;
@@ -240,6 +242,7 @@ public class PropostaOrcamentoService {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("numero", proposta.getNumeroProposta());
         snapshot.put("numeroRevisao", revisao);
+        snapshot.put("clienteNome", proposta.getCliente().getNomeCompleto());
         snapshot.put("problemaRelatado", proposta.getProblemaRelatado());
         snapshot.put("totalServicos", proposta.getTotalServicos());
         snapshot.put("totalPecas", proposta.getTotalPecas());
@@ -253,6 +256,9 @@ public class PropostaOrcamentoService {
                 FROM public.empresa WHERE id = ?
                 """, String.class, proposta.getEmpresaId());
         snapshot.put("oficina", oficina);
+        String cnpjOficina = empresas.findById(proposta.getEmpresaId()).map(empresa -> empresa.getCnpj()).orElse(null);
+        snapshot.put("oficinaCnpj", cnpjOficina);
+        snapshot.put("emitidoEmPdf", publicadoEm.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
         String marca = proposta.getVeiculo().getMarca() == null ? proposta.getVeiculo().getMarcaInformada()
                 : proposta.getVeiculo().getMarca().getNome();
         String modelo = proposta.getVeiculo().getModelo() == null ? proposta.getVeiculo().getModeloInformado()
@@ -299,6 +305,95 @@ public class PropostaOrcamentoService {
                 """, String.class, revisaoId);
         jdbc.update("UPDATE public.propostas_orcamento_revisoes SET snapshot_sha256 = ? WHERE id = ?",
                 hash(jsonCanonico), revisaoId);
+        try {
+            JsonNode snapshotPersistido = objectMapper.readTree(jsonCanonico);
+            byte[] pdf = gerarPdfSnapshot(snapshotPersistido);
+            String nomeArquivo = "orcamento-" + snapshotPersistido.path("numero").asText()
+                    + "-revisao-" + revisao + ".pdf";
+            jdbc.update("""
+                    INSERT INTO public.propostas_orcamento_documentos
+                        (revisao_id, proposta_id, empresa_id, tipo, nome_arquivo, mime_type,
+                         tamanho_bytes, sha256, conteudo, publicado_em)
+                    VALUES (?, ?, ?, 'ORCAMENTO_PUBLICADO', ?, 'application/pdf', ?, ?, ?, ?)
+                    """, revisaoId, proposta.getId(), proposta.getEmpresaId(), nomeArquivo,
+                    (long) pdf.length, hashBytes(pdf), pdf, publicadoEm);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Não foi possível ler o snapshot do PDF publicado.", e);
+        }
+    }
+
+    private byte[] gerarPdfSnapshot(JsonNode snapshot) {
+        NumberFormat moeda = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+        Map<String, Object> parametros = new java.util.HashMap<>();
+        parametros.put("empresaNome", snapshot.path("oficina").asText("Oficina"));
+        parametros.put("empresaCnpj", snapshot.path("oficinaCnpj").asText(""));
+        parametros.put("numeroProposta", snapshot.path("numero").asText());
+        parametros.put("emitidoEm", snapshot.path("emitidoEmPdf").asText());
+        parametros.put("clienteNome", snapshot.path("clienteNome").asText());
+        parametros.put("veiculo", snapshot.path("veiculo").asText());
+        parametros.put("placa", snapshot.path("placa").asText(""));
+        parametros.put("problema", snapshot.path("problemaRelatado").asText(""));
+        parametros.put("totalServicos", moeda.format(decimal(snapshot, "totalServicos")));
+        parametros.put("totalPecas", moeda.format(decimal(snapshot, "totalPecas")));
+        parametros.put("totalDesconto", moeda.format(decimal(snapshot, "totalDesconto")));
+        parametros.put("totalGeral", moeda.format(decimal(snapshot, "valorTotal")));
+
+        List<JsonNode> itens = new ArrayList<>();
+        snapshot.path("itens").forEach(itens::add);
+        List<Map<String, Object>> linhas = new ArrayList<>();
+        List<JsonNode> servicosSnapshot = itens.stream()
+                .filter(item -> "SERVICO".equals(item.path("tipo").asText())).toList();
+        for (JsonNode servico : servicosSnapshot) {
+            String servicoId = servico.path("id").asText();
+            linhas.add(linhaPdf("SERVICO_TITULO", servico.path("descricao").asText(), "", "", ""));
+            linhas.add(linhaPdf("ROTULO", "", "MÃO DE OBRA", "", ""));
+            linhas.add(linhaPdf("ITEM", "", "", "Valor da mão de obra", moeda.format(decimal(servico, "valorTotal"))));
+            List<JsonNode> pecas = itens.stream().filter(item -> "PECA".equals(item.path("tipo").asText())
+                    && servicoId.equals(item.path("itemPaiId").asText())).toList();
+            if (!pecas.isEmpty()) {
+                linhas.add(linhaPdf("ROTULO", "", "PEÇAS", "", ""));
+                for (JsonNode peca : pecas) {
+                    String quantidade = decimal(peca, "quantidade").stripTrailingZeros().toPlainString();
+                    linhas.add(linhaPdf("ITEM", "", "", quantidade + "x " + peca.path("descricao").asText(),
+                            moeda.format(decimal(peca, "valorTotal"))));
+                }
+                BigDecimal subtotalPecas = pecas.stream().map(item -> decimal(item, "valorTotal"))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                linhas.add(linhaPdf("SUBTOTAL", "", "", "Subtotal peças", moeda.format(subtotalPecas)));
+            }
+            BigDecimal totalServico = decimal(servico, "valorTotal").add(pecas.stream()
+                    .map(item -> decimal(item, "valorTotal")).reduce(BigDecimal.ZERO, BigDecimal::add));
+            linhas.add(linhaPdf("TOTAL_SERVICO", "", "", "Total do serviço", moeda.format(totalServico)));
+        }
+        List<JsonNode> pecasAvulsas = itens.stream().filter(item -> "PECA".equals(item.path("tipo").asText())
+                && (item.path("itemPaiId").isMissingNode() || item.path("itemPaiId").isNull()
+                || item.path("itemPaiId").asText().isBlank())).toList();
+        if (!pecasAvulsas.isEmpty()) {
+            linhas.add(linhaPdf("OUTRAS_PECAS", "Outras peças", "", "", ""));
+            for (JsonNode peca : pecasAvulsas) {
+                String quantidade = decimal(peca, "quantidade").stripTrailingZeros().toPlainString();
+                linhas.add(linhaPdf("ITEM", "", "", quantidade + "x " + peca.path("descricao").asText(),
+                        moeda.format(decimal(peca, "valorTotal"))));
+            }
+            BigDecimal subtotal = pecasAvulsas.stream().map(item -> decimal(item, "valorTotal"))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            linhas.add(linhaPdf("SUBTOTAL", "", "", "Subtotal peças", moeda.format(subtotal)));
+        }
+        parametros.put(net.sf.jasperreports.engine.JRParameter.REPORT_LOCALE, new Locale("pt", "BR"));
+        return jasper.gerarRelatorioPdf("proposta_orcamento", parametros, linhas);
+    }
+
+    private BigDecimal decimal(JsonNode objeto, String campo) {
+        JsonNode valor = objeto.path(campo);
+        return valor.isNumber() ? valor.decimalValue() : BigDecimal.ZERO;
+    }
+
+    private String hashBytes(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public PropostaOrcamentoResponse finalizar(Long id, FinalizarPropostaOrcamentoRequest request) {

@@ -16,6 +16,10 @@ function backendPath(recursoId: string): { path: string; fileName: string } | nu
   if (delivery && validId(delivery[1]) && validId(delivery[2])) {
     return { path: `/v1/portal/veiculos/${delivery[1]}/entregas/${delivery[2]}/comprovante.pdf`, fileName: `comprovante-entrega-${delivery[2]}.pdf` };
   }
+  const publishedQuote = /^V-([1-9]\d{0,18})$/.exec(recursoId);
+  if (publishedQuote && validId(publishedQuote[1])) {
+    return { path: `/v1/portal/documentos/revisoes/${publishedQuote[1]}/pdf`, fileName: `orcamento-versao-${publishedQuote[1]}.pdf` };
+  }
   return null;
 }
 

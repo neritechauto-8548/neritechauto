@@ -21,6 +21,7 @@ async function main() {
   const receiptPdf = process.env.PORTAL_E2E_RECEIPT_PDF;
   const documentsScreenshot = process.env.PORTAL_E2E_DOCS_SCREENSHOT;
   const documentsPdf = process.env.PORTAL_E2E_DOCS_PDF;
+  const documentsVersionPdf = process.env.PORTAL_E2E_DOCS_VERSION_PDF;
   const inviteToken = process.env.PORTAL_E2E_INVITE_TOKEN;
   const inviteEmail = process.env.PORTAL_E2E_INVITE_EMAIL;
   const inviteScreenshot = process.env.PORTAL_E2E_INVITE_SCREENSHOT;
@@ -116,7 +117,7 @@ async function main() {
   const serviceStatusScreenshot = process.env.PORTAL_E2E_SERVICE_STATUS_SCREENSHOT;
   assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf && documentsScreenshot && documentsPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
-      internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
+      documentsVersionPdf && internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
       recoveryEmail && recoveryUnknownEmail && recoveryOldCredential && resetValidToken && resetExpiredToken && resetPassword &&
       resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot &&
@@ -638,15 +639,18 @@ async function main() {
     assert.match(documentsResponse.headers()['cache-control'] || '', /no-store/);
     const documents = await documentsResponse.json();
     const documentTypes = documents.items.map(item => item.tipo);
-    for (const type of ['COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA']) {
+    for (const type of ['ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA']) {
       assert(documentTypes.includes(type), `The document hub must include the issued ${type} artifact.`);
     }
-    assert(documentTypes.every(type => ['COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA'].includes(type)),
+    assert(documentTypes.every(type => ['ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA'].includes(type)),
       'The document hub must not invent unavailable document categories.');
     const approvalDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_APROVACAO');
     const receptionDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_ENTRADA');
     const deliveryDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_ENTREGA');
-    assert(approvalDocument && receptionDocument && deliveryDocument, 'The expected source documents must be available.');
+    const publishedQuoteDocument = documents.items.find(item => item.tipo === 'ORCAMENTO_PUBLICADO'
+      && item.numero === approvalDocument?.numero);
+    assert(publishedQuoteDocument && approvalDocument && receptionDocument && deliveryDocument,
+      'The expected source documents must be available.');
     const approvalDateParts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
     }).formatToParts(new Date(approvalDocument.disponibilizadoEm));
@@ -717,6 +721,20 @@ async function main() {
     const hubPdfBytes = await fs.readFile(documentsPdf);
     assert.equal(hubPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-', 'The document hub download must contain a PDF.');
     assert(hubPdfBytes.length > 1000, 'The document hub must return a non-empty rendered source PDF.');
+    assert.equal(publishedQuoteDocument.numero, approvalDocument.numero,
+      'The published proposal PDF must identify the same proposal as its decision receipt.');
+    const versionPdfResponse = await page.request.get(
+      `${baseURL}/api/portal/documentos/${encodeURIComponent(publishedQuoteDocument.id)}/pdf?download=1`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(versionPdfResponse.status(), 200, 'The published version PDF must be available through the authenticated BFF.');
+    assert.match(versionPdfResponse.headers()['content-type'] || '', /application\/pdf/i);
+    assert.match(versionPdfResponse.headers()['content-disposition'] || '', /attachment/i);
+    assert.match(versionPdfResponse.headers()['cache-control'] || '', /no-store/);
+    const versionPdfBytes = await versionPdfResponse.body();
+    assert.equal(versionPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+    assert(versionPdfBytes.length > 1000);
+    await fs.writeFile(documentsVersionPdf, versionPdfBytes);
 
     await page.goto(`${baseURL}/orcamentos`);
     await page.getByLabel('Filtrar por status').selectOption('EM_REVISAO');
@@ -803,6 +821,12 @@ async function main() {
     );
     assert.equal(foreignDocumentDownload.status(), 404,
       'A different active office link must not download the first office’s source artifact.');
+    const foreignPublishedQuotePdf = await page.request.get(
+      `${baseURL}/api/portal/documentos/${encodeURIComponent(publishedQuoteDocument.id)}/pdf?download=1`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoB } },
+    );
+    assert.equal(foreignPublishedQuotePdf.status(), 404,
+      'A different active office link must not download the published proposal PDF.');
     const foreignOfficeQuote = await page.request.get(`${baseURL}/api/portal/orcamentos/${quoteId}`, {
       headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
     });
