@@ -1982,6 +1982,107 @@
     padding:8px 11px;
   }
 }
+
+.reference-site[data-page="home"] .dark-photo-cards::before{
+  right:0;
+}
+
+.reference-site[data-page="sobre"] .about-institutional-heading{
+  width:min(calc(100% - 34px),900px);
+  margin-inline:auto;
+  padding:68px 0 36px;
+}
+.reference-site[data-page="sobre"] .about-institutional-heading .section-kicker{
+  color:var(--page-copper-text);
+}
+.reference-site[data-page="sobre"] .about-institutional-heading h1{
+  margin:12px 0 16px;
+  color:var(--page-graphite);
+  font-size:clamp(36px,4.5vw,58px);
+  line-height:1.08;
+  letter-spacing:-.04em;
+}
+.reference-site[data-page="sobre"] .about-institutional-heading p,
+.reference-site[data-page="sobre"] .about-values-intro{
+  max-width:780px;
+  color:var(--nr-copy);
+  font-size:16px;
+  line-height:1.7;
+}
+.reference-site[data-page="sobre"] .about-direction,
+.reference-site[data-page="sobre"] .about-values{
+  width:min(calc(100% - 34px),1040px);
+  margin-inline:auto;
+}
+.reference-site[data-page="sobre"] .about-direction .about-info{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;
+  margin:0;
+}
+.reference-site[data-page="sobre"] .about-info article{
+  min-height:220px;
+}
+.reference-site[data-page="sobre"] .about-info article h2{
+  margin:12px 0 10px;
+  color:#263541;
+  font-size:20px;
+}
+.reference-site[data-page="sobre"] .about-info article:nth-child(2) h2{
+  color:#fff;
+}
+.reference-site[data-page="sobre"] .about-info article .eyebrow{
+  color:var(--page-copper-text);
+  font-size:10px;
+  font-weight:750;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.reference-site[data-page="sobre"] .about-info article:nth-child(2) .eyebrow{
+  color:#F0C89B;
+}
+.reference-site[data-page="sobre"] .about-values{
+  padding:56px 0 88px;
+}
+.reference-site[data-page="sobre"] .about-values-intro{
+  margin:0 0 22px;
+  font-size:14px;
+}
+.reference-site[data-page="sobre"] .value-mosaic{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+}
+.reference-site[data-page="sobre"] .value-mosaic .value-col{
+  gap:16px;
+}
+.reference-site[data-page="sobre"] .value-mosaic article{
+  min-height:160px;
+}
+.reference-site[data-page="sobre"] .value-mosaic article h3{
+  margin:0 0 7px;
+  color:#263541;
+  font-size:15px;
+  line-height:1.35;
+}
+.reference-site[data-page="sobre"] .value-mosaic article p{
+  color:#51616F;
+  font-size:12px;
+  line-height:1.6;
+}
+@media(max-width:760px){
+  .reference-site[data-page="sobre"] .about-institutional-heading{
+    padding:48px 0 28px;
+  }
+  .reference-site[data-page="sobre"] .about-direction .about-info,
+  .reference-site[data-page="sobre"] .value-mosaic{
+    grid-template-columns:1fr;
+  }
+  .reference-site[data-page="sobre"] .about-info article{
+    min-height:auto;
+  }
+  .reference-site[data-page="sobre"] .value-mosaic article{
+    min-height:auto;
+  }
+}
 @media(max-width:600px){
   .site-header .site-logo img{width:148px;}
   .nl-site-header .nl-brand-logo{width:148px;}
@@ -2146,4 +2247,34 @@ body>.skip-link{
   section[id]{
     scroll-margin-top:82px;
   }
+}
+
+.site-environment-badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:22px;
+  padding:3px 8px;
+  border:1px solid #D8B04A;
+  border-radius:999px;
+  background:#FFF7D6;
+  color:#684B00;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.06em;
+  line-height:1;
+  white-space:nowrap;
+}
+:root[data-theme="dark"] .site-environment-badge{
+  border-color:#A47A38;
+  background:#3C3020;
+  color:#F3D39A;
+}
+.nl-trial-head{align-items:center;}
+.site-footer .footer-columns>div:not(:first-child)>a{
+  display:block;
+  margin-top:6px;
+}
+.site-footer .footer-columns>div:last-child h4:not(:first-child){
+  margin-top:14px;
 }

@@ -91,7 +91,7 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("""
                 UPDATE public.outbox_portal
                 SET proxima_tentativa_em=CURRENT_TIMESTAMP + INTERVAL '1 hour'
-                WHERE tipo_evento IN ('ALERTA_EMAIL_ALTERADO_PORTAL', 'NOTIFICACAO_OPERACIONAL_EMAIL')
+                WHERE tipo_evento IN ('ALERTA_EMAIL_ALTERADO_PORTAL', 'CONVITE_PORTAL', 'NOTIFICACAO_OPERACIONAL_EMAIL')
                   AND estado IN ('PENDENTE', 'FALHA', 'PROCESSANDO')
                   AND proxima_tentativa_em < CURRENT_TIMESTAMP + INTERVAL '1 hour'
                 """);
@@ -109,6 +109,56 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
     @AfterAll
     static void pararSmtp() {
         SMTP.close();
+    }
+
+    @Test
+    void enviaConviteAtivoUmaVezEConservaTokenCifradoNaOutbox() throws Exception {
+        String email = email("convite-ativacao");
+        ConvitePendente convite = criarConvitePendente(email);
+        String url = "https://portal.test.invalid/convite#token=" + convite.token();
+        outbox.enfileirarConvite(convite.id(), email, url);
+        long eventoId = jdbc.queryForObject("""
+                SELECT id FROM public.outbox_portal
+                WHERE tipo_evento='CONVITE_PORTAL' AND destinatario_digest=?
+                """, Long.class, tokens.hmac("OUTBOX_DESTINATARIO", email));
+        String cargaCifrada = jdbc.queryForObject(
+                "SELECT payload_cifrado FROM public.outbox_portal WHERE id=?", String.class, eventoId);
+        assertThat(cargaCifrada).doesNotContain(email, convite.token());
+
+        int mensagensAntes = SMTP.quantidadeMensagens();
+        assertThat(novoDispatcher().processarUmEventoDisponivel()).isTrue();
+        String raw = SMTP.proximaMensagem();
+        var mensagem = new jakarta.mail.internet.MimeMessage(
+                jakarta.mail.Session.getInstance(new Properties()), new ByteArrayInputStream(raw.getBytes(StandardCharsets.UTF_8)));
+        assertThat(mensagem.getSubject()).isEqualTo("Seu convite para o Portal do Cliente NERITECH AUTO");
+        assertThat(mensagem.getRecipients(jakarta.mail.Message.RecipientType.TO)[0].toString()).contains(email);
+        assertThat(mensagem.getContent().toString()).contains(url).contains("criar sua senha");
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes + 1);
+        assertThat(jdbc.queryForMap("SELECT estado,tentativas FROM public.outbox_portal WHERE id=?", eventoId))
+                .containsEntry("estado", "ENVIADA").containsEntry("tentativas", 1);
+        assertThat(novoDispatcher().processarUmEventoDisponivel()).isFalse();
+    }
+
+    @Test
+    void cancelaConviteRevogadoAntesDeEnviar() {
+        String email = email("convite-revogado");
+        ConvitePendente convite = criarConvitePendente(email);
+        outbox.enfileirarConvite(convite.id(), email,
+                "https://portal.test.invalid/convite#token=" + convite.token());
+        long eventoId = jdbc.queryForObject("""
+                SELECT id FROM public.outbox_portal
+                WHERE tipo_evento='CONVITE_PORTAL' AND destinatario_digest=?
+                """, Long.class, tokens.hmac("OUTBOX_DESTINATARIO", email));
+        jdbc.update("UPDATE public.convites_portal SET estado='REVOGADO', revogado_em=CURRENT_TIMESTAMP WHERE id=?",
+                convite.id());
+        jdbc.update("UPDATE public.vinculos_portal SET estado='REVOGADO', revogado_em=CURRENT_TIMESTAMP WHERE id=?",
+                convite.vinculoId());
+
+        int mensagensAntes = SMTP.quantidadeMensagens();
+        assertThat(novoDispatcher().processarUmEventoDisponivel()).isTrue();
+        assertThat(jdbc.queryForMap("SELECT estado,ultimo_erro_codigo FROM public.outbox_portal WHERE id=?", eventoId))
+                .containsEntry("estado", "CANCELADA").containsEntry("ultimo_erro_codigo", "CONVITE_NAO_ELEGIVEL");
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes);
     }
 
     @Test
@@ -447,7 +497,42 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
         return new VinculoOperacional(empresaId, clienteId, contaId, vinculoId, email);
     }
 
+    private ConvitePendente criarConvitePendente(String email) {
+        String cnpj = "QA" + Long.toString(System.nanoTime(), 36).toUpperCase(Locale.ROOT);
+        long empresaId = jdbc.queryForObject("""
+                INSERT INTO public.empresa (cnpj,nome_fantasia,razao_social,ativo,data_cadastro,empresa_principal)
+                VALUES (?, 'Oficina convite QA', 'Oficina convite QA', true, CURRENT_TIMESTAMP, false)
+                RETURNING id
+                """, Long.class, cnpj);
+        comAssinaturaAtiva(jdbc, empresaId);
+        GrupoUsuario grupo = grupos.save(TestDataBuilder.umGrupoUsuario().comEmpresaId(empresaId)
+                .comNome("ADMIN").build());
+        Usuario usuario = usuarios.save(TestDataBuilder.umUsuario().comEmpresaId(empresaId)
+                .comEmail(email("admin-convite")).comSenha(senhaInterna.encode("senha interna de teste"))
+                .comGrupo(grupo).build());
+        long clienteId = jdbc.queryForObject("""
+                INSERT INTO public.cliente (empresa_id,tipo_cliente,nome_completo,email,status,data_cadastro,versao)
+                VALUES (?, 'PESSOA_FISICA', 'Cliente convite QA', ?, 'ATIVO', CURRENT_TIMESTAMP, 0)
+                RETURNING id
+                """, Long.class, empresaId, email);
+        long vinculoId = jdbc.queryForObject("""
+                INSERT INTO public.vinculos_portal (empresa_id,cliente_id,email_destino_normalizado,
+                    estado,autorizado_por)
+                VALUES (?, ?, ?, 'PENDENTE_ACEITE', ?)
+                RETURNING id
+                """, Long.class, empresaId, clienteId, email, usuario.getId());
+        String token = tokens.gerar();
+        long conviteId = jdbc.queryForObject("""
+                INSERT INTO public.convites_portal
+                    (vinculo_id,finalidade,destinatario_normalizado,token_digest,estado,emitido_por,expira_em)
+                VALUES (?, 'ATIVACAO', ?, ?, 'EMITIDO', ?, CURRENT_TIMESTAMP + INTERVAL '72 hours')
+                RETURNING id
+                """, Long.class, vinculoId, email, tokens.digest(token), usuario.getId());
+        return new ConvitePendente(conviteId, vinculoId, token);
+    }
+
     private record VinculoOperacional(long empresaId, long clienteId, long contaId, long vinculoId, String email) { }
+    private record ConvitePendente(long id, long vinculoId, String token) { }
 
     private PortalOutboxDispatcher novoDispatcher() {
         return new PortalOutboxDispatcher(jdbc, tokens, protecao, json, mailSender, "portal-sender@example.invalid");

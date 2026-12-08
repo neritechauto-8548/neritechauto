@@ -9,7 +9,7 @@ Aplicação externa para clientes, separada da autenticação de funcionários, 
 | `/login` | Autentica conta externa do Portal e grava a credencial opaca em cookie HttpOnly. |
 | `/inicio` | Shell autenticado e quantidade de veículos compartilhados na oficina ativa. |
 | `/veiculos` | Lista paginada e filtrável de veículos autorizados. |
-| `/consulta`, `/historico`, `/os/[id]` | Experiência legada; integrações permanecem separadas do login novo. |
+| `/historico`, `/os/[id]` | Experiência legada autenticada; integrações permanecem separadas do login novo. |
 | `/agendamentos`, `/servicos`, `/orcamentos`, `/documentos`, `/minha-conta` | Ainda não implementadas no Portal 2.0. |
 
 O backend possui identidade externa, convites, sessão revogável, vínculos e projeção paginada de veículos. A migração de banco foi validada nos testes isolados com Testcontainers; o banco DEV não foi migrado nesta etapa. Consulte [INTEGRATION.md](./INTEGRATION.md) para contratos e limites atuais.

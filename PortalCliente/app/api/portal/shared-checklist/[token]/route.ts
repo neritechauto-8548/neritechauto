@@ -9,7 +9,14 @@ export async function GET(_request: NextRequest, context: RouteContext) {
   if (!path) return json({ message: 'Link de compartilhamento indisponível.' }, 404);
   const result = await requestBackend(path, { method: 'GET' });
   if (result.status < 200 || result.status >= 300) return json({ message: safeError(result.status) }, result.status || 503);
-  return NextResponse.json(result.data, { headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
+  const backendBody = result.data;
+  const payload = backendBody && typeof backendBody === 'object' && 'data' in backendBody
+    ? (backendBody as { data?: unknown }).data
+    : backendBody;
+  if (!payload || typeof payload !== 'object' || !('inspecao' in payload) || !Array.isArray((payload as { itens?: unknown }).itens)) {
+    return json({ message: 'A oficina retornou dados inválidos para este checklist.' }, 502);
+  }
+  return NextResponse.json(payload, { headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {

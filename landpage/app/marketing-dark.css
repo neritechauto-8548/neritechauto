@@ -406,3 +406,25 @@
 :root[data-theme="dark"] .reference-site.nl-prices-page .pricing-comparison-table .pricing-unavailable{
   color:#B1BEC9;
 }
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-institutional-heading h1,
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-direction > .heading-line,
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-values > .heading-line{
+  color:#F0F4F9;
+}
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-institutional-heading p,
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-values-intro{
+  color:#C2CFDC;
+}
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-info article h2,
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .value-mosaic article h3{
+  color:#F0F4F9;
+}
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-info article:nth-child(2) h2{
+  color:#FFFFFF;
+}
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-info article .eyebrow{
+  color:#F0C89B;
+}
+:root[data-theme="dark"] .reference-site[data-page="sobre"] .about-values .section-kicker{
+  color:#F0C89B;
+}

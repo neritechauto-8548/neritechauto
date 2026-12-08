@@ -1192,10 +1192,12 @@ async function main() {
         verifyA: async () => {
           await expect(page.locator('.portal-quote-card').first()).toBeVisible();
           await expect(page.getByText(quoteNumber, { exact: false })).toBeVisible();
-          await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toHaveCount(0);
+          await expect(page.locator('.portal-quote-card').filter({ hasText: officeSwitchQuoteBNumber })).toHaveCount(0);
         },
         verifyB: async () => {
-          await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toBeVisible();
+          const quoteBCard = page.locator('.portal-quote-card').filter({ hasText: officeSwitchQuoteBNumber });
+          await expect(quoteBCard).toHaveCount(1);
+          await expect(quoteBCard).toBeVisible();
           await expect(page.getByText(quoteNumber, { exact: false })).toHaveCount(0);
         },
       },
@@ -1207,16 +1209,21 @@ async function main() {
             has: page.locator(`a[href^="${approvalDocumentPath}"]`),
           });
           await expect(approvalDocumentCard).toHaveCount(1);
-          await expect(approvalDocumentCard.getByText(approvalDocument.numero, { exact: false })).toBeVisible();
+          await expect(approvalDocumentCard).toContainText(approvalDocument.numero);
           await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toHaveCount(0);
         },
         verifyB: async () => {
-          await expect(page.getByText(officeSwitchQuoteBNumber, { exact: false })).toBeVisible();
-          const approvalDocumentPath = `/api/portal/documentos/${encodeURIComponent(approvalDocument.id)}/pdf`;
-          const approvalDocumentCard = page.locator('.portal-document-card').filter({
-            has: page.locator(`a[href^="${approvalDocumentPath}"]`),
+          const approvalDocumentBPath = `/api/portal/documentos/${encodeURIComponent(approvalDocumentB.id)}/pdf`;
+          const approvalDocumentBCard = page.locator('.portal-document-card').filter({
+            has: page.locator(`a[href^="${approvalDocumentBPath}"]`),
           });
-          await expect(approvalDocumentCard).toHaveCount(0);
+          await expect(approvalDocumentBCard).toHaveCount(1);
+          await expect(approvalDocumentBCard).toContainText(officeSwitchQuoteBNumber);
+          const approvalDocumentAPath = `/api/portal/documentos/${encodeURIComponent(approvalDocument.id)}/pdf`;
+          const approvalDocumentACard = page.locator('.portal-document-card').filter({
+            has: page.locator(`a[href^="${approvalDocumentAPath}"]`),
+          });
+          await expect(approvalDocumentACard).toHaveCount(0);
         },
       },
       {

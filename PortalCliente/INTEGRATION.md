@@ -24,7 +24,7 @@ A troca de oficina limpa os dados montados na área principal e valida novamente
 
 ## Rotas legadas e integrações pendentes
 
-`/consulta`, `/historico`, `/os/[id]` e checklist compartilhado pertencem ao fluxo legado e continuam com suas rotas e configurações existentes. Não devem ser usados como prova de autenticação ou homologação do Portal 2.0.
+`/historico`, `/os/[id]` e checklist compartilhado pertencem ao fluxo legado e continuam disponíveis conforme suas rotas existentes. A consulta pública de OS por código foi removida do Portal. Rotas legadas não devem ser usadas como prova de autenticação ou homologação do Portal 2.0.
 
 Ainda faltam os contratos e telas de agendamento, serviços/histórico, detalhe/histórico do veículo, orçamento e decisão, documentos, perfil/notificações/privacidade, além das respectivas regras de autorização, persistência e efeitos no SaaS. A seleção de oficina e a listagem de veículos são a única projeção de negócio do Portal 2.0 neste checkpoint.
 
@@ -32,7 +32,7 @@ Ainda faltam os contratos e telas de agendamento, serviços/histórico, detalhe/
 
 `PORTAL_BACKEND_URL` é uma variável server-side. Em desenvolvimento local, pode usar `http://localhost` conforme a configuração local; fora de localhost, o BFF exige HTTPS. Não use `NEXT_PUBLIC_` para endpoints internos, credenciais ou chaves.
 
-As variáveis `PORTAL_CUSTOMER_HISTORY_ENDPOINT`, `PORTAL_CUSTOMER_DETAIL_ENDPOINT`, `PORTAL_CUSTOMER_APPROVE_ENDPOINT`, `PORTAL_CUSTOMER_REVISION_ENDPOINT` e `PORTAL_PUBLIC_LOOKUP_ENDPOINT` se aplicam somente aos handlers legados já existentes. `PORTAL_CUSTOMER_LOGIN_ENDPOINT` não é usado pelo novo login e deve ser removido de configurações locais antigas.
+As variáveis `PORTAL_CUSTOMER_HISTORY_ENDPOINT`, `PORTAL_CUSTOMER_DETAIL_ENDPOINT`, `PORTAL_CUSTOMER_APPROVE_ENDPOINT` e `PORTAL_CUSTOMER_REVISION_ENDPOINT` se aplicam somente aos handlers legados já existentes. `PORTAL_CUSTOMER_LOGIN_ENDPOINT` não é usado pelo novo login e deve ser removido de configurações locais antigas.
 
 ## Validação e limites
 

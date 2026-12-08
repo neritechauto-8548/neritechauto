@@ -18,7 +18,7 @@ import { InputMaskModule } from 'primeng/inputmask';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ClientesService, ClienteRequestDTO, ClienteResponseDTO } from '../cliente/cliente.service';
 import { TipoCliente, StatusCliente, TipoContato, TipoEndereco, TipoDocumento, ContatoClienteRequest, ContatoClienteResponse, EnderecoClienteRequest, EnderecoClienteResponse, DocumentoClienteRequest, DocumentoClienteResponse, getTipoContatoOptions, TipoContatoLabels, getStatusClienteOptions, StatusClienteLabels,
-  Sexo, EstadoCivil, OrigemCliente, getSexoOptions, getEstadoCivilOptions, getOrigemClienteOptions
+  Sexo, EstadoCivil, OrigemCliente, getSexoOptions, getEstadoCivilOptions, getOrigemClienteOptions, PortalVinculoClienteResponse
 } from '../models/cliente.models';
 import { VeiculoService } from '../../veiculo/veiculo/veiculo.service';
 import { CadastroVeiculo } from '../../veiculo/cadastro-veiculo/cadastro-veiculo';
@@ -106,6 +106,31 @@ export class CadastroCliente implements OnInit {
       { label: 'Veículos' }
   ];
   savedClienteId: string | number | null = null;
+  versaoCliente: number | null = null;
+  emailPortalCadastro = '';
+  vinculosPortal: PortalVinculoClienteResponse[] = [];
+  portalLoading = false;
+  portalSending = false;
+  portalError = '';
+
+  get canManagePortalAccess(): boolean {
+    return !this.isUxPreview && !this.modalMode && !this.emPainelOS && !!this.savedClienteId
+      && (!!this.permissionsService.getPermission('CLIENTE_EDITAR')
+        || !!this.permissionsService.getPermission('perm_cliente_editar_clientes')
+        || !!this.permissionsService.getPermission('ADMIN'));
+  }
+
+  get vinculoPortalAtual(): PortalVinculoClienteResponse | null {
+    const email = this.emailPortalCadastro.trim().toLocaleLowerCase('pt-BR');
+    return this.vinculosPortal.find(vinculo => vinculo.email.trim().toLocaleLowerCase('pt-BR') === email
+      && vinculo.estado !== 'REVOGADO') ?? null;
+  }
+
+  get canSendPortalInvite(): boolean {
+    return this.canManagePortalAccess && !!this.emailPortalCadastro.trim()
+      && Number.isInteger(this.versaoCliente) && this.versaoCliente! >= 0
+      && !this.portalLoading && !this.portalSending && !this.vinculoPortalAtual;
+  }
 
   tiposPessoa = ['Física', 'Jurídica'];
   situacoes = getStatusClienteOptions();
@@ -514,6 +539,7 @@ export class CadastroCliente implements OnInit {
         this.loadContatos(id);
         this.loadEnderecos(id);
         this.loadVeiculos(id);
+        this.loadVinculosPortal(id);
       },
       error: (err) => {
         this.isLoadingClient = false;
@@ -525,6 +551,8 @@ export class CadastroCliente implements OnInit {
   }
 
   patchModel(data: ClienteResponseDTO) {
+    this.versaoCliente = Number.isInteger(data.versao) ? data.versao! : null;
+    this.emailPortalCadastro = data.email || '';
     this.model.tipoPessoa = (data.tipoCliente === 'PESSOA_JURIDICA') ? 'Jurídica' : 'Física';
     this.model.situacao = (data.status as StatusCliente) || StatusCliente.ATIVO;
     this.model.origemCliente = data.origemCliente as OrigemCliente || null;
@@ -568,6 +596,71 @@ export class CadastroCliente implements OnInit {
     this.model.alertaLgpd = data.alertaLgpd ?? false;
     this.model.autorizacaoLgpd = data.autorizacaoLgpd ?? null;
 
+  }
+
+  private loadVinculosPortal(id: string | number): void {
+    if (!this.canManagePortalAccess) return;
+    this.portalLoading = true;
+    this.portalError = '';
+    this.clientesService.listarVinculosPortal(id).subscribe({
+      next: vinculos => {
+        this.vinculosPortal = Array.isArray(vinculos) ? vinculos : [];
+        this.portalLoading = false;
+      },
+      error: () => {
+        this.portalLoading = false;
+        this.portalError = 'Não foi possível consultar os acessos ao Portal. Tente atualizar.';
+      },
+    });
+  }
+
+  atualizarVinculosPortal(): void {
+    if (this.savedClienteId) this.loadVinculosPortal(this.savedClienteId);
+  }
+
+  enviarConvitePortal(): void {
+    if (!this.canSendPortalInvite || !this.savedClienteId || this.versaoCliente === null) return;
+    const email = this.emailPortalCadastro.trim().toLocaleLowerCase('pt-BR');
+    this.confirmationService.confirm({
+      title: 'Enviar convite para o Portal do Cliente?',
+      message: `O convite concederá acesso ao cadastro deste cliente e aos dados da oficina vinculados a ele. O link será enviado para ${email} e a pessoa definirá a própria senha.`,
+      confirmText: 'Enviar convite', cancelText: 'Cancelar', type: 'info', icon: 'mail',
+    }).subscribe(confirmado => {
+      if (!confirmado || !this.savedClienteId || this.versaoCliente === null) return;
+      this.portalSending = true;
+      this.clientesService.criarConvitePortal(this.savedClienteId, email, this.versaoCliente).subscribe({
+        next: convite => {
+          this.portalSending = false;
+          this.messageService.add({
+            severity: 'success', summary: 'Convite registrado',
+            detail: convite.estadoEnvio === 'PENDENTE_ENVIO'
+              ? `O convite para ${email} entrou na fila de envio.`
+              : `O convite para ${email} foi processado.`,
+          });
+          this.loadVinculosPortal(this.savedClienteId!);
+        },
+        error: erro => {
+          this.portalSending = false;
+          this.messageService.add({
+            severity: 'error', summary: 'Não foi possível enviar o convite',
+            detail: erro?.status === 409
+              ? 'Já existe convite pendente ou vínculo para este cliente e e-mail. Atualize os acessos.'
+              : erro?.status === 422
+                ? 'Salve e confirme o e-mail principal do cadastro antes de enviar o convite.'
+                : 'Confira a permissão de edição do cliente e tente novamente.',
+          });
+        },
+      });
+    });
+  }
+
+  portalEstadoLabel(estado: PortalVinculoClienteResponse['estado']): string {
+    switch (estado) {
+      case 'PENDENTE_ACEITE': return 'Aguardando aceite';
+      case 'ATIVO': return 'Acesso ativo';
+      case 'SUSPENSO': return 'Acesso suspenso';
+      case 'REVOGADO': return 'Acesso revogado';
+    }
   }
 
   loadContatos(id: string | number) {
@@ -1043,6 +1136,9 @@ export class CadastroCliente implements OnInit {
     if (this.isEditMode && this.savedClienteId) {
       this.clientesService.update(this.savedClienteId, dto).subscribe({
         next: (res) => {
+          this.versaoCliente = Number.isInteger(res.versao) ? res.versao! : this.versaoCliente;
+          this.emailPortalCadastro = res.email || '';
+          this.loadVinculosPortal(this.savedClienteId!);
           if (this.modalMode) {
              this.salvarDadosAdicionais(this.savedClienteId!, true);
           } else {
@@ -1064,7 +1160,10 @@ export class CadastroCliente implements OnInit {
           next: (res: ClienteResponseDTO) => {
             const id = (res as any).id ?? null;
             this.savedClienteId = id;
+            this.versaoCliente = Number.isInteger(res.versao) ? res.versao! : null;
+            this.emailPortalCadastro = res.email || '';
             if (id) this.isEditMode = true;
+            if (id) this.loadVinculosPortal(id);
 
             if (this.modalMode) {
               if (id) this.salvarDadosAdicionais(id, true);

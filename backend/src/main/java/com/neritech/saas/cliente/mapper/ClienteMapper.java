@@ -93,6 +93,7 @@ public class ClienteMapper {
         ClienteResponse r = new ClienteResponse();
         r.setId(c.getId());
         r.setEmpresaId(c.getEmpresaId());
+        r.setVersao(c.getVersao());
         r.setTipoCliente(c.getTipoCliente());
         r.setNomeCompleto(c.getNomeCompleto());
         r.setNomeFantasia(c.getNomeFantasia());

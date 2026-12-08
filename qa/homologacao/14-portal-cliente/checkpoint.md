@@ -1274,3 +1274,93 @@
 - **Resultado:** `CT-NOT-005 APROVADO` **em DEV** para respeito às preferências operacionais e classificação/envio da manutenção. A prova usa SMTP loopback de teste; não atesta credenciais, entrega ou disponibilidade de provedor externo em HML/PRD. Nenhum ambiente HML/PRD foi acessado.
 - **Totais:** **163/169 critérios aplicáveis APROVADOS (96,4%)**, 5 PENDENTES, 1 BLOQUEADO, 2 NÃO APLICÁVEIS e 0 REPROVADOS (171 controles). Design System 8/128 (6,3%); telas integrais 0/7. Permanecem pendentes CT-UI-006/007 e CT-OPS-001/003/004; CT-SEC-006 segue BLOQUEADO. Parecer geral DEV permanece **NO-GO**; HML/PRD não homologados.
 - **Evidência:** `evidencias/l17-ct-not-005-preferencia-email-manutencao.md`; [Backend CI 48082702534](https://github.com/neritechauto-8548/neritechauto/actions/runs/48082702534).
+
+### L18 — reconciliação da matriz por tela com L17, 08/12/2026
+
+- SHA de referência: `0c327f3a8ce76780eb653900375af05bd325676b`, branch `neritech/master`; alterações locais preservadas, sem commit ou push.
+- Auditoria determinística da matriz de rastreabilidade: 171 CT; 163 aprovados de 169 aplicáveis, 5 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados. CT-NOT-005 continua aprovado somente em DEV conforme evidência L17; SMTP loopback não comprova provedor externo.
+- Corrigida a matriz de acompanhamento por tela, que ainda refletia o consolidado L10: Minha conta passou de 16/17 para 17/17 CT diretos; consolidado passou de 161/169 e 7 pendentes para 163/169 e 5 pendentes. Nenhum status da matriz de rastreabilidade foi alterado.
+- Telas integrais continuam 0/7. Pendências confirmadas: CT-UI-006, CT-UI-007, CT-OPS-001, CT-OPS-003 e CT-OPS-004; CT-SEC-006 permanece bloqueado por proxy HML não disponível no ambiente DEV. HML/PRD não acessados.
+- Próximo passo: avançar controles DEV independentes; a conta QA local foi criada após autorização e validação do banco DEV, sem alterar o e-mail principal do cliente.
+
+### L19 — acesso QA local ao Portal para cliente josilene, 08/12/2026
+
+- Alvo confirmado antes da gravação: perfil `dev`, banco `nerisys` em `127.0.0.1:5434`, PostgreSQL local; nenhuma instância compartilhada foi criada e Docker local não foi usado.
+- Criada a conta sintética `qa.portal.dev@example.invalid` (`contas_portal.id=1`, estado `ATIVA`, nome `QA Portal DEV - Josilene`) e vínculo ativo (`vinculos_portal.id=1`) à empresa 12/cliente 11 (`josilene`). O cliente estava ativo e sem e-mail principal; esse cadastro não foi alterado.
+- A senha usa Argon2id e foi entregue ao responsável nesta conversa; não foi salva no repositório. `email_verificado_em` permaneceu nulo. O endereço `.invalid` não recebe mensagens e nenhum convite foi enviado.
+- A gravação inseriu auditoria QA (`CONTA_QA_PORTAL_CRIADA` e `VINCULO_QA_PORTAL_CRIADO`, ator `SISTEMA`); `autorizado_por=19` identifica o único usuário DEV ativo da empresa 12 com `CLIENTE_EDITAR`. O vínculo ativo é uma provisão de homologação local e não comprova aceite do cliente, posse de e-mail ou identidade real.
+- Autenticação real no backend DEV: `POST /api/v1/portal/auth/login` retornou HTTP 200 e sessão com uma oficina; logout de verificação confirmado. Nenhuma alteração de status da matriz de homologação decorre deste acesso QA.
+
+### L20 — retirada da consulta pública de OS por código, 08/12/2026
+
+- Por solicitação do responsável, removidos a rota `/consulta`, o formulário exclusivo e o BFF `/api/portal/consulta`; retirados os links correspondentes do login, cabeçalho, estado vazio do histórico e página 404. O logotipo retorna à raiz, que encaminha para `/inicio` com sessão ou `/login` sem sessão.
+- Removidos dos arquivos versionados a configuração da consulta pública e a descrição da rota. `/historico`, `/os/[id]` e as telas autenticadas do Portal 2.0 permanecem disponíveis.
+- Nenhum dado, banco, API do backend ou ambiente foi alterado. Critérios da matriz permanecem sem mudança; `git diff --check` passou. Build e teste de navegador não foram executados neste lote.
+
+### L21 — refatoração visual da tela Início do Portal, 08/12/2026
+
+- **Base:** `neritech/master`, SHA `0c327f3a`. Escopo restrito à página `/inicio` e estilos próprios; alterações preexistentes permanecem preservadas. Nenhum menu, rota, contrato, integração, banco ou credencial foi alterado.
+- **Referências aplicadas:** Notion D05 para saudação, resumo de veículos/serviços/agendamentos/orçamentos, histórico, atalho de agendamento e contato disponível; DS-10 para grid adaptativo; DS-16.1 para tokens Slate Premium; composição com Card/Button existentes e Tabler. Skills locais usadas: `neritech-design` 1.1.0, `neritech-portal` 2.0.0, `shadcn` e `frontend-testing-debugging`.
+- **Implementação:** métricas resumidas em primeiro plano; acompanhamento de próximo agendamento e serviço em seção própria; histórico e contato agrupados; aviso de privacidade e atualização no rodapé; CTA de agendamento em destaque. Estados de carregamento/erro e dados continuam vindo dos mesmos endpoints. Layout adapta 3/2/1 coluna sem mudar navegação.
+- **Validação:** typecheck focado na página e importações passou. Typecheck global e o tsconfig isolado continuam bloqueados por referências geradas obsoletas de `.next` a `/consulta` e `/api/portal/consulta`, removidas em L20; nenhum erro foi apontado na página refatorada. Playwright isolado recebeu `/inicio` → `/login` porque não carrega a sessão autenticada da captura; duas respostas 401 foram observadas. Sem captura autenticada nem prova de interação na tela. `git diff --check` passou.
+- **Limites:** nenhuma suíte de testes foi executada; nenhum CT ou percentual foi promovido. Não houve escrita no banco `nerisys`, uso de Docker ou acesso a HML/PRD. Sem commit.
+
+### L22 — aplicação do símbolo de marca validado no DEV, 08/12/2026
+
+- **Autorização:** o responsável validou o kit para uso nesta interface DEV apesar do NO-GO de produção. Isso não altera o status do Notion, do Brand Kit ou de HML/PRD.
+- **Implementação:** conectado ao cabeçalho do Portal o símbolo já existente em `landpage/public/neritech-logo.svg`, composto com o wordmark institucional; forma original preservada e cores resolvidas pelos tokens `--ds-brand-institutional`, `--ds-text-inverse` e `--ds-brand-logo-accent`. O componente compartilhado também mantém o mesmo conjunto na marca móvel de autenticação. Nenhum arquivo do Site foi alterado.
+- **Validação:** `git diff --check` passou. Não rodei build, teste ou navegador neste incremento; as verificações autenticadas da tela permanecem pendentes. Nenhum dado, banco ou ambiente foi alterado. Sem commit.
+
+### L23 — sidebar desktop e ajuste do logotipo do Portal, 08/12/2026
+
+- **Implementação DEV:** o app shell agora ocupa a largura da tela; sidebar de 264px alinhada à borda esquerda em desktop, fixa visualmente durante a rolagem sob o cabeçalho, com ícones Tabler de 20px e os sete itens/estados de rota existentes. O breakpoint intermediário preserva 190px e o menu móvel continua horizontal.
+- **Marca:** símbolo ampliado para 36px e alinhado ao wordmark no cabeçalho. Tokens de marca claros/escuros e conteúdo do menu preservados.
+- **Validação e limites:** `git diff --check` executado; sem build, testes ou navegador. Nenhum status CT foi promovido; NO-GO para produção permanece. Sem alteração de dados/banco ou commit.
+
+### L24 — correção do logotipo pelo Brand Kit v0.2.0-rc1, 08/12/2026
+
+- **Correção:** após apontamento do responsável, substituída a composição improvisada e o SVG antigo da Landing Page pelas artes oficiais do kit indicado: `horizontal-positiva.svg` no tema claro e `horizontal-negativa.svg` no tema escuro. O lettering vetorial e o símbolo Essential 03C ficam preservados como entregues no kit.
+- **Implementação:** `Brand` agora exibe os SVGs oficiais versionados, com a largura ajustada para o cabeçalho desktop e reduções em telas menores. O tema explícito, a preferência do sistema e o modo inverso continuam cobertos. Nenhum arquivo do Site foi alterado.
+- **Validação e limites:** cópias comparadas com os SVGs fonte do kit e `git diff --check` executado. Não rodei build, testes ou navegador. O uso segue autorizado somente no DEV; `productionReady=false` e NO-GO de produção do Brand Kit permanecem. Sem alteração no Notion, dados, banco ou commit.
+
+### L25 — identidade e texto da tela de acesso, 08/12/2026
+
+- **Copy:** título da entrada atualizado para “Acompanhe seu atendimento.” e descrição para indicar serviços, orçamentos, agendamentos e documentos que a oficina compartilha. O rodapé explicativo deixou de repetir o nome da marca.
+- **Marca:** o lockup horizontal oficial agora aparece acima do conteúdo de autenticação também em desktop, com o símbolo 03C e o logotipo NERITECH AUTO; o layout móvel mantém a marca e o espaçamento responsivo.
+- **Validação e limites:** `git diff --check` passou. Não rodei build, teste ou navegador. Alteração visual apenas no Portal DEV; NO-GO de produção permanece. Sem alteração de dados/banco ou commit.
+
+### L26 — menu lateral expansível e recolhível, 08/12/2026
+
+- **Implementação DEV:** o menu do Portal ganhou controle de recolher/expandir. No desktop, a barra passa de 264/190px para 76px, mantendo os ícones; ao expandir, os rótulos voltam. Na faixa móvel, a barra horizontal existente conserva o controle e os itens em modo ícone quando recolhida.
+- **Acessibilidade e comportamento:** controle por botão com nome acessível, estado `aria-expanded`, foco visível global e rótulos/`title` nos links mesmo quando recolhidos. Rotas, ícones e indicação de página atual foram preservados.
+- **Validação e limites:** revisão estática e `git diff --check`; sem build, teste ou navegador. NO-GO de produção permanece. Sem alteração de dados/banco, Docker ou commit.
+
+### L27 — remoção do título da tela de login, 08/12/2026
+
+- **Implementação DEV:** removido o título visual “Acompanhe seu atendimento.” da tela de login, mantendo a descrição, marca, formulário e títulos das demais telas de autenticação.
+- **Validação e limites:** `git diff --check` passou. Sem build, testes ou navegador. Sem alteração de rotas, dados, banco ou commit.
+
+### L28 — link de recuperação abaixo da orientação de acesso, 08/12/2026
+
+- **Implementação DEV:** “Esqueci minha senha” agora fica em uma linha própria, centralizada abaixo do aviso de que a oficina fornece o acesso.
+- **Validação e limites:** `git diff --check` passou. Sem build, teste ou navegador. Sem alteração de rota, dados, banco ou commit.
+
+### L29 — selo de ambiente junto ao seletor de tema, 08/12/2026
+
+- **Implementação DEV:** removido o selo fixo do canto superior esquerdo do layout global. O indicador `DEV`/`HML` agora aparece agrupado junto ao seletor de tema no cabeçalho autenticado do Portal; ambientes sem etiqueta continuam sem selo.
+- **Validação e limites:** `git diff --check` passou. Sem build, teste ou navegador. Sem alteração de dados/banco ou commit.
+
+### L30 — controle da sidebar fixo na base, 08/12/2026
+
+- **Implementação DEV:** ação de recolher/expandir movida para a base da sidebar e fixada visivelmente durante a rolagem do menu. Em estado recolhido, clicar em qualquer item com ícone expande a barra e navega para a rota selecionada.
+- **Validação e limites:** revisão estática e `git diff --check`; sem build, teste ou navegador. Sem alteração de rotas, dados, banco, Docker ou commit.
+
+### L31 — favicon padrão da marca no Portal, 08/12/2026
+
+- **Implementação DEV:** substituído o ícone antigo de carro por `design/brand/v0.2.0-rc1/icons/favicon.svg` em `PortalCliente/app/icon.svg`. A convenção do Next.js detecta esse arquivo e gera a referência do ícone para a aba sem configuração extra de metadata.
+- **Validação e limites:** hash do ícone do Portal confere com a fonte oficial do Brand Kit e `git diff --check` passou. Sem build, teste ou navegador; sem commit. O uso segue restrito ao DEV, mantendo NO-GO de produção.
+
+### L32 — controle de tema por ícone sem lista, 08/12/2026
+
+- **Implementação DEV:** seletor nativo substituído por botão Tabler com ícone do tema ativo. Clique percorre Sistema → Claro → Escuro → Sistema; a preferência continua persistida pelo provider existente, sem abrir lista.
+- **Acessibilidade e validação:** botão possui nome acessível e tooltip com tema atual/próximo, suporta foco e teclado. `git diff --check` passou; sem build, testes ou navegador. Sem alteração de regra, dados, banco ou commit.

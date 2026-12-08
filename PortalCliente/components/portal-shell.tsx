@@ -3,11 +3,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { IconBell, IconCalendar, IconCar, IconFileText, IconFiles, IconHome, IconLogout, IconRefresh, IconUser, IconTool } from '@tabler/icons-react';
+import { IconBell, IconCalendar, IconCar, IconChevronLeft, IconChevronRight, IconFileText, IconFiles, IconHome, IconLogout, IconRefresh, IconUser, IconTool } from '@tabler/icons-react';
 import type { PortalOficina, PortalSessao } from '@/lib/portal-contract';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ThemeSelect } from '@/components/theme-select';
+import { ThemeSwitcher } from '@/components/theme-control';
+import { Brand } from '@/components/brand';
 
 type PortalContextValue = {
   sessao: PortalSessao | null;
@@ -33,7 +34,7 @@ const navigation = [
   { href: '/conta', label: 'Minha conta', icon: IconUser },
 ];
 
-export function PortalShell({ children }: { children: React.ReactNode }) {
+export function PortalShell({ children, ambiente }: { children: React.ReactNode; ambiente?: 'DEV' | 'HML' }) {
   const pathname = usePathname();
   const router = useRouter();
   const [sessao, setSessao] = useState<PortalSessao | null>(null);
@@ -41,6 +42,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [selecionando, setSelecionando] = useState(false);
+  const [menuRecolhido, setMenuRecolhido] = useState(false);
 
   useEffect(() => {
     let ativo = true;
@@ -133,11 +135,12 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       <div className="portal-app">
         <a className="portal-skip-link" href="#portal-main-content">Pular para o conteúdo principal</a>
         <header className="portal-app-header">
-          <Link className="brand" href="/inicio" aria-label="NERITECH AUTO — início">
-            <span>NERITECH</span><span>AUTO</span>
-          </Link>
+          <Brand href="/inicio" />
           <div className="portal-header-actions">
-            <ThemeSelect />
+            <div className="portal-theme-group">
+              {ambiente && <span className="portal-environment-badge" aria-label={`Ambiente ${ambiente}`}>{ambiente}</span>}
+              <ThemeSwitcher />
+            </div>
             {sessao && sessao.oficinas.length > 1 && (
               <label className="office-select-field">
                 <span>Oficina</span>
@@ -167,14 +170,26 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
         </header>
-        <div className="portal-app-body">
+        <div className={cn('portal-app-body', menuRecolhido && 'portal-app-body-collapsed')}>
           <nav className="portal-nav" aria-label="Navegação do Portal">
-            {navigation.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
-                className={`portal-nav-link${pathname === href ? ' is-active' : ''}`}>
-                <Icon size={18} aria-hidden="true" /><span>{label}</span>
-              </Link>
-            ))}
+            <div className="portal-nav-links" id="portal-nav-links">
+              {navigation.map(({ href, label, icon: Icon }) => (
+                <Link key={href} href={href} aria-label={label} title={menuRecolhido ? label : undefined}
+                  aria-current={pathname === href ? 'page' : undefined}
+                  className={`portal-nav-link${pathname === href ? ' is-active' : ''}`}
+                  onClick={() => { if (menuRecolhido) setMenuRecolhido(false); }}>
+                  <Icon size={20} aria-hidden="true" /><span className="portal-nav-label">{label}</span>
+                </Link>
+              ))}
+            </div>
+            <button type="button" className="portal-nav-toggle"
+              aria-label={menuRecolhido ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+              aria-controls="portal-nav-links" aria-expanded={!menuRecolhido}
+              title={menuRecolhido ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+              onClick={() => setMenuRecolhido((recolhido) => !recolhido)}>
+              {menuRecolhido ? <IconChevronRight size={20} aria-hidden="true" /> : <IconChevronLeft size={20} aria-hidden="true" />}
+              <span className="portal-nav-toggle-label">{menuRecolhido ? 'Expandir menu' : 'Recolher menu'}</span>
+            </button>
           </nav>
           <main id="portal-main-content" tabIndex={-1} className="portal-main" key={oficina?.vinculoId ?? 'sem-oficina'}>
             {carregando ? <div className="portal-status" role="status"><IconRefresh size={18} />Validando sua sessão…</div> : null}

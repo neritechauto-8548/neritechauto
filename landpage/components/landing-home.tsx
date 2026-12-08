@@ -2,8 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight, BarChart3, CalendarDays, Check, ClipboardCheck, ClipboardList,
-  FileText, Package, ShieldCheck, Sparkles, Users, Wallet, Wrench,
-  MessageCircle, Boxes, CircleCheck, Smartphone, Search
+  FileText, Package, ShieldCheck, Users, Wallet, Wrench,
+  MessageCircle, Boxes, CircleCheck, Smartphone
 } from 'lucide-react';
 import { FAQ } from '@/components/faq';
 import { PatioBoard } from '@/components/marketing-visuals';
@@ -52,7 +52,7 @@ export function LandingHome() {
       </div></div>
     </section>
     <section className="nr-metrics nl-container" aria-label="Etapas da jornada"><div><strong>01 · ATENDIMENTO</strong><span>Clientes, veículos e agenda</span></div><div><strong>02 · EXECUÇÃO</strong><span>Orçamentos, OS e gestão de pátio</span></div><div><strong>03 · RESULTADOS</strong><span>Estoque, financeiro e indicadores</span></div></section>
-    <section className="nr-statement"><div className="nr-decor nr-decor-one"><Wrench/></div><div className="nr-decor nr-decor-two"><ClipboardCheck/></div><div className="nr-decor nr-decor-three"><BarChart3/></div><div className="nr-decor nr-decor-four"><Sparkles/></div><h2>A oficina evoluiu, seu sistema de gestão<br/>também precisa evoluir.</h2></section>
+    <section className="nr-statement"><div className="nr-decor nr-decor-one"><Wrench/></div><div className="nr-decor nr-decor-two"><ClipboardCheck/></div><div className="nr-decor nr-decor-three"><BarChart3/></div><div className="nr-decor nr-decor-four"><ClipboardList/></div><h2>A oficina evoluiu, seu sistema de gestão<br/>também precisa evoluir.</h2></section>
 
     <section className="nr-section nr-features nl-container">
       <div className="nr-center-heading"><span className="nr-eyebrow">POTENCIALIZE O SEU DIA A DIA</span><h2>Possuímos tudo o que você precisa para <em>potencializar sua oficina</em></h2></div>
@@ -71,8 +71,6 @@ export function LandingHome() {
 
     <section className="nr-dark-showcase">
       <div className="nl-container">
-        <div className="nr-center-heading nr-on-dark"><span className="nr-eyebrow">INTELIGÊNCIA ARTIFICIAL</span><h2>Encontre o que importa, <br/>sem perder tempo.</h2><p>O assistente, quando habilitado, pode ajudar a consultar informações disponíveis, sempre com revisão humana.</p></div>
-        <div className="nr-ai-search"><div><Search size={19}/> Pesquise por OS, cliente, veículo ou informação da operação <span>Busca ilustrativa</span></div><div className="nr-ai-example"><Sparkles size={20}/> “Quais serviços precisam da minha atenção hoje?”</div></div>
         <div className="nr-patio-content"><div className="nr-patio-copy"><span className="nr-eyebrow">GESTÃO DE PÁTIO EM TEMPO REAL</span><h2>Controle o pátio da sua oficina<br/>da melhor maneira.</h2><p>Uma tela interna para visualizar etapas, responsáveis e ordens de serviço. Consulte também o Kanban em tela cheia.</p><Link href="/funcionalidades#patio" className="nr-text-link nr-link-light">Conhecer Gestão de Pátio <ArrowRight size={17}/></Link></div><div className="nr-patio-visual"><PatioBoard/></div></div>
         <div className="nr-checklist"><div><span className="nr-eyebrow">INSPEÇÕES E DIAGNÓSTICOS</span><h2>Checklist personalizado, feito para a rotina da oficina.</h2><p>Organize avaliações e registros de serviços, conforme as funcionalidades disponíveis.</p><ul><li><Check size={17}/> Registros vinculados ao veículo</li><li><Check size={17}/> Etapas de verificação</li><li><Check size={17}/> Histórico do atendimento</li></ul></div><div className="nr-checklist-visual"><ClipboardCheck size={54}/><strong>Inspeção digital</strong><span>Prévia ilustrativa</span></div></div>
       </div>

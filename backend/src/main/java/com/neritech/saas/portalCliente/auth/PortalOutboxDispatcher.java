@@ -15,6 +15,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -27,6 +28,7 @@ public class PortalOutboxDispatcher {
     private static final int MAX_TENTATIVAS = 5;
     private static final int TAMANHO_LOTE = 20;
     private static final String TIPO_AVISO_EMAIL_ALTERADO = "ALERTA_EMAIL_ALTERADO_PORTAL";
+    private static final String TIPO_CONVITE = "CONVITE_PORTAL";
     private static final String TIPO_NOTIFICACAO_OPERACIONAL = "NOTIFICACAO_OPERACIONAL_EMAIL";
     private static final java.util.Set<String> FINALIDADES_OPERACIONAIS = java.util.Set.of(
             "AGENDAMENTO", "ORCAMENTO", "SERVICO", "RETIRADA", "MANUTENCAO");
@@ -65,7 +67,8 @@ public class PortalOutboxDispatcher {
         if (evento == null) return false;
         try {
             if (!enviar(evento)) {
-                cancelar(evento, "OPERACIONAL_NAO_ELEGIVEL");
+                cancelar(evento, TIPO_CONVITE.equals(evento.tipoEvento())
+                        ? "CONVITE_NAO_ELEGIVEL" : "OPERACIONAL_NAO_ELEGIVEL");
                 return true;
             }
             int atualizadas = jdbc.update("""
@@ -87,11 +90,12 @@ public class PortalOutboxDispatcher {
                 WITH candidato AS (
                     SELECT id
                     FROM public.outbox_portal
-                    WHERE tipo_evento IN (?, ?)
+                    WHERE tipo_evento IN (?, ?, ?)
                       AND estado IN ('PENDENTE','FALHA','PROCESSANDO')
                       AND proxima_tentativa_em <= CURRENT_TIMESTAMP
                       AND tentativas < ?
-                    ORDER BY CASE WHEN tipo_evento=? THEN 0 ELSE 1 END, id
+                    ORDER BY CASE WHEN tipo_evento=? THEN 0
+                                  WHEN tipo_evento=? THEN 1 ELSE 2 END, id
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED
                 )
@@ -104,7 +108,7 @@ public class PortalOutboxDispatcher {
                 RETURNING o.id, o.chave_idempotencia, o.tipo_evento, o.destinatario_digest,
                           o.payload_cifrado, o.tentativas
                 """, this::mapearEvento, TIPO_AVISO_EMAIL_ALTERADO, TIPO_NOTIFICACAO_OPERACIONAL,
-                MAX_TENTATIVAS, TIPO_AVISO_EMAIL_ALTERADO)
+                TIPO_CONVITE, MAX_TENTATIVAS, TIPO_AVISO_EMAIL_ALTERADO, TIPO_CONVITE)
                 .stream().findFirst().orElse(null);
     }
 
@@ -120,11 +124,79 @@ public class PortalOutboxDispatcher {
             enviarAvisoEmailAlterado(evento, payload);
             return true;
         }
+        if (TIPO_CONVITE.equals(tipo) && TIPO_CONVITE.equals(evento.tipoEvento())) {
+            return enviarConvite(evento, payload);
+        }
         if (TIPO_NOTIFICACAO_OPERACIONAL.equals(tipo)
                 && TIPO_NOTIFICACAO_OPERACIONAL.equals(evento.tipoEvento())) {
             return enviarNotificacaoOperacional(evento, payload);
         }
         throw new CargaInvalidaException(null);
+    }
+
+    private boolean enviarConvite(Evento evento, JsonNode payload) throws Exception {
+        long conviteId = numeroPositivo(payload, "conviteId");
+        String destinatario = texto(payload, "destinatario");
+        String url = texto(payload, "url");
+        String token = tokenDoLink(url);
+        if (!tokens.hmac("OUTBOX_DESTINATARIO", destinatario).equals(evento.destinatarioDigest())) {
+            throw new CargaInvalidaException(null);
+        }
+        validarEndereco(destinatario);
+        validarEndereco(remetente);
+
+        Boolean elegivel = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM public.convites_portal cv
+                    JOIN public.vinculos_portal v ON v.id=cv.vinculo_id
+                    JOIN public.empresa e ON e.id=v.empresa_id
+                    WHERE cv.id=? AND cv.token_digest=? AND cv.destinatario_normalizado=?
+                      AND cv.estado='EMITIDO' AND cv.expira_em>CURRENT_TIMESTAMP
+                      AND v.estado='PENDENTE_ACEITE' AND v.email_destino_normalizado=?
+                      AND e.ativo=true
+                      AND ((cv.finalidade='ATIVACAO' AND NOT EXISTS (
+                                SELECT 1 FROM public.contas_portal c
+                                WHERE c.email_normalizado=cv.destinatario_normalizado))
+                           OR (cv.finalidade='ACEITE_VINCULO' AND EXISTS (
+                                SELECT 1 FROM public.contas_portal c
+                                WHERE c.email_normalizado=cv.destinatario_normalizado AND c.estado='ATIVA')))
+                )
+                """, Boolean.class, conviteId, tokens.digest(token), destinatario, destinatario);
+        if (!Boolean.TRUE.equals(elegivel)) return false;
+
+        MimeMessage mensagem = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(mensagem, false, StandardCharsets.UTF_8.name());
+        helper.setFrom(remetente);
+        helper.setTo(destinatario);
+        helper.setSubject("Seu convite para o Portal do Cliente NERITECH AUTO");
+        helper.setText("Olá,\n\nA oficina convidou você a acessar informações do seu cadastro no Portal do Cliente NERITECH AUTO.\n"
+                + "Para criar sua senha e aceitar o vínculo, acesse o link abaixo:\n\n" + url + "\n\n"
+                + "O link é de uso único e tem prazo de validade. Se você não esperava este convite, ignore esta mensagem.", false);
+        mensagem.setHeader("Message-ID", "<portal-outbox-" + evento.chaveIdempotencia().trim() + "@neritech.invalid>");
+        mailSender.send(mensagem);
+        return true;
+    }
+
+    private String tokenDoLink(String url) {
+        try {
+            URI uri = URI.create(url);
+            String esquema = uri.getScheme();
+            String host = uri.getHost();
+            boolean https = "https".equalsIgnoreCase(esquema);
+            boolean httpLocal = "http".equalsIgnoreCase(esquema) && host != null
+                    && java.util.Set.of("localhost", "127.0.0.1", "::1", "[::1]").contains(host.toLowerCase(java.util.Locale.ROOT));
+            if ((!https && !httpLocal) || host == null || uri.getUserInfo() != null || uri.getQuery() != null
+                    || !uri.getPath().endsWith("/convite")) {
+                throw new IllegalArgumentException("URL de convite inválida.");
+            }
+            java.util.regex.Matcher token = java.util.regex.Pattern
+                    .compile("^token=([A-Za-z0-9_-]{43})$").matcher(uri.getFragment() == null ? "" : uri.getFragment());
+            if (!token.matches()) throw new IllegalArgumentException("Token de convite inválido.");
+            return token.group(1);
+        } catch (RuntimeException invalida) {
+            throw new CargaInvalidaException(invalida);
+        }
     }
 
     private void enviarAvisoEmailAlterado(Evento evento, JsonNode payload) throws Exception {

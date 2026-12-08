@@ -117,7 +117,24 @@ export interface ClienteRequest {
 export interface ClienteResponse extends ClienteRequest {
   id: number;
   empresaId: number;
+  versao?: number;
   dataCadastro?: string;
+}
+
+export interface PortalVinculoClienteResponse {
+  vinculoId: string;
+  email: string;
+  estado: 'PENDENTE_ACEITE' | 'ATIVO' | 'SUSPENSO' | 'REVOGADO';
+  autorizadoEm: string;
+  aceitoEm: string | null;
+  revogadoEm: string | null;
+}
+
+export interface PortalConviteClienteResponse {
+  vinculoId: string;
+  estado: 'PENDENTE_ACEITE';
+  expiraEm: string;
+  estadoEnvio: string;
 }
 
 // ========== INTERFACES - ENDEREÇO ==========

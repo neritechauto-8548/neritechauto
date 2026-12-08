@@ -22,11 +22,13 @@ class ClienteMapperComplementaresTest {
         req.setAlertaLgpd(true);
         req.setAutorizacaoLgpd(null);
         Cliente entity = ClienteMapper.toEntity(req);
+        entity.setVersao(7);
         assertEquals("AP-123", entity.getNumeroApolice());
         assertEquals(new BigDecimal("2500.00"), entity.getLimiteCredito());
         assertTrue(entity.getRetencaoIss());
         assertNull(entity.getAutorizacaoLgpd());
         var response = ClienteMapper.toResponse(entity);
+        assertEquals(7, response.getVersao());
         assertEquals("AP-123", response.getNumeroApolice());
         assertNull(response.getAutorizacaoLgpd());
     }

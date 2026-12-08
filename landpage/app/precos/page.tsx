@@ -3,8 +3,8 @@ import { getPublicPlans } from '@/lib/trial-api';
 import { pageMetadata } from '@/lib/site';
 
 export const metadata = pageMetadata(
-  'Planos e preços',
-  'Compare NeriTech Pro e NeriTech Ultra: preços, limites de usuários, clientes, veículos e ordens de serviço conforme o catálogo oficial.',
+  'Planos',
+  'Conheça os planos NeriTech Pro e NeriTech Ultra e inicie um teste grátis sem cartão de crédito.',
   '/precos',
 );
 
@@ -18,14 +18,14 @@ export default async function Page() {
         <h1 id="prices-title">Planos para a rotina <span>da sua oficina.</span></h1>
         <p className="pricing-intro-subtitle">
           Orçamentos, ordens de serviço, estoque e gestão financeira fazem parte de uma operação bem organizada.
-          Compare os recursos e os limites do NeriTech Pro e do NeriTech Ultra.
+          Conheça NeriTech Pro e NeriTech Ultra e comece pelo teste grátis, sem cartão de crédito.
         </p>
       </div>
     </section>
     <section className="nl-prices-catalog pricing-main narrow-container" aria-labelledby="plans-title">
       <div className="pricing-section-head">
-        <h2 id="plans-title">Escolha seu plano</h2>
-        <p>Veja as condições informadas pelo catálogo e compare o que importa para a sua equipe.</p>
+        <h2 id="plans-title">Conheça os planos</h2>
+        <p>Consulte as condições vigentes e veja qual opção faz sentido para a rotina da sua oficina.</p>
       </div>
       <PricingCatalog plans={plans} />
     </section>

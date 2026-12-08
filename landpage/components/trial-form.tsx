@@ -138,7 +138,7 @@ export function TrialForm() {
           <label className="nl-trial-consent">
             <input type="checkbox" required disabled={ocupado} checked={cadastro.aceiteLegal}
               onChange={event => setCadastro(atual => ({ ...atual, aceiteLegal: event.target.checked }))} />
-            <span>Li e aceito os <a href={status.termsUrl ?? '/termos-de-uso'} target="_blank" rel="noopener noreferrer">Termos de Uso</a> e confirmo ciência do <a href={status.privacyUrl ?? '/politica-de-privacidade'} target="_blank" rel="noopener noreferrer">Aviso de Privacidade</a>.</span>
+            <span>Li e aceito os <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e confirmo ciência do <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer">Aviso de Privacidade</a>.</span>
           </label>
         </>}
         {erro && <p className="nl-trial-alert" role="alert">{erro}</p>}

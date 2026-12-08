@@ -405,6 +405,43 @@
                      </table>
                  </div>
              </div>
+             @if (canManagePortalAccess) {
+               <section class="nt-client-portal-access" aria-labelledby="nt-client-portal-access-title">
+                 <header>
+                   <div><h3 id="nt-client-portal-access-title">Acesso ao Portal do Cliente</h3>
+                     <p>Envie um convite para que o cliente acompanhe apenas os dados autorizados da oficina.</p></div>
+                 </header>
+                 @if (portalLoading) {
+                   <p role="status">Consultando acessos…</p>
+                 } @else if (portalError) {
+                   <div class="nt-client-portal-error" role="alert"><span>{{portalError}}</span>
+                     <button type="button" (click)="atualizarVinculosPortal()">Atualizar</button></div>
+                 } @else {
+                   @if (vinculoPortalAtual; as vinculo) {
+                     <p class="nt-client-portal-status" role="status"><strong>{{portalEstadoLabel(vinculo.estado)}}</strong>
+                       <span>{{vinculo.email}}</span></p>
+                   } @else if (!emailPortalCadastro) {
+                     <p class="nt-client-portal-hint">Informe e salve o e-mail principal em Dados gerais para enviar um convite.</p>
+                   } @else if (versaoCliente === null) {
+                     <p class="nt-client-portal-hint">Atualize o cadastro para sincronizar a versão antes de enviar um convite.</p>
+                   } @else {
+                     <p class="nt-client-portal-hint">O convite será enviado para <strong>{{emailPortalCadastro}}</strong>. A pessoa definirá a própria senha pelo link.</p>
+                     <button type="button" class="nt-client-portal-invite" (click)="enviarConvitePortal()" [disabled]="!canSendPortalInvite">
+                       {{portalSending ? 'Enviando convite…' : 'Enviar convite'}}
+                     </button>
+                   }
+                   @if (vinculosPortal.length > (vinculoPortalAtual ? 1 : 0)) {
+                     <ul class="nt-client-portal-history" aria-label="Histórico de acessos ao Portal">
+                       @for (vinculoHistorico of vinculosPortal; track vinculoHistorico.vinculoId) {
+                         @if (vinculoHistorico !== vinculoPortalAtual) {
+                           <li><span>{{vinculoHistorico.email}}</span><strong>{{portalEstadoLabel(vinculoHistorico.estado)}}</strong></li>
+                         }
+                       }
+                     </ul>
+                   }
+                 }
+               </section>
+             }
         }
 
         @if (activeIndex === 3) {

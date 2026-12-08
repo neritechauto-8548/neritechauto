@@ -15,6 +15,7 @@ function unavailable() {
 }
 
 async function forward(action:string, method:'GET'|'POST', body?:string) {
+  if (!apiBase) return unavailable();
   try {
     const response = await fetch(apiBase+'/public/trial/'+action, {
       method,

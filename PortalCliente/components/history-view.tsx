@@ -1,6 +1,5 @@
 'use client';
 import {useEffect,useState} from 'react';
-import Link from 'next/link';
 import {IconCar as CarFront, IconRefresh as RefreshCw, IconInfoCircle as Info} from '@tabler/icons-react';
 import {OrderCard} from './order-card';
 import type {Order,HistoryResult} from '@/lib/types';
@@ -26,8 +25,7 @@ export function HistoryView(){
     {loading&&<div className="card-grid" role="status" aria-label="Carregando ordens"><div className="card-skeleton"/><div className="card-skeleton"/><div className="card-skeleton"/></div>}
     {!loading&&error&&<div className="panel notice"><Info size={25}/><h2>Não foi possível carregar seu histórico</h2><p>{error}</p>
       <button className="btn btn-outline" onClick={()=>{setLoading(true);setReload(x=>x+1)}}>Tentar novamente</button></div>}
-    {!loading&&!error&&data.length===0&&<div className="panel notice"><CarFront size={35}/><h2>Nenhuma ordem encontrada</h2><p>As ordens de serviço autorizadas aparecerão aqui quando estiverem disponíveis.</p>
-      <Link href="/consulta" className="btn btn-outline">Consultar uma OS</Link></div>}
+    {!loading&&!error&&data.length===0&&<div className="panel notice"><CarFront size={35}/><h2>Nenhuma ordem encontrada</h2><p>As ordens de serviço autorizadas aparecerão aqui quando estiverem disponíveis.</p></div>}
     {!loading&&!error&&data.length>0&&<><div className="section-meta"><h2>Suas ordens de serviço</h2><span>{data.length} {data.length===1?'registro':'registros'}</span></div>
       <div className="card-grid">{data.map(o=><OrderCard key={o.id} order={o}/>)}</div></>}
   </main>;

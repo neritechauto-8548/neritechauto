@@ -15,6 +15,8 @@ public class ClienteResponse {
     private Long id;
     @Schema(description = "ID da empresa (tenant)", example = "10")
     private Long empresaId;
+    @Schema(description = "Versão otimista do cadastro do cliente", example = "0")
+    private Integer versao;
     @Schema(description = "Tipo do cliente", example = "PESSOA_FISICA")
     private TipoCliente tipoCliente;
     @Schema(description = "Nome completo", example = "João da Silva")
@@ -157,6 +159,14 @@ public class ClienteResponse {
 
     public void setEmpresaId(Long empresaId) {
         this.empresaId = empresaId;
+    }
+
+    public Integer getVersao() {
+        return versao;
+    }
+
+    public void setVersao(Integer versao) {
+        this.versao = versao;
     }
 
     public TipoCliente getTipoCliente() {

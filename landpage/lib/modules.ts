@@ -1,4 +1,4 @@
-import { BarChart3, Boxes, ClipboardList, FileText, PlugZap, ReceiptText, Sparkles, Users, Wallet, Wrench, type LucideIcon } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardList, FileText, PlugZap, ReceiptText, Users, Wallet, Wrench, type LucideIcon } from 'lucide-react';
 
 export type Module = { id: string; title: string; problem: string; operation: string; benefit: string; icon: LucideIcon; availability?: string };
 
@@ -11,6 +11,5 @@ export const modules: Module[] = [
   { id:'fiscal',title:'Fiscal',problem:'Documentos fiscais exigem dados corretos e configuração adequada.',operation:'Parâmetros e recursos fiscais são usados conforme plano, permissões e habilitação.',benefit:'Mantenha o processo fiscal no contexto da operação.',icon:ReceiptText,availability:'Emissão sujeita a configuração fiscal e disponibilidade técnica. Esta prévia não emite documentos.' },
   { id:'estoque',title:'Estoque e Compras',problem:'Peças sem controle dificultam a previsão de custos.',operation:'Cadastre produtos, acompanhe saldos e conecte compras à rotina.',benefit:'Planeje peças e serviços com mais clareza.',icon:Boxes },
   { id:'patio',title:'Gestão de Pátio',problem:'O andamento dos veículos fica disperso entre conversas e anotações.',operation:'Uma tela interna reúne etapas, responsáveis e estado das OS.',benefit:'Localize o próximo passo de cada atendimento.',icon:ClipboardList },
-  { id:'ia',title:'Inteligência Artificial',problem:'Dados dispersos dificultam encontrar respostas úteis.',operation:'A assistência contextual depende de habilitação, permissões e disponibilidade técnica.',benefit:'Quando disponível, oferece apoio à análise com revisão humana.',icon:Sparkles,availability:'Disponibilidade sujeita à configuração e ao plano.' },
   { id:'integracoes',title:'Integrações',problem:'Conexões externas exigem configuração e credenciais próprias.',operation:'A plataforma dispõe de configurações para comunicação por WhatsApp, e-mail e SMS, além de recursos fiscais sujeitos à habilitação.',benefit:'Conecte os canais disponíveis à rotina conforme o plano e a configuração.',icon:PlugZap,availability:'A existência de uma configuração não indica serviço ativo ou parceria comercial. Consulte a disponibilidade para sua oficina.' },
 ];

@@ -24,7 +24,7 @@ public class PortalConviteAdminController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','perm_cliente_visualizar_clientes')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('GERAL_USUARIO','perm_cliente_visualizar_clientes','CLIENTE_EDITAR','perm_cliente_editar_clientes')")
     public ResponseEntity<List<PortalVinculoResposta>> listar(@PathVariable Long clienteId) {
         return ResponseEntity.ok(conviteService.listar(clienteId));
     }

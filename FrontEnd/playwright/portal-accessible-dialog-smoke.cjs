@@ -47,11 +47,11 @@ async function main() {
       const bodyText = await page.locator('body').innerText().catch(() => '<body unavailable>');
       const inspectionKeys = Object.keys(browserPayload.inspecao || {}).join(', ');
       throw new Error([
-        error.message,
         `Browser checklist contract: top-level=[${Object.keys(browserPayload).join(', ')}], inspection=[${inspectionKeys}], items=${browserPayload.itens?.length ?? 'invalid'}.`,
         `Rendered body: ${bodyText.slice(0, 1200)}`,
         `pageerror: ${pageErrors.join(' | ') || 'none'}`,
         `console.error: ${consoleErrors.join(' | ') || 'none'}`,
+        error.message,
       ].join('\n'));
     }
 

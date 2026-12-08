@@ -15,7 +15,9 @@ import {
   DocumentoClienteRequest,
   DocumentoClienteResponse,
   TipoCliente,
-  StatusCliente
+  StatusCliente,
+  PortalVinculoClienteResponse,
+  PortalConviteClienteResponse
 } from '../models/cliente.models';
 
 @Injectable({ providedIn: 'root' })
@@ -109,6 +111,18 @@ export class ClientesService {
     }
     const url = `${this.base}/v1/clientes/${id}`;
     return this.http.get<any>(url).pipe(map((resp: any) => resp?.data ?? resp));
+  }
+
+  listarVinculosPortal(id: number | string): Observable<PortalVinculoClienteResponse[]> {
+    if (environment.uxPreview) return throwError(() => new Error('Acesso ao Portal indisponível na prévia demonstrativa.'));
+    return this.http.get<any>(`${this.base}/v1/clientes/${id}/acesso-portal`)
+      .pipe(map((resp: any) => resp?.data ?? resp));
+  }
+
+  criarConvitePortal(id: number | string, email: string, versaoCadastro: number): Observable<PortalConviteClienteResponse> {
+    if (environment.uxPreview) return throwError(() => new Error('Convites do Portal indisponíveis na prévia demonstrativa.'));
+    return this.http.post<any>(`${this.base}/v1/clientes/${id}/acesso-portal/convites`, { email, versaoCadastro })
+      .pipe(map((resp: any) => resp?.data ?? resp));
   }
 
   update(id: number | string, dto: Partial<ClienteRequest>): Observable<ClienteResponse> {
