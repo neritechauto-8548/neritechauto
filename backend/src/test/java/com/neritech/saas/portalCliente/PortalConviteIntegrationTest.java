@@ -3801,12 +3801,16 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 where a.empresa_id=? and a.id=?
                 """, Boolean.class, oficina.empresaId(), atividadeId)).isTrue();
 
-        mvc.perform(get("/v1/portal/veiculos/{id}/entregas", veiculoId)
+        var respostaEntregas = mvc.perform(get("/v1/portal/veiculos/{id}/entregas", veiculoId)
                         .header("Authorization", "Bearer " + oficina.credencial())
                         .header("X-Portal-Vinculo", oficina.vinculoId()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.entregas", org.hamcrest.Matchers.hasSize(1)))
                 .andExpect(jsonPath("$.entregas[0].id").value(Long.toString(eventoId)))
-                .andExpect(jsonPath("$.entregas[0].entregueEm").value(entregueEm.toString()));
+                .andReturn();
+        LocalDateTime entregueEmApi = LocalDateTime.parse(json.readTree(
+                respostaEntregas.getResponse().getContentAsString()).path("entregas").path(0)
+                .path("entregueEm").asText());
+        assertThat(entregueEmApi).isEqualTo(entregueEm);
         PortalLinkAtivo outraOficina = criarVinculoAtivo("OUTRO-PAT31-JASPER");
         String canarioEmpresaAlheia = "CTPAT31_EMPRESA_ALHEIA_" + outraOficina.empresaId();
         String canarioVeiculoAlheio = "CTPAT31_VEICULO_ALHEIO_" + outraOficina.empresaId();
