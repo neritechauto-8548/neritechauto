@@ -1255,6 +1255,23 @@ async function main() {
       } catch {
         throw new Error(`Portal login for CT-PAT-024 did not reach /inicio: ${revocationPage.url()} ${await revocationPage.locator('.alert-error').innerText().catch(() => 'no visible login error')}`);
       }
+      const activeSessionCookie = (await revocationContext.cookies(baseURL))
+        .find(cookie => cookie.name === 'nt_portal_session');
+      assert(activeSessionCookie?.value, 'The fresh Portal session must provide its HttpOnly credential cookie.');
+      const activeCredentialForRevocation = activeSessionCookie.value;
+      const directSessionBeforeRevocation = await revocationPage.request.get(`${backendURL}/v1/portal/sessao`, {
+        headers: { Authorization: `Bearer ${activeCredentialForRevocation}` },
+      });
+      assert.equal(directSessionBeforeRevocation.status(), 200,
+        'The credential used for the post-revocation API check must be active before revocation.');
+      const quotePdfBeforeLinkRevocation = await revocationPage.request.get(
+        `${baseURL}/api/portal/documentos/${encodeURIComponent(publishedQuoteDocument.id)}/pdf?download=1`,
+        { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+      );
+      assert.equal(quotePdfBeforeLinkRevocation.status(), 200,
+        'The active Portal link must download its published quote before revocation.');
+      assert.match(quotePdfBeforeLinkRevocation.headers()['content-type'] || '', /application\/pdf/i);
+      assert.equal((await quotePdfBeforeLinkRevocation.body()).subarray(0, 5).toString('ascii'), '%PDF-');
       const activeMediaBeforeRevocation = await revocationPage.request.get(
         `${baseURL}/api/portal/veiculos/${patioVehicleId}/midias/${patioPublishedMediaId}/arquivo?vinculo=${encodeURIComponent(officeSwitchVinculoA)}`,
       );
@@ -1287,6 +1304,21 @@ async function main() {
       assert.match(mediaDownloadAfterRevocation.headers()['content-type'] || '', /application\/json/i);
       assert.equal((await mediaDownloadAfterRevocation.text()).includes(patioPublishedMediaName), false,
         'A revoked-link response must not reveal the media name.');
+      const quotePdfAfterLinkRevocation = await revocationPage.request.get(
+        `${baseURL}/api/portal/documentos/${encodeURIComponent(publishedQuoteDocument.id)}/pdf?download=1`,
+        { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+      );
+      assert.equal(quotePdfAfterLinkRevocation.status(), 403,
+        'A revoked Portal link must immediately lose published quote PDF access.');
+      assert.doesNotMatch(quotePdfAfterLinkRevocation.headers()['content-type'] || '', /application\/pdf/i);
+      assert.notEqual((await quotePdfAfterLinkRevocation.body()).subarray(0, 5).toString('ascii'), '%PDF-');
+      const quotePdfApiAfterLinkRevocation = await revocationPage.request.get(
+        `${backendURL}/v1/portal/documentos/revisoes/${encodeURIComponent(publishedQuoteDocument.id.slice(2))}/pdf`,
+        { headers: { Authorization: `Bearer ${activeCredentialForRevocation}`, 'X-Portal-Vinculo': officeSwitchVinculoA } },
+      );
+      assert.equal(quotePdfApiAfterLinkRevocation.status(), 403,
+        'The real Portal API must immediately deny published quote PDFs after link revocation.');
+      assert.doesNotMatch(quotePdfApiAfterLinkRevocation.headers()['content-type'] || '', /application\/pdf/i);
     } finally {
       await revocationContext.close();
     }
