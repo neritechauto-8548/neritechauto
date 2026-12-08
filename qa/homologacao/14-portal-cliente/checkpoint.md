@@ -1005,3 +1005,12 @@
 - **Evidência/matriz:** `evidencias/l3-ct-not-001-evento-apos-commit.md`; CT-NOT-001 `APROVADO`. Totais agora: **148/167 aplicáveis aprovados (88,6%), 18 pendentes, 1 bloqueado, 3 não aplicáveis e 0 reprovados** (170 controles). Portal ainda NO-GO integral.
 - **Aplicabilidade:** seções 01–07, 18–21, 23, 26, 34 e 36–42 aplicáveis; 08–17, 22, 24–25, 27–33 e 35 não aplicáveis a este controle, com justificativa na evidência.
 - **Próximo controle executável:** CT-NOT-002 — retry não duplica o evento ou mensagem.
+
+### Reavaliação normativa — CT-DOC-007, comprovantes financeiros aprovados no piloto, 08/12/2026
+
+- **Fonte de decisão:** a página canônica `02. Portal do Cliente`, Decisão 10, consultada novamente nesta retomada, aprova comprovantes de pagamento efetivamente emitidos/disponibilizados via Financeiro / Contas a pagar e receber. Notas fiscais e boletos permanecem futuros.
+- **Divergência corrigida:** a classificação anterior N/A de CT-DOC-007 partiu da allowlist AS-IS do hub e conflitou com a Decisão 10. A evidência histórica permanece intacta; a matriz atual agora marca CT-DOC-007 `PENDENTE` até validar origem, vínculo cliente/empresa, publicação e autorização de leitura.
+- **AS-IS adicional:** o hub consulta quatro tipos e não conecta comprovante financeiro; há endpoint Jasper de comprovante no backend compartilhado, mas ainda não há evidência de autorização externa e associação correta. Não foi implementada exposição ou geração pelo Portal.
+- **Totais recalculados:** **148/168 controles aplicáveis aprovados (88,1%), 19 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). O NO-GO integral permanece.
+- **Evidência atual:** `evidencias/l3-ct-doc-007-reevaluacao-comprovantes-financeiros.md`; a nota `l3-ct-doc-007-na-financeiro-fora-do-escopo.md` foi preservada como histórico do entendimento anterior.
+- **Próximo passo funcional:** verificar a autorização e o vínculo dos comprovantes na origem Financeiro antes de implementar a leitura Portal. Continuar também os controles independentes CT-NOT-002 e a matriz de adoção DS.
