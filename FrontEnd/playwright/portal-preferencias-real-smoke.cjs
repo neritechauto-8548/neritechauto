@@ -51,6 +51,31 @@ async function main() {
     assert.equal(saved.itens.some((item) => item.finalidade === 'SEGURANCA'), false,
       'Security communications must not be configurable.');
 
+    const navigation = page.getByRole('navigation', { name: 'Navegação do Portal' });
+    await expect(navigation.getByRole('link')).toHaveCount(7);
+    const destinations = [
+      { href: '/inicio', label: 'Início' },
+      { href: '/agendamentos', label: 'Agendamentos' },
+      { href: '/veiculos', label: 'Meus veículos' },
+      { href: '/servicos', label: 'Meus serviços' },
+      { href: '/orcamentos', label: 'Orçamentos' },
+      { href: '/documentos', label: 'Documentos' },
+      { href: '/conta', label: 'Minha conta' },
+    ];
+    await page.locator('.portal-logout').focus();
+    for (const destination of destinations) {
+      await page.keyboard.press('Tab');
+      const link = navigation.getByRole('link', { name: destination.label, exact: true });
+      await expect(link).toBeFocused();
+      assert.equal(await link.evaluate((element) => element.matches(':focus-visible')), true,
+        `Keyboard focus is not visible on ${destination.label}.`);
+      await Promise.all([
+        page.waitForURL((url) => url.pathname === destination.href, { timeout: 15_000 }),
+        page.keyboard.press('Enter'),
+      ]);
+      await expect(link).toHaveAttribute('aria-current', 'page');
+    }
+
     await fs.mkdir(require('node:path').dirname(desktopScreenshot), { recursive: true });
     await page.screenshot({ path: desktopScreenshot, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
