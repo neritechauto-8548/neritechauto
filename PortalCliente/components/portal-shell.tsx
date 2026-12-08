@@ -3,9 +3,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { CalendarDays, CarFront, FileText, Files, Home, LogOut, RefreshCw, UserRound, Wrench } from 'lucide-react';
+import { IconCalendar, IconCar, IconFileText, IconFiles, IconHome, IconLogout, IconRefresh, IconUser, IconTool } from '@tabler/icons-react';
 import type { PortalOficina, PortalSessao } from '@/lib/portal-contract';
 import { Button } from '@/components/ui/button';
+import { ThemeSelect } from '@/components/theme-select';
 
 type PortalContextValue = {
   sessao: PortalSessao | null;
@@ -22,13 +23,13 @@ export function usePortalContext() {
 }
 
 const navigation = [
-  { href: '/inicio', label: 'Início', icon: Home },
-  { href: '/agendamentos', label: 'Agendamentos', icon: CalendarDays },
-  { href: '/veiculos', label: 'Meus veículos', icon: CarFront },
-  { href: '/servicos', label: 'Meus serviços', icon: Wrench },
-  { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
-  { href: '/documentos', label: 'Documentos', icon: Files },
-  { href: '/conta', label: 'Minha conta', icon: UserRound },
+  { href: '/inicio', label: 'Início', icon: IconHome },
+  { href: '/agendamentos', label: 'Agendamentos', icon: IconCalendar },
+  { href: '/veiculos', label: 'Meus veículos', icon: IconCar },
+  { href: '/servicos', label: 'Meus serviços', icon: IconTool },
+  { href: '/orcamentos', label: 'Orçamentos', icon: IconFileText },
+  { href: '/documentos', label: 'Documentos', icon: IconFiles },
+  { href: '/conta', label: 'Minha conta', icon: IconUser },
 ];
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
@@ -134,6 +135,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             <span>NERITECH</span><span>AUTO</span>
           </Link>
           <div className="portal-header-actions">
+            <ThemeSelect />
             {sessao && sessao.oficinas.length > 1 && (
               <label className="office-select-field">
                 <span>Oficina</span>
@@ -154,7 +156,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             )}
             <span className="portal-account-name" title={sessao?.conta.email}>{sessao?.conta.nome ?? ''}</span>
             <Button variant="ghost" className="portal-logout" onClick={() => void sair()} aria-label="Sair da conta">
-              <LogOut size={17} /><span>Sair</span>
+              <IconLogout size={17} aria-hidden="true" /><span>Sair</span>
             </Button>
           </div>
         </header>
@@ -168,7 +170,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <main className="portal-main" key={oficina?.vinculoId ?? 'sem-oficina'}>
-            {carregando ? <div className="portal-status" role="status"><RefreshCw size={18} />Validando sua sessão…</div> : null}
+            {carregando ? <div className="portal-status" role="status"><IconRefresh size={18} />Validando sua sessão…</div> : null}
             {!carregando && erro ? <div className="portal-error" role="alert">{erro}</div> : null}
             {!carregando && !erro && oficina ? children : null}
           </main>

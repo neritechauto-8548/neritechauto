@@ -36,13 +36,13 @@ export type PortalVeiculo = {
 };
 
 export type PortalVeiculosPagina = { items: PortalVeiculo[]; page: number; size: number; total: number };
-export type PortalDocumentoTipo = 'ORCAMENTO_PUBLICADO' | 'COMPROVANTE_APROVACAO' | 'COMPROVANTE_ENTRADA' | 'COMPROVANTE_ENTREGA';
+export type PortalDocumentoTipo = 'ORCAMENTO_PUBLICADO' | 'COMPROVANTE_APROVACAO' | 'COMPROVANTE_ENTRADA' | 'COMPROVANTE_ENTREGA' | 'COMPROVANTE_PAGAMENTO';
 export type PortalDocumento = {
   id: string;
   tipo: PortalDocumentoTipo;
   nome: string;
   numero: string | null;
-  veiculoId: string;
+  veiculoId: string | null;
   veiculo: string | null;
   placa: string | null;
   disponibilizadoEm: string;
@@ -857,6 +857,7 @@ export function normalizePortalDocumentosPage(value: unknown): PortalDocumentosP
       !Number.isSafeInteger(source.total) || (source.total as number) < 0) return null;
   const tipos = new Set<PortalDocumentoTipo>([
     'ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA',
+    'COMPROVANTE_PAGAMENTO',
   ]);
   const items: PortalDocumento[] = [];
   for (const raw of source.items) {
@@ -874,12 +875,18 @@ export function normalizePortalDocumentosPage(value: unknown): PortalDocumentosP
     const recursoValido = typeof id === 'string' && (
       /^A-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
       /^V-[1-9]\d{0,18}$/.test(id) ||
+      /^P-[1-9]\d{0,18}$/.test(id) ||
       /^[RE]-[1-9]\d{0,18}-[1-9]\d{0,18}$/.test(id));
+    const payment = typeof id === 'string' && /^P-[1-9]\d{0,18}$/.test(id);
+    const vehicleValid = payment
+      ? veiculoId !== undefined && (veiculoId === null || validId(veiculoId))
+      : typeof veiculoId === 'string' && validId(veiculoId);
     if (!recursoValido || typeof tipo !== 'string' || !tipos.has(tipo as PortalDocumentoTipo) ||
-        !nome || numero === undefined || !veiculoId || !validId(veiculoId) ||
+        !nome || numero === undefined || !vehicleValid ||
         veiculo === undefined || placa === undefined || !disponibilizadoEm ||
+        (payment !== (tipo === 'COMPROVANTE_PAGAMENTO')) ||
         !Number.isFinite(Date.parse(disponibilizadoEm)) || formato !== 'PDF') return null;
-    items.push({ id, tipo: tipo as PortalDocumentoTipo, nome, numero, veiculoId, veiculo,
+    items.push({ id, tipo: tipo as PortalDocumentoTipo, nome, numero, veiculoId: veiculoId as string | null, veiculo,
       placa, disponibilizadoEm, formato: 'PDF' });
   }
   return { items, page: source.page as number, size: source.size as number, total: source.total as number };

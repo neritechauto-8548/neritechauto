@@ -4,6 +4,7 @@ import { normalizePortalDocumentosPage, type PortalDocumentoTipo } from '@/lib/p
 
 const tipos: PortalDocumentoTipo[] = [
   'ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA',
+  'COMPROVANTE_PAGAMENTO',
 ];
 
 function integerParam(value: string | null, fallback: number, minimum: number, maximum: number): number | null {

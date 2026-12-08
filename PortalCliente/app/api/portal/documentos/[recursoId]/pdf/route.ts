@@ -20,6 +20,10 @@ function backendPath(recursoId: string): { path: string; fileName: string } | nu
   if (publishedQuote && validId(publishedQuote[1])) {
     return { path: `/v1/portal/documentos/revisoes/${publishedQuote[1]}/pdf`, fileName: `orcamento-versao-${publishedQuote[1]}.pdf` };
   }
+  const payment = /^P-([1-9]\d{0,18})$/.exec(recursoId);
+  if (payment && validId(payment[1])) {
+    return { path: `/v1/portal/documentos/pagamentos/${payment[1]}/pdf`, fileName: `comprovante-pagamento-${payment[1]}.pdf` };
+  }
   return null;
 }
 

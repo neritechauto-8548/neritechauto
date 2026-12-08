@@ -2043,6 +2043,79 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void comprovantePagamentoPortalExigeQuitacaoEIsolaClienteEOficina() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("DOC007-FINANCEIRO");
+        PortalLinkAtivo outraOficina = criarVinculoAtivo("DOC007-OUTRA-OFICINA");
+        long formaPagamento = jdbc.queryForObject("""
+                insert into public.fin_formas_pagamento (empresa_id,nome,tipo,ativo,data_cadastro)
+                values (?,'PIX QA','PIX',true,current_timestamp) returning id
+                """, Long.class, oficina.empresaId());
+        String notaInterna = "CT_DOC_007_OBSERVACAO_FINANCEIRA_INTERNA";
+        long pagamentoConfirmado = criarPagamentoPortal(oficina.empresaId(), oficina.clienteId(), formaPagamento,
+                "PG-DOC007-PAGO", "CONFIRMADO", notaInterna);
+        long pagamentoPendente = criarPagamentoPortal(oficina.empresaId(), oficina.clienteId(), formaPagamento,
+                "PG-DOC007-PENDENTE", "PENDENTE", "Pendente não deve aparecer");
+        long clienteAlheio = cliente(oficina.empresaId(), "doc007-outro-cliente-" + oficina.empresaId() + "@example.invalid");
+        long pagamentoClienteAlheio = criarPagamentoPortal(oficina.empresaId(), clienteAlheio, formaPagamento,
+                "PG-DOC007-OUTRO-CLIENTE", "CONFIRMADO", "Outro cliente");
+        long formaOutraOficina = jdbc.queryForObject("""
+                insert into public.fin_formas_pagamento (empresa_id,nome,tipo,ativo,data_cadastro)
+                values (?,'PIX QA B','PIX',true,current_timestamp) returning id
+                """, Long.class, outraOficina.empresaId());
+        long pagamentoOutraOficina = criarPagamentoPortal(outraOficina.empresaId(), outraOficina.clienteId(),
+                formaOutraOficina, "PG-DOC007-OUTRA-OFICINA", "CONFIRMADO", "Outra oficina");
+
+        var listagem = mvc.perform(get("/v1/portal/documentos")
+                        .param("tipo", "COMPROVANTE_PAGAMENTO")
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("P-" + pagamentoConfirmado))
+                .andExpect(jsonPath("$.items[0].tipo").value("COMPROVANTE_PAGAMENTO"))
+                .andExpect(jsonPath("$.items[0].veiculoId").value(org.hamcrest.Matchers.nullValue()))
+                .andReturn();
+        assertThat(listagem.getResponse().getContentAsString())
+                .doesNotContain("PG-DOC007-PENDENTE", "PG-DOC007-OUTRO-CLIENTE", "PG-DOC007-OUTRA-OFICINA");
+
+        var pdfResposta = mvc.perform(get("/v1/portal/documentos/pagamentos/{id}/pdf", pagamentoConfirmado)
+                        .header("Authorization", "Bearer " + oficina.credencial())
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("comprovante-pagamento-" + pagamentoConfirmado)))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andReturn();
+        byte[] pdf = pdfResposta.getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        PdfReader leitor = new PdfReader(pdf);
+        String texto;
+        try {
+            texto = new PdfTextExtractor(leitor).getTextFromPage(1);
+        } finally {
+            leitor.close();
+        }
+        assertThat(texto).contains("Comprovante de pagamento", "PG-DOC007-PAGO", "Cliente Portal QA", "PIX QA", "125,50");
+        assertThat(texto).doesNotContain(notaInterna, "Conta Creditada", "CONTA BANCÁRIA");
+
+        for (long pagamentoNegado : List.of(pagamentoPendente, pagamentoClienteAlheio, pagamentoOutraOficina)) {
+            mvc.perform(get("/v1/portal/documentos/pagamentos/{id}/pdf", pagamentoNegado)
+                            .header("Authorization", "Bearer " + oficina.credencial())
+                            .header("X-Portal-Vinculo", oficina.vinculoId()))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(get("/v1/portal/documentos/pagamentos/{id}/pdf", pagamentoConfirmado)
+                        .header("Authorization", "Bearer " + outraOficina.credencial())
+                        .header("X-Portal-Vinculo", outraOficina.vinculoId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/v1/portal/documentos/pagamentos/{id}/pdf", pagamentoConfirmado)
+                        .header("X-Portal-Vinculo", oficina.vinculoId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void pedidoDeAgendamentoPorTurnoUsaAgendaSemReservarHorarioEIsolaVeiculo() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("AGD01-PORTAL");
         PortalLinkAtivo outraOficina = criarVinculoAtivo("AGD01-OUTRA-OFICINA");
@@ -5274,6 +5347,17 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 VALUES (?, ?, ?, ?, ?, 'Versão sintética', 2020, 2021, 12345, 'ATIVO', CURRENT_TIMESTAMP)
                 RETURNING id
                 """, Long.class, oficina.empresaId(), oficina.clienteId(), placa, marca, modelo);
+    }
+
+    private long criarPagamentoPortal(long empresaId, long clienteId, long formaPagamentoId,
+                                      String numero, String status, String observacao) {
+        return jdbc.queryForObject("""
+                insert into public.fin_pagamentos
+                    (empresa_id,numero_pagamento,cliente_id,forma_pagamento_id,valor_pago,data_pagamento,
+                     status,observacoes,processado_por,data_processamento)
+                values (?,?,?,?,125.50,current_timestamp,?,?,1,current_timestamp)
+                returning id
+                """, Long.class, empresaId, numero, clienteId, formaPagamentoId, status, observacao);
     }
 
     private long criarAgendamentoPortal(PortalLinkAtivo oficina, long veiculoId, java.time.LocalDate data,

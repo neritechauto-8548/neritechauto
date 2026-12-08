@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, FileText } from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconFileText as FileText} from '@tabler/icons-react';
 import type { PortalOrcamentoStatus, PortalOrcamentosPagina } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';

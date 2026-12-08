@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Info } from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconInfoCircle as Info} from '@tabler/icons-react';
 
 export function PasswordResetForm() {
   const [token, setToken] = useState('');

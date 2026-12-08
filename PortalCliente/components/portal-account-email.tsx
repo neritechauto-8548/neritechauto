@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Info, Send } from 'lucide-react';
+import {IconInfoCircle as Info, IconSend as Send} from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
 import { usePortalContext } from '@/components/portal-shell';
 

@@ -1014,3 +1014,14 @@
 - **Totais recalculados:** **148/168 controles aplicáveis aprovados (88,1%), 19 pendentes, 1 bloqueado, 2 não aplicáveis, 0 reprovados** (170 controles). O NO-GO integral permanece.
 - **Evidência atual:** `evidencias/l3-ct-doc-007-reevaluacao-comprovantes-financeiros.md`; a nota `l3-ct-doc-007-na-financeiro-fora-do-escopo.md` foi preservada como histórico do entendimento anterior.
 - **Próximo passo funcional:** verificar a autorização e o vínculo dos comprovantes na origem Financeiro antes de implementar a leitura Portal. Continuar também os controles independentes CT-NOT-002 e a matriz de adoção DS.
+
+
+### Continuidade — CT-DOC-007 + Design System DS-09 + CT-NOT-002, 08/12/2026
+
+- **CT-DOC-007:** implementado comprovante financeiro dedicado, listado e emitido apenas para pagamento `CONFIRMADO` que pertença à empresa/cliente do vínculo. O teste de integração passou 1/1 com negativa para pagamento pendente, outro cliente, outra oficina/vínculo e ausência de autenticação; confirmou título, cliente, método e valor no PDF, sem observação interna ou conta bancária. Corrigido clipping de título/valor no JRXML. Evidência: `evidencias/l3-ct-doc-007-comprovante-financeiro-isolado.md`. Status `APROVADO`.
+- **DS-09:** migrados 23 arquivos TSX para `@tabler/icons-react`, incluindo autenticação, telas oficiais, formulários e detalhes. `lucide-react` removido do package/lock. Typecheck e build de produção passaram. Evidência: `evidencias/ds-09-tabler-icons.md`. A revisão visual semântica de todos os ícones ainda está pendente.
+- **CT-NOT-002:** adicionada integração com SMTP local que força falha 451 antes de aceitar a primeira mensagem; a nova tentativa preservou o Message-ID idempotente e aceitou exatamente uma mensagem; reprocessamento subsequente não duplicou. 1/1 passou, método 35,06 s, Maven 40,586 s, PostgreSQL Testcontainers 16.16/Flyway V401. Nenhum e-mail real enviado. Evidência: `evidencias/l3-ct-not-002-retry-idempotente.md`. Status `APROVADO`.
+- **Totais atuais:** 150/168 CT aplicáveis `APROVADO` (89,3%), 17 pendentes, 1 bloqueado, 2 N/A, 0 reprovados. 34/44 requisitos integralmente demonstrados (77,3%); RF 18/21, RN 16/19, RNF 0/4. Nenhuma tela está integralmente homologada.
+- **Matriz por tela:** `matriz-acompanhamento-telas.csv`; **diagnóstico calculado:** `diagnostico-inicial-2026-12-08.md`. A métrica por tela usa requisitos e CT diretamente associados, não distribui tags amplas entre telas.
+- **Validações:** `PortalCliente npm run typecheck` e `npm run build` passaram após a migração DS-09. Testes direcionados CT-DOC-007 e CT-NOT-002 passaram. O próximo controle independente é CT-NOT-003; depois ficam CT-NOT-004 a 008, CT-UI e CT-OPS. CT-SEC-006 permanece bloqueado por falta de proxy/configuração HML no workspace DEV.
+- **Ambientes:** somente PostgreSQL efêmero Testcontainers nos testes. Não foram executadas migrations/escritas em DEV persistente nem acessados HML/PRD.

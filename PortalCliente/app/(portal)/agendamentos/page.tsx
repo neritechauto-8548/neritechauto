@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Clock3, Wrench } from 'lucide-react';
+import {IconCalendarEvent as CalendarDays, IconClock as Clock3, IconTool as Wrench} from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePortalContext } from '@/components/portal-shell';

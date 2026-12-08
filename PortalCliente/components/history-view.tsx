@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
-import {CarFront,RefreshCw,Info} from 'lucide-react';
+import {IconCar as CarFront, IconRefresh as RefreshCw, IconInfoCircle as Info} from '@tabler/icons-react';
 import {OrderCard} from './order-card';
 import type {Order,HistoryResult} from '@/lib/types';
 export function HistoryView(){

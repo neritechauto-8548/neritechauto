@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { AlertTriangle, Check, Clock3, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import {IconAlertTriangle as AlertTriangle, IconCheck as Check, IconClock as Clock3, IconRotate as RotateCcw, IconShieldCheck as ShieldCheck, IconX as X} from '@tabler/icons-react';
 
 type Inspecao = {
   inspecao: { id: number; veiculoPlaca: string; veiculoModelo: string; checklist: string; status: string; dataCadastro: string; cliente: string };

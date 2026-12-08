@@ -1,6 +1,6 @@
 import { PortalAccountEmail } from '@/components/portal-account-email';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Mail, ShieldCheck } from 'lucide-react';
+import {IconMail as Mail, IconShieldCheck as ShieldCheck} from '@tabler/icons-react';
 
 export const metadata = { title: 'Minha conta' };
 

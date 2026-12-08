@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, Eye, FileText, Search } from 'lucide-react';
+import {IconDownload as Download, IconEye as Eye, IconFileText as FileText, IconSearch as Search} from '@tabler/icons-react';
 import type { PortalDocumento, PortalDocumentoTipo, PortalDocumentosPagina, PortalVeiculo, PortalVeiculosPagina } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ const tipos: Record<PortalDocumentoTipo, string> = {
   COMPROVANTE_APROVACAO: 'Comprovante de aprovação',
   COMPROVANTE_ENTRADA: 'Comprovante de entrada',
   COMPROVANTE_ENTREGA: 'Comprovante de entrega',
+  COMPROVANTE_PAGAMENTO: 'Comprovante de pagamento',
 };
 const dataHora = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Sao_Paulo',

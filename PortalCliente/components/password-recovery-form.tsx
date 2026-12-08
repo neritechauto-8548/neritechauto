@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Info } from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconInfoCircle as Info} from '@tabler/icons-react';
 
 const mensagemNeutra = 'Se houver uma conta ativa associada a este e-mail, enviaremos instruções para recuperar o acesso. Verifique sua caixa de entrada e o spam.';
 

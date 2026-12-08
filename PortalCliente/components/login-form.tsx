@@ -2,7 +2,7 @@
 import {useRouter,useSearchParams} from 'next/navigation';
 import {useState} from 'react';
 import Link from 'next/link';
-import {ArrowRight,Eye,EyeOff,Info} from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconEye as Eye, IconEyeOff as EyeOff, IconInfoCircle as Info} from '@tabler/icons-react';
 export function LoginForm(){
   const router=useRouter(),search=useSearchParams();
   const [email,setEmail]=useState(''),[senha,setSenha]=useState(''),[show,setShow]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState('');

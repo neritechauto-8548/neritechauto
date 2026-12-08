@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, CarFront } from 'lucide-react';
+import {IconArrowLeft as ArrowLeft, IconCar as CarFront} from '@tabler/icons-react';
 import type { PortalHistoricoEntregas, PortalHistoricoRecepcoes, PortalVeiculoMidia } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePortalContext } from '@/components/portal-shell';

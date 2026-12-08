@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {ArrowLeft,CarFront,CalendarDays,CheckCircle2,ClipboardList,Info,Package,Printer,Wrench,ShieldCheck} from 'lucide-react';
+import {IconArrowLeft as ArrowLeft, IconCar as CarFront, IconCalendarEvent as CalendarDays, IconCircleCheck as CheckCircle2, IconClipboardList as ClipboardList, IconInfoCircle as Info, IconPackage as Package, IconPrinter as Printer, IconTool as Wrench, IconShieldCheck as ShieldCheck} from '@tabler/icons-react';
 import {money,dateBr,statusLabel} from '@/lib/format';
 import {StatusBadge} from './status-badge';
 import type {Order} from '@/lib/types';

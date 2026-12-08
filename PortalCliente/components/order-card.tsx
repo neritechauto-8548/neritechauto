@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {CarFront,ChevronRight,CalendarDays} from 'lucide-react';
+import {IconCar as CarFront, IconChevronRight as ChevronRight, IconCalendarEvent as CalendarDays} from '@tabler/icons-react';
 import {dateBr,money} from '@/lib/format';
 import type {Order} from '@/lib/types';
 import {StatusBadge} from './status-badge';

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CarFront, ShieldCheck } from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconCar as CarFront, IconShieldCheck as ShieldCheck} from '@tabler/icons-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { usePortalContext } from '@/components/portal-shell';

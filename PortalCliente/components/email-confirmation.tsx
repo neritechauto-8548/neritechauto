@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Info } from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconInfoCircle as Info} from '@tabler/icons-react';
 
 export function EmailConfirmation() {
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');

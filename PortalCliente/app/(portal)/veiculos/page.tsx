@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CarFront, Search } from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconCar as CarFront, IconSearch as Search} from '@tabler/icons-react';
 import Link from 'next/link';
 import type { PortalVeiculosPagina } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';

@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import Link from 'next/link';
-import {Search,ShieldCheck,Info,ArrowRight} from 'lucide-react';
+import {IconSearch as Search, IconShieldCheck as ShieldCheck, IconInfoCircle as Info, IconArrowRight as ArrowRight} from '@tabler/icons-react';
 import {isValidCpf,normalizeCpf,dateBr,statusLabel} from '@/lib/format';
 type Lookup={id:number;numeroOs:string;status:string;veiculo:string;placa?:string;dataEntrada?:string;previsaoEntrega?:string};
 function maskCpf(value:string){const s=normalizeCpf(value);return s.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1-$2');}

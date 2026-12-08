@@ -193,6 +193,53 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
                 """, Integer.class, digest)).isEqualTo(1);
     }
 
+    @Test
+    void retryDeAvisoTransientementeRecusadoEntregaUmaUnicaMensagemComChaveEstavel() throws Exception {
+        String emailAnterior = email("retry-anterior");
+        String emailNovo = email("retry-novo");
+        String digest = tokens.hmac("OUTBOX_DESTINATARIO", emailAnterior);
+        int mensagensAntes = SMTP.quantidadeMensagens();
+        outbox.enfileirarAvisoEmailAlterado(ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE),
+                emailAnterior, emailNovo);
+
+        String chaveIdempotencia = jdbc.queryForObject("""
+                SELECT chave_idempotencia FROM public.outbox_portal
+                WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
+                """, String.class, digest);
+        PortalOutboxDispatcher dispatcher = novoDispatcher();
+        SMTP.rejeitarProximaMensagem();
+
+        assertThat(dispatcher.processarUmEventoDisponivel()).isTrue();
+        assertThat(jdbc.queryForMap("""
+                SELECT estado,tentativas,ultimo_erro_codigo FROM public.outbox_portal
+                WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
+                """, digest))
+                .containsEntry("estado", "PENDENTE")
+                .containsEntry("tentativas", 1)
+                .containsEntry("ultimo_erro_codigo", "SMTP_FALHA");
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes);
+
+        jdbc.update("""
+                UPDATE public.outbox_portal SET proxima_tentativa_em=CURRENT_TIMESTAMP - INTERVAL '1 second'
+                WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
+                """, digest);
+        assertThat(dispatcher.processarUmEventoDisponivel()).isTrue();
+        String mensagem = SMTP.proximaMensagem();
+        assertThat(mensagem).contains("portal-outbox-" + chaveIdempotencia.trim() + "@neritech.invalid")
+                .contains(emailAnterior).contains(emailNovo);
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes + 1);
+        assertThat(jdbc.queryForMap("""
+                SELECT estado,tentativas,ultimo_erro_codigo FROM public.outbox_portal
+                WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL' AND destinatario_digest=?
+                """, digest))
+                .containsEntry("estado", "ENVIADA")
+                .containsEntry("tentativas", 2)
+                .containsEntry("ultimo_erro_codigo", null);
+
+        assertThat(dispatcher.processarUmEventoDisponivel()).isFalse();
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes + 1);
+    }
+
     private PortalOutboxDispatcher novoDispatcher() {
         return new PortalOutboxDispatcher(jdbc, tokens, protecao, json, mailSender, "portal-sender@example.invalid");
     }
@@ -240,6 +287,7 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
         });
         private final BlockingQueue<String> mensagens = new LinkedBlockingQueue<>();
         private final AtomicInteger totalMensagens = new AtomicInteger();
+        private final AtomicInteger recusasTemporariasData = new AtomicInteger();
 
         private TestSmtpServer() throws IOException {
             server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
@@ -249,6 +297,7 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
         private String host() { return server.getInetAddress().getHostAddress(); }
         private int port() { return server.getLocalPort(); }
         private int quantidadeMensagens() { return totalMensagens.get(); }
+        private void rejeitarProximaMensagem() { recusasTemporariasData.incrementAndGet(); }
 
         private String proximaMensagem() throws InterruptedException {
             String mensagem = mensagens.poll(5, TimeUnit.SECONDS);
@@ -285,8 +334,12 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
                                 || comando.startsWith("RSET") || comando.startsWith("NOOP")) {
                             responder(writer, "250 2.1.0 ok");
                         } else if (comando.startsWith("DATA")) {
-                            responder(writer, "354 end with <CRLF>.<CRLF>");
-                            recebendoDados = true;
+                            if (recusasTemporariasData.getAndUpdate(atual -> Math.max(0, atual - 1)) > 0) {
+                                responder(writer, "451 4.3.0 temporary SMTP test failure");
+                            } else {
+                                responder(writer, "354 end with <CRLF>.<CRLF>");
+                                recebendoDados = true;
+                            }
                         } else if (comando.startsWith("QUIT")) {
                             responder(writer, "221 2.0.0 bye");
                             break;

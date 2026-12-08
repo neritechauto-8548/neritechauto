@@ -1,5 +1,5 @@
 import {Brand} from './brand';
-import {CarFront,ClipboardCheck,ShieldCheck} from 'lucide-react';
+import {IconCar as CarFront, IconClipboardCheck as ClipboardCheck, IconShieldCheck as ShieldCheck} from '@tabler/icons-react';
 export function AuthLayout({children,eyebrow,title,description}:{children:React.ReactNode;eyebrow:string;title:string;description:string}){
   return <main className="auth-grid">
     <aside className="auth-image">

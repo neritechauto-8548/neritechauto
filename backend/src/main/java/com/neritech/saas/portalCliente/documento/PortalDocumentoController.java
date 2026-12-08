@@ -69,4 +69,17 @@ public class PortalDocumentoController {
                 .header("X-Content-Type-Options", "nosniff")
                 .contentType(MediaType.APPLICATION_PDF).body(pdf);
     }
+
+    @GetMapping("/pagamentos/{pagamentoId}/pdf")
+    public ResponseEntity<byte[]> comprovantePagamento(
+            @AuthenticationPrincipal PortalPrincipal principal,
+            @RequestHeader(value = "X-Portal-Vinculo", required = false) String vinculoId,
+            @PathVariable long pagamentoId) {
+        var escopo = escopoService.exigirVinculoAtivo(principal, vinculoId);
+        byte[] pdf = documentoService.comprovantePagamento(escopo, pagamentoId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=comprovante-pagamento-" + pagamentoId + ".pdf")
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
+    }
 }

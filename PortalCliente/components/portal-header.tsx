@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {useRouter,usePathname} from 'next/navigation';
-import {LogOut,ClipboardList} from 'lucide-react';
+import {IconLogout as LogOut, IconClipboardList as ClipboardList} from '@tabler/icons-react';
 import {Brand} from './brand';
 import {useState} from 'react';
 export function PortalHeader({authenticated=false}:{authenticated?:boolean}){

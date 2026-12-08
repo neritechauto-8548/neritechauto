@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Info, LoaderCircle } from 'lucide-react';
+import {IconArrowRight as ArrowRight, IconInfoCircle as Info, IconLoader2 as LoaderCircle} from '@tabler/icons-react';
 
 type InviteMode = 'ATIVAR' | 'AUTENTICAR';
 

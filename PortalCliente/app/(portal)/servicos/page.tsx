@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ClipboardCheck, Wrench } from 'lucide-react';
+import {IconClipboardCheck as ClipboardCheck, IconTool as Wrench} from '@tabler/icons-react';
 import type { PortalDiagnostico, PortalServicoAndamento } from '@/lib/portal-contract';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePortalContext } from '@/components/portal-shell';

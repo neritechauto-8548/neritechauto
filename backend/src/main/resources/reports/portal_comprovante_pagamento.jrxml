@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="portal_comprovante_pagamento" pageWidth="595" pageHeight="842"
+              columnWidth="555" leftMargin="20" rightMargin="20" topMargin="22" bottomMargin="22"
+              whenNoDataType="AllSectionsNoDetail"
+              uuid="60fbf87e-4fb2-4418-9ef0-1679ecc76e8d">
+  <parameter name="OFICINA" class="java.lang.String"/>
+  <parameter name="CLIENTE" class="java.lang.String"/>
+  <parameter name="DOCUMENTO" class="java.lang.String"/>
+  <parameter name="PAGAMENTO" class="java.lang.String"/>
+  <parameter name="DATA_PAGAMENTO" class="java.lang.String"/>
+  <parameter name="FORMA_PAGAMENTO" class="java.lang.String"/>
+  <parameter name="VALOR" class="java.lang.String"/>
+  <parameter name="ORDEM_SERVICO" class="java.lang.String"/>
+  <parameter name="VEICULO" class="java.lang.String"/>
+  <parameter name="PLACA" class="java.lang.String"/>
+  <title>
+    <band height="104">
+      <rectangle><reportElement x="0" y="0" width="555" height="88" backcolor="#1D4ED8" uuid="977544df-2436-45ac-aa60-a7824bfba647"/><graphicElement><pen lineWidth="0"/></graphicElement></rectangle>
+      <staticText><reportElement x="16" y="13" width="520" height="16" forecolor="#DBEAFE" uuid="bdd742e5-6a79-4682-b755-300f3aa39992"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[NERITECH AUTO · PORTAL DO CLIENTE]]></text></staticText>
+      <staticText><reportElement x="16" y="36" width="520" height="24" forecolor="#FFFFFF" uuid="cf29d320-2c5e-4c19-b35d-f4fd1d684bac"/><textElement><font size="12" isBold="true"/></textElement><text><![CDATA[Comprovante de pagamento]]></text></staticText>
+      <textField><reportElement x="16" y="67" width="520" height="14" forecolor="#FFFFFF" uuid="ad906934-5a2c-4522-a146-74b4c08451b2"/><textElement><font size="8"/></textElement><textFieldExpression><![CDATA[$P{OFICINA}]]></textFieldExpression></textField>
+    </band>
+  </title>
+  <detail><band height="355">
+      <staticText><reportElement x="0" y="38" width="170" height="14" forecolor="#64748B" uuid="60362505-3263-4508-8f85-1a99bd3f2637"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[PAGAMENTO]]></text></staticText>
+      <textField><reportElement x="0" y="56" width="555" height="21" forecolor="#111827" uuid="02099bdc-a96b-45b2-974a-4036afcf4904"/><textElement><font size="12" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{PAGAMENTO}]]></textFieldExpression></textField>
+      <staticText><reportElement x="0" y="91" width="170" height="14" forecolor="#64748B" uuid="e72f8368-1a2f-46fa-b99d-c40c6e5e15fb"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[CLIENTE]]></text></staticText>
+      <textField><reportElement x="0" y="109" width="555" height="20" forecolor="#111827" uuid="04d20e59-fd2e-4a19-948d-42ab346db858"/><textElement><font size="11" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{CLIENTE}]]></textFieldExpression></textField>
+      <textField><reportElement x="0" y="132" width="555" height="18" forecolor="#475569" uuid="8a7278c2-3c46-4b6d-8fa1-0368db17edce"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$P{DOCUMENTO}.isEmpty() ? "" : "CPF/CNPJ: " + $P{DOCUMENTO}]]></textFieldExpression></textField>
+      <line><reportElement x="0" y="165" width="555" height="1" forecolor="#CBD5E1" uuid="4a8a34ea-76fb-436f-9e9a-78a3c87e7be9"/></line>
+      <staticText><reportElement x="0" y="180" width="250" height="14" forecolor="#64748B" uuid="b410f8c2-95ec-4c98-8149-fb194a4ffaf2"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[VALOR PAGO]]></text></staticText>
+      <textField><reportElement x="0" y="197" width="250" height="30" forecolor="#111827" uuid="0ce47011-383d-49b7-b582-51be690d5e48"/><textElement><font size="12" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{VALOR}]]></textFieldExpression></textField>
+      <staticText><reportElement x="285" y="180" width="250" height="14" forecolor="#64748B" uuid="0fdd7703-ebdb-4f9f-b505-4cd37ed4d417"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[DATA DO PAGAMENTO]]></text></staticText>
+      <textField><reportElement x="285" y="201" width="250" height="20" forecolor="#111827" uuid="8481184f-ae64-4f9b-955b-07113b19fe54"/><textElement><font size="11" isBold="true"/></textElement><textFieldExpression><![CDATA[$P{DATA_PAGAMENTO}]]></textFieldExpression></textField>
+      <staticText><reportElement x="0" y="249" width="250" height="14" forecolor="#64748B" uuid="a6220b14-a99a-4525-ab39-8f63355361a0"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[FORMA DE PAGAMENTO]]></text></staticText>
+      <textField><reportElement x="0" y="268" width="250" height="20" forecolor="#111827" uuid="21fdb141-a60c-49f6-8567-d2533d4d8dc1"/><textElement><font size="11"/></textElement><textFieldExpression><![CDATA[$P{FORMA_PAGAMENTO}]]></textFieldExpression></textField>
+      <staticText><reportElement x="285" y="249" width="250" height="14" forecolor="#64748B" uuid="ca294f49-ec87-4367-bfef-23542ac797f7"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[ORDEM DE SERVIÇO]]></text></staticText>
+      <textField><reportElement x="285" y="268" width="250" height="20" forecolor="#111827" uuid="88876f59-aa94-4c67-9e0d-87931d0d337e"/><textElement><font size="11"/></textElement><textFieldExpression><![CDATA[$P{ORDEM_SERVICO}]]></textFieldExpression></textField>
+      <staticText><reportElement x="0" y="307" width="120" height="14" forecolor="#64748B" uuid="eeb5219f-b2fb-4c8e-94f6-5b62522f0cff"/><textElement><font size="8" isBold="true"/></textElement><text><![CDATA[VEÍCULO]]></text></staticText>
+      <textField><reportElement x="0" y="326" width="400" height="20" forecolor="#111827" uuid="96e2c9b3-7cd4-4955-bbbd-f107766f8402"/><textElement><font size="10"/></textElement><textFieldExpression><![CDATA[$P{VEICULO}]]></textFieldExpression></textField>
+      <textField><reportElement x="405" y="326" width="150" height="20" forecolor="#111827" uuid="1b711acf-0872-4fae-a6f0-5b0a5ae89222"/><textElement><font size="10"/></textElement><textFieldExpression><![CDATA[$P{PLACA}]]></textFieldExpression></textField>
+  </band></detail>
+  <pageFooter>
+    <band height="30">
+      <line><reportElement x="0" y="0" width="555" height="1" forecolor="#CBD5E1" uuid="7c31a7df-0570-40d2-8399-f44b8a60317a"/></line>
+      <staticText><reportElement x="0" y="8" width="555" height="12" forecolor="#64748B" uuid="a7571685-e673-4a67-9f83-106bafc056eb"/><textElement><font size="7"/></textElement><text><![CDATA[Documento referente a pagamento confirmado registrado pela oficina.]]></text></staticText>
+    </band>
+  </pageFooter>
+</jasperReport>

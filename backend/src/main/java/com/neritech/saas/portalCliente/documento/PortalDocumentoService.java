@@ -2,6 +2,7 @@ package com.neritech.saas.portalCliente.documento;
 
 import com.neritech.saas.portalCliente.auth.PortalEscopo;
 import com.neritech.saas.portalCliente.auth.PortalPrincipal;
+import com.neritech.saas.relatorios.service.JasperRelatorioService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -19,7 +20,8 @@ import java.util.Set;
 public class PortalDocumentoService {
     private static final int TAMANHO_MAXIMO = 50;
     private static final Set<String> TIPOS = Set.of(
-            "ORCAMENTO_PUBLICADO", "COMPROVANTE_APROVACAO", "COMPROVANTE_ENTRADA", "COMPROVANTE_ENTREGA");
+            "ORCAMENTO_PUBLICADO", "COMPROVANTE_APROVACAO", "COMPROVANTE_ENTRADA", "COMPROVANTE_ENTREGA",
+            "COMPROVANTE_PAGAMENTO");
     private static final ZoneId ZONA_NEGOCIO = ZoneId.of("America/Sao_Paulo");
 
     private static final String DOCUMENTOS = """
@@ -93,6 +95,26 @@ public class PortalDocumentoService {
                 WHERE e.empresa_id=:empresaId AND a.cliente_id=:clienteId AND e.tipo='ENTREGUE'
                   AND a.estado='CONCLUIDA' AND a.saida_real IS NOT NULL
                   AND (a.ordem_servico_id IS NULL OR os.data_entrega IS NOT NULL)
+
+                UNION ALL
+
+                SELECT 'P-' || pg.id::text,
+                       'COMPROVANTE_PAGAMENTO', 'Comprovante de pagamento',
+                       pg.numero_pagamento, v.id::text,
+                       CASE WHEN v.id IS NULL THEN NULL ELSE CONCAT_WS(' ',
+                           COALESCE(NULLIF(BTRIM(v.marca_informada), ''), m.nome),
+                           COALESCE(NULLIF(BTRIM(v.modelo_informado), ''), md.nome)) END,
+                       NULLIF(BTRIM(v.placa), ''), pg.data_pagamento
+                FROM public.fin_pagamentos pg
+                JOIN public.cliente c ON c.id=pg.cliente_id AND c.empresa_id=pg.empresa_id
+                LEFT JOIN public.ordens_servico os
+                  ON os.id=pg.ordem_servico_id AND os.empresa_id=pg.empresa_id AND os.cliente_id=pg.cliente_id
+                LEFT JOIN public.veiculos v
+                  ON v.id=os.veiculo_id AND v.empresa_id=pg.empresa_id AND v.cliente_id=pg.cliente_id
+                LEFT JOIN public.marcas_veiculos m ON m.id=v.marca_id
+                LEFT JOIN public.modelos_veiculos md ON md.id=v.modelo_id AND md.empresa_id=v.empresa_id
+                WHERE pg.empresa_id=:empresaId AND pg.cliente_id=:clienteId
+                  AND pg.status='CONFIRMADO' AND pg.data_pagamento IS NOT NULL
             ), filtrados AS (
                 SELECT *, CONCAT_WS(' ', nome, numero, veiculo, placa, tipo) AS busca
                 FROM documentos
@@ -105,9 +127,11 @@ public class PortalDocumentoService {
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final JasperRelatorioService jasper;
 
-    public PortalDocumentoService(NamedParameterJdbcTemplate jdbc) {
+    public PortalDocumentoService(NamedParameterJdbcTemplate jdbc, JasperRelatorioService jasper) {
         this.jdbc = jdbc;
+        this.jasper = jasper;
     }
 
     @Transactional(readOnly = true)
@@ -179,6 +203,63 @@ public class PortalDocumentoService {
                 (rs, row) -> rs.getBytes("conteudo")).stream().findFirst().orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Documento não encontrado neste vínculo."));
     }
+
+    @Transactional(readOnly = true)
+    public byte[] comprovantePagamento(PortalEscopo escopo, long pagamentoId) {
+        ComprovantePagamento comprovante = jdbc.query("""
+                SELECT pg.id, pg.numero_pagamento, pg.data_pagamento, pg.valor_pago,
+                       COALESCE(NULLIF(BTRIM(fp.nome), ''), 'Não informado') AS forma_pagamento,
+                       COALESCE(NULLIF(BTRIM(emp.nome_fantasia), ''), NULLIF(BTRIM(emp.razao_social), ''), 'Oficina') AS oficina,
+                       COALESCE(NULLIF(BTRIM(c.nome_completo), ''), NULLIF(BTRIM(c.razao_social), ''), 'Cliente') AS cliente,
+                       COALESCE(NULLIF(BTRIM(c.cpf), ''), NULLIF(BTRIM(c.cnpj), ''), '') AS documento,
+                       os.numero_os,
+                       CASE WHEN v.id IS NULL THEN NULL ELSE CONCAT_WS(' ',
+                           COALESCE(NULLIF(BTRIM(v.marca_informada), ''), m.nome),
+                           COALESCE(NULLIF(BTRIM(v.modelo_informado), ''), md.nome)) END AS veiculo,
+                       NULLIF(BTRIM(v.placa), '') AS placa
+                FROM public.fin_pagamentos pg
+                JOIN public.cliente c ON c.id=pg.cliente_id AND c.empresa_id=pg.empresa_id
+                JOIN public.empresa emp ON emp.id=pg.empresa_id
+                JOIN public.fin_formas_pagamento fp ON fp.id=pg.forma_pagamento_id AND fp.empresa_id=pg.empresa_id
+                LEFT JOIN public.ordens_servico os
+                  ON os.id=pg.ordem_servico_id AND os.empresa_id=pg.empresa_id AND os.cliente_id=pg.cliente_id
+                LEFT JOIN public.veiculos v
+                  ON v.id=os.veiculo_id AND v.empresa_id=pg.empresa_id AND v.cliente_id=pg.cliente_id
+                LEFT JOIN public.marcas_veiculos m ON m.id=v.marca_id
+                LEFT JOIN public.modelos_veiculos md ON md.id=v.modelo_id AND md.empresa_id=v.empresa_id
+                WHERE pg.id=:pagamentoId AND pg.empresa_id=:empresaId AND pg.cliente_id=:clienteId
+                  AND pg.status='CONFIRMADO' AND pg.data_pagamento IS NOT NULL
+                """, new MapSqlParameterSource().addValue("pagamentoId", pagamentoId)
+                .addValue("empresaId", escopo.empresaId()).addValue("clienteId", escopo.clienteId()), (rs, row) ->
+                new ComprovantePagamento(rs.getLong("id"), rs.getString("numero_pagamento"),
+                        rs.getObject("data_pagamento", LocalDateTime.class), rs.getBigDecimal("valor_pago"),
+                        rs.getString("forma_pagamento"), rs.getString("oficina"), rs.getString("cliente"),
+                        rs.getString("documento"), rs.getString("numero_os"), rs.getString("veiculo"),
+                        rs.getString("placa"))).stream().findFirst().orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Comprovante de pagamento não encontrado neste vínculo."));
+
+        var data = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", java.util.Locale.forLanguageTag("pt-BR"));
+        var moeda = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("pt-BR"));
+        var parametros = new java.util.HashMap<String, Object>();
+        parametros.put("OFICINA", comprovante.oficina());
+        parametros.put("CLIENTE", comprovante.cliente());
+        parametros.put("DOCUMENTO", comprovante.documento());
+        parametros.put("PAGAMENTO", comprovante.numero());
+        parametros.put("DATA_PAGAMENTO", data.format(comprovante.dataPagamento()));
+        parametros.put("FORMA_PAGAMENTO", comprovante.formaPagamento());
+        parametros.put("VALOR", moeda.format(comprovante.valorPago())
+                .replace("\u00A0", " ").replace("\u202F", " "));
+        parametros.put("ORDEM_SERVICO", comprovante.numeroOs() == null ? "Não vinculada" : comprovante.numeroOs());
+        parametros.put("VEICULO", comprovante.veiculo() == null ? "Não informado" : comprovante.veiculo());
+        parametros.put("PLACA", comprovante.placa() == null ? "Não informada" : comprovante.placa());
+        parametros.put(net.sf.jasperreports.engine.JRParameter.REPORT_LOCALE,
+                java.util.Locale.forLanguageTag("pt-BR"));
+        return jasper.gerarRelatorioPdf("portal_comprovante_pagamento", parametros, List.of(java.util.Map.of()));
+    }
+
+    private record ComprovantePagamento(long id, String numero, LocalDateTime dataPagamento,
+                                        java.math.BigDecimal valorPago, String formaPagamento, String oficina,
+                                        String cliente, String documento, String numeroOs, String veiculo, String placa) {}
 
     public static boolean tipoValido(String tipo) {
         return TIPOS.contains(tipo);
