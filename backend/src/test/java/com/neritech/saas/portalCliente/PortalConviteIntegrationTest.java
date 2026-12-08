@@ -4305,6 +4305,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightClienteAlteraPreferenciaOperacionalComAutenticacaoReal() throws Exception {
         PortalLinkAtivo conta = criarVinculoAtivo("PW-PREFERENCIAS");
+        jdbc.update("UPDATE public.empresa SET telefone=? WHERE id=?", "+55 11 99999-0000", conta.empresaId());
         criarVeiculo(conta, "PWKBD01", "Marca Teclado", "Modelo Contraste");
         Path repositorio = Path.of("").toAbsolutePath().normalize();
         if (!Files.exists(repositorio.resolve("PortalCliente"))) repositorio = repositorio.getParent();

@@ -1,0 +1,7 @@
+lote,competencia,skill_real,origem,versao,modo,resultado,evidencia
+L4,Metodologia Portal,neritech-portal,local do repositório,2.0.0,retomada e rastreabilidade,aplicada,evidencias/l4-inicio-resumo-contato.md
+L4,Design System e revisão visual,neritech-design,local do repositório,1.1.0,tokens e capturas,aplicada parcialmente,evidencias/l4-inicio-resumo-contato.md
+L4,Teste de frontend,frontend-testing-debugging,OpenAI Build Web Apps oficial MIT; cópia local,0.1.2,Playwright real e depuração focada,aplicada,evidencias/l4-inicio-resumo-contato.md
+L4,Componentes React,shadcn,shadcn-ui/ui c666d3cf934de461faf5ebfb24717cf06ab3bbd5; MIT,snapshot upstream,consulta/reuso sem CLI remoto,aplicada,evidencias/l4-inicio-resumo-contato.md
+L4,Práticas React,Vercel React Best Practices,vercel-labs/agent-skills 5a37a6329fbad3666c3207392a6a7c0110e92efb; MIT,1.0.0,regra async-parallel,aplicada,evidencias/l4-inicio-resumo-contato.md
+L4,Interface web,Vercel Web Interface Guidelines,vercel-labs/web-interface-guidelines 434b7f91364665f2f733b310ec54809bf8f37937; MIT,snapshot oficial,review visual e tokens,aplicada,evidencias/l4-inicio-resumo-contato.md

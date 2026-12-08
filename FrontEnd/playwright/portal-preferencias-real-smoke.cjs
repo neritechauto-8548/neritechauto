@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const path = require('node:path');
 const { chromium, expect } = require('@playwright/test');
 
 async function assertTextContrast(locator, label, minimum = 4.5, pseudo = null) {
@@ -111,6 +112,7 @@ async function main() {
   for (const [name, value] of Object.entries({ baseURL, email, password, desktopScreenshot, mobileScreenshot })) {
     assert.ok(value, `Missing required environment value: ${name}`);
   }
+  const screenEvidenceDirectory = path.dirname(desktopScreenshot);
 
   const browser = await chromium.launch({
     headless: true,
@@ -123,6 +125,11 @@ async function main() {
     await assertTextContrast(page.locator('.fineprint'), 'login fineprint');
     await assertTextContrast(page.locator('.hint').first(), 'login hint');
     await assertTextContrast(page.locator('#email'), 'email placeholder', 4.5, '::placeholder');
+    await fs.mkdir(screenEvidenceDirectory, { recursive: true });
+    await page.screenshot({
+      path: path.join(screenEvidenceDirectory, 'portal-screen-login-light-1440.png'),
+      fullPage: true,
+    });
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);
     await Promise.all([
@@ -225,6 +232,71 @@ async function main() {
         if (width === 1440 && destination.href === '/inicio') {
           await assertTextContrast(page.locator('.portal-context-note'), 'office context note');
           await assertTextContrast(page.locator('.portal-context-note strong'), 'office context name');
+          await assertTextContrast(page.locator('.portal-metric-value'), 'home vehicle metric');
+          await expect(page.locator('.portal-summary-card')).toHaveCount(6);
+          const shortcutTargets = ['/veiculos', '/agendamentos', '/servicos', '/orcamentos'];
+          for (const [index, target] of shortcutTargets.entries()) {
+            await expect(page.locator('.portal-summary-card').nth(index).getByRole('link'))
+              .toHaveAttribute('href', target);
+          }
+          await assertTextContrast(page.locator('.portal-summary-card').nth(5).locator('.portal-summary-value'), 'office phone');
+          await assertTextContrast(page.locator('.portal-summary-card').nth(5).getByRole('link'), 'office phone action');
+          const vinculoId = await page.evaluate(() => window.sessionStorage.getItem('portal-vinculo'));
+          assert.ok(vinculoId, 'The authenticated Portal must retain the selected office context in this tab.');
+          const homeData = await page.evaluate(async (vinculo) => {
+            const headers = { 'X-Portal-Vinculo': vinculo };
+            const urls = [
+              '/api/portal/veiculos?page=0&size=1',
+              '/api/portal/agendamentos/compromissos',
+              '/api/portal/servicos/andamentos',
+              '/api/portal/orcamentos?page=0&size=1&status=AGUARDANDO',
+            ];
+            const responses = await Promise.all(urls.map((url) => fetch(url, { cache: 'no-store', headers })));
+            if (responses.some((response) => !response.ok)) {
+              throw new Error(`Home summary APIs returned ${responses.map((response) => response.status).join(',')}.`);
+            }
+            const [vehicles, appointments, services, budgets] = await Promise.all(responses.map((response) => response.json()));
+            const nextAppointment = [...appointments].sort((a, b) => a.dataAgendamento.localeCompare(b.dataAgendamento)
+              || a.horaInicio.localeCompare(b.horaInicio))[0] || null;
+            return {
+              vehicles: vehicles.total,
+              appointment: nextAppointment && {
+                date: nextAppointment.dataAgendamento,
+                time: nextAppointment.horaInicio.slice(0, 5),
+              },
+              service: services[0] && { number: services[0].ordemServico, stage: services[0].etapa },
+              pendingBudgets: budgets.total,
+            };
+          }, vinculoId);
+          assert.equal(await page.locator('.portal-metric-value').innerText(), homeData.vehicles.toLocaleString('pt-BR'));
+          const homeCards = page.locator('.portal-summary-card');
+          const appointmentValue = homeCards.nth(1).locator('.portal-summary-value');
+          if (homeData.appointment) {
+            const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' })
+              .format(new Date(`${homeData.appointment.date}T12:00:00Z`));
+            assert.equal(await appointmentValue.innerText(), `${date} · ${homeData.appointment.time}`);
+          } else {
+            assert.equal(await appointmentValue.innerText(), 'Nenhum agendamento confirmado');
+          }
+          const stages = {
+            AGUARDANDO_APROVACAO: 'Aguardando aprovação',
+            AGUARDANDO_PECAS: 'Aguardando peças',
+            EM_EXECUCAO: 'Em execução',
+            PRONTO_RETIRADA: 'Pronto para retirada',
+          };
+          assert.equal(await homeCards.nth(2).locator('.portal-summary-value').innerText(),
+            homeData.service ? stages[homeData.service.stage] : 'Nenhum serviço em andamento');
+          assert.equal(await homeCards.nth(3).locator('.portal-summary-value').innerText(),
+            homeData.pendingBudgets.toLocaleString('pt-BR'));
+          const sessionResponse = await page.request.get(`${baseURL}/api/portal/sessao`);
+          assert.equal(sessionResponse.status(), 200, 'The authenticated session did not expose office context.');
+          const session = await sessionResponse.json();
+          const selectedOffice = session.oficinas.find((office) => office.vinculoId === vinculoId);
+          assert.ok(selectedOffice, 'The selected office must belong to the authenticated session.');
+          assert.equal(selectedOffice.telefoneWhatsApp, '+55 11 99999-0000');
+          assert.equal(await homeCards.nth(5).locator('.portal-summary-value').innerText(), selectedOffice.telefoneWhatsApp);
+          await expect(homeCards.nth(5).getByRole('link', { name: /ligar para a oficina/i }))
+            .toHaveAttribute('href', 'tel:+5511999990000');
         }
         if (width === 1440 && destination.href === '/veiculos') {
           await expect(page.getByText('PWKBD01', { exact: false })).toBeVisible();
@@ -237,6 +309,13 @@ async function main() {
         const current = page.getByRole('navigation', { name: 'Navegação do Portal' })
           .getByRole('link', { name: destination.label, exact: true });
         await expect(current).toHaveAttribute('aria-current', 'page');
+        if (width === 1440) {
+          const screen = destination.href.slice(1);
+          await page.screenshot({
+            path: path.join(screenEvidenceDirectory, `portal-screen-${screen}-light-1440.png`),
+            fullPage: true,
+          });
+        }
         if (width === 1440) await verifyKeyboardFocusOrder(page, destination.href);
         const dimensions = await page.evaluate(() => ({
           viewport: document.documentElement.clientWidth,
@@ -271,10 +350,43 @@ async function main() {
     await page.goto(`${baseURL}/conta`, { waitUntil: 'domcontentloaded' });
     await theme.selectOption('dark');
     await expect(root).toHaveAttribute('data-theme', 'dark');
+    for (const destination of destinations) {
+      await page.goto(`${baseURL}${destination.href}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('.portal-page-heading h1')).toBeVisible();
+      await expect(page.locator('.portal-status')).toHaveCount(0, { timeout: 10_000 });
+      if (destination.href === '/orcamentos') {
+        const filters = page.locator('.portal-quote-filters');
+        const expectedSurface = await page.evaluate(() => {
+          const probe = document.createElement('div');
+          probe.style.backgroundColor = 'var(--ds-surface-card)';
+          document.body.append(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        });
+        for (const control of [filters.locator('input'), filters.locator('select')]) {
+          await expect(control).toBeVisible();
+          assert.equal(await control.evaluate((element) => getComputedStyle(element).backgroundColor), expectedSurface,
+            'Budget filters must use the active Design System card surface in dark mode.');
+        }
+        await assertTextContrast(filters.locator('label').first(), 'dark budget filter label');
+        await assertTextContrast(filters.locator('input'), 'dark budget search placeholder', 4.5, '::placeholder');
+        await assertTextContrast(filters.locator('select'), 'dark budget status text');
+      }
+      const screen = destination.href.slice(1);
+      await page.screenshot({
+        path: path.join(screenEvidenceDirectory, `portal-screen-${screen}-dark-1440.png`),
+        fullPage: true,
+      });
+    }
     await page.goto(`${baseURL}/inicio`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.portal-context-note')).toBeVisible();
     await assertTextContrast(page.locator('.portal-context-note'), 'dark office context note');
     await assertTextContrast(page.locator('.portal-context-note strong'), 'dark office context name');
+    await assertTextContrast(page.locator('.portal-metric-value'), 'dark home vehicle metric');
+    await expect(page.locator('.portal-summary-card')).toHaveCount(6);
+    await assertTextContrast(page.locator('.portal-summary-card').nth(5).locator('.portal-summary-value'), 'dark office phone');
+    await assertTextContrast(page.locator('.portal-summary-card').nth(5).getByRole('link'), 'dark office phone action');
     await page.goto(`${baseURL}/veiculos`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('PWKBD01', { exact: false })).toBeVisible();
     await assertTextContrast(page.locator('.portal-vehicle-copy h2').first(), 'dark vehicle title');

@@ -1,0 +1,43 @@
+Seção;Tema;Aplicabilidade;Justificativa
+01;Identificação da atividade;APLICÁVEL;Continuidade do Portal APP-003 e lote L4 no checkpoint publicado/local identificado.
+02;Perfil profissional;APLICÁVEL;Next.js, React, segurança do BFF, UX e QA diretamente envolvidos.
+03;Diretrizes de execução;APLICÁVEL;Correção incremental com evidência, sem reiniciar ou promover controles parciais.
+04;Ambiente DEV;APLICÁVEL;E2E executado em ambiente local/DEV isolado e banco efêmero.
+05;Engenharia reversa;APLICÁVEL;Inspecionados página, sessão, APIs BFF e estilos antes da alteração.
+06;Inventário de funcionalidades;APLICÁVEL;Reconciliado o conteúdo de Início contra as oito cláusulas de RF-PORT-INI-001.
+07;Rastreabilidade;APLICÁVEL;Matriz de tela, status CT e evidência vinculados sem duplicar CT.
+08;Regras de negócio automotivas;APLICÁVEL PARCIALMENTE;Exibe somente estados de serviço/orçamento/agendamento retornados por fontes autorizadas — nenhum fluxo de domínio foi alterado.
+09;Campos e validações;APLICÁVEL PARCIALMENTE;Telefone é validado antes de criar URI tel — sem campo editável nesta tela.
+10;Máscaras e documentos brasileiros;APLICÁVEL PARCIALMENTE;Formato de telefone sintético verificado e normalizado no destino tel.
+11;CRUD;NÃO APLICÁVEL;O lote não altera nem cria operações CRUD.
+12;Botões e ações;APLICÁVEL PARCIALMENTE;Atalhos e ligação foram verificados — demais ações não foram alteradas.
+13;Pesquisa, filtros e tabelas;APLICÁVEL PARCIALMENTE;Somente contraste/tokens dos filtros de Orçamentos foram corrigidos — sem alterar filtros/dados.
+14;Status e ciclo de vida;NÃO APLICÁVEL;Sem mudança dos ciclos de convite, sessão, oficina, agenda, serviço ou orçamento.
+15;Fluxos relacionados;APLICÁVEL PARCIALMENTE;Resumos usam quatro fluxos BFF existentes, todos somente leitura.
+16;Jornadas operacionais ponta a ponta;APLICÁVEL PARCIALMENTE;Foi executado login real e navegação — não abrangeu todas as jornadas de operação.
+17;Impactos em módulos dependentes;NÃO APLICÁVEL;Nenhum módulo de domínio compartilhado foi modificado.
+18;Integridade transacional;NÃO APLICÁVEL;O lote não escreve dados de negócio.
+19;Backend;NÃO APLICÁVEL;Nenhum código de backend de produção foi alterado.
+20;APIs;APLICÁVEL PARCIALMENTE;Reuso de sessões e BFF autenticado foi validado — nenhum contrato novo foi criado.
+21;PostgreSQL e Flyway;APLICÁVEL PARCIALMENTE;Flyway validou 47 migrations no DB efêmero — nenhuma migration ou dado persistente mudou.
+22;Arquitetura e qualidade;APLICÁVEL;BFF existente preservado, carregamento paralelo e rotas do Portal validadas no build.
+23;Segurança;APLICÁVEL PARCIALMENTE;O contato vem da sessão do vínculo autenticado e só telefone público da oficina é renderizado — sem auditoria completa de segurança nova.
+24;Usuários, cargos e permissões;NÃO APLICÁVEL;Sem mudanças de cargos ou permissões.
+25;Isolamento multiempresa;APLICÁVEL PARCIALMENTE;Contato e resumos seguem vínculo de oficina atual — esta rodada não repete a suíte multi-oficina já aprovada.
+26;LGPD e auditoria;APLICÁVEL PARCIALMENTE;Usado contato empresarial existente, fixture sintético e nenhum dado pessoal em evidência.
+27;UX/UI e Design System;APLICÁVEL;Correções de contraste/tokens e revisão de capturas das sete telas.
+28;Tipografia e negrito;APLICÁVEL PARCIALMENTE;Inspecionado visualmente sem alterar fonte ou hierarquia tipográfica.
+29;Formulários, modais e drawers;APLICÁVEL PARCIALMENTE;Campos de orçamento receberam correção de tema — formulários/overlays não foram homologados.
+30;Feedback e estados;APLICÁVEL PARCIALMENTE;Resumos mantêm loading/erro/vazio — teste desta rodada verificou dados disponíveis e tema, não todas as falhas.
+31;Responsividade;APLICÁVEL;Playwright percorreu 320, 768 e 1440 px em claro, sem overflow — capturas em 1440 px claro/escuro.
+32;Acessibilidade;APLICÁVEL PARCIALMENTE;Contraste seletivo e foco visível testados — leitor de tela, zoom 200%, forced-colors e overlays seguem pendentes.
+33;Performance;APLICÁVEL PARCIALMENTE;Quatro consultas independentes permanecem paralelas — não foi executada medição de carga.
+34;Integrações externas;NÃO APLICÁVEL;O link tel é uma ação do dispositivo, sem serviço externo ou envio de dados nesta execução.
+35;Relatórios, impressão e exportação;NÃO APLICÁVEL;Nenhum relatório, documento ou exportação foi alterado.
+36;Playwright e autenticação;APLICÁVEL;E2E Chromium com convite, ativação e login reais em ambiente de teste.
+37;Testes automatizados;APLICÁVEL;Typecheck, build, syntax-check e teste direcionado Spring/Playwright.
+38;Massa de dados e cenários negativos;APLICÁVEL PARCIALMENTE;Fixture sintética e estados vazios usados — não foram criados novos cenários negativos de API.
+39;Correção e regressão;APLICÁVEL;Reteste direcionado da alteração de Início e dos filtros dark.
+40;Evidências;APLICÁVEL;Capturas, resultado, tempo, Flyway e requisito parcial registrados.
+41;Checkpoint e status;APLICÁVEL;Matriz e próximo controle atualizados para continuidade sem repetição.
+42;Relatório e entrega Git;APLICÁVEL;Lote preparado para commit/push rastreável em neritech/master, sem force-push.
