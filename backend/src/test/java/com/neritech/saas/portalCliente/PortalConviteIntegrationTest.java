@@ -4583,6 +4583,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
         Path privateQuoteFieldsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-custos-observacoes-internas-nao-expostos.png");
         Path receiptScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.png");
         Path receiptPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-orcamento-recibo-real.pdf");
+        Path documentsScreenshot = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-doc-001-filtros.png");
+        Path documentsPdf = repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-doc-001-comprovante.pdf");
         Files.createDirectories(screenshot.getParent());
 
         int frontendPort;
@@ -4826,6 +4828,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT", reviewQuoteScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_SCREENSHOT", receiptScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_RECEIPT_PDF", receiptPdf.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_DOCS_SCREENSHOT", documentsScreenshot.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_DOCS_PDF", documentsPdf.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_TOKEN", tokenConvite);
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_EMAIL", oficina.email());
             playwrightBuilder.environment().put("PORTAL_E2E_INVITE_SCREENSHOT", inviteScreenshot.toString());
@@ -5035,6 +5039,8 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                     """, Integer.class, oficina.empresaId(), oficina.clienteId(), servicoAgendamentoPortal)).isEqualTo(1);
             assertThat(Files.exists(receiptScreenshot)).isTrue();
             assertThat(Files.size(receiptPdf)).isGreaterThan(1000);
+            assertThat(Files.exists(documentsScreenshot)).isTrue();
+            assertThat(Files.size(documentsPdf)).isGreaterThan(1000);
             assertThat(jdbc.queryForObject("select estado from convites_portal where token_digest=?", String.class,
                     tokensDigest(tokenConvite))).isEqualTo("CONSUMIDO");
             assertThat(jdbc.queryForObject("select count(*) from vinculos_portal where empresa_id=? and cliente_id=? and email_destino_normalizado=?",

@@ -19,6 +19,8 @@ async function main() {
   const reviewQuoteScreenshot = process.env.PORTAL_E2E_REVIEW_QUOTE_SCREENSHOT;
   const receiptScreenshot = process.env.PORTAL_E2E_RECEIPT_SCREENSHOT;
   const receiptPdf = process.env.PORTAL_E2E_RECEIPT_PDF;
+  const documentsScreenshot = process.env.PORTAL_E2E_DOCS_SCREENSHOT;
+  const documentsPdf = process.env.PORTAL_E2E_DOCS_PDF;
   const inviteToken = process.env.PORTAL_E2E_INVITE_TOKEN;
   const inviteEmail = process.env.PORTAL_E2E_INVITE_EMAIL;
   const inviteScreenshot = process.env.PORTAL_E2E_INVITE_SCREENSHOT;
@@ -112,7 +114,7 @@ async function main() {
   const serviceUnmappedOrder = process.env.PORTAL_E2E_SERVICE_UNMAPPED_ORDER;
   const serviceUnmappedStatus = process.env.PORTAL_E2E_SERVICE_UNMAPPED_STATUS;
   const serviceStatusScreenshot = process.env.PORTAL_E2E_SERVICE_STATUS_SCREENSHOT;
-  assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf &&
+  assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf && documentsScreenshot && documentsPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
@@ -628,6 +630,94 @@ async function main() {
     assert.equal(pdfBytes.subarray(0, 5).toString('ascii'), '%PDF-', 'The receipt download must be a valid PDF.');
     assert(pdfBytes.length > 1000, 'The receipt PDF must contain a rendered document.');
 
+    const documentsResponse = await page.request.get(
+      `${baseURL}/api/portal/documentos?veiculoId=${patioVehicleId}&dataDe=2020-01-01&dataAte=2035-12-31&size=50`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(documentsResponse.status(), 200, 'The authenticated Portal must list the authorized document hub.');
+    assert.match(documentsResponse.headers()['cache-control'] || '', /no-store/);
+    const documents = await documentsResponse.json();
+    const documentTypes = documents.items.map(item => item.tipo);
+    for (const type of ['COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA']) {
+      assert(documentTypes.includes(type), `The document hub must include the issued ${type} artifact.`);
+    }
+    assert(documentTypes.every(type => ['COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA'].includes(type)),
+      'The document hub must not invent unavailable document categories.');
+    const approvalDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_APROVACAO');
+    const receptionDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_ENTRADA');
+    const deliveryDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_ENTREGA');
+    assert(approvalDocument && receptionDocument && deliveryDocument, 'The expected source documents must be available.');
+    const approvalDateParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date(approvalDocument.disponibilizadoEm));
+    const approvalDate = `${approvalDateParts.find(part => part.type === 'year').value}-${approvalDateParts.find(part => part.type === 'month').value}-${approvalDateParts.find(part => part.type === 'day').value}`;
+    const approvalFilter = await page.request.get(
+      `${baseURL}/api/portal/documentos?veiculoId=${patioVehicleId}&tipo=COMPROVANTE_APROVACAO&dataDe=${approvalDate}&dataAte=${approvalDate}&q=${encodeURIComponent(approvalDocument.numero)}`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(approvalFilter.status(), 200, 'The Portal BFF must support combined document filters.');
+    const filteredApprovals = await approvalFilter.json();
+    assert.equal(filteredApprovals.total, 1);
+    assert.equal(filteredApprovals.items[0].id, approvalDocument.id);
+    const dateOutsideFixture = await page.request.get(
+      `${baseURL}/api/portal/documentos?veiculoId=${patioVehicleId}&dataDe=1900-01-01&dataAte=1900-12-31`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(dateOutsideFixture.status(), 200);
+    assert.equal((await dateOutsideFixture.json()).total, 0, 'A valid period with no issued documents must be empty.');
+    for (const document of [receptionDocument, deliveryDocument]) {
+      const typeFilter = await page.request.get(
+        `${baseURL}/api/portal/documentos?veiculoId=${patioVehicleId}&tipo=${document.tipo}&dataDe=2020-01-01&dataAte=2035-12-31`,
+        { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+      );
+      assert.equal(typeFilter.status(), 200);
+      const filtered = await typeFilter.json();
+      assert(filtered.items.some(item => item.id === document.id), `The ${document.tipo} filter must return its source artifact.`);
+    }
+    const emptyFilter = await page.request.get(
+      `${baseURL}/api/portal/documentos?veiculoId=${patioVehicleId}&q=nao-existe-ct-doc-001`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(emptyFilter.status(), 200);
+    assert.equal((await emptyFilter.json()).total, 0, 'A non-matching search must return an empty result.');
+    const unsupportedTypeFilter = await page.request.get(
+      `${baseURL}/api/portal/documentos?tipo=NOTA_FISCAL`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(unsupportedTypeFilter.status(), 400, 'The Portal BFF must reject unsupported document categories.');
+    const reversedPeriodFilter = await page.request.get(
+      `${baseURL}/api/portal/documentos?dataDe=2035-12-31&dataAte=2020-01-01`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(reversedPeriodFilter.status(), 400, 'The Portal BFF must reject reversed date ranges.');
+    const downloadableDocument = await page.request.get(
+      `${baseURL}/api/portal/documentos/${encodeURIComponent(approvalDocument.id)}/pdf?download=1`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(downloadableDocument.status(), 200, 'The authorized document hub must provide the source PDF.');
+    assert.match(downloadableDocument.headers()['content-type'] || '', /application\/pdf/i);
+    assert.match(downloadableDocument.headers()['content-disposition'] || '', /attachment/i);
+    assert.equal((await downloadableDocument.body()).subarray(0, 5).toString('ascii'), '%PDF-');
+    await page.goto(`${baseURL}/documentos`);
+    await expect(page.getByRole('heading', { name: 'Documentos', exact: true })).toBeVisible();
+    await expect(page.getByText('Comprovante de aprovação do orçamento')).toBeVisible();
+    await page.getByLabel('Filtrar por veículo', { exact: true }).selectOption(patioVehicleId);
+    await page.getByLabel('Filtrar por tipo de documento', { exact: true }).selectOption('COMPROVANTE_APROVACAO');
+    await page.getByLabel('Disponibilizado a partir de').fill('2020-01-01');
+    await page.getByLabel('Disponibilizado até').fill('2035-12-31');
+    await page.getByLabel('Buscar documento, número, veículo ou placa').fill(approvalDocument.numero);
+    await page.getByRole('button', { name: 'Buscar' }).click();
+    await expect(page.getByRole('heading', { name: 'Comprovante de aprovação do orçamento' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Visualizar Comprovante de aprovação do orçamento' })).toBeVisible();
+    await page.screenshot({ path: documentsScreenshot, fullPage: true });
+    const hubDownload = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Baixar Comprovante de aprovação do orçamento' }).click();
+    const hubPdfDownload = await hubDownload;
+    await hubPdfDownload.saveAs(documentsPdf);
+    const hubPdfBytes = await fs.readFile(documentsPdf);
+    assert.equal(hubPdfBytes.subarray(0, 5).toString('ascii'), '%PDF-', 'The document hub download must contain a PDF.');
+    assert(hubPdfBytes.length > 1000, 'The document hub must return a non-empty rendered source PDF.');
+
     await page.goto(`${baseURL}/orcamentos`);
     await page.getByLabel('Filtrar por status').selectOption('EM_REVISAO');
     await page.getByLabel('Buscar orçamento, veículo ou placa').fill('PW12345');
@@ -700,6 +790,19 @@ async function main() {
     assert.equal(acceptedSessionData.conta.email, inviteEmail, 'The accepted invitation must belong to the invited identity.');
     assert.deepEqual(acceptedSessionData.oficinas.map(office => office.vinculoId).sort(),
       [officeSwitchVinculoA, officeSwitchVinculoB].sort(), 'The authenticated customer must have both active office links.');
+    const foreignDocuments = await page.request.get(`${baseURL}/api/portal/documentos?size=50`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
+    });
+    assert.equal(foreignDocuments.status(), 200);
+    const foreignDocumentIds = (await foreignDocuments.json()).items.map(item => item.id);
+    assert.equal(foreignDocumentIds.includes(approvalDocument.id), false,
+      'An active link to another office must not list the first office’s issued receipt.');
+    const foreignDocumentDownload = await page.request.get(
+      `${baseURL}/api/portal/documentos/${encodeURIComponent(approvalDocument.id)}/pdf`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoB } },
+    );
+    assert.equal(foreignDocumentDownload.status(), 404,
+      'A different active office link must not download the first office’s source artifact.');
     const foreignOfficeQuote = await page.request.get(`${baseURL}/api/portal/orcamentos/${quoteId}`, {
       headers: { 'X-Portal-Vinculo': officeSwitchVinculoB },
     });

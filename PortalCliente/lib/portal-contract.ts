@@ -36,6 +36,19 @@ export type PortalVeiculo = {
 };
 
 export type PortalVeiculosPagina = { items: PortalVeiculo[]; page: number; size: number; total: number };
+export type PortalDocumentoTipo = 'COMPROVANTE_APROVACAO' | 'COMPROVANTE_ENTRADA' | 'COMPROVANTE_ENTREGA';
+export type PortalDocumento = {
+  id: string;
+  tipo: PortalDocumentoTipo;
+  nome: string;
+  numero: string | null;
+  veiculoId: string;
+  veiculo: string | null;
+  placa: string | null;
+  disponibilizadoEm: string;
+  formato: 'PDF';
+};
+export type PortalDocumentosPagina = { items: PortalDocumento[]; page: number; size: number; total: number };
 export type PortalPedidoAgendamento = {
   id: string;
   veiculoId: string;
@@ -834,4 +847,39 @@ export function normalizePortalServicosAndamentos(value: unknown): PortalServico
       etapa: etapa as PortalServicoAndamento['etapa'], execucaoIniciadaEm, prontoRetiradaEm, previsaoEntrega });
   }
   return andamentos;
+}
+
+export function normalizePortalDocumentosPage(value: unknown): PortalDocumentosPagina | null {
+  const source = object(value);
+  if (!source || !Array.isArray(source.items) || source.items.length > 50 ||
+      !Number.isSafeInteger(source.page) || (source.page as number) < 0 ||
+      !Number.isSafeInteger(source.size) || (source.size as number) < 1 || (source.size as number) > 50 ||
+      !Number.isSafeInteger(source.total) || (source.total as number) < 0) return null;
+  const tipos = new Set<PortalDocumentoTipo>([
+    'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA',
+  ]);
+  const items: PortalDocumento[] = [];
+  for (const raw of source.items) {
+    const item = object(raw);
+    if (!item) return null;
+    const id = nullableText(item.id, 80);
+    const tipo = item.tipo;
+    const nome = nullableText(item.nome, 120);
+    const numero = nullableText(item.numero, 80);
+    const veiculoId = nullableText(item.veiculoId, 19);
+    const veiculo = nullableText(item.veiculo, 255);
+    const placa = nullableText(item.placa, 12);
+    const disponibilizadoEm = nullableText(item.disponibilizadoEm, 40);
+    const formato = item.formato;
+    const recursoValido = typeof id === 'string' && (
+      /^A-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
+      /^[RE]-[1-9]\d{0,18}-[1-9]\d{0,18}$/.test(id));
+    if (!recursoValido || typeof tipo !== 'string' || !tipos.has(tipo as PortalDocumentoTipo) ||
+        !nome || numero === undefined || !veiculoId || !validId(veiculoId) ||
+        veiculo === undefined || placa === undefined || !disponibilizadoEm ||
+        !Number.isFinite(Date.parse(disponibilizadoEm)) || formato !== 'PDF') return null;
+    items.push({ id, tipo: tipo as PortalDocumentoTipo, nome, numero, veiculoId, veiculo,
+      placa, disponibilizadoEm, formato: 'PDF' });
+  }
+  return { items, page: source.page as number, size: source.size as number, total: source.total as number };
 }

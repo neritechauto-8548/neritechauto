@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { CalendarDays, CarFront, FileText, Home, LogOut, RefreshCw, UserRound, Wrench } from 'lucide-react';
+import { CalendarDays, CarFront, FileText, Files, Home, LogOut, RefreshCw, UserRound, Wrench } from 'lucide-react';
 import type { PortalOficina, PortalSessao } from '@/lib/portal-contract';
 import { Button } from '@/components/ui/button';
 
@@ -27,6 +27,7 @@ const navigation = [
   { href: '/veiculos', label: 'Meus veículos', icon: CarFront },
   { href: '/servicos', label: 'Meus serviços', icon: Wrench },
   { href: '/orcamentos', label: 'Orçamentos', icon: FileText },
+  { href: '/documentos', label: 'Documentos', icon: Files },
   { href: '/conta', label: 'Minha conta', icon: UserRound },
 ];
 
