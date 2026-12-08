@@ -1220,3 +1220,11 @@
 - **Matriz:** CT-OPS-002 agora APROVADO; CT-UI-006 e CT-OPS-001 permanecem PENDENTES. Total: **162/169 controles aplicáveis aprovados (95,9%)**, 6 pendentes, 1 bloqueado, 2 N/A e 0 reprovados (171 controles). O Portal continua **NO-GO** em DEV; 0/7 telas integralmente homologadas. HML/PRD não homologados.
 - **Evidências:** `evidencias/l11-ct-ui-006-foco-notificacoes.md`, `evidencias/l11-ct-ops-001-github-gate.md`, `evidencias/l11-ct-ops-002-migrations-clean-upgrade.md` e capturas `evidencias/ui/portal-notificacoes-operacionais-*.png`.
 - **Próximo controle:** publicar os gatilhos corrigidos e validar a execução GitHub em `neritech/master`; depois retomar `CT-UI-006` nos overlays/estados auxiliares. CT-NOT-005 continua pendente sem fonte de domínio de MANUTENCAO; CT-UI-007, CT-OPS-003/004 e CT-SEC-006 permanecem abertos conforme matriz.
+
+### L12 — reteste do gate de backend, 08/12/2026
+
+- **CI oficial no commit `69a4035a`:** workflow Portal `48039241798` passou em typecheck e build. Workflow backend `48039241936` falhou antes da execução dos testes: `RecursosReferenciaControllerTest` usava o construtor e o método de importação anteriores à integração de `ImportacaoExecucaoService` e ao cabeçalho de arquivo. A falha bloqueia diretamente o gate comum, embora o teste seja de outro módulo.
+- **Correção mínima da fixture:** injetado mock de `ImportacaoExecucaoService` e informado `servicos-sinteticos.csv`; nenhuma lógica de produto foi alterada. `RecursosReferenciaControllerTest` passou 12/12; `mvn -DskipTests verify` passou localmente. O novo `mvn verify` completo do GitHub ainda precisa confirmar a correção após o próximo push.
+- **Limite do gate:** consulta de rulesets retornou `[]`; leitura de branch protection tradicional recebeu HTTP 403 `Resource not accessible by integration`. CT-OPS-001 fica **PENDENTE** até o CI atualizado e confirmação de um gate efetivo; resultado Vercel permanece sem diagnóstico, pois nenhum deployment externo foi aberto.
+- **Estado DEV:** migrations CT-OPS-002 aprovadas em L11; CT-UI-006 permanece parcial. Nenhuma nova porcentagem ou status de homologação muda nesta etapa; HML/PRD não acessados.
+- **Próximo passo:** publicar a correção da fixture e acompanhar o backend `mvn verify` no GitHub; depois continuar controles independentes e rever CT-OPS-001 com o resultado da execução.

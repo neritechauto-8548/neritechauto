@@ -7,6 +7,7 @@ import com.neritech.saas.config.JacksonConfig;
 import com.neritech.saas.empresa.service.DepartamentoContabioService;
 import com.neritech.saas.gestaoUsuarios.domain.Usuario;
 import com.neritech.saas.gestaoUsuarios.repository.UsuarioRepository;
+import com.neritech.saas.importacoes.service.ImportacaoExecucaoService;
 import com.neritech.saas.produtoServico.controller.RecursosReferenciaController;
 import com.neritech.saas.produtoServico.service.ServicoService;
 import java.math.BigDecimal;
@@ -31,9 +32,10 @@ import static org.mockito.Mockito.*;
 class RecursosReferenciaControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
+    private final ImportacaoExecucaoService importacoes = mock(ImportacaoExecucaoService.class);
     private final RecursosReferenciaController controller = new RecursosReferenciaController(
         jdbc, mock(ServicoService.class), mock(DepartamentoContabioService.class),
-        usuarios, new ObjectMapper());
+        usuarios, new ObjectMapper(), importacoes);
 
     @AfterEach void limparTenant() { TenantContext.clear(); SecurityContextHolder.clearContext(); }
 
@@ -101,7 +103,7 @@ class RecursosReferenciaControllerTest {
                 "SRV001", "Revisão", "Oficina", "", "Hr", BigDecimal.ONE, null)), List.of());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> controller.importarServicos(entrada));
+            () -> controller.importarServicos(entrada, "servicos-sinteticos.csv"));
 
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, ex.getStatusCode());
         verify(jdbc, never()).update(anyString(), any(Object[].class));
