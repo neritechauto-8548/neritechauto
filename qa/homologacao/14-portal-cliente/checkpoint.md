@@ -1239,3 +1239,11 @@
 - **Matriz e limites:** nenhum controle mudou de status. `CT-OPS-001` segue PENDENTE; `CT-OPS-003` permanece PENDENTE sem exercício A/B; `CT-OPS-004` permanece PENDENTE apesar de backup, migrations, readiness e smoke local, pois faltam limpeza/validação integral e smoke HML. `CT-UI-006` permanece PENDENTE com foco verificado somente no login; `CT-UI-007` permanece PENDENTE sem zoom real a 200%, auditoria completa de contraste claro/escuro e leitor de tela. `CT-SEC-006` continua BLOQUEADO sem proxy HML verificável; `CT-NOT-005` permanece PENDENTE sem evento `MANUTENCAO` definido e validação SMTP externa.
 - **Totais:** 162/169 controles aplicáveis aprovados (95,9%), 6 pendentes, 1 bloqueado, 2 N/A, 0 reprovados; 171 controles. Design System 8/128 (6,3%); 0/7 telas integrais. DEV geral continua **NO-GO**; HML/PRD não homologados.
 - **Evidência detalhada:** `evidencias/l13-local-dev-migrations-runtime-visual.md`.
+
+### L14 — CT-UI-007, zoom real de 200% no login, 08/12/2026
+
+- **Execução:** Chromium isolado abriu o login DEV local; o zoom nativo do Chrome foi aumentado pela interface até o indicador mostrar 200%. A janela foi encerrada após a captura; a sessão Chrome do usuário não foi usada para essa medição.
+- **Resultado parcial:** em janela 1349 × 758 px, layout virou coluna única, o título e a introdução ficaram visíveis e o formulário prossegue com rolagem vertical. DOM em 200%: `innerWidth=720`, `clientWidth=712`, `documentElement.scrollWidth=712`, `body.scrollWidth=713`, DPR=2; sem overflow horizontal.
+- **Matriz:** `CT-UI-007` continua PENDENTE. A prova cobre só a rota de login; ainda faltam zoom nas sete telas autenticadas, tema escuro, contraste total, leitor de tela, cores forçadas e estados auxiliares. Nenhum status ou percentual foi promovido.
+- **Captura e detalhe:** `evidencias/ui/portal-local-dev-login-zoom-200.jpg`; `evidencias/l14-ct-ui-007-zoom-real-200-login.md`.
+- **Totais:** permanecem 162/169 aplicáveis aprovados (95,9%), 6 pendentes, 1 bloqueado, 2 N/A; Design System 8/128 (6,3%); 0/7 telas integrais. Parecer DEV segue **NO-GO**; HML/PRD não homologados.
