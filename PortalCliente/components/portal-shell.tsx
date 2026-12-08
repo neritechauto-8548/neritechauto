@@ -130,6 +130,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   return (
     <PortalContext.Provider value={contextValue}>
       <div className="portal-app">
+        <a className="portal-skip-link" href="#portal-main-content">Pular para o conteúdo principal</a>
         <header className="portal-app-header">
           <Link className="brand" href="/inicio" aria-label="NERITECH AUTO — início">
             <span>NERITECH</span><span>AUTO</span>
@@ -169,7 +170,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
-          <main className="portal-main" key={oficina?.vinculoId ?? 'sem-oficina'}>
+          <main id="portal-main-content" tabIndex={-1} className="portal-main" key={oficina?.vinculoId ?? 'sem-oficina'}>
             {carregando ? <div className="portal-status" role="status"><IconRefresh size={18} />Validando sua sessão…</div> : null}
             {!carregando && erro ? <div className="portal-error" role="alert">{erro}</div> : null}
             {!carregando && !erro && oficina ? children : null}

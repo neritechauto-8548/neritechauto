@@ -2,6 +2,58 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { chromium, expect } = require('@playwright/test');
 
+async function verifyKeyboardFocusOrder(page, route) {
+  const targets = await page.evaluate(() => {
+    const selector = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    return Array.from(document.querySelectorAll(selector)).filter((element) => {
+      const style = window.getComputedStyle(element);
+      const bounds = element.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0'
+        && bounds.width > 0 && bounds.height > 0;
+    }).map((element, index) => {
+      element.setAttribute('data-neritech-focus-index', String(index));
+      return {
+        index,
+        tag: element.tagName.toLowerCase(),
+        type: element.getAttribute('type') || '',
+        id: element.id || '',
+        label: element.getAttribute('aria-label') || Array.from(element.labels || [])
+          .map((label) => label.textContent.trim()).filter(Boolean).join(' / '),
+      };
+    });
+  });
+  assert.ok(targets.length > 0, `No focusable controls were found on ${route}.`);
+
+  await page.evaluate(() => document.activeElement?.blur());
+  for (let index = 0; index < targets.length; index++) {
+    let segmentedFieldTabs = 0;
+    while (true) {
+      await page.keyboard.press('Tab');
+      const active = await page.evaluate(() => ({
+        index: document.activeElement?.getAttribute('data-neritech-focus-index'),
+        focusVisible: document.activeElement?.matches(':focus-visible') ?? false,
+        element: document.activeElement?.tagName.toLowerCase(),
+      }));
+      if (active.index === String(index)) {
+        assert.equal(active.focusVisible, true,
+          `Keyboard focus is not visible on ${route} ${JSON.stringify(targets[index])}.`);
+        break;
+      }
+
+      const previousTarget = targets[Number(active.index)];
+      assert.ok(previousTarget && ['date', 'time'].includes(previousTarget.type)
+        && Number(active.index) === index - 1,
+      `Unexpected Tab order on ${route} at ${index}/${targets.length}: ${JSON.stringify({ active, previousTarget, expected: targets[index] })}.`);
+      assert.ok(segmentedFieldTabs < 4,
+        `Tab did not leave segmented native field ${JSON.stringify(previousTarget)} on ${route}.`);
+      // Chromium exposes date/time segments through a native shadow widget;
+      // the host keeps DOM focus but :focus-visible can be false between segments.
+      segmentedFieldTabs++;
+    }
+  }
+  console.log(`Keyboard focus verified: ${route}, ${targets.length} visible controls.`);
+}
+
 async function main() {
   const baseURL = process.env.PORTAL_E2E_BASE_URL;
   const email = process.env.PORTAL_E2E_EMAIL;
@@ -26,6 +78,15 @@ async function main() {
       page.waitForURL((url) => url.pathname === '/conta', { timeout: 30_000 }),
       page.getByRole('button', { name: /entrar na minha conta/i }).click(),
     ]);
+
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', { name: 'Pular para o conteúdo principal' });
+    await expect(skipLink).toBeFocused();
+    assert.equal(await skipLink.evaluate((element) => element.matches(':focus-visible')), true,
+      'The skip-to-content link must be visible on keyboard focus.');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#portal-main-content')).toBeFocused();
 
     await expect(page.getByRole('heading', { name: 'Minha conta', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Preferências de comunicação', exact: true })).toBeVisible();
@@ -113,6 +174,7 @@ async function main() {
         const current = page.getByRole('navigation', { name: 'Navegação do Portal' })
           .getByRole('link', { name: destination.label, exact: true });
         await expect(current).toHaveAttribute('aria-current', 'page');
+        if (width === 1440) await verifyKeyboardFocusOrder(page, destination.href);
         const dimensions = await page.evaluate(() => ({
           viewport: document.documentElement.clientWidth,
           document: document.documentElement.scrollWidth,

@@ -181,6 +181,9 @@ h1,h2,h3,p{margin-top:0}h1,h2,h3{letter-spacing:-.035em}h1{font-size:clamp(1.9re
 
 .portal-pref-intro{margin:0 0 14px;color:var(--ds-text-secondary);font-size:14px;line-height:1.5}
 .portal-pref-essential{display:flex;align-items:flex-start;gap:9px;margin:0 0 16px;padding:11px 12px;border:1px solid var(--ds-border-decorative);border-radius:var(--ds-radius-control);background:var(--ds-surface-subtle);color:var(--ds-text-secondary);font-size:13px;line-height:1.5}
+.portal-skip-link{position:fixed;z-index:10000;top:8px;left:8px;transform:translateY(calc(-100% - 16px));padding:10px 14px;border:1px solid var(--ds-border-control);border-radius:var(--ds-radius-control);background:var(--ds-surface-card);color:var(--ds-text-primary);font-weight:700;box-shadow:var(--ds-elevation-1);transition:transform .12s ease}
+.portal-skip-link:focus-visible{transform:translateY(0);outline:2px solid var(--ds-focus-ring);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.portal-skip-link{transition:none}}
 .portal-pref-essential svg{flex:none;color:var(--ds-action-primary)}
 .portal-pref-form{display:grid;gap:8px}
 .portal-pref-header,.portal-pref-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(82px,.58fr) minmax(82px,.65fr);align-items:center;gap:8px}
