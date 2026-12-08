@@ -1025,3 +1025,19 @@
 - **Matriz por tela:** `matriz-acompanhamento-telas.csv`; **diagnóstico calculado:** `diagnostico-inicial-2026-12-08.md`. A métrica por tela usa requisitos e CT diretamente associados, não distribui tags amplas entre telas.
 - **Validações:** `PortalCliente npm run typecheck` e `npm run build` passaram após a migração DS-09. Testes direcionados CT-DOC-007 e CT-NOT-002 passaram. O próximo controle independente é CT-NOT-003; depois ficam CT-NOT-004 a 008, CT-UI e CT-OPS. CT-SEC-006 permanece bloqueado por falta de proxy/configuração HML no workspace DEV.
 - **Ambientes:** somente PostgreSQL efêmero Testcontainers nos testes. Não foram executadas migrations/escritas em DEV persistente nem acessados HML/PRD.
+
+
+### Continuidade — CT-NOT-003, destinatário do aviso, 08/12/2026
+
+- **Evidência reaproveitada:** `evidencias/l2-ct-id-025-aviso-email-anterior.md` já comprova que o aviso de segurança foi dirigido ao e-mail anterior, que o novo endereço está no corpo e que token não é incluído. O código do dispatcher e o método de teste que exerce esse caminho não mudaram.
+- **Regressão relevante após alterar o fixture SMTP:** `bash scripts/dev/test-backend.sh '-Dtest=PortalOutboxDispatcherIntegrationTest'` passou **3/3**, 0 falhas/erros/ignorados, Maven 38,553 s, PostgreSQL Testcontainers 16.16/Flyway V401. A suíte percorreu aviso/destinatário, retry transitório com Message-ID estável e envio só após commit.
+- **Status:** CT-NOT-003 `APROVADO`; evidência complementar `evidencias/l3-ct-not-003-destinatario-correto.md`. O SMTP é apenas loopback de teste; entrega externa não foi inferida.
+- **Totais:** 151/168 aplicáveis aprovados (89,9%), 16 pendentes, 1 bloqueado, 2 N/A. Requisitos integralmente demonstrados seguem 34/44; notificações continuam parcialmente pendentes.
+- **Próximo:** CT-NOT-004 — falha SMTP não deve marcar evento como entregue; cobrir esgotamento de retries e status persistido.
+
+
+### Reclassificação objetiva — CT-NOT-004, 08/12/2026
+
+- O teste do CT-NOT-002 já verificou falha SMTP 451: estado `PENDENTE`, `tentativas=1`, `ultimo_erro_codigo=SMTP_FALHA`, sem mensagem aceita; somente a tentativa subsequente aceita persistiu `ENVIADA`. Essa evidência atende integralmente CT-NOT-004, então a matriz foi atualizada sem duplicar execução. Fonte: `evidencias/l3-ct-not-002-retry-idempotente.md`.
+- **Totais recalculados:** 152/168 aplicáveis aprovados (90,5%), 15 pendentes, 1 bloqueado, 2 N/A; RF 19/21, RN 17/19, RNF 0/4 plenamente demonstrados (36/44 no total).
+- **Pendências notificações:** CT-NOT-005 a CT-NOT-008. CT-NOT-004 passa a `APROVADO`. O próximo controle executável é CT-NOT-005 (preferência operacional).
