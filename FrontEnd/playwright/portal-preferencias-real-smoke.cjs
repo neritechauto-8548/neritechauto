@@ -761,6 +761,7 @@ async function main() {
     await expect(page.getByRole('heading', { name: 'Notificações', exact: true })).toBeVisible();
     const notificacao = page.locator('.portal-notification-card');
     await expect(notificacao).toHaveCount(2);
+    await verifyKeyboardFocusOrder(page, '/notificacoes');
     const notificacaoAgendamento = notificacao.filter({
       has: page.getByRole('heading', { name: 'Agendamento atualizado pelo Portal', exact: true }),
     });

@@ -2,12 +2,12 @@ name: Portal do Cliente Quality
 
 on:
   push:
-    branches: [feature/develop]
+    branches: [feature/develop, 'neritech/master']
     paths:
       - 'PortalCliente/**'
       - '.github/workflows/portal-cliente-quality.yml'
   pull_request:
-    branches: [feature/develop]
+    branches: [feature/develop, 'neritech/master']
     paths:
       - 'PortalCliente/**'
       - '.github/workflows/portal-cliente-quality.yml'

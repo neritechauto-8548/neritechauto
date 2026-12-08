@@ -2,12 +2,12 @@ name: Backend CI (sem deploy)
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, 'neritech/master']
     paths:
       - 'backend/**'
       - '.github/workflows/backend-ci.yml'
   push:
-    branches: [master]
+    branches: [master, 'neritech/master']
     paths:
       - 'backend/**'
       - '.github/workflows/backend-ci.yml'
