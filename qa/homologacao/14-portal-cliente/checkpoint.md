@@ -981,3 +981,10 @@
 - **Execução:** a jornada direcionada passou **1/1**, 0 falhas/erros/skips; método 98,42 s, Maven 1:46, PostgreSQL 16/Testcontainers, Flyway V401. `node --check` e `git diff --check` focados passaram; nenhum ambiente HML/PRD foi usado.
 - **Evidência/matriz:** `evidencias/l3-ct-doc-006-mime-nome-hash.md`; CT-DOC-006 `APROVADO`. Totais: **146/168 critérios aplicáveis aprovados, 21 pendentes, 1 bloqueado, 2 não aplicáveis e 0 reprovados** (170 controles). Portal continua NO-GO integral.
 - **Próximo controle executável:** CT-DOC-007 — recibo financeiro somente após pagamento efetivamente registrado.
+
+### Continuidade — CT-DOC-007, comprovantes financeiros fora do escopo, 08/12/2026
+
+- **Aplicabilidade:** REC-PORT-07 e o contrato do hub autorizam PDF de orçamento publicado, recibo de decisão de aprovação e comprovantes reais de entrada/entrega. A tela não oferece contas a receber, quitações nem comprovantes financeiros. Incluir fluxo financeiro não é dependência necessária do hub e expandiria o escopo.
+- **Verificação de contrato:** `PortalDocumentoService` tem allowlist apenas para `ORCAMENTO_PUBLICADO`, `COMPROVANTE_APROVACAO`, `COMPROVANTE_ENTRADA` e `COMPROVANTE_ENTREGA`; não existe origem financeira na listagem ou rota de download do Portal.
+- **Resultado:** CT-DOC-007 marcado **NÃO APLICÁVEL**, com justificativa em `evidencias/l3-ct-doc-007-na-financeiro-fora-do-escopo.md`. Após essa decisão, o total aplicável passa de 168 para 167; permanecem **146 aprovados, 20 pendentes, 1 bloqueado, 3 não aplicáveis e 0 reprovados** (170 controles).
+- **Próximo controle executável:** CT-DOC-008 — recibos de entrada/entrega usam dados locais e não globais.
