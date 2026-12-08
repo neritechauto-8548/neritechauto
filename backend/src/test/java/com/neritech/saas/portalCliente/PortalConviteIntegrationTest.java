@@ -4256,6 +4256,81 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @Timeout(value = 180, unit = TimeUnit.SECONDS)
+    @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
+    void playwrightClienteAlteraPreferenciaOperacionalComAutenticacaoReal() throws Exception {
+        PortalLinkAtivo conta = criarVinculoAtivo("PW-PREFERENCIAS");
+        Path repositorio = Path.of("").toAbsolutePath().normalize();
+        if (!Files.exists(repositorio.resolve("PortalCliente"))) repositorio = repositorio.getParent();
+        Path portal = repositorio.resolve("PortalCliente");
+        Path frontend = repositorio.resolve("FrontEnd");
+        Path executor = frontend.resolve("playwright/portal-preferencias-real-smoke.cjs");
+        Path screenshotDesktop = repositorio.resolve(
+                "qa/homologacao/14-portal-cliente/evidencias/ui/portal-preferencias-operacionais-real.png");
+        Path screenshotMobile = repositorio.resolve(
+                "qa/homologacao/14-portal-cliente/evidencias/ui/portal-preferencias-operacionais-mobile-390.png");
+        assertThat(Files.isRegularFile(executor)).isTrue();
+
+        int frontendPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            frontendPort = socket.getLocalPort();
+        }
+        Path log = Files.createTempFile("portal-preferencias-e2e-", ".log");
+        String nextBin = portal.resolve("node_modules/next/dist/bin/next").toString();
+        ProcessBuilder serverBuilder = new ProcessBuilder("node", nextBin, "start", "--hostname", "127.0.0.1",
+                "--port", Integer.toString(frontendPort))
+                .directory(portal.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+        serverBuilder.environment().put("PORTAL_BACKEND_URL", "http://127.0.0.1:" + serverPort);
+        serverBuilder.environment().put("NEXT_TELEMETRY_DISABLED", "1");
+        serverBuilder.environment().put("PORTAL_E2E_LOCAL_HTTP", "true");
+        Process portalServer = serverBuilder.start();
+        try {
+            aguardarPortalPronto(portalServer, frontendPort, log);
+            ProcessBuilder playwrightBuilder = new ProcessBuilder("node", executor.toString())
+                    .directory(frontend.toFile()).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()));
+            playwrightBuilder.environment().put("PORTAL_E2E_BASE_URL", "http://127.0.0.1:" + frontendPort);
+            playwrightBuilder.environment().put("PORTAL_E2E_EMAIL", conta.email());
+            playwrightBuilder.environment().put("PORTAL_E2E_PASSWORD", conta.senha());
+            playwrightBuilder.environment().put("PORTAL_E2E_DESKTOP_SCREENSHOT", screenshotDesktop.toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_MOBILE_SCREENSHOT", screenshotMobile.toString());
+            playwrightBuilder.environment().put("PLAYWRIGHT_CHROMIUM_EXECUTABLE",
+                    System.getenv().getOrDefault("CHROME_BIN", "/usr/bin/chromium"));
+            Process playwright = playwrightBuilder.start();
+            if (!playwright.waitFor(90, TimeUnit.SECONDS)) {
+                playwright.destroyForcibly();
+                throw new AssertionError("Playwright de preferências não terminou em 90 segundos.");
+            }
+            String playwrightLog = Files.readString(log);
+            assertThat(playwright.exitValue()).as("saída do Playwright: " + playwrightLog).isZero();
+            assertThat(Files.isRegularFile(screenshotDesktop)).isTrue();
+            assertThat(Files.isRegularFile(screenshotMobile)).isTrue();
+
+            long contaId = jdbc.queryForObject("SELECT id FROM public.contas_portal WHERE email_normalizado=?",
+                    Long.class, conta.email());
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM public.preferencias_portal WHERE conta_id=?
+                    """, Integer.class, contaId)).isEqualTo(10);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM public.preferencias_portal
+                    WHERE conta_id=? AND finalidade='AGENDAMENTO' AND canal='PORTAL'
+                      AND habilitada=false AND versao=1
+                    """, Integer.class, contaId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(DISTINCT versao) FROM public.preferencias_portal WHERE conta_id=?
+                    """, Integer.class, contaId)).isEqualTo(1);
+            Files.deleteIfExists(log);
+        } finally {
+            portalServer.destroy();
+            if (!portalServer.waitFor(10, TimeUnit.SECONDS)) portalServer.destroyForcibly();
+            if (portalServer.isAlive()) portalServer.destroyForcibly();
+            if (Files.exists(log) && Files.size(log) > 0) {
+                System.err.println("Log temporário do Portal Playwright preservado para diagnóstico: " + log);
+            }
+        }
+    }
+
+    @Test
     @Timeout(value = 300, unit = TimeUnit.SECONDS)
     @EnabledIfSystemProperty(named = "portal.playwright.enabled", matches = "true")
     void playwrightAutenticaNoBackendRealListaVeiculoERevogaSessaoNoLogout() throws Exception {

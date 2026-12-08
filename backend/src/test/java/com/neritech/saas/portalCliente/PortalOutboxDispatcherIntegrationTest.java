@@ -240,6 +240,41 @@ class PortalOutboxDispatcherIntegrationTest extends AbstractIntegrationTest {
         assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes + 1);
     }
 
+    @Test
+    void alertaDeSegurancaPermaneceAtivoComPreferenciasOperacionaisDesabilitadas() throws Exception {
+        String emailAnterior = email("seguranca-preferencias-anterior");
+        String emailNovo = email("seguranca-preferencias-novo");
+        long contaId = criarConta(emailAnterior, "senha segura da conta com preferências 2026");
+        for (String finalidade : java.util.List.of("AGENDAMENTO", "ORCAMENTO", "SERVICO", "RETIRADA", "MANUTENCAO")) {
+            for (String canal : java.util.List.of("PORTAL", "EMAIL")) {
+                jdbc.update("""
+                        INSERT INTO public.preferencias_portal
+                            (conta_id, finalidade, canal, habilitada, versao)
+                        VALUES (?, ?, ?, false, 1)
+                        """, contaId, finalidade, canal);
+            }
+        }
+
+        int mensagensAntes = SMTP.quantidadeMensagens();
+        outbox.enfileirarAvisoEmailAlterado(ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE),
+                emailAnterior, emailNovo);
+        assertThat(novoDispatcher().processarUmEventoDisponivel()).isTrue();
+
+        String mensagem = SMTP.proximaMensagem();
+        assertThat(mensagem).contains(emailAnterior).contains(emailNovo)
+                .contains("Aviso de seguranca: endereco de e-mail alterado");
+        assertThat(SMTP.quantidadeMensagens()).isEqualTo(mensagensAntes + 1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.preferencias_portal
+                WHERE conta_id=? AND habilitada=false
+                """, Integer.class, contaId)).isEqualTo(10);
+        assertThat(jdbc.queryForObject("""
+                SELECT estado FROM public.outbox_portal
+                WHERE tipo_evento='ALERTA_EMAIL_ALTERADO_PORTAL'
+                  AND destinatario_digest=?
+                """, String.class, tokens.hmac("OUTBOX_DESTINATARIO", emailAnterior))).isEqualTo("ENVIADA");
+    }
+
     private PortalOutboxDispatcher novoDispatcher() {
         return new PortalOutboxDispatcher(jdbc, tokens, protecao, json, mailSender, "portal-sender@example.invalid");
     }
