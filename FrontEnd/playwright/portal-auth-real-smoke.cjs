@@ -23,6 +23,7 @@ async function main() {
   const documentsPdf = process.env.PORTAL_E2E_DOCS_PDF;
   const documentsVersionPdf = process.env.PORTAL_E2E_DOCS_VERSION_PDF;
   const legacyVersionId = process.env.PORTAL_E2E_LEGACY_VERSION_ID;
+  const thirdPartyVersionId = process.env.PORTAL_E2E_THIRD_PARTY_VERSION_ID;
   const inviteToken = process.env.PORTAL_E2E_INVITE_TOKEN;
   const inviteEmail = process.env.PORTAL_E2E_INVITE_EMAIL;
   const inviteScreenshot = process.env.PORTAL_E2E_INVITE_SCREENSHOT;
@@ -118,7 +119,7 @@ async function main() {
   const serviceStatusScreenshot = process.env.PORTAL_E2E_SERVICE_STATUS_SCREENSHOT;
   assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf && documentsScreenshot && documentsPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
-      documentsVersionPdf && legacyVersionId && internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
+      documentsVersionPdf && legacyVersionId && thirdPartyVersionId && internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
       recoveryEmail && recoveryUnknownEmail && recoveryOldCredential && resetValidToken && resetExpiredToken && resetPassword &&
       resetExpiredScreenshot && resetSuccessScreenshot && resetReplayScreenshot && recoveryScreenshot &&
@@ -642,6 +643,8 @@ async function main() {
     const documentTypes = documents.items.map(item => item.tipo);
     assert(!documents.items.some(item => item.id === `V-${legacyVersionId}`),
       'A legacy published revision without a stored PDF must not be listed as a downloadable document.');
+    assert(!documents.items.some(item => item.id === `V-${thirdPartyVersionId}`),
+      'A published PDF belonging to a different customer in the same office must not be listed.');
     for (const type of ['ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA']) {
       assert(documentTypes.includes(type), `The document hub must include the issued ${type} artifact.`);
     }
@@ -752,6 +755,20 @@ async function main() {
     assert.equal(unavailableLegacyApiPdf.status(), 404,
       'The real Portal API must return not found for a legacy revision that has no stored PDF.');
     assert.doesNotMatch(unavailableLegacyApiPdf.headers()['content-type'] || '', /application\/pdf/i);
+    const thirdPartyBffPdf = await page.request.get(
+      `${baseURL}/api/portal/documentos/V-${encodeURIComponent(thirdPartyVersionId)}/pdf?download=1`,
+      { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(thirdPartyBffPdf.status(), 404,
+      'The BFF must deny another customer’s PDF in the same office.');
+    assert.doesNotMatch(thirdPartyBffPdf.headers()['content-type'] || '', /application\/pdf/i);
+    const thirdPartyApiPdf = await page.request.get(
+      `${backendURL}/v1/portal/documentos/revisoes/${encodeURIComponent(thirdPartyVersionId)}/pdf`,
+      { headers: { Authorization: `Bearer ${portalCredential}`, 'X-Portal-Vinculo': officeSwitchVinculoA } },
+    );
+    assert.equal(thirdPartyApiPdf.status(), 404,
+      'The real Portal API must deny another customer’s PDF in the same office.');
+    assert.doesNotMatch(thirdPartyApiPdf.headers()['content-type'] || '', /application\/pdf/i);
 
     await page.goto(`${baseURL}/orcamentos`);
     await page.getByLabel('Filtrar por status').selectOption('EM_REVISAO');

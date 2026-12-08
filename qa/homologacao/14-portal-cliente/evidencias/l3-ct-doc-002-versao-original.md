@@ -17,7 +17,7 @@
 - Resultado: **1 teste aprovado, 0 falhas, 0 erros, 0 ignorados**; Playwright autenticado, Spring Boot e PostgreSQL 16/Testcontainers. Flyway aplicou 46 migrations até V401. O método levou 98,20 s e Maven 1 min 41 s.
 - Playwright encontrou a revisão publicada e o comprovante da mesma proposta; a rota BFF retornou PDF com `application/pdf`, `attachment` e `no-store`. A jornada também verificou isolamento entre vínculos/oficinas.
 - Depois da resposta do cliente, o teste comparou os bytes baixados com o blob no PostgreSQL, recalculou e confirmou o SHA-256 e tentou alterar o documento; o trigger rejeitou a alteração.
-- PDF baixado e inspecionado: `ui/portal-ct-doc-002-versao-original.pdf`, PDF 1.5, duas páginas A4, 3.905 bytes, SHA-256 `96d2978df7a4ca35d0da52e18c417fecac108c2a56f7eb01dd579b12fb0839be`. A extração de texto confirmou o cabeçalho completo `PW12345 • Marca Playwright Modelo de teste Versão sintética`; a primeira execução havia revelado corte de texto, corrigido no JRXML e validado no reteste acima.
+- PDF baixado e inspecionado: `ui/portal-ct-doc-002-versao-original.pdf`, PDF 1.5, duas páginas A4, 3.905 bytes, SHA-256 `4b95a11ea1fd36c9db04c1fe75ce8b605d47e096ff79ae10334a50b8bd9b470d`. A extração de texto confirmou o cabeçalho completo `PW12345 • Marca Playwright Modelo de teste Versão sintética`; a primeira execução havia revelado corte de texto, corrigido no JRXML e validado no reteste acima.
 - Validações focadas: `PortalCliente npm run typecheck`, `node --check FrontEnd/playwright/portal-auth-real-smoke.cjs` e `git diff --check` dos arquivos deste controle passaram.
 - Somente o PostgreSQL efêmero Testcontainers foi usado. Nenhum dado foi escrito em DEV persistente, HML ou PRD.
 
