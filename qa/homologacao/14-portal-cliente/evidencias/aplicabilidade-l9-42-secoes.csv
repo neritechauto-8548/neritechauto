@@ -1,0 +1,43 @@
+Seção,Nome,Aplicabilidade neste lote,Justificativa
+01,Identificação da atividade,APLICÁVEL,Identificação do controle CT-UI-004 e seu alvo: decisão de orçamento no Portal.
+02,Perfil profissional,APLICÁVEL,"Revisão especializada de regra de orçamento, concorrência e interação web."
+03,Diretrizes de execução,APLICÁVEL,"Retomada do checkpoint, reuso de provas e teste somente do fluxo pendente."
+04,Verificação e inicialização do ambiente DEV,APLICÁVEL,Teste DEV real com Spring Boot e PostgreSQL Testcontainers; nenhuma conexão HML/PRD.
+05,Engenharia reversa completa da tela,APLICÁVEL,"Inspecionados detalhe do orçamento, contrato BFF e mensagem de conflito existentes."
+06,Inventário de funcionalidades,APLICÁVEL,"Mapeados seleção por item, confirmação, estado de busy, erro e recibo."
+07,Matriz de rastreabilidade,APLICÁVEL,Critério e status individual CT-UI-004 atualizados na matriz existente.
+08,Regras de negócio de oficinas mecânicas,APLICÁVEL,Decisão mista respeita status e regras previamente verificadas na integração de orçamento.
+09,Validação individual de todos os campos,NÃO APLICÁVEL,Não houve campos de cadastro ou validações de formulário de dados.
+10,Máscaras e documentos brasileiros,NÃO APLICÁVEL,Máscaras e documentos brasileiros não participam da decisão por item.
+11,Validação completa do CRUD,NÃO APLICÁVEL,A jornada não executou CRUD de cadastro.
+12,Validação de todos os botões e ações,APLICÁVEL,Ação Registrar decisão e confirmação foram exercitadas com conflito e sucesso.
+13,"Pesquisa, filtros e tabelas",NÃO APLICÁVEL,"Busca, filtros e paginação não foram alterados pelo controle."
+14,Status e ciclo de vida dos registros,APLICÁVEL,Testado o ciclo AGUARDANDO → PARCIALMENTE_APROVADO.
+15,Fluxos relacionados entre módulos,APLICÁVEL,A decisão produz recibo e comprovante listado no fluxo Documentos; selecionado orçamento original sem confundir recibos.
+16,Jornadas operacionais de ponta a ponta,APLICÁVEL,"Jornada autenticada real percorreu conflito, recuperação, decisão parcial e recibo."
+17,Impactos em módulos dependentes,APLICÁVEL,Verificado o efeito da decisão na lista de documentos do Portal sem alterar outros módulos.
+18,Integridade transacional,APLICÁVEL,O primeiro POST foi rejeitado por revisão obsoleta; reenvio gerou uma decisão eficaz.
+19,Validação do backend,APLICÁVEL,Spring Boot real recebeu e processou o fluxo da conta autenticada.
+20,Validação das APIs,APLICÁVEL,BFF enviou decisão para API real; navegador observou 409 e depois 200.
+21,PostgreSQL e Flyway,APLICÁVEL,PostgreSQL 16 Testcontainers iniciou e Flyway validou/aplicou migrations até V402.
+22,Arquitetura e qualidade de código,APLICÁVEL,"Revisão do contrato, fixture sintética e smoke Playwright; mudanças limitadas a teste/documentação."
+23,Segurança da informação,APLICÁVEL,Sessão real e vínculo Portal foram usados; erro exposto é mensagem segura do BFF.
+24,"Usuários, cargos e permissões",NÃO APLICÁVEL,Nenhum cargo/permissão interno foi alterado; autorização específica está coberta em controles próprios.
+25,Isolamento multiempresa,NÃO APLICÁVEL,O escopo multiempresa não foi alterado; controles dedicados de isolamento permanecem separados.
+26,LGPD e auditoria,NÃO APLICÁVEL,"Não houve mudança em dados pessoais, LGPD ou trilha de auditoria."
+27,UX/UI e Design System,APLICÁVEL,Revisada visualmente a hierarquia e o feedback de erro/sucesso na tela de orçamento.
+28,Tipografia e utilização de negrito,NÃO APLICÁVEL,Tipografia não foi alterada; a revisão visual restringiu-se à legibilidade do estado.
+29,"Formulários, modais e drawers",APLICÁVEL,Campos radio por item e confirmação de decisão foram exercitados pela UI acessível.
+30,Feedback e estados da interface,APLICÁVEL,Alerta HTTP 409 e status/recibo de sucesso foram verificados visualmente e semanticamente.
+31,Responsividade,NÃO APLICÁVEL,Não houve mudança de layout responsivo neste controle.
+32,Acessibilidade,APLICÁVEL,"Rótulos por item, role=alert e role=status foram utilizados e verificados no fluxo."
+33,Performance,NÃO APLICÁVEL,Não houve alteração/perfil de desempenho.
+34,Integrações externas,NÃO APLICÁVEL,Nenhuma integração externa participou; chamadas foram locais ao backend DEV de teste.
+35,"Relatórios, impressão e exportação",NÃO APLICÁVEL,Não houve alteração de impressão ou exportação; PDF imutável foi apenas parte da regressão da proposta original.
+36,Playwright — autenticação e organização,APLICÁVEL,Playwright Chromium percorreu a tela com autenticação real contra backend local de teste.
+37,Seleção de testes automatizados,APLICÁVEL,"Executado apenas o método E2E necessário para o controle em aberto, reutilizando integração API aprovada."
+38,Massa de dados e cenários negativos,APLICÁVEL,Orçamento e cliente sintéticos; cenário negativo de revisão obsoleta seguido de sucesso.
+39,Ciclo de correção e regressão,APLICÁVEL,Falhas intermediárias de seletores/fixture foram corrigidas por causa distinta; execução final focal passou.
+40,Evidências e relatórios,APLICÁVEL,Relatório e duas capturas reais foram registrados e inspecionados.
+41,Critérios de homologação e checkpoint,APLICÁVEL,"Checkpoint/matriz receberam status, resultado, escopo, SHA base e próximo controle."
+42,"Relatório final, parecer técnico e commit",APLICÁVEL,"Lote preparado para commit rastreável na branch autorizada, sem HML/PRD."

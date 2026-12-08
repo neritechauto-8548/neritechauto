@@ -10,7 +10,12 @@ async function main() {
   const mobileScreenshot = process.env.PORTAL_E2E_MOBILE_SCREENSHOT;
   const zoomScreenshot = process.env.PORTAL_E2E_ZOOM_SCREENSHOT;
   const quoteId = process.env.PORTAL_E2E_ORCAMENTO_ID;
+  const quoteNumber = process.env.PORTAL_E2E_ORCAMENTO_NUMERO;
   const quoteItemIds = process.env.PORTAL_E2E_QUOTE_ITEM_IDS?.split(',').filter(Boolean) || [];
+  const partialQuoteId = process.env.PORTAL_E2E_PARTIAL_ORCAMENTO_ID;
+  const partialQuoteItemIds = process.env.PORTAL_E2E_PARTIAL_QUOTE_ITEM_IDS?.split(',').filter(Boolean) || [];
+  const partialQuoteScreenshot = process.env.PORTAL_E2E_PARTIAL_QUOTE_SCREENSHOT;
+  const conflictQuoteScreenshot = process.env.PORTAL_E2E_CONFLICT_QUOTE_SCREENSHOT;
   const quoteScreenshot = process.env.PORTAL_E2E_QUOTE_SCREENSHOT;
   const privateQuoteFieldsScreenshot = process.env.PORTAL_E2E_PRIVATE_FIELDS_SCREENSHOT;
   const privateQuoteObservation = process.env.PORTAL_E2E_PRIVATE_OBSERVATION;
@@ -117,7 +122,7 @@ async function main() {
   const serviceUnmappedOrder = process.env.PORTAL_E2E_SERVICE_UNMAPPED_ORDER;
   const serviceUnmappedStatus = process.env.PORTAL_E2E_SERVICE_UNMAPPED_STATUS;
   const serviceStatusScreenshot = process.env.PORTAL_E2E_SERVICE_STATUS_SCREENSHOT;
-  assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteItemIds.length === 2 && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf && documentsScreenshot && documentsPdf &&
+  assert(baseURL && email && password && screenshot && mobileScreenshot && zoomScreenshot && quoteId && quoteNumber && quoteItemIds.length === 2 && partialQuoteId && partialQuoteItemIds.length === 2 && partialQuoteScreenshot && conflictQuoteScreenshot && quoteScreenshot && privateQuoteFieldsScreenshot && privateQuoteObservation && privateQuoteCost && reviewQuoteId && reviewQuoteScreenshot && receiptScreenshot && receiptPdf && documentsScreenshot && documentsPdf &&
       inviteToken && inviteEmail && inviteScreenshot && wrongEmail && wrongPassword && backendURL && portalCredential &&
       documentsVersionPdf && legacyVersionId && thirdPartyVersionId && internalCredential && internalTenantId && internalClientId && noInviteEmail && noInvitePassword && noInviteScreenshot &&
       concurrentInviteTokenA && concurrentInviteTokenB && concurrentInviteEmail && concurrentInviteScreenshotA && concurrentInviteScreenshotB &&
@@ -586,9 +591,12 @@ async function main() {
     await page.getByLabel('Filtrar por status').selectOption('AGUARDANDO');
     await page.getByLabel('Buscar orçamento, veículo ou placa').fill('PW12345');
     await page.getByRole('button', { name: 'Buscar' }).click();
-    await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
-    await expect(page.locator('.portal-quote-status-aguardando')).toBeVisible();
-    await page.getByRole('link', { name: /Consultar orçamento/i }).click();
+    const originalQuoteCard = page.locator('.portal-quote-card').filter({
+      has: page.locator(`a[href="/orcamentos/${quoteId}"]`),
+    });
+    await expect(originalQuoteCard.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
+    await expect(originalQuoteCard.locator('.portal-quote-status-aguardando')).toBeVisible();
+    await originalQuoteCard.getByRole('link', { name: /Consultar orçamento/i }).click();
     await page.waitForURL(`**/orcamentos/${quoteId}`);
     await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
     await expect(page.getByText('Serviço sintético do Portal')).toBeVisible();
@@ -633,6 +641,51 @@ async function main() {
     assert.equal(pdfBytes.subarray(0, 5).toString('ascii'), '%PDF-', 'The receipt download must be a valid PDF.');
     assert(pdfBytes.length > 1000, 'The receipt PDF must contain a rendered document.');
 
+    await page.goto(`${baseURL}/orcamentos/${partialQuoteId}`);
+    await expect(page.getByRole('heading', { name: /Orçamento ORC-/i })).toBeVisible();
+    await expect(page.locator('.portal-quote-status-aguardando')).toBeVisible();
+    await expect(page.getByLabel('Aprovar', { exact: true })).toHaveCount(2);
+    await page.getByLabel('Aprovar', { exact: true }).nth(0).check();
+    await page.getByLabel('Recusar', { exact: true }).nth(1).check();
+    let staleRevisionRequests = 0;
+    const decisionResponseStatuses = [];
+    page.on('response', response => {
+      if (response.url().endsWith(`/api/portal/orcamentos/${partialQuoteId}/decisao`)) {
+        decisionResponseStatuses.push(response.status());
+      }
+    });
+    await page.route(`**/api/portal/orcamentos/${partialQuoteId}/decisao`, async route => {
+      if (staleRevisionRequests === 0) {
+        staleRevisionRequests += 1;
+        const payload = JSON.parse(route.request().postData() || '{}');
+        payload.numeroRevisao += 1;
+        await route.continue({ postData: JSON.stringify(payload) });
+        return;
+      }
+      await route.continue();
+    });
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Registrar decisão' }).click();
+    const decisionAlert = page.locator('.portal-quote-decision-submit .portal-error');
+    await expect(decisionAlert).toContainText('Os dados foram alterados. Atualize a página e tente novamente.');
+    assert.equal(staleRevisionRequests, 1, 'The real BFF must receive one deliberately stale revision request.');
+    assert.deepEqual(decisionResponseStatuses, [409], 'The stale revision must produce an HTTP 409 at the browser.');
+    await page.screenshot({ path: conflictQuoteScreenshot, fullPage: true });
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Registrar decisão' }).click();
+    await expect(page.getByRole('status')).toContainText('Decisão registrada. Identificador do recibo:');
+    assert.deepEqual(decisionResponseStatuses, [409, 200], 'Retrying the same selection must succeed after the conflict.');
+    await expect(page.locator('.portal-quote-status-parcialmente_aprovado')).toBeVisible();
+    await expect(page.getByText('Aprovado parcialmente')).toBeVisible();
+    await page.screenshot({ path: partialQuoteScreenshot, fullPage: true });
+    const partialQuoteAfterDecision = await page.request.get(`${baseURL}/api/portal/orcamentos/${partialQuoteId}`, {
+      headers: { 'X-Portal-Vinculo': officeSwitchVinculoA },
+    });
+    assert.equal(partialQuoteAfterDecision.status(), 200);
+    const partialQuoteJson = await partialQuoteAfterDecision.json();
+    assert.equal(partialQuoteJson.orcamento.status, 'PARCIALMENTE_APROVADO');
+    assert.deepEqual(partialQuoteJson.itens.map(item => item.resposta), ['APROVADO', 'REJEITADO']);
+
     const documentsResponse = await page.request.get(
       `${baseURL}/api/portal/documentos?veiculoId=${patioVehicleId}&dataDe=2020-01-01&dataAte=2035-12-31&size=50`,
       { headers: { 'X-Portal-Vinculo': officeSwitchVinculoA } },
@@ -650,7 +703,8 @@ async function main() {
     }
     assert(documentTypes.every(type => ['ORCAMENTO_PUBLICADO', 'COMPROVANTE_APROVACAO', 'COMPROVANTE_ENTRADA', 'COMPROVANTE_ENTREGA'].includes(type)),
       'The document hub must not invent unavailable document categories.');
-    const approvalDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_APROVACAO');
+    const approvalDocument = documents.items.find(item =>
+      item.tipo === 'COMPROVANTE_APROVACAO' && item.numero === quoteNumber);
     const receptionDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_ENTRADA');
     const deliveryDocument = documents.items.find(item => item.tipo === 'COMPROVANTE_ENTREGA');
     const publishedQuoteDocument = documents.items.find(item => item.tipo === 'ORCAMENTO_PUBLICADO'
@@ -710,7 +764,7 @@ async function main() {
     assert.equal((await downloadableDocument.body()).subarray(0, 5).toString('ascii'), '%PDF-');
     await page.goto(`${baseURL}/documentos`);
     await expect(page.getByRole('heading', { name: 'Documentos', exact: true })).toBeVisible();
-    await expect(page.getByText('Comprovante de aprovação do orçamento')).toBeVisible();
+    await expect(page.getByText('Comprovante de aprovação do orçamento', { exact: true }).first()).toBeVisible();
     await page.getByLabel('Filtrar por veículo', { exact: true }).selectOption(patioVehicleId);
     await page.getByLabel('Filtrar por tipo de documento', { exact: true }).selectOption('COMPROVANTE_APROVACAO');
     await page.getByLabel('Disponibilizado a partir de').fill('2020-01-01');

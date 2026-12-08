@@ -4677,6 +4677,22 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                                 "descontoPercentual", BigDecimal.ZERO, "descontoValor", BigDecimal.ZERO,
                                 "tempoPrevistoMinutos", 30))))
                 .andExpect(status().isCreated());
+        long orcamentoParcialPortalId = criarOrcamento(oficina, veiculoId,
+                "Orçamento para decisão parcial Playwright", false);
+        mvc.perform(post("/v1/propostas-orcamento/{id}/itens", orcamentoParcialPortalId)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipoItem", "SERVICO", "servicoId", servicoCatalogoPortalId,
+                                "temporario", false, "quantidade", BigDecimal.ONE,
+                                "descontoPercentual", BigDecimal.ZERO, "descontoValor", BigDecimal.ZERO,
+                                "tempoPrevistoMinutos", 30))))
+                .andExpect(status().isCreated());
+        publicarOrcamento(oficina, orcamentoParcialPortalId);
+        List<Long> itensOrcamentoParcialPortal = jdbc.query(
+                "select id from itens_proposta_orcamento where proposta_id=? order by ordem, id",
+                (rs, row) -> rs.getLong("id"), orcamentoParcialPortalId);
+        assertThat(itensOrcamentoParcialPortal).hasSize(2);
         assertThat(jdbc.queryForObject("select custo from servicos where id=?", BigDecimal.class, servicoCatalogoPortalId))
                 .isEqualByComparingTo(custoInternoCatalogo);
         assertThat(jdbc.queryForObject("select instrucoes_execucao from servicos where id=?", String.class,
@@ -5126,6 +5142,15 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
             playwrightBuilder.environment().put("PORTAL_E2E_MOBILE_SCREENSHOT", mobileScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_ZOOM_SCREENSHOT", zoomScreenshot.toString());
             playwrightBuilder.environment().put("PORTAL_E2E_ORCAMENTO_ID", Long.toString(orcamentoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_ORCAMENTO_NUMERO",
+                    jdbc.queryForObject("select numero_proposta from public.propostas_orcamento where id=?", String.class, orcamentoId));
+            playwrightBuilder.environment().put("PORTAL_E2E_PARTIAL_ORCAMENTO_ID", Long.toString(orcamentoParcialPortalId));
+            playwrightBuilder.environment().put("PORTAL_E2E_PARTIAL_QUOTE_ITEM_IDS",
+                    String.join(",", itensOrcamentoParcialPortal.stream().map(String::valueOf).toList()));
+            playwrightBuilder.environment().put("PORTAL_E2E_PARTIAL_QUOTE_SCREENSHOT",
+                    repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-ui-004-aprovacao-parcial.png").toString());
+            playwrightBuilder.environment().put("PORTAL_E2E_CONFLICT_QUOTE_SCREENSHOT",
+                    repositorio.resolve("qa/homologacao/14-portal-cliente/evidencias/ui/portal-ct-ui-004-conflito-409.png").toString());
             playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_ITEM_IDS",
                     String.join(",", itensOrcamentoPortal.stream().map(String::valueOf).toList()));
             playwrightBuilder.environment().put("PORTAL_E2E_QUOTE_SCREENSHOT", quoteScreenshot.toString());
