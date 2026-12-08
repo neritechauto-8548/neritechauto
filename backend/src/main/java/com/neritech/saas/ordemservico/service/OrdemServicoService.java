@@ -506,11 +506,15 @@ public class OrdemServicoService {
             notificacaoClienteService.enviarNotificacaoOS(ordem, status.getTemplateNotificacaoId(),
                     emailGerenciadoPeloPortal);
             if (ordem.getClienteId() != null) {
-                notificacoesPortal.registrarEventoOperacional(ordem.getEmpresaId(), ordem.getClienteId(), "SERVICO",
+                boolean manutencao = ordem.getTipoOS() == TipoOS.MANUTENCAO;
+                String titulo = manutencao ? "Atualização da manutenção" : "Atualização do serviço";
+                String mensagem = manutencao
+                        ? "A manutenção da ordem " + ordem.getNumeroOS() + " foi atualizada para " + status.getNome() + "."
+                        : "O serviço da ordem " + ordem.getNumeroOS() + " foi atualizado para " + status.getNome() + ".";
+                notificacoesPortal.registrarEventoOperacional(ordem.getEmpresaId(), ordem.getClienteId(),
+                        manutencao ? "MANUTENCAO" : "SERVICO",
                         "ORDEM_SERVICO:" + ordem.getId() + ":STATUS:" + status.getId() + ":VERSAO:" + (ordem.getVersao() + 1),
-                        "Atualização do serviço",
-                        "A ordem " + ordem.getNumeroOS() + " foi atualizada para " + status.getNome() + ".",
-                        "ORDEM_SERVICO", Long.toString(ordem.getId()));
+                        titulo, mensagem, "ORDEM_SERVICO", Long.toString(ordem.getId()));
             }
         }
     }

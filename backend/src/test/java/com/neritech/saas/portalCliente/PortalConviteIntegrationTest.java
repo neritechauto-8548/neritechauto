@@ -1604,7 +1604,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void statusProntoParaRetiradaPersistidoEExibidoSemRegistrarEntrega() throws Exception {
+    void statusProntoParaRetiradaDeManutencaoRespeitaPreferenciaEExibidoSemRegistrarEntrega() throws Exception {
         PortalLinkAtivo oficina = criarVinculoAtivo("PAT11-PRONTO");
         statusOSProvisioner.provisionar(oficina.empresaId());
         long veiculoId = criarVeiculo(oficina, "PAT1101", "Marca Retirada", "Modelo Retirada");
@@ -1626,7 +1626,7 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
                 """, contaPortal);
         jdbc.update("""
                 UPDATE public.preferencias_portal SET habilitada=false
-                WHERE conta_id=? AND finalidade='SERVICO' AND canal='EMAIL'
+                WHERE conta_id=? AND finalidade='MANUTENCAO' AND canal='EMAIL'
                 """, contaPortal);
         long templateStatus = jdbc.queryForObject("""
                 INSERT INTO public.com_templates_comunicacao
@@ -1654,8 +1654,13 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM public.notificacoes_portal
-                WHERE vinculo_id=? AND finalidade='SERVICO' AND recurso_tipo='ORDEM_SERVICO' AND recurso_id=?
+                WHERE vinculo_id=? AND finalidade='MANUTENCAO' AND recurso_tipo='ORDEM_SERVICO' AND recurso_id=?
                 """, Integer.class, Long.parseLong(oficina.vinculoId()), Long.toString(ordemServico))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT titulo FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='MANUTENCAO' AND recurso_id=?
+                """, String.class, Long.parseLong(oficina.vinculoId()), Long.toString(ordemServico)))
+                .isEqualTo("Atualização da manutenção");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM public.outbox_portal
                 WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL' AND destinatario_digest=?
@@ -1684,6 +1689,57 @@ class PortalConviteIntegrationTest extends AbstractIntegrationTest {
 
         mvc.perform(get("/v1/portal/servicos/andamentos").header("X-Portal-Vinculo", oficina.vinculoId()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void statusDeOSDeReparoUsaPreferenciaDeServico() throws Exception {
+        PortalLinkAtivo oficina = criarVinculoAtivo("NOTIF-REPARO");
+        statusOSProvisioner.provisionar(oficina.empresaId());
+        long veiculoId = criarVeiculo(oficina, "NTFREPARO1", "Marca Reparo", "Modelo Reparo");
+        long statusExecucao = jdbc.queryForObject("""
+                SELECT id FROM public.status_os WHERE empresa_id=? AND codigo='EM_EXECUCAO' AND ativo=true
+                """, Long.class, oficina.empresaId());
+        long statusProntoRetirada = jdbc.queryForObject("""
+                SELECT id FROM public.status_os WHERE empresa_id=? AND codigo='PRONTO_RETIRADA' AND ativo=true
+                """, Long.class, oficina.empresaId());
+        long ordemServico = criarOsComStatus(oficina, veiculoId,
+                "NTF-REPARO-" + oficina.empresaId(), statusExecucao);
+        jdbc.update("UPDATE public.ordens_servico SET tipo_os='REPARO' WHERE empresa_id=? AND id=?",
+                oficina.empresaId(), ordemServico);
+        long contaPortal = jdbc.queryForObject("SELECT conta_id FROM public.vinculos_portal WHERE id=?",
+                Long.class, Long.parseLong(oficina.vinculoId()));
+        jdbc.update("""
+                INSERT INTO public.preferencias_portal (conta_id, finalidade, canal, habilitada, versao)
+                SELECT ?, finalidade, canal, true, 1
+                FROM (VALUES ('AGENDAMENTO'), ('ORCAMENTO'), ('SERVICO'), ('RETIRADA'), ('MANUTENCAO')) f(finalidade)
+                CROSS JOIN (VALUES ('PORTAL'), ('EMAIL')) c(canal)
+                """, contaPortal);
+        jdbc.update("""
+                UPDATE public.preferencias_portal SET habilitada=false
+                WHERE conta_id=? AND finalidade='SERVICO' AND canal='EMAIL'
+                """, contaPortal);
+        jdbc.update("UPDATE public.status_os SET notifica_cliente=true WHERE empresa_id=? AND id=?",
+                oficina.empresaId(), statusProntoRetirada);
+
+        mvc.perform(put("/v1/ordens-servico/{id}/status", ordemServico)
+                        .header("Authorization", "Bearer " + oficina.adminInterno())
+                        .header("X-Tenant-Id", Long.toString(oficina.empresaId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("statusId", statusProntoRetirada, "versao", 0))))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='SERVICO' AND recurso_tipo='ORDEM_SERVICO' AND recurso_id=?
+                """, Integer.class, Long.parseLong(oficina.vinculoId()), Long.toString(ordemServico))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.notificacoes_portal
+                WHERE vinculo_id=? AND finalidade='MANUTENCAO' AND recurso_tipo='ORDEM_SERVICO' AND recurso_id=?
+                """, Integer.class, Long.parseLong(oficina.vinculoId()), Long.toString(ordemServico))).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM public.outbox_portal
+                WHERE tipo_evento='NOTIFICACAO_OPERACIONAL_EMAIL' AND destinatario_digest=?
+                """, Integer.class, portalTokens.hmac("OUTBOX_DESTINATARIO", oficina.email()))).isZero();
     }
 
     @Test
