@@ -15,7 +15,7 @@ test('pesquisa e filtra assinaturas atuais por estado registrado', { tag: ['@reg
   });
 
   await page.goto('/assinaturas', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Assinaturas' })).toBeVisible();
+  await expect(page.locator('main h1', { hasText: 'Assinaturas' })).toBeVisible();
   await expect(page.getByText('sub_qa_71')).toBeVisible();
   await expect(page.getByText('R$ 189,90')).toBeVisible();
   await page.getByLabel('Filtrar situação das assinaturas').selectOption('ATIVA');

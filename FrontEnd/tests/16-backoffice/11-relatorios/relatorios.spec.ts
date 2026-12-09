@@ -16,13 +16,16 @@ test('apresenta relatórios agregados reais e exporta a seção selecionada', { 
     catalogo: [{ tipoVeiculo: 'Carros e utilitários leves', marcas: 3, modelos: 7, versoes: 10, anosModelo: 12, imagensAprovadas: 1 }],
     telemetriaUtilizacaoDisponivel: false,
   } }));
-  await page.route('**/v1/backoffice/relatorios/exportacoes', route => route.fulfill({
+  await page.route('**/v1/backoffice/relatorios/exportacoes', async route => {
+    expect(route.request().postDataJSON()).toEqual({ secao: 'RECEITA' });
+    await route.fulfill({
     status: 201,
     json: { id: 1, secao: 'RECEITA', registrada: true },
-  }));
+    });
+  });
 
   await page.goto('/relatorios', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Relatórios' })).toBeVisible();
+  await expect(page.locator('main h1', { hasText: 'Relatórios' })).toBeVisible();
   await expect(page.getByText(/telemetria confiável/i)).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Ativa', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Receita' }).click();
