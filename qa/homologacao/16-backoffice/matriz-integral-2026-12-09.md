@@ -9,7 +9,7 @@ A decisão BO-17 aprova nove perfis administrativos e uma matriz por módulo. A 
 ## Base, escopo e ambiente
 
 - Repositório: `neritechauto-8548/neritechauto`; branch `neritech/master`.
-- SHA base desta retomada: `a0dc14c3634c896a52a713c2a86e7660ef842933`. SHA de conclusão: preencher após o commit final.
+- SHA base desta retomada: `a0dc14c3634c896a52a713c2a86e7660ef842933`. Commit validado nesta retomada: `184020e19b0c1bc71718c58a752cf6ea8aab7b80`.
 - Fonte normativa: Notion `03. Backoffice`, decisões BO-01/02/12/17/20; BO-17 aprova nove perfis e limita exceção de MFA ao DEV local, validada no servidor.
 - Escopo aprovado: 11 módulos e 34 telas. Blog é uma linha histórica excluída. Site institucional permanece bloqueado por delimitação de escopo pendente.
 - DEV validado: PostgreSQL 16 local em `127.0.0.1:5434/nerisys`, schema `public`; 48 migrations aplicadas, Flyway até V403; API `:8080` e Backoffice `:3002` responderam health checks. Foi usado modo isolado `--backoffice-only`.
@@ -125,7 +125,7 @@ Contagem do inventário: 34 alvos vigentes (19 com rota identificada, 14 sem rot
 | 39 | Correção e regressão | PENDENTE | Corrigidos o submit pré-hidratação e o ícone 404; regressão integral das 34 telas não executada. |
 | 40 | Evidências e relatórios | APROVADO | Este registro separa evidência executada, mock e pendência; Playwright JSON/HTML gerados no DEV sem dados reais. |
 | 41 | Critérios e checkpoint | APROVADO | Checkpoint NO-GO, bloqueios e próximos passos registrados sem percentual indevido. |
-| 42 | Relatório final, parecer e commit | PENDENTE | Atualizar SHA final e sincronizar o commit somente após validação desta matriz. |
+| 42 | Relatório final, parecer e commit | APROVADO | Parecer e matriz consolidados; commit validado `184020e19b0c1bc71718c58a752cf6ea8aab7b80` na branch `neritech/master`; promoção bloqueada pelo NO-GO global. |
 
 ## Próximo passo
 

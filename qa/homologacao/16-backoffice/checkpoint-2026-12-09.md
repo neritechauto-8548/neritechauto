@@ -4,7 +4,7 @@
 
 **Matriz integral:** [matriz-integral-2026-12-09.md](matriz-integral-2026-12-09.md). Ela discrimina as 34 telas vigentes, uma linha histórica N/A e o status/evidência para cada uma das 42 seções.
 
-**Base:** branch `neritech/master`; SHA base `a0dc14c3634c896a52a713c2a86e7660ef842933`. Preencher SHA de conclusão após o commit desta retomada. Fonte normativa: Notion `03. Backoffice`, BO-02/12/17/20; BO-17 aprova nove perfis e admite exceção de MFA somente em DEV local, validada no servidor.
+**Base:** branch `neritech/master`; SHA base `a0dc14c3634c896a52a713c2a86e7660ef842933`; implementação e testes no commit `184020e19b0c1bc71718c58a752cf6ea8aab7b80`. Fonte normativa: Notion `03. Backoffice`, BO-02/12/17/20; BO-17 aprova nove perfis e admite exceção de MFA somente em DEV local, validada no servidor.
 
 ## Execução atual
 
@@ -42,7 +42,7 @@ Os testes reais foram smoke tests autenticados, sem CRUD completo, Stripe, cená
 1. Formalizar BO-17 para os nove perfis e a matriz de privilégios por ação; não conceder grants por inferência.
 2. Obter critérios aprovados para as 14 telas pendentes e delimitar Site institucional.
 3. Completar o catálogo de controles com denominador verificável e evidência por requisito/ambiente; retestar regressões e acessibilidade.
-4. Atualizar este checkpoint com o SHA final e sincronizar o commit sem force push. Qualquer promoção a HML/PRD fica fora desta retomada.
+4. Sincronizar os commits validados sem force push. Qualquer promoção a HML/PRD fica fora desta retomada.
 
 ## Histórico
 
