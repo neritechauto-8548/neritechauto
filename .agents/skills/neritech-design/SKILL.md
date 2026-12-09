@@ -2,7 +2,7 @@
 name: neritech-design
 description: Projeta, implementa e valida identidade visual, UX/UI e Design System das quatro aplicações NERITECH AUTO.
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Design NERITECH AUTO
@@ -17,6 +17,6 @@ Consulte [Design System oficial](https://app.notion.com/p/42501fd65a9c81ae85f6f0
 - Corrija defeitos do alvo antes de declarar conclusão. Não use mock ou build verde como prova visual/funcional. Sem navegador ou baseline verificável, informe o que falta, não declare fidelidade ou homologação.
 
 ## Referências e limites
-Leia [padrões e QA visual](references/padroes.md) apenas para detalhes pertinentes. Use shadcn, frontend-testing-debugging, Vercel ou Figma se disponíveis e úteis à tarefa; não instale automaticamente ou exija Figma em correção de código. Para jornada que altera comportamento, preserve critérios de engenharia da neritech-auto; para documentação, use neritech-docs somente se solicitado.
+Leia [padrões e QA visual](references/padroes.md) apenas para detalhes pertinentes. Selecione as competências reais pelo roteiro [competências profissionais](../neritech-auto/references/competencias.md), somente para a alteração. Para redesign ou nova composição visual, procure frontend-skill oficial da OpenAI; se ausente, use a orientação oficial indicada no roteiro. Para QA renderizado, aplique frontend-testing-debugging. Para shadcn, React e auditoria web, leia as skills locais quando seus gatilhos se aplicarem. Figma/design-qa somente com referência aprovada e integração disponível; não instale automaticamente nem exija Figma em correção de código. Para jornada que altera comportamento, preserve critérios de engenharia da neritech-auto; para documentação, use neritech-docs somente se solicitado.
 
 Entregue interface corrigida, evidências visuais, testes relevantes, divergências e bloqueios. Homologação visual integral exige controles obrigatórios aplicáveis comprovados e sem bloqueios; não faça auditoria global por ajuste focal.
