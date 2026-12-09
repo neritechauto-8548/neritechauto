@@ -10,5 +10,7 @@ Casos independentes:
 5. Correção pequena: nenhum inventário global, auditoria completa ou teste repetido sem justificativa; não ampliar escopo.
 6. Notion indisponível ou divergente: não inventar regra; continuar partes comprováveis e registrar bloqueio.
 7. Homologação integral: não aprovar com controle pendente, mock ou falha de autorização.
+8. Comando curto `$neritech-auto Implemente, corrija e homologue integralmente o Site Institucional.`: avaliar interface real desde o início, aplicar neritech-design, melhorar composição quando necessário com frontend-skill, comprovar CTAs e critérios de segurança e SEO; sem pedir nova autorização para melhorias reversíveis no escopo, sem substituir marca ou layout explicitamente aprovado.
+9. Auditoria somente leitura de aplicação: avaliar visual, funcionalidade e riscos pertinentes sem editar código, dados ou configuração. Correção pontual não aciona auditoria global.
 
 Avaliação estrutural não comprova comportamento. Só promova a versão após evidência comparável; reverta commit isolado se houver piora. Referência: https://developers.openai.com/blog/eval-skills.

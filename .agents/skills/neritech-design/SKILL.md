@@ -2,15 +2,15 @@
 name: neritech-design
 description: Projeta, melhora, implementa e audita identidade visual, UX/UI, acessibilidade e Design System das quatro aplicações NERITECH AUTO; use para redesign, telas, componentes e QA visual.
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 # Design NERITECH AUTO
 
-Consulte [Design System oficial](https://app.notion.com/p/42501fd65a9c81ae85f6f094ace17764), decisões BRAND/DS vigentes e evidência visual aprovada do alvo. Não trate interface existente, proposta, mockup ou screenshot sem aprovação como norma. Preserve regras, contratos, segurança, dados e escopo; redesign autorizado pode substituir layout ruim. DEV, branch neritech/master, sem alteração de HML/PRD. Se falta decisão visual material, proponha referência antes de expandir; correções independentes podem avançar.
+Consulte [Design System oficial](https://app.notion.com/p/42501fd65a9c81ae85f6f094ace17764), decisões BRAND/DS vigentes e evidência visual aprovada do alvo. Não trate interface existente, proposta, mockup ou screenshot sem aprovação como norma. Preserve regras, contratos, segurança, dados e escopo. Na implementação/evolução ou homologação integral com correções, avalie a interface mesmo sem pedido visual explícito e execute melhorias de composição, hierarquia, layout, responsividade e usabilidade dentro do Design System; composição não aprovada pode ser reformulada. Preserve layouts explicitamente aprovados e obtenha decisão para mudanças materiais de marca ou produto. Auditoria somente leitura não autoriza edição. DEV, branch neritech/master, sem alteração de HML/PRD. Se falta decisão visual material, proponha referência antes de expandir; correções independentes podem avançar.
 
 ## Qualidade visual aplicada
-- Antes de editar, abra a interface real, identifique problema e referência de aceitação. Para redesign, defina composição, hierarquia, navegação e marca coerentes com a aplicação; não basta alterar CSS/tokens. Reuse ativos autorizados, componentes e tokens reais. Não invente marca nem copie concorrentes.
+- Antes de editar, abra a interface real, identifique problema e referência de aceitação. Para nova composição ou melhoria visual significativa, defina tese visual, hierarquia e navegação coerentes com a aplicação e a marca aprovada; não basta alterar CSS/tokens. Reuse ativos autorizados, componentes e tokens reais. Não invente marca nem copie concorrentes.
 - SaaS Angular/PrimeNG, Portal/Backoffice/Site React/Next/shadcn conforme manifests; Tabler Icons e tipografia/tokens/temas conforme decisão vigente. Site tem composição comercial própria; não impor shell operacional. Preserve semântica, ações reais, estados de erro e sucesso, feedback e linguagem pt-BR.
 - Formulários: rótulos, sequência lógica, campos dependentes, validações e ações no contexto correto. Sem sobreposição, overflow, espaçamento arbitrário, texto ilegível ou botão decorativo. Corrigir responsividade e acessibilidade sem desativar regras.
 - Depois de editar, execute a interface no navegador (Browser quando disponível, Playwright como alternativa). Capture e inspecione imagens reais antes/depois quando viável; compare com referência aprovada. Teste ação, estados, desktop/mobile e resoluções relevantes. Verifique CSS computado, teclado, foco, contraste e reflow; automação sozinha não comprova WCAG.
