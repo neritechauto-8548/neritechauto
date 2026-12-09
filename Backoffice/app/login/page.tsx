@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconShieldLock } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError, api, type BackofficeIdentity } from '@/lib/api';
@@ -18,8 +18,13 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const formRef = useRef<HTMLFormElement>(null);
+  const [clientReady, setClientReady] = useState(false);
   useEffect(() => {
-    if (formRef.current) formRef.current.dataset.clientReady = 'true';
+    const frame = window.requestAnimationFrame(() => {
+      if (formRef.current) formRef.current.dataset.clientReady = 'true';
+      setClientReady(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
   const form = useForm<LoginForm>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', senha: '', codigoMfa: '' } });
   const login = useMutation({
@@ -33,7 +38,7 @@ export default function LoginPage() {
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-brand"><span className="brand-mark">N</span><div><b>NERITECH AUTO</b><small>BACKOFFICE</small></div></div>
       <div className="login-heading"><span className="login-icon"><IconShieldLock size={21} /></span><div><h1 id="login-title">Acesso administrativo</h1><p>{mfaObrigatorio ? 'Entre com sua conta e confirme o código MFA.' : 'Entre com seu e-mail e senha.'}</p></div></div>
-      <form ref={formRef} onSubmit={form.handleSubmit(values => login.mutate(values))} noValidate>
+      <form ref={formRef} method="post" onSubmit={form.handleSubmit(values => login.mutate(values))} noValidate>
         <label htmlFor="email">E-mail administrativo</label>
         <input id="email" type="email" autoComplete="username" autoFocus {...form.register('email')} aria-invalid={!!form.formState.errors.email} />
         {form.formState.errors.email && <small className="field-error">{form.formState.errors.email.message}</small>}
@@ -46,7 +51,7 @@ export default function LoginPage() {
           {form.formState.errors.codigoMfa && <small className="field-error">{form.formState.errors.codigoMfa.message}</small>}
         </>}
         {login.isError && <p className="form-alert" role="alert">{login.error instanceof ApiError ? login.error.message : 'Falha no acesso administrativo.'}</p>}
-        <button className="primary-button login-submit" disabled={login.isPending || login.isSuccess}>{login.isSuccess ? 'Abrindo painel…' : login.isPending ? 'Validando acesso…' : 'Entrar no Backoffice'}</button>
+        <button className="primary-button login-submit" disabled={!clientReady || login.isPending || login.isSuccess}>{login.isSuccess ? 'Abrindo painel…' : login.isPending ? 'Validando acesso…' : 'Entrar no Backoffice'}</button>
       </form>
       <p className="login-footnote">Acesso restrito a administradores da plataforma. Toda sessão é registrada.</p>
     </section>

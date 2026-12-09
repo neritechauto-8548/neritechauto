@@ -5,15 +5,21 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 health_script_started_at=$SECONDS
 codex_cloud=0
 saas_only=0
+backoffice_only=0
 postgres_ready=0
 for argument in "$@"; do
   case "$argument" in
     --codex-cloud) codex_cloud=1 ;;
     --saas-only) saas_only=1 ;;
+    --backoffice-only) backoffice_only=1 ;;
     --postgres-ready) postgres_ready=1 ;;
     *) printf '[dev] ERRO: opção desconhecida: %s.\n' "$argument" >&2; exit 2 ;;
   esac
 done
+if (( saas_only && backoffice_only )); then
+  printf '[dev] ERRO: --saas-only e --backoffice-only são modos exclusivos.\n' >&2
+  exit 2
+fi
 if (( codex_cloud )); then export DEV_ENV_FILE="$SCRIPT_DIR/../../.dev/codex-cloud-runtime.env"; fi
 source "$SCRIPT_DIR/common.sh"
 dev_load_env
@@ -58,15 +64,23 @@ dev_log_duration "conexão, integridade e Flyway" "$database_health_started_at"
 services_health_started_at=$SECONDS
 dev_wait_for_url "http://127.0.0.1:8080/api/actuator/health/readiness" 3 \
   || { dev_error "Backend não está pronto ou não alcança o PostgreSQL DEV."; exit 1; }
-endpoints=(http://127.0.0.1:4200/auth/login)
-if (( ! saas_only )); then
+endpoints=()
+if (( ! backoffice_only )); then
+  endpoints+=(http://127.0.0.1:4200/auth/login)
+fi
+if (( ! saas_only && ! backoffice_only )); then
   endpoints+=(http://127.0.0.1:3000 http://127.0.0.1:3001 http://127.0.0.1:3002)
+fi
+if (( backoffice_only )); then
+  endpoints+=(http://127.0.0.1:3002)
 fi
 for endpoint in "${endpoints[@]}"; do
   dev_wait_for_url "$endpoint" 3 || { dev_error "Serviço local não respondeu: $endpoint"; exit 1; }
 done
 if (( saas_only )); then
   dev_log "API e Angular SaaS responderam."
+elif (( backoffice_only )); then
+  dev_log "API e Backoffice responderam."
 else
   dev_log "API, Angular SaaS, Landing Page, Portal do Cliente e Backoffice responderam."
 fi

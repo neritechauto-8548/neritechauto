@@ -1,41 +1,49 @@
-# Backoffice — checkpoint 2B — 2026-12-09
+# Backoffice — checkpoint de retomada DEV — 09/12/2026
 
-**Estado:** parcial; não homologado. Este checkpoint cobre navegação e uma entrada direta para modelos de mensagens. Não representa a homologação das 34 telas nem a aplicação das 42 seções da metodologia BO-20.
+**Estado global: PARCIAL; NO-GO para homologação integral e promoção.** A validação autenticada e visual DEV desta retomada passou nos fluxos executados. As 34 telas e o catálogo de controles das 42 seções não foram integralmente homologados; não há percentual confiável.
 
-**Fonte funcional:** [03. Backoffice](https://app.notion.com/p/42601fd65a9c8146aa4dcb06752d2f30), decisões vigentes BO-02/BO-12/BO-17/BO-18/BO-20. O escopo permanece em 11 módulos e 34 telas; Blog foi revogado e o Site institucional segue com escopo pendente.
+**Matriz integral:** [matriz-integral-2026-12-09.md](matriz-integral-2026-12-09.md). Ela discrimina as 34 telas vigentes, uma linha histórica N/A e o status/evidência para cada uma das 42 seções.
 
-## Recorte implementado
+**Base:** branch `neritech/master`; SHA base `a0dc14c3634c896a52a713c2a86e7660ef842933`. Preencher SHA de conclusão após o commit desta retomada. Fonte normativa: Notion `03. Backoffice`, BO-02/12/17/20; BO-17 aprova nove perfis e admite exceção de MFA somente em DEV local, validada no servidor.
 
-- O menu apresenta os 11 módulos e as 34 entradas aprovadas. 19 entradas apontam para funcionalidades existentes; 15 são rótulos inertes marcados como fase futura ou escopo pendente. Isso não classifica as telas existentes como homologadas.
-- A tela de Modelos de mensagens ganhou a URL `/comunicacao/modelos`, reutilizando a implementação de comunicação já existente. Não inicia envio de e-mail.
-- A navegação abaixo de 1024 px abre como drawer de 264 px, fecha pelo Escape, backdrop ou seleção de rota, expõe estado e controles ARIA e recebe foco. O botão foi posicionado fora da etiqueta fixa DEV.
-- Foi incluído link para pular ao conteúdo principal e marcação da rota corrente. O módulo nativo de Suporte saiu do menu; rotas e dados preexistentes foram preservados.
-- Os itens sem rota só são mostrados como inativos ao perfil Superadministrador. Não foram criadas permissões nem acesso de dados para telas futuras.
+## Execução atual
+
+- DEV local: PostgreSQL 16 em `127.0.0.1:5434/nerisys`; 48 migrations validadas até V403; API `:8080` e Backoffice `:3002` saudáveis em modo isolado.
+- Login DEV sem aplicativo autenticador foi comprovado apenas para o e-mail allowlisted, perfil `dev` sem `hml`/`prd`/`test`, origem `127.0.0.1`, backend preso ao loopback e banco local. A UI sem MFA só aparece com `NODE_ENV=development` e flag local. MFA permanece obrigatório fora dessa exceção; operações críticas continuam com step-up.
+- O login real usa POST e o botão aguarda a hidratação React. Playwright confirmou ausência do campo MFA para a conta QA, login, dashboard e auditoria. Foram gravados dois eventos de login DEV sem MFA; as sessões foram revogadas após a captura. A conta sintética Superadministrador segue ativa apenas no DB local, com credenciais privadas ignoradas pelo Git.
+- Conciliação de perfis: BO-17 exige nove perfis. Migration V374 iniciou sete perfis/17 permissões; o DB efetivo V403 contém sete perfis/18 permissões. Não foram inferidos grants ou alteradas tabelas/perfis.
+- As 19 rotas alvo existentes seguem pendentes de homologação integral; 14 telas não têm rota dedicada e aguardam requisitos e implementação aprovada; Site está bloqueado por escopo; Blog permanece N/A conforme BO-12.
 
 ## Evidências executadas
 
-Ambiente: DEV local no Cloud, branch `neritech/master`; banco PostgreSQL `nerisys` em `127.0.0.1:5434`.
-
 | Verificação | Resultado |
 | --- | --- |
-| `bash scripts/dev/test-backend.sh -Dtest='Backoffice*Test'` | 68 testes aprovados; backend não foi alterado neste recorte. |
-| `FrontEnd` — Playwright `--config playwright.backoffice.config.ts` | 29/29 aprovados, incluindo contagem de módulos/entradas, rota de modelos, viewport de 320 px e fechamento por Escape. Os testes de navegador usam respostas mockadas. |
-| Backoffice — `npm run typecheck` | Aprovado. |
-| Backoffice — `npm run lint` | 0 erros; 2 avisos `react-hooks/incompatible-library` preexistentes em `catalogo/page.tsx` e `empresas/page.tsx` (`useReactTable`). |
-| Backoffice — `npm run build` | Aprovado; 24 rotas, incluindo `/comunicacao/modelos`. |
-| `bash scripts/dev/start.sh --codex-cloud` | API, Angular, Landing, Portal e Backoffice responderam; histórico Flyway com 30 migrações bem-sucedidas até V385 e sem pendências. O script usa a porta 3002 para o Backoffice; a referência documental 3003 permanece como divergência aberta. |
-| Checagens HTTP no DEV integrado | `/login` 200; readiness da API 200; `GET /api/v1/backoffice/auth/me` sem sessão 401. |
+| `bash scripts/dev/test-backend.sh -Dtest='Backoffice*Test'` | 68 aprovados. |
+| Playwright mockado `playwright.backoffice.config.ts` | 29/29 aprovados, incluindo após a correção do formulário. |
+| Playwright real DEV `scripts/dev/test.sh --codex-cloud --backoffice-only --skip-stripe-health` | 2/2 aprovados: login/dashboard e sessão/auditoria via PostgreSQL. |
+| Backoffice lint / typecheck | 0 erros/avisos; typecheck aprovado. |
+| Backoffice build | Aprovado; 25 rotas, incluindo `/icon.svg`. |
+| Shell / diff | `bash -n` aprovado; `git diff --check` aprovado. |
+| Inspeção visual DEV | Dashboard/auditoria a 1440 px, drawer a 390/320 px, sem overflow; Escape fecha e restaura foco. O 404 de `/favicon.ico` foi corrigido com ícone SVG e não reapareceu. |
+| Health / Flyway | PostgreSQL, API e Backoffice responderam; 48 migrations em V403, sem pendências. |
 
-O Playwright foi executado contra um servidor local do Backoffice com APIs mockadas, não contra identidade e persistência reais. Não há credenciais administrativas DEV com senha e TOTP disponíveis para um E2E autenticado. A partida DEV usa o seed de QA previsto pelo script; os registros semeados não foram auditados neste recorte.
+Os testes reais foram smoke tests autenticados, sem CRUD completo, Stripe, cenários negativos ou duas oficinas. As telas Financeiro, catálogo, comunicação, relatórios e operações não foram integralmente testadas contra integração real. A suíte mockada não prova persistência. O Portal `:3001` teve HTTP 500 por CSS module ausente em uma partida full-stack anterior; permaneceu fora do modo isolado e não foi alterado.
 
-## Pendências que impedem homologação integral
+## Bloqueios para GO integral
 
-- A reconciliação das 42 seções da metodologia de qualidade e dos controles obrigatórios aplicáveis, com evidência por controle/ambiente, ainda não foi feita. Não há percentual confiável nem GO; o parecer oficial segue NO-GO para homologação integral e promoção.
-- BO-17 exige MFA TOTP e nove perfis. A migração existente V374 registra sete perfis e 17 direitos. A matriz granular aprovada ainda precisa ser reconciliada; este trabalho não alterou grants, usuários ou migrações.
-- 15 entradas do menu ainda não têm implementação ativa; 14 estão em fases futuras e o Site institucional depende de delimitação de escopo. Regras comerciais, financeiras e jurídicas também aguardam especificação aprovada.
-- A aplicação abrangente do Design System, validação WCAG, autorização por ação, E2E com login/MFA e persistência, e homologação em HML permanecem em aberto.
-- Nenhum card do Trello foi movido; nenhum código foi promovido ou implantado em HML/PRD.
+- Reconciliação BO-17: 7 perfis e 18 permissões atuais frente aos 9 perfis aprovados; falta a matriz granular homologada por recurso/ação/campo e regra de composição.
+- 14 telas sem rota dedicada; Site institucional com escopo pendente; Blog excluído por BO-12.
+- Engenharia reversa e rastreabilidade requisito→critério→teste, regras, CRUD, transações, integrações, exportações e cobertura das 34 telas ainda incompletas.
+- Design System DS-01–16/16.1 e shadcn/ui, WCAG 2.2 AA, autorização por ação, isolamento entre oficinas, negativos, performance e backup/restauração não foram comprovados integralmente.
+- Apenas DEV foi usado. HML/PRD não foram acessados nem promovidos. A referência documental de porta 3003 e o serviço atual 3002 ainda precisam ser reconciliados.
 
-## Próxima retomada
+## Próximas ações
 
-Continuar a auditoria BO-17/segurança e o mapeamento dos controles BO-20, reconciliar a porta 3002/3003 e os nove perfis com o responsável pelos requisitos, então implementar módulos faltantes na sequência normativa de APP-004. Exigir credenciais QA autorizadas antes do E2E de autenticação real; preservar DEV como único ambiente de execução desta fase.
+1. Formalizar BO-17 para os nove perfis e a matriz de privilégios por ação; não conceder grants por inferência.
+2. Obter critérios aprovados para as 14 telas pendentes e delimitar Site institucional.
+3. Completar o catálogo de controles com denominador verificável e evidência por requisito/ambiente; retestar regressões e acessibilidade.
+4. Atualizar este checkpoint com o SHA final e sincronizar o commit sem force push. Qualquer promoção a HML/PRD fica fora desta retomada.
+
+## Histórico
+
+O snapshot anterior está em [checkpoint-2b-historico-2026-12-09.md](checkpoint-2b-historico-2026-12-09.md); suas afirmações de ambiente, autenticação e lacunas são históricas e foram superadas por esta retomada onde indicado.

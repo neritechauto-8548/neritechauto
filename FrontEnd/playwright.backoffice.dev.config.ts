@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 
-const baseURL = process.env.PLAYWRIGHT_DEV_BACKOFFICE_URL ?? 'http://127.0.0.1:3002';
+const baseURL = process.env.PLAYWRIGHT_DEV_BACKOFFICE_URL ?? 'http://localhost:3002';
 const authName = 'dev-backoffice-auth';
 const authPath = path.resolve('playwright/.auth/dev-backoffice.json');
 
@@ -15,7 +15,11 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   forbidOnly: !!process.env.CI,
   outputDir: 'test-results/backoffice-dev',
-  reporter: [['list'], ['html', { outputFolder: 'playwright-report/backoffice-dev', open: 'never' }]],
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: 'playwright-report/backoffice-dev', open: 'never' }],
+    ['json', { outputFile: 'test-results/backoffice-dev/results.json' }],
+  ],
   use: {
     ...devices['Desktop Chrome'],
     baseURL,

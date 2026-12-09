@@ -1,17 +1,12 @@
 'use client';
 
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  createColumnHelper, flexRender, getCoreRowModel, useReactTable,
-  type PaginationState,
-} from '@tanstack/react-table';
 import { IconAlertTriangle, IconCar, IconChevronLeft, IconChevronRight, IconDatabase, IconPhoto, IconSearch } from '@tabler/icons-react';
 import { api, type BackofficeIdentity, type CatalogLine, type CatalogSource, type CatalogSummary, type CatalogType, type PageResponse } from '@/lib/api';
 
 type CatalogTab = 'marcas' | 'modelos';
-const columns = createColumnHelper<CatalogLine>();
 
 export default function CatalogPage() {
   const queryClient = useQueryClient();
@@ -19,7 +14,7 @@ export default function CatalogPage() {
   const [busca, setBusca] = useState('');
   const [termo, setTermo] = useState('');
   const [tipoId, setTipoId] = useState('');
-  const [paginacao, setPaginacao] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
+  const [paginacao, setPaginacao] = useState({ pageIndex: 0, pageSize: 25 });
   const [fonteEditando, setFonteEditando] = useState<string | null>(null);
   const [situacaoLicenca, setSituacaoLicenca] = useState<'VALIDADA' | 'RECUSADA'>('VALIDADA');
   const [termosUrl, setTermosUrl] = useState('');
@@ -47,19 +42,6 @@ export default function CatalogPage() {
     },
   });
   const total = itens.data?.totalItens ?? 0;
-  const tableColumns = useMemo(() => [
-    columns.accessor('nome', { header: aba === 'marcas' ? 'Marca' : 'Modelo', cell: info => <span className="catalog-primary">{info.getValue()}</span> }),
-    columns.accessor('agrupador', { header: aba === 'marcas' ? 'Tipo de veículo' : 'Marca' }),
-    columns.accessor('codigoFonte', { header: 'Código da fonte' }),
-    columns.accessor('relacionados', { header: aba === 'marcas' ? 'Modelos' : 'Referências', cell: info => info.getValue().toLocaleString('pt-BR') }),
-    columns.accessor('revisao', { header: 'Revisão', cell: info => <span className={`catalog-badge ${info.getValue().toLowerCase()}`}>{labelRevision(info.getValue())}</span> }),
-  ], [aba]);
-  const table = useReactTable({
-    data: itens.data?.itens ?? [], columns: tableColumns,
-    getCoreRowModel: getCoreRowModel(), manualPagination: true,
-    rowCount: total, state: { pagination: paginacao }, onPaginationChange: setPaginacao,
-  });
-
   return <>
     <div className="page-heading"><div><span className="eyebrow">DADOS COMPARTILHADOS DA PLATAFORMA</span><h1>Catálogo automotivo</h1><p>Marcas, modelos, referências FIPE e imagens do catálogo global.</p></div><Link className="button-primary" href="/catalogo/atualizacoes">Atualizar carga de veículos</Link></div>
     {resumo.isError && <div className="alert error" role="alert">{resumo.error.message}<button onClick={() => resumo.refetch()}>Tentar novamente</button></div>}
@@ -96,8 +78,11 @@ export default function CatalogPage() {
       </div>
       {itens.isError && <div className="alert error" role="alert">{itens.error.message}<button onClick={() => itens.refetch()}>Tentar novamente</button></div>}
       {itens.isPending ? <div className="loading-table"><span className="spinner" />Carregando catálogo…</div> : itens.data?.itens.length ? <>
-        <div className="table-scroll"><table><thead>{table.getHeaderGroups().map(group => <tr key={group.id}>{group.headers.map(header => <th key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</th>)}</tr>)}</thead><tbody>{table.getRowModel().rows.map(row => <tr key={row.id}>{row.getVisibleCells().map(cell => <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}</tr>)}</tbody></table></div>
-        <div className="table-pagination"><span>{total.toLocaleString('pt-BR')} registros</span><div><span>Página {paginacao.pageIndex + 1} de {Math.max(1, itens.data.totalPaginas)}</span><button aria-label="Página anterior" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}><IconChevronLeft size={15} /></button><button aria-label="Próxima página" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}><IconChevronRight size={15} /></button></div></div>
+        <div className="table-scroll"><table className="data-table"><caption className="sr-only">{aba === 'marcas' ? 'Marcas do catálogo' : 'Modelos do catálogo'}</caption><thead><tr><th scope="col">{aba === 'marcas' ? 'Marca' : 'Modelo'}</th><th scope="col">{aba === 'marcas' ? 'Tipo de veículo' : 'Marca'}</th><th scope="col">Código da fonte</th><th scope="col">{aba === 'marcas' ? 'Modelos' : 'Referências'}</th><th scope="col">Revisão</th></tr></thead><tbody>{itens.data.itens.map(item => <tr key={item.id}>
+          <td><span className="catalog-primary">{item.nome}</span></td><td>{item.agrupador || '—'}</td><td>{item.codigoFonte}</td>
+          <td>{item.relacionados.toLocaleString('pt-BR')}</td><td><span className={`catalog-badge ${item.revisao.toLowerCase()}`}>{labelRevision(item.revisao)}</span></td>
+        </tr>)}</tbody></table></div>
+        <div className="table-pagination"><span>{total.toLocaleString('pt-BR')} registros</span><div><span>Página {paginacao.pageIndex + 1} de {Math.max(1, itens.data.totalPaginas)}</span><button aria-label="Página anterior" onClick={() => setPaginacao(current => ({ ...current, pageIndex: Math.max(0, current.pageIndex - 1) }))} disabled={paginacao.pageIndex === 0 || itens.isFetching}><IconChevronLeft size={15} /></button><button aria-label="Próxima página" onClick={() => setPaginacao(current => ({ ...current, pageIndex: current.pageIndex + 1 }))} disabled={paginacao.pageIndex + 1 >= itens.data.totalPaginas || itens.isFetching}><IconChevronRight size={15} /></button></div></div>
       </> : <div className="empty-state"><span><IconDatabase size={21} /></span><h2>{termo ? 'Nenhum registro encontrado' : aba === 'marcas' ? 'Nenhuma marca importada' : 'Nenhum modelo importado'}</h2><p>{termo ? 'Ajuste o termo de pesquisa e tente novamente.' : 'Os dados reais aparecerão aqui após uma importação de fonte autorizada.'}</p></div>}
     </section>
   </>;
