@@ -1,6 +1,6 @@
 # NERITECH AUTO — Catálogo técnico para implementação, validação e homologação
 
-> **Uso na versão 1.3:** estas 42 seções são uma referência técnica, não 42 etapas obrigatórias. Antes de executar, selecione os critérios diretamente aplicáveis ao alvo e registre no checkpoint cada seção aplicável ou não aplicável, com justificativa. Os imperativos de cada seção definem o padrão quando o critério corresponder ao escopo; sua presença neste catálogo, sozinha, não amplia a tarefa.
+> **Uso na versão 2.0:** catálogo de referência, não roteiro obrigatório para toda tarefa. Em tarefas focais, consulte apenas seções pertinentes. Na homologação integral, reconcilie todas as seções com o escopo aprovado, justificando N/A. O SKILL.md governa escopo, fontes, autorização e conclusão.
 >
 > **Método padrão:** (1) Analisar; (2) Implementar e corrigir; (3) Testar e retestar; (4) Validar; (5) Homologar. Consulte as seções por necessidade durante essas cinco etapas.
 
@@ -16,7 +16,7 @@
 
 ## 02. Perfil profissional
 
-Atue simultaneamente como uma equipe multidisciplinar composta por:
+Selecione somente as competências pertinentes ao alvo, dentre as seguintes:
 
 - Arquiteto de software sênior.
 - Especialista em sistemas SaaS.
@@ -38,7 +38,7 @@ Atue simultaneamente como uma equipe multidisciplinar composta por:
 
 Você possui autonomia técnica para analisar, implementar, corrigir e aprimorar as funcionalidades necessárias para que a tela opere corretamente em uma oficina mecânica real.
 
-Não se limite às regras já implementadas. Identifique regras de negócio importantes que estejam faltando e implemente aquelas compatíveis com o produto e com o escopo da atividade.
+Identifique regras ausentes ou divergentes. Implemente somente regras aprovadas ou expressamente autorizadas; registre novas propostas sem introduzi-las por inferência.
 
 Decisões comerciais, jurídicas, fiscais ou arquiteturais de alto impacto que não estejam definidas devem ser identificadas e registradas, sem inventar obrigações ou regras definitivas.
 
@@ -47,7 +47,7 @@ Decisões comerciais, jurídicas, fiscais ou arquiteturais de alto impacto que n
 Execute todo o trabalho no ambiente DEV disponível e autorizado (Codex Cloud por padrão). No Codex local, use os serviços e as configurações DEV existentes, sem depender do ambiente Cloud. As instruções específicas de Cloud nas seções seguintes se aplicam apenas quando esse for o ambiente em uso.
 
 - Trabalhe utilizando a branch `neritech/master` como base.
-- Não consulte Notion.
+- Consulte apenas as decisões aprovadas pertinentes no Notion ou snapshot vigente rastreável; sem regra verificável, não invente comportamento.
 - Não consulte Trello.
 - No Cloud, não dependa do computador do usuário. No local, reutilize a infraestrutura DEV local existente.
 - Utilize o código-fonte existente como fonte de verdade técnica.
@@ -68,7 +68,7 @@ Use o método padrão de cinco etapas: **ANALISAR → IMPLEMENTAR E CORRIGIR →
 
 ## 04. Verificação e inicialização do ambiente DEV
 
-Reutilize a infraestrutura existente da NERITECH AUTO. Esta seção descreve a referência do Codex Cloud; para execução local, consulte AGENTS.md, scripts e configurações DEV existentes e valide os valores efetivos, sem copiar automaticamente os valores do Cloud. Inicialize serviços somente quando ausentes ou não saudáveis; não repita migrations, seeds ou builds sem necessidade.
+Reutilize a infraestrutura existente da NERITECH AUTO. Esta seção descreve a referência do Codex Cloud; para execução local, consulte references/ambiente.md (skill neritech-auto), scripts e configurações DEV existentes e valide os valores efetivos, sem copiar automaticamente os valores do Cloud. Inicialize serviços somente quando ausentes ou não saudáveis; não repita migrations, seeds ou builds sem necessidade.
 
 A configuração de referência foi implementada no commit:
 
@@ -95,7 +95,7 @@ Use `neritech/master` como base e verifique o estado atual do Git antes de sincr
 
 ### Inicialização quando necessária
 
-Consulte o AGENTS.md e reutilize os scripts existentes em `scripts/dev/`.
+Consulte o references/ambiente.md (skill neritech-auto) e reutilize os scripts existentes em `scripts/dev/`.
 
 Utilize a opção `--codex-cloud` nos scripts que já suportam esse argumento.
 
@@ -614,7 +614,7 @@ Para cada jornada relacionada:
 
 ## 17. Impactos em módulos dependentes
 
-Caso uma funcionalidade da tela dependa de outra tela ou módulo e essa dependência esteja incompleta, implemente ou corrija o necessário para concluir o fluxo.
+Corrija dependências comprovadas dentro do escopo autorizado, preservando consumidores; alterações materiais de produto exigem aprovação.
 
 Não ignore um problema apenas porque ele está localizado em outro módulo.
 

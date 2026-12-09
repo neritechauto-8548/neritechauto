@@ -1,0 +1,9 @@
+# Portal do Cliente
+
+Consulte [especificação oficial](https://app.notion.com/42501fd65a9c8177a4c3e47d868483e8), [produto](https://app.notion.com/p/42501fd65a9c816b932ccbb5350e9761) e checkpoint REC-PORT pertinente. Decisões antigas de cadastro independente, senha/código temporário e vínculo manual não são baseline vigente; confirme a revisão 2.0 aprovada. Preserve menu, ADRs, estados, IDs e OpenAPI vigentes, sem fixar contagens históricas.
+
+- Acesso: ação real no contexto adequado de Gerenciar Clientes no SaaS; autorização, e-mail do cliente, convite seguro com validade/uso único conforme contrato, entrega controlada, link funcional, criação de senha, login e acesso somente aos recursos autorizados. Teste falha, repetição, expiração, revogação. Mensagem sem ação ou fixture SMTP isolada não prova jornada.
+- Veículos: respeite cadastro pela oficina e fonte veicular importada conforme regra aprovada. Não ofereça cadastro manual alternativo se base indisponível nem cadastro/vínculo não autorizado no Portal. Teste campos dependentes, seleção, persistência, integridade e autorização; explicite bloqueio de carga.
+- Agendamentos, orçamentos, serviços, histórico e documentos: confirme estados/transições; teste efeitos SaaS/Portal, idempotência, falhas, concorrência e notificação aplicáveis. Não exponha notas internas ou valores não publicados.
+- Gate de identidade/autorização antes de liberar dados: dois clientes e duas oficinas, ID manipulado, sessão expirada, revogação e acesso direto API/arquivo. Backend deny by default por objeto/tenant; não confiar em ID enviado pelo navegador. Cache privado, respostas não enumeráveis, rate limit, cookies/tokens, CSRF/CORS conforme contrato.
+- Next/React/TS/Tailwind/shadcn, Spring Boot e PostgreSQL compartilhados; preserve DTOs, autorização, transações e contratos. Na homologação integral, use matriz vigente, 42 seções, casos negativos e evidências reais, sem mock ou skips como aprovação.

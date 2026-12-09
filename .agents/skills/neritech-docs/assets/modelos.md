@@ -12,7 +12,7 @@ Objetivo; telas e dependências; processos/atores; regras; permissões; integra�
 ## Integração
 Provedor/finalidade; versão/ambiente; contrato; autenticação (sem valores); fluxos e eventos; idempotência/retries; segurança/privacidade; reconciliação; erros; testes; monitoramento; pendências.
 ## Checkpoint
-Data; alvo; última atividade; páginas/IDs; SHA e fontes; especialistas realmente consultados; decisões/propostas; pendências e bloqueios; próxima atividade; status de sincronização.
+Data; alvo; última atividade; páginas/IDs; SHA e fontes; decisões/propostas; pendências e bloqueios; próxima atividade; status de sincronização.
 ## Matriz
 | ID requisito | RN | Tela | API | Entidade/migration | Código/SHA | Teste/evidência/ambiente/data | Status | Lacuna |
 |---|---|---|---|---|---|---|---|---|
