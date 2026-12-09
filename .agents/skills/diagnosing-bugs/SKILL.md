@@ -19,7 +19,7 @@ If the redacted output is not enough to diagnose the bug, say so and ask the use
 
 **This is the skill.** Everything else is mechanical. If you have a **tight** pass/fail signal for the bug (one that goes red on _this_ bug), you will find the cause; bisection, hypothesis-testing, and instrumentation all just consume it. If you don't have one, no amount of staring at code will save you.
 
-Spend disproportionate effort here. **Be aggressive. Be creative. Refuse to give up.**
+Prioritize a fast, targeted reproduction. In NERITECH, respect the authorized DEV scope, timeouts, resource budget and three distinct approaches without progress per cause; checkpoint a blocker and continue independent work.
 
 ### Ways to construct one, in roughly this order
 
@@ -48,11 +48,11 @@ A 30-second flaky loop is barely better than no loop; a 2-second deterministic o
 
 ### Non-deterministic bugs
 
-The goal is not a clean repro but a **higher reproduction rate**. Loop the trigger 100×, parallelise, add stress, narrow timing windows, inject sleeps. A 50%-flake bug is debuggable; 1% is not, so keep raising the rate until it's debuggable.
+The goal is not a clean repro but a **higher reproduction rate**. Use the smallest justified repetition budget and timeout in isolated DEV; increase it only with evidence and without disrupting shared services. Narrow timing windows or use controlled instrumentation when needed. A 50%-flake bug is debuggable; 1% is not, so keep raising the rate until it's debuggable.
 
 ### When you genuinely cannot build a loop
 
-Stop and say so explicitly. List what you tried. Ask the user for: (a) access to whatever environment reproduces it, (b) a redacted captured artifact (HAR file, log dump, core dump, screen recording with timestamps), or (c) permission to add temporary production instrumentation. Do **not** proceed to hypothesise without a loop.
+Record what was tried and the missing reproduction evidence. Request authorized DEV access or a redacted artifact only if necessary; never instrument production under this workflow. Continue independent work, without claiming the unreproduced defect is fixed.
 
 ### Completion criterion: a tight loop that goes red
 
@@ -95,7 +95,7 @@ Each hypothesis must be **falsifiable**: state the prediction it makes.
 
 If you cannot state the prediction, the hypothesis is a vibe: discard or sharpen it.
 
-**Show the ranked list to the user before testing.** They often have domain knowledge that re-ranks instantly ("we just deployed a change to #3"), or know hypotheses they've already ruled out. Cheap checkpoint, big time saver. Don't block on it; proceed with your ranking if the user is AFK.
+Rank hypotheses before testing; proceed on reversible authorized diagnostics without waiting for user confirmation.
 
 ## Phase 4: Instrument
 

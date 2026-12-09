@@ -1,8 +1,8 @@
 ---
 name: neritech-docs
-description: Escreve e revisa requisitos, decisões e documentação oficial da NERITECH AUTO no Notion.
+description: Escreve, revisa e reconcilia requisitos, regras de negócio, ADRs, decisões, arquitetura e documentação oficial NERITECH AUTO no Notion com evidência GitHub; use também para retomar documentação.
 metadata:
-  version: "2.0.0"
+  version: "2.0.1"
 ---
 
 # Documentação NERITECH AUTO

@@ -1,0 +1,2 @@
+Upstream: https://github.com/angular/skills/tree/cdb614e16fa124afbda1a5974395f5033ad116d9/angular-developer
+Pinned official Angular Developer package. MIT declaration and Google copyright preserved from upstream SKILL.md; upstream tree has no separate LICENSE file. Standard MIT terms reproduced in LICENSE. Version-specific guidance only; never upgrade or scaffold an existing NERITECH application by default.

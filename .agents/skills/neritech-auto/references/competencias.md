@@ -6,12 +6,15 @@ A neritech-auto coordena a entrega. Este arquivo não é uma lista de execução
 
 | Gatilho | Competência a aplicar |
 |---|---|
-| Defeito complexo ou regressão cuja causa não é óbvia | [diagnosing-bugs](../../diagnosing-bugs/SKILL.md), Matt Pocock: reprodução determinística, hipótese, correção e regressão. Use o limite de tentativas NERITECH; não instrumente PRD. |
-| Comportamento novo ou regressão de regra com contrato verificável | [tdd](../../tdd/SKILL.md), Matt Pocock: teste de comportamento, red/green, uma fatia. Contratos e critérios já aprovados definem interfaces de teste; não reabra decisões nem convoque codebase-design/code-review por padrão. Não substitua teste integrado real por mock. |
+| Defeito complexo ou regressão cuja causa não é óbvia | [diagnosing-bugs](../../diagnosing-bugs/SKILL.md), Matt Pocock: reprodução determinística, hipótese, correção e regressão. Use o limite de tentativas NERITECH, timeout e orçamento proporcional de repetições; não instrumente PRD nem interrompa trabalho independente. |
+| Comportamento novo ou regressão de regra com contrato verificável | [tdd](../../tdd/SKILL.md), Matt Pocock: teste de comportamento, red/green, uma fatia. Contratos e critérios já aprovados definem interfaces de teste; só peça decisão se houver ambiguidade material de produto. Não reabra decisões nem convoque codebase-design/code-review por padrão. Não substitua teste integrado real por mock. |
 | Qualquer alteração em superfície renderizada que precise de QA | [frontend-testing-debugging](../../frontend-testing-debugging/SKILL.md): Browser quando disponível, senão Playwright; executar ação real e verificar resultado, screenshot e regressão. |
 | Componentes ou composição shadcn nas aplicações React | [shadcn](../../shadcn/SKILL.md): API, variantes, aliases e configuração da aplicação-alvo; sem download @latest, reinstalação ou preset não autorizado. |
 | React/Next, renderização, dados ou desempenho afetados | [vercel-react-best-practices](../../vercel-react-best-practices/SKILL.md): apenas regras relacionadas; não aplicar ao Angular. |
 | Auditoria visual de padrões web/acessibilidade | [vercel-web-design-guidelines](../../vercel-web-design-guidelines/SKILL.md): achados comprovados; não substitui QA real. |
+| Angular: formulário, componente, DI, rotas, HTTP ou teste | [angular-developer](../../angular-developer/SKILL.md): ler referências compatíveis com a versão real; preservar PrimeNG, contratos e convenções, sem upgrade, scaffolding ou build redundante. |
+| PostgreSQL: SQL, schema, índices, locks, transações, isolamento | [supabase-postgres-best-practices](../../supabase-postgres-best-practices/SKILL.md): somente regras pertinentes; preservar Flyway e autorização Spring; não introduzir acesso direto frontend ou RLS por inferência. |
+| Nova interface ou redesign autorizado | [frontend-skill](../../frontend-skill/SKILL.md), revisão oficial histórica fixada: aplicar composição, hierarquia, direção visual e linguagem de produto. Design System e referência aprovados prevalecem; não impor hero, imagens, motion, fonte, bibliotecas ou cartões onde não couberem. |
 
 ## Competências oficiais adicionais, consultar somente se aplicáveis
 
@@ -19,9 +22,6 @@ Se a skill estiver realmente instalada no executor, leia sua versão compatível
 
 | Gatilho | Fonte profissional |
 |---|---|
-| Angular: formulário, componente, DI, rotas, HTTP, teste | [angular-developer, Angular Team](https://github.com/angular/skills/tree/cdb614e16fa124afbda1a5974395f5033ad116d9/angular-developer): verificar versão real antes de aplicar APIs; preservar PrimeNG e convenções NERITECH; sem upgrade automático. |
-| PostgreSQL: SQL, schema, índices, locks, transações, isolamento | [supabase-postgres-best-practices](https://github.com/supabase/agent-skills/tree/c9be0e931b7930f7d02126d04774d904c381e7d7/skills/supabase-postgres-best-practices): regras SQL relevantes; usar Flyway e autorização Spring; não introduzir acesso direto do frontend ou RLS por inferência. |
-| Nova interface ou redesign autorizado | [frontend-skill oficial OpenAI](https://developers.openai.com/blog/designing-delightful-frontends-with-gpt-5-4): composição, hierarquia e direção visual. Se instalado, ler SKILL.md real; caso contrário, aplicar orientação oficial. Não confundir com shadcn ou templates. |
 | Comparação com design aprovado | [design-qa, Product Design OpenAI](https://github.com/openai/plugins/tree/main/plugins/product-design/skills/design-qa): somente se plugin e dependências disponíveis; caso contrário, comparar screenshot real à referência com frontend-testing-debugging. |
 | Pedido explícito de segurança JS/TS ou homologação com esse escopo | [security-best-practices, OpenAI](https://github.com/openai/skills/tree/main/skills/.curated/security-best-practices): não cobre Java; não usar como certificação Spring. |
 | Revisão de fronteiras de confiança, autenticação ou autorização transversal | [security-threat-model, OpenAI](https://github.com/openai/skills/tree/main/skills/.curated/security-threat-model), quando disponível; delimitar ativos, ameaças, controles e evidência. |

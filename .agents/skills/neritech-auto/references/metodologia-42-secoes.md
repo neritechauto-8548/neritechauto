@@ -1,8 +1,53 @@
 # NERITECH AUTO — Catálogo técnico para implementação, validação e homologação
 
-> **Uso na versão 2.0:** catálogo de referência, não roteiro obrigatório para toda tarefa. Em tarefas focais, consulte apenas seções pertinentes. Na homologação integral, reconcilie todas as seções com o escopo aprovado, justificando N/A. O SKILL.md governa escopo, fontes, autorização e conclusão.
+> **Uso na versão 2.2:** catálogo de referência, não roteiro obrigatório para toda tarefa. Em tarefas focais, consulte apenas seções pertinentes. Na homologação integral, reconcilie todas as seções com o escopo aprovado, justificando N/A. O SKILL.md governa escopo, fontes, autorização e conclusão.
 >
 > **Método padrão:** (1) Analisar; (2) Implementar e corrigir; (3) Testar e retestar; (4) Validar; (5) Homologar. Consulte as seções por necessidade durante essas cinco etapas.
+
+## Índice de consulta
+
+- 01. Identificação da atividade
+- 02. Perfil profissional
+- 03. Diretrizes de execução
+- 04. Verificação e inicialização do ambiente DEV
+- 05. Engenharia reversa completa da tela
+- 06. Inventário de funcionalidades
+- 07. Matriz de rastreabilidade
+- 08. Regras de negócio de oficinas mecânicas
+- 09. Validação individual de todos os campos
+- 10. Máscaras e documentos brasileiros
+- 11. Validação completa do CRUD
+- 12. Validação de todos os botões e ações
+- 13. Pesquisa, filtros e tabelas
+- 14. Status e ciclo de vida dos registros
+- 15. Fluxos relacionados entre módulos
+- 16. Jornadas operacionais de ponta a ponta
+- 17. Impactos em módulos dependentes
+- 18. Integridade transacional
+- 19. Validação do backend
+- 20. Validação das APIs
+- 21. PostgreSQL e Flyway
+- 22. Arquitetura e qualidade de código
+- 23. Segurança da informação
+- 24. Usuários, cargos e permissões
+- 25. Isolamento multiempresa
+- 26. LGPD e auditoria
+- 27. UX/UI e Design System
+- 28. Tipografia e utilização de negrito
+- 29. Formulários, modais e drawers
+- 30. Feedback e estados da interface
+- 31. Responsividade
+- 32. Acessibilidade
+- 33. Performance
+- 34. Integrações externas
+- 35. Relatórios, impressão e exportação
+- 36. Playwright — autenticação e organização
+- 37. Seleção de testes automatizados
+- 38. Massa de dados e cenários negativos
+- 39. Ciclo de correção e regressão
+- 40. Evidências e relatórios
+- 41. Critérios de homologação e checkpoint
+- 42. Relatório final, parecer técnico e commit
 
 ## 01. Identificação da atividade
 
