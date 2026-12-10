@@ -1,5 +1,15 @@
 # Site Institucional NERITECH AUTO — checkpoint de homologação
 
+## Atualização SIT-E01 — 10/12/2026
+
+**Estado:** PENDENTE de aprovação do responsável; SIT-E02 não liberada. Pré-voo F-01 e proposta documental concluídos em leitura estática no candidato local `b5e21b22379054ac067b6ca43d8156a4af97a1f2`. Skill `$neritech-auto` 2.3.0 encontrada no repositório. Os SHAs `480a0466f9b9e6f957c0beacc3bbdaeb3cb621ce` e `4d485779` citados no checkpoint Notion de 09/12 não estão no clone; suas evidências não foram associadas ao candidato atual.
+
+Inventário, menu recomendado, responsabilidades, dependências e alocação única dos 80 controles estão em [SIT-E01-escopo-2026-12-10.md](SIT-E01-escopo-2026-12-10.md). A proposta deriva de LP-01/02/09 e da revogação LP-15: logo para Início; Funcionalidades, Planos e preços e Sobre nós; ações Entrar/Teste grátis; WhatsApp somente no rodapé depois de aprovado o número; sem Contato, Blog ou CMS. O código atual ainda expõe Blog no rodapé e sitemap e tem duas variantes de header/footer. As capturas/checkpoint de 08/12 podem apoiar as partes de UI sem alteração desde `2fdfd22a` quando o SHA da execução for confirmado; não cobrem LP-15 nem homologam integralmente `b5e21b22`. Isso foi registrado como divergência para etapas futuras; nenhum código foi alterado nesta SIT-E01.
+
+Os 80 controles seguem como baseline inicial, sem denominador integral aprovado. A proposta roteia 6 para SIT-E01, 70 para SIT-E02–E15 e 4 LP-15 como N/A; esses números descrevem distribuição, não percentuais nem homologação. Percentual da etapa **NÃO AFERIDO**. Decisão de saída: **PARCIAL / PENDENTE de aprovação humana**. Não houve build, teste, runtime, alteração de banco, integração, HML, PRD ou deploy nesta etapa.
+
+O registro abaixo, de 08/12, permanece como histórico e não comprova a aprovação da SIT-E01 ou o candidato Notion de 09/12.
+
 Data: 08/12/2026. Resultado: **PARCIALMENTE HOMOLOGADO em DEV; NO-GO para avanço a HML/produção**.
 
 ## Identificação e limites
