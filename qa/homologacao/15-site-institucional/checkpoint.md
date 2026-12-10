@@ -1,12 +1,18 @@
 # Site Institucional NERITECH AUTO — checkpoint de homologação
 
-## Atualização SIT-E01 — 10/12/2026
+## Encerramento documental SIT-E01 — 10/12/2026
 
-**Estado:** PENDENTE de aprovação do responsável; SIT-E02 não liberada. Pré-voo F-01 e proposta documental concluídos em leitura estática no candidato local `b5e21b22379054ac067b6ca43d8156a4af97a1f2`. Skill `$neritech-auto` 2.3.0 encontrada no repositório. Os SHAs `480a0466f9b9e6f957c0beacc3bbdaeb3cb621ce` e `4d485779` citados no checkpoint Notion de 09/12 não estão no clone; suas evidências não foram associadas ao candidato atual.
+**Estado:** CONCLUÍDA documentalmente; 5/5 controles documentais aprovados (100%). O responsável aprovou expressamente o escopo, páginas, menu, responsabilidades e exclusões com os ajustes registrados no relatório SIT-E01-escopo-2026-12-10.md. A quantidade aprovada é de nove páginas de conteúdo: cinco centrais e quatro jurídicas.
 
-Inventário, menu recomendado, responsabilidades, dependências e alocação única dos 80 controles estão em [SIT-E01-escopo-2026-12-10.md](SIT-E01-escopo-2026-12-10.md). A proposta deriva de LP-01/02/09 e da revogação LP-15: logo para Início; Funcionalidades, Planos e preços e Sobre nós; ações Entrar/Teste grátis; WhatsApp somente no rodapé depois de aprovado o número; sem Contato, Blog ou CMS. O código atual ainda expõe Blog no rodapé e sitemap e tem duas variantes de header/footer. As capturas/checkpoint de 08/12 podem apoiar as partes de UI sem alteração desde `2fdfd22a` quando o SHA da execução for confirmado; não cobrem LP-15 nem homologam integralmente `b5e21b22`. Isso foi registrado como divergência para etapas futuras; nenhum código foi alterado nesta SIT-E01.
+A distribuição histórica foi ajustada para 76 controles ativos em etapas únicas e quatro N/A por revogação LP-15. SIT-E01 contém LP-01.04, LP-02.01, LP-02.02, LP-02.04 e LP-09.03. LP-09.02 foi transferido para SIT-E02 e continua obrigatório, bloqueado até aprovação do número comercial oficial. A matriz documental com critérios objetivos e evidências está em matriz-rastreabilidade.csv.
 
-Os 80 controles seguem como baseline inicial, sem denominador integral aprovado. A proposta roteia 6 para SIT-E01, 70 para SIT-E02–E15 e 4 LP-15 como N/A; esses números descrevem distribuição, não percentuais nem homologação. Percentual da etapa **NÃO AFERIDO**. Decisão de saída: **PARCIAL / PENDENTE de aprovação humana**. Não houve build, teste, runtime, alteração de banco, integração, HML, PRD ou deploy nesta etapa.
+O Blog está definitivamente fora do escopo. A remoção de links, navegação e rotas foi atribuída à SIT-E02 e a verificação SEO/sitemap à SIT-E13; LP-15.01–04 e seu histórico permanecem preservados como N/A. As rotas auxiliares /bem-vindo, /email e /validar-telefone permanecem preservadas até verificação dos consumidores e dependências nas respectivas etapas.
+
+Valores/limites dos planos ficam para SIT-E06, condições de contratação para SIT-E06/SIT-E11, e documentos jurídicos/canal de privacidade para SIT-E12. Evidências/commits citados em 09/12 (480a0466 e 4d485779) não foram recuperados após busca nas branches remotas, refs e objetos locais; estão classificados como não verificáveis, sem aprovação atribuída. Novos testes foram encaminhados às etapas correspondentes.
+
+**Percentual SIT-E01:** 5/5 = 100% do catálogo documental aprovado para esta etapa. Isso não declara homologação funcional do Site nem prontidão PRD/global. Não houve implementação, alteração de design, teste/runtime, acesso a HML/PRD ou início de SIT-E02. A SIT-E02 aguarda revisão do encerramento da SIT-E01.
+
+Relatório: [SIT-E01-escopo-2026-12-10.md](SIT-E01-escopo-2026-12-10.md). Matriz: [matriz-rastreabilidade.csv](matriz-rastreabilidade.csv).
 
 O registro abaixo, de 08/12, permanece como histórico e não comprova a aprovação da SIT-E01 ou o candidato Notion de 09/12.
 
