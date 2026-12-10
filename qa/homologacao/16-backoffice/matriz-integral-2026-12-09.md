@@ -4,6 +4,10 @@
 
 **Status global: NO-GO para homologação integral e promoção.** Esta retomada concluiu uma validação DEV autenticada e uma inspeção limitada da navegação visual; não comprova todas as 34 telas, todos os 42 controles nem a prontidão de HML/PRD. O catálogo de controles por requisito/critério ainda não está fechado, então não há percentual confiável.
 
+### Adendo de 10/12/2026
+
+A consulta real de Assinaturas foi corrigida: `assinaturas_empresas` não possui `moeda`; a moeda agora vem de `planos_assinatura`. A alteração de código está no commit `794df0352cb7c46283eb54c33ad1f4db028b37c8`. O teste do controlador passou (3/3) e o smoke autenticado percorreu as 19 rotas ativas: 19 respostas HTTP 200, zero falhas de API, zero erros de página e zero erros de console. A falha foi corrigida, mas esse smoke continua sem aprovar a homologação funcional das telas. O login real DEV sem MFA e a leitura de sessão/auditoria passaram novamente (2/2); duas sessões sintéticas foram revogadas e o estado privado do navegador removido. O checkpoint atualizado é [checkpoint-2026-12-10.md](checkpoint-2026-12-10.md).
+
 A decisão BO-17 aprova nove perfis administrativos e uma matriz por módulo. A migration V374 iniciou sete perfis e 17 permissões; no banco DEV atual em V403 confirmei sete perfis e 18 permissões. A matriz detalhada por recurso, ação, campo e composição continua sem definição homologada; não foram inventados grants nem feitas alterações de perfil ou migrations.
 
 ## Base, escopo e ambiente
