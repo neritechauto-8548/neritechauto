@@ -1745,19 +1745,6 @@
 }
 .reference-site[data-page="sobre"] .press-item > div{max-width:760px;}
 
-/* Blog: apenas conteúdo editorial, sem fotografias artificiais de outras marcas. */
-.blog-card .blog-editorial-band{
-  height:5px;
-  margin:-1px -1px 16px;
-  background:linear-gradient(90deg,#9E6624 0%,#D7B08B 50%,#E8EAEC 100%);
-}
-.blog-editorial-rule{
-  border:0;
-  height:2px;
-  background:#C6A17B;
-  width:75px;
-  margin:25px 0;
-}
 @media(max-width:900px){
   .reference-site[data-page="funcionalidades"] .workflow-steps-grid{
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -1892,12 +1879,9 @@
 }
 .site-header .site-logo img{width:188px;height:auto;}
 .site-footer .site-logo img{width:166px;height:auto;}
-.nl-site-header .nl-brand-logo{display:block;width:188px;height:auto;max-width:100%;}
-.nl-site-footer .nl-brand-logo{display:block;width:166px;height:auto;max-width:100%;}
 .site-header .header-actions{gap:10px;}
 .site-header .header-login,
-.nl-site-header .nl-login-button,
-.nl-mobile-nav .nl-login-button{
+.site-header .nav-login{
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -1915,8 +1899,7 @@
   box-shadow:none;
 }
 .site-header .header-login:hover,
-.nl-site-header .nl-login-button:hover,
-.nl-mobile-nav .nl-login-button:hover{
+.site-header .nav-login:hover{
   background:#F6F5FF;
   border-color:#A7A0FF;
   color:#4D44D9;
@@ -1936,7 +1919,6 @@
 .reference-site.nl-prices-page .nl-prices-catalog .plan-cta,
 .reference-site.nl-prices-page .nl-prices-catalog .price-card .button,
 .nl-page .nl-trial-submit,
-.nl-site-header .nl-header-cta,
 .nl-page .nl-button:not(.nl-button-ghost):not(.nl-button-light){
   background:#635BFF;
   border-color:#635BFF;
@@ -1946,15 +1928,11 @@
 .reference-site.nl-prices-page .nl-prices-catalog .plan-cta:hover,
 .reference-site.nl-prices-page .nl-prices-catalog .price-card .button:hover,
 .nl-page .nl-trial-submit:not(:disabled):hover,
-.nl-site-header .nl-header-cta:hover,
 .nl-page .nl-button:not(.nl-button-ghost):not(.nl-button-light):hover{
   background:#4D44D9;
   border-color:#4D44D9;
   color:#FFFFFF;
 }
-.nl-site-header .nl-header-actions{gap:10px;}
-.nl-site-header .nl-header-cta{min-height:38px;border-radius:7px;font-size:12px;}
-.nl-site-footer .nl-footer-cta{color:#5148DB;}
 .nl-page .button:not(.button-outline):not(.button-light){
   background:#635BFF;
   border-color:#635BFF;
@@ -1967,8 +1945,6 @@
 }
 .nl-page .button-outline{color:#5148DB;border-color:#635BFF;}
 .nl-page .nl-button-ghost{color:#5148DB;}
-.nl-site-header .nl-desktop-nav a[aria-current="page"],
-.nl-site-header .nl-desktop-nav a:hover{color:#5148DB;}
 /* Mantém a composição Stripe-like na área pública, com CTA acessível no mobile. */
 @media(max-width:800px){
   .site-header .header-actions .header-login{display:none;}
@@ -2085,7 +2061,6 @@
 }
 @media(max-width:600px){
   .site-header .site-logo img{width:148px;}
-  .nl-site-header .nl-brand-logo{width:148px;}
 }
 @media(max-width:390px){
   .site-header .site-logo img{width:130px;}
@@ -2097,8 +2072,7 @@
 /* Refinamento do cabeçalho: navegação preta ao centro e marca com cantos suaves.
    O símbolo N mantém o paralelogramo roxo, sem quadrado de estilo IA. */
 @media (min-width: 801px) {
-  .site-header .header-row,
-  .nl-site-header .nl-header-inner {
+  .site-header .header-row {
     position: relative;
   }
   .site-header .nav-links {
@@ -2109,35 +2083,23 @@
     margin: 0;
     gap: 32px;
   }
-  .site-header .header-actions,
-  .nl-site-header .nl-header-actions {
+  .site-header .header-actions {
     margin-left: auto;
-  }
-  .nl-site-header .nl-desktop-nav {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    margin: 0;
-    gap: 32px;
   }
 }
 .site-header .nav-links a:not(.nav-login),
-.site-header .nav-links a.active,
-.nl-site-header .nl-desktop-nav a,
-.nl-site-header .nl-desktop-nav a[aria-current="page"] {
+.site-header .nav-links a.active {
   color: #171B23;
   font-weight: 650;
 }
 .site-header .nav-links a:not(.nav-login):hover,
-.nl-site-header .nl-desktop-nav a:hover {
+.site-header .nav-links a.active:hover {
   color: #171B23;
   text-decoration: underline;
   text-decoration-color: #635BFF;
   text-underline-offset: 7px;
 }
-.site-header .nav-links a:focus-visible,
-.nl-site-header .nl-desktop-nav a:focus-visible {
+.site-header .nav-links a:focus-visible {
   outline: 2px solid #635BFF;
   outline-offset: 5px;
   border-radius: 3px;
@@ -2148,9 +2110,6 @@
     transform: none;
   }
   .site-header .nav-links a:not(.nav-login) {
-    color: #171B23;
-  }
-  .nl-site-header .nl-mobile-nav a:not(.nl-header-cta):not(.nl-login-button) {
     color: #171B23;
   }
 }
@@ -2195,8 +2154,7 @@
   --marketing-header-height:63px;
   --marketing-alt-header-height:70px;
 }
-.site-header,
-.nl-site-header{
+.site-header{
   position:fixed;
   top:0;
   left:0;
@@ -2228,11 +2186,6 @@ section[id]{
 body>.skip-link{
   position:fixed;
   z-index:1100;
-}
-.nl-site-header .nl-mobile-nav{
-  max-height:calc(100dvh - var(--marketing-alt-header-height));
-  overflow-y:auto;
-  overscroll-behavior:contain;
 }
 @media(max-width:800px){
   :root{

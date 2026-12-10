@@ -9,18 +9,11 @@
 }
 .marketing-theme-toggle:hover{background:#F3F2FF;border-color:#B6B0FF;color:#4D44D9;}
 .marketing-theme-toggle:focus-visible{outline:2px solid #635BFF;outline-offset:3px;}
-.site-header .header-theme-mobile,
-.nl-site-header .header-theme-mobile{display:none;}
+.site-header .header-theme-mobile{display:none;}
 @media(max-width:800px){
   .site-header .header-theme-desktop{display:none;}
   .site-header .nav-links .header-theme-mobile{
     display:inline-flex; width:46px; height:42px; margin:10px 0 5px;
-  }
-}
-@media(max-width:780px){
-  .nl-site-header .header-theme-desktop{display:none;}
-  .nl-site-header .nl-mobile-nav .header-theme-mobile{
-    display:inline-flex; margin:8px 0;
   }
 }
 @media(max-width:980px) and (min-width:801px){
@@ -60,57 +53,6 @@
 :root[data-theme="dark"] .nl-page p{color:#B1BECC;}
 :root[data-theme="dark"] .reference-site a:not(.btn):not(.button),
 :root[data-theme="dark"] .nl-page a:not(.btn):not(.button){color:inherit;}
-
-/* Topo e rodapés, em todos os tipos de páginas públicas. */
-:root[data-theme="dark"] .site-header,
-:root[data-theme="dark"] .nl-site-header{
-  background:#171F29; border-bottom:1px solid #354250;
-  box-shadow:0 4px 17px rgba(0,0,0,.18);
-  -webkit-backdrop-filter:none; backdrop-filter:none;
-}
-:root[data-theme="dark"] .site-header .nav-links a:not(.nav-login),
-:root[data-theme="dark"] .site-header .nav-links a.active,
-:root[data-theme="dark"] .nl-site-header .nl-desktop-nav a,
-:root[data-theme="dark"] .nl-site-header .nl-desktop-nav a[aria-current="page"]{color:#E9EEF5;}
-:root[data-theme="dark"] .site-header .nav-links a:not(.nav-login):hover,
-:root[data-theme="dark"] .nl-site-header .nl-desktop-nav a:hover{color:#C8C4FF;}
-:root[data-theme="dark"] .site-header .marketing-theme-toggle,
-:root[data-theme="dark"] .nl-site-header .marketing-theme-toggle{
-  background:#273340;border-color:#475562;color:#E9EEF5;
-}
-:root[data-theme="dark"] .site-header .marketing-theme-toggle:hover,
-:root[data-theme="dark"] .nl-site-header .marketing-theme-toggle:hover{
-  background:#354155;border-color:#8C83FF;
-}
-:root[data-theme="dark"] .site-header .header-login,
-:root[data-theme="dark"] .nl-site-header .nl-login-button{
-  color:#25303A;background:#FFFFFF;border-color:#FFFFFF;
-}
-:root[data-theme="dark"] .site-header .header-actions .btn-orange,
-:root[data-theme="dark"] .nl-site-header .nl-header-cta{color:#FFFFFF;background:#635BFF;border-color:#635BFF;}
-:root[data-theme="dark"] .site-header .hamburger,
-:root[data-theme="dark"] .nl-site-header .nl-menu-toggle{color:#F0F4F8;background:transparent;}
-:root[data-theme="dark"] .site-footer,
-:root[data-theme="dark"] .nl-site-footer{
-  background:#17212C;color:#E4EBF3;border-top:1px solid #35414E;
-}
-:root[data-theme="dark"] .site-footer :is(h2,h3,h4,p,span),
-:root[data-theme="dark"] .nl-site-footer :is(h2,h3,h4,p,span){color:#CBD5E0;}
-:root[data-theme="dark"] .site-footer a:not(.footer-link),
-:root[data-theme="dark"] .nl-site-footer a:not(.nl-footer-cta){color:#E2E9F2;}
-:root[data-theme="dark"] .site-footer .footer-bottom,
-:root[data-theme="dark"] .nl-site-footer .nl-footer-bottom{border-color:#394757;color:#AAB7C4;}
-@media(max-width:800px){
-  :root[data-theme="dark"] .site-header .nav-links,
-  :root[data-theme="dark"] .site-header .nav-links.open{
-    background:#1A2530;box-shadow:0 14px 25px rgba(0,0,0,.28);
-  }
-  :root[data-theme="dark"] .site-header .nav-links .nav-login{color:#E9EEF5;}
-}
-@media(max-width:780px){
-  :root[data-theme="dark"] .nl-site-header .nl-mobile-nav{background:#1A2530;border-color:#344150;}
-  :root[data-theme="dark"] .nl-site-header .nl-mobile-nav a:not(.nl-header-cta):not(.nl-login-button){color:#E9EEF5;}
-}
 
 /* HOME — hero fotográfico preservado, leitura clara e painéis alternados. */
 :root[data-theme="dark"] .reference-site[data-page="home"] .home-hero{
@@ -345,7 +287,7 @@
 }
 :root[data-theme="dark"] .nl-page .nl-trial-submit{background:#635BFF;color:#FFF;border-color:#635BFF;}
 
-/* Blog, condições legais e páginas auxiliares. */
+/* Condições legais e páginas auxiliares. */
 :root[data-theme="dark"] .legal,
 :root[data-theme="dark"] .legal.prose,
 :root[data-theme="dark"] article.legal{
@@ -357,12 +299,6 @@
 :root[data-theme="dark"] article.legal :is(p,li,small){color:#C2CFDC;}
 :root[data-theme="dark"] .legal a,
 :root[data-theme="dark"] article.legal a{color:#C6C1FF;}
-:root[data-theme="dark"] .blog-card,
-:root[data-theme="dark"] .blog-grid article{
-  background:#202D39;color:#E9EFF6;border-color:#415262;
-}
-:root[data-theme="dark"] .blog-card :is(h2,h3,p,small),
-:root[data-theme="dark"] .blog-grid article :is(h2,h3,p,small){color:#E2EBF5;}
 :root[data-theme="dark"] .nl-page input::placeholder,
 :root[data-theme="dark"] .reference-site input::placeholder{color:#A4B3C3;}
 @media(prefers-reduced-motion:reduce){
@@ -370,9 +306,6 @@
 }
 
 /* Variante legível do logotipo do rodapé em ambos os temas. */
-.nl-site-footer .nl-brand-logo--dark{display:none;}
-:root[data-theme='dark'] .nl-site-footer .nl-brand-logo--light{display:none;}
-:root[data-theme='dark'] .nl-site-footer .nl-brand-logo--dark{display:block;}
 
 
 /* Acentos cobre em modo escuro: versão clara para contraste AA. */

@@ -1,0 +1,764 @@
+{
+  "base": "http://127.0.0.1:3018",
+  "timestamp": "2026-12-10T15:39:02.951Z",
+  "widths": [
+    320,
+    375,
+    390,
+    768,
+    1024,
+    1280,
+    1440,
+    1920
+  ],
+  "routes": [
+    "/",
+    "/funcionalidades",
+    "/precos",
+    "/sobre",
+    "/teste-gratis",
+    "/termos-de-uso",
+    "/politica-de-privacidade",
+    "/politica-de-cookies",
+    "/dpa"
+  ],
+  "checks": [
+    {
+      "name": "HTTP /",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow / @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow / @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow / @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow / @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow / @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow / @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow / @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow / @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Inter local @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /funcionalidades",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /funcionalidades",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /funcionalidades",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /funcionalidades @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /precos",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /precos @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /precos @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /precos @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /precos @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /precos @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /precos @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /precos @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /precos",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /precos",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /precos @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /sobre",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /sobre @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /sobre @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /sobre @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /sobre @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /sobre @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /sobre @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /sobre @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /sobre",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /sobre",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /sobre @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /teste-gratis",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /teste-gratis",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /teste-gratis",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /teste-gratis @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":false,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /termos-de-uso",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /termos-de-uso",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /termos-de-uso",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /termos-de-uso @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /politica-de-privacidade",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /politica-de-privacidade",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /politica-de-privacidade",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-privacidade @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /politica-de-cookies",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /politica-de-cookies",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /politica-de-cookies",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /politica-de-cookies @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "HTTP /dpa",
+      "status": "PASS",
+      "details": "status=200"
+    },
+    {
+      "name": "Overflow /dpa @ 320px",
+      "status": "PASS",
+      "details": "{\"width\":320,\"documentWidth\":320,\"bodyWidth\":320,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /dpa @ 375px",
+      "status": "PASS",
+      "details": "{\"width\":375,\"documentWidth\":375,\"bodyWidth\":375,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /dpa @ 390px",
+      "status": "PASS",
+      "details": "{\"width\":390,\"documentWidth\":390,\"bodyWidth\":390,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /dpa @ 768px",
+      "status": "PASS",
+      "details": "{\"width\":768,\"documentWidth\":768,\"bodyWidth\":768,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /dpa @ 1024px",
+      "status": "PASS",
+      "details": "{\"width\":1024,\"documentWidth\":1024,\"bodyWidth\":1024,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /dpa @ 1280px",
+      "status": "PASS",
+      "details": "{\"width\":1280,\"documentWidth\":1280,\"bodyWidth\":1280,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /dpa @ 1440px",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Header presence /dpa",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Footer presence /dpa",
+      "status": "PASS",
+      "details": "{\"width\":1440,\"documentWidth\":1440,\"bodyWidth\":1440,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Overflow /dpa @ 1920px",
+      "status": "PASS",
+      "details": "{\"width\":1920,\"documentWidth\":1920,\"bodyWidth\":1920,\"header\":true,\"footer\":true,\"fontLoaded\":true}"
+    },
+    {
+      "name": "Approved primary navigation labels",
+      "status": "PASS",
+      "details": "[\"Funcionalidades\",\"Planos e preços\",\"Sobre nós\"]"
+    },
+    {
+      "name": "Logo points to Home",
+      "status": "PASS",
+      "details": "expected href=/"
+    },
+    {
+      "name": "Trial CTA points to /teste-gratis",
+      "status": "PASS",
+      "details": "expected href=/teste-gratis"
+    },
+    {
+      "name": "Entrar uses the DEV SaaS destination",
+      "status": "PASS",
+      "details": "http://127.0.0.1:4200/auth/login"
+    },
+    {
+      "name": "No Blog or WhatsApp in footer",
+      "status": "PASS",
+      "details": "Mais controle na oficina. Mais resultado no caixa.\n\nNERITECH AUTO\nInício\nFuncionalidades\nPlanos e preços\nSobre nós\nInformações legais\nTermos de uso\nPolítica de privacidade\nPolítica de cookies\nProteção de dados\nComece agora\n\nConheça os recursos de orçamento, operação e gestão financeira para oficinas.\n\nTeste grátis\nEntrar\n© 2026 NERITECH AUTO. Todos os direitos reservados.\nSoftware de gestão para o"
+    },
+    {
+      "name": "Four legal destinations in footer",
+      "status": "PASS",
+      "details": "[\"/\",\"/\",\"/funcionalidades\",\"/precos\",\"/sobre\",\"/termos-de-uso\",\"/politica-de-privacidade\",\"/politica-de-cookies\",\"/dpa\",\"/teste-gratis\",\"http://127.0.0.1:4200/auth/login\"]"
+    },
+    {
+      "name": "No Blog link or visible Blog text",
+      "status": "PASS",
+      "details": "body and anchor scan"
+    },
+    {
+      "name": "DEV environment badge visible",
+      "status": "PASS",
+      "details": "expected DEV badge"
+    },
+    {
+      "name": "Desktop navigation and active state",
+      "status": "PASS",
+      "details": "path=/funcionalidades"
+    },
+    {
+      "name": "System theme resolves dark",
+      "status": "PASS",
+      "details": "dark"
+    },
+    {
+      "name": "System theme follows OS changes",
+      "status": "PASS",
+      "details": "light"
+    },
+    {
+      "name": "Dark preference applies and persists",
+      "status": "PASS",
+      "details": "preference=dark"
+    },
+    {
+      "name": "Explicit theme overrides later OS changes",
+      "status": "PASS",
+      "details": "dark"
+    },
+    {
+      "name": "Theme remains consistent during navigation",
+      "status": "PASS",
+      "details": "theme=dark"
+    },
+    {
+      "name": "Dark preference survives reload",
+      "status": "PASS",
+      "details": "dark"
+    },
+    {
+      "name": "System preference can be restored",
+      "status": "PASS",
+      "details": "system"
+    },
+    {
+      "name": "Skip link is first keyboard stop with visible focus",
+      "status": "PASS",
+      "details": "active=skip-link, outline=true"
+    },
+    {
+      "name": "Mobile menu opens accessibly",
+      "status": "PASS",
+      "details": "expanded=true"
+    },
+    {
+      "name": "Mobile menu includes approved actions",
+      "status": "PASS",
+      "details": "[\"Funcionalidades\",\"Planos e preços\",\"Sobre nós\",\"Entrar\",\"Teste grátis \"]"
+    },
+    {
+      "name": "Mobile header touch targets are at least 44px",
+      "status": "PASS",
+      "details": "[{\"label\":\"Funcionalidades\",\"height\":44},{\"label\":\"Planos e preços\",\"height\":44},{\"label\":\"Sobre nós\",\"height\":44},{\"label\":\"Entrar\",\"height\":44},{\"label\":\"SistemaClaroEscuro\",\"height\":44},{\"label\":\"Teste grátis\",\"height\":44},{\"label\":\"menu toggle\",\"height\":44}]"
+    },
+    {
+      "name": "Escape closes menu and restores focus",
+      "status": "PASS",
+      "details": "expanded=false"
+    },
+    {
+      "name": "Primary action hover and pressed tokens light",
+      "status": "PASS",
+      "details": "[{\"selector\":\".nl-site-header .nl-header-actions .nl-header-cta\",\"hover\":{\"actual\":\"rgb(30, 64, 175)\",\"expected\":\"rgb(30, 64, 175)\"},\"pressed\":{\"actual\":\"rgb(30, 58, 138)\",\"expected\":\"rgb(30, 58, 138)\"}},{\"selector\":\".nl-site-footer .nl-footer-cta\",\"hover\":{\"actual\":\"rgb(30, 64, 175)\",\"expected\":\"rgb(30, 64, 175)\"},\"pressed\":{\"actual\":\"rgb(30, 58, 138)\",\"expected\":\"rgb(30, 58, 138)\"}}]"
+    },
+    {
+      "name": "axe light chrome",
+      "status": "PASS",
+      "details": "[]"
+    },
+    {
+      "name": "Primary action hover and pressed tokens dark",
+      "status": "PASS",
+      "details": "[{\"selector\":\".nl-site-header .nl-header-actions .nl-header-cta\",\"hover\":{\"actual\":\"rgb(29, 78, 216)\",\"expected\":\"rgb(29, 78, 216)\"},\"pressed\":{\"actual\":\"rgb(30, 64, 175)\",\"expected\":\"rgb(30, 64, 175)\"}},{\"selector\":\".nl-site-footer .nl-footer-cta\",\"hover\":{\"actual\":\"rgb(29, 78, 216)\",\"expected\":\"rgb(29, 78, 216)\"},\"pressed\":{\"actual\":\"rgb(30, 64, 175)\",\"expected\":\"rgb(30, 64, 175)\"}}]"
+    },
+    {
+      "name": "axe dark chrome",
+      "status": "PASS",
+      "details": "[]"
+    },
+    {
+      "name": "axe mobile light chrome",
+      "status": "PASS",
+      "details": "[]"
+    },
+    {
+      "name": "Mobile footer touch targets are at least 44px light",
+      "status": "PASS",
+      "details": "[{\"label\":\"Início\",\"height\":44},{\"label\":\"Funcionalidades\",\"height\":44},{\"label\":\"Planos e preços\",\"height\":44},{\"label\":\"Sobre nós\",\"height\":44},{\"label\":\"Termos de uso\",\"height\":44},{\"label\":\"Política de privacidade\",\"height\":44},{\"label\":\"Política de cookies\",\"height\":44},{\"label\":\"Proteção de dados\",\"height\":44},{\"label\":\"Teste grátis\",\"height\":44},{\"label\":\"Entrar\",\"height\":44}]"
+    },
+    {
+      "name": "axe mobile dark chrome",
+      "status": "PASS",
+      "details": "[]"
+    },
+    {
+      "name": "Mobile footer touch targets are at least 44px dark",
+      "status": "PASS",
+      "details": "[{\"label\":\"Início\",\"height\":44},{\"label\":\"Funcionalidades\",\"height\":44},{\"label\":\"Planos e preços\",\"height\":44},{\"label\":\"Sobre nós\",\"height\":44},{\"label\":\"Termos de uso\",\"height\":44},{\"label\":\"Política de privacidade\",\"height\":44},{\"label\":\"Política de cookies\",\"height\":44},{\"label\":\"Proteção de dados\",\"height\":44},{\"label\":\"Teste grátis\",\"height\":44},{\"label\":\"Entrar\",\"height\":44}]"
+    },
+    {
+      "name": "Legacy route removed /blog",
+      "status": "PASS",
+      "details": "status=404; final=/blog"
+    },
+    {
+      "name": "Legacy route removed /blog/checklist-vistoria-evitar-processos",
+      "status": "PASS",
+      "details": "status=404; final=/blog/checklist-vistoria-evitar-processos"
+    },
+    {
+      "name": "Legacy route removed /blog/calculo-custo-hora-oficina",
+      "status": "PASS",
+      "details": "status=404; final=/blog/calculo-custo-hora-oficina"
+    },
+    {
+      "name": "Legacy route removed /blog/tendencias-veiculos-eletricos-2026",
+      "status": "PASS",
+      "details": "status=404; final=/blog/tendencias-veiculos-eletricos-2026"
+    },
+    {
+      "name": "Auxiliary route preserved /bem-vindo",
+      "status": "PASS",
+      "details": "final=/teste-gratis"
+    },
+    {
+      "name": "Auxiliary route preserved /email",
+      "status": "PASS",
+      "details": "final=/teste-gratis"
+    },
+    {
+      "name": "Auxiliary route preserved /validar-telefone",
+      "status": "PASS",
+      "details": "final=/teste-gratis"
+    },
+    {
+      "name": "Sitemap contains no Blog routes",
+      "status": "PASS",
+      "details": "status=200, containsBlog=false"
+    },
+    {
+      "name": "Theme defaults to light when OS preference is unavailable",
+      "status": "PASS",
+      "details": "light"
+    },
+    {
+      "name": "Theme works when local storage is unavailable",
+      "status": "PASS",
+      "details": "dark"
+    },
+    {
+      "name": "No uncaught browser errors",
+      "status": "PASS",
+      "details": "[]"
+    }
+  ],
+  "failures": [],
+  "pageErrors": []
+}

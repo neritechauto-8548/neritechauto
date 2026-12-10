@@ -52,5 +52,5 @@ const defaultAppUrl = siteEnvironment === 'dev'
       ? 'https://app.neritechauto.com.br/'
       : 'http://127.0.0.1:4200/auth/login';
 export const loginUrl = environmentUrl(process.env.NEXT_PUBLIC_APP_URL) || defaultAppUrl;
-export const nav = [{ href: '/funcionalidades', label: 'Funcionalidades' }, { href: '/precos', label: 'Planos' }, { href: '/sobre', label: 'Quem somos' }, { href: '/blog', label: 'Blog' }];
+export const nav = [{ href: '/funcionalidades', label: 'Funcionalidades' }, { href: '/precos', label: 'Planos e preços' }, { href: '/sobre', label: 'Sobre nós' }];
 export function pageMetadata(title: string, description: string, path: string) { return { title, description, alternates: { canonical: path }, openGraph: { title, description, url: path, siteName: 'NERITECH AUTO', locale: 'pt_BR', type: 'website' as const } }; }

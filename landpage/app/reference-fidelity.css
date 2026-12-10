@@ -1,6 +1,6 @@
 /* NERITECH AUTO / Réplica estrutural da referência fornecida (identidade e fotos próprias).
    Página principal: prefixo nr-* evita atingir o sistema Angular e páginas legais. */
-.nr-home{--nr-blue:#635BFF;--nr-blue-dark:#1735be;--nr-navy:#151d27;--nr-ink:#192335;--nr-muted:#687186;color:var(--nr-ink);font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.55}
+.nr-home{--nr-blue:#635BFF;--nr-blue-dark:#1735be;--nr-navy:#151d27;--nr-ink:#192335;--nr-muted:#687186;color:var(--nr-ink);font-family:"Inter Variable",'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.55}
 .nr-home a{text-decoration:none}
 .nr-home .nl-container{width:min(calc(100% - 48px),1140px);margin-inline:auto}
 .nr-home h1,.nr-home h2,.nr-home h3{font-family:inherit;letter-spacing:-.03em;font-style:normal}
@@ -224,13 +224,7 @@
 .nl-page .nl-trial-pair{gap:11px}
 .nl-page .nl-trial-grid{gap:11px}
 
-/* Shared shell follows screenshot proportions; legal/blog content untouched. */
-.nl-site-header{border-bottom:1px solid #e8eaf0}
-.nl-header-inner{min-height:63px}
-.nl-site-footer{background:#f1f2f4;padding-top:44px}
-.nl-footer-grid{gap:34px}
-.nl-footer-grid h2{font-size:12px}
-.nl-footer-bottom{font-size:11px}
+/* Shared shell follows the approved site navigation and legal content. */
 
 @media(max-width:1020px){
 .nr-home .nl-container{width:min(calc(100% - 40px),960px)}

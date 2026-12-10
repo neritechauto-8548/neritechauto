@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { IconArrowUpRight } from '@tabler/icons-react';
 import type { PublicPlan } from '@/lib/trial-api';
 
 const names = ['NeriTech Pro', 'NeriTech Ultra'] as const;
@@ -33,7 +33,7 @@ export function PricingCatalog({ plans }: { plans: PublicPlan[] | null }) {
             <p>Comece com o teste grátis, sem cartão de crédito.</p>
           </div>
           <Link className="button plan-cta" href="/teste-gratis">
-            Teste grátis <ArrowUpRight size={17} aria-hidden="true"/>
+            Teste grátis <IconArrowUpRight size={17} aria-hidden="true"/>
           </Link>
         </article>;
       })}

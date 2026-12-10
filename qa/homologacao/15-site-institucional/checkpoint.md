@@ -1,3 +1,21 @@
+# Checkpoint vigente — SIT-E02 parcial — 10/12/2026
+
+- **Estado:** PARCIALMENTE HOMOLOGADA em DEV; encerramento não aprovado.
+- **Etapa:** somente SIT-E02 — Design System, cabeçalho, rodapé e remoção técnica do Blog. SIT-E03 não iniciada. HML/PRD não acessados.
+- **Branch/base:** `neritech/master`, base `b9ecc9ba1ce61b8f6551e0f2d126e6e1eaef2b9a`; alterações próprias de SIT-E02 registradas no commit publicado da branch.
+- **Escopo vigente:** nove páginas (cinco centrais e quatro jurídicas), chrome compartilhado; textos jurídicos e conteúdo individual preservados. Rotas auxiliares `/bem-vindo`, `/email` e `/validar-telefone` preservadas.
+- **Controles:** catálogo de 76 IDs únicos = 64 DS + 12 LP; 8 N/A justificados; 68 aplicáveis; 62 aprovados, 4 pendentes, 2 bloqueados, 0 reprovados. **62/68 = 91,18%.** Seções da metodologia 42 são mapeamento, não IDs/controles duplicados.
+- **Pendentes:** `L-06.04` (zoom real 200%/400% e texto longo), `L-14.04` (revisão completa e tecnologia assistiva), `LP-01.02` (canal humano não aprovado), `LP-11.04` (avaliação manual de leitor de tela e zoom/reflow).
+- **Bloqueados:** `LP-09.02` (número oficial de WhatsApp não fornecido/aprovado) e `LP-09.04` (link/destino depende do número). Nenhum dado inventado ou link inválido foi publicado.
+- **Verificações:** build Next e TypeScript aprovados na cópia isolada DEV; 147/147 checks Playwright, 0 falhas; axe em 4 combinações desktop/mobile e claro/escuro, 0 violações/incompletos; 9 páginas × 8 larguras sem overflow; `/blog` e os três slugs históricos 404; sitemap sem Blog. Scripts lint/unit não existem no `landpage/package.json`.
+- **Evidências:** `sit-e02/evidencias/`; relatório `sit-e02/relatorio-SIT-E02-2026-12-10.md`; matriz `sit-e02/matriz-rastreabilidade.csv`; aplicabilidade 42 `sit-e02/catalogo-42-secoes.md`.
+- **Parecer:** NO-GO para concluir a SIT-E02 ou iniciar SIT-E03. Reabrir os controles pendentes/bloqueados após aprovar canal humano/número oficial e completar revisão manual de zoom/AT/microcopy.
+- **Pedido atual:** autorizou explicitamente SIT-E02 em DEV e publicação documental/código em `neritech/master`; essa autorização não declara DOC-GATE global aprovado nem autoriza outra etapa.
+
+O registro SIT-E01 aprovado abaixo permanece histórico e inalterado. Os registros de 08/12 permanecem não verificáveis para aprovação atual.
+
+---
+
 # Site Institucional NERITECH AUTO — checkpoint de homologação
 
 ## Encerramento documental SIT-E01 — 10/12/2026

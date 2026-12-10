@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { IconArrowRight, IconCheck } from '@tabler/icons-react';
 import type { TrialStatus } from '@/lib/trial-api';
 import { documentoValido, formatarDocumento, formatarTelefone, normalizarNome, telefoneValido } from '@/lib/trial-fields';
 import { loginUrl } from '@/lib/site';
@@ -96,10 +96,10 @@ export function TrialForm() {
   }
 
   if (concluido) return <div className="nl-trial-success" role="status">
-    <div className="nl-trial-success-icon"><Check size={28} /></div>
+    <div className="nl-trial-success-icon"><IconCheck size={28}  aria-hidden="true" /></div>
     <h1>Seu teste começou</h1>
     <p>{concluido}</p>
-    <a href={loginUrl} className="nl-button">Acessar minha oficina <ArrowRight size={17} /></a>
+    <a href={loginUrl} className="nl-button">Acessar minha oficina <IconArrowRight size={17}  aria-hidden="true" /></a>
   </div>;
 
   return <div className="nl-trial-card">

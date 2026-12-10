@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/manrope';
 import { ReplicaChrome } from '@/components/replica-chrome';
 import { MarketingThemeProvider } from '@/components/marketing-theme';
 import { environmentBadge, isPublicIndexingEnabled, siteUrl, signature } from '@/lib/site';
@@ -13,6 +15,7 @@ import './home-card-size.css';
 import './neritech-brand.css';
 import './marketing-dark.css';
 import './home-feature-cards.css';
+import './site-chrome.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -24,5 +27,5 @@ export const metadata: Metadata = {
   icons:{icon:'/favicon.svg'}
 };
 export default function RootLayout({children}:Readonly<{children:React.ReactNode}>) {
- return <html lang="pt-BR" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`(function(){try{var s=localStorage.getItem('neritech-marketing-theme');document.documentElement.dataset.theme=s==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}})();`}} /></head><body><MarketingThemeProvider><a className="skip-link" href="#conteudo">Ir para o conteúdo</a><ReplicaChrome environmentBadge={environmentBadge}>{children}</ReplicaChrome></MarketingThemeProvider></body></html>;
+ return <html lang="pt-BR" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`(function(){var k='neritech-marketing-theme',p='system',d=document.documentElement;try{var v=localStorage.getItem(k);if(v==='light'||v==='dark'||v==='system')p=v}catch(e){}var m=typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)'):null;var t=p==='system'?(m&&m.matches?'dark':'light'):p;d.dataset.themePreference=p;d.dataset.theme=t})();`}} /></head><body><MarketingThemeProvider><a className="skip-link" href="#conteudo">Ir para o conteúdo</a><ReplicaChrome environmentBadge={environmentBadge}>{children}</ReplicaChrome></MarketingThemeProvider></body></html>;
 }
