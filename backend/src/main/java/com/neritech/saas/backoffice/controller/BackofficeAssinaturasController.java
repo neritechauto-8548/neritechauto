@@ -30,13 +30,13 @@ public class BackofficeAssinaturasController {
     private static final String RESUMO = """
             with ultima as (
                 select distinct on (a.empresa_id) a.id, a.empresa_id, a.plano_id, a.status, a.stripe_status,
-                       a.periodicidade, a.valor_mensal, a.moeda, a.data_fim, a.cancelamento_ao_fim_periodo,
+                       a.periodicidade, a.valor_mensal, a.data_fim, a.cancelamento_ao_fim_periodo,
                        a.stripe_subscription_id, a.trial_ends_at, a.grace_period_ends_at
                 from assinaturas_empresas a order by a.empresa_id, a.data_fim desc, a.id desc
             ), resumo as (
                 select u.id, e.id empresa_id, coalesce(nullif(e.nome_fantasia, ''), e.razao_social, 'Empresa sem nome') empresa,
                        e.cnpj documento, e.email, p.nome plano, u.status status_interno, u.stripe_status,
-                       u.periodicidade, u.moeda, u.valor_mensal, u.data_fim, u.stripe_subscription_id,
+                       u.periodicidade, p.moeda moeda, u.valor_mensal, u.data_fim, u.stripe_subscription_id,
                        coalesce(u.cancelamento_ao_fim_periodo, false) cancelamento_agendado,
                        case
                            when e.bloqueio_comercial_admin = true or u.status = 'SUSPENSO' or u.stripe_status = 'paused' then 'SUSPENSA'

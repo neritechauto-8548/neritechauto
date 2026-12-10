@@ -3,6 +3,7 @@ package com.neritech.saas.backoffice.controller;
 import com.neritech.saas.backoffice.dto.BackofficeAssinaturaResumo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -55,5 +57,9 @@ class BackofficeAssinaturasControllerTest {
         assertThat(resposta.totalItens()).isEqualTo(1);
         assertThat(resposta.itens()).containsExactly(assinatura);
         assertThat(resposta.itens().getFirst().statusStripe()).isEqualTo("active");
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(banco).queryForObject(sql.capture(), eq(Long.class), any(Object[].class));
+        assertThat(sql.getValue()).contains("p.moeda moeda").doesNotContain("a.moeda");
     }
 }
