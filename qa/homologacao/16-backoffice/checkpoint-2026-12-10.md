@@ -2,7 +2,7 @@
 
 **Estado global: PARCIAL; NO-GO para homologação integral e promoção.** A consulta de Assinaturas foi corrigida e as 19 rotas atuais passaram pelo smoke autenticado. Isso não homologa as 34 telas nem os controles das 42 seções.
 
-**Matriz:** [matriz-integral-2026-12-09.md](matriz-integral-2026-12-09.md), com adendo de execução de 10/12. **Alteração anterior:** `794df0352cb7c46283eb54c33ad1f4db028b37c8`; esta continuidade inclui uma migration e alterações de menu/teste pendentes de commit na branch `neritech/master`.
+**Matriz:** [matriz-integral-2026-12-09.md](matriz-integral-2026-12-09.md), com adendo de execução de 10/12. **Alteração anterior:** `794df0352cb7c46283eb54c33ad1f4db028b37c8`; esta continuidade está no commit `9a53d4a9` da branch `neritech/master`.
 
 ## Execução DEV
 
