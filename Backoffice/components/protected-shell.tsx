@@ -14,10 +14,9 @@ import { api, type BackofficeIdentity } from '@/lib/api';
 type NavigationItem = {
   label: string;
   icon: typeof IconLayoutDashboard;
-  href?: string;
-  permission?: string;
+  href: string;
+  permission: string;
   matchPrefix?: boolean;
-  disabledReason?: string;
 };
 
 const navigation: { title: string; items: NavigationItem[] }[] = [
@@ -28,20 +27,12 @@ const navigation: { title: string; items: NavigationItem[] }[] = [
     { label: 'Gerenciar empresas', href: '/empresas', icon: IconBuilding, permission: 'empresas.visualizar', matchPrefix: true },
     { label: 'Usuários das oficinas', href: '/usuarios/oficinas', icon: IconUsers, permission: 'usuarios.visualizar' },
   ] },
-  { title: 'Comercial', items: [
-    { label: 'Visão geral comercial', icon: IconChartBar, disabledReason: 'Fase futura' },
-    { label: 'Avaliações gratuitas', icon: IconChartBar, disabledReason: 'Fase futura' },
-    { label: 'Conversões', icon: IconChartBar, disabledReason: 'Fase futura' },
-  ] },
   { title: 'Assinaturas', items: [
     { label: 'Gerenciar assinaturas', href: '/assinaturas', icon: IconCreditCard, permission: 'assinaturas.visualizar' },
     { label: 'Planos e preços', href: '/assinaturas/planos', icon: IconCreditCard, permission: 'assinaturas.visualizar' },
     { label: 'Eventos e conciliação Stripe', href: '/assinaturas/eventos', icon: IconCreditCard, permission: 'assinaturas.visualizar' },
   ] },
   { title: 'Financeiro', items: [
-    { label: 'Visão geral financeira', icon: IconChartBar, disabledReason: 'Fase futura' },
-    { label: 'Contas a pagar e receber', icon: IconChartBar, disabledReason: 'Fase futura' },
-    { label: 'Movimentações financeiras', icon: IconChartBar, disabledReason: 'Fase futura' },
     { label: 'Faturas e pagamentos', href: '/financeiro', icon: IconChartBar, permission: 'financeiro.visualizar' },
   ] },
   { title: 'Catálogos', items: [
@@ -50,31 +41,20 @@ const navigation: { title: string; items: NavigationItem[] }[] = [
     { label: 'Importações', href: '/catalogo/importacoes', icon: IconCar, permission: 'catalogo.visualizar' },
   ] },
   { title: 'Marketing', items: [
-    { label: 'Site institucional', icon: IconMessage, disabledReason: 'Escopo pendente' },
     { label: 'Comunicações', href: '/comunicacao', icon: IconMessage, permission: 'comunicacao.editar' },
-    { label: 'Analytics', icon: IconMessage, disabledReason: 'Fase futura' },
   ] },
   { title: 'Operações', items: [
     { label: 'Monitoramento', href: '/monitoramento', icon: IconActivity, permission: 'monitoramento.visualizar' },
     { label: 'Integrações', href: '/integracoes', icon: IconPlugConnected, permission: 'integracoes.visualizar' },
-    { label: 'Processamentos', icon: IconActivity, disabledReason: 'Fase futura' },
-    { label: 'Links úteis', icon: IconPlugConnected, disabledReason: 'Fase futura' },
   ] },
   { title: 'Relatórios', items: [
     { label: 'Central de relatórios', href: '/relatorios', icon: IconFileAnalytics, permission: 'relatorios.visualizar' },
   ] },
-  { title: 'Jurídico', items: [
-    { label: 'Documentos jurídicos', icon: IconShieldLock, disabledReason: 'Fase futura' },
-    { label: 'Histórico de aceites', icon: IconShieldLock, disabledReason: 'Fase futura' },
-    { label: 'Privacidade e LGPD', icon: IconShieldLock, disabledReason: 'Fase futura' },
-  ] },
   { title: 'Administração', items: [
-    { label: 'Dados da empresa', icon: IconBuilding, disabledReason: 'Fase futura' },
     { label: 'Administradores', href: '/usuarios', icon: IconUsers, permission: 'usuarios.visualizar' },
     { label: 'Perfis e permissões', href: '/usuarios/perfis', icon: IconUsers, permission: 'usuarios.visualizar' },
     { label: 'Auditoria', href: '/auditoria', icon: IconHistory, permission: 'auditoria.visualizar' },
     { label: 'Configurações', href: '/administracao', icon: IconSettings, permission: 'administracao.editar' },
-    { label: 'Configurações de e-mail', icon: IconSettings, disabledReason: 'Fase futura' },
     { label: 'Modelos de mensagens', href: '/comunicacao/modelos', icon: IconMessage, permission: 'comunicacao.editar' },
   ] },
 ];
@@ -137,17 +117,12 @@ export function ProtectedShell({ children, environment }: { children: ReactNode;
         <div className="brand-row"><span className="brand-mark">N</span>{!collapsed && <span className="brand-name">NERITECH <b>AUTO</b><small>BACKOFFICE</small></span>}</div>
         <nav className="main-nav">
           {navigation.map(group => {
-            const items = group.items.filter(item => item.href
-              ? identity.data.permissoes.includes(item.permission ?? '')
-              : identity.data.perfis.includes('SUPERADMINISTRADOR'));
+            const items = group.items.filter(item => identity.data.permissoes.includes(item.permission));
             if (!items.length) return null;
             return <section className="nav-group" key={group.title}>
               {!collapsed && <h2>{group.title}</h2>}
               {items.map((item, index) => {
                 const Icon = item.icon;
-                if (!item.href) return <div className="nav-item disabled" key={`${group.title}-${item.label}`} title={collapsed ? `${item.label} — ${item.disabledReason ?? 'Fase futura'}` : undefined} aria-disabled="true">
-                  <Icon size={18} stroke={1.7} /><span>{item.label}</span>{!collapsed && <small>{item.disabledReason ?? 'Fase futura'}</small>}
-                </div>;
                 const selected = pathname === item.href || ('matchPrefix' in item && item.matchPrefix === true && pathname.startsWith(`${item.href}/`));
                 return <Link className={`nav-item${selected ? ' selected' : ''}`} href={item.href} key={`${group.title}-${item.label}-${index}`} aria-label={item.label} title={collapsed ? item.label : undefined} aria-current={selected ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)}>
                   <Icon size={18} stroke={1.7} /><span>{item.label}</span>
